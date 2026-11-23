@@ -1,6 +1,7 @@
 # this_file: tests_docs/test_pipeline_frontend.py
 """Verify the actual English browser notices, source maps and output boundary."""
 import hashlib
+import importlib.metadata
 import json
 from pathlib import Path
 import unittest
@@ -51,7 +52,7 @@ class FrontendPayloadTests(unittest.TestCase):
         record = json.loads((ROOT / 'src_docs/md/assets/current-frontend-notices.json').read_text())
         self.assertEqual(record['scope'], 'Current English browser payload and exact retained notices; build dependencies and external services have separate provenance.')
         names = {row['name'] for row in record['components']}
-        self.assertTrue({'clipboard', 'tiny-emitter', 'select', 'good-listener', 'delegate', 'escape-html', 'focus-visible', 'rxjs', 'tslib', 'lunr', 'material-design-color', '@mdi/svg', '@fortawesome/fontawesome-free', '@primer/octicons', 'lucide-static'} <= names)
+        self.assertTrue({'clipboard', 'tiny-emitter', 'select', 'good-listener', 'delegate', 'escape-html', 'focus-visible', 'rxjs', 'tslib', 'lunr', 'material-design-color', '@mdi/svg', '@fortawesome/fontawesome-free', '@primer/octicons', 'lucide-static', 'fly-january'} <= names)
         page = (ROOT / 'src_docs/md/licence.md').read_text()
         count = 0
         for row in record['components']:
@@ -65,6 +66,17 @@ class FrontendPayloadTests(unittest.TestCase):
                 if row['name'] in ('select', 'good-listener', 'delegate'):
                     self.assertEqual(data.decode().strip(), '## License\n\n[MIT License](http://zenorocha.mit-license.org/) © Zeno Rocha')
         self.assertEqual(count, 25)
+
+    def test_fly_assets_match_the_published_theme(self):
+        theme = importlib.metadata.distribution('fly-january')
+        self.assertEqual(theme.version, '0.1.1')
+        assets = json.loads((ROOT / 'docs/assets/current-frontend-notices.json').read_text())['theme_assets']
+        site = ROOT / 'docs'
+        self.assertEqual({row['path'] for row in assets}, {p.relative_to(site).as_posix() for p in (site / 'assets/fly').rglob('*') if p.is_file()})
+        for row in assets:
+            data = (site / row['path']).read_bytes()
+            self.assertEqual(hashlib.sha256(data).hexdigest(), row['sha256'])
+            self.assertEqual(data, theme.locate_file(row['installed_path']).read_bytes())
 
     def test_current_source_map_identities_and_exact_embedded_sources_are_retained(self):
         record = json.loads((ROOT / 'src_docs/md/assets/current-frontend-notices.json').read_text())
@@ -98,7 +110,7 @@ class FrontendPayloadTests(unittest.TestCase):
         observed = set()
         for path in (ROOT / 'docs').rglob('*.html'):
             observed.update(icon_paths(path.read_text()))
-        css = '\n'.join(path.read_text() for path in (ROOT / 'docs/assets/stylesheets').glob('*.css'))
+        css = '\n'.join(path.read_text() for path in (ROOT / 'docs/assets').rglob('*.css'))
         for svg in re.findall(r'<svg\b.*?</svg>', unquote(css), re.S):
             observed.update(icon_paths(svg))
         self.assertTrue(observed)

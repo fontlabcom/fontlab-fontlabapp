@@ -38,15 +38,15 @@ The distribution expression is `Apache-2.0 AND MIT AND BSD-3-Clause AND LicenseR
 
 ## Current English browser payload
 
-The [browser-component record](assets/current-frontend-notices.json) binds the retained MaterialX 10.1.8 browser assets to exact upstream notices, package archives and source maps. Product terms above remain unchanged.
+The [browser-component record](assets/current-frontend-notices.json) identifies the five CSS and JavaScript files copied from the fly-january 0.1.1 wheel. It also records upstream notices, package archives and source maps for the retained MaterialX 10.1.8 assets.
 
-The [English-only omission manifest](assets/english-search-omissions.json) binds all 35 unused lunr-languages 1.20.0 helpers, including Wordcut and TinySegmenter. The build rejects theme/search-language, corpus, vendor-set/hash and local HTML-reference drift before removing them. Nine core vendor assets remain byte-identical. Historical complete outputs remain recovery evidence; omitted helpers are not represented as currently distributed or relicensed.
+The [English-only omission manifest](assets/english-search-omissions.json) binds all 35 unused lunr-languages 1.20.0 helpers, including Wordcut and TinySegmenter. The build rejects theme/search-language, corpus, vendor-set/hash and local HTML-reference drift before removing them. Seven core MaterialX assets retain their original bytes. The manifest records both the original and generated hashes for the two MaterialX stylesheets whose rem lengths Fly rescales. Historical complete outputs remain recovery evidence; omitted helpers are not represented as currently distributed or relicensed.
 
-The main source map retains 211 preferred sources, including 128 exact NPM source matches; the worker map retains 13 sources, including Lunr 2.3.9. The exact clipboard distribution embeds its dependencies; select, good-listener and delegate retain their upstream README MIT link and Zeno Rocha attribution, without invented standalone licence text or dates. CSS maps retain source names without embedded source bodies.
+The main source map retains 211 preferred sources, including 128 exact NPM source matches; the worker map retains 13 sources, including Lunr 2.3.9. The exact clipboard distribution embeds its dependencies; select, good-listener and delegate retain their upstream README MIT link and Zeno Rocha attribution, without invented standalone licence text or dates. The CSS maps come from MaterialX and describe its original stylesheets, before Fly rescales them. They contain source names without embedded source bodies.
 
 Material Design icons retain the Pictogrammers notice and Apache 2.0 icon terms or specifically stated underlying terms; code is MIT. Font Awesome Free retains Fonticons attribution and CC-BY 4.0 terms. Octicons retains GitHub's MIT notice; Lucide retains ISC and inherited notices. Of 45 observed ordered SVG path tuples, 43 match installed MaterialX icon path tuples exactly, including `fontawesome/solid/caret-down.svg` used by `--md-version-icon`. Its unchanged CSS header identifies Font Awesome Free 7.1.0, Copyright 2025 Fonticons, Inc., and CC-BY-4.0 icon terms; the full Font Awesome notice remains available below. The official Font Awesome 7.1.0 NPM caret SVG has different raw path bytes from the installed icon and CSS. The two unmatched Lucide focus/download tuples retain their pinned SCSS attribution. No unchanged-primary SVG, whole-geometry or optimizer-recipe equivalence is claimed.
 
-FontLab's shared theme and external font responses remain external HTTPS services. Their implementation/font bytes are not copied into this payload; reference notices below do not freeze future responses. Build dependencies and local/hosted publication have separate qualification.
+The browser loads FontLab’s menu script from i.fontlab.com, fonts from Adobe and Google, and PhotoSwipe 5.4.4 from jsDelivr. The reference notices below include terms retained from the previous theme.
 
 | Component / retained terms | Version | Exact full notice or upstream README licence section |
 | --- | --- | --- |
@@ -66,7 +66,7 @@ FontLab's shared theme and external font responses remain external HTTPS service
 | good-listener | 1.2.2 | [readme.md.txt](assets/current-frontend/good-listener/readme.md.txt) |
 | delegate | 3.2.0 | [readme.md.txt](assets/current-frontend/delegate/readme.md.txt) |
 | MaterialX10.1.8 | retained terms | [materialx-10.1.8-LICENSE.txt](assets/current-frontend/retained/materialx-10.1.8-LICENSE.txt) |
-| Retained corresponding terms | retained terms | [apache-2.0.txt.txt](assets/current-frontend/retained/apache-2.0.txt.txt) |
+| fly-january | 0.1.1 | [Apache 2.0 licence](assets/current-frontend/retained/apache-2.0.txt.txt) |
 | Retained corresponding terms | retained terms | [cc-by-4.0.txt.txt](assets/current-frontend/retained/cc-by-4.0.txt.txt) |
 | Retained corresponding terms | retained terms | [w3c-focus-visible.txt.txt](assets/current-frontend/retained/w3c-focus-visible.txt.txt) |
 | Retained corresponding terms | retained terms | [mit-basecoat-css.txt.txt](assets/current-frontend/retained/mit-basecoat-css.txt.txt) |

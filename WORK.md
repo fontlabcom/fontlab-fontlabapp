@@ -2,6 +2,10 @@
 this_file: WORK.md
 ---
 
+## Documentation theme — 2026-11-23
+
+Two strict builds with fly-january 0.1.1 produced 59 byte-identical files. All 38 documentation tests passed, including FontLab chrome, local search, asset provenance and internal links. The arm64 Python 3.11 runtime suite passed 17,153 tests with 22 skips and 227 warnings. Browser checks are reserved for the orchestrator.
+
 ## Issue 256 source qualification completed — 2026-11-17
 
 The corrected owned-peer environment passes 17,011 tests with 47 existing skips (229.35 s). The earlier 30 failures reproduce on baseline and are retained below: missing Lessons and Fly context, resolved without source/test changes. Bundle-module combined coverage is 97.44%; all five Instamix-generated plugin kinds load offline from source and scratch installation. Independent review, normal-hook integration, release and native acceptance remain separate gates.

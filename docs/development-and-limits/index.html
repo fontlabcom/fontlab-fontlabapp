@@ -1,5 +1,4 @@
 
-
 <!doctype html>
 <html lang="en" class="no-js">
   <head>
@@ -39,12 +38,17 @@
       
     
     
+  
       <link rel="stylesheet" href="../assets/stylesheets/main.314bbef5.min.css">
       
         
         <link rel="stylesheet" href="../assets/stylesheets/palette.a45159b5.min.css">
       
     
+  <link rel="stylesheet" data-fly-photoswipe href="https://cdn.jsdelivr.net/npm/photoswipe@5.4.4/dist/photoswipe.css"
+      integrity="sha384-IfxC36XL/toUyJ939C73PcgMuRzAZuIzZxE38drsmO5p6jD7ei+Zx/1oA/0l8ysE" crossorigin="anonymous">
+  <link rel="stylesheet" href="../assets/fly/fly.css?v=24c03d88bb">
+
     
 
     
@@ -62,11 +66,7 @@
       
     
     
-      <link rel="stylesheet" href="../stylesheets/local.css">
-    
-      <link rel="stylesheet" href="https://i.fontlab.com/fltheme26/1.0.0/components.css">
-    
-      <link rel="stylesheet" href="https://i.fontlab.com/fltheme26/1.0.0/theme.css">
+      <link rel="stylesheet" href="../stylesheets/local.css?v=ca82e07c27">
     
     <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
@@ -75,6 +75,17 @@
     
     
   
+  <script>try{if(sessionStorage.getItem("fly-l2")==="in"){document.documentElement.dataset.flyL2="in";sessionStorage.removeItem("fly-l2")}}catch(e){}</script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,200,0,0&icon_names=arrow_back,arrow_forward,dark_mode,light_mode&display=block">
+  <script>try{document.fonts.load('20px "Material Symbols Outlined"',"arrow_backarrow_forwarddark_modelight_mode").then(function(f){if(f.length)document.documentElement.classList.add("fly-msym")})}catch(e){}</script>
+  <link rel="preconnect" href="https://use.typekit.net" crossorigin>
+  <link rel="preconnect" href="https://p.typekit.net" crossorigin>
+  <link rel="stylesheet" href="https://use.typekit.net/cmv5add.css" data-fly-font>
+  <link rel="stylesheet" href="https://use.typekit.net/cna4jfp.css" data-fly-font>
+  <link rel="stylesheet" href="https://use.typekit.net/wck5koo.css" data-fly-font>
   <script src="https://i.fontlab.com/menu/fontlab.js" defer></script>
 
   </head>
@@ -87,7 +98,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo" data-mx-topbar="glass">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo" data-mx-topbar="glass" class="fly-margin-left fly-chrome-fontlab">
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -108,9 +119,7 @@
     </div>
     
     
-  <fontlab-menu mode="light" site-label="FontLab App"
-                site-url="https://fontlabcom.github.io/fontlab-fontlabapp/"
-                mobile-menu="materialx" mobile-search="materialx"></fontlab-menu>
+  <fontlab-menu mode="dark" site-label="FontLab App" site-url="https://fontlabcom.github.io/fontlab-fontlabapp/" mobile-menu="materialx" mobile-search="materialx"></fontlab-menu>
   
       
 
@@ -258,12 +267,13 @@
   
   
   
+  
     <li class="md-nav__item">
       <a href=".." class="md-nav__link">
         
   
   
-  <span class="md-ellipsis">
+  <span class="md-ellipsis" title="Overview">
     
   
     Overview
@@ -285,12 +295,13 @@
   
   
   
+  
     <li class="md-nav__item">
       <a href="../installation/" class="md-nav__link">
         
   
   
-  <span class="md-ellipsis">
+  <span class="md-ellipsis" title="Installation">
     
   
     Installation
@@ -312,12 +323,13 @@
   
   
   
+  
     <li class="md-nav__item">
       <a href="../domains-and-usage/" class="md-nav__link">
         
   
   
-  <span class="md-ellipsis">
+  <span class="md-ellipsis" title="Domains and shared UI">
     
   
     Domains and shared UI
@@ -339,12 +351,13 @@
   
   
   
+  
     <li class="md-nav__item">
       <a href="../plugmix/" class="md-nav__link">
         
   
   
-  <span class="md-ellipsis">
+  <span class="md-ellipsis" title="Plugmix">
     
   
     Plugmix
@@ -364,13 +377,13 @@
       
   
   
+  
     
   
   
   
     <li class="md-nav__item md-nav__item--active">
       
-      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
       
       
         
@@ -380,7 +393,7 @@
           
   
   
-  <span class="md-ellipsis">
+  <span class="md-ellipsis" title="Development and limits">
     
   
     Development and limits
@@ -398,7 +411,7 @@
         
   
   
-  <span class="md-ellipsis">
+  <span class="md-ellipsis" title="Development and limits">
     
   
     Development and limits
@@ -417,12 +430,14 @@
   
   
   
+  
+    
     
   
   
     <label class="md-nav__title" for="__toc">
       <span class="md-nav__icon md-icon"></span>
-      Table of contents
+      Development and limits
     </label>
     <ul class="md-nav__list" data-md-component="toc">
       
@@ -484,12 +499,13 @@
   
   
   
+  
     <li class="md-nav__item">
       <a href="../licence/" class="md-nav__link">
         
   
   
-  <span class="md-ellipsis">
+  <span class="md-ellipsis" title="Licence">
     
   
     Licence
@@ -511,6 +527,7 @@
   
   
   
+  
     
     
     
@@ -527,7 +544,7 @@
             
   
   
-  <span class="md-ellipsis">
+  <span class="md-ellipsis" title="Complete maintained references">
     
   
     Complete maintained references
@@ -554,6 +571,7 @@
             
               
                 
+  
   
   
   
@@ -586,6 +604,7 @@
   
   
   
+  
     <li class="md-nav__item">
       <a href="../guides/background-family/" class="md-nav__link">
         
@@ -610,6 +629,7 @@
             
               
                 
+  
   
   
   
@@ -660,12 +680,14 @@
   
   
   
+  
+    
     
   
   
     <label class="md-nav__title" for="__toc">
       <span class="md-nav__icon md-icon"></span>
-      Table of contents
+      Development and limits
     </label>
     <ul class="md-nav__list" data-md-component="toc">
       
@@ -760,7 +782,7 @@ uv<span class="w"> </span>run<span class="w"> </span>--python<span class="w"> </
 <p>Glyph creation uses <code>fontpr.set_glyph(create=True)</code> and checks the created result; existing names are refused before the call. Components for a new glyph travel in its creation data. Adding components to existing layers requires a qualified plain component prototype. Creation can use multiple native steps; do not promise one Undo for the whole workflow. Unmeasured automatic-layer rebuilding stays guarded.</p>
 <p>Earlier releases have bounded native receipts in CHANGELOG. Those receipts do not qualify later shared writers or the full migration. Zone serializer ABI/payload preservation remains open; the route-A zone and metrics writers have no native receipt yet. Current text, NUL/IME, printer/OS, cache/history, font preservation and UI lifecycle holds are listed in <a href="https://github.com/fontlabcom/fontlab-fontlabapp/blob/a5a8732e4cdf2cd5a5bfb75f51f33708868cdec3/TODO.md">TODO</a>. Native proof requires installed artifacts in owned FontLab fixtures, exact source hashes, complete state comparison, real controls, Undo/Redo and saved reopening for writers. Source and standalone Qt checks do not qualify native behavior.</p>
 <h2 id="documentation-builds">Documentation builds</h2>
-<p>Use a separate Python 3.13 environment with the exact hash-locked <code>src_docs/requirements.txt</code>; run <code>sh src_docs/build.sh</code> and <code>python -m unittest discover -s tests_docs -v</code>. ProperDocs and MaterialX generate the site with light fltheme26 and local search. The every-main workflow builds source X and independently qualifies generated child Y using X’s epoch and source identity; unexpected tracked, ignored or untracked output and concurrent changes refuse publication. This is a generated-docs commit pipeline only. Private Pages configuration, requests and deployment remain owner-held.</p>
+<p>Use a separate Python 3.13 environment with the exact hash-locked <code>src_docs/requirements.txt</code>; run <code>sh src_docs/build.sh</code> and <code>python -m unittest discover -s tests_docs -v</code>. ProperDocs builds the site with fly-january 0.1.1, FontLab chrome and local search. The every-main workflow builds source X and independently qualifies generated child Y using X’s epoch and source identity; unexpected tracked, ignored or untracked output and concurrent changes refuse publication. This is a generated-docs commit pipeline only. Private Pages configuration, requests and deployment remain owner-held.</p>
 <h2 id="preserved-qualification-boundaries">Preserved qualification boundaries</h2>
 <p>The complete <a href="../guides/runtime-reference/">runtime reference</a> retains CurrentGlyph, editor, writer, Undo/Redo and native limitations. The <a href="../guides/background-family/">background tools guide</a> retains the N86 HOLD and N92 rich-copy source-review blocker; all three workflows remain INCOMPLETE. Issue 123 remains paused and the zone/master lane remains reserved. The future Issue 210 architecture is not a supported current import. Ordinary source, sdist, complete-source harness, installed wheel, native behavior and publication are separate evidence surfaces.</p>
 
@@ -810,23 +832,10 @@ uv<span class="w"> </span>run<span class="w"> </span>--python<span class="w"> </
   
         <footer class="md-footer">
   
-  <div class="md-footer-meta md-typeset">
-    <div class="md-footer-meta__inner md-grid">
-      <div class="md-copyright">
   
-  
-    Made with
-    <a href="https://jaywhj.github.io/mkdocs-materialx/" target="_blank" rel="noopener">
-      MaterialX
-    </a>
-  
-</div>
-      
-    </div>
-  </div>
 </footer>
       
-  <fontlab-footer mode="light"></fontlab-footer>
+  <fontlab-footer mode="dark"></fontlab-footer>
 
     </div>
     <div class="md-dialog" data-md-component="dialog">
@@ -840,12 +849,12 @@ uv<span class="w"> </span>run<span class="w"> </span>--python<span class="w"> </
       <script id="__config" type="application/json">{"annotate": null, "base": "..", "code": null, "features": ["search.highlight", "content.code.copy"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "code.collapse": "Collapse", "code.download": "Download", "code.expand": "Expand remaining # lines", "code.select": "Toggle line selection", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
     
     
+  
       <script src="../assets/javascripts/bundle.fc193f93.min.js"></script>
       
-        <script src="https://i.fontlab.com/fltheme26/1.0.0/basecoat.js"></script>
-      
-        <script src="https://i.fontlab.com/fltheme26/1.0.0/theme.js"></script>
-      
     
+  <script src="../assets/fly/fly-bridge.js?v=86c9984233"></script>
+  <script type="module" src="../assets/fly/fly.js?v=f51ac22526"></script>
+
   </body>
 </html>

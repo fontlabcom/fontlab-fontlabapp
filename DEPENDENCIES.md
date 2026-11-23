@@ -24,9 +24,9 @@ is unpublished: `[tool.uv.sources]` resolves the sibling checkout, unpinned
 because its untagged hatch-vcs version is a dev release. The `fontui` extra
 keeps fontTools for the browser and preview helpers.
 
-## 2026-11-06 — isolated documentation environment
+## Documentation environment
 
-`src_docs/requirements.in` and its 31-package hash-locked `requirements.txt` define the separate Python 3.13 ProperDocs/MaterialX documentation toolchain. They do not add host runtime dependencies or alter the arm64 Python 3.11 target. The theme loads versioned light fltheme26 components; all 44 bundled SSG vendor files are covered by complete rebuild parity.
+`src_docs/requirements.in` pins fly-january 0.1.1 and its ProperDocs/MaterialX build engines. The Python 3.13 documentation environment installs all 33 packages from the hash-locked `src_docs/requirements.txt`.
 
 # Dependencies
 

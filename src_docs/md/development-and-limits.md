@@ -50,7 +50,7 @@ Earlier releases have bounded native receipts in CHANGELOG. Those receipts do no
 
 ## Documentation builds
 
-Use a separate Python 3.13 environment with the exact hash-locked `src_docs/requirements.txt`; run `sh src_docs/build.sh` and `python -m unittest discover -s tests_docs -v`. ProperDocs and MaterialX generate the site with light fltheme26 and local search. The every-main workflow builds source X and independently qualifies generated child Y using X’s epoch and source identity; unexpected tracked, ignored or untracked output and concurrent changes refuse publication. This is a generated-docs commit pipeline only. Private Pages configuration, requests and deployment remain owner-held.
+Use a separate Python 3.13 environment with the exact hash-locked `src_docs/requirements.txt`; run `sh src_docs/build.sh` and `python -m unittest discover -s tests_docs -v`. ProperDocs builds the site with fly-january 0.1.1, FontLab chrome and local search. The every-main workflow builds source X and independently qualifies generated child Y using X’s epoch and source identity; unexpected tracked, ignored or untracked output and concurrent changes refuse publication. This is a generated-docs commit pipeline only. Private Pages configuration, requests and deployment remain owner-held.
 
 ## Preserved qualification boundaries
 

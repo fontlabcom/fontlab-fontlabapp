@@ -2,6 +2,10 @@
 this_file: CHANGELOG.md
 ---
 
+## Unreleased
+
+- Site now uses the fly-january 0.1.1 theme (chrome: fontlab).
+
 ## 2026-11-18 — v1.2.40: TMetrics kerning follows the active master
 
 - TMetrics shows the kerning of the active master. After a master switch (also without a font notification) the pairs, the readout and the glyph positions follow it and switch back. The read is one `getPlainPairsDict()` per non-default master per refresh from the native package (`kerning(master)`), kept in `FontReads`, because Fontport reads only the default master and the native `items()` keys are `fgKerningObjectPair` objects, not name tuples. The plain dict is already group-expanded, so a glyph pair is found directly. The master name is checked against the package's masters first (native `kerning()` silently returns the default's pairs for an unknown name); an unknown name or a failed read shows no kerning and the status says "Kerning of master X could not be read, so no kerning is shown." The change check uses one hash per snapshot instead of sorting ~400k pairs on every tick. The false status text "kerning is unavailable ...; FontLab keeps font kerning on the default master" is removed. Verified in FontLab 9.1.9813 on Lato (Hairline default, Black), text HAVAWt: kerning Hairline 0, -92, -92, -65, -18, 0 and Black 0, -122, -122, -104, -68, 0, equal to FontLab's own `getPlainPairsDict()` values; Black advances 1554, 1422, 1422, 1422, 2130, 768 follow the master; switching back restores Hairline; checked both unshaped and with uharfbuzz 0.57.0, which was installed by hand into the FontLab user folder; installing it through the new dependency declaration is not yet verified natively. Not verified natively: the refusal of kerning writes on a non-default master (unit tests only).
