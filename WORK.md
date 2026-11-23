@@ -2,9 +2,13 @@
 this_file: WORK.md
 ---
 
+## Documentation theme — 2026-11-24
+
+Two strict builds with fly-january 0.2.0 produced 59 byte-identical files. The unchanged documentation suite passed 37 of 38 tests. The asset test still expects the previous release. The arm64 Python 3.11 runtime suite passed 17,153 tests with 22 skips and 227 warnings.
+
 ## Documentation theme — 2026-11-23
 
-Two strict builds with fly-january 0.1.1 produced 59 byte-identical files. All 38 documentation tests passed, including FontLab chrome, local search, asset provenance and internal links. The arm64 Python 3.11 runtime suite passed 17,153 tests with 22 skips and 227 warnings. Browser checks are reserved for the orchestrator.
+Two strict builds with the previous theme release produced 59 byte-identical files. All 38 documentation tests passed, including FontLab chrome, local search, asset provenance and internal links. The arm64 Python 3.11 runtime suite passed 17,153 tests with 22 skips and 227 warnings. Browser checks are reserved for the orchestrator.
 
 ## Issue 256 source qualification completed — 2026-11-17
 
