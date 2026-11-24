@@ -750,7 +750,7 @@ separate open checks in TODO.md.
 
 ## Documentation site
 
-The site uses fly-january 0.2.0 with the FontLab menu and footer. Author pages under `src_docs/md/`; `docs/` is generated output. Both complete maintained guides live under `src_docs/md/guides/`. Use a separate Python 3.13 environment, install `src_docs/requirements.txt` with `--require-hashes`, run `sh src_docs/build.sh`, then `python -m unittest discover -s tests_docs -v`. Every main push builds and qualifies immutable generated output. Private Pages configuration and publication remain owner-held; a passing build does not establish deployment or native FontLab acceptance.
+The site uses fly-january 0.2.1 with the FontLab menu and footer. Author pages under `src_docs/md/`; `docs/` is generated output. Both complete maintained guides live under `src_docs/md/guides/`. Use a separate Python 3.13 environment, install `src_docs/requirements.txt` with `--require-hashes`, run `sh src_docs/build.sh`, then `python -m unittest discover -s tests_docs -v`. Every main push builds and qualifies immutable generated output. Private Pages configuration and publication remain owner-held; a passing build does not establish deployment or native FontLab acceptance.
 
 ## Font UI inspection compositions
 

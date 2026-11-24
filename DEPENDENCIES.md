@@ -26,7 +26,7 @@ keeps fontTools for the browser and preview helpers.
 
 ## Documentation environment
 
-`src_docs/requirements.in` pins fly-january 0.2.0 and its ProperDocs/MaterialX build engines. The Python 3.13 documentation environment installs all 33 packages from the hash-locked `src_docs/requirements.txt`.
+`src_docs/requirements.in` pins fly-january 0.2.1 and its ProperDocs/MaterialX build engines. The Python 3.13 documentation environment installs all 33 packages from the hash-locked `src_docs/requirements.txt`.
 
 # Dependencies
 
