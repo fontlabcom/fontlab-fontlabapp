@@ -247,7 +247,7 @@
     },
     {
       "name": "fly-january",
-      "source_url": "https://pypi.org/project/fly-january/0.3.0/",
+      "source_url": "https://pypi.org/project/fly-january/0.4.0/",
       "scope": "Apache-2.0 licence from the published wheel.",
       "notices": [
         {
@@ -255,7 +255,7 @@
           "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
         }
       ],
-      "version": "0.3.0"
+      "version": "0.4.0"
     },
     {
       "name": "Retained corresponding terms",
@@ -2059,37 +2059,12 @@
     "limit": "Ordered path d tuples are not all SVG geometry. Forty-three tuples match installed icons, including the header-attributed Font Awesome version caret. The two remaining optimized Lucide tuples are bound by exact SCSS source references; no whole-geometry equivalence is claimed."
   },
   "external_services": {
+    "Fly_theme": "Theme stylesheets and scripts load from https://fontlab.dev/fontlab-www-docstheme/fly/latest/.",
     "FontLab_menu": "FontLab chrome loads https://i.fontlab.com/menu/fontlab.js and brand assets.",
     "Adobe_Fonts": "The theme requests the xht3uat, cna4jfp and wck5koo Typekit kits.",
     "Google_Fonts": "MaterialX requests Roboto and Roboto Mono. Fly requests Material Symbols.",
     "PhotoSwipe": "The theme references PhotoSwipe 5.4.4 from jsDelivr with integrity hashes."
   },
   "language_helpers": "The exact35 lunr-languages1.20.0 assets, including Wordcut/TinySegmenter, are omitted under the guarded English-only manifest, not relicensed or represented as shipped.",
-  "theme_assets": [
-    {
-      "path": "assets/fly/fly-bridge.js",
-      "sha256": "86c9984233daffdc756f6abd1f08f34adf072934d02f5a1299491991ff95b108",
-      "installed_path": "fly_january/assets/fly/fly-bridge.js"
-    },
-    {
-      "path": "assets/fly/fly-debug.js",
-      "sha256": "d0238887f0703ec875b61bab4777774a157eacf851e19b96607b01335c6812f1",
-      "installed_path": "fly_january/assets/fly/fly-debug.js"
-    },
-    {
-      "path": "assets/fly/fly-tokens.css",
-      "sha256": "dc2aa7bdae916177c3e2def79b639f24b9a3ffdd14f8dd4d169e2ceb3f559d5b",
-      "installed_path": "fly_january/assets/fly/fly-tokens.css"
-    },
-    {
-      "path": "assets/fly/fly.css",
-      "sha256": "c8fad7393497abadb452738b68da4b8dabead54530085cf9ff9166640c65a28b",
-      "installed_path": "fly_january/assets/fly/fly.css"
-    },
-    {
-      "path": "assets/fly/fly.js",
-      "sha256": "f51ac225265c69c21d841259742588e1909fac4e761fb07bb36bb9f17b6a889c",
-      "installed_path": "fly_january/assets/fly/fly.js"
-    }
-  ]
+  "theme_assets": []
 }

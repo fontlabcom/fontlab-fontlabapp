@@ -67,16 +67,12 @@ class FrontendPayloadTests(unittest.TestCase):
                     self.assertEqual(data.decode().strip(), '## License\n\n[MIT License](http://zenorocha.mit-license.org/) © Zeno Rocha')
         self.assertEqual(count, 25)
 
-    def test_fly_assets_match_the_published_theme(self):
+    def test_remote_theme_leaves_no_local_fly_assets(self):
         theme = importlib.metadata.distribution('fly-january')
-        self.assertEqual(theme.version, '0.3.0')
-        assets = json.loads((ROOT / 'docs/assets/current-frontend-notices.json').read_text())['theme_assets']
-        site = ROOT / 'docs'
-        self.assertEqual({row['path'] for row in assets}, {p.relative_to(site).as_posix() for p in (site / 'assets/fly').rglob('*') if p.is_file()})
-        for row in assets:
-            data = (site / row['path']).read_bytes()
-            self.assertEqual(hashlib.sha256(data).hexdigest(), row['sha256'])
-            self.assertEqual(data, theme.locate_file(row['installed_path']).read_bytes())
+        self.assertEqual(theme.version, '0.4.0')
+        record = json.loads((ROOT / 'docs/assets/current-frontend-notices.json').read_text())
+        self.assertEqual(record['theme_assets'], [])
+        self.assertFalse((ROOT / 'docs/assets/fly').exists())
 
     def test_current_source_map_identities_and_exact_embedded_sources_are_retained(self):
         record = json.loads((ROOT / 'src_docs/md/assets/current-frontend-notices.json').read_text())

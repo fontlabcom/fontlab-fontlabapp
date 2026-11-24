@@ -466,7 +466,7 @@
           "sha256": "314bbef5bf9ab3a776c5b1bb3ae42f0db5de636bfe2b1ddd6e67de3d35384d8b"
         }
       ],
-      "transform": "fly-january 0.3.0 rescales MaterialX rem lengths by 20/14.4."
+      "transform": "fly-january 0.4.0 or later (remote theme assets) rescales MaterialX rem lengths by 20/14.4."
     },
     {
       "path": "assets/stylesheets/main.314bbef5.min.css.map",
@@ -490,7 +490,7 @@
           "sha256": "a45159b56103e8b1ad8240a01ec0235924a2bd19e00572efaf4243e82128792d"
         }
       ],
-      "transform": "fly-january 0.3.0 rescales MaterialX rem lengths by 20/14.4."
+      "transform": "fly-january 0.4.0 or later (remote theme assets) rescales MaterialX rem lengths by 20/14.4."
     },
     {
       "path": "assets/stylesheets/palette.a45159b5.min.css.map",

@@ -88,7 +88,9 @@ class SiteTests(unittest.TestCase):
             with self.subTest(route=route):
                 self.assertEqual([attrs.get('site-label') for tag, attrs in page.tags if tag == 'fontlab-menu'], ['FontLab App'])
                 self.assertEqual(sum(tag == 'fontlab-footer' for tag, _ in page.tags), 1)
-                assets = [urlsplit(link).path.split('assets/fly/')[-1] for link in page.links if 'assets/fly/' in link]
+                cdn = 'https://fontlab.dev/fontlab-www-docstheme/fly/latest/'
+                self.assertFalse(any('assets/fly/' in link for link in page.links))
+                assets = [link.removeprefix(cdn) for link in page.links if link.startswith(cdn)]
                 self.assertCountEqual(assets, ['fly.css', 'fly-bridge.js', 'fly.js'])
                 self.assertEqual([attrs.get('data-md-color-scheme') for tag, attrs in page.tags if tag == 'body'], ['default'])
                 search = [attrs for tag, attrs in page.tags if attrs.get('data-md-component') == 'search-query']

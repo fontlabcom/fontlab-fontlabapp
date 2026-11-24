@@ -161,7 +161,7 @@ installing into its user folder or publishing a site.
 
 ## Documentation source/build site
 
-Configure fly-january 0.3.0 or later and FontLab chrome in `src_docs/mkdocs.yml`. Author `src_docs/md/`; `docs/` is generated output. Keep both complete maintained guides and all catalogue/native qualifiers. Use a separate Python 3.13 hash-locked environment for `sh src_docs/build.sh` and `python -m unittest discover -s tests_docs -v`; host checks remain explicit arm64 Python 3.11. The every-main immutable X/Y workflow is build-only. Private Pages configuration, requests and deployment remain owner-held. Preserve complete generated-output parity, the actual source epoch and normal concurrent-update rejection.
+Configure fly-january 0.4.0 or later (remote theme assets) and FontLab chrome in `src_docs/mkdocs.yml`. Author `src_docs/md/`; `docs/` is generated output. Keep both complete maintained guides and all catalogue/native qualifiers. Use a separate Python 3.13 hash-locked environment for `sh src_docs/build.sh` and `python -m unittest discover -s tests_docs -v`; host checks remain explicit arm64 Python 3.11. The every-main immutable X/Y workflow is build-only. Private Pages configuration, requests and deployment remain owner-held. Preserve complete generated-output parity, the actual source epoch and normal concurrent-update rejection.
 
 ## Integration rounds
 
