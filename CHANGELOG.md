@@ -5,6 +5,25 @@ this_file: CHANGELOG.md
 ## Unreleased
 
 - Site now uses the fly-january 0.2.1 theme (chrome: fontlab).
+- Owner action on PyPI: configure or confirm the trusted publisher for `fontlab-fontlabapp` with repository `fontlabcom/fontlab-fontlabapp`, workflow `release.yml` and environment `pypi`. The local release script already hands the tag to GitHub Actions (`115ff61`, `2b1f388`).
+- Reporters panel screen lookup handles PythonQt value and method bindings and a missing screen (`f3fc3d0`, `a916417`; `test_available_geometry_when_widget_has_no_screen_then_reads_any_primary_screen_binding`).
+- TMetrics follow timing supersedes the 1.1 s baseline: installed v1.2.32 measured 0.22 s on i2-lato and 0.35–0.37 s on KinneyMM (`5c31c89`, `891841f`).
+- TMetrics read the active master’s kerning on Lato through Hairline → Black → Hairline in FontLab 9.1.9813 (v1.2.40 receipt, `07e56be`).
+- Issue 271’s Instamix 1.0.18 stub passed exact-template and four installer/archive checks (`db3c804`). Merge `8c48230` retained those installer bytes and passed the arm64 source suite (17,153 passed, 22 skipped).
+- Node Editing Lab’s table followed Apply, Undo and Redo in FontLab (node coordinate 43 → 53 → 43 → 53, `0450641`).
+- App’s lowercase plugin bundles reached v1.2.31 (`624a07f`); all five kinds loaded from source and a scratch installation, with 139 focused checks passing.
+- Perpendicular Guides now tests the saved-path fence with a legacy font lacking an ID (`81159c3`, `test_font_when_legacy_font_has_no_id_then_saved_path_fences_carrier`).
+- Batch UFO Workbench P2 passed source review and exact-commit CI on main; all 525 rendered files matched (2026-11-10 P2 and public-literal receipts).
+- Native subset-font kerning preserved the edited pair and all 63 stale classes through Undo/Redo and save/reopen (`621033e`, `r14k_*.json`).
+- The Pens editable setup and the App-owned menu seam shipped (2026-11-12 closure entries, `test.sh`, `1c41ec4`); Glyport removed its fallback at `e3364e0` after raising its App floor (CI 43251445671).
+- WP08c S60–S64 source work is present: the geometry and master audits, revision and metric reports, and reference image viewer (2026-11-11 WP08c entries; ten audit tests and six viewer tests).
+- Apply Unicode Map passed refusal, Apply, Undo/Redo and save/reopen without an active Glyph editor (A2 report 17, row U1).
+- All six E06 handles passed Qt drag-distance checks in FontLab (A2 report 17, `e8879d4`); physical drags remain open.
+- Glyph Review star clicks, Delete and Backspace passed with Qt events in FontLab (`r15e_stars.json`); physical input remains open.
+- Issue 253-B’s renderer passed independent review and the sibling-cohort gate (15,160 passed, 22 skipped; 36 documentation tests passed).
+- Built components reopened unlocked in every master with exact Undo/Redo (D26-1, App `be468da`, A2 report 30).
+- S65/S66 have table-based Open Contours and Nodes Near Zones views (`test_wp08_open_contours.py`, `test_wp08_nodes_near_zones.py`); installed and native checks remain open.
+- WP05’s rebuilt API map contains all 1,030 source module names in the generated HTML (merge `8c48230`, source-to-HTML comparison).
 
 ## 2026-11-18 — v1.2.40: TMetrics kerning follows the active master
 
