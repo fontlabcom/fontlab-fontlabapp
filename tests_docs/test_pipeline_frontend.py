@@ -69,7 +69,7 @@ class FrontendPayloadTests(unittest.TestCase):
 
     def test_fly_assets_match_the_published_theme(self):
         theme = importlib.metadata.distribution('fly-january')
-        self.assertEqual(theme.version, '0.1.1')
+        self.assertEqual(theme.version, '0.3.0')
         assets = json.loads((ROOT / 'docs/assets/current-frontend-notices.json').read_text())['theme_assets']
         site = ROOT / 'docs'
         self.assertEqual({row['path'] for row in assets}, {p.relative_to(site).as_posix() for p in (site / 'assets/fly').rglob('*') if p.is_file()})

@@ -247,7 +247,7 @@
     },
     {
       "name": "fly-january",
-      "source_url": "https://pypi.org/project/fly-january/0.1.1/",
+      "source_url": "https://pypi.org/project/fly-january/0.3.0/",
       "scope": "Apache-2.0 licence from the published wheel.",
       "notices": [
         {
@@ -255,7 +255,7 @@
           "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
         }
       ],
-      "version": "0.1.1"
+      "version": "0.3.0"
     },
     {
       "name": "Retained corresponding terms",
@@ -2060,7 +2060,7 @@
   },
   "external_services": {
     "FontLab_menu": "FontLab chrome loads https://i.fontlab.com/menu/fontlab.js and brand assets.",
-    "Adobe_Fonts": "The theme requests the cmv5add, cna4jfp and wck5koo Typekit kits.",
+    "Adobe_Fonts": "The theme requests the xht3uat, cna4jfp and wck5koo Typekit kits.",
     "Google_Fonts": "MaterialX requests Roboto and Roboto Mono. Fly requests Material Symbols.",
     "PhotoSwipe": "The theme references PhotoSwipe 5.4.4 from jsDelivr with integrity hashes."
   },
@@ -2078,12 +2078,12 @@
     },
     {
       "path": "assets/fly/fly-tokens.css",
-      "sha256": "ba1aaf2de7ca7d95f0b53fceb42390d0228b14edfa89a6e57f40fdf66d8bad39",
+      "sha256": "dc2aa7bdae916177c3e2def79b639f24b9a3ffdd14f8dd4d169e2ceb3f559d5b",
       "installed_path": "fly_january/assets/fly/fly-tokens.css"
     },
     {
       "path": "assets/fly/fly.css",
-      "sha256": "24c03d88bb3c3a3d4347a344f7be06b7561544075a3919af69991d3dd69a7f8d",
+      "sha256": "c8fad7393497abadb452738b68da4b8dabead54530085cf9ff9166640c65a28b",
       "installed_path": "fly_january/assets/fly/fly.css"
     },
     {

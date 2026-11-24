@@ -38,7 +38,7 @@ The distribution expression is `Apache-2.0 AND MIT AND BSD-3-Clause AND LicenseR
 
 ## Current English browser payload
 
-The site ships five CSS and JavaScript files from fly-january 0.2.1. The [browser-component record](assets/current-frontend-notices.json) lists their paths and the upstream notices, package archives and source maps for MaterialX 10.1.8. Its Fly stylesheet hashes and Adobe kit list describe the previous theme release.
+The site ships five CSS and JavaScript files from fly-january 0.3.0 or later. The [browser-component record](assets/current-frontend-notices.json) lists their paths and the upstream notices, package archives and source maps for MaterialX 10.1.8.
 
 The [English-only omission manifest](assets/english-search-omissions.json) binds all 35 unused lunr-languages 1.20.0 helpers, including Wordcut and TinySegmenter. The build rejects theme/search-language, corpus, vendor-set/hash and local HTML-reference drift before removing them. Seven core MaterialX assets retain their original bytes. The manifest records both the original and generated hashes for the two MaterialX stylesheets whose rem lengths Fly rescales. Historical complete outputs remain recovery evidence; omitted helpers are not represented as currently distributed or relicensed.
 
@@ -66,7 +66,7 @@ The browser loads FontLab’s menu script from i.fontlab.com, fonts from Adobe a
 | good-listener | 1.2.2 | [readme.md.txt](assets/current-frontend/good-listener/readme.md.txt) |
 | delegate | 3.2.0 | [readme.md.txt](assets/current-frontend/delegate/readme.md.txt) |
 | MaterialX10.1.8 | retained terms | [materialx-10.1.8-LICENSE.txt](assets/current-frontend/retained/materialx-10.1.8-LICENSE.txt) |
-| fly-january | 0.2.1 | [Apache 2.0 licence](assets/current-frontend/retained/apache-2.0.txt.txt) |
+| fly-january | 0.3.0 or later | [Apache 2.0 licence](assets/current-frontend/retained/apache-2.0.txt.txt) |
 | Retained corresponding terms | retained terms | [cc-by-4.0.txt.txt](assets/current-frontend/retained/cc-by-4.0.txt.txt) |
 | Retained corresponding terms | retained terms | [w3c-focus-visible.txt.txt](assets/current-frontend/retained/w3c-focus-visible.txt.txt) |
 | Retained corresponding terms | retained terms | [mit-basecoat-css.txt.txt](assets/current-frontend/retained/mit-basecoat-css.txt.txt) |

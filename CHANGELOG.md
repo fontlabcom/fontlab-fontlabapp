@@ -4,6 +4,8 @@ this_file: CHANGELOG.md
 
 ## Unreleased
 
+- Documentation builds require fly-january 0.3.0 or later.
+
 - Site now uses the fly-january 0.2.1 theme (chrome: fontlab).
 - Owner action on PyPI: configure or confirm the trusted publisher for `fontlab-fontlabapp` with repository `fontlabcom/fontlab-fontlabapp`, workflow `release.yml` and environment `pypi`. The local release script already hands the tag to GitHub Actions (`115ff61`, `2b1f388`).
 - Reporters panel screen lookup handles PythonQt value and method bindings and a missing screen (`f3fc3d0`, `a916417`; `test_available_geometry_when_widget_has_no_screen_then_reads_any_primary_screen_binding`).
