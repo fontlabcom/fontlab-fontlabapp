@@ -348,7 +348,11 @@ class CopiesPanel(SelectionPanel):
     def write(self, package: Any, rows: list[Any]) -> dict[str, Any]:
         """Create glyphs with the facts that apply() scanned just before planning."""
         return glyph_copies.create(
-            package, self.jobs(rows), self.TITLE, self.facts, allow_rebuild=self.consented()
+            package,
+            self.jobs(rows),
+            self.TITLE,
+            self.facts,
+            allow_rebuild=self.consented(),
         )
 
     def result_text(self, result: dict[str, Any]) -> str:

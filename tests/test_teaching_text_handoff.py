@@ -63,7 +63,9 @@ def click(panel, qt, text):
     [b for b in panel.findChildren(qt.QtGui.QPushButton) if b.text() == text][0].click()
 
 
-def test_panel_when_built_then_prefilled_letter_previewed_and_exported(handoff, tmp_path):
+def test_panel_when_built_then_prefilled_letter_previewed_and_exported(
+    handoff, tmp_path
+):
     module, qt, parent = handoff
     panel = module.show(qt, parent, embedded=True)
     assert panel.project.text == "Fam 1.000" and not panel.dirty
@@ -71,11 +73,16 @@ def test_panel_when_built_then_prefilled_letter_previewed_and_exported(handoff, 
     panel.editor.setPlainText("Check kerning")
     assert panel.dirty
     click(panel, qt, "Build")
-    assert panel.status.text().startswith("Letter ready") and "Review scope: 2 glyphs" in panel.letter
+    assert (
+        panel.status.text().startswith("Letter ready")
+        and "Review scope: 2 glyphs" in panel.letter
+    )
     assert "Check kerning" in panel.preview.toPlainText()
     panel.destination.setText(str(tmp_path / "letter.html"))
     click(panel, qt, "Export New")
-    assert (tmp_path / "letter.html").read_text().startswith("<!DOCTYPE html>") and not panel.dirty
+    assert (tmp_path / "letter.html").read_text().startswith(
+        "<!DOCTYPE html>"
+    ) and not panel.dirty
 
 
 def test_panel_when_fields_blank_then_build_refused_in_status(handoff):
@@ -91,14 +98,22 @@ def test_panel_when_copy_then_plain_text_handoff_on_clipboard(handoff, monkeypat
     panel.recipient.setText("Ann")
     panel.editor.setPlainText("Please check")
     copied = []
-    monkeypatch.setattr(qt.QtGui.QApplication, "clipboard", staticmethod(lambda: NS(setText=copied.append)))
+    monkeypatch.setattr(
+        qt.QtGui.QApplication,
+        "clipboard",
+        staticmethod(lambda: NS(setText=copied.append)),
+    )
     click(panel, qt, "Copy")
     assert copied == ["Fam 1.000\nTo: Ann\nPlease check\n2 glyphs\n/A /B"]
 
 
 def test_panel_when_font_label_unavailable_then_status_explains(handoff, monkeypatch):
     module, qt, parent = handoff
-    monkeypatch.setattr(module, "current_font_label", lambda: (_ for _ in ()).throw(ValueError("Open a font")))
+    monkeypatch.setattr(
+        module,
+        "current_font_label",
+        lambda: (_ for _ in ()).throw(ValueError("Open a font")),
+    )
     panel = module.show(qt, parent, embedded=True)
     assert panel.project.text == "" and panel.status.text() == "Open a font"
 
@@ -107,7 +122,10 @@ def test_panel_close_discard_and_failures(handoff, tmp_path):
     module, qt, parent = handoff
     panel = module.show(qt, parent, embedded=True)
     event = NS(ignored=False, accepted=False)
-    event.ignore, event.accept = (lambda: setattr(event, "ignored", True)), (lambda: setattr(event, "accepted", True))
+    event.ignore, event.accept = (
+        (lambda: setattr(event, "ignored", True)),
+        (lambda: setattr(event, "accepted", True)),
+    )
     panel.editor.setPlainText("draft")
     panel.closeEvent(event)
     assert event.ignored and panel in module._PANELS
@@ -152,7 +170,11 @@ def test_show_failure_visible_main_build(handoff, monkeypatch):
     assert window.isVisible()
     window.close()
     module._PANELS.clear()
-    monkeypatch.setattr(qt.QtGui, "QTextBrowser", lambda *a: (_ for _ in ()).throw(RuntimeError("no browser")))
+    monkeypatch.setattr(
+        qt.QtGui,
+        "QTextBrowser",
+        lambda *a: (_ for _ in ()).throw(RuntimeError("no browser")),
+    )
     with pytest.raises(RuntimeError, match="no browser"):
         module.show(qt, parent)
     assert module._PANELS == []

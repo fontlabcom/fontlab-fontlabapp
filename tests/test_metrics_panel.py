@@ -149,13 +149,17 @@ def clean_log():
 
 def widen(by):
     def plan(layer, master):
-        return mp.make_plan(layer, 0, layer.advanceWidth + by, (str(layer.advanceWidth),))
+        return mp.make_plan(
+            layer, 0, layer.advanceWidth + by, (str(layer.advanceWidth),)
+        )
 
     return plan
 
 
 # ---------------------------------------------------------------- pure parts
-@pytest.mark.parametrize(("value", "expected"), [(0.5, 1), (1.5, 2), (2.5, 3), (-0.5, 0), (2.4999, 2)])
+@pytest.mark.parametrize(
+    ("value", "expected"), [(0.5, 1), (1.5, 2), (2.5, 3), (-0.5, 0), (2.4999, 2)]
+)
 def test_unit_when_half_then_rounds_up_not_to_even(value, expected):
     assert mp.unit(value) == expected
 
@@ -163,7 +167,10 @@ def test_unit_when_half_then_rounds_up_not_to_even(value, expected):
 def test_make_plan_when_nothing_moves_then_not_changed():
     layer = Layer("a/Regular", 500)
     assert mp.make_plan(layer, 0, 500, ("x",)) == mp.LayerPlan(0, 500, ("x",), False)
-    assert mp.make_plan(layer, 3, 500, ()).changed and mp.make_plan(layer, 0, 501, ()).changed
+    assert (
+        mp.make_plan(layer, 3, 500, ()).changed
+        and mp.make_plan(layer, 0, 501, ()).changed
+    )
 
 
 def test_ink_edges_when_empty_then_none_else_left_and_right():
@@ -200,7 +207,9 @@ def test_survey_when_mixed_layers_then_skip_notes_in_policy_order():
 
 
 def test_survey_when_planner_returns_text_then_listed_as_skip():
-    entries = mp.survey([glyph("a", 500)], ["Regular"], lambda layer, master: "empty glyph")
+    entries = mp.survey(
+        [glyph("a", 500)], ["Regular"], lambda layer, master: "empty glyph"
+    )
     assert entries[0].plan is None and entries[0].note == "empty glyph"
 
 
@@ -213,7 +222,11 @@ def test_pending_when_no_op_and_skips_then_only_changes():
 def test_shift_and_set_when_dx_then_in_place_transform_changed_and_width():
     layer = Layer("a/Regular", 500)
     mp.shift_and_set(layer, 7, 520, qtgui=GUI)
-    assert LOG == [("transform", "a/Regular", 7), ("changed", "a/Regular"), ("width", "a/Regular", 520)]
+    assert LOG == [
+        ("transform", "a/Regular", 7),
+        ("changed", "a/Regular"),
+        ("width", "a/Regular", 520),
+    ]
 
 
 def test_shift_and_set_when_no_dx_then_width_only():
@@ -231,7 +244,9 @@ def test_shift_and_set_when_update_fails_then_runtime_error_before_width():
 
 def test_read_back_when_width_and_edge_differ_then_one_text_each():
     layer = Layer("a/Regular", 500, left=50)
-    entry = mp.Entry(glyph("a", 1), "Regular", layer, mp.LayerPlan(10, 510, (), True), "")
+    entry = mp.Entry(
+        glyph("a", 1), "Regular", layer, mp.LayerPlan(10, 510, (), True), ""
+    )
     assert mp.read_back(entry, (50, 150)) == [
         "a · Regular: advance 500, planned 510",
         "a · Regular: ink edge 50, planned 60",
@@ -243,16 +258,31 @@ def test_read_back_when_width_and_edge_differ_then_one_text_each():
 def test_commit_when_pending_then_one_notify_with_layers_then_glyphs():
     a, b = glyph("a", 500, 600), glyph("b", 500, 600, auto=("Bold",))
     entries = mp.survey([a, b], ["Regular", "Bold"], widen(10))
-    result = mp.commit("Widen", entries, facts=NO_AUTOS, native=Native(), stamp=STAMP, qtgui=GUI)
+    result = mp.commit(
+        "Widen", entries, facts=NO_AUTOS, native=Native(), stamp=STAMP, qtgui=GUI
+    )
     notify = [e for e in LOG if e[0] == "notify"]
     assert notify == [("notify", "Widen", ["a/Regular", "a/Bold", "a"])]
-    assert [e for e in LOG if e[0] == "init"] == [("init", "a/Regular"), ("init", "a/Bold"), ("init", "a")]
-    assert result == {"pending_note": "", "layers": 2, "glyphs": 1, "auto_skipped": 2, "mismatches": [], "pending_updates": ()}
+    assert [e for e in LOG if e[0] == "init"] == [
+        ("init", "a/Regular"),
+        ("init", "a/Bold"),
+        ("init", "a"),
+    ]
+    assert result == {
+        "pending_note": "",
+        "layers": 2,
+        "glyphs": 1,
+        "auto_skipped": 2,
+        "mismatches": [],
+        "pending_updates": (),
+    }
 
 
 def test_commit_when_nothing_pending_then_zeros_and_no_history():
     entries = mp.survey([glyph("a", 500)], ["Regular"], widen(0))
-    result = mp.commit("Widen", entries, facts=NO_AUTOS, native=Native(), stamp=STAMP, qtgui=GUI)
+    result = mp.commit(
+        "Widen", entries, facts=NO_AUTOS, native=Native(), stamp=STAMP, qtgui=GUI
+    )
     assert result == {"layers": 0, "glyphs": 0, "auto_skipped": 0, "mismatches": []}
     assert LOG == []
 
@@ -261,7 +291,9 @@ def test_commit_when_width_not_stored_then_mismatch_reported():
     a = glyph("a", 500)
     a.layers[0].stubborn = True
     entries = mp.survey([a], ["Regular"], widen(10))
-    result = mp.commit("Widen", entries, facts=NO_AUTOS, native=Native(), stamp=STAMP, qtgui=GUI)
+    result = mp.commit(
+        "Widen", entries, facts=NO_AUTOS, native=Native(), stamp=STAMP, qtgui=GUI
+    )
     assert result["mismatches"] == ["a · Regular: advance 500, planned 510"]
 
 
@@ -271,21 +303,38 @@ def test_commit_when_base_of_auto_then_refused_unless_allowed():
     with pytest.raises(ValueError, match="a: base of auto aacute"):
         mp.commit("Widen", entries, facts=rows, native=Native(), stamp=STAMP, qtgui=GUI)
     assert LOG == []
-    mp.commit("Widen", entries, facts=rows, allow_bases=True, native=Native(), stamp=STAMP, qtgui=GUI)
+    mp.commit(
+        "Widen",
+        entries,
+        facts=rows,
+        allow_bases=True,
+        native=Native(),
+        stamp=STAMP,
+        qtgui=GUI,
+    )
     assert ("width", "a/Regular", 510) in LOG
 
 
 def test_commit_when_shift_fails_then_partial_write_error_after_notify():
     a = glyph("a", 500)
     a.layers[0].update_result = False
-    entries = mp.survey([a], ["Regular"], lambda layer, m: mp.make_plan(layer, 5, 500, ()))
+    entries = mp.survey(
+        [a], ["Regular"], lambda layer, m: mp.make_plan(layer, 5, 500, ())
+    )
     with pytest.raises(history.PartialWriteError, match="Edit > Undo"):
-        mp.commit("Shift", entries, facts=NO_AUTOS, native=Native(), stamp=STAMP, qtgui=GUI)
+        mp.commit(
+            "Shift", entries, facts=NO_AUTOS, native=Native(), stamp=STAMP, qtgui=GUI
+        )
     assert ("notify", "Shift", ["a/Regular", "a"]) in LOG
 
 
 def test_auto_dependants_when_names_overlap_then_sorted_and_names_excluded():
-    rows = facts(("a", False, ()), ("aacute", True, ("a",)), ("b", True, ("a",)), ("c", True, ("b",)))
+    rows = facts(
+        ("a", False, ()),
+        ("aacute", True, ("a",)),
+        ("b", True, ("a",)),
+        ("c", True, ("b",)),
+    )
     assert mp.auto_dependants(rows, {"a"}) == ["aacute", "b", "c"]
     assert mp.auto_dependants(rows, {"a", "b"}) == ["aacute", "c"]
 
@@ -328,7 +377,10 @@ assert not lazy & set(sys.modules), lazy & set(sys.modules)
 """
     result = subprocess.run(
         [sys.executable, "-I", "-S", "-c", script, package_root],
-        capture_output=True, text=True, timeout=20, check=False,
+        capture_output=True,
+        text=True,
+        timeout=20,
+        check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
 
@@ -384,7 +436,16 @@ class Font:
 
 
 class Widget:
-    SIGNALS = frozenset({"valueChanged", "currentIndexChanged", "toggled", "clicked", "finished", "destroyed"})
+    SIGNALS = frozenset(
+        {
+            "valueChanged",
+            "currentIndexChanged",
+            "toggled",
+            "clicked",
+            "finished",
+            "destroyed",
+        }
+    )
 
     def __init__(self, *args, **kwargs):
         self.args, self._signals, self._enabled, self._visible = args, {}, True, True
@@ -515,15 +576,32 @@ class Table(Widget):
         self.cells[row, column] = item
 
     def texts(self, row):
-        return [self.cells[row, c].text for c in sorted(c for r, c in self.cells if r == row)]
+        return [
+            self.cells[row, c].text
+            for c in sorted(c for r, c in self.cells if r == row)
+        ]
 
 
 def fake_qt():
     gui = NS(
-        QAction=Widget, QDialog=Dialog, QLabel=Label, QSpinBox=Spin, QComboBox=Combo, QCheckBox=Check,
-        QPushButton=Widget, QTableWidget=Table, QTableWidgetItem=Item, QVBoxLayout=Widget,
-        QHBoxLayout=Widget, QGridLayout=Widget, QBrush=lambda c: c, QColor=Color,
-        QPalette=Consts(), QAbstractItemView=Consts(), QHeaderView=Consts(), QTransform=Transform,
+        QAction=Widget,
+        QDialog=Dialog,
+        QLabel=Label,
+        QSpinBox=Spin,
+        QComboBox=Combo,
+        QCheckBox=Check,
+        QPushButton=Widget,
+        QTableWidget=Table,
+        QTableWidgetItem=Item,
+        QVBoxLayout=Widget,
+        QHBoxLayout=Widget,
+        QGridLayout=Widget,
+        QBrush=lambda c: c,
+        QColor=Color,
+        QPalette=Consts(),
+        QAbstractItemView=Consts(),
+        QHeaderView=Consts(),
+        QTransform=Transform,
     )
     core = NS(Qt=Consts(), QDateTime=NS(currentDateTimeUtc=lambda: STAMP))
     return NS(QtGui=gui, QtCore=core)
@@ -574,7 +652,10 @@ def widen_panel(module):
         def planner(self, package, glyphs):
             by = self.step.value
             return lambda layer, master: mp.make_plan(
-                layer, 0, layer.advanceWidth + by, (f"{layer.advanceWidth:g}", str(layer.advanceWidth + by))
+                layer,
+                0,
+                layer.advanceWidth + by,
+                (f"{layer.advanceWidth:g}", str(layer.advanceWidth + by)),
             )
 
     return Widen
@@ -588,7 +669,10 @@ def test_panel_type_when_called_then_metrics_panel_class(panel_env):
 def test_panel_when_no_font_then_reason_shown_and_apply_disabled(panel_env):
     module, _ = panel_env
     panel = widen_panel(module)()
-    assert panel.subtitle.text == "Open a font and select glyphs. Then run this script again."
+    assert (
+        panel.subtitle.text
+        == "Open a font and select glyphs. Then run this script again."
+    )
     assert not panel.apply_button.isEnabled()
 
 
@@ -604,11 +688,16 @@ def test_panel_when_hooks_missing_then_not_implemented(panel_env):
 
 def test_panel_when_selection_then_preview_rows_and_status(panel_env):
     module, state = panel_env
-    state.package, state.names = Package([glyph("a", 500, 600), glyph("b", 400)]), ["a", "b"]
+    state.package, state.names = (
+        Package([glyph("a", 500, 600), glyph("b", 400)]),
+        ["a", "b"],
+    )
     panel = widen_panel(module)()
     assert panel.table.texts(0) == ["a · Regular", "500", "510"]
     assert panel.table.texts(1) == ["b · Regular", "400", "410"]
-    assert panel.status.text == "2 layers will change" and panel.apply_button.isEnabled()
+    assert (
+        panel.status.text == "2 layers will change" and panel.apply_button.isEnabled()
+    )
     assert panel.subtitle.text == "Widens by 10. (a, b)"
     panel.scope.pick(1)
     assert panel.status.text == "3 layers will change"
@@ -622,7 +711,9 @@ def test_panel_when_plan_shrinks_to_skip_note_row_then_no_stale_cells(panel_env)
     assert len(panel.table.texts(0)) == 3
     panel.entries = [mp.Entry(glyph("a", 500), "Regular", None, None, mp.MISSING_NOTE)]
     panel.fill_table()
-    assert panel.table.texts(0) == ["a · Regular", mp.MISSING_NOTE], "a reused row keeps no cells from the earlier plan"
+    assert panel.table.texts(0) == ["a · Regular", mp.MISSING_NOTE], (
+        "a reused row keeps no cells from the earlier plan"
+    )
 
 
 def test_panel_when_apply_then_one_undo_step_and_result_status(panel_env):
@@ -631,25 +722,41 @@ def test_panel_when_apply_then_one_undo_step_and_result_status(panel_env):
     panel = widen_panel(module)()
     LOG.clear()
     panel.apply_button.clicked.emit(False)
-    assert [e for e in LOG if e[0] == "notify"] == [("notify", "Widen", ["a/Regular", "a"])]
+    assert [e for e in LOG if e[0] == "notify"] == [
+        ("notify", "Widen", ["a/Regular", "a"])
+    ]
     assert panel.last_result["layers"] == 1
     assert panel.status.text.startswith("Changed 1 layer in 1 glyph")
-    assert panel.status.text.endswith("after Edit > Undo/Redo press Refresh to update the plan")
+    assert panel.status.text.endswith(
+        "after Edit > Undo/Redo press Refresh to update the plan"
+    )
 
 
 def test_panel_when_apply_changes_many_then_status_uses_plurals(panel_env):
     module, state = panel_env
-    state.package, state.names = Package([glyph("a", 500, 600), glyph("b", 500, 600)]), ["a", "b"]
+    state.package, state.names = (
+        Package([glyph("a", 500, 600), glyph("b", 500, 600)]),
+        ["a", "b"],
+    )
     panel = widen_panel(module)()
     panel.apply_button.clicked.emit(False)
-    assert panel.status.text.startswith("Changed 2 layers in 2 glyphs"), panel.status.text
+    assert panel.status.text.startswith("Changed 2 layers in 2 glyphs"), (
+        panel.status.text
+    )
 
 
-def test_panel_when_apply_skips_auto_layers_then_status_counts_layers_skipped_auto(panel_env):
+def test_panel_when_apply_skips_auto_layers_then_status_counts_layers_skipped_auto(
+    panel_env,
+):
     module, state = panel_env
     state.package, state.names = Package([glyph("a", 500, 600)]), ["a"]
     panel = widen_panel(module)()
-    module.commit = lambda *a, **k: {"layers": 1, "glyphs": 1, "auto_skipped": 3, "mismatches": []}
+    module.commit = lambda *a, **k: {
+        "layers": 1,
+        "glyphs": 1,
+        "auto_skipped": 3,
+        "mismatches": [],
+    }
     panel.apply_button.clicked.emit(False)
     assert "3 layers skipped (auto)" in panel.status.text, panel.status.text
     assert "auto layers skipped" not in panel.status.text
@@ -659,13 +766,20 @@ def test_panel_when_apply_skips_one_auto_layer_then_status_uses_singular(panel_e
     module, state = panel_env
     state.package, state.names = Package([glyph("a", 500, 600)]), ["a"]
     panel = widen_panel(module)()
-    module.commit = lambda *a, **k: {"layers": 1, "glyphs": 1, "auto_skipped": 1, "mismatches": []}
+    module.commit = lambda *a, **k: {
+        "layers": 1,
+        "glyphs": 1,
+        "auto_skipped": 1,
+        "mismatches": [],
+    }
     panel.apply_button.clicked.emit(False)
     assert "1 layer skipped (auto)" in panel.status.text, panel.status.text
     assert "1 layers skipped" not in panel.status.text
 
 
-def test_panel_when_base_of_auto_then_apply_blocked_until_tick_for_same_glyphs(panel_env):
+def test_panel_when_base_of_auto_then_apply_blocked_until_tick_for_same_glyphs(
+    panel_env,
+):
     module, state = panel_env
     state.package = Package([glyph("a", 500), glyph("b", 400)])
     state.names = ["a"]
@@ -677,7 +791,9 @@ def test_panel_when_base_of_auto_then_apply_blocked_until_tick_for_same_glyphs(p
     assert panel.apply_button.isEnabled()
     state.names = ["a", "b"]
     panel.selection_button.clicked.emit(False)
-    assert not panel.allow_auto.isChecked(), "the tick belonged to another set of glyphs"
+    assert not panel.allow_auto.isChecked(), (
+        "the tick belonged to another set of glyphs"
+    )
     assert not panel.apply_button.isEnabled()
     panel.allow_auto.tick(True)
     LOG.clear()
@@ -713,7 +829,9 @@ def test_panel_when_glyph_owns_auto_layer_then_listed_and_skipped(panel_env):
     state.package, state.names = Package([glyph("a", 500, 600, auto=("Bold",))]), ["a"]
     panel = widen_panel(module)()
     assert panel.table.texts(0) == ["a · Regular", mp.AUTO_GLYPH_NOTE]
-    assert panel.status.text == "Nothing to change" and not panel.apply_button.isEnabled()
+    assert (
+        panel.status.text == "Nothing to change" and not panel.apply_button.isEnabled()
+    )
 
 
 def test_panel_when_closed_then_signals_disconnected_and_deleted(panel_env):
@@ -733,7 +851,11 @@ def test_metrics_panel_class_when_parsed_then_every_method_documented():
     source = _module_file("_metrics_panel").read_text(encoding="utf-8")
     cls = next(n for n in ast.parse(source).body if isinstance(n, ast.ClassDef))
     assert cls.name == "MetricsPanel" and ast.get_docstring(cls)
-    missing = [f.name for f in cls.body if isinstance(f, ast.FunctionDef) and not ast.get_docstring(f)]
+    missing = [
+        f.name
+        for f in cls.body
+        if isinstance(f, ast.FunctionDef) and not ast.get_docstring(f)
+    ]
     assert not missing, missing
 
 
@@ -741,7 +863,9 @@ def test_metrics_panel_class_when_parsed_then_every_method_documented():
 def test_survey_when_base_and_manual_composite_then_composite_skipped(reverse):
     base = Glyph("n", [Layer("n/L", 500)])
     composite = Glyph("ntilde", [Layer("ntilde/L", 500)])
-    composite.layers[0].shapes = [NS(isComponent=True, shapeData=NS(componentGlyph="n"))]
+    composite.layers[0].shapes = [
+        NS(isComponent=True, shapeData=NS(componentGlyph="n"))
+    ]
     glyphs = [base, composite] if not reverse else [composite, base]
     rows = mp.survey(glyphs, ["L"], lambda l, m: mp.make_plan(l, 20, 500, ()))
     row = next(r for r in rows if r.glyph is composite)
@@ -752,7 +876,9 @@ def test_survey_when_base_and_manual_composite_then_composite_skipped(reverse):
 
 def test_survey_when_manual_composite_alone_then_planned():
     composite = Glyph("ntilde", [Layer("ntilde/L", 500)])
-    composite.layers[0].shapes = [NS(isComponent=True, shapeData=NS(componentGlyph="n"))]
+    composite.layers[0].shapes = [
+        NS(isComponent=True, shapeData=NS(componentGlyph="n"))
+    ]
     rows = mp.survey([composite], ["L"], lambda l, m: mp.make_plan(l, 20, 500, ()))
     assert len(mp.pending(rows)) == 1 and rows[0].note == ""
 
@@ -760,7 +886,9 @@ def test_survey_when_manual_composite_alone_then_planned():
 def test_survey_when_base_only_changes_width_then_composite_still_planned():
     base = Glyph("n", [Layer("n/L", 500)])
     composite = Glyph("ntilde", [Layer("ntilde/L", 500)])
-    composite.layers[0].shapes = [NS(isComponent=True, shapeData=NS(componentGlyph="n"))]
+    composite.layers[0].shapes = [
+        NS(isComponent=True, shapeData=NS(componentGlyph="n"))
+    ]
     rows = mp.survey([base, composite], ["L"], lambda l, m: mp.make_plan(l, 0, 600, ()))
     assert len(mp.pending(rows)) == 2
 
@@ -769,31 +897,48 @@ def test_survey_when_base_only_changes_width_then_composite_still_planned():
 def test_survey_when_unselected_intermediate_base_then_transitive_user_skipped(reverse):
     base = Glyph("a", [Layer("a/L", 500)])
     composite = Glyph("aacute.sc", [Layer("aacute.sc/L", 500)])
-    composite.layers[0].shapes = [NS(isComponent=True, shapeData=NS(componentGlyph="aacute"))]
-    component_facts = facts(("aacute", False, ("a",)), ("aacute.sc", False, ("aacute",)))
+    composite.layers[0].shapes = [
+        NS(isComponent=True, shapeData=NS(componentGlyph="aacute"))
+    ]
+    component_facts = facts(
+        ("aacute", False, ("a",)), ("aacute.sc", False, ("aacute",))
+    )
     glyphs = [base, composite] if not reverse else [composite, base]
-    rows = mp.survey(glyphs, ["L"], lambda l, m: mp.make_plan(l, 20, 500, ()), facts=component_facts)
+    rows = mp.survey(
+        glyphs, ["L"], lambda l, m: mp.make_plan(l, 20, 500, ()), facts=component_facts
+    )
     row = next(r for r in rows if r.glyph is composite)
-    assert row.plan is None and row.note == "aacute.sc: skipped; its base a moves in this step"
+    assert (
+        row.plan is None
+        and row.note == "aacute.sc: skipped; its base a moves in this step"
+    )
     assert len(mp.pending(rows)) == 1
 
 
 def test_survey_when_dependency_cycle_then_terminates_without_skipping_its_own_base():
     base = Glyph("a", [Layer("a/L", 500)])
     component_facts = facts(("aacute", False, ("a",)), ("a", False, ("aacute",)))
-    rows = mp.survey([base], ["L"], lambda l, m: mp.make_plan(l, 20, 500, ()), facts=component_facts)
+    rows = mp.survey(
+        [base], ["L"], lambda l, m: mp.make_plan(l, 20, 500, ()), facts=component_facts
+    )
     assert len(mp.pending(rows)) == 1
 
 
-def test_metrics_panel_when_transitive_user_selected_then_existing_facts_drive_preview(panel_env):
+def test_metrics_panel_when_transitive_user_selected_then_existing_facts_drive_preview(
+    panel_env,
+):
     module, state = panel_env
     base, composite = glyph("a", 500), glyph("aacute.sc", 500)
-    composite.layers[0].shapes = [NS(isComponent=True, shapeData=NS(componentGlyph="aacute"))]
+    composite.layers[0].shapes = [
+        NS(isComponent=True, shapeData=NS(componentGlyph="aacute"))
+    ]
     state.package, state.names = Package([base, composite]), ["a", "aacute.sc"]
     state.facts = facts(("aacute", False, ("a",)), ("aacute.sc", False, ("aacute",)))
     panel = widen_panel(module)()
     # Widen changes only width; use a moving planner and refresh without rescanning.
-    panel.planner = lambda package, glyphs: lambda layer, master: mp.make_plan(layer, 20, 500, ())
+    panel.planner = lambda package, glyphs: (
+        lambda layer, master: mp.make_plan(layer, 20, 500, ())
+    )
     scans = state.scans
     panel.refresh()
     row = next(r for r in panel.entries if r.glyph is composite)
@@ -804,7 +949,9 @@ def test_metrics_panel_when_transitive_user_selected_then_existing_facts_drive_p
 @pytest.mark.parametrize("action", ["actionUndo", "actionRedo"])
 def test_panel_when_history_then_refreshes_captured_target_and_facts(panel_env, action):
     module, state = panel_env
-    state.native.actions = {name: NS(triggered=Signal()) for name in ("actionUndo", "actionRedo")}
+    state.native.actions = {
+        name: NS(triggered=Signal()) for name in ("actionUndo", "actionRedo")
+    }
     a, b = glyph("a", 500, 600), glyph("b", 300, 400)
     state.package, state.names = Package([a, b]), ["a"]
     panel = widen_panel(module)()
@@ -826,16 +973,24 @@ def test_panel_when_history_then_refreshes_captured_target_and_facts(panel_env, 
     panel.selection_button.clicked.emit(False)
     panel.scope.pick(0)
     assert panel.names == ["b"] and panel.entries[0].master == "Bold"
-    callbacks = [slot for signal, slot in panel._connections if signal is state.native.actions[action].triggered]
+    callbacks = [
+        slot
+        for signal, slot in panel._connections
+        if signal is state.native.actions[action].triggered
+    ]
     panel.closeEvent(NS())
     assert not state.native.actions[action].triggered.slots
     scans = state.scans
     callbacks[0]()
-    assert state.scans == scans, "a queued history callback must not read a closed panel"
+    assert state.scans == scans, (
+        "a queued history callback must not read a closed panel"
+    )
 
 
 @pytest.mark.parametrize("missing", ["font", "different font", "glyph", "master"])
-def test_panel_when_refresh_target_missing_then_refuses_without_recapture(panel_env, missing):
+def test_panel_when_refresh_target_missing_then_refuses_without_recapture(
+    panel_env, missing
+):
     module, state = panel_env
     state.package, state.names = Package([glyph("a", 500), glyph("b", 300)]), ["a", "b"]
     panel = widen_panel(module)()
@@ -854,7 +1009,9 @@ def test_panel_when_refresh_target_missing_then_refuses_without_recapture(panel_
     assert panel.subtitle.text
 
 
-def test_panel_when_history_connection_refused_then_manual_refresh_still_works(panel_env):
+def test_panel_when_history_connection_refused_then_manual_refresh_still_works(
+    panel_env,
+):
     module, state = panel_env
     state.package, state.names = Package([glyph("a", 500)]), ["a"]
     state.native.actions = {"actionUndo": NS(triggered=NS(connect=lambda slot: False))}
@@ -866,7 +1023,9 @@ def test_panel_when_history_connection_refused_then_manual_refresh_still_works(p
     assert panel.apply_button.isEnabled() and state.scans == 2
 
 
-def test_panel_when_real_qt_history_then_preserves_uncommitted_settings_and_disconnects(monkeypatch):
+def test_panel_when_real_qt_history_then_preserves_uncommitted_settings_and_disconnects(
+    monkeypatch,
+):
     from _feature_source_qt import owned_application, qt_namespace
     from PySide6 import QtCore, QtGui, QtWidgets
 
@@ -900,10 +1059,16 @@ def test_panel_when_real_qt_history_then_preserves_uncommitted_settings_and_disc
     monkeypatch.setattr(module, "names_selected_names", lambda: ["a"])
     monkeypatch.setattr(module, "scan_auto_facts", scan)
     with owned_application() as app:
-        native.actions = {name: QtGui.QAction(name) for name in ("actionUndo", "actionRedo")}
+        native.actions = {
+            name: QtGui.QAction(name) for name in ("actionUndo", "actionRedo")
+        }
         # The host's own history handler is connected before the follower.
-        native.actions["actionUndo"].triggered.connect(lambda: setattr(target.glyphs["a"].layers[0], "_width", 450))
-        native.actions["actionRedo"].triggered.connect(lambda: setattr(target.glyphs["a"].layers[0], "_width", 500))
+        native.actions["actionUndo"].triggered.connect(
+            lambda: setattr(target.glyphs["a"].layers[0], "_width", 450)
+        )
+        native.actions["actionRedo"].triggered.connect(
+            lambda: setattr(target.glyphs["a"].layers[0], "_width", 500)
+        )
         panel = widen_panel(module)()
         try:
             panel.step.setKeyboardTracking(False)
@@ -917,7 +1082,9 @@ def test_panel_when_real_qt_history_then_preserves_uncommitted_settings_and_disc
             state.facts = facts(("a", False, ()), ("aacute", True, ("a",)))
             native.actions["actionRedo"].trigger()
             assert panel.table.item(0, 1).text() == "500"
-            assert not panel.apply_button.isEnabled() and panel.allow_auto.isVisibleTo(panel)
+            assert not panel.apply_button.isEnabled() and panel.allow_auto.isVisibleTo(
+                panel
+            )
             panel.allow_auto.setChecked(True)
             assert panel.apply_button.isEnabled()
             assert "press Use selection" not in panel.status.text

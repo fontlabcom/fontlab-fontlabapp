@@ -44,25 +44,53 @@ assert "fontlabapp.fontui.lifecycle" not in sys.modules
 """
     # Resolve fontlabapp exactly as this process did, whatever editable install exists.
     env = {**os.environ, "PYTHONPATH": str(Path(ui.__file__).resolve().parents[2])}
-    subprocess.run([sys.executable, "-s", "-c", code, ui.__file__], check=True, cwd=tmp_path, env=env)
+    subprocess.run(
+        [sys.executable, "-s", "-c", code, ui.__file__],
+        check=True,
+        cwd=tmp_path,
+        env=env,
+    )
 
 
 def test_ui_package_exports_exactly_the_declared_factories_and_services():
     import fontlabapp.fontui as ui
 
     assert set(ui.__all__) == set(FACTORIES) | {
-        "BrowserState", "FontListState", "designspace_panel", "features_editor",
-        "font_browser", "glyph_browser", "glyph_preview", "outline", "viewport",
-        "app_shell", "glyph_table", "layer_is_hinted",
-        "current_font", "follow_history", "kerning_snapshot", "metrics_preview", "write_kerning",
-        "metrics_window", "remove_hints", "glyph_view",
-        "anchor_component_studio", "category_report", "owned_panel_type",
-        "hint_tools_window", "raise_ascender_tab", "outline_generators_backends",
-        "cleanup_failed_window", "show_outline_compatibility", "outline_studio", "show_node_editor", "duplicate_nodes",
-        "identity_panel", "identity_route", "identity_studio",
-    }, (
-        "Public names must stay lazy factories"
-    )
+        "BrowserState",
+        "FontListState",
+        "designspace_panel",
+        "features_editor",
+        "font_browser",
+        "glyph_browser",
+        "glyph_preview",
+        "outline",
+        "viewport",
+        "app_shell",
+        "glyph_table",
+        "layer_is_hinted",
+        "current_font",
+        "follow_history",
+        "kerning_snapshot",
+        "metrics_preview",
+        "write_kerning",
+        "metrics_window",
+        "remove_hints",
+        "glyph_view",
+        "anchor_component_studio",
+        "category_report",
+        "owned_panel_type",
+        "hint_tools_window",
+        "raise_ascender_tab",
+        "outline_generators_backends",
+        "cleanup_failed_window",
+        "show_outline_compatibility",
+        "outline_studio",
+        "show_node_editor",
+        "duplicate_nodes",
+        "identity_panel",
+        "identity_route",
+        "identity_studio",
+    }, "Public names must stay lazy factories"
 
 
 def test_construct_when_init_fails_with_widget_then_closes_owner_and_reraises():
@@ -211,7 +239,9 @@ def test_factory_when_fontport_missing_then_import_error_names_the_extra(monkeyp
     for name in [n for n in sys.modules if n.startswith("fontlab_fontport")]:
         monkeypatch.delitem(sys.modules, name)
     monkeypatch.setitem(sys.modules, "fontlab_fontport", None)  # import raises
-    monkeypatch.setitem(sys.modules, "PythonQt", SimpleNamespace(QtGui=Mock(), QtCore=Mock()))
+    monkeypatch.setitem(
+        sys.modules, "PythonQt", SimpleNamespace(QtGui=Mock(), QtCore=Mock())
+    )
     monkeypatch.delitem(sys.modules, "fontlabapp.fontui.groups", raising=False)
     with pytest.raises(ImportError, match=r"fontlab-fontlabapp\[fontport\]"):
         ui.groups_editor(object())
@@ -220,30 +250,44 @@ def test_factory_when_fontport_missing_then_import_error_names_the_extra(monkeyp
 def test_studio_factories_forward_explicit_context(monkeypatch):
     from types import SimpleNamespace
     import fontlabapp.fontui as ui
+
     calls = []
+
     def show(*args, **kwargs):
         calls.append((args, kwargs))
-        return 'owned-window'
-    modules = {name: SimpleNamespace(show=show) for name in ('outline_compatibility', 'outline_studios')}
-    modules['outline_generators'] = SimpleNamespace(backends=lambda: 'services')
+        return "owned-window"
+
+    modules = {
+        name: SimpleNamespace(show=show)
+        for name in ("outline_compatibility", "outline_studios")
+    }
+    modules["outline_generators"] = SimpleNamespace(backends=lambda: "services")
+
     class Raise:
         def __init__(self, studio, backend):
             self.studio, self.backend = studio, backend
-    modules['raise_ascender'] = SimpleNamespace(RaiseAscender=Raise)
-    monkeypatch.setattr(ui, '_load', modules.__getitem__)
-    assert ui.show_outline_compatibility('parent', font='font') == 'owned-window'
-    assert ui.outline_studio('Transform Studio', 'parent', package='package') == 'owned-window'
-    assert calls == [(('parent',), {'font': 'font'}),
-                     (('Transform Studio', 'parent'), {'package': 'package'})]
-    assert ui.outline_generators_backends() == 'services'
-    owner = ui.raise_ascender_tab('studio', backend='native')
-    assert (owner.studio, owner.backend) == ('studio', 'native')
+
+    modules["raise_ascender"] = SimpleNamespace(RaiseAscender=Raise)
+    monkeypatch.setattr(ui, "_load", modules.__getitem__)
+    assert ui.show_outline_compatibility("parent", font="font") == "owned-window"
+    assert (
+        ui.outline_studio("Transform Studio", "parent", package="package")
+        == "owned-window"
+    )
+    assert calls == [
+        (("parent",), {"font": "font"}),
+        (("Transform Studio", "parent"), {"package": "package"}),
+    ]
+    assert ui.outline_generators_backends() == "services"
+    owner = ui.raise_ascender_tab("studio", backend="native")
+    assert (owner.studio, owner.backend) == ("studio", "native")
 
 
 def test_cleanup_service_retains_failed_owner_and_original_error():
     from types import SimpleNamespace
     import fontlabapp.fontui as ui
-    opened = ValueError('setup failed')
+
+    opened = ValueError("setup failed")
     closed = []
     owner = SimpleNamespace(close=lambda: closed.append(True))
     ui.cleanup_failed_window(owner, opened)
@@ -255,18 +299,26 @@ def test_cleanup_service_retains_failed_owner_and_original_error():
     assert caught.value.exceptions[0] is opened
 
 
-@pytest.mark.parametrize('factory,module,member', [
-    ('glyph_view', 'tglyph', 'TGlyph'),
-    ('metrics_preview', 'tmetrics', 'TMetrics'),
-])
-@pytest.mark.parametrize('built_widget', [False, True])
+@pytest.mark.parametrize(
+    "factory,module,member",
+    [
+        ("glyph_view", "tglyph", "TGlyph"),
+        ("metrics_preview", "tmetrics", "TMetrics"),
+    ],
+)
+@pytest.mark.parametrize("built_widget", [False, True])
 def test_preview_factory_when_construction_interrupted_then_closes_owned_widget_only(
-    monkeypatch, factory, module, member, built_widget,
+    monkeypatch,
+    factory,
+    module,
+    member,
+    built_widget,
 ):
     from types import SimpleNamespace
     import fontlabapp.fontui as ui
+
     closed = []
-    error = KeyboardInterrupt('native construction interrupted')
+    error = KeyboardInterrupt("native construction interrupted")
 
     class Interrupted:
         def __init__(self, *args, **kwargs):
@@ -277,14 +329,18 @@ def test_preview_factory_when_construction_interrupted_then_closes_owned_widget_
         def close(self):
             closed.append(self)
 
-    monkeypatch.setattr(ui, '_load', lambda name: SimpleNamespace(**{member: Interrupted}))
+    monkeypatch.setattr(
+        ui, "_load", lambda name: SimpleNamespace(**{member: Interrupted})
+    )
     with pytest.raises(KeyboardInterrupt) as caught:
-        getattr(ui, factory)('font', read_only=True)
+        getattr(ui, factory)("font", read_only=True)
     assert caught.value is error
     assert len(closed) == int(built_widget)
 
 
-def test_metrics_preview_when_constructed_then_preserves_read_only_and_native_context(monkeypatch):
+def test_metrics_preview_when_constructed_then_preserves_read_only_and_native_context(
+    monkeypatch,
+):
     from types import SimpleNamespace
     import fontlabapp.fontui as ui
 
@@ -292,30 +348,49 @@ def test_metrics_preview_when_constructed_then_preserves_read_only_and_native_co
         def __init__(self, *args, **kwargs):
             self.args, self.options = args, kwargs
 
-    monkeypatch.setattr(ui, '_load', lambda name: SimpleNamespace(TMetrics=Preview))
+    monkeypatch.setattr(ui, "_load", lambda name: SimpleNamespace(TMetrics=Preview))
     check = object()
-    owner = ui.metrics_preview('font', 'parent', text='AV', controls=True, layer='Bold',
-                               label_prefix='Proof', hint_check=check, read_only=True)
-    assert owner.args == ('font', 'parent', None, 'AV')
-    assert owner.options == dict(controls=True, layer='Bold', label_prefix='Proof',
-                                 hint_check=check, read_only=True)
+    owner = ui.metrics_preview(
+        "font",
+        "parent",
+        text="AV",
+        controls=True,
+        layer="Bold",
+        label_prefix="Proof",
+        hint_check=check,
+        read_only=True,
+    )
+    assert owner.args == ("font", "parent", None, "AV")
+    assert owner.options == dict(
+        controls=True,
+        layer="Bold",
+        label_prefix="Proof",
+        hint_check=check,
+        read_only=True,
+    )
 
 
 def test_node_services_forward_parent_and_exact_duplicate_policy(monkeypatch):
     from types import SimpleNamespace
     import fontlabapp.fontui as ui
+
     calls = []
+
     def show(**kwargs):
         calls.append(kwargs)
-        return 'editor'
+        return "editor"
+
     def duplicate(mode):
         calls.append(mode)
         return 3
+
     modules = {
-        'node_editor': SimpleNamespace(show=show),
-        'node_editor.session': SimpleNamespace(native=SimpleNamespace(duplicate_selected_nodes=duplicate)),
+        "node_editor": SimpleNamespace(show=show),
+        "node_editor.session": SimpleNamespace(
+            native=SimpleNamespace(duplicate_selected_nodes=duplicate)
+        ),
     }
-    monkeypatch.setattr(ui, '_load', modules.__getitem__)
-    assert ui.show_node_editor('parent') == 'editor'
-    assert ui.duplicate_nodes('end') == 3
-    assert calls == [{'parent': 'parent'}, 'end']
+    monkeypatch.setattr(ui, "_load", modules.__getitem__)
+    assert ui.show_node_editor("parent") == "editor"
+    assert ui.duplicate_nodes("end") == 3
+    assert calls == [{"parent": "parent"}, "end"]

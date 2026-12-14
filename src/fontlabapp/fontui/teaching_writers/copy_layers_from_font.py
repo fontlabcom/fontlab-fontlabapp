@@ -397,7 +397,12 @@ def apply_plan(plan: dict[str, Any], confirmed: bool) -> dict[str, Any]:
         prepared.append((row, glyph, body, target, stage, steps, shapes))
         owners[row["name"]] = glyph
     if not prepared:
-        return {"pending_updates": (), "pending_note": "", "changed": 0, "kept": len(rows)}
+        return {
+            "pending_updates": (),
+            "pending_note": "",
+            "changed": 0,
+            "kept": len(rows),
+        }
     made, failures = [], []
 
     def mutate() -> list[Any]:
@@ -477,7 +482,12 @@ def apply_plan(plan: dict[str, Any], confirmed: bool) -> dict[str, Any]:
         raise RuntimeError(
             "Native changes may remain; use Edit > Undo. " + "; ".join(done.mismatches)
         )
-    return {"pending_note": done.pending_note, "pending_updates": done.pending_updates, "changed": len(prepared), "kept": sum(bool(r["note"]) for r in rows)}
+    return {
+        "pending_note": done.pending_note,
+        "pending_updates": done.pending_updates,
+        "changed": len(prepared),
+        "kept": sum(bool(r["note"]) for r in rows),
+    }
 
 
 def panel_type() -> type:
@@ -623,7 +633,11 @@ def panel_type() -> type:
                 result = apply_plan(self.plan_data, bool(self.confirm_box.isChecked()))
                 self.status.setText(
                     f"Copied {result['changed']} layers; kept {result['kept']}. One Undo step."
-                    + (" · " + result["pending_note"] if result.get("pending_note") else "")
+                    + (
+                        " · " + result["pending_note"]
+                        if result.get("pending_note")
+                        else ""
+                    )
                 )
             finally:
                 self.plan_data = None
@@ -643,4 +657,3 @@ def main() -> None:
         scripting.show_script_dialog(panel_type(), KEY)
     except (ValueError, RuntimeError) as error:
         print(f"{TITLE}: {error}")
-

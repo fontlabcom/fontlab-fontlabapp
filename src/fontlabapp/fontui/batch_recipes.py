@@ -1,6 +1,7 @@
 # this_file: src/fontlabapp/fontui/batch_recipes.py
 # SPDX-License-Identifier: Apache-2.0
 """Recipe-only affine controls and explicit batch UFO execution in one window."""
+
 from typing import Any
 
 __all__ = ["show"]
@@ -33,7 +34,9 @@ class _Workbench:
             "Edit an affine recipe; no font or geometry preview is opened. "
             "Choose source UFO directories, a destination and an external Python "
             "with Fontport. Start writes new UFOs without overwriting existing "
-            "files. Cancel stops between files; completed outputs remain.", content)
+            "files. Cancel stops between files; completed outputs remain.",
+            content,
+        )
         note.setWordWrap(True)
         layout.addWidget(note)
         self.editor = transform_editor(None, parent=content)
@@ -46,9 +49,12 @@ class _Workbench:
             label = form.labelForField(control)
             if label is not None:
                 label.hide()
-        for control in (self.editor.canvas, self.editor.compare_control,
-                        self.editor.script_view,
-                        *(button for key, button in self.editor.buttons.items() if key != "reset")):
+        for control in (
+            self.editor.canvas,
+            self.editor.compare_control,
+            self.editor.script_view,
+            *(button for key, button in self.editor.buttons.items() if key != "reset"),
+        ):
             control.hide()
         layout.addWidget(self.editor.widget)
         self.panel = batch_panel(self.recipe, parent=content, python=self.python)
@@ -122,13 +128,19 @@ class _Workbench:
     def close(self) -> None:
         """A closer for release_owned; verify both real child ACKs explicitly."""
         for role, peer in reversed(self.peers):
-            complete = (peer._batch_close is not None and peer._batch_close["complete"]
-                        if role == "panel" else peer._close_complete)
+            complete = (
+                peer._batch_close is not None and peer._batch_close["complete"]
+                if role == "panel"
+                else peer._close_complete
+            )
             if complete:
                 continue
             peer.close()
-            complete = (peer._batch_close is not None and peer._batch_close["complete"]
-                        if role == "panel" else peer._close_complete)
+            complete = (
+                peer._batch_close is not None and peer._batch_close["complete"]
+                if role == "panel"
+                else peer._close_complete
+            )
             if not complete:
                 raise RuntimeError("Batch workbench child cleanup is incomplete")
 
@@ -161,8 +173,12 @@ class _Workbench:
             peer = getattr(failure, "owner", None)
             if isinstance(peer, OwnedWidget):
                 self.owned = peer
-            elif isinstance(peer, Owned) and all(peer is not item for _, item in self.peers):
-                self.peers.append(("panel" if isinstance(peer, BatchPanel) else "editor", peer))
+            elif isinstance(peer, Owned) and all(
+                peer is not item for _, item in self.peers
+            ):
+                self.peers.append(
+                    ("panel" if isinstance(peer, BatchPanel) else "editor", peer)
+                )
             if isinstance(failure, BaseExceptionGroup):
                 failures.extend(failure.exceptions)
 

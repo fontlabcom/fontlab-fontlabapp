@@ -62,7 +62,10 @@ def test_object_slug_when_qt_object_name_then_snake(object_name, expected):
 
 
 def test_assign_names_when_unique_then_plain_snake():
-    entries = [("&Next Glyph", "actionBrowse_Next", True), ("&Previous Glyph", "actionBrowse_Previous", True)]
+    entries = [
+        ("&Next Glyph", "actionBrowse_Next", True),
+        ("&Previous Glyph", "actionBrowse_Previous", True),
+    ]
     assert assign_names(entries) == ["next_glyph", "previous_glyph"]
 
 
@@ -80,16 +83,24 @@ def test_assign_names_when_collision_without_object_name_then_numbered_suffix():
 
 
 def test_assign_names_when_object_slug_taken_then_numbered_suffix():
-    entries = [("Remove Anchors", "actionRemove_Anchors", True), ("Remove Anchors", "actionRemove_Anchors", False)]
+    entries = [
+        ("Remove Anchors", "actionRemove_Anchors", True),
+        ("Remove Anchors", "actionRemove_Anchors", False),
+    ]
     assert assign_names(entries) == ["remove_anchors", "remove_anchors_2"]
 
 
 def test_assign_names_when_empty_label_then_object_slug_then_item():
-    assert assign_names([("", "actionFoo_Bar", True), ("", "", True)]) == ["foo_bar", "item"]
+    assert assign_names([("", "actionFoo_Bar", True), ("", "", True)]) == [
+        "foo_bar",
+        "item",
+    ]
 
 
 def test_assign_names_when_reserved_then_trailing_underscore():
-    assert assign_names([("Path", "", True), ("Title", "", True)], reserved={"path", "title"}) == ["path_", "title_"]
+    assert assign_names(
+        [("Path", "", True), ("Title", "", True)], reserved={"path", "title"}
+    ) == ["path_", "title_"]
 
 
 def test_assign_names_when_same_input_then_deterministic():
@@ -98,7 +109,10 @@ def test_assign_names_when_same_input_then_deterministic():
 
 
 def test_assign_names_when_visibility_flips_then_names_follow_object_names():
-    a = [("Flatten Glyph", "actionFogFlatten_Glyph", True), ("&Flatten Glyph", "actionFlatten_Glyph", False)]
+    a = [
+        ("Flatten Glyph", "actionFogFlatten_Glyph", True),
+        ("&Flatten Glyph", "actionFlatten_Glyph", False),
+    ]
     b = [(label, obj, not visible) for label, obj, visible in a]
     assert assign_names(a) == assign_names(b) == ["fog_flatten_glyph", "flatten_glyph"]
 

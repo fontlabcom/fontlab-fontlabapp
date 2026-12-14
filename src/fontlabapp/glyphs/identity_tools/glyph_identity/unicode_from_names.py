@@ -213,8 +213,14 @@ def unicode_write_guard(package_id: int) -> None:
 
 
 def apply_unicodes(
-    native: Any, qtcore: Any, package_id: int, names: list[str], overwrite: bool
-, *, disclosure: dict[str, Any] | None = None) -> list[str]:
+    native: Any,
+    qtcore: Any,
+    package_id: int,
+    names: list[str],
+    overwrite: bool,
+    *,
+    disclosure: dict[str, Any] | None = None,
+) -> list[str]:
     """Assign the implied code points to NAMES. One Undo step. Return names changed.
 
     Rescan first, so a stale preview cannot write. Raise ValueError for an
@@ -250,6 +256,7 @@ def apply_unicodes(
         stamp=qtcore.QDateTime.currentDateTimeUtc(),
     )
     import fontlabapp.core.edit_guards as _guards
+
     _guards.disclose(_done, disclosure)
     return [entry.name for entry, _ in todo]
 
@@ -266,6 +273,7 @@ def _dialog_type() -> type:
     from fontlabapp.core.scripting import names_dialog_type, names_selected_names
 
     import fontlab as native
+
     QtCore, QtGui = qt.QtCore, qt.QtGui
 
     class UnicodeFromNames(names_dialog_type()):
@@ -390,12 +398,15 @@ def _dialog_type() -> type:
                     f"{todo} to assign · {blocked} blocked · {same} already right"
                 )
             finally:
-                self.table.horizontalHeader().setSectionResizeMode(QtGui.QHeaderView.Interactive)
+                self.table.horizontalHeader().setSectionResizeMode(
+                    QtGui.QHeaderView.Interactive
+                )
                 self.table.setSortingEnabled(True)
 
         def apply(self) -> None:
             """Assign the implied code points. One Undo step."""
             import fontlabapp.core.edit_guards as result_guards
+
             disclosure = {"pending_updates": (), "pending_note": ""}
             changed = apply_unicodes(
                 native,
@@ -403,12 +414,17 @@ def _dialog_type() -> type:
                 self.facts.package_id if self.facts else -1,
                 self.scope_names(),
                 self.overwrite.isChecked(),
-            disclosure=disclosure)
+                disclosure=disclosure,
+            )
             self.last_result = {"changed": changed}
             self.last_result.update(disclosure)
             self.reload()
             noun = "code point" if len(changed) == 1 else "code points"
-            self.status.setText(result_guards.append_note((f"Assigned {len(changed)} {noun}"), disclosure))
+            self.status.setText(
+                result_guards.append_note(
+                    (f"Assigned {len(changed)} {noun}"), disclosure
+                )
+            )
 
     return UnicodeFromNames
 

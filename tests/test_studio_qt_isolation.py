@@ -17,11 +17,17 @@ def test_isolated_studio_modules_when_test_ends_then_previous_modules_and_attrs_
     sentinel = type(sys)(NAME)
     sys.modules[NAME] = sentinel
     setattr(parent, LEAF, sentinel)
-    gen = isolated_studio_modules.__wrapped__() if hasattr(isolated_studio_modules, "__wrapped__") else None
+    gen = (
+        isolated_studio_modules.__wrapped__()
+        if hasattr(isolated_studio_modules, "__wrapped__")
+        else None
+    )
     assert gen is not None, "fixture function not reachable"
     try:
         next(gen)
-        assert NAME not in sys.modules, "cached studio module must be removed for the test"
+        assert NAME not in sys.modules, (
+            "cached studio module must be removed for the test"
+        )
         fresh = type(sys)(f"{PARENT}.wp03_fresh")
         sys.modules[fresh.__name__] = fresh
         setattr(parent, "wp03_fresh", fresh)
@@ -29,8 +35,12 @@ def test_isolated_studio_modules_when_test_ends_then_previous_modules_and_attrs_
             next(gen)
         assert sys.modules[NAME] is sentinel
         assert getattr(parent, LEAF) is sentinel
-        assert fresh.__name__ not in sys.modules, "modules imported by the test must be dropped"
-        assert not hasattr(parent, "wp03_fresh"), "parent attribute of a dropped module must go"
+        assert fresh.__name__ not in sys.modules, (
+            "modules imported by the test must be dropped"
+        )
+        assert not hasattr(parent, "wp03_fresh"), (
+            "parent attribute of a dropped module must go"
+        )
     finally:
         sys.modules.pop(NAME, None)
         sys.modules.pop(f"{PARENT}.wp03_fresh", None)

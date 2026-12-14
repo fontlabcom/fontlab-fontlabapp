@@ -18,11 +18,24 @@ from collections.abc import Callable, Iterable
 from typing import Any
 
 import fontlabapp.fontui as fontui
-from fontlabapp.core.scripting import kerning_tool_backends, names_selected_names, select_glyphs
+from fontlabapp.core.scripting import (
+    kerning_tool_backends,
+    names_selected_names,
+    select_glyphs,
+)
 
 NO_FONT = "Open a font first."
 #: Failures shown in the status line instead of raised.
-ERRORS = (ValueError, TimeoutError, RuntimeError, ImportError, OSError, KeyError, TypeError, AttributeError)
+ERRORS = (
+    ValueError,
+    TimeoutError,
+    RuntimeError,
+    ImportError,
+    OSError,
+    KeyError,
+    TypeError,
+    AttributeError,
+)
 
 
 def pair_text(left: str, right: str) -> str:
@@ -46,8 +59,14 @@ def counts(per_master: dict[str, int]) -> str:
 class Tool:
     """One Kerning Browser or Kerning Batch window's shared state; tabs subscribe with ``views``."""
 
-    def __init__(self, shell: Any, app: str, *, font: Callable[[], Any] | None = None,
-                 backends: Callable[[], Any] = kerning_tool_backends) -> None:
+    def __init__(
+        self,
+        shell: Any,
+        app: str,
+        *,
+        font: Callable[[], Any] | None = None,
+        backends: Callable[[], Any] = kerning_tool_backends,
+    ) -> None:
         self.shell = shell
         self.app = app
         self._font = font or fontui.current_font
@@ -80,13 +99,24 @@ class Tool:
         """
         try:
             self.package = self.shell.package()
-            masters = [] if self.package is None else [str(m) for m in self.package.masters]
+            masters = (
+                [] if self.package is None else [str(m) for m in self.package.masters]
+            )
             current = "" if self.package is None else str(self.package.master)
             problem = NO_FONT if self.package is None else ""
         except ERRORS as error:
-            self.package, masters, current, problem = None, [], "", f"{self.app}: {error}"
+            self.package, masters, current, problem = (
+                None,
+                [],
+                "",
+                f"{self.app}: {error}",
+            )
         self.masters, self.current = masters, current
-        if problem in ("", NO_FONT) and self.preview is None and self.preview_factory is not None:
+        if (
+            problem in ("", NO_FONT)
+            and self.preview is None
+            and self.preview_factory is not None
+        ):
             self.preview = self.preview_factory()
             if self.preview is not None:
                 self.shell.set_preview(self.preview)
@@ -134,8 +164,14 @@ class Tool:
     def _member(self, side: str, master: str | None) -> str | None:
         if not side.startswith("@"):
             return side
-        snapshot = fontui.kerning_snapshot(self.package) if self.package is not None else None
-        groups = snapshot.groups.get(master or self.current, {}) if snapshot is not None else {}
+        snapshot = (
+            fontui.kerning_snapshot(self.package) if self.package is not None else None
+        )
+        groups = (
+            snapshot.groups.get(master or self.current, {})
+            if snapshot is not None
+            else {}
+        )
         members = groups.get(side[1:], ((), ""))[0]
         return next(iter(members), None)
 
@@ -149,9 +185,13 @@ class Tool:
             raise ValueError("Nothing to apply; use Refresh.")
         self.shell.package()
         try:
-            return bool(fontui.write_kerning(self.package, edits, label, expected=expected))
+            return bool(
+                fontui.write_kerning(self.package, edits, label, expected=expected)
+            )
         except RuntimeError as error:
-            raise RuntimeError(f"{error} Native changes may remain; use Edit > Undo.") from error
+            raise RuntimeError(
+                f"{error} Native changes may remain; use Edit > Undo."
+            ) from error
 
 
 __all__ = ["ERRORS", "NO_FONT", "Tool", "counts", "pair_text", "side_name"]

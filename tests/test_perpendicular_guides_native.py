@@ -51,7 +51,13 @@ def host(monkeypatch):
 
 def test_append_preserves_original_ids_one_notification_no_refresh(host):
     result = m.execute()
-    assert result == {"guides": 1, "layers": 1, "messages": (), "pending_updates": (), "pending_note": ""}
+    assert result == {
+        "guides": 1,
+        "layers": 1,
+        "messages": (),
+        "pending_updates": (),
+        "pending_note": "",
+    }
     assert host.layer.guidelines[0].id == 90
     assert [row[0] for row in host.calls] == [
         "history-layer",
@@ -178,8 +184,10 @@ def test_capture_uses_true_bounds_and_mapped_own_selected_nodes(monkeypatch):
         lambda d: NS(occurrences=[occurrence], context=(1, 2), carriers=()),
     )
     monkeypatch.setattr(m, "dependency_values", lambda p: ())
+
     def forbidden_queue():
         raise AssertionError("Capture must not read or refuse the native update queue")
+
     monkeypatch.setattr(
         m, "_native", lambda n: NS(flGlyph=NS(updatedFgGlyphs=forbidden_queue))
     )
@@ -357,19 +365,27 @@ def test_snapshot_retains_native_carrier_until_snapshot_release(monkeypatch):
 
 
 @pytest.mark.parametrize("fail", [False, True])
-def test_queue_is_read_once_disclosed_before_append_and_never_cleared(host, capsys, fail):
+def test_queue_is_read_once_disclosed_before_append_and_never_cleared(
+    host, capsys, fail
+):
     reads = []
+
     def queue():
         reads.append(True)
         assert len(reads) == 1, "Read the queue once, never clear or recheck it"
         return (777, 888)
+
     host.native.flGlyph.updatedFgGlyphs = queue
     append = host.layer.appendGuidelines
+
     def append_checked(rows):
-        assert capsys.readouterr().out.count("8537") == 1, "Disclose before a possible partial write"
+        assert capsys.readouterr().out.count("8537") == 1, (
+            "Disclose before a possible partial write"
+        )
         append(rows)
         if fail:
             raise RuntimeError("partial append")
+
     host.layer.appendGuidelines = append_checked
     if fail:
         with pytest.raises(RuntimeError, match="Edit > Undo"):
@@ -383,8 +399,10 @@ def test_queue_is_read_once_disclosed_before_append_and_never_cleared(host, caps
 
 def test_noop_never_reads_pending_queue_or_warns(host, monkeypatch, capsys):
     from dataclasses import replace
+
     def forbidden():
         raise AssertionError("No-op does not reach the native queue")
+
     host.native.flGlyph.updatedFgGlyphs = forbidden
     monkeypatch.setattr(m, "capture", lambda deadline: replace(host.source, nodes=()))
     result = m.execute()
@@ -393,10 +411,17 @@ def test_noop_never_reads_pending_queue_or_warns(host, monkeypatch, capsys):
 
 
 @pytest.mark.parametrize("failures", range(1, 16))
-def test_all_finalization_errors_are_retained_without_skipping_notification(host, failures):
+def test_all_finalization_errors_are_retained_without_skipping_notification(
+    host, failures
+):
     from fontlabapp.core.history.glyphs import PartialWriteError
-    errors = [RuntimeError(name) for name in ("append", "stamp-before", "notify", "stamp-after")]
+
+    errors = [
+        RuntimeError(name)
+        for name in ("append", "stamp-before", "notify", "stamp-after")
+    ]
     stages = []
+
     class Glyph(NS):
         def __setattr__(self, name, value):
             if name == "lastModified":
@@ -405,35 +430,47 @@ def test_all_finalization_errors_are_retained_without_skipping_notification(host
                 if failures & (1 << index):
                     raise errors[index]
             super().__setattr__(name, value)
+
     glyph = Glyph(name="A", checkInitHistoryState=host.glyph.checkInitHistoryState)
     host.source.occurrence.glyph = glyph
     append = host.layer.appendGuidelines
+
     def attempt(rows):
         stages.append("append")
         append(rows)
         if failures & 1:
             raise errors[0]
+
     def notify(*args):
         stages.append("notify")
         if failures & 4:
             raise errors[2]
+
     host.layer.appendGuidelines = attempt
     host.native.flItems = lambda: NS(notifyChangesApplied=notify)
     with pytest.raises(PartialWriteError) as caught:
         m.write(host.source, ((1, 2, 0),), monotonic() + 2)
-    expected = tuple(error for index, error in enumerate(errors) if failures & (1 << index))
-    assert caught.value.errors == expected, "Keep every original exception in occurrence order"
+    expected = tuple(
+        error for index, error in enumerate(errors) if failures & (1 << index)
+    )
+    assert caught.value.errors == expected, (
+        "Keep every original exception in occurrence order"
+    )
     assert caught.value.__cause__ is expected[0]
     assert "Edit > Undo" in str(caught.value)
-    assert stages == ["append", "stamp-before", "notify", "stamp-after"], "Final notification must still be attempted once"
+    assert stages == ["append", "stamp-before", "notify", "stamp-after"], (
+        "Final notification must still be attempted once"
+    )
 
 
 def test_deadline_before_append_does_not_stamp_or_notify(host, monkeypatch):
     checks = []
+
     def expire(deadline):
         checks.append(True)
         if len(checks) == 3:
             raise TimeoutError("before append")
+
     monkeypatch.setattr(m, "check", expire)
     with pytest.raises(TimeoutError, match="before append"):
         m.write(host.source, ((1, 2, 0),), monotonic() + 2)
@@ -444,9 +481,11 @@ def test_deadline_before_append_does_not_stamp_or_notify(host, monkeypatch):
 
 def test_interruption_after_append_still_finalizes_and_propagates(host):
     interruption = KeyboardInterrupt("cancelled")
+
     def append(rows):
         host.layer.guidelines.extend(rows)
         raise interruption
+
     host.layer.appendGuidelines = append
     with pytest.raises(KeyboardInterrupt) as caught:
         m.write(host.source, ((1, 2, 0),), monotonic() + 2)
@@ -457,10 +496,14 @@ def test_interruption_after_append_still_finalizes_and_propagates(host):
 
 @pytest.mark.parametrize("interrupt_stage", range(4))
 def test_interrupt_at_each_stage_retains_cleanup_diagnostics(host, interrupt_stage):
-    errors = [RuntimeError(name) for name in ("append", "stamp-before", "notify", "stamp-after")]
+    errors = [
+        RuntimeError(name)
+        for name in ("append", "stamp-before", "notify", "stamp-after")
+    ]
     interruption = KeyboardInterrupt("cancelled")
     errors[interrupt_stage] = interruption
     stages = []
+
     class Glyph(NS):
         def __setattr__(self, name, value):
             if name == "lastModified":
@@ -468,20 +511,28 @@ def test_interrupt_at_each_stage_retains_cleanup_diagnostics(host, interrupt_sta
                 stages.append(index)
                 raise errors[index]
             super().__setattr__(name, value)
-    host.source.occurrence.glyph = Glyph(name="A", checkInitHistoryState=host.glyph.checkInitHistoryState)
+
+    host.source.occurrence.glyph = Glyph(
+        name="A", checkInitHistoryState=host.glyph.checkInitHistoryState
+    )
+
     def append(rows):
         stages.append(0)
         host.layer.guidelines.extend(rows)
         raise errors[0]
+
     def notify(*args):
         stages.append(2)
         raise errors[2]
+
     host.layer.appendGuidelines = append
     host.native.flItems = lambda: NS(notifyChangesApplied=notify)
     with pytest.raises(KeyboardInterrupt) as caught:
         m.write(host.source, ((1, 2, 0),), monotonic() + 2)
     assert caught.value is interruption
-    assert stages == [0, 1, 2, 3], "Interruption must not skip remaining cleanup attempts"
+    assert stages == [0, 1, 2, 3], (
+        "Interruption must not skip remaining cleanup attempts"
+    )
     notes = "\n".join(caught.value.__notes__)
     for error in errors:
         if error is not interruption:

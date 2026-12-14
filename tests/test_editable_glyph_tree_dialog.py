@@ -494,7 +494,9 @@ def test_heading_works_with_pythonqt_window_title_property(panel):
     assert other.close()
 
 
-def test_constructor_retained_priority_before_show_preserves_exception(panel, monkeypatch):
+def test_constructor_retained_priority_before_show_preserves_exception(
+    panel, monkeypatch
+):
     original, _state, module = panel
     kind = module.EditableGlyphTreeDialog
     original_close = kind.close
@@ -518,9 +520,15 @@ def test_constructor_retained_priority_before_show_preserves_exception(panel, mo
         assert caught.value is error, "Preserve original setup failure"
         owner = owners[0]
         assert sys._fontlab_samples[owner.KEY] is owner, "Retain exact refusal owner"
-        assert shown and shown[0] & QtCore.Qt.WindowStaysOnTopHint, "Set priority before retained error show"
-        assert shown[0] == original.windowFlags(), "Retain all normal dialog chrome flags"
-        assert shown[0] & QtCore.Qt.WindowType_Mask == QtCore.Qt.Dialog, "Preserve dialog type"
+        assert shown and shown[0] & QtCore.Qt.WindowStaysOnTopHint, (
+            "Set priority before retained error show"
+        )
+        assert shown[0] == original.windowFlags(), (
+            "Retain all normal dialog chrome flags"
+        )
+        assert shown[0] & QtCore.Qt.WindowType_Mask == QtCore.Qt.Dialog, (
+            "Preserve dialog type"
+        )
     finally:
         monkeypatch.setattr(kind, "close", original_close)
         for owner in owners:
@@ -538,14 +546,22 @@ def test_controller_when_pythonqt_selection_is_a_property_then_reads_value(empty
     def action(label):
         return NS(setEnabled=lambda on: enabled.__setitem__(label, on))
 
-    labels = ("Remove Row", "Remove Column", "Insert Row", "Insert Column", "Insert Child")
+    labels = (
+        "Remove Row",
+        "Remove Column",
+        "Insert Row",
+        "Insert Column",
+        "Insert Child",
+    )
     invalid = NS(isValid=lambda: False)
     panel = NS(
         _closed=False,
         official=True,
         editor=NS(
             view=NS(currentIndex=lambda: invalid),
-            selection=NS(selection=NS(isEmpty=lambda: empty)),  # PythonQt property shape
+            selection=NS(
+                selection=NS(isEmpty=lambda: empty)
+            ),  # PythonQt property shape
         ),
         menu_actions={label: action(label) for label in labels},
         selection_status=NS(setText=lambda text: None),

@@ -45,20 +45,6 @@ def load(key: str) -> Any:
     return module
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 @pytest.mark.parametrize("letter", list("AEFHILNOSTVXYZ"))
 def test_sans_all_supported_letters(letter: str) -> None:
     tool = load("sans")
@@ -100,8 +86,6 @@ def test_sans_keeps_existing_and_unsafe_layers() -> None:
         )
     )
     assert "kept" in tool.layer_reason(NS(shapes=[], isLocked=True))
-
-
 
 
 class HistoryItem:
@@ -328,12 +312,6 @@ def test_sans_controls_planner_and_kept_rows(host: Any, monkeypatch: Any) -> Non
     )
 
 
-
-
-
-
-
-
 class PathFake:
     """Strict path-operation surface, retaining subtraction and curve commands."""
 
@@ -380,10 +358,6 @@ def test_sans_path_builder_routes_each_operation(host: Any, letter: str) -> None
         assert sum(op[0] == "cubic" for op in result.ops) == 8
 
 
-
-
-
-
 class NativeKerning:
     """Typed native keys, including explicit zeros and global scaling."""
 
@@ -408,8 +382,6 @@ class NativeKerning:
 
     def scale(self, factor: float) -> None:
         self.values = {key: value * factor for key, value in self.values.items()}
-
-
 
 
 @pytest.mark.parametrize("letter", list("AEFHILNOSTVXYZ"))
@@ -448,24 +420,6 @@ def parameter_shape(function: Any) -> tuple:
     )
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 def test_sans_unsupported_glyph_is_named(host: Any, monkeypatch: Any) -> None:
     tool = load("sans")
     patch_app(
@@ -476,5 +430,3 @@ def test_sans_unsupported_glyph_is_named(host: Any, monkeypatch: Any) -> None:
     panel.build_controls()
     row = panel.planner()(NS(name="Aacute", unicodes=[193]), "Regular", Layer())[0]
     assert row.edit is None and "Aacute" in row.new and "kept" in row.new
-
-

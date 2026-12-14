@@ -27,7 +27,11 @@ def bound_slots(tree: ast.AST) -> list[tuple[int, str]]:
     """
     found = []
     for node in ast.walk(tree):
-        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "connect"):
+        if not (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "connect"
+        ):
             continue
         for arg in node.args:
             if not (isinstance(arg, ast.Attribute) and arg.attr in QT_SLOTS):
@@ -39,7 +43,9 @@ def bound_slots(tree: ast.AST) -> list[tuple[int, str]]:
 
 
 def test_bound_slots_when_connect_gets_qt_method_then_detected():
-    tree = ast.parse("a.clicked.connect(dialog.close)\nb.x.connect( self.view.hide )\nc.connect(self.close)\nd.connect(lambda: w.close())")
+    tree = ast.parse(
+        "a.clicked.connect(dialog.close)\nb.x.connect( self.view.hide )\nc.connect(self.close)\nd.connect(lambda: w.close())"
+    )
     assert bound_slots(tree) == [(1, "dialog.close"), (2, "self.view.hide")]
 
 
@@ -51,5 +57,11 @@ def test_sources_when_scanned_then_no_signal_connects_to_bound_qt_slot():
                 tree = ast.parse(path.read_text(encoding="utf-8"))
             except SyntaxError:
                 continue
-            offenders += [f"{path.relative_to(ROOT)}:{line}: {text}" for line, text in bound_slots(tree)]
-    assert not offenders, "PythonQt ignores connect(<widget>.<slot>); use a lambda:\n" + "\n".join(offenders)
+            offenders += [
+                f"{path.relative_to(ROOT)}:{line}: {text}"
+                for line, text in bound_slots(tree)
+            ]
+    assert not offenders, (
+        "PythonQt ignores connect(<widget>.<slot>); use a lambda:\n"
+        + "\n".join(offenders)
+    )

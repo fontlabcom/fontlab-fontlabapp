@@ -9,10 +9,10 @@ Release: https://github.com/fontlabcom/fontlab-fontlabapp/releases/tag/v0.2.0
 Code commit: `6096b648000d450c19664ed1123ed81bcca86cd8`. The annotated tag is unchanged; this document is
 completion evidence added after actual publication.
 
-| Asset | SHA256 |
-| --- | --- |
+| Asset                                                                                                                                                            | SHA256                                                             |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
 | [fontlab_fontlabapp-0.2.0-py3-none-any.whl](https://github.com/fontlabcom/fontlab-fontlabapp/releases/download/v0.2.0/fontlab_fontlabapp-0.2.0-py3-none-any.whl) | `d2dd2de35302e507f9bb2342ab4084e17a1f03d0749c5277099656a6bb2b6770` |
-| [fontlab_fontlabapp-0.2.0.tar.gz](https://github.com/fontlabcom/fontlab-fontlabapp/releases/download/v0.2.0/fontlab_fontlabapp-0.2.0.tar.gz) | `3aa7abd5926526dc6163d3df8ff84c8352b25f3f63662671800ad33bc606b8e5` |
+| [fontlab_fontlabapp-0.2.0.tar.gz](https://github.com/fontlabcom/fontlab-fontlabapp/releases/download/v0.2.0/fontlab_fontlabapp-0.2.0.tar.gz)                     | `3aa7abd5926526dc6163d3df8ff84c8352b25f3f63662671800ad33bc606b8e5` |
 
 Published checksum asset: https://github.com/fontlabcom/fontlab-fontlabapp/releases/download/v0.2.0/SHA256SUMS
 

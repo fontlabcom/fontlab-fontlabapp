@@ -179,7 +179,9 @@ def test_fractional_refusal_names_master_pair_and_value(monkeypatch):
 
 def test_fractional_refusal_names_the_staged_edit_value(monkeypatch):
     font, _, history, _ = font_double(monkeypatch)
-    with pytest.raises(ValueError, match=r"Kerning on Light: A V = -20\.5 is not a whole"):
+    with pytest.raises(
+        ValueError, match=r"Kerning on Light: A V = -20\.5 is not a whole"
+    ):
         batch.write_kerning(font, {"Light": {("A", "V"): -20.5}}, "Edit")
     assert not history
 
@@ -193,7 +195,9 @@ def test_side_text_when_typed_then_group_gets_at_and_glyph_stays_plain():
 def test_fractional_refusal_names_an_existing_pair_on_the_other_master(monkeypatch):
     font, kerns, history, _ = font_double(monkeypatch)
     kerns["Light"].values["T", "V"] = 0.5
-    with pytest.raises(ValueError, match=r"Kerning on Light: T V = 0\.5 is not a whole"):
+    with pytest.raises(
+        ValueError, match=r"Kerning on Light: T V = 0\.5 is not a whole"
+    ):
         batch.write_kerning(font, {"Bold": {("A", "V"): -31}}, "Edit")
     assert not history
 
@@ -433,7 +437,9 @@ def test_late_master_outside_reopen_range_leaves_earlier_master_untouched(monkey
     )
 
 
-def test_untouched_master_outside_range_when_other_master_written_then_allowed(monkeypatch):
+def test_untouched_master_outside_range_when_other_master_written_then_allowed(
+    monkeypatch,
+):
     """Only changed masters are range-checked (Scriptmix TODO:80)."""
     font, kerns, history, _ = font_double(monkeypatch)
     kerns["Bold"].values["T", "V"] = -2001
@@ -442,7 +448,9 @@ def test_untouched_master_outside_range_when_other_master_written_then_allowed(m
     assert kerns["Bold"].values["T", "V"] == -2001
 
 
-def test_changed_master_with_existing_outside_value_when_other_pair_written_then_refused(monkeypatch):
+def test_changed_master_with_existing_outside_value_when_other_pair_written_then_refused(
+    monkeypatch,
+):
     """A changed master still validates its whole final state, untouched extremes included."""
     font, kerns, history, _ = font_double(monkeypatch)
     kerns["Bold"].values["T", "V"] = -2001
@@ -516,6 +524,8 @@ def test_write_kerning_when_unrecorded_edit_precedes_then_notify_order_pre_then_
     assert history[0] == unrecorded, "Pre-notify captures the unrecorded edit alone"
     assert history[1] == {m: k.values for m, k in kerns.items()}
     assert history[1]["Light"][("A", "V")] == -20
+
+
 def test_stale_class_member_elsewhere_does_not_block_unrelated_edit(monkeypatch):
     font, kerns, history, _ = font_double(monkeypatch)
     kerns["Light"].groups["L_A"] = (["A", "Gone"], "KernLeft")

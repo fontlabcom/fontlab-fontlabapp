@@ -35,11 +35,18 @@ def font(refs=34, users=33, other_layer_users=0, layer_as_object=False):
     base_layer.glyph = glyphs["a"]
     for i in range(users):
         target = NS(name="Regular") if layer_as_object else "Regular"
-        glyphs[f"a{i}"] = NS(name=f"a{i}", layers=[NS(name="Regular", shapes=[_component(NS(name="a"), target)])])
+        glyphs[f"a{i}"] = NS(
+            name=f"a{i}",
+            layers=[NS(name="Regular", shapes=[_component(NS(name="a"), target)])],
+        )
     for i in range(other_layer_users):
-        glyphs[f"b{i}"] = NS(name=f"b{i}", layers=[NS(name="Regular", shapes=[_component("a", "Bold")])])
+        glyphs[f"b{i}"] = NS(
+            name=f"b{i}", layers=[NS(name="Regular", shapes=[_component("a", "Bold")])]
+        )
     for glyph in glyphs.values():
-        glyph.findLayer = lambda name, g=glyph: next((x for x in g.layers if x.name == name), None)
+        glyph.findLayer = lambda name, g=glyph: next(
+            (x for x in g.layers if x.name == name), None
+        )
     package = NS(
         id=1,
         fgPackage=NS(glyphs=[NS(name=n) for n in glyphs]),
@@ -76,7 +83,9 @@ def test_component_on_other_layer_is_not_counted():
 def test_unresolvable_package_is_conservative():
     shape = NS(shapeData=NS(referenceCount=2))
     assert sharing.element_shared(shape)
-    assert sharing.element_shared(shape, NS(name="Regular", glyph=NS(name="a", package=NS(id=1))))
+    assert sharing.element_shared(
+        shape, NS(name="Regular", glyph=NS(name="a", package=NS(id=1)))
+    )
     assert not sharing.element_shared(NS(shapeData=NS(referenceCount=1)))
 
 

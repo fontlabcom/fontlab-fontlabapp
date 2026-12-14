@@ -18,15 +18,27 @@ preference, Output or clipboard is changed.
 
 _BOXES: list = []  # modeless boxes stay referenced until the user closes them
 CORE_MODULES = (
-    "fly.ap.core.application", "fly.ap.core.host", "fly.ap.core.hotkey",
-    "fly.ap.core.signals", "fly.ap.core.scripting", "fly.ap.core.history",
-    "fly.ap.core.edit_guards", "fly.ap.core.completion", "fly.ap.core.controls",
-    "fly.ap.core.utils", "fly.ap.core.menu_names", "fly.ap.core.native_tabs",
-    "fly.ap.core.legacy", "fly.ap.core.shimgen",
+    "fly.ap.core.application",
+    "fly.ap.core.host",
+    "fly.ap.core.hotkey",
+    "fly.ap.core.signals",
+    "fly.ap.core.scripting",
+    "fly.ap.core.history",
+    "fly.ap.core.edit_guards",
+    "fly.ap.core.completion",
+    "fly.ap.core.controls",
+    "fly.ap.core.utils",
+    "fly.ap.core.menu_names",
+    "fly.ap.core.native_tabs",
+    "fly.ap.core.legacy",
+    "fly.ap.core.shimgen",
 )
 SHIMS = (
-    "fly.ap.menus", "fly.ap.objects", "fly.ap.qtsafe_api",
-    "fly.ap.shortcuts", "fly.ap.signals",
+    "fly.ap.menus",
+    "fly.ap.objects",
+    "fly.ap.qtsafe_api",
+    "fly.ap.shortcuts",
+    "fly.ap.signals",
 )
 
 
@@ -41,7 +53,9 @@ def core_lines(import_module) -> list[str]:
     for dotted in CORE_MODULES:
         name = dotted.removeprefix("fly.ap.core.").removeprefix("fontlabapp.core.")
         module = import_module(dotted)
-        public = getattr(module, "__all__", None) or [n for n in vars(module) if not n.startswith("_")]
+        public = getattr(module, "__all__", None) or [
+            n for n in vars(module) if not n.startswith("_")
+        ]
         lines.append(f"core.{name} ({len(public)} public names): {first_line(module)}")
     return lines
 
@@ -54,8 +68,12 @@ def shim_lines(import_module) -> list[str]:
         module = import_module(dotted)
         for name in module.__all__:
             try:
-                origin = getattr(getattr(module, name), "__module__", None) or "a constant"
-            except Exception as error:  # an optional dependency of that module may be missing
+                origin = (
+                    getattr(getattr(module, name), "__module__", None) or "a constant"
+                )
+            except (
+                Exception
+            ) as error:  # an optional dependency of that module may be missing
                 origin = f"unavailable ({type(error).__name__}: {error})"
             lines.append(f"{shim}.{name} -> {origin}")
     return lines
@@ -66,19 +84,30 @@ def font_lines(app, control_type, current_package, font_id) -> list[str]:
     with control_type(application=app) as control:
         fonts = control.fonts()
     package = current_package()
-    current = "no font open" if package is None else f"current font id {font_id(package)}"
-    return [f"Open fonts: {len(fonts)}; {current}"] + [f"  {font}"[:100] for font in fonts]
+    current = (
+        "no font open" if package is None else f"current font id {font_id(package)}"
+    )
+    return [f"Open fonts: {len(fonts)}; {current}"] + [
+        f"  {font}"[:100] for font in fonts
+    ]
 
 
 def queue_lines(pending_updates, pending_note) -> list[str]:
     """Read the pending native glyph-update ids once; never clear them."""
     ids = pending_updates()
-    return [f"Pending glyph updates: {len(ids)}", pending_note(ids) or "No pending-update note."]
+    return [
+        f"Pending glyph updates: {len(ids)}",
+        pending_note(ids) or "No pending-update note.",
+    ]
 
 
-def helper_lines(clean_label, snake, assign_names, slugify, deepmerge, attribdict, stringify) -> list[str]:
+def helper_lines(
+    clean_label, snake, assign_names, slugify, deepmerge, attribdict, stringify
+) -> list[str]:
     """Run the pure helpers on sample data of this demo's own."""
-    names = assign_names([("Save", "actionSave", True), ("Save...", "actionSave_As", True)])
+    names = assign_names(
+        [("Save", "actionSave", True), ("Save...", "actionSave_As", True)]
+    )
     merged = deepmerge({"a": {"b": 1}}, {"a": {"c": 2}})
     return [
         f"clean_label('Open &Recent...\\tCtrl+R') = {clean_label('Open &Recent...' + chr(9) + 'Ctrl+R')!r}",
@@ -94,10 +123,21 @@ def helper_lines(clean_label, snake, assign_names, slugify, deepmerge, attribdic
 def show_report(app, title: str, summary: str, lines: list[str]) -> None:
     """Show the report as a modeless, owned message box with selectable details."""
     import fly
-    from fly.ap.qt.dialogs import create_message_box, release_closed_message_boxes, show_message_box
+    from fly.ap.qt.dialogs import (
+        create_message_box,
+        release_closed_message_boxes,
+        show_message_box,
+    )
 
     release_closed_message_boxes(_BOXES)
-    box = create_message_box(fly.qt.QtGui, title, summary, "Information", (app.main,), detail="\n".join(lines))
+    box = create_message_box(
+        fly.qt.QtGui,
+        title,
+        summary,
+        "Information",
+        (app.main,),
+        detail="\n".join(lines),
+    )
 
     def configure(current) -> None:
         current.setWindowTitle(title)
@@ -125,10 +165,23 @@ def main() -> None:
         ("Core modules", core_lines(import_module)),
         ("Root shims", shim_lines(import_module)),
         ("Native update queue", queue_lines(pending_updates, pending_note)),
-        ("Helpers on sample data", helper_lines(clean_label, snake, assign_names, slugify, deepmerge, attribdict, stringify)),
+        (
+            "Helpers on sample data",
+            helper_lines(
+                clean_label,
+                snake,
+                assign_names,
+                slugify,
+                deepmerge,
+                attribdict,
+                stringify,
+            ),
+        ),
     )
     lines = [line for title, body in sections for line in [title + ":", *body, ""]]
-    show_report(app, "Core Utilities Demo", "Click Show Details for the full report.", lines)
+    show_report(
+        app, "Core Utilities Demo", "Click Show Details for the full report.", lines
+    )
 
 
 if __name__ == "__main__":

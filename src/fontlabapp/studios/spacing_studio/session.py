@@ -51,7 +51,10 @@ def _selection() -> list[str]:
 def _users(package: Any) -> dict[str, set[str]]:
     import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - package __getattr__ is native
 
-    return {base: set(names) for base, names in history.scan_auto_facts(package).users.items()}
+    return {
+        base: set(names)
+        for base, names in history.scan_auto_facts(package).users.items()
+    }
 
 
 def edges(layer: Any) -> tuple[float, float] | None:
@@ -63,7 +66,10 @@ def edges(layer: Any) -> tuple[float, float] | None:
 
 
 def has_metrics_link(layer: Any) -> bool:
-    return any(str(getattr(layer, field, "") or "") for field in ("metricsLeft", "metricsRight", "metricsWidth"))
+    return any(
+        str(getattr(layer, field, "") or "")
+        for field in ("metricsLeft", "metricsRight", "metricsWidth")
+    )
 
 
 def italic_edges(layer: Any, angle: float, pivot: float) -> tuple[float, float] | None:
@@ -188,7 +194,9 @@ class Studio:
 
     def metrics(self, name: str, master: str) -> Metrics | None:
         layer = self.layer(name, master)
-        return None if layer is None else model.measure(edges(layer), layer.advanceWidth)
+        return (
+            None if layer is None else model.measure(edges(layer), layer.advanceWidth)
+        )
 
     def targets(self, all_masters: bool) -> list[str]:
         if not self.masters or self.master is None:
@@ -216,19 +224,30 @@ class Studio:
             owns_auto = any(layer.autoLayer for layer in glyph.layers)
             for master in targets:
                 layer = self.layer(name, master)
-                before = None if layer is None else model.measure(edges(layer), layer.advanceWidth)
+                before = (
+                    None
+                    if layer is None
+                    else model.measure(edges(layer), layer.advanceWidth)
+                )
                 befores[name, master] = before
                 note, plan = self._check(layer, owns_auto, before), None
                 if not note:
                     result = planner(name, before, layer, master)  # type: ignore[arg-type]
-                    plan, note = (None, result) if isinstance(result, str) else (result, "")
+                    plan, note = (
+                        (None, result) if isinstance(result, str) else (result, "")
+                    )
                 if plan is not None and plan.dx:
                     hinted = fontui.layer_is_hinted(layer)
                     if hinted:
-                        plan, note = None, hinted.text() + " Use Remove PostScript hints first."
+                        plan, note = (
+                            None,
+                            hinted.text() + " Use Remove PostScript hints first.",
+                        )
                 for shape in layer.shapes if layer is not None else ():
                     if shape.isComponent:
-                        users.setdefault(str(shape.shapeData.componentGlyph), set()).add(name)
+                        users.setdefault(
+                            str(shape.shapeData.componentGlyph), set()
+                        ).add(name)
                 entries.append((name, master, plan, note))
         ordered = model.order_plans(entries, users)
         self.rows = [Row(g, m, befores[g, m], p, n) for g, m, p, n in ordered]
@@ -261,12 +280,17 @@ class Studio:
         pending = [row for row in rows if row.plan is not None and row.plan.changed]
         skipped = [row.note for row in rows if row.plan is None and row.note]
         if not pending:
-            self.say(f"{APP}: no change." + (" " + " ".join(dict.fromkeys(skipped)) if skipped else ""))
+            self.say(
+                f"{APP}: no change."
+                + (" " + " ".join(dict.fromkeys(skipped)) if skipped else "")
+            )
             self._refresh()
             return False
         label = f"{APP}: {action} {model.subject([row.glyph for row in pending])}"
         layers = [self.layer(row.glyph, row.master) for row in pending]
-        glyphs = list({row.glyph: self.native_glyph(row.glyph) for row in pending}.values())
+        glyphs = list(
+            {row.glyph: self.native_glyph(row.glyph) for row in pending}.values()
+        )
 
         def mutate() -> None:
             for row, layer in zip(pending, layers):
@@ -278,16 +302,26 @@ class Studio:
                 plan, before = row.plan, row.before
                 where = f"{row.glyph} ({row.master})"
                 if layer.advanceWidth != plan.width:  # type: ignore[union-attr]
-                    problems.append(f"{where}: advance {layer.advanceWidth:g}, planned {plan.width:g}")  # type: ignore[union-attr]
+                    problems.append(
+                        f"{where}: advance {layer.advanceWidth:g}, planned {plan.width:g}"
+                    )  # type: ignore[union-attr]
                 found = edges(layer)
-                if before is not None and found is not None and abs(found[0] - before.left - plan.dx) > TOLERANCE:  # type: ignore[union-attr]
-                    problems.append(f"{where}: left edge {found[0]:g}, planned {before.left + plan.dx:g}")  # type: ignore[union-attr]
+                if (
+                    before is not None
+                    and found is not None
+                    and abs(found[0] - before.left - plan.dx) > TOLERANCE
+                ):  # type: ignore[union-attr]
+                    problems.append(
+                        f"{where}: left edge {found[0]:g}, planned {before.left + plan.dx:g}"
+                    )  # type: ignore[union-attr]
             return problems
 
         done = self.shell.history(label, glyphs, mutate, layers=layers, read_back=read_back,
                                   allow_bases=allow_bases) is not None  # fmt: skip
         if done and skipped:
-            self.say(f"{self.shell_status()} Skipped: " + " ".join(dict.fromkeys(skipped)))
+            self.say(
+                f"{self.shell_status()} Skipped: " + " ".join(dict.fromkeys(skipped))
+            )
         self._refresh()
         return done
 
@@ -299,7 +333,9 @@ class Studio:
         for view in list(self.views):
             view()
 
-    def remove_hints(self, names: Sequence[str] | None = None, *, all_masters: bool = False) -> int:
+    def remove_hints(
+        self, names: Sequence[str] | None = None, *, all_masters: bool = False
+    ) -> int:
         """Remove PostScript hints from the chosen layers: one ``"Spacing Studio: remove hints <glyph>"`` step each."""
         try:
             chosen, targets = self._names(names), self.targets(all_masters)
@@ -310,7 +346,12 @@ class Studio:
                     layer = self.layer(name, master)
                     if layer is None or not fontui.layer_is_hinted(layer).ps_hints:
                         continue
-                    state = fontui.remove_hints(layer, f"{APP}: remove hints {name}", glyph=glyph, commit=self._commit)
+                    state = fontui.remove_hints(
+                        layer,
+                        f"{APP}: remove hints {name}",
+                        glyph=glyph,
+                        commit=self._commit,
+                    )
                     removed += 0 if state.ps_hints else 1
         except (ValueError, KeyError, TypeError, RuntimeError) as error:
             self.say(f"{APP}: {error}")
@@ -320,11 +361,22 @@ class Studio:
         self._refresh()
         return removed
 
-    def _commit(self, label: str, layers: list[Any], glyphs: list[Any], mutate: Any, read_back: Any) -> Any:
-        return self.shell.history(label, glyphs, mutate, layers=layers, read_back=read_back)
+    def _commit(
+        self,
+        label: str,
+        layers: list[Any],
+        glyphs: list[Any],
+        mutate: Any,
+        read_back: Any,
+    ) -> Any:
+        return self.shell.history(
+            label, glyphs, mutate, layers=layers, read_back=read_back
+        )
 
     # Planner factories -----------------------------------------------------
-    def reference_planner(self, reference: str, mode: str, offset: int) -> model.Planner:
+    def reference_planner(
+        self, reference: str, mode: str, offset: int
+    ) -> model.Planner:
         """Copy Metrics From Reference: each master copies the reference glyph's layer of that master."""
 
         def plan(name: str, before: Metrics, layer: Any, master: str) -> Plan | str:
@@ -354,18 +406,24 @@ class Studio:
     def sync_targets(self, reference_master: str, all_masters: bool) -> list[str]:
         targets = [m for m in self.targets(all_masters) if m != reference_master]
         if not targets:
-            raise ValueError("The current master is the reference. Choose All masters or another reference.")
+            raise ValueError(
+                "The current master is the reference. Choose All masters or another reference."
+            )
         return targets
 
     def italic_defaults(self) -> tuple[float, int]:
         """The font's italic angle and half its x-height (the de-slant pivot)."""
         package = self.package()
         angle = float(getattr(package, "italicAngle_value", 0.0) or 0.0)
-        x_height = getattr(package, "xHeight_value", X_HEIGHT_FALLBACK) or X_HEIGHT_FALLBACK
+        x_height = (
+            getattr(package, "xHeight_value", X_HEIGHT_FALLBACK) or X_HEIGHT_FALLBACK
+        )
         return angle, model.unit(x_height / 2)
 
     @staticmethod
-    def italic_planner(angle: float, pivot: float, mode: str, lsb: float | None, rsb: float | None) -> model.Planner:
+    def italic_planner(
+        angle: float, pivot: float, mode: str, lsb: float | None, rsb: float | None
+    ) -> model.Planner:
         def plan(name: str, before: Metrics, layer: Any, master: str) -> Plan | str:
             found = italic_edges(layer, angle, pivot)
             if found is None:
@@ -375,11 +433,15 @@ class Studio:
         return plan
 
     # Read-only views -------------------------------------------------------
-    def offset_preview(self, offset: int, names: Sequence[str] | None = None) -> list[tuple[str, str, str, str]]:
+    def offset_preview(
+        self, offset: int, names: Sequence[str] | None = None
+    ) -> list[tuple[str, str, str, str]]:
         """Sidebearing Offset Preview on the preview master; reads only."""
         master = self.targets(False)[0]
         chosen = self._names(names)
-        return model.offset_rows([(name, self.metrics(name, master)) for name in chosen], offset)
+        return model.offset_rows(
+            [(name, self.metrics(name, master)) for name in chosen], offset
+        )
 
     def comparison(self, which: str, reference: tuple[str, str] | None, mode: str,
                    names: Sequence[str] | None = None, *, all_masters: bool = True) -> list[tuple[str, str, str, str]]:  # fmt: skip
@@ -398,7 +460,12 @@ class Studio:
                 raise ValueError(f"{ref_name} has no layer {ref_master}.")
             ref_value = self._value(ref_name, ref_master, which)
         return [
-            (name, master, "" if value is None else f"{value:g}", model.compared(value, ref_value, mode))
+            (
+                name,
+                master,
+                "" if value is None else f"{value:g}",
+                model.compared(value, ref_value, mode),
+            )
             for name, master, value in cells
         ]
 
@@ -408,7 +475,9 @@ class Studio:
             return None
         box = layer.boundingBox
         height = box.height() if edges(layer) is not None else None
-        return model.measure_value(model.measure(edges(layer), layer.advanceWidth), height, which)
+        return model.measure_value(
+            model.measure(edges(layer), layer.advanceWidth), height, which
+        )
 
     def string_rows(self, text: str) -> list[tuple[str, str, str, str]]:
         """Spacing String Preview numbers: (glyph, LSB, RSB, advance) on the preview master; reads only."""
@@ -421,9 +490,13 @@ class Studio:
                 continue
             if metrics is None:
                 layer = self.layer(name, master)
-                rows.append((name, "", "", "" if layer is None else f"{layer.advanceWidth:g}"))
+                rows.append(
+                    (name, "", "", "" if layer is None else f"{layer.advanceWidth:g}")
+                )
             else:
-                rows.append((name, str(metrics.lsb), str(metrics.rsb), f"{metrics.width:g}"))
+                rows.append(
+                    (name, str(metrics.lsb), str(metrics.rsb), f"{metrics.width:g}")
+                )
         return rows
 
     def names_in(self, text: str) -> list[str]:
@@ -451,4 +524,12 @@ class Studio:
         return names
 
 
-__all__ = ["NO_FONT", "NO_GLYPHS", "Row", "Studio", "edges", "italic_edges", "shift_and_set"]
+__all__ = [
+    "NO_FONT",
+    "NO_GLYPHS",
+    "Row",
+    "Studio",
+    "edges",
+    "italic_edges",
+    "shift_and_set",
+]

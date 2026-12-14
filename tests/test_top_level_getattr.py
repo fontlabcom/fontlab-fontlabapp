@@ -37,14 +37,18 @@ def test_getattr_when_fontlab_then_controls_class_is_cached(fake_import):
     marker = object()
     fake_import["fontlabapp.core.controls"] = SimpleNamespace(FontLab=marker)
     assert fontlabapp.__getattr__("FontLab") is marker
-    assert vars(fontlabapp)["FontLab"] is marker, "resolved names must be cached in module globals"
+    assert vars(fontlabapp)["FontLab"] is marker, (
+        "resolved names must be cached in module globals"
+    )
 
 
 def test_getattr_when_app_then_application_is_instantiated(fake_import):
     class Application:
         pass
 
-    fake_import["fontlabapp.core.application"] = SimpleNamespace(Application=Application)
+    fake_import["fontlabapp.core.application"] = SimpleNamespace(
+        Application=Application
+    )
     assert isinstance(fontlabapp.__getattr__("app"), Application)
 
 
@@ -67,7 +71,9 @@ def test_getattr_when_explicit_native_absent_then_runtime_error(fake_import):
         fontlabapp.__getattr__("fontgate")
 
 
-def test_native_when_inner_dependency_missing_then_original_error_propagates(fake_import):
+def test_native_when_inner_dependency_missing_then_original_error_propagates(
+    fake_import,
+):
     fake_import["FL"] = ModuleNotFoundError("No module named 'inner'", name="inner")
     with pytest.raises(ModuleNotFoundError, match="inner"):
         fontlabapp._native("FL")
@@ -91,6 +97,8 @@ def test_getattr_when_fallback_absent_everywhere_then_attribute_error(fake_impor
 
 
 def test_getattr_when_fallback_inner_import_breaks_then_error_propagates(fake_import):
-    fake_import["fontlab"] = ModuleNotFoundError("No module named 'fontgate'", name="fontgate")
+    fake_import["fontlab"] = ModuleNotFoundError(
+        "No module named 'fontgate'", name="fontgate"
+    )
     with pytest.raises(ModuleNotFoundError, match="fontgate"):
         fontlabapp.__getattr__("anything")

@@ -30,9 +30,17 @@ def tool_for(shell: Any, app: str) -> Tool:
     return tool
 
 
-def show(app: str, register_tabs: Callable[[], Any], *, parent: Any = None, package: Any = None,
-         font: Any = None, preview: Any = None, title: str | None = None,
-         tab_titles: tuple[str, ...] | None = None) -> Any:
+def show(
+    app: str,
+    register_tabs: Callable[[], Any],
+    *,
+    parent: Any = None,
+    package: Any = None,
+    font: Any = None,
+    preview: Any = None,
+    title: str | None = None,
+    tab_titles: tuple[str, ...] | None = None,
+) -> Any:
     """Open ``app`` for the current font; return the shell."""
     shell = fontui.app_shell(title or app, "tmetrics", parent=parent, package=package)
     try:
@@ -40,6 +48,7 @@ def show(app: str, register_tabs: Callable[[], Any], *, parent: Any = None, pack
         bound = capture_source(getter, deferred=True)
         pending = object()
         captured_font = pending
+
         def frozen_font() -> Any:
             nonlocal captured_font
             if captured_font is pending:
@@ -48,6 +57,7 @@ def show(app: str, register_tabs: Callable[[], Any], *, parent: Any = None, pack
                 bound()
                 captured_font = candidate
             return captured_font
+
         shell._package = bound
         tool = Tool(shell, app, font=frozen_font)
         setattr(shell, ATTRIBUTE, tool)
@@ -57,10 +67,12 @@ def show(app: str, register_tabs: Callable[[], Any], *, parent: Any = None, pack
             if tab_titles is None or spec.title in tab_titles:
                 shell.add_tab(spec)
         bind_actions(shell, tool)
-        shell.set_about(f"{title or app}\nChoose a task tab, review its rows, then apply its named action. "
-                        "Refresh rereads the font and recalculates previews; controls are retained.\n"
-                        "Source: https://github.com/fontlabcom/fontlab-fontlabapp\n"
-                        "Credits: FontLab App contributors; see package NOTICE and each tab source for licences.")
+        shell.set_about(
+            f"{title or app}\nChoose a task tab, review its rows, then apply its named action. "
+            "Refresh rereads the font and recalculates previews; controls are retained.\n"
+            "Source: https://github.com/fontlabcom/fontlab-fontlabapp\n"
+            "Credits: FontLab App contributors; see package NOTICE and each tab source for licences."
+        )
         tool.reload()
         if tool.current and tool.preview is not None:
             tool.preview.set_layer(tool.current)
@@ -71,7 +83,9 @@ def show(app: str, register_tabs: Callable[[], Any], *, parent: Any = None, pack
     return shell
 
 
-def capture_source(getter: Callable[[], Any], *, deferred: bool = False) -> Callable[[], Any]:
+def capture_source(
+    getter: Callable[[], Any], *, deferred: bool = False
+) -> Callable[[], Any]:
     """Bind one valid font; deferred startup failures leave a recoverable shell."""
     unbound = object()
     captured = unbound if deferred else getter()
@@ -86,8 +100,12 @@ def capture_source(getter: Callable[[], Any], *, deferred: bool = False) -> Call
                 tuple(getattr(current, "masters", ()))
                 str(getattr(current, "master", ""))
             captured, identity = current, candidate_id
-        if current is not captured and (identity is None or getattr(current, "id", None) != identity):
-            raise ValueError("The original font is no longer current; reopen this tool.")
+        if current is not captured and (
+            identity is None or getattr(current, "id", None) != identity
+        ):
+            raise ValueError(
+                "The original font is no longer current; reopen this tool."
+            )
         if captured is not None and getattr(captured, "isNull", False):
             raise ValueError("The original font is closed; reopen this tool.")
         return captured
@@ -102,9 +120,14 @@ def bind_actions(shell: Any, tool: Tool) -> None:
         if panel.widget in getattr(shell, "_actions", {}):
             continue
         apply = getattr(panel, "apply", None)
-        shell.set_actions(panel.widget, refresh=tool.reload, preview=panel.refresh,
-                          apply=apply, ready=getattr(panel, "ready", None),
-                          apply_label=getattr(panel, "ACTION", "Apply Changes"))
+        shell.set_actions(
+            panel.widget,
+            refresh=tool.reload,
+            preview=panel.refresh,
+            apply=apply,
+            ready=getattr(panel, "ready", None),
+            apply_label=getattr(panel, "ACTION", "Apply Changes"),
+        )
 
 
 def metrics_preview(shell: Any, tool: Tool) -> Any:
@@ -112,7 +135,9 @@ def metrics_preview(shell: Any, tool: Tool) -> Any:
     font = tool.font()
     if font is None:
         return None
-    return fontui.metrics_preview(font, shell.widget, controls=False, hint_check=shell.hint_check, read_only=True)
+    return fontui.metrics_preview(
+        font, shell.widget, controls=False, hint_check=shell.hint_check, read_only=True
+    )
 
 
 __all__ = ["ATTRIBUTE", "metrics_preview", "show", "tool_for"]

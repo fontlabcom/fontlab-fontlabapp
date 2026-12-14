@@ -34,14 +34,19 @@ UI_PACKAGES = (
 
 def facade_lines(import_module) -> list[str]:
     """One line per fontlabapp.ui subpackage: the names it publishes."""
-    return [f"{dotted}: {', '.join(import_module(dotted).__all__)}" for dotted in UI_PACKAGES]
+    return [
+        f"{dotted}: {', '.join(import_module(dotted).__all__)}"
+        for dotted in UI_PACKAGES
+    ]
 
 
 def graph_lines(ui_graph) -> list[str]:
     """Build a two-node UI graph and report whether its JSON form reloads unchanged."""
     graph = ui_graph.UIGraph()
     root = graph.add_node("Window", properties={"title": "Reference"})
-    button = graph.add_node("Button", parent_id=root.node_id, frame={"x": 0, "y": 0, "w": 80, "h": 24})
+    button = graph.add_node(
+        "Button", parent_id=root.node_id, frame={"x": 0, "y": 0, "w": 80, "h": 24}
+    )
     graph.connect(button.node_id, root.node_id, "clicked", "close")
     data = graph.to_json()
     same = ui_graph.UIGraph.from_json(data).to_json() == data
@@ -91,12 +96,23 @@ def constant_lines(dialogs, menus, editor, views, safe) -> list[str]:
 def show_report(title: str, summary: str, lines: list[str]) -> None:
     """Show the report as a modeless, owned message box with selectable details."""
     import fly
-    from fly.ap.qt.dialogs import create_message_box, release_closed_message_boxes, show_message_box
+    from fly.ap.qt.dialogs import (
+        create_message_box,
+        release_closed_message_boxes,
+        show_message_box,
+    )
     from fly.ap.qt.safe import main_window
 
     qt = fly.qt
     release_closed_message_boxes(_BOXES)
-    box = create_message_box(qt.QtGui, title, summary, "Information", (main_window(fly.fl, qt),), detail="\n".join(lines))
+    box = create_message_box(
+        qt.QtGui,
+        title,
+        summary,
+        "Information",
+        (main_window(fly.fl, qt),),
+        detail="\n".join(lines),
+    )
 
     def configure(current) -> None:
         current.setWindowTitle(title)
@@ -124,8 +140,14 @@ def main() -> None:
         ("fontlabapp.ui subpackages", facade_lines(import_module)),
         ("fontlabapp.qt.ui_graph", graph_lines(ui_graph)),
         ("fontlabapp.qt.layouts", layout_lines(linear, stack)),
-        ("fontlabapp.qt numbers, colors, properties", number_lines(numeric, colors, properties)),
-        ("fontlabapp.qt constants", constant_lines(dialogs, menus, editor, views, safe)),
+        (
+            "fontlabapp.qt numbers, colors, properties",
+            number_lines(numeric, colors, properties),
+        ),
+        (
+            "fontlabapp.qt constants",
+            constant_lines(dialogs, menus, editor, views, safe),
+        ),
     )
     lines = []
     for heading, body in sections:

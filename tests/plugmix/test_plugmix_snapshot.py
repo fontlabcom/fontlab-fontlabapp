@@ -945,11 +945,13 @@ def test_tool_bridge_when_opted_in_then_event_and_real_painter_capture_same_key_
     monkeypatch.setattr(
         snapshot_module,
         "import_module",
-        lambda name: FONTLAB
-        if name == "fontlab"
-        else NS(qt_list=lambda get: list(get()))
-        if name == "fontlabapp.qt.safe"
-        else original_import(name),
+        lambda name: (
+            FONTLAB
+            if name == "fontlab"
+            else NS(qt_list=lambda get: list(get()))
+            if name == "fontlabapp.qt.safe"
+            else original_import(name)
+        ),
     )
     seen = []
 

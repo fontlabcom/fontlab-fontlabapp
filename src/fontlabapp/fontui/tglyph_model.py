@@ -132,20 +132,35 @@ class _Collector:
     ) -> None:
         if self._current is None:
             self._current = []
-        self._current.append(Point(float(pt[0]), float(pt[1]), segmentType, bool(smooth)))
+        self._current.append(
+            Point(float(pt[0]), float(pt[1]), segmentType, bool(smooth))
+        )
 
     def endPath(self) -> None:
         if self._current:
             self.contours.append(Contour(tuple(self._current)))
         self._current = None
 
-    def addComponent(self, baseGlyphName: str, transformation: Any, identifier: Any = None, **kwargs: Any) -> None:
-        self.components.append((str(baseGlyphName), tuple(float(v) for v in transformation)))
+    def addComponent(
+        self,
+        baseGlyphName: str,
+        transformation: Any,
+        identifier: Any = None,
+        **kwargs: Any,
+    ) -> None:
+        self.components.append(
+            (str(baseGlyphName), tuple(float(v) for v in transformation))
+        )
 
 
 def _transform(point: Point, matrix: tuple[float, ...]) -> Point:
     xx, xy, yx, yy, dx, dy = matrix
-    return Point(xx * point.x + yx * point.y + dx, xy * point.x + yy * point.y + dy, point.type, point.smooth)
+    return Point(
+        xx * point.x + yx * point.y + dx,
+        xy * point.x + yy * point.y + dy,
+        point.type,
+        point.smooth,
+    )
 
 
 def _compose(outer: tuple[float, ...], inner: tuple[float, ...]) -> tuple[float, ...]:
@@ -168,19 +183,28 @@ def _collect(layer: Any, name: str) -> _Collector:
     return collector
 
 
-def _decompose(layer: Any, base: str, matrix: tuple[float, ...], seen: tuple[str, ...]) -> list[Contour]:
+def _decompose(
+    layer: Any, base: str, matrix: tuple[float, ...], seen: tuple[str, ...]
+) -> list[Contour]:
     if base in seen:
         raise ValueError(f"component cycle through {base}")
     if base not in layer:
         raise KeyError(f"base glyph {base} is not on this layer")
     collector = _collect(layer, base)
-    contours = [Contour(tuple(_transform(p, matrix) for p in c.points)) for c in collector.contours]
+    contours = [
+        Contour(tuple(_transform(p, matrix) for p in c.points))
+        for c in collector.contours
+    ]
     for inner_base, inner in collector.components:
-        contours.extend(_decompose(layer, inner_base, _compose(matrix, inner), (*seen, base)))
+        contours.extend(
+            _decompose(layer, inner_base, _compose(matrix, inner), (*seen, base))
+        )
     return contours
 
 
-def _component(layer: Any, owner: str, base: str, matrix: tuple[float, ...]) -> Component:
+def _component(
+    layer: Any, owner: str, base: str, matrix: tuple[float, ...]
+) -> Component:
     try:
         contours = _decompose(layer, base, matrix, (owner,))
         return Component(base, matrix, tuple(contours))
@@ -230,11 +254,21 @@ def read_glyph(font: Any, name: str, layer: str) -> GlyphData:
     glyph = source[name]
     collector = _Collector()
     glyph.drawPoints(collector)
-    components = tuple(_component(source, name, base, matrix) for base, matrix in collector.components)
-    anchors = tuple(
-        Anchor(str(anchor.name or ""), float(anchor.x), float(anchor.y)) for anchor in getattr(glyph, "anchors", ())
+    components = tuple(
+        _component(source, name, base, matrix) for base, matrix in collector.components
     )
-    return GlyphData(name, layer, float(glyph.width or 0), tuple(collector.contours), components, anchors)
+    anchors = tuple(
+        Anchor(str(anchor.name or ""), float(anchor.x), float(anchor.y))
+        for anchor in getattr(glyph, "anchors", ())
+    )
+    return GlyphData(
+        name,
+        layer,
+        float(glyph.width or 0),
+        tuple(collector.contours),
+        components,
+        anchors,
+    )
 
 
 class _Peeked(Exception):
@@ -260,14 +294,23 @@ def own_glyph(font: Any, name: str, layer: str, reason: str) -> GlyphData | None
             collector = _Collector()
             staged.drawPoints(collector)
             pending = list(collector.components)
-            components = tuple(Component(base, matrix, (), reason) for base, matrix in pending)
+            components = tuple(
+                Component(base, matrix, (), reason) for base, matrix in pending
+            )
             anchors = tuple(
                 Anchor(str(anchor.name or ""), float(anchor.x), float(anchor.y))
                 for anchor in getattr(staged, "anchors", ())
             )
             peeked.append(
                 (
-                    GlyphData(name, layer, float(staged.width or 0), tuple(collector.contours), components, anchors),
+                    GlyphData(
+                        name,
+                        layer,
+                        float(staged.width or 0),
+                        tuple(collector.contours),
+                        components,
+                        anchors,
+                    ),
                     pending,
                 )
             )
@@ -277,7 +320,10 @@ def own_glyph(font: Any, name: str, layer: str, reason: str) -> GlyphData | None
         try:
             source = _layer(font, layer)
             return replace(
-                data, components=tuple(_component(source, name, base, matrix) for base, matrix in pending)
+                data,
+                components=tuple(
+                    _component(source, name, base, matrix) for base, matrix in pending
+                ),
             )
         except Exception:  # noqa: BLE001 - unreadable layer: every component keeps the owner reason
             return data
@@ -307,17 +353,37 @@ def signature(data: GlyphData | None) -> tuple:
     )
 
 
-def fingerprint(data: GlyphData | None, metrics: Metrics | None = None, error: str = "") -> str:
+def fingerprint(
+    data: GlyphData | None, metrics: Metrics | None = None, error: str = ""
+) -> str:
     """Digest every value TGlyph shows; equal digests mean nothing visible changed."""
     parts: list[Any] = [error]
     if metrics is not None:
-        parts.append((metrics.upm, metrics.ascender, metrics.descender, metrics.x_height, metrics.cap_height))
+        parts.append(
+            (
+                metrics.upm,
+                metrics.ascender,
+                metrics.descender,
+                metrics.x_height,
+                metrics.cap_height,
+            )
+        )
     if data is not None:
         parts.append((data.name, data.layer, data.width))
-        parts.append(tuple(tuple((p.x, p.y, p.type, p.smooth) for p in c.points) for c in data.contours))
         parts.append(
             tuple(
-                (c.base, c.transformation, c.error, tuple(tuple((p.x, p.y) for p in k.points) for k in c.contours))
+                tuple((p.x, p.y, p.type, p.smooth) for p in c.points)
+                for c in data.contours
+            )
+        )
+        parts.append(
+            tuple(
+                (
+                    c.base,
+                    c.transformation,
+                    c.error,
+                    tuple(tuple((p.x, p.y) for p in k.points) for k in c.contours),
+                )
                 for c in data.components
             )
         )
@@ -376,19 +442,31 @@ class View:
         self.dy += ddy
         self.adjusted = True
 
-    def fit(self, box: tuple[float, float, float, float], width: float, height: float, margin: float = FIT_MARGIN) -> None:
+    def fit(
+        self,
+        box: tuple[float, float, float, float],
+        width: float,
+        height: float,
+        margin: float = FIT_MARGIN,
+    ) -> None:
         """Centre ``box`` (font units) in a ``width`` x ``height`` pixel area."""
         x0, y0, x1, y1 = box
         span_x, span_y = max(x1 - x0, 1.0), max(y1 - y0, 1.0)
         room_x, room_y = max(width - 2 * margin, 1.0), max(height - 2 * margin, 1.0)
-        self.scale = min(max(min(room_x / span_x, room_y / span_y), MIN_SCALE), MAX_SCALE)
+        self.scale = min(
+            max(min(room_x / span_x, room_y / span_y), MIN_SCALE), MAX_SCALE
+        )
         self.dx = width / 2 - (x0 + x1) / 2 * self.scale
         self.dy = height / 2 + (y0 + y1) / 2 * self.scale
         self.adjusted = False
 
 
 def hit_point(
-    data: GlyphData | None, view: View, sx: float, sy: float, tolerance: float = HIT_TOLERANCE
+    data: GlyphData | None,
+    view: View,
+    sx: float,
+    sy: float,
+    tolerance: float = HIT_TOLERANCE,
 ) -> tuple[int, int] | None:
     """(contour, point) index of the nearest own point within ``tolerance`` pixels."""
     if data is None:
@@ -443,7 +521,12 @@ class TGlyphModel:
         x0, y0, x1, y1 = 0.0, self.metrics.bottom, max(width, 1.0), self.metrics.top
         outline = bounds(self.data)
         if outline is not None:
-            x0, y0, x1, y1 = min(x0, outline[0]), min(y0, outline[1]), max(x1, outline[2]), max(y1, outline[3])
+            x0, y0, x1, y1 = (
+                min(x0, outline[0]),
+                min(y0, outline[1]),
+                max(x1, outline[2]),
+                max(y1, outline[3]),
+            )
         return x0, y0, x1, y1
 
     def fit(self, width: float, height: float) -> None:
@@ -468,7 +551,11 @@ class TGlyphModel:
             # Fontport's UnsupportedCapability for the glyph's own components:
             # own contours still show and stay editable (writes stage contours
             # only); with no edit_glyph peek nothing is shown or editable.
-            suffix = "" if self.data is not None else "; own contours unreadable, editing disabled"
+            suffix = (
+                ""
+                if self.data is not None
+                else "; own contours unreadable, editing disabled"
+            )
             self.status = f"Component unavailable: {owner_error}{suffix}"
             return
         unavailable = [f"{c.base} ({c.error})" for c in self.data.components if c.error]
@@ -499,12 +586,18 @@ class TGlyphModel:
         """Digest of the font as this window shows it, read fresh (for ``Echo``)."""
         try:
             metrics = read_metrics(self.font)
-            data = _read_shown(self.font, self.name, self.layer)[0] if self.name is not None else None
+            data = (
+                _read_shown(self.font, self.name, self.layer)[0]
+                if self.name is not None
+                else None
+            )
             return fingerprint(data, metrics)
         except Exception as error:
             return fingerprint(None, None, type(error).__name__)
 
-    def select_at(self, sx: float, sy: float, extend: bool = False) -> tuple[int, int] | None:
+    def select_at(
+        self, sx: float, sy: float, extend: bool = False
+    ) -> tuple[int, int] | None:
         """Select the point under ``(sx, sy)``; ``extend`` toggles it. A miss clears unless extending."""
         hit = hit_point(self.data, self.view, sx, sy)
         if hit is None:

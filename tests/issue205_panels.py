@@ -68,7 +68,9 @@ def panels(legacy_qt, owned, monkeypatch):
     state = NS(package=package, names=["A", "acute"], selection=["A"])
     # Font order of this package (Issue 250): follows state.names as tests add glyphs.
     package.fgPackage = type(
-        "FontOrder", (), {"glyphs": property(lambda _: [NS(name=n) for n in state.names])}
+        "FontOrder",
+        (),
+        {"glyphs": property(lambda _: [NS(name=n) for n in state.names])},
     )()
     native = owned.native
     native.flWorkspace = NS(instance=lambda: NS(currentPackage=state.package))

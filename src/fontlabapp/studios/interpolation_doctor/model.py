@@ -46,11 +46,18 @@ def master_layers(glyph: Any, masters: Sequence[str]) -> dict[str, Any]:
 
 def own_contours(layer: Any) -> list[Any]:
     """The contours of the layer's own (non-component) shapes, in order."""
-    return [contour for shape in layer.shapes if not shape.isComponent for contour in shape.contours]
+    return [
+        contour
+        for shape in layer.shapes
+        if not shape.isComponent
+        for contour in shape.contours
+    ]
 
 
 def node_points(contour: Any) -> list[Point]:
-    return [(float(node.x), float(node.y), bool(node.isOn())) for node in contour.nodes()]
+    return [
+        (float(node.x), float(node.y), bool(node.isOn())) for node in contour.nodes()
+    ]
 
 
 def component_name(shape: Any) -> str:
@@ -77,7 +84,9 @@ def node_kinds(contour: Any) -> list[str]:
 
 def stored_foreground(glyph: Any) -> list[Any]:
     """Point Counter: every layer that is not mask or service, in stored order."""
-    return [layer for layer in glyph.layers if not layer.isMaskLayer and not layer.isService]
+    return [
+        layer for layer in glyph.layers if not layer.isMaskLayer and not layer.isService
+    ]
 
 
 def stored_masters(glyph: Any) -> list[Any]:
@@ -95,9 +104,14 @@ def report_masters(glyph: Any, masters: Sequence[str]) -> list[Any]:
 
 def foreground_layers(glyph: Any, masters: Sequence[str]) -> list[Any]:
     """Not mask, not service; master layers first in font master order, then the rest in stored order."""
-    layers = [layer for layer in glyph.layers if not layer.isMaskLayer and not layer.isService]
+    layers = [
+        layer for layer in glyph.layers if not layer.isMaskLayer and not layer.isService
+    ]
     order = {name: index for index, name in enumerate(masters)}
-    first = sorted((layer for layer in layers if str(layer.name) in order), key=lambda layer: order[str(layer.name)])
+    first = sorted(
+        (layer for layer in layers if str(layer.name) in order),
+        key=lambda layer: order[str(layer.name)],
+    )
     return first + [layer for layer in layers if str(layer.name) not in order]
 
 
@@ -108,9 +122,14 @@ def most_common(values: Sequence[Any]) -> Any:
 
 # Masters > Compatibility Check --------------------------------------------------
 def signature(layer: Any) -> tuple:
-    contours = tuple("".join("o" if node.isOn() else "h" for node in c.nodes()) for c in own_contours(layer))
+    contours = tuple(
+        "".join("o" if node.isOn() else "h" for node in c.nodes())
+        for c in own_contours(layer)
+    )
     anchors = tuple(sorted(str(anchor.name) for anchor in layer.anchors))
-    components = tuple(component_name(shape) for shape in layer.shapes if shape.isComponent)
+    components = tuple(
+        component_name(shape) for shape in layer.shapes if shape.isComponent
+    )
     return contours, anchors, components
 
 
@@ -120,18 +139,29 @@ def summary(sig: tuple) -> tuple[int, int, int, int]:
     return len(contours), sum(len(c) for c in contours), len(anchors), len(components)
 
 
-def check(glyph: Any, masters: Sequence[str]) -> tuple[dict[str, tuple | None], bool, list[str]]:
+def check(
+    glyph: Any, masters: Sequence[str]
+) -> tuple[dict[str, tuple | None], bool, list[str]]:
     """({master: signature or None for auto}, compatible, problems) across the present masters."""
-    sigs = {m: None if layer.autoLayer else signature(layer) for m, layer in master_layers(glyph, masters).items()}
+    sigs = {
+        m: None if layer.autoLayer else signature(layer)
+        for m, layer in master_layers(glyph, masters).items()
+    }
     compared = [sig for sig in sigs.values() if sig is not None]
-    problems = [aspect for i, aspect in enumerate(ASPECTS) if len({sig[i] for sig in compared}) > 1]
+    problems = [
+        aspect
+        for i, aspect in enumerate(ASPECTS)
+        if len({sig[i] for sig in compared}) > 1
+    ]
     if len(sigs) < len(masters):
         problems.append(MISSING_LAYER)
     return sigs, not problems, problems
 
 
 # Anchors and components ----------------------------------------------------------
-def anchor_sets(glyph: Any, masters: Sequence[str]) -> dict[str, list[str] | None] | None:
+def anchor_sets(
+    glyph: Any, masters: Sequence[str]
+) -> dict[str, list[str] | None] | None:
     """{master: sorted anchor names, None for auto}, or None when no master carries anchors."""
     sets, has_anchors = {}, False
     for master, layer in master_layers(glyph, masters).items():
@@ -168,7 +198,9 @@ def layer_counts(layer: Any) -> tuple[int, int] | None:
 
 
 def node_cells(glyph: Any, masters: Sequence[str]) -> dict[str, tuple[int, int] | None]:
-    return {m: layer_counts(layer) for m, layer in master_layers(glyph, masters).items()}
+    return {
+        m: layer_counts(layer) for m, layer in master_layers(glyph, masters).items()
+    }
 
 
 def counts_differ(cells: Mapping[str, Any]) -> bool:
@@ -193,7 +225,9 @@ def paths(layer: Any) -> list[list[str]]:
     return [node_kinds(contour) for contour in own_contours(layer)]
 
 
-def first_difference(reference: Sequence[str], tested: Sequence[str]) -> tuple[int, str | None, str | None] | None:
+def first_difference(
+    reference: Sequence[str], tested: Sequence[str]
+) -> tuple[int, str | None, str | None] | None:
     for index, (left, right) in enumerate(zip_longest(reference, tested)):
         if left != right:
             return index, left, right
@@ -233,7 +267,9 @@ def _difference_lines(reference: Sequence, found: Sequence, master: str) -> list
     return lines
 
 
-def node_report(groups: Sequence[tuple[str, Sequence[tuple[str, Sequence[Sequence[str]]]]]]) -> str:
+def node_report(
+    groups: Sequence[tuple[str, Sequence[tuple[str, Sequence[Sequence[str]]]]]],
+) -> str:
     """Literal Scriptmix text for (glyph, [(master, paths), ...]) groups; every master versus the first."""
     if not groups:
         raise ValueError("No glyph selected.")
@@ -244,7 +280,11 @@ def node_report(groups: Sequence[tuple[str, Sequence[tuple[str, Sequence[Sequenc
         lines.append(f"🔠 Glyph: {name}")
         for master, found in layers:
             lines += _master_lines(master, found)
-        differences = [line for master, found in layers[1:] for line in _difference_lines(layers[0][1], found, master)]
+        differences = [
+            line
+            for master, found in layers[1:]
+            for line in _difference_lines(layers[0][1], found, master)
+        ]
         lines += differences
         lines += ["", "-" * 100]
         lines.append("  ⚠️ Masters are not compatible with the reference master." if differences
@@ -275,8 +315,15 @@ def _differences(left: Layer, right: Layer) -> list[tuple[str, Any, Any]]:
             if len(a) != len(b):
                 found.append((f"path {i}, node count", len(a), len(b)))
                 continue
-            found += [(f"path {i}, node {j} node types", x, y) for j, (x, y) in enumerate(zip(a, b), 1) if x != y]
-    for label, a, b in (("anchors", left.anchors, right.anchors), ("components", left.components, right.components)):
+            found += [
+                (f"path {i}, node {j} node types", x, y)
+                for j, (x, y) in enumerate(zip(a, b), 1)
+                if x != y
+            ]
+    for label, a, b in (
+        ("anchors", left.anchors, right.anchors),
+        ("components", left.components, right.components),
+    ):
         if a != b:
             found.append((label, ", ".join(sorted(a)), ", ".join(sorted(b))))
     return found
@@ -318,7 +365,11 @@ def counts(layer: Any) -> Counts:
         nodes = list(contour.nodes())
         control = [bool(n.isOff() or n.isCurve()) for n in nodes]
         handles += sum(control)
-        bent = sum(1 for i, c in enumerate(control) if not c and (i > 0 or contour.closed) and control[i - 1])
+        bent = sum(
+            1
+            for i, c in enumerate(control)
+            if not c and (i > 0 or contour.closed) and control[i - 1]
+        )
         curves += bent
         lines += len(nodes) - sum(control) - bent
     return Counts(lines, curves, handles, number)
@@ -352,7 +403,9 @@ def outline(layer: Any) -> Outline:
     for shape in layer.shapes:
         matrix = matrix_of(getattr(shape, "transform", None))
         for contour in shape.contours:
-            found.append([(*apply(matrix, x, y), on) for x, y, on in node_points(contour)])
+            found.append(
+                [(*apply(matrix, x, y), on) for x, y, on in node_points(contour)]
+            )
     return found
 
 
@@ -417,7 +470,11 @@ def compatible_plan(master: str, layers: Mapping[str, Any], masters: Sequence[st
         if len({len(edge) for edge in edges}) > 1:
             raise ValueError("Master segment counts differ.")
         current = edges[list(masters).index(master)]
-        picked = [i for i, corr in enumerate(zip(*edges)) if len(current[i]) == 2 and any(len(e) == 4 for e in corr)]
+        picked = [
+            i
+            for i, corr in enumerate(zip(*edges))
+            if len(current[i]) == 2 and any(len(e) == 4 for e in corr)
+        ]
         if picked:
             contour = aligned[list(masters).index(master)]
             found.append(Change(f"contour {ci + 1}", str(len(picked)), "line to cubic",

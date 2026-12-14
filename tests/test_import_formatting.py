@@ -54,8 +54,7 @@ def lazy():
     result = formatter.format_imports(source)
     assert (
         "    from ..very_long_module_name_for_wrapping import (\n"
-        "        FirstLongName as local,\n        SecondLongName,\n    )"
-        in result
+        "        FirstLongName as local,\n        SecondLongName,\n    )" in result
     )
     assert "    import side_effect\n    from somewhere import value" in result
     assert "    'ą'\n    from package import name, other as alias" in result

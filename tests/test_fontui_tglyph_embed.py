@@ -49,19 +49,31 @@ def test_highlight_when_points_segments_anchors_then_marked(tg_mod):  # noqa: F8
     base = _painted(window)
     ellipses, lines = len(calls(base, "drawEllipse")), len(calls(base, "drawLine"))
     anchors = [a.name for a in window.model.data.anchors]
-    window.highlight(points=[(0, 0), (9, 9)], segments=[(0, 1)], anchors=anchors + ["nope"])
+    window.highlight(
+        points=[(0, 0), (9, 9)], segments=[(0, 1)], anchors=anchors + ["nope"]
+    )
     painter = _painted(window)
     assert len(calls(painter, "drawEllipse")) == ellipses + 2 + len(anchors)
     assert len(calls(painter, "drawLine")) == lines + 1
     window.highlight()
-    assert window.highlights == {"points": frozenset(), "segments": frozenset(), "anchors": frozenset()}
+    assert window.highlights == {
+        "points": frozenset(),
+        "segments": frozenset(),
+        "anchors": frozenset(),
+    }
 
 
 def test_hint_guard_when_layer_hinted_then_status_and_no_write(tg_mod):  # noqa: F811
     font = editable_font()
     state = HintState(False, True, False)
     seen = []
-    window = tg_mod.TGlyph(font, "a", None, None, hint_check=lambda name, layer: seen.append((name, layer)) or state)
+    window = tg_mod.TGlyph(
+        font,
+        "a",
+        None,
+        None,
+        hint_check=lambda name, layer: seen.append((name, layer)) or state,
+    )
     window.canvas.width, window.canvas.height = 400, 400
     window.fit()
     assert window.diagnostic.text == state.text()
@@ -79,11 +91,19 @@ def test_closed_when_setters_called_then_ignored(tg_mod):  # noqa: F811
     assert window.overlay is None and window.highlights["points"] == frozenset()
 
 
-def test_hint_check_when_not_injected_then_default_native_resolver_used(tg_mod, monkeypatch):  # noqa: F811
+def test_hint_check_when_not_injected_then_default_native_resolver_used(
+    tg_mod, monkeypatch
+):  # noqa: F811
     from fontlabapp.fontui import hinting
 
     seen = []
-    monkeypatch.setattr(hinting, "hint_state_of", lambda pkg, name, layer: seen.append((pkg, name, layer)) or HintState(False, True))
+    monkeypatch.setattr(
+        hinting,
+        "hint_state_of",
+        lambda pkg, name, layer: (
+            seen.append((pkg, name, layer)) or HintState(False, True)
+        ),
+    )
     monkeypatch.setattr(hinting, "package_of", lambda font: "pkg")
     window = make(tg_mod)
     assert window.hint_state().tt_data
@@ -97,7 +117,16 @@ def test_read_only_when_all_edit_inputs_then_font_and_model_unchanged(tg_mod):  
     window.fit()
     before = window.model.data
     window.model.selection = {(0, 5)}
-    for key in ("Key_O", "Key_Delete", "Key_Backspace", "Key_Left", "Key_Right", "Key_Up", "Key_Down", "Key_P"):
+    for key in (
+        "Key_O",
+        "Key_Delete",
+        "Key_Backspace",
+        "Key_Left",
+        "Key_Right",
+        "Key_Up",
+        "Key_Down",
+        "Key_P",
+    ):
         window.key_press(key)
     for key in ("Key_X", "Key_V", "Key_C"):
         window.key_press(key, tg_mod.QtCore.Qt.ControlModifier)
@@ -123,7 +152,9 @@ def test_factory_when_read_only_requested_then_editor_refuses_writes(tg_mod):  #
     window.close()
 
 
-def test_factory_when_glyph_load_fails_then_partial_view_disconnects_and_stops_timer(tg_mod, monkeypatch):  # noqa: F811
+def test_factory_when_glyph_load_fails_then_partial_view_disconnects_and_stops_timer(
+    tg_mod, monkeypatch
+):  # noqa: F811
     import pytest
 
     from fontlabapp import fontui

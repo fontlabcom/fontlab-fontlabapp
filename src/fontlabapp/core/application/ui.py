@@ -30,6 +30,7 @@
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 from typing import Any
+
 try:
     from fontlabapp.core.utils import attribdict, slugify
 except ImportError:
@@ -70,7 +71,7 @@ class ApplicationUI(object):
                     widgets[group][subgroup] = w
         return widgets
 
-    def findWidgets(self, widget: Any, className: Any=None) -> Any:
+    def findWidgets(self, widget: Any, className: Any = None) -> Any:
         widgets = []
         if hasattr(widget, "topLevelWidgets"):
             all_widgets = qt_list(widget.topLevelWidgets)
@@ -120,7 +121,7 @@ class ApplicationUI(object):
                 menu_d[text] = self.recurseMenu(menu, self.makeMenuEntry(menu))
         return menu_d
 
-    def getActions(self, pname: Any=None) -> Any:
+    def getActions(self, pname: Any = None) -> Any:
         if pname:
             w = self.panels[pname].widget
         else:
@@ -606,9 +607,9 @@ class ApplicationUI(object):
         for pname, p in self.panels.items():
             self.panels[pname]["actions"] = self.getActions(pname)
 
-        self.panels["anchors_pins"][
-            "show"
-        ] = self.actions.main.anchors_pins_panel.trigger
+        self.panels["anchors_pins"]["show"] = (
+            self.actions.main.anchors_pins_panel.trigger
+        )
         self.panels["fontaudit"]["show"] = self.actions.main.fontaudit_panel.trigger
         self.panels["brush"]["show"] = self.actions.main.brush_panel.trigger
         self.panels["classes"]["show"] = self.actions.main.classes_panel.trigger
@@ -625,33 +626,33 @@ class ApplicationUI(object):
         self.panels["history"]["show"] = self.actions.main.history_panel.trigger
         self.panels["image"]["show"] = self.actions.main.image_panel.trigger
         self.panels["kerning"]["show"] = self.actions.main.kerning_panel.trigger
-        self.panels["layers_masters"][
-            "show"
-        ] = self.actions.main.layers_masters_panel.trigger
+        self.panels["layers_masters"]["show"] = (
+            self.actions.main.layers_masters_panel.trigger
+        )
         self.panels["lookups"]["show"] = self.actions.main.lookups_panel.trigger
-        self.panels["measurements"][
-            "show"
-        ] = self.actions.main.measurements_panel.trigger
+        self.panels["measurements"]["show"] = (
+            self.actions.main.measurements_panel.trigger
+        )
         self.panels["metrics"]["show"] = self.actions.main.metrics_panel.trigger
         self.panels["node"]["show"] = self.actions.main.node_panel.trigger
         self.panels["output"]["show"] = self.actions.main.output_panel.trigger
-        self.panels["pairs_phrases"][
-            "show"
-        ] = self.actions.main.pairs_phrases_panel.trigger
+        self.panels["pairs_phrases"]["show"] = (
+            self.actions.main.pairs_phrases_panel.trigger
+        )
         self.panels["panels"]["show"] = self.main.actionPanelsPanel.trigger
         self.panels["preview"]["show"] = self.actions.main.preview_panel.trigger
-        self.panels["scripting_python"][
-            "show"
-        ] = self.actions.main.scripting_python_panel.trigger
+        self.panels["scripting_python"]["show"] = (
+            self.actions.main.scripting_python_panel.trigger
+        )
         self.panels["selections"]["show"] = self.actions.main.selections_panel.trigger
         self.panels["source"]["show"] = self.actions.main.source_panel.trigger
         self.panels["stroke"]["show"] = self.actions.main.stroke_panel.trigger
         self.panels["tables"]["show"] = self.actions.main.tables_panel.trigger
         self.panels["toolbar"]["show"] = self.actions.main.window.toolbar.trigger
         self.panels["transform"]["show"] = self.actions.main.transform_panel.trigger
-        self.panels["truetype_hinting"][
-            "show"
-        ] = self.actions.main.truetype_hinting_panel.trigger
+        self.panels["truetype_hinting"]["show"] = (
+            self.actions.main.truetype_hinting_panel.trigger
+        )
         self.panels["variations"]["show"] = self.actions.main.variations_panel.trigger
         self.panels["view"]["show"] = self.actions.main.view_panel.trigger
 

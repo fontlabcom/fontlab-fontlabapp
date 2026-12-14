@@ -28,14 +28,21 @@ TOOLS = [
 def inspector_path(category, title):
     moved = {"Contour Order View": "order", "Node Statistics": "statistics"}
     if title in moved:
-        return ROOT / "src/fontlabapp/fontui/outline_compatibility_routes" / (moved[title] + ".py")
+        return (
+            ROOT
+            / "src/fontlabapp/fontui/outline_compatibility_routes"
+            / (moved[title] + ".py")
+        )
     return ROOT / "Scripts" / category / (title + ".py")
 
 
 @pytest.mark.parametrize(
-    "title,klass", [("Contour Order View", "ContourOrder"), ("Node Statistics", "NodeStatistics")]
+    "title,klass",
+    [("Contour Order View", "ContourOrder"), ("Node Statistics", "NodeStatistics")],
 )
-def test_contour_inspector_runs_from_its_renamed_menu_entry(inspectors, monkeypatch, title, klass):
+def test_contour_inspector_runs_from_its_renamed_menu_entry(
+    inspectors, monkeypatch, title, klass
+):
     import runpy
 
     monkeypatch.setattr(sys, "_fontlab_samples", {}, raising=False)
@@ -44,17 +51,18 @@ def test_contour_inspector_runs_from_its_renamed_menu_entry(inspectors, monkeypa
         str(inspector_path("Contours", title)), run_name="__main__"
     )
     dialog = sys._fontlab_samples[namespace["KEY"]]
-    assert isinstance(dialog, namespace[klass]), "File execution must show the complete editor"
+    assert isinstance(dialog, namespace[klass]), (
+        "File execution must show the complete editor"
+    )
     dialog.close()
-    assert namespace["KEY"] not in sys._fontlab_samples, "Close must release the renamed menu"
+    assert namespace["KEY"] not in sys._fontlab_samples, (
+        "Close must release the renamed menu"
+    )
 
 
 @pytest.mark.parametrize("category,title,klass", TOOLS)
 def test_complete_original_inspector_menu_exists(category, title, klass):
-    assert inspector_path(category, title).is_file(), (
-        "Complete inspector missing"
-    )
-
+    assert inspector_path(category, title).is_file(), "Complete inspector missing"
 
 
 class Check(MasterWidget):
@@ -366,10 +374,6 @@ RELEASED_V1_0_6_MANIFEST_SHA256 = (
 )
 
 
-
-
-
-
 @pytest.mark.parametrize(
     "title,klass,view_name",
     [
@@ -659,8 +663,6 @@ def test_paint_refuses_stale_drawn_values_and_master_domain(
     assert not dialog._snapshot_valid and dialog.package is None
 
 
-
-
 def test_width_fractional_source_change_refuses_even_when_rounded_cell_stays_equal(
     inspectors,
 ):
@@ -708,7 +710,3 @@ def test_final_master_domain_check_follows_all_snapshot_reads(
     dialog = getattr(inspectors.module(title), klass)()
     assert not dialog._snapshot_valid and dialog.package is None
     assert "Masters changed" in dialog.last_error
-
-
-
-

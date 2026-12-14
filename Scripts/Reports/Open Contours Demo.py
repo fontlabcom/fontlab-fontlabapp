@@ -10,7 +10,9 @@ Safety: Read-only except Select glyphs, which changes the selection only.
 """
 
 TITLE = "Open Contours Demo"
-DOMAIN = "fontlabapp.contours.open_contours"  # scan model and native owner behind the window
+DOMAIN = (
+    "fontlabapp.contours.open_contours"  # scan model and native owner behind the window
+)
 TABLE = "fontlabapp.fontui.glyph_row_table"  # shared glyph table tab: row selection, double-click, red gaps
 
 
@@ -26,7 +28,14 @@ def main() -> None:
         qt = fly.qt
         parent = fly.fl.MainWindow()
         kind = qt.QtGui.QMessageBox
-        run_standard_message_box(qt, parent, TITLE, f"Open Contours did not open: {error}", "Warning", kind.Ok)
+        run_standard_message_box(
+            qt,
+            parent,
+            TITLE,
+            f"Open Contours did not open: {error}",
+            "Warning",
+            kind.Ok,
+        )
 
 
 if __name__ == "__main__":

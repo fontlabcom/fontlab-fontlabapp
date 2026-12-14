@@ -40,7 +40,11 @@ def test_checked_when_unpreservable_then_refused(mod, bad):
 
 def test_capture_info_when_stable_then_master_and_fields(mod):
     master, values = mod.capture_info(native(package))
-    assert master == "Regular" and values["familyName"] == "familyName-v" and set(values) == set(mod.FIELDS)
+    assert (
+        master == "Regular"
+        and values["familyName"] == "familyName-v"
+        and set(values) == set(mod.FIELDS)
+    )
 
 
 def test_capture_info_when_default_native_then_imports_fontlab(mod, monkeypatch):
@@ -59,7 +63,9 @@ def workspace_sequence(packages):
     return NS(flWorkspace=NS(instance=lambda: W()))
 
 
-@pytest.mark.parametrize("case", ["none", "null", "gone", "other", "blank", "nontext", "master", "change"])
+@pytest.mark.parametrize(
+    "case", ["none", "null", "gone", "other", "blank", "nontext", "master", "change"]
+)
 def test_capture_info_when_context_breaks_then_refused(mod, case):
     p = package()
     seq = {
@@ -70,7 +76,13 @@ def test_capture_info_when_context_breaks_then_refused(mod, case):
         "blank": [p, package(master=" ")],
         "nontext": [p, package(familyName=3)],
         "master": [p, p, package(master="Bold")],
-        "change": [p, p, p, package(familyName="changed"), package(familyName="changed")],
+        "change": [
+            p,
+            p,
+            p,
+            package(familyName="changed"),
+            package(familyName="changed"),
+        ],
     }[case]
     with pytest.raises(ValueError):
         mod.capture_info(workspace_sequence(seq + [p] * 10))
@@ -82,7 +94,10 @@ def test_snapshot_json_and_read_roundtrip_and_compare(mod, tmp_path):
     path = tmp_path / "s.json"
     path.write_bytes(b"\xef\xbb\xbf" + text.replace("\n", "\r\n").encode())
     loaded, notes = mod.read_snapshot(str(path))
-    assert loaded == captured and notes == ("UTF-8 BOM removed", "CR line endings normalized")
+    assert loaded == captured and notes == (
+        "UTF-8 BOM removed",
+        "CR line endings normalized",
+    )
     changed = ("Regular", dict(captured[1], copyright="new"))
     diff = json.loads(mod.compare_info(captured, changed))
     assert diff["changes"] == {"copyright": {"saved": "copyright-v", "current": "new"}}
@@ -125,7 +140,11 @@ def panel_world(studio_qt, monkeypatch):  # noqa: F811
     from fontlabapp.fontui.teaching_writers import font_info_snapshot as module
 
     qt = sys.modules["PythonQt"]
-    monkeypatch.setattr(module, "capture_info", lambda: ("Regular", {f: f"{f}-v" for f in module.FIELDS}))
+    monkeypatch.setattr(
+        module,
+        "capture_info",
+        lambda: ("Regular", {f: f"{f}-v" for f in module.FIELDS}),
+    )
     parent = qt.QtGui.QWidget()
     yield module, qt, parent
     module._PANELS.clear()
@@ -138,7 +157,10 @@ def click(panel, qt, text):
 def test_panel_when_refreshed_exported_and_compared(panel_world, tmp_path, monkeypatch):
     module, qt, parent = panel_world
     panel = module.show(qt, parent, embedded=True)
-    assert panel.master_line.text() == "Current master: Regular" and '"schema": 2' in panel.preview.toPlainText()
+    assert (
+        panel.master_line.text() == "Current master: Regular"
+        and '"schema": 2' in panel.preview.toPlainText()
+    )
     panel.destination.setText(str(tmp_path / "o.json"))
     click(panel, qt, "Export New")
     assert panel.status_line.text().startswith("Output exported")
@@ -147,7 +169,10 @@ def test_panel_when_refreshed_exported_and_compared(panel_world, tmp_path, monke
     ref.write_text((tmp_path / "o.json").read_text().replace("copyright-v", "old"))
     panel.reference_field.setText(str(ref))
     click(panel, qt, "Compare Saved")
-    assert '"old"' in panel.preview.toPlainText() and panel.status_line.text().startswith("Comparison shown")
+    assert (
+        '"old"' in panel.preview.toPlainText()
+        and panel.status_line.text().startswith("Comparison shown")
+    )
     ref.write_bytes(b"\xef\xbb\xbf" + ref.read_bytes())
     click(panel, qt, "Compare Saved")
     assert "UTF-8 BOM removed." in panel.status_line.text()
@@ -156,9 +181,15 @@ def test_panel_when_refreshed_exported_and_compared(panel_world, tmp_path, monke
     assert panel.preview.toPlainText() == ""
 
 
-def test_panel_when_capture_fails_then_cleared_and_output_refused(panel_world, monkeypatch):
+def test_panel_when_capture_fails_then_cleared_and_output_refused(
+    panel_world, monkeypatch
+):
     module, qt, parent = panel_world
-    monkeypatch.setattr(module, "capture_info", lambda: (_ for _ in ()).throw(ValueError("Open a font first.")))
+    monkeypatch.setattr(
+        module,
+        "capture_info",
+        lambda: (_ for _ in ()).throw(ValueError("Open a font first.")),
+    )
     panel = module.show(qt, parent, embedded=True)
     assert panel.info is None and panel.status_line.text() == "Open a font first."
     click(panel, qt, "Export New")
@@ -169,7 +200,10 @@ def test_panel_close_destroy_and_show_failure(panel_world, monkeypatch):
     module, qt, parent = panel_world
     panel = module.show(qt, parent, embedded=True)
     event = NS(ignored=0, accepted=0)
-    event.ignore, event.accept = (lambda: setattr(event, "ignored", 1)), (lambda: setattr(event, "accepted", 1))
+    event.ignore, event.accept = (
+        (lambda: setattr(event, "ignored", 1)),
+        (lambda: setattr(event, "accepted", 1)),
+    )
     panel.scope.finish = lambda destroyed=False: False
     panel.closeEvent(event)
     assert event.ignored and panel in module._PANELS
@@ -182,7 +216,11 @@ def test_panel_close_destroy_and_show_failure(panel_world, monkeypatch):
     import fontlabapp.core.signals.scope as signals
 
     with monkeypatch.context() as local:
-        local.setattr(qt.QtGui, "QPlainTextEdit", lambda *a: (_ for _ in ()).throw(RuntimeError("no edit")))
+        local.setattr(
+            qt.QtGui,
+            "QPlainTextEdit",
+            lambda *a: (_ for _ in ()).throw(RuntimeError("no edit")),
+        )
         with pytest.raises(RuntimeError):
             module.show(qt, parent, embedded=True)
         assert module._PANELS == []
@@ -195,13 +233,20 @@ def test_panel_close_destroy_and_show_failure(panel_world, monkeypatch):
 def test_main_prints_error(panel_world, monkeypatch, capsys):
     module, qt, parent = panel_world
     monkeypatch.setitem(sys.modules, "fontlab", NS(MainWindow=lambda: parent))
-    monkeypatch.setattr(module, "show", lambda q, p: (_ for _ in ()).throw(ValueError("nope")))
+    monkeypatch.setattr(
+        module, "show", lambda q, p: (_ for _ in ()).throw(ValueError("nope"))
+    )
     module.main()
     assert capsys.readouterr().out == f"{module.TITLE}: nope\n"
 
 
-@pytest.mark.parametrize("master,message", [(" ", "must have a name"), ("", "must have a name"), (7, "must have a name")])
-def test_capture_info_when_master_name_unusable_then_named_refusal(mod, master, message):
+@pytest.mark.parametrize(
+    "master,message",
+    [(" ", "must have a name"), ("", "must have a name"), (7, "must have a name")],
+)
+def test_capture_info_when_master_name_unusable_then_named_refusal(
+    mod, master, message
+):
     with pytest.raises(ValueError, match=message):
         mod.capture_info(workspace_sequence([package(master=master)] * 10))
 

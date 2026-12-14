@@ -59,7 +59,12 @@ def main() -> Any:
         from fontlabapp.qt.dialogs import run_standard_message_box
 
         run_standard_message_box(
-            qt, ap.fontlab.MainWindow(), TITLE, str(error), "Warning", qt.QtGui.QMessageBox.Ok
+            qt,
+            ap.fontlab.MainWindow(),
+            TITLE,
+            str(error),
+            "Warning",
+            qt.QtGui.QMessageBox.Ok,
         )
         return None
 
@@ -67,4 +72,4 @@ def main() -> Any:
 if __name__ == "__main__":
     main()
 
-__all__ = ['SimplifyEditor', 'changes', 'main', 'removals']
+__all__ = ["SimplifyEditor", "changes", "main", "removals"]

@@ -63,7 +63,9 @@ def studio(composition_env, monkeypatch):  # noqa: F811
                 self.children.pop()
             self.closed = True
 
-    monkeypatch.setitem(sys.modules, "fontlabapp.fontui.appshell", SimpleNamespace(AppShell=Shell))
+    monkeypatch.setitem(
+        sys.modules, "fontlabapp.fontui.appshell", SimpleNamespace(AppShell=Shell)
+    )
     monkeypatch.setattr(fontui, "glyph_table", Table)
     monkeypatch.setattr(fontui, "glyph_view", Preview)
     name = "fontlabapp.fontui.anchor_components_studio"
@@ -110,7 +112,9 @@ def test_studio_close_refusal_keeps_exact_owner_for_retry(studio, monkeypatch):
     app = studio.module.show(owned_font(), studio.env.parent)
     owner = app.inspector.controller
     close = owner.browser.close
-    monkeypatch.setattr(owner.browser, "close", lambda: (_ for _ in ()).throw(RuntimeError("busy")))
+    monkeypatch.setattr(
+        owner.browser, "close", lambda: (_ for _ in ()).throw(RuntimeError("busy"))
+    )
     with pytest.raises(RuntimeError, match="inspection cleanup"):
         app.close()
     assert app.inspector.controller is owner and not owner._released
@@ -160,7 +164,9 @@ def test_studio_failed_constructor_owner_survives_failed_cleanup(studio, monkeyp
 
     child = Owned(studio.env.parent)
     close = child.close
-    monkeypatch.setattr(child, "close", lambda: (_ for _ in ()).throw(RuntimeError("busy")))
+    monkeypatch.setattr(
+        child, "close", lambda: (_ for _ in ()).throw(RuntimeError("busy"))
+    )
     error = ValueError("failed child")
     error.owner = child
 

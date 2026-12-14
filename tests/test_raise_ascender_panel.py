@@ -35,8 +35,11 @@ class Backend:
     def execute(self, amount, all_layers, *, disclosure=None):
         self.calls.append((amount, all_layers))
         from fontlabapp.core.edit_guards import pending_note
+
         if disclosure is not None:
-            disclosure.update(pending_updates=self.pending, pending_note=pending_note(self.pending))
+            disclosure.update(
+                pending_updates=self.pending, pending_note=pending_note(self.pending)
+            )
         if self.fail:
             raise ValueError("partial native action: use Undo")
         return {"nodes": 3, "occurrences": 2, "undo_steps": 1}
@@ -120,43 +123,49 @@ def test_parent_destruction_releases_callbacks_and_late_error_is_inert(panel):
     parent.deleteLater()
     C.QCoreApplication.sendPostedEvents(None, C.QEvent.DeferredDelete)
     assert dialog._dead and dialog._closed
-    dialog.failure(ValueError('late'))
+    dialog.failure(ValueError("late"))
     dialog.apply(True)
     dialog.reject()
     assert not backend.calls
 
 
-def test_failed_signal_disconnection_refuses_close_then_retry_finishes(panel, monkeypatch):
+def test_failed_signal_disconnection_refuses_close_then_retry_finishes(
+    panel, monkeypatch
+):
     dialog, _backend, _app = panel
     finish = dialog.signals.finish
-    monkeypatch.setattr(dialog.signals, 'finish', lambda **kwargs: False)
+    monkeypatch.setattr(dialog.signals, "finish", lambda **kwargs: False)
     event = G.QCloseEvent()
     dialog.closeEvent(event)
     assert not event.isAccepted()
-    monkeypatch.setattr(dialog.signals, 'finish', finish)
+    monkeypatch.setattr(dialog.signals, "finish", finish)
     dialog.close()
 
 
 def test_constructor_failure_has_owned_cleanup_before_rethrow(panel, monkeypatch):
     _old, backend, _app = panel
+
     class BrokenGui(Gui):
         def QFormLayout(self):
-            raise ValueError('layout allocation failed')
+            raise ValueError("layout allocation failed")
+
     broken = NS(QtCore=C, QtGui=BrokenGui())
-    with pytest.raises(ValueError, match='layout allocation'):
+    with pytest.raises(ValueError, match="layout allocation"):
         ui.dialog_type(broken)(backend=backend)
     C.QCoreApplication.sendPostedEvents(None, C.QEvent.DeferredDelete)
 
 
-@pytest.mark.parametrize('terminal', ['close', 'reject', 'accept', 'done', 'close-button'])
+@pytest.mark.parametrize(
+    "terminal", ["close", "reject", "accept", "done", "close-button"]
+)
 def test_normal_terminal_late_failure_is_inert_after_real_destruction(panel, terminal):
     dialog, backend, _app = panel
     dead = []
     retained_callbacks = [slot for _, slot, _ in dialog.signals.records]
     dialog.destroyed.connect(lambda *args: dead.append(True))
-    if terminal == 'done':
+    if terminal == "done":
         dialog.done(42)
-    elif terminal == 'close-button':
+    elif terminal == "close-button":
         dialog.close_button.click()
     else:
         getattr(dialog, terminal)()
@@ -164,50 +173,57 @@ def test_normal_terminal_late_failure_is_inert_after_real_destruction(panel, ter
     assert dead == [True] and dialog._closed
     for callback in retained_callbacks:
         callback()
-    dialog.failure(ValueError('late retained callback'))
+    dialog.failure(ValueError("late retained callback"))
     dialog.apply(False)
     dialog.reject()
     assert not backend.calls
 
 
-def test_live_failed_close_still_displays_diagnostic_and_retry_succeeds(panel, monkeypatch):
+def test_live_failed_close_still_displays_diagnostic_and_retry_succeeds(
+    panel, monkeypatch
+):
     dialog, backend, _app = panel
     original = dialog.signals.finish
-    monkeypatch.setattr(dialog.signals, 'finish', lambda **kwargs: False)
+    monkeypatch.setattr(dialog.signals, "finish", lambda **kwargs: False)
     event = G.QCloseEvent()
     dialog.closeEvent(event)
     assert not event.isAccepted()
-    dialog.failure(ValueError('live failed-close retry diagnosis'))
-    assert 'live failed-close retry diagnosis' in dialog.status.text()
-    monkeypatch.setattr(dialog.signals, 'finish', original)
+    dialog.failure(ValueError("live failed-close retry diagnosis"))
+    assert "live failed-close retry diagnosis" in dialog.status.text()
+    monkeypatch.setattr(dialog.signals, "finish", original)
     dialog.close()
     C.QCoreApplication.sendPostedEvents(None, C.QEvent.DeferredDelete)
-    dialog.failure(ValueError('late after successful retry'))
+    dialog.failure(ValueError("late after successful retry"))
     assert not backend.calls
 
 
-@pytest.mark.parametrize('after_stop', [False, True])
-@pytest.mark.parametrize('parent_dies', [False, True])
-def test_close_helper_failure_rearms_live_lifetime(panel, monkeypatch, after_stop, parent_dies):
+@pytest.mark.parametrize("after_stop", [False, True])
+@pytest.mark.parametrize("parent_dies", [False, True])
+def test_close_helper_failure_rearms_live_lifetime(
+    panel, monkeypatch, after_stop, parent_dies
+):
     _old, backend, _app = panel
     from fontlabapp.core.completion import stop
+
     parent = W.QWidget()
     dialog = ui.dialog_type(QT)(parent, backend=backend)
     dead = []
     dialog.destroyed.connect(lambda *args: dead.append(True))
     original = ui.close_script_dialog
+
     def broken(dialog, event, key):
         if after_stop:
             stop(dialog)
         event.ignore()
-        raise RuntimeError('close helper failed')
-    monkeypatch.setattr(ui, 'close_script_dialog', broken)
-    with pytest.raises(RuntimeError, match='close helper failed'):
+        raise RuntimeError("close helper failed")
+
+    monkeypatch.setattr(ui, "close_script_dialog", broken)
+    with pytest.raises(RuntimeError, match="close helper failed"):
         dialog.closeEvent(G.QCloseEvent())
-    dialog.failure(ValueError('live diagnosis'))
-    assert 'live diagnosis' in dialog.status.text()
+    dialog.failure(ValueError("live diagnosis"))
+    assert "live diagnosis" in dialog.status.text()
     assert not dialog._completion_lifetime.closed
-    monkeypatch.setattr(ui, 'close_script_dialog', original)
+    monkeypatch.setattr(ui, "close_script_dialog", original)
     if parent_dies:
         parent.deleteLater()
         C.QCoreApplication.sendPostedEvents(parent, C.QEvent.DeferredDelete)
@@ -218,7 +234,7 @@ def test_close_helper_failure_rearms_live_lifetime(panel, monkeypatch, after_sto
         parent.deleteLater()
         C.QCoreApplication.sendPostedEvents(parent, C.QEvent.DeferredDelete)
     assert dead == [True]
-    dialog.failure(ValueError('late diagnosis'))
+    dialog.failure(ValueError("late diagnosis"))
     dialog.apply(True)
     dialog.reject()
     assert not backend.calls
@@ -233,5 +249,7 @@ def test_queue_warning_visible_on_success_and_failure_then_cleared(panel, fail, 
     assert ("Undo" if fail else "Moved") in dialog.status.text()
     backend.pending = ()
     dialog.go_all.click()
-    assert "8537" not in dialog.status.text(), "Do not reuse an earlier action's warning"
+    assert "8537" not in dialog.status.text(), (
+        "Do not reuse an earlier action's warning"
+    )
     assert "8537" not in capsys.readouterr().out, "GUI warnings belong in owned status"

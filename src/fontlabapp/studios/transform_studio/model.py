@@ -174,7 +174,11 @@ def smart_changes(
     if any(row.problem for row in rows):
         return "; ".join(row.problem for row in rows if row.problem) + "; kept"
     if abs(advance - layer.advance) > 1e-9:
-        rows.append(Change("advance", f"{layer.advance:g}", f"{advance:g}", (("advance", advance),)))
+        rows.append(
+            Change(
+                "advance", f"{layer.advance:g}", f"{advance:g}", (("advance", advance),)
+            )
+        )
     return rows
 
 

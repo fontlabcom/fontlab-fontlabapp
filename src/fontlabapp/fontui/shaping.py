@@ -128,7 +128,9 @@ def _glyph_rows(font: Any) -> dict[str, tuple[tuple[int, ...], int]] | None:
     method = getattr(font, "glyph_summaries", None)
     if not callable(method):
         return None
-    return {name: (tuple(unicodes), int(round(width))) for name, unicodes, width in method()}
+    return {
+        name: (tuple(unicodes), int(round(width))) for name, unicodes, width in method()
+    }
 
 
 def _fingerprint(snapshot: dict[str, Any]) -> str:
@@ -194,7 +196,9 @@ def _build_binary(snapshot: dict[str, Any], fea: str) -> bytes:
     builder.setupGlyphOrder(order)
     builder.setupCharacterMap(cmap)
     builder.setupGlyf({name: TTGlyphPen(None).glyph() for name in order})
-    builder.setupHorizontalMetrics({name: (width, 0) for name, _, width in snapshot["glyphs"]})
+    builder.setupHorizontalMetrics(
+        {name: (width, 0) for name, _, width in snapshot["glyphs"]}
+    )
     builder.setupHorizontalHeader(ascent=int(upm * 0.8), descent=-int(upm * 0.2))
     builder.setupNameTable({"familyName": "Shaping", "styleName": "Regular"})
     builder.setupOS2()
@@ -224,7 +228,9 @@ def _compile(snapshot: dict[str, Any]) -> tuple[bytes, tuple[str, ...]]:
         kern = _kern_fea(snapshot)
         bad = sorted({n for n, _, _ in snapshot["glyphs"]} - _fea_names(snapshot))
         if bad and snapshot["kerning"]:
-            notes.append(f"kerning skipped for unspellable glyph names: {', '.join(bad)}")
+            notes.append(
+                f"kerning skipped for unspellable glyph names: {', '.join(bad)}"
+            )
     blob, error = _try_build(snapshot, f"{user}\n{kern}")
     if blob is not None:
         return blob, tuple(notes)
@@ -347,8 +353,16 @@ def _place(
     for info, pos in zip(buf.glyph_infos, buf.glyph_positions, strict=True):
         mark = None if is_mark is None else bool(is_mark(info.codepoint))
         placed.append(
-            PlacedGlyph(order[info.codepoint], info.cluster, pen_x, pen_y,
-                        pos.x_advance, pos.x_offset, pos.y_offset, mark)
+            PlacedGlyph(
+                order[info.codepoint],
+                info.cluster,
+                pen_x,
+                pen_y,
+                pos.x_advance,
+                pos.x_offset,
+                pos.y_offset,
+                mark,
+            )
         )
         pen_x += pos.x_advance
         pen_y += pos.y_advance
@@ -366,13 +380,21 @@ def _missing(buf: Any, chars: list[str], names_run: bool) -> list[str]:
 
 
 def _shape_fallback(
-    font: Any, text: str, *, direction: str, kerning: bool, names_run: bool, note: str = FALLBACK_NOTE
+    font: Any,
+    text: str,
+    *,
+    direction: str,
+    kerning: bool,
+    names_run: bool,
+    note: str = FALLBACK_NOTE,
 ) -> GlyphRunResult:
     with require_fontport(__name__):
         from fontlab_fontport.glyphrun import layout_names, layout_text
     layout = layout_names if names_run else layout_text
     run = layout(font, text, kerning=kerning, direction=direction)
-    glyphs = tuple(PlacedGlyph(g.name, g.index, g.x, 0.0, g.advance) for g in run.glyphs)
+    glyphs = tuple(
+        PlacedGlyph(g.name, g.index, g.x, 0.0, g.advance) for g in run.glyphs
+    )
     return GlyphRunResult(glyphs, run.advance, False, (note, *run.diagnostics))
 
 
@@ -405,13 +427,29 @@ def shape(
     names_run = _is_names_run(text)
     hb = _load_harfbuzz()
     if hb is None:
-        return _shape_fallback(font, text, direction=direction, kerning=kerning, names_run=names_run)
+        return _shape_fallback(
+            font, text, direction=direction, kerning=kerning, names_run=names_run
+        )
     if other_master:
         note = f"unshaped: OpenType shaping uses the default master, and the active master is {other_master}"
-        return _shape_fallback(font, text, direction=direction, kerning=kerning, names_run=names_run, note=note)
+        return _shape_fallback(
+            font,
+            text,
+            direction=direction,
+            kerning=kerning,
+            names_run=names_run,
+            note=note,
+        )
     return _shape_harfbuzz(
-        hb, font, text, features=features, direction=direction, script=script,
-        language=language, kerning=kerning, names_run=names_run,
+        hb,
+        font,
+        text,
+        features=features,
+        direction=direction,
+        script=script,
+        language=language,
+        kerning=kerning,
+        names_run=names_run,
     )
 
 

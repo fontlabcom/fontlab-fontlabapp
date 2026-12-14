@@ -10,8 +10,13 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
-KINDS = {"reporter": "reporters", "filter": "filters", "tool": "tools",
-         "palette": "palettes", "general": "general"}
+KINDS = {
+    "reporter": "reporters",
+    "filter": "filters",
+    "tool": "tools",
+    "palette": "palettes",
+    "general": "general",
+}
 _FIELDS = {"id", "name", "kind", "version", "entry", "min_app_version"}
 _VERSION = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
 _IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_.-]*$")
@@ -33,7 +38,9 @@ def _inside(path: Path, bundle: Path) -> bool:
     ``..`` component or a parent folder that resolves outside the bundle is
     rejected. Used by ``manifest`` for ``plugin.json`` and the entry module.
     """
-    return ".." not in path.parts and path.parent.resolve().is_relative_to(bundle.resolve())
+    return ".." not in path.parts and path.parent.resolve().is_relative_to(
+        bundle.resolve()
+    )
 
 
 def manifest(bundle: Path, version: str | None = None) -> dict[str, str]:
@@ -44,9 +51,15 @@ def manifest(bundle: Path, version: str | None = None) -> dict[str, str]:
     if not isinstance(data, dict) or any(
         not isinstance(data.get(key), str) or not data[key].strip() for key in _FIELDS
     ):
-        raise ValueError("plugin.json requires nonempty string fields: " + ", ".join(sorted(_FIELDS)))
+        raise ValueError(
+            "plugin.json requires nonempty string fields: " + ", ".join(sorted(_FIELDS))
+        )
     kind = data["kind"]
-    if kind not in KINDS or bundle.parent.name != KINDS[kind] or not bundle.name.endswith((".fontlab" + kind, ".fontlab" + kind.title())):
+    if (
+        kind not in KINDS
+        or bundle.parent.name != KINDS[kind]
+        or not bundle.name.endswith((".fontlab" + kind, ".fontlab" + kind.title()))
+    ):
         raise ValueError("plugin kind does not match the bundle folder and suffix")
     if not _IDENTIFIER.fullmatch(data["id"]):
         raise ValueError("plugin id must be a stable identifier")
@@ -54,11 +67,19 @@ def manifest(bundle: Path, version: str | None = None) -> dict[str, str]:
         if not _VERSION.fullmatch(data[key]):
             raise ValueError(f"{key} must be a three-part release version")
     entry = data["entry"].split(":")
-    if len(entry) != 2 or any(not part.isidentifier() for part in entry[0].split(".")) or not entry[1].isidentifier():
+    if (
+        len(entry) != 2
+        or any(not part.isidentifier() for part in entry[0].split("."))
+        or not entry[1].isidentifier()
+    ):
         raise ValueError("entry must be module:Class using Python identifiers")
     running = version or app_version()
     current = re.match(r"^(\d+)\.(\d+)\.(\d+)", running) if running else None
-    if running and (current is None or tuple(map(int, current.groups())) < tuple(map(int, data["min_app_version"].split(".")))):
+    if running and (
+        current is None
+        or tuple(map(int, current.groups()))
+        < tuple(map(int, data["min_app_version"].split(".")))
+    ):
         raise ValueError(
             f"plugin {data['name']} requires App {data['min_app_version']} or newer (installed {running}); "
             "re-run fontlab-fontlabapp/install.vfpy"
@@ -102,7 +123,9 @@ def load_bundle(bundle: str | Path, version: str | None = None) -> type:
         raise
 
 
-def discover(root: str | Path, report: Any, version: str | None = None) -> dict[str, type]:
+def discover(
+    root: str | Path, report: Any, version: str | None = None
+) -> dict[str, type]:
     """Return sorted unique plugin classes; isolate each invalid bundle."""
     from .registry import _accept
 

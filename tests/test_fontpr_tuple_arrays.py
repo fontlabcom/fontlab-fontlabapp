@@ -23,18 +23,30 @@ MASTER = {
         "descender": -200,
         "fontStemsH": ({"value": 80},),
         "fontStemsV": ({"value": 90},),
-        "otherData": {"hhea_ascender": "800", "hhea_descender": -200, "hhea_line_gap": "0"},
+        "otherData": {
+            "hhea_ascender": "800",
+            "hhea_descender": -200,
+            "hhea_line_gap": "0",
+        },
     }
 }
 
 
 def test_outline_master_measures_when_arrays_are_tuples_then_read():
-    metrics, stems_h, stems_v = outline.master_measures({"masters": (MASTER,)}, "Regular")
-    assert (metrics, stems_h, stems_v) == ((800.0, 700.0, 500.0, -200.0), (80.0,), (90.0,))
+    metrics, stems_h, stems_v = outline.master_measures(
+        {"masters": (MASTER,)}, "Regular"
+    )
+    assert (metrics, stems_h, stems_v) == (
+        (800.0, 700.0, 500.0, -200.0),
+        (80.0,),
+        (90.0,),
+    )
 
 
 def test_near_miss_master_when_arrays_are_tuples_then_read():
-    name, metrics, stems_h, stems_v = near_miss._master({"masters": (MASTER,)}, "Regular:1")
+    name, metrics, stems_h, stems_v = near_miss._master(
+        {"masters": (MASTER,)}, "Regular:1"
+    )
     assert (name, metrics[0], stems_h, stems_v) == ("Regular", 800, (80,), (90,))
 
 
@@ -54,7 +66,13 @@ def test_raise_ascender_masters_when_entries_are_str_then_refused(monkeypatch):
 
 
 def test_vertical_metrics_when_arrays_are_tuples_then_read(monkeypatch):
-    font = {"id": 1, "file_name": "", "full_name": "F", "family_name": "F", "masters_count": 1}
+    font = {
+        "id": 1,
+        "file_name": "",
+        "full_name": "F",
+        "family_name": "F",
+        "masters_count": 1,
+    }
 
     def call(name, **kwargs):
         return {"fonts": (font,)} if name == "list_fonts" else {"masters": (MASTER,)}
@@ -70,7 +88,10 @@ def test_component_elements_when_elements_are_tuple_then_listed():
 
 
 def test_component_elements_when_elements_are_str_then_none():
-    assert creation._elements({"layers": [{"name": "L", "elements": "ab"}]}, NS(name="L")) is None
+    assert (
+        creation._elements({"layers": [{"name": "L", "elements": "ab"}]}, NS(name="L"))
+        is None
+    )
 
 
 @pytest.mark.parametrize("locked", [True, False])

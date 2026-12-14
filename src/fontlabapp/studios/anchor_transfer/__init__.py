@@ -23,7 +23,13 @@ import fontlabapp.studios as registry
 from fontlabapp.studios import TabSpec
 
 APP = "Anchor Transfer"
-TAB_TITLES = ("From glyph", "Between masters", "Between fonts", "From components", "CSV import")
+TAB_TITLES = (
+    "From glyph",
+    "Between masters",
+    "Between fonts",
+    "From components",
+    "CSV import",
+)
 #: Tab title -> (tab module, panel class).
 PANELS = {
     "From glyph": ("from_glyph", "FromGlyphPanel"),
@@ -41,7 +47,9 @@ def _builder(title: str) -> Any:
         from .app import tool_for
 
         module, name = PANELS[title]
-        return getattr(import_module(f"{__name__}.{module}"), name)(tool_for(shell)).widget
+        return getattr(import_module(f"{__name__}.{module}"), name)(
+            tool_for(shell)
+        ).widget
 
     return build
 

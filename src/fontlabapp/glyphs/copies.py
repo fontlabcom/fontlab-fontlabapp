@@ -157,7 +157,13 @@ def create(
     raises ``history.PartialWriteError``. See ``glyph_creation.create_glyphs``.
     """
     if not jobs:
-        return {"pending_updates": (), "pending_note": "", "glyphs": 0, "layers": 0, "mismatches": []}
+        return {
+            "pending_updates": (),
+            "pending_note": "",
+            "glyphs": 0,
+            "layers": 0,
+            "mismatches": [],
+        }
     specs = [
         glyph_creation.NewGlyph(target, tuple((m, advance) for m, _, advance in layers))
         for target, layers in jobs
@@ -199,7 +205,8 @@ def create(
         read_back=read_back,
         allow_rebuild=allow_rebuild,
     )
-    return {"pending_note": done.pending_note, 
+    return {
+        "pending_note": done.pending_note,
         "glyphs": len(jobs),
         "layers": sum(len(layers) for _, layers in jobs),
         "mismatches": list(done.mismatches),

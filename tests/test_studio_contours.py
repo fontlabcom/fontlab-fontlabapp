@@ -79,9 +79,18 @@ def test_selected_contours_when_selection_then_only_selected_own_contours():
 @pytest.mark.parametrize(
     ("make", "message"),
     [
-        (lambda log: (NShape([square(log, selected=(0,))], locked=True, log=log), False), "Unlock"),
+        (
+            lambda log: (
+                NShape([square(log, selected=(0,))], locked=True, log=log),
+                False,
+            ),
+            "Unlock",
+        ),
         (lambda log: (NShape([square(log, selected=(0,))], log=log), True), "Unlock"),
-        (lambda log: (NShape([square(log, selected=(0,))], refs=2, log=log), False), "shared"),
+        (
+            lambda log: (NShape([square(log, selected=(0,))], refs=2, log=log), False),
+            "shared",
+        ),
     ],
 )
 def test_selected_contours_when_locked_or_shared_then_refused(make, message):
@@ -117,7 +126,9 @@ def test_write_and_check_moves_when_written_then_pass_else_runtime_error():
 
 def test_chosen_masters_when_all_or_selection_then_names_and_pairs():
     assert c.chosen_masters(["R", "B"], True) == (["R", "B"], None)
-    names, pairs = c.chosen_masters(["R", "B"], False, [(1, "A", "B"), (1, "C", "R"), (1, "A", "R")], 1)
+    names, pairs = c.chosen_masters(
+        ["R", "B"], False, [(1, "A", "B"), (1, "C", "R"), (1, "A", "R")], 1
+    )
     assert names == ["B", "R"] and pairs == {("A", "B"), ("C", "R"), ("A", "R")}
     with pytest.raises(ValueError, match="another font"):
         c.chosen_masters(["R"], False, [(2, "A", "R")], 1)
@@ -132,7 +143,9 @@ def test_selection_matrix_when_finite_then_about_centre_else_error():
         c.selection_matrix(math.inf, (0, 0), rotate)
 
 
-def test_selection_changes_when_nodes_and_component_then_one_change_and_writes(monkeypatch):
+def test_selection_changes_when_nodes_and_component_then_one_change_and_writes(
+    monkeypatch,
+):
     log = []
     contour = square(log, selected=(0, 1, 2, 3))
     comp = NShape(component=True, selected=True, box=(0, 0, 100, 100), log=log)
@@ -155,10 +168,14 @@ def test_selection_changes_when_nodes_and_component_then_one_change_and_writes(m
 
 def test_selection_changes_when_nothing_or_identity_then_empty():
     log = []
-    assert c.selection_changes(layer_of(NShape([square(log)], log=log)), 90, rotate) == []
+    assert (
+        c.selection_changes(layer_of(NShape([square(log)], log=log)), 90, rotate) == []
+    )
     lay = layer_of(NShape([square(log, selected=(0,))], log=log))
     assert c.selection_changes(lay, 0, rotate) == []
-    locked = NShape(component=True, selected=True, locked=True, box=(0, 0, 1, 1), log=log)
+    locked = NShape(
+        component=True, selected=True, locked=True, box=(0, 0, 1, 1), log=log
+    )
     with pytest.raises(ValueError, match="component"):
         c.selection_changes(layer_of(locked), 90, rotate)
 
@@ -168,7 +185,10 @@ def test_merged_copy_when_fontgate_injected_then_converted_and_merged():
     calls = []
 
     class Copy:
-        contours = [SimpleNamespace(countNodes=lambda: 8), SimpleNamespace(countNodes=lambda: 4)]
+        contours = [
+            SimpleNamespace(countNodes=lambda: 8),
+            SimpleNamespace(countNodes=lambda: 4),
+        ]
 
         def removeOverlap(self):
             calls.append("merge")
@@ -181,18 +201,26 @@ def test_merged_copy_when_fontgate_injected_then_converted_and_merged():
 def test_font_info_when_dict_then_returned_else_error(monkeypatch):
     monkeypatch.setattr(outline.scripting, "font_id", lambda package: 7)
     seen = []
-    fontpr = SimpleNamespace(call=lambda name, **kw: seen.append((name, kw)) or {"masters": []})
+    fontpr = SimpleNamespace(
+        call=lambda name, **kw: seen.append((name, kw)) or {"masters": []}
+    )
     assert outline.font_info(object(), fontpr=fontpr) == {"masters": []}
     assert seen == [("get_font_info", {"font_id": 7})]
     with pytest.raises(ValueError, match="font info"):
-        outline.font_info(object(), fontpr=SimpleNamespace(call=lambda name, **kw: "nope"))
+        outline.font_info(
+            object(), fontpr=SimpleNamespace(call=lambda name, **kw: "nope")
+        )
 
 
 def test_master_measures_when_record_then_metrics_and_stems_else_errors():
     record = {"name": "Bold", "ascender": 750, "capsHeight": 700, "xHeight": 500, "descender": -250,
               "fontStemsH": [{"value": 80}], "fontStemsV": [{"value": 120}, {"value": 110}]}  # fmt: skip
     data = {"masters": [{"fontMaster": record}, {"fontMaster": {"name": "Light"}}]}
-    assert outline.master_measures(data, "Bold#2") == ((750, 700, 500, -250), (80,), (120, 110))
+    assert outline.master_measures(data, "Bold#2") == (
+        (750, 700, 500, -250),
+        (80,),
+        (120, 110),
+    )
     assert outline.master_measures(data, "Light") == ((0, 0, 0, 0), (), ())
     with pytest.raises(ValueError, match="domain"):
         outline.master_measures({}, "Bold")

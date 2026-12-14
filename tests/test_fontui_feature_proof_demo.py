@@ -69,6 +69,7 @@ def test_demo_when_real_window_and_host_switch_then_exact_captured_editors(
     from fontlab_fontport import application
     from fontlabapp.fontui import feature_proof
     from PySide6.QtWidgets import QWidget
+
     parent = QWidget()
     actual_show = feature_proof.show
 

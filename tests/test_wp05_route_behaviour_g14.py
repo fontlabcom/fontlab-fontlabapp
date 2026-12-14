@@ -45,18 +45,16 @@ def patch_api(monkeypatch: Any, module: Any, name: str, implementation: Any) -> 
 
 
 def load(index: int) -> Any:
-    source = ROOT / "src/fontlabapp/studios/shape_generators/myanmar.py" if index == 0 else PATHS[index]
+    source = (
+        ROOT / "src/fontlabapp/studios/shape_generators/myanmar.py"
+        if index == 0
+        else PATHS[index]
+    )
     spec = importlib.util.spec_from_file_location(f"g14_{index}", source)
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)
     return module
-
-
-
-
-
-
 
 
 @pytest.mark.parametrize(
@@ -107,22 +105,6 @@ def test_endpoint_stretch_and_hook_shift() -> None:
     assert m.piece_points(points, 2, 40) == [(20, 0), (50, 20), (50, 40)]
     assert m.piece_points(points, 0, 40) == points
     assert m.piece_points(points, 4, 0) == points
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 class Matrix:
@@ -369,7 +351,9 @@ def test_ra_real_creation_and_geometry_history(
         return {"status": "ok", "created": True}
 
     patch_api(monkeypatch, edit_guards, "pending_updates", lambda *a: ())
-    patch_api(monkeypatch, edit_guards, "canvas_glyphs", lambda *a, **k: None)  # Font window active
+    patch_api(
+        monkeypatch, edit_guards, "canvas_glyphs", lambda *a, **k: None
+    )  # Font window active
     patch_api(monkeypatch, glyph_creation, "_native", lambda name: NS(call=add))
     patch_api(monkeypatch, glyph_copies, "_native", lambda name: native)
     patch_api(
@@ -395,7 +379,13 @@ def test_ra_real_creation_and_geometry_history(
             glyph_copies.create(package, jobs, "Medial ra", facts)
     else:
         result = glyph_copies.create(package, jobs, "Medial ra", facts)
-        assert result == {"pending_note": "", "glyphs": 2, "layers": 4, "mismatches": [], "pending_updates": ()}
+        assert result == {
+            "pending_note": "",
+            "glyphs": 2,
+            "layers": 4,
+            "mismatches": [],
+            "pending_updates": (),
+        }
     assert len(calls) == 2
     for command, kwargs in calls:
         assert command == "set_glyph" and kwargs["create"] is True
@@ -411,14 +401,6 @@ def test_ra_real_creation_and_geometry_history(
         g.history == [0] and all(layer.history == [0] for layer in g.layers)
         for g in made
     )
-
-
-
-
-
-
-
-
 
 
 def test_keyword_only_native_fakes() -> None:
@@ -614,16 +596,6 @@ def connection_panel(monkeypatch: Any) -> Any:
     return panel_class(), panel_class, state, glyphs
 
 
-
-
-
-
-
-
-
-
-
-
 @pytest.mark.parametrize("name", sorted(Widget.forbidden))
 def test_widget_fake_rejects_native_collisions(name: Any) -> None:
     with pytest.raises(AttributeError):
@@ -667,9 +639,14 @@ def test_creation_panel_uses_shared_hooks(
     monkeypatch.setitem(
         sys.modules["fontlabapp"].__dict__,
         "fontlab",
-        NS(CurrentFont=lambda: NS(glyphs=[
-            NS(name="ka", unicodes=[0x1000]), NS(name="ra", unicodes=[0x103C])
-        ])),
+        NS(
+            CurrentFont=lambda: NS(
+                glyphs=[
+                    NS(name="ka", unicodes=[0x1000]),
+                    NS(name="ra", unicodes=[0x103C]),
+                ]
+            )
+        ),
     )
     monkeypatch.setitem(sys.modules, "PythonQt", fly.qt)
     monkeypatch.setitem(sys.modules, "fontlab", sys.modules["fontlabapp"].fontlab)
@@ -683,10 +660,7 @@ def test_creation_panel_uses_shared_hooks(
     assert "Regular: +120" in ra.cells(rows[0])[1]
     assert "each" in ra.intro().lower()
     ra.names = ["ra", "ka"]
-    assert (
-        "select exactly one"
-        in ra.plan()[0].note
-    )
+    assert "select exactly one" in ra.plan()[0].note
     assert ra.names == ["ra", "ka"], "Keep an explicit multi-selection for the refusal"
     ra.names = []
     assert len(ra.jobs(ra.plan())) == 17
@@ -720,14 +694,6 @@ def test_creation_panel_uses_shared_hooks(
         for _, layers in writes[0][0]
     )
     assert writes[0][1] is False
-
-
-
-
-
-
-
-
 
 
 def test_membership_stays_attached_to_current_master_groups() -> None:
@@ -934,13 +900,3 @@ def test_different_master_node_topology_keeps_targets(drawing_environment: Any) 
     assert all(
         "Bold: template node topology differs from Regular" in row.note for row in rows
     )
-
-
-
-
-
-
-
-
-
-

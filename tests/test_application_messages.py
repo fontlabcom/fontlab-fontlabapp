@@ -25,7 +25,9 @@ def app(monkeypatch):
     qt = types.ModuleType("PythonQt")
     qt.QtGui = types.SimpleNamespace(QMessageBox=Box)
     monkeypatch.setitem(sys.modules, "PythonQt", qt)
-    monkeypatch.delitem(sys.modules, "fontlabapp.core.application.context", raising=False)
+    monkeypatch.delitem(
+        sys.modules, "fontlabapp.core.application.context", raising=False
+    )
     module = importlib.import_module("fontlabapp.core.application.context")
     out = []
     application = module.Application.__new__(module.Application)
@@ -34,7 +36,9 @@ def app(monkeypatch):
         doWarning=lambda msg: out.append(("warning", msg)),
     )
     yield application, out, shown, module
-    monkeypatch.delitem(sys.modules, "fontlabapp.core.application.context", raising=False)
+    monkeypatch.delitem(
+        sys.modules, "fontlabapp.core.application.context", raising=False
+    )
 
 
 def test_plain_messages_when_logged_then_newline_and_channel(app):
@@ -43,7 +47,12 @@ def test_plain_messages_when_logged_then_newline_and_channel(app):
     application.info("i")
     application.warn("w")
     application.error("e")
-    assert out == [("output", "d\n", False), ("output", "i\n", True), ("warning", "w\n"), ("warning", "[ERROR] e\n")]
+    assert out == [
+        ("output", "d\n", False),
+        ("output", "i\n", True),
+        ("warning", "w\n"),
+        ("warning", "[ERROR] e\n"),
+    ]
     assert shown == []
 
 
@@ -52,10 +61,21 @@ def test_markdown_messages_when_logged_then_html(app):
     application.debug("**d**", md=True)
     application.warn("w", styled=True, css="x")
     application.error("**e**", md=True)
-    assert out[0] == ("output", module.to_html("**d**", md=True, styled=False, css=""), False)
+    assert out[0] == (
+        "output",
+        module.to_html("**d**", md=True, styled=False, css=""),
+        False,
+    )
     assert out[1] == ("warning", module.to_html("w", md=False, styled=True, css="x"))
-    assert out[2] == ("warning", module.to_html("<small>[ERROR] </small>\n**e**", md=True, styled=False,
-                                                css="color:lightcoral;"))
+    assert out[2] == (
+        "warning",
+        module.to_html(
+            "<small>[ERROR] </small>\n**e**",
+            md=True,
+            styled=False,
+            css="color:lightcoral;",
+        ),
+    )
 
 
 def test_gui_messages_when_requested_then_message_box(app):
@@ -64,6 +84,10 @@ def test_gui_messages_when_requested_then_message_box(app):
     application.warn("w", gui=True)
     application.error("e", gui=True)
     application.error("**e**", gui=True, md=True)
-    assert shown == [("info", "Info", "i\n"), ("warning", "Warning", "w\n"), ("critical", "Error", "e"),
-                     ("critical", "Error", module.to_html("**e**", md=True, styled=False, css=""))]
+    assert shown == [
+        ("info", "Info", "i\n"),
+        ("warning", "Warning", "w\n"),
+        ("critical", "Error", "e"),
+        ("critical", "Error", module.to_html("**e**", md=True, styled=False, css="")),
+    ]
     assert out == []

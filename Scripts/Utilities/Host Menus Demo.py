@@ -22,7 +22,11 @@ def count_entries(menu, menu_type) -> tuple[int, int, int]:
         if isinstance(child, menu_type):
             submenus += 1
             sub_actions, sub_menus, sub_shortcuts = count_entries(child, menu_type)
-            actions, submenus, shortcuts = actions + sub_actions, submenus + sub_menus, shortcuts + sub_shortcuts
+            actions, submenus, shortcuts = (
+                actions + sub_actions,
+                submenus + sub_menus,
+                shortcuts + sub_shortcuts,
+            )
         else:
             actions += 1
             shortcuts += bool(child.shortcut)
@@ -35,7 +39,9 @@ def menu_lines(host, menu_type, snake) -> list[str]:
     for top in host.menu:
         if isinstance(top, menu_type):
             actions, submenus, shortcuts = count_entries(top, menu_type)
-            lines.append(f"{top.title} (menu.{snake(top.title)}): {actions} actions, {submenus} submenus, {shortcuts} shortcuts")
+            lines.append(
+                f"{top.title} (menu.{snake(top.title)}): {actions} actions, {submenus} submenus, {shortcuts} shortcuts"
+            )
     return lines
 
 
@@ -43,7 +49,11 @@ def panel_lines(host) -> list[str]:
     """One line per panel; visibility is read only where FontLab exposes it."""
     lines = []
     for panel in host.panels:
-        state = ("visible" if panel.visible else "hidden") if panel.supported else "visibility not readable"
+        state = (
+            ("visible" if panel.visible else "hidden")
+            if panel.supported
+            else "visibility not readable"
+        )
         lines.append(f"{panel.label}: {state}")
     return lines
 
@@ -51,17 +61,30 @@ def panel_lines(host) -> list[str]:
 def action_lines(host) -> list[str]:
     """The Tools > Actions catalogue ids, previewed."""
     ids = list(host.glyph_actions.items())
-    shown = ", ".join(ids[:ACTION_PREVIEW]) + (", ..." if len(ids) > ACTION_PREVIEW else "")
+    shown = ", ".join(ids[:ACTION_PREVIEW]) + (
+        ", ..." if len(ids) > ACTION_PREVIEW else ""
+    )
     return [f"{len(ids)} actions: {shown}"]
 
 
 def show_report(host, title: str, summary: str, lines: list[str]) -> None:
     """Show the report as a modeless, owned message box with selectable details."""
     import fly
-    from fly.ap.qt.dialogs import create_message_box, release_closed_message_boxes, show_message_box
+    from fly.ap.qt.dialogs import (
+        create_message_box,
+        release_closed_message_boxes,
+        show_message_box,
+    )
 
     release_closed_message_boxes(_BOXES)
-    box = create_message_box(fly.qt.QtGui, title, summary, "Information", (host.main,), detail="\n".join(lines))
+    box = create_message_box(
+        fly.qt.QtGui,
+        title,
+        summary,
+        "Information",
+        (host.main,),
+        detail="\n".join(lines),
+    )
 
     def configure(current) -> None:
         current.setWindowTitle(title)
@@ -76,8 +99,20 @@ def main() -> None:
 
     host = live()
     menus, panels = menu_lines(host, Menu, snake), panel_lines(host)
-    lines = ["Menus:"] + menus + ["", "Panels:"] + panels + ["", "Tools > Actions:"] + action_lines(host)
-    show_report(host, "Host Menus Demo", f"{len(menus)} menus and {len(panels)} panels read.", lines)
+    lines = (
+        ["Menus:"]
+        + menus
+        + ["", "Panels:"]
+        + panels
+        + ["", "Tools > Actions:"]
+        + action_lines(host)
+    )
+    show_report(
+        host,
+        "Host Menus Demo",
+        f"{len(menus)} menus and {len(panels)} panels read.",
+        lines,
+    )
 
 
 if __name__ == "__main__":

@@ -366,7 +366,11 @@ def opened(studio_qt, monkeypatch):  # noqa: F811
         studio = importlib.import_module(PKG)
         # Patch the Tool class the shell really builds (another test may have loaded a second _kerning copy).
         tool_type = importlib.import_module("fontlabapp.studios._kerning_app").Tool
-        monkeypatch.setattr(sys.modules[tool_type.__module__], "names_selected_names", lambda: list(selection))
+        monkeypatch.setattr(
+            sys.modules[tool_type.__module__],
+            "names_selected_names",
+            lambda: list(selection),
+        )
         preview = QtPreview()
         shell = studio.show(
             package=lambda: pkg,
@@ -1064,16 +1068,25 @@ def test_demo_when_run_then_opens_or_reports_error(monkeypatch):
         dialogs, "run_standard_message_box", lambda *a: said.append(a[3])
     )
     qt = NS(QtGui=NS(QMessageBox=NS(Ok=1)))
-    stub_natives(monkeypatch, fontlabapp, lambda name: qt if name == 'PythonQt' else NS(MainWindow=lambda: None))
+    stub_natives(
+        monkeypatch,
+        fontlabapp,
+        lambda name: qt if name == "PythonQt" else NS(MainWindow=lambda: None),
+    )
     runpy.run_path(str(path), run_name="__main__")
     assert said == ["Vertical Metrics & Zones did not open: no font"]
 
 
-@pytest.mark.parametrize("entry,title,titles", [
-    ("show_font_metrics", "Font Metrics", ("Metrics table", "Calculate", "About")),
-    ("show_vertical_metrics", "Vertical Metrics", ("Zones", "Diagram", "About")),
-])
-def test_wp03_profiles_when_opened_then_only_mapped_tabs(studio_qt, entry, title, titles):  # noqa: F811 - imported fixture
+@pytest.mark.parametrize(
+    "entry,title,titles",
+    [
+        ("show_font_metrics", "Font Metrics", ("Metrics table", "Calculate", "About")),
+        ("show_vertical_metrics", "Vertical Metrics", ("Zones", "Diagram", "About")),
+    ],
+)
+def test_wp03_profiles_when_opened_then_only_mapped_tabs(
+    studio_qt, entry, title, titles
+):  # noqa: F811 - imported fixture
     app = importlib.import_module("fontlabapp.studios.vertical_metrics.app")
     shell = getattr(app, entry)(package=lambda: None, font=lambda: None)
     studio_qt.owned.append(shell)
@@ -1083,10 +1096,17 @@ def test_wp03_profiles_when_opened_then_only_mapped_tabs(studio_qt, entry, title
 
 def test_wp03_master_table_sort_keeps_edit_and_selection_identity(studio_qt):  # noqa: F811 - imported fixture
     from PythonQt import QtCore, QtGui
+
     shared = importlib.import_module("fontlabapp.studios.vertical_metrics._shared")
     owner = QtGui.QWidget()
     chosen = []
-    grid = shared.MasterTable(owner, QtGui.QVBoxLayout(owner), ["Master", "Value"], editable=(1,), chosen=chosen.append)
+    grid = shared.MasterTable(
+        owner,
+        QtGui.QVBoxLayout(owner),
+        ["Master", "Value"],
+        editable=(1,),
+        chosen=chosen.append,
+    )
     grid.set_rows([("Regular", "900"), ("Bold", "1000")])
     assert grid.view.isSortingEnabled()
     grid.view.sortItems(1, QtCore.Qt.DescendingOrder)
@@ -1100,19 +1120,47 @@ def test_wp03_master_table_sort_keeps_edit_and_selection_identity(studio_qt):  #
     owner.close()
 
 
-@pytest.mark.parametrize("module,class_name,plan_name,write_name,plan", [
-    ("table", "MetricsTablePanel", "changes", "write_changes", [("Regular", "ascender", 800, 810)]),
-    ("calculate", "CalculatePanel", "plan", "write_font_info", [("Regular", "openTypeHheaAscender", 800, 810)]),
-])
-def test_wp03_successful_write_disclosed_after_refresh_failure(studio_qt, monkeypatch, module, class_name, plan_name, write_name, plan):  # noqa: F811 - imported fixture
+@pytest.mark.parametrize(
+    "module,class_name,plan_name,write_name,plan",
+    [
+        (
+            "table",
+            "MetricsTablePanel",
+            "changes",
+            "write_changes",
+            [("Regular", "ascender", 800, 810)],
+        ),
+        (
+            "calculate",
+            "CalculatePanel",
+            "plan",
+            "write_font_info",
+            [("Regular", "openTypeHheaAscender", 800, 810)],
+        ),
+    ],
+)
+def test_wp03_successful_write_disclosed_after_refresh_failure(
+    studio_qt, monkeypatch, module, class_name, plan_name, write_name, plan
+):  # noqa: F811 - imported fixture
     loaded = importlib.import_module("fontlabapp.studios.vertical_metrics." + module)
     messages = []
     panel = object.__new__(getattr(loaded, class_name))
     setattr(panel, plan_name, plan)
+
     def fail():
         raise ValueError("reopen original font")
-    panel.tool = NS(package=NS(master="Regular"), current="Regular", reload=fail, say=messages.append)
-    monkeypatch.setattr(loaded, write_name, lambda *args, **kwargs: {"changed": 1, "pending_note": "Queued updates"})
+
+    panel.tool = NS(
+        package=NS(master="Regular"),
+        current="Regular",
+        reload=fail,
+        say=messages.append,
+    )
+    monkeypatch.setattr(
+        loaded,
+        write_name,
+        lambda *args, **kwargs: {"changed": 1, "pending_note": "Queued updates"},
+    )
     panel.apply()
     assert "1 metric field" in messages[-1]
     assert "reopen original font" in messages[-1] and "Queued updates" in messages[-1]
@@ -1146,11 +1194,16 @@ def test_wp03_metrics_bottom_apply_uses_sorted_master_identity(opened):
     app.shell.preview_button.click()
     assert app.writes == []
     app.shell.apply_button.click()
-    assert app.writes[-1] == ("master metrics", "Vertical Metrics: set metrics of Bold", {"Bold": {"capHeight": 720.0}})
+    assert app.writes[-1] == (
+        "master metrics",
+        "Vertical Metrics: set metrics of Bold",
+        {"Bold": {"capHeight": 720.0}},
+    )
 
 
 def test_wp03_master_table_duplicate_keys_keep_occurrence_selection(studio_qt):  # noqa: F811 - imported fixture
     from PythonQt import QtCore, QtGui
+
     shared = importlib.import_module("fontlabapp.studios.vertical_metrics._shared")
     owner = QtGui.QWidget()
     grid = shared.MasterTable(owner, QtGui.QVBoxLayout(owner), ["Kind", "Value"])
@@ -1162,23 +1215,26 @@ def test_wp03_master_table_duplicate_keys_keep_occurrence_selection(studio_qt): 
     owner.close()
 
 
-def test_wp03_metrics_selected_diagram_preserves_labels_cleanup_and_errors(opened, monkeypatch):
+def test_wp03_metrics_selected_diagram_preserves_labels_cleanup_and_errors(
+    opened, monkeypatch
+):
     from unittest.mock import MagicMock
+
     app = opened()
-    panel = app.panels['Metrics table']
+    panel = app.panels["Metrics table"]
     painter = MagicMock()
-    module = importlib.import_module(f'{PKG}.diagram')
-    monkeypatch.setattr(module.QtGui, 'QPainter', lambda *args: painter)
+    module = importlib.import_module(f"{PKG}.diagram")
+    monkeypatch.setattr(module.QtGui, "QPainter", lambda *args: painter)
     panel.grid.select(1)
     panel.diagram.paintEvent(None)
     texts = [call.args[-1] for call in painter.drawText.call_args_list]
-    assert 'Ascender 760' in texts and 'Baseline 0' in texts and 'Bold master' in texts
+    assert "Ascender 760" in texts and "Baseline 0" in texts and "Bold master" in texts
     assert painter.drawLine.call_count == 5 and painter.fillRect.call_count == 1
     painter.end.assert_called_once()
-    assert panel.diagram.paint_error == ''
-    panel.grid.set_cell(1, 1, 'bad')
+    assert panel.diagram.paint_error == ""
+    panel.grid.set_cell(1, 1, "bad")
     panel.diagram.paintEvent(None)
-    assert 'ValueError' in panel.diagram.paint_error
+    assert "ValueError" in panel.diagram.paint_error
     assert panel.status.text() == panel.diagram.paint_error
     assert painter.end.call_count == 2
     panel.clear()
@@ -1190,25 +1246,28 @@ def test_wp03_metrics_selected_diagram_preserves_labels_cleanup_and_errors(opene
 
 def test_wp03_calculate_changed_master_refuses_before_writer(opened):
     app = opened()
-    panel = app.panels['Calculate']
+    panel = app.panels["Calculate"]
     assert panel.plan
-    app.pkg.master = 'Bold'
-    with pytest.raises(ValueError, match='Master changed'):
+    app.pkg.master = "Bold"
+    with pytest.raises(ValueError, match="Master changed"):
         panel.apply()
     assert not panel.plan and not panel.apply_button.isEnabled()
     assert font_writes(app) == []
 
 
 def test_wp03_vertical_profile_diagram_refresh_and_owned_close(studio_qt):  # noqa: F811 - imported fixture
-    app = importlib.import_module(f'{PKG}.app')
+    app = importlib.import_module(f"{PKG}.app")
     shell = app.show_vertical_metrics(package=lambda: None, font=lambda: None)
     studio_qt.owned.append(shell)
     shell.tabs.setCurrentIndex(1)
-    panel = next(view.__self__ for view in shell.kerning_tool.views
-                 if view.__self__.__class__.__name__ == 'DiagramPanel')
-    panel.subtitle.setText('Stale preview')
+    panel = next(
+        view.__self__
+        for view in shell.kerning_tool.views
+        if view.__self__.__class__.__name__ == "DiagramPanel"
+    )
+    panel.subtitle.setText("Stale preview")
     shell.refresh_button.click()
-    assert panel.subtitle.text() == 'Open a font first.'
+    assert panel.subtitle.text() == "Open a font first."
     assert shell.connections
     shell.close_button.click()
     assert shell._close_complete and shell._delete_scheduled

@@ -79,7 +79,9 @@ def test_public_all_layer_show_uses_shared_owned_registry(monkeypatch):
 
     marker = object()
     monkeypatch.setitem(
-        sys.modules, "fontlabapp.proof.extrema.ui", SimpleNamespace(ExtremaDialog=marker)
+        sys.modules,
+        "fontlabapp.proof.extrema.ui",
+        SimpleNamespace(ExtremaDialog=marker),
     )
     monkeypatch.setattr(
         scripting, "show_script_dialog", lambda factory, key: (factory, key)

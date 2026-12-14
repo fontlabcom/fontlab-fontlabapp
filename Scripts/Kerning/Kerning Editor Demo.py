@@ -40,7 +40,9 @@ def dialog_class() -> type:
 
         def __init__(self, parent=None) -> None:
             super().__init__(parent, TITLE, self.KEY)
-            self.subtitle.setText("Double-click a value to stage a new one. Staged edits are never applied.")
+            self.subtitle.setText(
+                "Double-click a value to stage a new one. Staged edits are never applied."
+            )
             self.filling = False
             self.master_box = gui.QComboBox()
             self.master_box.addItems(self.masters)
@@ -50,7 +52,10 @@ def dialog_class() -> type:
             form.addRow("Master", self.master_box)
             self.root.addLayout(form)
             self.table = self.make_table(["Left", "Right", "Value"])
-            self.table.setEditTriggers(gui.QAbstractItemView.DoubleClicked | gui.QAbstractItemView.EditKeyPressed)
+            self.table.setEditTriggers(
+                gui.QAbstractItemView.DoubleClicked
+                | gui.QAbstractItemView.EditKeyPressed
+            )
             self.root.addWidget(self.table, 1)
             footer = gui.QHBoxLayout()
             self.status = gui.QLabel()
@@ -62,8 +67,13 @@ def dialog_class() -> type:
             footer.addWidget(self.close_button)
             self.root.addLayout(footer)
             self.add_refresh(footer, lambda: self.refresh())
-            self._connect(self.master_box.currentIndexChanged, lambda *args: self.refresh())
-            self._connect(self.table.cellChanged, lambda row, column: self.cell_changed(row, column))
+            self._connect(
+                self.master_box.currentIndexChanged, lambda *args: self.refresh()
+            )
+            self._connect(
+                self.table.cellChanged,
+                lambda row, column: self.cell_changed(row, column),
+            )
             self._connect(self.revert_button.clicked, lambda *args: self.refresh())
             self._connect(self.close_button.clicked, lambda *args: self.close())
             self.refresh()
@@ -79,25 +89,40 @@ def dialog_class() -> type:
             try:
                 self.staged, self.errors = {}, {}
                 self.values = kerning_pairs(self.package, self.master())
-                self.order = sorted(self.values, key=lambda pair: (-abs(self.values[pair]), pair))[:MAX_ROWS]
+                self.order = sorted(
+                    self.values, key=lambda pair: (-abs(self.values[pair]), pair)
+                )[:MAX_ROWS]
                 self.table.setRowCount(len(self.order))
                 for row, pair in enumerate(self.order):
-                    for column, text in enumerate((pair[0], pair[1], f"{self.values[pair]:g}")):
+                    for column, text in enumerate(
+                        (pair[0], pair[1], f"{self.values[pair]:g}")
+                    ):
                         item = gui.QTableWidgetItem(text)
                         if column != VALUE_COLUMN:
-                            item.setFlags(int(item.flags()) & ~int(core.Qt.ItemIsEditable))
+                            item.setFlags(
+                                int(item.flags()) & ~int(core.Qt.ItemIsEditable)
+                            )
                         self.table.setItem(row, column, item)
             finally:
                 self.filling = False
-            self.revert_button.setEnabled(True)  # a failed refresh disables it; a good one restores it
-            self.status.setText(f"{self.master()}: {len(self.values)} explicit pairs; {len(self.order)} shown. No edits staged.")
+            self.revert_button.setEnabled(
+                True
+            )  # a failed refresh disables it; a good one restores it
+            self.status.setText(
+                f"{self.master()}: {len(self.values)} explicit pairs; {len(self.order)} shown. No edits staged."
+            )
 
         def cell_changed(self, row: int, column: int) -> None:
             """Stage the edited value and report the count; nothing is written."""
             if self.filling or column != VALUE_COLUMN or row >= len(self.order):
                 return
             pair = self.order[row]
-            problem = self.stage_editor_cell(pair, self.master(), self.table.item(row, column).text(), self.values[pair])
+            problem = self.stage_editor_cell(
+                pair,
+                self.master(),
+                self.table.item(row, column).text(),
+                self.values[pair],
+            )
             text = f"{len(self.staged)} edit(s) staged, none applied. Revert discards them."
             self.status.setText(f"{problem}. {text}" if problem else text)
 
@@ -114,13 +139,22 @@ def main() -> None:
     parent = fly.fl.MainWindow()
     kind = qt.QtGui.QMessageBox
     if current_package() is None:
-        run_standard_message_box(qt, parent, TITLE, "Open a font first. The editor lists its kerning.", "Information", kind.Ok)
+        run_standard_message_box(
+            qt,
+            parent,
+            TITLE,
+            "Open a font first. The editor lists its kerning.",
+            "Information",
+            kind.Ok,
+        )
         return
     try:
         panel = dialog_class()
         show_script_dialog(panel, panel.KEY)
     except (ValueError, RuntimeError, TimeoutError) as error:
-        run_standard_message_box(qt, parent, TITLE, f"The editor did not open: {error}", "Warning", kind.Ok)
+        run_standard_message_box(
+            qt, parent, TITLE, f"The editor did not open: {error}", "Warning", kind.Ok
+        )
 
 
 if __name__ == "__main__":

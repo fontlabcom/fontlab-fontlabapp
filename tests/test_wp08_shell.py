@@ -12,7 +12,9 @@ def test_first_task_when_count_is_property_then_selected(studio_qt):  # noqa: F8
     studio_qt.owned.append(app)
     tabs = app.tabs
     app.tabs = SimpleNamespace(
-        count=2, insertTab=tabs.insertTab, indexOf=tabs.indexOf,
+        count=2,
+        insertTab=tabs.insertTab,
+        indexOf=tabs.indexOf,
         setCurrentIndex=tabs.setCurrentIndex,
     )
     page = module.QtGui.QWidget()

@@ -129,7 +129,9 @@ def test_reset_when_font_has_refresh_then_cached_handles_dropped():
     FontReads(NS(refresh=None)).reset()  # a font without a callable refresh is fine
 
 
-def test_reset_when_refresh_refused_for_pending_edits_then_memo_cleared_without_error(caplog):
+def test_reset_when_refresh_refused_for_pending_edits_then_memo_cleared_without_error(
+    caplog,
+):
     """Fontport refuses refresh() during unfinished point edits; reset() must not raise."""
     from fontlab_fontport.errors import UnsupportedCapability
 
@@ -231,17 +233,39 @@ def tm_mod(monkeypatch):
     monkeypatch.setattr(fq, "SIGNALS", fq.SIGNALS | {"returnPressed"})
     for flag in ("ShiftModifier", "ControlModifier", "AltModifier", "MetaModifier"):
         monkeypatch.setattr(fq.FakeWidget, flag, 0, raising=False)
-    for name in ("setWindowTitle", "save", "restore", "drawLine", "drawRect", "drawText"):
-        monkeypatch.setattr(fq.FakeWidget, name, lambda self, *args: None, raising=False)
+    for name in (
+        "setWindowTitle",
+        "save",
+        "restore",
+        "drawLine",
+        "drawRect",
+        "drawText",
+    ):
+        monkeypatch.setattr(
+            fq.FakeWidget, name, lambda self, *args: None, raising=False
+        )
     for name in ("horizontalScrollBar", "verticalScrollBar"):
         monkeypatch.setattr(fq.FakeWidget, name, lambda self: _Bar(), raising=False)
     module = handle.load("fontlabapp.fontui.tmetrics")
-    monkeypatch.setattr(module, "_canvas_colors", lambda canvas, colors: {
-        **colors, "selection_background": colors["selected"], "selection_foreground": "#303030",
-    })
-    monkeypatch.setattr(fq, "RECORDED_METHODS", fq.RECORDED_METHODS | {
-        "setContentsMargins", "setSpacing", "setFrameShape",
-    })
+    monkeypatch.setattr(
+        module,
+        "_canvas_colors",
+        lambda canvas, colors: {
+            **colors,
+            "selection_background": colors["selected"],
+            "selection_foreground": "#303030",
+        },
+    )
+    monkeypatch.setattr(
+        fq,
+        "RECORDED_METHODS",
+        fq.RECORDED_METHODS
+        | {
+            "setContentsMargins",
+            "setSpacing",
+            "setFrameShape",
+        },
+    )
     yield module
     for name in OWN_MODULES:
         sys.modules.pop(name, None)
@@ -344,7 +368,9 @@ def test_follow_text_when_host_text_changes_then_reshapes_without_rereading(tm_m
     assert host.text_callback == window.follow_text
     host.text_callback()
     assert [cell.name for cell in window.model.cells] == ["V", "V", "A"]
-    assert font.counts.get("kerning", 0) == 0 and font.counts.get("keys", 0) == 0, font.counts
+    assert font.counts.get("kerning", 0) == 0 and font.counts.get("keys", 0) == 0, (
+        font.counts
+    )
 
 
 def test_use_font_when_font_replaced_then_new_reads(tm_mod):
@@ -383,7 +409,8 @@ def test_subscribe_when_text_callback_given_then_poll_uses_it(monkeypatch):
 
     monkeypatch.setattr(sys.modules["PythonQt"].QtCore, "QTimer", Timer)
     owner = NS(
-        widget=object(), closed=False,
+        widget=object(),
+        closed=False,
         connect=lambda signal, callback: callbacks.append(callback),
         diagnostic=NS(setText=lambda text: None),
     )
@@ -393,8 +420,15 @@ def test_subscribe_when_text_callback_given_then_poll_uses_it(monkeypatch):
     def font_changed():
         fonts.append(host.read_text())
 
-    host.subscribe(owner, font_changed, lambda: [host.font], text_callback=lambda: texts.append(host.read_text()))
-    assert all(font_changed in args for args in hooked), "Font hooks keep the font callback"
+    host.subscribe(
+        owner,
+        font_changed,
+        lambda: [host.font],
+        text_callback=lambda: texts.append(host.read_text()),
+    )
+    assert all(font_changed in args for args in hooked), (
+        "Font hooks keep the font callback"
+    )
     callbacks[0]()
     callbacks[0]()
     block.value.items = []
@@ -411,7 +445,9 @@ def test_reshape_when_current_master_switched_then_reads_forgotten(tm_mod):
     font.counts.clear()
     font.defaultLayerName = "Bold"
     window.set_text("VA")
-    assert window._current_master(), "A master switch without a notification is seen on the next keystroke"
+    assert window._current_master(), (
+        "A master switch without a notification is seen on the next keystroke"
+    )
     assert font.counts.get("keys", 0) >= 1, font.counts
 
 
@@ -479,7 +515,9 @@ def test_typing_when_glyph_added_after_unknown_name_then_seen(tm_mod):
     assert names() == ["A"], "/foo is asked once per read generation"
     font.ufo.newGlyph("Q").width = 500
     window.set_text("/A /foo /Q")
-    assert names() == ["A", "foo", "Q"], "an already-probed /foo does not hide a new /Q, whose re-read shows both"
+    assert names() == ["A", "foo", "Q"], (
+        "an already-probed /foo does not hide a new /Q, whose re-read shows both"
+    )
     window.set_text("/A /bar")
     font.ufo.newGlyph("bar").width = 400
     window.set_text("/A /bar ")
@@ -700,8 +738,12 @@ class _KernPackage(_Package):
 def _kern_setup(tm_mod, monkeypatch, master="public.default"):
     reads_mod = sys.modules["fontlabapp.fontui._font_reads"]
     masters = {
-        "public.default": _NativeKerning({("A", "V"): -92.0, ("A", "W"): -65.0, ("W", "t"): -18.0}),
-        "Bold": _NativeKerning({("A", "V"): -122.0, ("A", "W"): -104.0, ("W", "t"): -68.0}),
+        "public.default": _NativeKerning(
+            {("A", "V"): -92.0, ("A", "W"): -65.0, ("W", "t"): -18.0}
+        ),
+        "Bold": _NativeKerning(
+            {("A", "V"): -122.0, ("A", "W"): -104.0, ("W", "t"): -68.0}
+        ),
     }
     package = _KernPackage(master, masters)
     monkeypatch.setattr(reads_mod, "package_of", lambda font: package)
@@ -714,7 +756,9 @@ def _kerns(window):
     return [cell.kern for cell in window.model.cells]
 
 
-def test_kerning_when_master_switched_then_active_masters_pairs_shown_and_switch_back(tm_mod, monkeypatch):
+def test_kerning_when_master_switched_then_active_masters_pairs_shown_and_switch_back(
+    tm_mod, monkeypatch
+):
     window, package, masters, _ = _kern_setup(tm_mod, monkeypatch)
     window.follow()
     default_kerns = _kerns(window)
@@ -725,11 +769,15 @@ def test_kerning_when_master_switched_then_active_masters_pairs_shown_and_switch
     assert window.model.pair_readout().value == -122.0
     package.master = "public.default"
     window.follow()
-    assert _kerns(window) == default_kerns, "switching back shows the default master's kerning again"
+    assert _kerns(window) == default_kerns, (
+        "switching back shows the default master's kerning again"
+    )
     assert -122.0 not in default_kerns
 
 
-def test_kerning_when_refreshed_then_one_plain_pairs_call_per_master_per_refresh(tm_mod, monkeypatch):
+def test_kerning_when_refreshed_then_one_plain_pairs_call_per_master_per_refresh(
+    tm_mod, monkeypatch
+):
     window, package, masters, _ = _kern_setup(tm_mod, monkeypatch, master="Bold")
     start = masters["Bold"].plain_calls
     window.follow()
@@ -739,14 +787,18 @@ def test_kerning_when_refreshed_then_one_plain_pairs_call_per_master_per_refresh
     assert masters["Bold"].plain_calls == start + 1, "typing reuses the snapshot"
 
 
-def test_font_reads_when_master_unknown_then_empty_and_unread_names_it(tm_mod, monkeypatch):
+def test_font_reads_when_master_unknown_then_empty_and_unread_names_it(
+    tm_mod, monkeypatch
+):
     window, package, masters, font = _kern_setup(tm_mod, monkeypatch)
     reads = window._reads
     reads.kerning_master = "Ghost"
     reads.reset()
     assert reads.kerning == {}
     assert reads.kerning_unread == "Ghost"
-    assert "Ghost" not in package.kerning_calls, "an unknown master never reaches the silent native fallback"
+    assert "Ghost" not in package.kerning_calls, (
+        "an unknown master never reaches the silent native fallback"
+    )
 
 
 def _count_compiles(monkeypatch):
@@ -759,8 +811,13 @@ def _count_compiles(monkeypatch):
     return calls
 
 
-@pytest.mark.skipif(not _HAS_HARFBUZZ, reason="needs uharfbuzz to tell the shaped path from the fallback")
-def test_shaping_when_master_not_default_then_unshaped_with_its_kerning_and_exact_status(tm_mod, monkeypatch):
+@pytest.mark.skipif(
+    not _HAS_HARFBUZZ,
+    reason="needs uharfbuzz to tell the shaped path from the fallback",
+)
+def test_shaping_when_master_not_default_then_unshaped_with_its_kerning_and_exact_status(
+    tm_mod, monkeypatch
+):
     window, package, masters, _ = _kern_setup(tm_mod, monkeypatch, master="Bold")
     calls = _count_compiles(monkeypatch)
     window.follow()
@@ -773,8 +830,13 @@ def test_shaping_when_master_not_default_then_unshaped_with_its_kerning_and_exac
     assert calls == [], "no shaping font is compiled on a non-default master"
 
 
-@pytest.mark.skipif(not _HAS_HARFBUZZ, reason="needs uharfbuzz to tell the shaped path from the fallback")
-def test_shaping_when_switched_back_to_default_then_shaped_again_without_stale_result(tm_mod, monkeypatch):
+@pytest.mark.skipif(
+    not _HAS_HARFBUZZ,
+    reason="needs uharfbuzz to tell the shaped path from the fallback",
+)
+def test_shaping_when_switched_back_to_default_then_shaped_again_without_stale_result(
+    tm_mod, monkeypatch
+):
     window, package, masters, _ = _kern_setup(tm_mod, monkeypatch)
     window.follow()
     assert window.model.result.shaped is True
@@ -789,7 +851,9 @@ def test_shaping_when_switched_back_to_default_then_shaped_again_without_stale_r
     assert "active master is" not in window.diagnostic.text
 
 
-def test_shaping_when_uharfbuzz_missing_on_other_master_then_old_status_text(tm_mod, monkeypatch):
+def test_shaping_when_uharfbuzz_missing_on_other_master_then_old_status_text(
+    tm_mod, monkeypatch
+):
     from fontlabapp.fontui import shaping
 
     monkeypatch.setattr(shaping, "_load_harfbuzz", lambda: None)
@@ -799,7 +863,9 @@ def test_shaping_when_uharfbuzz_missing_on_other_master_then_old_status_text(tm_
     assert "active master is" not in window.diagnostic.text
 
 
-def test_kerning_when_native_master_read_fails_then_no_kerning_and_status_names_the_master(tm_mod, monkeypatch):
+def test_kerning_when_native_master_read_fails_then_no_kerning_and_status_names_the_master(
+    tm_mod, monkeypatch
+):
     reads_mod = sys.modules["fontlabapp.fontui._font_reads"]
 
     class Broken(_Package):
@@ -814,8 +880,13 @@ def test_kerning_when_native_master_read_fails_then_no_kerning_and_status_names_
     package.masters = ["public.default", "Bold"]
     window.set_text("AV")
     assert window.model.settings.kerning
-    assert _kerns(window) == [0, 0], "the active master shows no kerning, not the default master's"
-    assert "Kerning of master Bold could not be read, so no kerning is shown." in window.diagnostic.text, window.diagnostic.text
+    assert _kerns(window) == [0, 0], (
+        "the active master shows no kerning, not the default master's"
+    )
+    assert (
+        "Kerning of master Bold could not be read, so no kerning is shown."
+        in window.diagnostic.text
+    ), window.diagnostic.text
     assert not any(str(v) in window.diagnostic.text for v in default.values())
 
 
@@ -823,7 +894,9 @@ def _cell_widths(window, name):
     return [cell.width for cell in window.model.cells if cell.name == name]
 
 
-def test_follow_when_fontlab_current_master_switched_then_its_widths_shown(tm_mod, monkeypatch):
+def test_follow_when_fontlab_current_master_switched_then_its_widths_shown(
+    tm_mod, monkeypatch
+):
     reads_mod = sys.modules["fontlabapp.fontui._font_reads"]
     package = _Package("public.default")
     monkeypatch.setattr(reads_mod, "package_of", lambda font: package)
@@ -833,15 +906,23 @@ def test_follow_when_fontlab_current_master_switched_then_its_widths_shown(tm_mo
     assert default_width and default_width[0] != 700, default_width
     package.master = "Bold"  # FontLab setMaster(): master moves, defaultMaster (defaultLayerName) does not
     window.follow()
-    assert _cell_widths(window, "A") == [700], "Current master follows flPackage.master, not defaultMaster"
+    assert _cell_widths(window, "A") == [700], (
+        "Current master follows flPackage.master, not defaultMaster"
+    )
     assert window.layer is None, "The choice stays 'Current master'"
-    assert "kerning is unavailable" not in window.diagnostic.text, window.diagnostic.text
+    assert "kerning is unavailable" not in window.diagnostic.text, (
+        window.diagnostic.text
+    )
     package.master = "public.default"
     window.set_text("AV")
-    assert _cell_widths(window, "A") == default_width, "Switching back is seen on the next keystroke"
+    assert _cell_widths(window, "A") == default_width, (
+        "Switching back is seen on the next keystroke"
+    )
 
 
-def test_metric_write_when_current_master_differs_from_default_then_current_master_written(tm_mod, monkeypatch):
+def test_metric_write_when_current_master_differs_from_default_then_current_master_written(
+    tm_mod, monkeypatch
+):
     reads_mod = sys.modules["fontlabapp.fontui._font_reads"]
     monkeypatch.setattr(reads_mod, "package_of", lambda font: _Package("Bold"))
     window, _, font = make(tm_mod)
@@ -860,20 +941,31 @@ def test_current_master_when_no_live_package_then_default_layer_used(tm_mod):
     assert window._current_master()
 
 
-def test_follow_when_current_master_names_no_layer_then_default_shown_and_status_says_so(tm_mod, monkeypatch):
+def test_follow_when_current_master_names_no_layer_then_default_shown_and_status_says_so(
+    tm_mod, monkeypatch
+):
     reads_mod = sys.modules["fontlabapp.fontui._font_reads"]
-    package = _Package("Bold Renamed")  # renameMaster("Bold", "Bold Renamed"): glyph layers stay "Bold"
+    package = _Package(
+        "Bold Renamed"
+    )  # renameMaster("Bold", "Bold Renamed"): glyph layers stay "Bold"
     monkeypatch.setattr(reads_mod, "package_of", lambda font: package)
     window, _, _ = make(tm_mod)
     window.set_text("AV")
-    assert window._target_layer() is None, "An unresolved master falls back to the default master"
+    assert window._target_layer() is None, (
+        "An unresolved master falls back to the default master"
+    )
     assert _cell_widths(window, "A") != [700]
-    assert "Bold Renamed" in window.diagnostic.text and "no layer" in window.diagnostic.text, window.diagnostic.text
+    assert (
+        "Bold Renamed" in window.diagnostic.text
+        and "no layer" in window.diagnostic.text
+    ), window.diagnostic.text
     assert window._current_master()
 
 
 @pytest.mark.parametrize("master", ["", None])
-def test_current_master_when_package_master_empty_then_default_layer_used(tm_mod, monkeypatch, master):
+def test_current_master_when_package_master_empty_then_default_layer_used(
+    tm_mod, monkeypatch, master
+):
     reads_mod = sys.modules["fontlabapp.fontui._font_reads"]
     monkeypatch.setattr(reads_mod, "package_of", lambda font: _Package(master))
     window, _, font = make(tm_mod)
@@ -883,7 +975,9 @@ def test_current_master_when_package_master_empty_then_default_layer_used(tm_mod
     assert "no layer" not in window.diagnostic.text
 
 
-def test_current_master_when_package_master_not_str_then_its_text_used(tm_mod, monkeypatch):
+def test_current_master_when_package_master_not_str_then_its_text_used(
+    tm_mod, monkeypatch
+):
     class _Name:
         def __str__(self):
             return "Bold"
@@ -896,7 +990,9 @@ def test_current_master_when_package_master_not_str_then_its_text_used(tm_mod, m
     assert _cell_widths(window, "A") == [700]
 
 
-def test_kerning_commit_when_current_master_not_default_then_refused_in_status(tm_mod, monkeypatch):
+def test_kerning_commit_when_current_master_not_default_then_refused_in_status(
+    tm_mod, monkeypatch
+):
     reads_mod = sys.modules["fontlabapp.fontui._font_reads"]
     monkeypatch.setattr(reads_mod, "package_of", lambda font: _Package("Bold"))
     window, _, font = make(tm_mod)
@@ -905,4 +1001,6 @@ def test_kerning_commit_when_current_master_not_default_then_refused_in_status(t
     before = dict(font.kerning.items())
     assert window.commit("kerning", "-50") is False
     assert "not supported yet" in window.diagnostic.text, window.diagnostic.text
-    assert dict(font.kerning.items()) == before, "No kerning written to the default master"
+    assert dict(font.kerning.items()) == before, (
+        "No kerning written to the default master"
+    )

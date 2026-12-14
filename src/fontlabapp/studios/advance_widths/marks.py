@@ -23,15 +23,29 @@ class MarksPanel(LayerPanel):
     MODES = (("zero", "zero mark widths", ("Width", "New width", "Outline shift")),)
 
     def build_controls(self, form: Any) -> None:
-        self.only_marks = check(self.widget, form, ONLY_MARKS, True, self.contain(self.refresh))
-        self.placement = row(self.widget, form, "Outline",
-                             combo(self.widget, [t for t, _ in widths.PLACEMENTS], self.contain(self.refresh)))
+        self.only_marks = check(
+            self.widget, form, ONLY_MARKS, True, self.contain(self.refresh)
+        )
+        self.placement = row(
+            self.widget,
+            form,
+            "Outline",
+            combo(
+                self.widget,
+                [t for t, _ in widths.PLACEMENTS],
+                self.contain(self.refresh),
+            ),
+        )
 
     def target_glyphs(self) -> list[Any]:
         self.names = self.tool.selected_names()
         glyphs = widths.find_glyphs(self.tool.package, self.names)
         if get(self.only_marks.isChecked):
-            glyphs = [g for g in glyphs if widths.is_mark(g, widths.glyph_unicodes(self.tool.package, g))]
+            glyphs = [
+                g
+                for g in glyphs
+                if widths.is_mark(g, widths.glyph_unicodes(self.tool.package, g))
+            ]
         return glyphs
 
     def empty_message(self) -> str:
@@ -40,7 +54,9 @@ class MarksPanel(LayerPanel):
         return super().empty_message()
 
     def planner(self, glyphs: list[Any], masters: list[str]) -> Any:
-        return widths.zero_planner(widths.PLACEMENTS[get(self.placement.currentIndex)][1])
+        return widths.zero_planner(
+            widths.PLACEMENTS[get(self.placement.currentIndex)][1]
+        )
 
     def hint(self) -> str:
         count = len({e.glyph.name for e in self.entries})

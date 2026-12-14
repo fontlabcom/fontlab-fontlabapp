@@ -36,7 +36,9 @@ def fixture(
 ):
     panel = object()
     package = NS(id=7, isNull=False)
-    workspace = NS(activeFontPanel=panel, currentPackage=package)  # flWorkspace has no activePackage
+    workspace = NS(
+        activeFontPanel=panel, currentPackage=package
+    )  # flWorkspace has no activePackage
     glyphs = [NS(name=f"g{i}", mark=m) for i, m in enumerate(marks)]
     state = set(selected)
     calls = []

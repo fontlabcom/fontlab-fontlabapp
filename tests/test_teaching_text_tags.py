@@ -35,19 +35,42 @@ GLYPHS = {1: ("A", ("Latin", "upper")), 2: ("a", ("Latin",)), 3: ("alef", ("Hebr
 
 
 def test_capture_tags_when_font_open_then_rows_in_order_and_bad_names_skipped(mod):
-    native = Native({**GLYPHS, 4: ("bad name", ()), 5: ("", ()), 6: ("x/y", ()), 7: ("t", (1, 2)),
-                     8: ("nbsp ", ()), 9: ("none", None)})
+    native = Native(
+        {
+            **GLYPHS,
+            4: ("bad name", ()),
+            5: ("", ()),
+            6: ("x/y", ()),
+            7: ("t", (1, 2)),
+            8: ("nbsp ", ()),
+            9: ("none", None),
+        }
+    )
     rows, skipped = mod.capture_tags(native)
-    assert rows[:3] == (("A", ("Latin", "upper")), ("a", ("Latin",)), ("alef", ("Hebrew",)))
+    assert rows[:3] == (
+        ("A", ("Latin", "upper")),
+        ("a", ("Latin",)),
+        ("alef", ("Hebrew",)),
+    )
     assert rows[-1] == ("none", ())
-    assert len(skipped) == 5 and "Skipped 'bad name': name cannot form a slash proof" in skipped
+    assert (
+        len(skipped) == 5
+        and "Skipped 'bad name': name cannot form a slash proof" in skipped
+    )
     assert "Skipped 't': unreadable tags" in skipped
 
 
-@pytest.mark.parametrize("breaker,message", [
-    ("nopackage", "Open a font first"), ("null", "Open a font first"), ("nofont", "Open a font first"),
-    ("mismatch", "Open a font first"), ("gone", "disappeared"), ("changed", "font changed"),
-])
+@pytest.mark.parametrize(
+    "breaker,message",
+    [
+        ("nopackage", "Open a font first"),
+        ("null", "Open a font first"),
+        ("nofont", "Open a font first"),
+        ("mismatch", "Open a font first"),
+        ("gone", "disappeared"),
+        ("changed", "font changed"),
+    ],
+)
 def test_capture_tags_when_context_wrong_then_refused(mod, breaker, message):
     native = Native(dict(GLYPHS))
     if breaker == "nopackage":
@@ -69,7 +92,11 @@ def test_capture_tags_when_context_wrong_then_refused(mod, breaker, message):
             @property
             def currentPackage(self):
                 reads.append(1)
-                return native.package if len(reads) == 1 else NS(isNull=False, fgId=4, id=10)
+                return (
+                    native.package
+                    if len(reads) == 1
+                    else NS(isNull=False, fgId=4, id=10)
+                )
 
         native.flWorkspace = NS(instance=lambda: Workspace())
     with pytest.raises(ValueError, match=message):
@@ -105,7 +132,14 @@ def test_capture_tags_when_default_native_then_resolved_lazily(mod, monkeypatch)
 
 
 def test_search_result_when_terms_then_and_match_on_names_and_tags(mod, monkeypatch):
-    monkeypatch.setattr(mod, "capture_tags", lambda: ((("A", ("Latin", "upper")), ("a", ("Latin",)), ("alef", ("Hebrew",))), ("Skipped x",)))
+    monkeypatch.setattr(
+        mod,
+        "capture_tags",
+        lambda: (
+            (("A", ("Latin", "upper")), ("a", ("Latin",)), ("alef", ("Hebrew",))),
+            ("Skipped x",),
+        ),
+    )
     assert mod.search_result(("latin",)) == ("/A/a", ("Skipped x",))
     assert mod.search_result(("LATIN upper",))[0] == "/A"
     assert mod.search_result(("a hebrew",))[0] == "/alef"
@@ -114,7 +148,9 @@ def test_search_result_when_terms_then_and_match_on_names_and_tags(mod, monkeypa
 
 
 def test_search_result_when_blank_then_font_never_read(mod, monkeypatch):
-    monkeypatch.setattr(mod, "capture_tags", lambda: (_ for _ in ()).throw(AssertionError("read")))
+    monkeypatch.setattr(
+        mod, "capture_tags", lambda: (_ for _ in ()).throw(AssertionError("read"))
+    )
     assert mod.search_result(("  ",)) == ("", ())
 
 
@@ -132,7 +168,11 @@ def tags(lab, monkeypatch):  # noqa: F811
     module, shown = lab("tags")
     qt = sys.modules["PythonQt"]
     parent = qt.QtGui.QWidget()
-    state = NS(rows=(("A", ("Latin",)), ("b", ("Greek",))), skipped=("Skipped 'x'",), error=None)
+    state = NS(
+        rows=(("A", ("Latin",)), ("b", ("Greek",))),
+        skipped=("Skipped 'x'",),
+        error=None,
+    )
 
     def capture():
         if state.error:
@@ -149,7 +189,9 @@ def click(panel, qt, text):
     [b for b in panel.findChildren(qt.QtGui.QPushButton) if b.text() == text][0].click()
 
 
-def test_panel_when_blank_then_empty_output_and_when_searched_then_proof_and_skips(tags):
+def test_panel_when_blank_then_empty_output_and_when_searched_then_proof_and_skips(
+    tags,
+):
     module, qt, parent, state = tags
     panel = module.show(qt, parent, embedded=True)
     assert panel in module._PANELS and panel.output_box.toPlainText() == ""
@@ -158,22 +200,34 @@ def test_panel_when_blank_then_empty_output_and_when_searched_then_proof_and_ski
     panel.lab_refresh_preview = lambda: hooks.append(1)
     click(panel, qt, "Refresh Result")
     assert panel.output_box.toPlainText() == "/A" and hooks == [1]
-    assert panel.status_line.text().startswith("Result refreshed.") and "Skipped 'x'" in panel.status_line.text()
+    assert (
+        panel.status_line.text().startswith("Result refreshed.")
+        and "Skipped 'x'" in panel.status_line.text()
+    )
 
 
 def test_panel_when_copy_then_fresh_result_on_clipboard_or_refusal(tags, monkeypatch):
     module, qt, parent, state = tags
     panel = module.show(qt, parent, embedded=True)
     copied = []
-    monkeypatch.setattr(qt.QtGui.QApplication, "clipboard", staticmethod(lambda: NS(setText=copied.append)))
+    monkeypatch.setattr(
+        qt.QtGui.QApplication,
+        "clipboard",
+        staticmethod(lambda: NS(setText=copied.append)),
+    )
     click(panel, qt, "Copy Fresh Result")
     assert panel.status_line.text() == "No matching output to copy." and copied == []
     panel.input_boxes[0].setText("greek")
     click(panel, qt, "Copy Fresh Result")
-    assert copied == ["/b"] and panel.status_line.text().startswith("Fresh result copied.")
+    assert copied == ["/b"] and panel.status_line.text().startswith(
+        "Fresh result copied."
+    )
     state.error = ValueError("Open a font first.")
     click(panel, qt, "Copy Fresh Result")
-    assert panel.output_box.toPlainText() == "" and panel.status_line.text() == "Open a font first."
+    assert (
+        panel.output_box.toPlainText() == ""
+        and panel.status_line.text() == "Open a font first."
+    )
     click(panel, qt, "Refresh Result")
     assert panel.status_line.text() == "Open a font first."
 
@@ -193,7 +247,10 @@ def test_panel_when_closed_or_destroyed_then_released_or_retained(tags):
     module, qt, parent, state = tags
     panel = module.show(qt, parent, embedded=True)
     event = NS(ignored=False, accepted=False)
-    event.ignore, event.accept = (lambda: setattr(event, "ignored", True)), (lambda: setattr(event, "accepted", True))
+    event.ignore, event.accept = (
+        (lambda: setattr(event, "ignored", True)),
+        (lambda: setattr(event, "accepted", True)),
+    )
     panel.signal_scope.finish = lambda destroyed=False: False
     panel.closeEvent(event)
     assert event.ignored and panel in module._PANELS
@@ -206,14 +263,20 @@ def test_panel_when_closed_or_destroyed_then_released_or_retained(tags):
     other.release_owner()
 
 
-def test_show_when_controls_fail_then_cleaned_up_and_main_build(tags, monkeypatch, capsys):
+def test_show_when_controls_fail_then_cleaned_up_and_main_build(
+    tags, monkeypatch, capsys
+):
     module, qt, parent, state = tags
     window = module.show(qt, parent)
     assert window.isVisible()
     window.close()
     module._PANELS.clear()
     with monkeypatch.context() as local:
-        local.setattr(qt.QtGui, "QPlainTextEdit", lambda *a: (_ for _ in ()).throw(RuntimeError("no editor")))
+        local.setattr(
+            qt.QtGui,
+            "QPlainTextEdit",
+            lambda *a: (_ for _ in ()).throw(RuntimeError("no editor")),
+        )
         with pytest.raises(RuntimeError, match="no editor"):
             module.show(qt, parent)
     assert module._PANELS == []
@@ -222,7 +285,9 @@ def test_show_when_controls_fail_then_cleaned_up_and_main_build(tags, monkeypatc
     monkeypatch.setattr(module, "show", lambda q, p: seen.append(p))
     module.main()
     assert seen == [parent]
-    monkeypatch.setattr(module, "show", lambda q, p: (_ for _ in ()).throw(ValueError("nope")))
+    monkeypatch.setattr(
+        module, "show", lambda q, p: (_ for _ in ()).throw(ValueError("nope"))
+    )
     module.main()
     assert capsys.readouterr().out == f"{module.TITLE}: nope\n"
 
@@ -244,15 +309,23 @@ def test_capture_tags_when_package_turns_null_after_scan_then_refused(mod):
         mod.capture_tags(native)
 
 
-def test_capture_tags_when_clock_equals_deadline_at_first_glyph_then_no_partial_result(mod, monkeypatch):
-    ticks = iter([5.0, 0.0, 0.0, 0.0])  # only the first loop check reaches the deadline: `>=` refuses, `>` would not
+def test_capture_tags_when_clock_equals_deadline_at_first_glyph_then_no_partial_result(
+    mod, monkeypatch
+):
+    ticks = iter(
+        [5.0, 0.0, 0.0, 0.0]
+    )  # only the first loop check reaches the deadline: `>=` refuses, `>` would not
     monkeypatch.setattr(mod, "monotonic", lambda: next(ticks))
     with pytest.raises(TimeoutError, match="expired"):
         mod.capture_tags(Native(dict(GLYPHS)), deadline=5.0)
 
 
-def test_capture_tags_when_clock_equals_deadline_only_after_scan_then_no_partial_result(mod, monkeypatch):
-    ticks = iter([0.0, 0.0, 0.0, 5.0])  # three loop checks pass; the final check equals the deadline
+def test_capture_tags_when_clock_equals_deadline_only_after_scan_then_no_partial_result(
+    mod, monkeypatch
+):
+    ticks = iter(
+        [0.0, 0.0, 0.0, 5.0]
+    )  # three loop checks pass; the final check equals the deadline
     monkeypatch.setattr(mod, "monotonic", lambda: next(ticks))
     with pytest.raises(TimeoutError, match="expired"):
         mod.capture_tags(Native(dict(GLYPHS)), deadline=5.0)

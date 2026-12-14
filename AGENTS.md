@@ -1,6 +1,7 @@
 ---
 this_file: AGENTS.md
 ---
+
 Managed local packages need origin protection as well as version constraints: retain the installed distribution and reject wheel/source replacement through uv's scoped package controls, including transitive direct references. Qualify both interpreter and target modes with actual resolver fixtures.
 
 ## Shared installer dependency qualification — 2026-11-15
@@ -18,7 +19,6 @@ During implementation, use the smallest meaningful smoke checks and focused regr
 Record deferred checks and known limits plainly. Do not call untested native, installed or published behavior verified. Keep existing mandatory delivery hooks, preservation rules, licence/privacy obligations, repository exclusions and explicit native/publication holds intact. When one action is held, continue other authorized functional work instead of expanding unrelated infrastructure.
 
 Choose the next substantial useful feature or shared fix and carry its affected providers and consumers together. Timebox supporting investigation; once focused checks establish a usable increment, continue functionality work. Queue detailed testing for a later pass with its concrete remaining checks instead of letting test infrastructure displace product delivery.
-
 
 ## Owner priority: functional progress first (2026-11-15)
 
@@ -54,7 +54,7 @@ The current request authorizes this source restructure; the older docs-only
 handoff above is historical. Implementations live in core, qt, glyphs, proof,
 fonts, masters, components, anchors, contours, metrics, kerning, guides,
 features and hints. fontui and root public exports stay in place. New imports
-use domain paths; _legacy preserves all 382 old module names plus three old
+use domain paths; \_legacy preserves all 382 old module names plus three old
 package names. Six domain packages lazily forward model reads/writes/deletes;
 their moved models are separate normal modules with canonical metadata.
 Keep child package names and dunders local, and preserve patch undo and reload.

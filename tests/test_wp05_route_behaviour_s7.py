@@ -91,12 +91,17 @@ def path_of(title: str) -> Path:
     return ROOT / "Scripts" / FOLDER / f"{title}.py"
 
 
-
-
 def load(title: str) -> ModuleType:
     """Execute one script file as a fresh module; leave no .pyc and no sys.modules entry."""
     stem = re.sub(r"\W+", "_", title)
-    ports = {"Shadow Copy": "shadow", "Outline Effect": "effect", "Placeholder Glyphs": "compat_placeholders", "Tabular Figure Copies": "compat_tabular", "Superior & Inferior Figures": "compat_sups_subs", "Small Caps From Capitals": "compat_small_caps"}
+    ports = {
+        "Shadow Copy": "shadow",
+        "Outline Effect": "effect",
+        "Placeholder Glyphs": "compat_placeholders",
+        "Tabular Figure Copies": "compat_tabular",
+        "Superior & Inferior Figures": "compat_sups_subs",
+        "Small Caps From Capitals": "compat_small_caps",
+    }
     source = path_of(title)
     if title in ports:
         source = ROOT / "src/fontlabapp/studios/derived_glyphs" / f"{ports[title]}.py"
@@ -978,7 +983,10 @@ def world(monkeypatch: pytest.MonkeyPatch, real_app: Any) -> World:
 def app(world: World, name: str) -> ModuleType:
     """Return the real App module ``fontlabapp.<name>`` that the scripts see as fly.ap.<name>."""
     module = world.app[name]
-    assert sys.modules[app_module_name(name).replace("fontlabapp.", "fly.ap.", 1)] is module
+    assert (
+        sys.modules[app_module_name(name).replace("fontlabapp.", "fly.ap.", 1)]
+        is module
+    )
     return module
 
 
@@ -991,12 +999,6 @@ def edits() -> list[Any]:
 
 
 # ---------------------------------------------------------------- generic checks
-
-
-
-
-
-
 
 
 @pytest.mark.parametrize("title", list(SOURCES))
@@ -1019,12 +1021,6 @@ def test_script_when_loaded_then_no_shared_name_defined_and_panel_from_app(
     panel = module.panel_type()
     assert panel.__bases__ == (base,), (title, panel.__bases__)
     assert issubclass(base, app(world, "selection_panel").panel_type())
-
-
-
-
-
-
 
 
 @pytest.mark.parametrize("title", list(SOURCES))
@@ -1057,8 +1053,6 @@ def test_panel_when_no_font_then_message_and_action_disabled(
     assert world.notifications() == []
     panel.close()
     assert world.closed == [module.KEY]
-
-
 
 
 # ---------------------------------------------------------------- Placeholder Glyphs
@@ -1142,7 +1136,14 @@ def test_placeholder_create_when_applied_then_fontpr_add_glyph_per_glyph(
     package = world.use([Glyph("A", {"Light": {}, "Bold": {}}, unicodes=[0x41])])
     rows = placeholder_rows(module, world, "Ω A.alt2 A")
     result = module.create(package, rows, 600, world.facts())
-    assert result == {"pending_note": "", "pending_updates": (), "glyphs": 2, "layers": 4, "codes": 1, "mismatches": []}
+    assert result == {
+        "pending_note": "",
+        "pending_updates": (),
+        "glyphs": 2,
+        "layers": 4,
+        "codes": 1,
+        "mismatches": [],
+    }
     layers = [
         {"name": "Light", "advanceWidth": 600},
         {"name": "Bold", "advanceWidth": 600},
@@ -1188,7 +1189,14 @@ def test_placeholder_create_when_nothing_ready_then_no_history(world: World) -> 
     result = module.create(
         package, placeholder_rows(module, world, "A bad!"), 500, world.facts()
     )
-    assert result == {"glyphs": 0, "layers": 0, "codes": 0, "mismatches": [], "pending_updates": (), "pending_note": ""}
+    assert result == {
+        "glyphs": 0,
+        "layers": 0,
+        "codes": 0,
+        "mismatches": [],
+        "pending_updates": (),
+        "pending_note": "",
+    }
     assert LOG == [] and world.notifications() == []
 
 
@@ -1217,7 +1225,9 @@ def test_placeholder_create_when_pending_updates_then_writes_and_keeps_queue(
     result = panel.last_result
     assert world.updates == [3] and world.fontpr
     assert result["pending_updates"] == (3,)
-    assert "8537" in result["pending_note"] and result["pending_note"] in panel.status.text
+    assert (
+        "8537" in result["pending_note"] and result["pending_note"] in panel.status.text
+    )
 
 
 def test_placeholder_create_when_code_not_kept_then_mismatch(world: World) -> None:
@@ -1503,7 +1513,13 @@ def test_tabular_prepare_and_create_when_applied_then_add_glyph_then_one_outline
     rows = module.survey(package, ["one", "two"], world.facts())
     jobs = module.prepare(rows, module.tabular_widths(rows, 10))
     result = create_copies(world, module.TITLE, jobs)
-    assert result == {"pending_note": "", "glyphs": 2, "layers": 4, "mismatches": [], "pending_updates": ()}
+    assert result == {
+        "pending_note": "",
+        "glyphs": 2,
+        "layers": 4,
+        "mismatches": [],
+        "pending_updates": (),
+    }
     assert [(c["font_id"], c["glyph_name"], c["create"], c["glyph_data"]) for c in world.fontpr] == [
         (107, name, True, {"name": name, "layers": [
             {"name": "Light", "advanceWidth": 531}, {"name": "Bold", "advanceWidth": 570},
@@ -1577,9 +1593,7 @@ def test_generator_create_when_pending_updates_then_writes_and_keeps_queue(
 ) -> None:
     module = load(title)
     package, source = single_source(world, title)
-    generator_jobs(
-        module, title, module.survey(package, [source], world.facts())
-    )
+    generator_jobs(module, title, module.survey(package, [source], world.facts()))
     world.updates = [1]
     world.selection = [source]
     panel = module.panel_type()(None)
@@ -1587,7 +1601,9 @@ def test_generator_create_when_pending_updates_then_writes_and_keeps_queue(
     result = panel.last_result
     assert world.updates == [1] and world.fontpr
     assert result["pending_updates"] == (1,)
-    assert "8537" in result["pending_note"] and result["pending_note"] in panel.status.text
+    assert (
+        "8537" in result["pending_note"] and result["pending_note"] in panel.status.text
+    )
 
 
 def rebuild_font(world: World, title: str) -> tuple[Package, Glyph, str, str]:
@@ -1907,7 +1923,14 @@ def test_shadow_when_applied_then_inserted_first_shifted_one_step(world: World) 
     facts = world.facts()
     rows = module.survey(package, ["H", "O"], ["Light", "Bold"], facts, True)
     result = module.add_shadows(rows, 40, -40, facts, True)
-    assert result == {"pending_note": "", "pending_updates": (), "layers": 3, "glyphs": 2, "contours": 4, "mismatches": []}
+    assert result == {
+        "pending_note": "",
+        "pending_updates": (),
+        "layers": 3,
+        "glyphs": 2,
+        "contours": 4,
+        "mismatches": [],
+    }
     layer = package.findName("H").layer("Light")
     assert [s.name for s in layer.shapes] == ["shadow", ""]
     assert [c.points()[0] for c in layer.shapes[0].contours] == [(40, -40), (100, -40)]
@@ -1984,7 +2007,14 @@ def test_outline_when_applied_then_shapes_replaced_one_step(world: World) -> Non
         ("Bold", 0, "built from components (skipped)"),
     ]
     result = module.outline(rows, 30, facts, False)
-    assert result == {"pending_note": "", "pending_updates": (), "layers": 1, "glyphs": 1, "contours": 2, "mismatches": []}
+    assert result == {
+        "pending_note": "",
+        "pending_updates": (),
+        "layers": 1,
+        "glyphs": 1,
+        "contours": 2,
+        "mismatches": [],
+    }
     layer = package.findName("H").layer("Light")
     assert len(layer.shapes) == 1 and layer.shapes[0].contoursCount == 2
     assert (
@@ -2069,7 +2099,14 @@ def test_remove_hints_when_applied_then_counts_zero_one_step(world: World) -> No
     facts = world.facts()
     rows = module.survey(package, ["H"], ["Light"], facts, False, True, False)
     result = module.remove_hints(rows, True, False, facts, False)
-    assert result == {"pending_note": "", "pending_updates": (), "layers": 1, "glyphs": 1, "removed": 1, "mismatches": []}
+    assert result == {
+        "pending_note": "",
+        "pending_updates": (),
+        "layers": 1,
+        "glyphs": 1,
+        "removed": 1,
+        "mismatches": [],
+    }
     assert app(world, "hints").hint_counts(package.findName("H").layer("Light")) == (
         0,
         1,
@@ -2225,8 +2262,6 @@ def test_autohint_docstring_when_side_effects_source_only_then_no_preservation_c
     assert "reports failure" not in doc
 
 
-
-
 def test_autohint_panel_when_no_hints_after_success_then_status_reports_mismatch(
     world: World,
 ) -> None:
@@ -2253,8 +2288,6 @@ def test_autohint_when_no_planned_layers_then_no_history(world: World) -> None:
         "mismatches": [],
     }
     assert not LOG and not world.notifications(), "empty plans must not start history"
-
-
 
 
 def test_placeholder_compatibility_types_are_real_model_types(world: World) -> None:

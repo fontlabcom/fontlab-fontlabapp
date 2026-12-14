@@ -609,7 +609,11 @@ def test_demo_when_run_then_shows_or_warns(monkeypatch):
         raise RuntimeError("no font")
 
     monkeypatch.setattr(studio, "show", broken)
-    stub_natives(monkeypatch, fontlabapp, lambda name: NS(MainWindow=lambda: 'main', QtGui=NS(QMessageBox=NS(Ok=1))))
+    stub_natives(
+        monkeypatch,
+        fontlabapp,
+        lambda name: NS(MainWindow=lambda: "main", QtGui=NS(QMessageBox=NS(Ok=1))),
+    )
     monkeypatch.setattr(
         dialogs, "run_standard_message_box", lambda *a: calls.append(a[2:5])
     )

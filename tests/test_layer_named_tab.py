@@ -68,19 +68,36 @@ def rows_host(named):
 
 
 def shown(host):
-    return [v if isinstance(v, str) else (v.name, v.layerName) for v in host.state.populations[0][0].values]
+    return [
+        v if isinstance(v, str) else (v.name, v.layerName)
+        for v in host.state.populations[0][0].values
+    ]
 
 
-def test_open_layer_rows_when_rows_spaces_and_blank_row_then_one_tab_in_order(rows_host):
+def test_open_layer_rows_when_rows_spaces_and_blank_row_then_one_tab_in_order(
+    rows_host,
+):
     rows = (("A", "Thin"), api.SPACE, ("A", "Bold")), (), (("B", "Thin"),)
     api.open_layer_rows(rows, expected_id=7, master="Regular")
     assert len(rows_host.state.populations) == 1, "one tab for all rows"
-    assert shown(rows_host) == [("A", "Thin"), " ", ("A", "Bold"), "\n", "\n", ("B", "Thin")]
-    assert rows_host.state.tabs == [""] and rows_host.state.calls[-2:] == ["disconnect", "delete"]
+    assert shown(rows_host) == [
+        ("A", "Thin"),
+        " ",
+        ("A", "Bold"),
+        "\n",
+        "\n",
+        ("B", "Thin"),
+    ]
+    assert rows_host.state.tabs == [""] and rows_host.state.calls[-2:] == [
+        "disconnect",
+        "delete",
+    ]
 
 
 def test_open_layer_rows_when_leading_and_double_spaces_then_kept(rows_host):
-    api.open_layer_rows((( api.SPACE, api.SPACE, ("B", "Thin")),), expected_id=7, master="Regular")
+    api.open_layer_rows(
+        ((api.SPACE, api.SPACE, ("B", "Thin")),), expected_id=7, master="Regular"
+    )
     assert shown(rows_host) == [" ", " ", ("B", "Thin")]
 
 
@@ -103,36 +120,53 @@ def test_open_layer_rows_when_empty_then_empty_tab(rows_host):
         ((("A",),),),
         (("A", "Thin"),),
     ],
-    ids=["none", "list", "nested", "row-list", "space-list", "none-layer", "empty-name", "empty-layer", "short", "flat"],
+    ids=[
+        "none",
+        "list",
+        "nested",
+        "row-list",
+        "space-list",
+        "none-layer",
+        "empty-name",
+        "empty-layer",
+        "short",
+        "flat",
+    ],
 )
 def test_open_layer_rows_when_bad_request_then_no_symbol_and_no_tab(rows_host, rows):
     made = []
     rows_host.native.fgSymbol = lambda name: made.append(name) or NS(name=name)
     with pytest.raises((ValueError, TypeError)):
         api.open_layer_rows(rows, expected_id=7, master="Regular")
-    assert made == [] and rows_host.state.populations == [] and not rows_host.state.calls
+    assert (
+        made == [] and rows_host.state.populations == [] and not rows_host.state.calls
+    )
 
 
 @pytest.mark.parametrize("item", [("A", "Light"), ("missing", "Thin")])
-def test_open_layer_rows_when_layer_missing_then_value_error_before_any_symbol(rows_host, item):
+def test_open_layer_rows_when_layer_missing_then_value_error_before_any_symbol(
+    rows_host, item
+):
     made = []
     rows_host.native.fgSymbol = lambda name: made.append(name) or NS(name=name)
     with pytest.raises(ValueError, match="no tab opened"):
-        api.open_layer_rows(((( "B", "Thin"), item),), expected_id=7, master="Regular")
-    assert made == [] and rows_host.state.populations == [] and not rows_host.state.calls
+        api.open_layer_rows(((("B", "Thin"), item),), expected_id=7, master="Regular")
+    assert (
+        made == [] and rows_host.state.populations == [] and not rows_host.state.calls
+    )
 
 
 def test_open_layer_rows_when_font_changed_then_refused(rows_host):
     rows_host.state.current = False
     with pytest.raises(ValueError, match="source font changed"):
-        api.open_layer_rows(((( "B", "Thin"),),), expected_id=7, master="Regular")
+        api.open_layer_rows(((("B", "Thin"),),), expected_id=7, master="Regular")
     assert rows_host.state.populations == []
 
 
 def test_open_layer_rows_when_master_changed_or_bad_then_refused(rows_host):
     rows_host.package.master = "Bold"
     with pytest.raises(ValueError, match="source master changed"):
-        api.open_layer_rows(((( "B", "Thin"),),), expected_id=7, master="Regular")
+        api.open_layer_rows(((("B", "Thin"),),), expected_id=7, master="Regular")
     with pytest.raises(TypeError):
         api.open_layer_rows((), expected_id=7, master=None)
     assert rows_host.state.populations == []
@@ -141,5 +175,7 @@ def test_open_layer_rows_when_master_changed_or_bad_then_refused(rows_host):
 def test_open_layer_rows_when_deadline_passed_then_no_tab(rows_host):
     rows_host.state.seconds = 99
     with pytest.raises(TimeoutError):
-        api.open_layer_rows(((( "B", "Thin"),),), expected_id=7, master="Regular", deadline=1)
+        api.open_layer_rows(
+            ((("B", "Thin"),),), expected_id=7, master="Regular", deadline=1
+        )
     assert rows_host.state.populations == []

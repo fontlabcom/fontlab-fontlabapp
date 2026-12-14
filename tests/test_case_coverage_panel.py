@@ -151,7 +151,9 @@ def test_closed_during_capture_never_publishes_or_uses_destroyed_children():
     p = panel_type(QtCore, GUI)(None, run, lambda: True, Mock(), settings=Memory())
     p.execute()
     assert p.report_result is None and p.closed
-    assert callable(p.result), "QDialog.result is a native slot PythonQt refuses to overwrite"
+    assert callable(p.result), (
+        "QDialog.result is a native slot PythonQt refuses to overwrite"
+    )
     p.close()
     drain()
 

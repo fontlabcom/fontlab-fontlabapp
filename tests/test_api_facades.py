@@ -106,7 +106,9 @@ def test_api_map_when_compared_to_source_then_every_module_appears_once():
         actual.add(".".join(("fontlabapp", *parts)))
     rows = [
         line.split("`", 2)[1]
-        for line in (ROOT / "src_docs/md/guides/api-map.md").read_text(encoding="utf-8").splitlines()
+        for line in (ROOT / "src_docs/md/guides/api-map.md")
+        .read_text(encoding="utf-8")
+        .splitlines()
         if line.startswith("| `fontlabapp")
     ]
     counts = Counter(rows)

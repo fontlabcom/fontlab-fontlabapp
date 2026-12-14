@@ -75,7 +75,13 @@ def report(rows: Rows) -> str:
     )
 
 
-def show(qt: Any, parent: Any = None, capture: Callable[[], Any] | None = None, *, embedded: bool = False) -> Any:
+def show(
+    qt: Any,
+    parent: Any = None,
+    capture: Callable[[], Any] | None = None,
+    *,
+    embedded: bool = False,
+) -> Any:
     """Open through the existing host. Keep exact callback and model owners."""
     import fontlabapp.core.signals.scope as signals
     import fontlabapp.qt.properties as properties
@@ -90,7 +96,11 @@ def show(qt: Any, parent: Any = None, capture: Callable[[], Any] | None = None, 
         """Own controls and stage captures before replacing visible results."""
 
         def __init__(self) -> None:
-            gui.QWidget.__init__(self, parent, core.Qt.WindowFlags(core.Qt.Tool | core.Qt.WindowStaysOnTopHint))
+            gui.QWidget.__init__(
+                self,
+                parent,
+                core.Qt.WindowFlags(core.Qt.Tool | core.Qt.WindowStaysOnTopHint),
+            )
             self.snapshot: Rows = ()
             self.owned_model: Any = None
             self.capture_font = capture
@@ -127,7 +137,9 @@ def show(qt: Any, parent: Any = None, capture: Callable[[], Any] | None = None, 
             self.stack.addWidget(self.export_field)
             self.button("Copy Report", self.copy_report)
             self.button("Export New", self.export_report)
-            self.button("Close", lambda: getattr(self, "lab_close", self.close)(), closing=True)
+            self.button(
+                "Close", lambda: getattr(self, "lab_close", self.close)(), closing=True
+            )
 
         def button(
             self, label: str, action: Callable[[], Any], *, closing: bool = False
@@ -246,6 +258,7 @@ def show(qt: Any, parent: Any = None, capture: Callable[[], Any] | None = None, 
 def main() -> None:
     """Use FontLab's application, main window and lazy Fly namespaces."""
     from fontlabapp import _native
+
     fl = _native("fontlab")
     qt = _native("PythonQt")
 

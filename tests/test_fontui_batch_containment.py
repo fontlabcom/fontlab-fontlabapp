@@ -1,5 +1,6 @@
 # this_file: tests/test_fontui_batch_containment.py
 """Actual BatchPanel refuses unsafe destinations before spawning any child."""
+
 import hashlib
 import importlib
 import os
@@ -19,7 +20,11 @@ def input_tree(path: Path) -> dict:
         elif item.is_dir():
             result[str(item.relative_to(path))] = ("dir", mode)
         else:
-            result[str(item.relative_to(path))] = ("file", mode, hashlib.sha256(item.read_bytes()).hexdigest())
+            result[str(item.relative_to(path))] = (
+                "file",
+                mode,
+                hashlib.sha256(item.read_bytes()).hexdigest(),
+            )
     return result
 
 
@@ -30,7 +35,9 @@ def actual_panel(monkeypatch):
     import shiboken6
     from fontlab_fontport.recipe import Recipe
 
-    names = ["fontlabapp.fontui." + name for name in ("batch", "batch_worker", "lifecycle")]
+    names = [
+        "fontlabapp.fontui." + name for name in ("batch", "batch_worker", "lifecycle")
+    ]
     previous = {name: sys.modules.pop(name, None) for name in names}
     monkeypatch.setitem(sys.modules, "PythonQt", qt_namespace())
     monkeypatch.setitem(sys.modules, "fontlab", None)
@@ -40,13 +47,19 @@ def actual_panel(monkeypatch):
             parent = QtWidgets.QWidget()
             panel = None
             try:
-                panel = module.BatchPanel(lambda: Recipe(), parent, python=sys.executable)
+                panel = module.BatchPanel(
+                    lambda: Recipe(), parent, python=sys.executable
+                )
                 yield panel
             finally:
                 if panel is not None:
                     panel.close()
-                    assert panel._batch_close["complete"], "actual batch close must acknowledge cleanup"
-                QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
+                    assert panel._batch_close["complete"], (
+                        "actual batch close must acknowledge cleanup"
+                    )
+                QtCore.QCoreApplication.sendPostedEvents(
+                    None, QtCore.QEvent.DeferredDelete
+                )
                 if shiboken6.isValid(parent):
                     shiboken6.delete(parent)
     finally:
@@ -56,8 +69,12 @@ def actual_panel(monkeypatch):
                 sys.modules[name] = old
 
 
-@pytest.mark.parametrize("layout", ["later-source", "reversed-sources", "destination-symlink"])
-def test_start_when_generated_target_inside_any_input_then_no_spawn_or_write(actual_panel, tmp_path, layout):
+@pytest.mark.parametrize(
+    "layout", ["later-source", "reversed-sources", "destination-symlink"]
+)
+def test_start_when_generated_target_inside_any_input_then_no_spawn_or_write(
+    actual_panel, tmp_path, layout
+):
     from _feature_source_qt import font_fixture
     from fontlab_fontport.batch import BatchRunner
     from ufoLib2 import Font
@@ -80,7 +97,11 @@ def test_start_when_generated_target_inside_any_input_then_no_spawn_or_write(act
     panel.set_sources(selected)
     panel.destination_control.setText(str(destination))
     before = [input_tree(path) for path in sources]
-    progress = (panel.progress.minimum(), panel.progress.maximum(), panel.progress.value())
+    progress = (
+        panel.progress.minimum(),
+        panel.progress.maximum(),
+        panel.progress.value(),
+    )
     completed = []
     panel.on_finish = completed.append
     audit = {"active": True, "spawns": []}
@@ -89,26 +110,51 @@ def test_start_when_generated_target_inside_any_input_then_no_spawn_or_write(act
         if audit["active"] and event == "subprocess.Popen":
             audit["spawns"].append(args)
 
-    sys.addaudithook(observe)  # Observation only; no replacement of runner/worker/Popen.
-    with Font.open(sources[0], lazy=False) as first, Font.open(sources[1], lazy=False) as second:
+    sys.addaudithook(
+        observe
+    )  # Observation only; no replacement of runner/worker/Popen.
+    with (
+        Font.open(sources[0], lazy=False) as first,
+        Font.open(sources[1], lazy=False) as second,
+    ):
         try:
             assert panel.start() is False
-            assert panel.status.text == "Not started: Batch destination must be outside every source UFO"
+            assert (
+                panel.status.text
+                == "Not started: Batch destination must be outside every source UFO"
+            )
             assert panel.process is None and panel.jobs is None and panel.results == []
-            assert not panel.running and not panel.runner.running and not panel.timer.isActive()
+            assert (
+                not panel.running
+                and not panel.runner.running
+                and not panel.timer.isActive()
+            )
             assert panel.log.count() == 0 and completed == [] and audit["spawns"] == []
-            assert (panel.progress.minimum(), panel.progress.maximum(), panel.progress.value()) == progress
+            assert (
+                panel.progress.minimum(),
+                panel.progress.maximum(),
+                panel.progress.value(),
+            ) == progress
             assert not destination.exists()
         finally:
             audit["active"] = False
             assert [input_tree(path) for path in sources] == before
-            with Font.open(sources[0], lazy=False) as after_first, Font.open(sources[1], lazy=False) as after_second:
+            with (
+                Font.open(sources[0], lazy=False) as after_first,
+                Font.open(sources[1], lazy=False) as after_second,
+            ):
                 assert first == after_first and second == after_second
 
 
-@pytest.mark.parametrize("names", [("CaseInput.ufo", "caseinput.ufo"), ("Café.ufo", "Cafe\u0301.ufo")], ids=["case", "unicode"])
+@pytest.mark.parametrize(
+    "names",
+    [("CaseInput.ufo", "caseinput.ufo"), ("Café.ufo", "Cafe\u0301.ufo")],
+    ids=["case", "unicode"],
+)
 @pytest.mark.parametrize("reverse", [False, True], ids=["later-input", "reversed"])
-def test_start_when_destination_ancestor_is_filesystem_alias_then_containment_precedes_spawn(actual_panel, tmp_path, names, reverse, record_property):
+def test_start_when_destination_ancestor_is_filesystem_alias_then_containment_precedes_spawn(
+    actual_panel, tmp_path, names, reverse, record_property
+):
     from _feature_source_qt import font_fixture
     from fontlab_fontport.batch import BatchRunner
     from fontlab_fontport.recipe import Recipe
@@ -139,10 +185,23 @@ def test_start_when_destination_ancestor_is_filesystem_alias_then_containment_pr
     executable.write_bytes(b"owned non-executable containment safety control\n")
     executable.chmod(0o600)
     panel.python = str(executable)
-    record_property("interpreter_before_start", repr((str(executable), hashlib.sha256(executable.read_bytes()).hexdigest(), stat.S_IMODE(executable.stat().st_mode))))
+    record_property(
+        "interpreter_before_start",
+        repr(
+            (
+                str(executable),
+                hashlib.sha256(executable.read_bytes()).hexdigest(),
+                stat.S_IMODE(executable.stat().st_mode),
+            )
+        ),
+    )
     assert not os.access(executable, os.X_OK)
     before = [input_tree(path) for path in sources]
-    progress = (panel.progress.minimum(), panel.progress.maximum(), panel.progress.value())
+    progress = (
+        panel.progress.minimum(),
+        panel.progress.maximum(),
+        panel.progress.value(),
+    )
     completed = []
     panel.on_finish = completed.append
     audit = {"active": True, "attempts": []}
@@ -152,20 +211,43 @@ def test_start_when_destination_ancestor_is_filesystem_alias_then_containment_pr
             audit["attempts"].append(args)
 
     sys.addaudithook(observe)
-    with Font.open(sources[0], lazy=False) as first, Font.open(sources[1], lazy=False) as second:
+    with (
+        Font.open(sources[0], lazy=False) as first,
+        Font.open(sources[1], lazy=False) as second,
+    ):
         try:
             if same:
                 assert panel.start() is False
                 record_property("status_after_start", panel.status.text)
                 record_property("popen_attempts", len(audit["attempts"]))
-                assert panel.status.text == "Not started: Batch destination must be outside every source UFO"
-                assert panel.process is None and panel.jobs is None and panel.results == []
-                assert not panel.running and not panel.runner.running and not panel.timer.isActive()
-                assert panel.log.count() == 0 and completed == [] and audit["attempts"] == []
-                assert (panel.progress.minimum(), panel.progress.maximum(), panel.progress.value()) == progress
+                assert (
+                    panel.status.text
+                    == "Not started: Batch destination must be outside every source UFO"
+                )
+                assert (
+                    panel.process is None and panel.jobs is None and panel.results == []
+                )
+                assert (
+                    not panel.running
+                    and not panel.runner.running
+                    and not panel.timer.isActive()
+                )
+                assert (
+                    panel.log.count() == 0
+                    and completed == []
+                    and audit["attempts"] == []
+                )
+                assert (
+                    panel.progress.minimum(),
+                    panel.progress.maximum(),
+                    panel.progress.value(),
+                ) == progress
                 assert not destination.exists()
             else:
-                jobs = [(source, destination / f"{source.stem}-transformed.ufo") for source in selected]
+                jobs = [
+                    (source, destination / f"{source.stem}-transformed.ufo")
+                    for source in selected
+                ]
                 iterator = panel.runner.run(jobs, Recipe())
                 try:
                     results = list(iterator)
@@ -173,11 +255,17 @@ def test_start_when_destination_ancestor_is_filesystem_alias_then_containment_pr
                     iterator.close()
                 assert len(results) == 2 and all(result.ok for result in results)
                 for source, target in jobs:
-                    with Font.open(source, lazy=False) as original, Font.open(target, lazy=False) as output:
+                    with (
+                        Font.open(source, lazy=False) as original,
+                        Font.open(target, lazy=False) as output,
+                    ):
                         assert original == output
                 assert not panel.runner.running and audit["attempts"] == []
         finally:
             audit["active"] = False
             assert [input_tree(path) for path in sources] == before
-            with Font.open(sources[0], lazy=False) as after_first, Font.open(sources[1], lazy=False) as after_second:
+            with (
+                Font.open(sources[0], lazy=False) as after_first,
+                Font.open(sources[1], lazy=False) as after_second,
+            ):
                 assert first == after_first and second == after_second

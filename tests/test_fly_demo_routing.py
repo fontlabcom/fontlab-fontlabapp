@@ -12,7 +12,11 @@ FLY_SOURCE = Path(__file__).resolve().parents[2] / "fontlab-fly" / "src"
 
 def test_demo_routes_when_loaded_then_share_real_provider_objects_and_metadata():
     result = subprocess.run(
-        [sys.executable, "-I", "-c", textwrap.dedent('''
+        [
+            sys.executable,
+            "-I",
+            "-c",
+            textwrap.dedent("""
             import importlib
             import sys
             from pathlib import Path
@@ -33,15 +37,23 @@ def test_demo_routes_when_loaded_then_share_real_provider_objects_and_metadata()
                 assert importlib.import_module(alias) is provider, alias
                 assert tuple(getattr(provider, key, None) for key in ("__name__", "__spec__", "__package__", "__loader__", "__file__")) == metadata
             assert "PythonQt" not in sys.modules
-        '''), str(FLY_SOURCE)],
-        capture_output=True, text=True, timeout=30,
+        """),
+            str(FLY_SOURCE),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=30,
     )
     assert result.returncode == 0, result.stdout + result.stderr
 
 
 def test_native_standins_when_routed_then_real_finder_retains_identity_and_none_spec():
     result = subprocess.run(
-        [sys.executable, "-I", "-c", textwrap.dedent('''
+        [
+            sys.executable,
+            "-I",
+            "-c",
+            textwrap.dedent("""
             import importlib
             import sys
             from pathlib import Path
@@ -56,7 +68,11 @@ def test_native_standins_when_routed_then_real_finder_retains_identity_and_none_
                 assert importlib.import_module(alias) is provider
                 assert provider.__name__ == canonical
                 assert provider.__spec__ is None
-        '''), str(FLY_SOURCE)],
-        capture_output=True, text=True, timeout=30,
+        """),
+            str(FLY_SOURCE),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=30,
     )
     assert result.returncode == 0, result.stdout + result.stderr

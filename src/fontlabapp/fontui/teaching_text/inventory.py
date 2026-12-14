@@ -70,6 +70,7 @@ def inventory(rows: tuple[tuple[str, tuple[int, ...]], ...]) -> tuple[str, str, 
 def main(*, embedded: bool = False, parent: Any = None) -> Any:
     """Open a retained, owned panel through Fly and the existing App lifecycle."""
     from fontlabapp import _native
+
     qt = _native("PythonQt")
     from fontlabapp.core.scripting import names_dialog_type, show_script_dialog
 
@@ -105,7 +106,9 @@ def main(*, embedded: bool = False, parent: Any = None) -> Any:
             self.root.addWidget(self.status)
             self.root.addWidget(close)
             self._connect(preview.clicked, lambda *a: self.preview())
-            self._connect(close.clicked, lambda *a: getattr(self, "lab_close", self.close)())
+            self._connect(
+                close.clicked, lambda *a: getattr(self, "lab_close", self.close)()
+            )
             self.resize(660, 520)
 
         def preview(self) -> bool:

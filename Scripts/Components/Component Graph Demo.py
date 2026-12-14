@@ -32,16 +32,33 @@ def main() -> None:
     parent = fly.fl.MainWindow()
     kind = qt.QtGui.QMessageBox
     if current_package() is None:
-        run_standard_message_box(qt, parent, TITLE, "Open a font first. The graphs read its components.", "Information", kind.Ok)
+        run_standard_message_box(
+            qt,
+            parent,
+            TITLE,
+            "Open a font first. The graphs read its components.",
+            "Information",
+            kind.Ok,
+        )
         return
     failures = []
-    for label, opener in (("clipped-force graph", show), ("degree-weighted graph", show_official)):
+    for label, opener in (
+        ("clipped-force graph", show),
+        ("degree-weighted graph", show_official),
+    ):
         try:
             opener()
         except (ValueError, RuntimeError, TimeoutError) as error:
             failures.append(f"{label}: {error}")
     if failures:
-        run_standard_message_box(qt, parent, TITLE, "Some graphs did not open:\n" + "\n".join(failures), "Warning", kind.Ok)
+        run_standard_message_box(
+            qt,
+            parent,
+            TITLE,
+            "Some graphs did not open:\n" + "\n".join(failures),
+            "Warning",
+            kind.Ok,
+        )
 
 
 if __name__ == "__main__":

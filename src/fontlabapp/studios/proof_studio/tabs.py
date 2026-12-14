@@ -83,7 +83,9 @@ class GeneratorTab:
         self.studio = studio
         self.title = title
         self.clipboard = clipboard
-        self.settings_factory = settings or getattr(studio, "settings", None) or _settings
+        self.settings_factory = (
+            settings or getattr(studio, "settings", None) or _settings
+        )
         self.generators = for_tab(title) if generators is None else generators
         self.proof: Proof | None = None
         self.settings: dict[str, Any] = {}
@@ -169,7 +171,12 @@ class GeneratorTab:
             row = QtGui.QHBoxLayout()
             layout.addLayout(row)
             for action in generator.actions:
-                _button(page, row, action.label, lambda a=action, g=generator: self.run(g, a))
+                _button(
+                    page,
+                    row,
+                    action.label,
+                    lambda a=action, g=generator: self.run(g, a),
+                )
         if generator.settings is not None:
             self.settings[generator.key] = self.settings_factory(*generator.settings)
             outcome = self.studio.load(generator, self.settings[generator.key])
@@ -187,7 +194,9 @@ class GeneratorTab:
         try:
             view = getattr(proof_view_types(), generator.canvas)()
         except Exception as error:  # noqa: BLE001 - keep the tab; the reason goes to the status
-            self.studio.shell.set_status(f"{generator.title}: stacked view unavailable: {error}")
+            self.studio.shell.set_status(
+                f"{generator.title}: stacked view unavailable: {error}"
+            )
             return None
         view.setAccessibleName(f"{generator.title} proof")
         scroll = QtGui.QScrollArea(page)
@@ -197,7 +206,9 @@ class GeneratorTab:
         layout.addWidget(scroll, 1)
         return view
 
-    def _control(self, spec: Field, page: Any, masters: tuple[tuple[str, ...], str]) -> Any:
+    def _control(
+        self, spec: Field, page: Any, masters: tuple[tuple[str, ...], str]
+    ) -> Any:
         if spec.kind == "text":
             control = QtGui.QPlainTextEdit(page)
             control.setPlainText(str(spec.default))
@@ -279,8 +290,14 @@ class GeneratorTab:
         if generator is None or key is None:
             return None
         settings = self.settings.get(generator.key)
-        return Context(key, self.values(generator), settings, self.proof, max(_index(self.part), 0),
-                       cancelled=lambda: self.closed)
+        return Context(
+            key,
+            self.values(generator),
+            settings,
+            self.proof,
+            max(_index(self.part), 0),
+            cancelled=lambda: self.closed,
+        )
 
     def _apply(self, generator: Generator, outcome: Outcome) -> None:
         """Set the outcome's combo items and values without triggering edits."""
@@ -348,13 +365,19 @@ class GeneratorTab:
             except ValueError as error:
                 self.studio.shell.set_status(str(error))
             else:
-                self.proof = self.studio.generate(generator, key, seed=seed, values=self.values(generator))
+                self.proof = self.studio.generate(
+                    generator, key, seed=seed, values=self.values(generator)
+                )
         parts = len(self.proof.parts) if self.proof else 0
         labels = self.proof.labels if self.proof and self.proof.labels else ()
         self.part.blockSignals(True)
         self.part.clear()
         for number in range(parts):
-            self.part.addItem(labels[number] if number < len(labels) else f"Tab {number + 1} of {parts}")
+            self.part.addItem(
+                labels[number]
+                if number < len(labels)
+                else f"Tab {number + 1} of {parts}"
+            )
         self.part.setEnabled(parts > 1)
         self.part.blockSignals(False)
         self.show_part()
@@ -375,13 +398,19 @@ class GeneratorTab:
             # The original saves every edit, even while its output cannot be made
             # (a malformed character class): the last output is kept.
             kept = proof if proof is not None else previous or Proof(())
-            self.studio.save(generator, self.settings[generator.key], self.values(generator), kept)
+            self.studio.save(
+                generator, self.settings[generator.key], self.values(generator), kept
+            )
         return proof
 
     def show_part(self) -> str:
         """Preview the chosen part and show its exact text."""
         part = max(_index(self.part), 0)
-        self.text.setPlainText(self.proof.parts[part] if self.proof and part < len(self.proof.parts) else "")
+        self.text.setPlainText(
+            self.proof.parts[part]
+            if self.proof and part < len(self.proof.parts)
+            else ""
+        )
         return self.studio.show(self.proof, part)
 
     def copy(self) -> str | None:

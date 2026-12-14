@@ -35,7 +35,9 @@ def notify(text: str, details: str = "") -> None:
     from fly.ap.qt.dialogs import create_message_box, run_message_box
 
     qt = fly.qt
-    box = create_message_box(qt.QtGui, TITLE, text, "Information", (fly.fl.MainWindow(),), detail=details)
+    box = create_message_box(
+        qt.QtGui, TITLE, text, "Information", (fly.fl.MainWindow(),), detail=details
+    )
     box.setWindowTitle(TITLE)
     run_message_box(box, qt.QtGui.QMessageBox.Ok)
 
@@ -51,7 +53,10 @@ def main() -> None:
         notify("FontLab has no workspace to read.")
         return
     count = len(canvases(native, workspace))
-    notify(f"Glyph canvases found: {count} (some builds list only the active one).", "\n".join(block_lines(rendered_block(workspace))))
+    notify(
+        f"Glyph canvases found: {count} (some builds list only the active one).",
+        "\n".join(block_lines(rendered_block(workspace))),
+    )
 
 
 if __name__ == "__main__":

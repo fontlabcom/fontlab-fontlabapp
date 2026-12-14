@@ -138,7 +138,10 @@ class Dialog(FeaturesDialog):
         self.names = sorted(g.name for g in fontlab.CurrentFont().glyphs)
         tag = self.sources[self.feature.currentIndex][0]
         blocks = read_feature_blocks(self.package)
-        self.sources = [("Prefix / languagesystems", blocks["prefix"]), *run(blocks["features"])]
+        self.sources = [
+            ("Prefix / languagesystems", blocks["prefix"]),
+            *run(blocks["features"]),
+        ]
         tags = [name for name, _ in self.sources]
         self.feature.blockSignals(True)
         try:
@@ -172,5 +175,3 @@ class Dialog(FeaturesDialog):
 def main() -> Any:
     """Replace this tool through the shared owned-window registry."""
     return show_script_dialog(Dialog, KEY)
-
-

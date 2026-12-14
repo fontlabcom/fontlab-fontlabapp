@@ -70,9 +70,14 @@ class Menus:
             )
             or (
                 section == "Glyph"
-                and title in {"Plugmix: Delete Small Paths…", "Plugmix: Move Outlines…",
-                              "Plugmix: Round Outline to Grid…", "Plugmix: Scale Outlines…",
-                              "Plugmix: Slant Outlines…"}
+                and title
+                in {
+                    "Plugmix: Delete Small Paths…",
+                    "Plugmix: Move Outlines…",
+                    "Plugmix: Round Outline to Grid…",
+                    "Plugmix: Scale Outlines…",
+                    "Plugmix: Slant Outlines…",
+                }
                 and not checkable
             )
             or (
@@ -81,7 +86,12 @@ class Menus:
                 and title == "Plugmix: Step and Repeat Panel"
                 and checkable
             )
-            or (isinstance(section, Submenu) and (section.parent, section.title) == ("Window", "Panels") and title == "Reporters" and not checkable)
+            or (
+                isinstance(section, Submenu)
+                and (section.parent, section.title) == ("Window", "Panels")
+                and title == "Reporters"
+                and not checkable
+            )
         )
         self.actions[token] = (Action(), callback)
         self.titles[token] = title
@@ -102,7 +112,9 @@ def test_discovery_includes_builtins_and_entry_points(monkeypatch):
         name, title = "external", "External"
 
     groups = []
-    points = NS(select=lambda group: groups.append(group) or [NS(load=lambda: External)])
+    points = NS(
+        select=lambda group: groups.append(group) or [NS(load=lambda: External)]
+    )
     monkeypatch.setattr(registry.metadata, "entry_points", lambda: points)
     found = registry.discover()
     assert groups == ["fontlabapp.plugmix"]
@@ -281,7 +293,9 @@ def test_menu_when_installed_then_view_reporters_submenu_lists_bare_titles(tmp_p
     assert labels["node_count"] == "Node Count"
     [submenu] = owner.menus.values()
     assert (submenu.parent, submenu.title) == ("View", "Reporters")
-    assert submenu.entries == [*sorted(labels.values()), "-", "Hide All"], submenu.entries
+    assert submenu.entries == [*sorted(labels.values()), "-", "Hide All"], (
+        submenu.entries
+    )
 
 
 def test_menu_hide_all_when_reporters_on_then_all_disabled_and_unchecked(tmp_path):
@@ -291,7 +305,9 @@ def test_menu_hide_all_when_reporters_on_then_all_disabled_and_unchecked(tmp_pat
     for name in ("node_indexes", "blindfold"):
         owner.actions[tokens[name]][1]()
     assert set(state.enabled()) == {"node_indexes", "blindfold"}
-    [hide_all] = [cb for t, (_, cb) in owner.actions.items() if owner.titles[t] == "Hide All"]
+    [hide_all] = [
+        cb for t, (_, cb) in owner.actions.items() if owner.titles[t] == "Hide All"
+    ]
     hide_all()
     assert state.enabled() == ()
     assert not any(owner.actions[token][0].checked for token in tokens.values())
@@ -318,7 +334,9 @@ def test_boot_install_is_idempotent_and_uninstall_preserves_preferences(
     monkeypatch.setattr(boot, "_state", None)
     boot.install(tmp_path)
     state = boot._state
-    assert state is not None and len(state.menus.actions) == 47  # 39 reporters, Hide All, five filters, two panels
+    assert (
+        state is not None and len(state.menus.actions) == 47
+    )  # 39 reporters, Hide All, five filters, two panels
     boot.install(tmp_path)
     assert boot._state is state
     with pytest.raises(ValueError):
@@ -370,7 +388,14 @@ def test_boot_uninstall_keeps_owner_when_palette_refuses_close(monkeypatch):
     boot.uninstall()
     assert boot._state is None
     assert calls == [
-        "palette", "palette", "general", "tool", "filter", "menu", "reporter", "painter"
+        "palette",
+        "palette",
+        "general",
+        "tool",
+        "filter",
+        "menu",
+        "reporter",
+        "painter",
     ]
 
 
@@ -404,7 +429,9 @@ def test_boot_closes_backend_if_menu_constructor_fails(tmp_path, monkeypatch):
     assert painters.closed and boot._state is None
 
 
-def test_hide_all_when_save_fails_then_checkmarks_keep_persisted_state(tmp_path, monkeypatch):
+def test_hide_all_when_save_fails_then_checkmarks_keep_persisted_state(
+    tmp_path, monkeypatch
+):
     state = registry.Registry(tmp_path)
     owner = Menus()
     tokens = menu.install(owner, state)
@@ -412,12 +439,16 @@ def test_hide_all_when_save_fails_then_checkmarks_keep_persisted_state(tmp_path,
         state.enable(name)
     before = state.path.read_bytes()
     monkeypatch.setattr(state, "_save", lambda: (_ for _ in ()).throw(OSError("disk")))
-    [hide_all] = [cb for t, (_, cb) in owner.actions.items() if owner.titles[t] == "Hide All"]
+    [hide_all] = [
+        cb for t, (_, cb) in owner.actions.items() if owner.titles[t] == "Hide All"
+    ]
     with pytest.raises(OSError, match="disk"):
         hide_all()
     assert state.path.read_bytes() == before
     assert set(state.enabled()) == {"blindfold", "node_indexes"}
-    assert {name for name, token in tokens.items() if owner.action(token).checked} == set(state.enabled())
+    assert {
+        name for name, token in tokens.items() if owner.action(token).checked
+    } == set(state.enabled())
 
 
 def test_hide_all_when_action_removed_then_remaining_checks_still_sync():

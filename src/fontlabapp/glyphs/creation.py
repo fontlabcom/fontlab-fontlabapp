@@ -126,7 +126,9 @@ class Created(NamedTuple):
 
     def __getitem__(self, key: int | slice | str) -> Any:
         """Allow named disclosure fields and legacy tuple indexing."""
-        return getattr(self, key) if isinstance(key, str) else tuple.__getitem__(self, key)
+        return (
+            getattr(self, key) if isinstance(key, str) else tuple.__getitem__(self, key)
+        )
 
 
 def glyph_data(spec: NewGlyph) -> dict[str, Any]:
@@ -468,7 +470,9 @@ def create_glyphs(
 
     if fill is None:
         try:
-            return Created(tuple(made), tuple(check()), ids, edit_guards.pending_note(ids))
+            return Created(
+                tuple(made), tuple(check()), ids, edit_guards.pending_note(ids)
+            )
         except Exception as error:
             raise _partial(title, error, made) from error
     named = {spec.name: glyph for spec, glyph in zip(specs, made, strict=True)}

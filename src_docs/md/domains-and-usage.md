@@ -64,25 +64,25 @@ See [drawing](https://github.com/fontlabcom/fontlab-fontlabapp/blob/a5a8732e4cdf
 
 The implementation is grouped by domain under `fontlabapp`:
 
-| Package | Responsibility |
-| --- | --- |
-| `core` | Application context, host access, guards, histories, signals, completion, utilities and hotkeys |
-| `qt` | Owned widgets, painting, events, layouts, tables, trees, calendars, images, search and completion |
-| `glyphs` | Creation, copies, names, catalog, trees, Unicode, coverage and selection |
-| `proof` | Reports, inspectors, proof tabs, numeric worksheets and text tools |
-| `fonts` | Font information, style names and revision comparison |
-| `masters` | Inspection, angles, switching, interpolation, layers, backgrounds and text comparison |
-| `components` | Inspection, creation, writers, recipes and graph views |
-| `anchors` | Inspection, writers, copying, coordinates, duplicate and cross-font tools |
-| `contours` | Geometry, transforms, nodes, selection, diagnostics, SVG commands and point counts |
-| `metrics` | Advance editing, sidebearings, worksheets, offsets, vertical metrics and alignment zones |
-| `kerning` | Identity, batch editing, groups, symmetry, persistence and proof text |
-| `guides` | Inspection, records, rewriting, perpendicular guides and editing |
-| `features` | Feature code, class cleanup and category XML |
-| `hints` | PostScript hint helpers |
-| `fontui` | Browsers, editors, feature staging, designspace display and sequence canvas, including the editors moved here from Fontport in 1.2.0 |
-| `plugmix` | Native reporter, filter, palette, tool and General plugins with their menu install (see [Plugmix](plugmix.md#plugmix)) |
-| `objects`, `ui`, `menus`, `shortcuts`, `signals`, `qtsafe_api` | Additive lazy facades over the domain modules (see the [API map](guides/api-map.md)) |
+| Package                                                        | Responsibility                                                                                                                       |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `core`                                                         | Application context, host access, guards, histories, signals, completion, utilities and hotkeys                                      |
+| `qt`                                                           | Owned widgets, painting, events, layouts, tables, trees, calendars, images, search and completion                                    |
+| `glyphs`                                                       | Creation, copies, names, catalog, trees, Unicode, coverage and selection                                                             |
+| `proof`                                                        | Reports, inspectors, proof tabs, numeric worksheets and text tools                                                                   |
+| `fonts`                                                        | Font information, style names and revision comparison                                                                                |
+| `masters`                                                      | Inspection, angles, switching, interpolation, layers, backgrounds and text comparison                                                |
+| `components`                                                   | Inspection, creation, writers, recipes and graph views                                                                               |
+| `anchors`                                                      | Inspection, writers, copying, coordinates, duplicate and cross-font tools                                                            |
+| `contours`                                                     | Geometry, transforms, nodes, selection, diagnostics, SVG commands and point counts                                                   |
+| `metrics`                                                      | Advance editing, sidebearings, worksheets, offsets, vertical metrics and alignment zones                                             |
+| `kerning`                                                      | Identity, batch editing, groups, symmetry, persistence and proof text                                                                |
+| `guides`                                                       | Inspection, records, rewriting, perpendicular guides and editing                                                                     |
+| `features`                                                     | Feature code, class cleanup and category XML                                                                                         |
+| `hints`                                                        | PostScript hint helpers                                                                                                              |
+| `fontui`                                                       | Browsers, editors, feature staging, designspace display and sequence canvas, including the editors moved here from Fontport in 1.2.0 |
+| `plugmix`                                                      | Native reporter, filter, palette, tool and General plugins with their menu install (see [Plugmix](plugmix.md#plugmix))               |
+| `objects`, `ui`, `menus`, `shortcuts`, `signals`, `qtsafe_api` | Additive lazy facades over the domain modules (see the [API map](guides/api-map.md))                                                 |
 
 Feature packages keep host-free entry points in `model.py`; native dialogs and
 views live beside them in `ui.py`, `views.py`, or other role-specific modules.
@@ -136,28 +136,28 @@ DesignSpace/UFO/fontParts and its FontLab backend. Install
 `fontlab-fontlabapp[fontport]` for these editors; native operations still need
 FontLab's PythonQt and existing event loop.
 
-| Old | Current home | Compatibility |
-| --- | --- | --- |
-| `fontlabapp.vanilla.VanillaSession` / `fontlabapp.core.legacy.vanilla.VanillaSession` | `fontlab_glyport.ui.session.VanillaSession` | Session access/from-import raises `ImportError`; module imports remain available |
-| `fontlab_fontport.ui` factories/modules | `fontlabapp.fontui` matching names | Old access raises `ImportError` with the new home |
-| `fontlab_fontport.feature_blocks` | `fontlabapp.fontui.feature_blocks` | Deprecated lazy forwarder; Fontport's `fontlab` extra supplies App |
-| `fontlabapp.core.scripting.read_feature_blocks`, `fontlabapp.core.scripting.write_feature_blocks` | `fontlabapp.fontui.feature_blocks` | Restored lazy function wrappers |
-| extras `[fontedit]`, `[fontsequence]` | `[fontport]` | Install the current extra |
-| `fontlabapp._qtsafe` | `fontlabapp.qt.safe` | Old import raises `ModuleNotFoundError` |
-| text match on "main window not found" | `fontlabapp.qt.safe.MainWindowNotFound` | Same text and `RuntimeError` base |
+| Old                                                                                               | Current home                                | Compatibility                                                                    |
+| ------------------------------------------------------------------------------------------------- | ------------------------------------------- | -------------------------------------------------------------------------------- |
+| `fontlabapp.vanilla.VanillaSession` / `fontlabapp.core.legacy.vanilla.VanillaSession`             | `fontlab_glyport.ui.session.VanillaSession` | Session access/from-import raises `ImportError`; module imports remain available |
+| `fontlab_fontport.ui` factories/modules                                                           | `fontlabapp.fontui` matching names          | Old access raises `ImportError` with the new home                                |
+| `fontlab_fontport.feature_blocks`                                                                 | `fontlabapp.fontui.feature_blocks`          | Deprecated lazy forwarder; Fontport's `fontlab` extra supplies App               |
+| `fontlabapp.core.scripting.read_feature_blocks`, `fontlabapp.core.scripting.write_feature_blocks` | `fontlabapp.fontui.feature_blocks`          | Restored lazy function wrappers                                                  |
+| extras `[fontedit]`, `[fontsequence]`                                                             | `[fontport]`                                | Install the current extra                                                        |
+| `fontlabapp._qtsafe`                                                                              | `fontlabapp.qt.safe`                        | Old import raises `ModuleNotFoundError`                                          |
+| text match on "main window not found"                                                             | `fontlabapp.qt.safe.MainWindowNotFound`     | Same text and `RuntimeError` base                                                |
 
 Example: `from fontlab_fontport.ui import kerning_editor` becomes `from fly.ap.fontui import kerning_editor`; `import fontlab_fontport.ui.kerning` becomes `import fly.ap.fontui.kerning`.
 
 The lazy factories on `fontlabapp.fontui` preserve their signatures:
 
-| Factory | Purpose |
-| --- | --- |
-| `font_info_editor(font, parent=None, on_apply=None)` | Stage font information |
-| `groups_editor(font, parent=None, on_apply=None)` | Edit groups |
-| `kerning_editor(font, parent=None, on_apply=None)` | Inspect/edit kerning |
-| `transform_editor(font, name=None, parent=None, on_change=None)` | Preview affine glyph transforms |
-| `batch_panel(recipe, parent=None, on_finish=None, python=None)` | Run a UFO recipe in a child interpreter |
-| `glyph_sequence(font, parent=None, on_select=None)` | Preview placed glyph sequences |
+| Factory                                                          | Purpose                                 |
+| ---------------------------------------------------------------- | --------------------------------------- |
+| `font_info_editor(font, parent=None, on_apply=None)`             | Stage font information                  |
+| `groups_editor(font, parent=None, on_apply=None)`                | Edit groups                             |
+| `kerning_editor(font, parent=None, on_apply=None)`               | Inspect/edit kerning                    |
+| `transform_editor(font, name=None, parent=None, on_change=None)` | Preview affine glyph transforms         |
+| `batch_panel(recipe, parent=None, on_finish=None, python=None)`  | Run a UFO recipe in a child interpreter |
+| `glyph_sequence(font, parent=None, on_select=None)`              | Preview placed glyph sequences          |
 
 Importing the facade loads neither Qt nor Fontport. Call a factory inside
 FontLab, retain the handle, and call `close()` when finished. Batch requires an

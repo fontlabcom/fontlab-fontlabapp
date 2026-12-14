@@ -7,55 +7,55 @@ against the same fake font as ``fontlabapp.studios._records.glyph_records``.
 """
 
 COPIES = {
-    'Calculate Vertical Metrics': (
+    "Calculate Vertical Metrics": (
         36,
-        '17150b933eb47c4c1c86395476a835f6df3a6c22c98fb54d5811fb6a6b49e852',
-        'def glyph_records(package: Any) -> Any:\n'
+        "17150b933eb47c4c1c86395476a835f6df3a6c22c98fb54d5811fb6a6b49e852",
+        "def glyph_records(package: Any) -> Any:\n"
         '    """Read all Unicode assignments, including secondary encodings, in font order."""\n'
-        '    FL = ap.FL\n'
-        '\n'
-        '    active = current_package()\n'
-        '    if active is None or active.id != package.id:\n'
+        "    FL = ap.FL\n"
+        "\n"
+        "    active = current_package()\n"
+        "    if active is None or active.id != package.id:\n"
         '        msg = "Activate the original font and reopen this tool."\n'
-        '        raise ValueError(msg)\n'
-        '    legacy = FL.fl.font\n'
-        '    return [\n'
-        '        (legacy[i].name, list(package.findName(legacy[i].name).fgGlyph.unicodes))\n'
-        '        for i in range(len(legacy))\n'
-        '    ]'
+        "        raise ValueError(msg)\n"
+        "    legacy = FL.fl.font\n"
+        "    return [\n"
+        "        (legacy[i].name, list(package.findName(legacy[i].name).fgGlyph.unicodes))\n"
+        "        for i in range(len(legacy))\n"
+        "    ]",
     ),
-    'Glyph Order Preview and Export': (
+    "Glyph Order Preview and Export": (
         48,
-        '17150b933eb47c4c1c86395476a835f6df3a6c22c98fb54d5811fb6a6b49e852',
-        'def glyph_records(package: Any) -> Any:\n'
+        "17150b933eb47c4c1c86395476a835f6df3a6c22c98fb54d5811fb6a6b49e852",
+        "def glyph_records(package: Any) -> Any:\n"
         '    """Read all Unicode assignments, including secondary encodings, in font order."""\n'
-        '    FL = ap.FL\n'
-        '\n'
-        '    active = current_package()\n'
-        '    if active is None or active.id != package.id:\n'
+        "    FL = ap.FL\n"
+        "\n"
+        "    active = current_package()\n"
+        "    if active is None or active.id != package.id:\n"
         '        msg = "Activate the original font and reopen this tool."\n'
-        '        raise ValueError(msg)\n'
-        '    legacy = FL.fl.font\n'
-        '    return [\n'
-        '        (legacy[i].name, list(package.findName(legacy[i].name).fgGlyph.unicodes))\n'
-        '        for i in range(len(legacy))\n'
-        '    ]'
+        "        raise ValueError(msg)\n"
+        "    legacy = FL.fl.font\n"
+        "    return [\n"
+        "        (legacy[i].name, list(package.findName(legacy[i].name).fgGlyph.unicodes))\n"
+        "        for i in range(len(legacy))\n"
+        "    ]",
     ),
-    'Unicode Ranges and Codepages': (
+    "Unicode Ranges and Codepages": (
         47,
-        '17150b933eb47c4c1c86395476a835f6df3a6c22c98fb54d5811fb6a6b49e852',
-        'def glyph_records(package: Any) -> Any:\n'
+        "17150b933eb47c4c1c86395476a835f6df3a6c22c98fb54d5811fb6a6b49e852",
+        "def glyph_records(package: Any) -> Any:\n"
         '    """Read all Unicode assignments, including secondary encodings, in font order."""\n'
-        '    FL = ap.FL\n'
-        '\n'
-        '    active = current_package()\n'
-        '    if active is None or active.id != package.id:\n'
+        "    FL = ap.FL\n"
+        "\n"
+        "    active = current_package()\n"
+        "    if active is None or active.id != package.id:\n"
         '        msg = "Activate the original font and reopen this tool."\n'
-        '        raise ValueError(msg)\n'
-        '    legacy = FL.fl.font\n'
-        '    return [\n'
-        '        (legacy[i].name, list(package.findName(legacy[i].name).fgGlyph.unicodes))\n'
-        '        for i in range(len(legacy))\n'
-        '    ]'
+        "        raise ValueError(msg)\n"
+        "    legacy = FL.fl.font\n"
+        "    return [\n"
+        "        (legacy[i].name, list(package.findName(legacy[i].name).fgGlyph.unicodes))\n"
+        "        for i in range(len(legacy))\n"
+        "    ]",
     ),
 }

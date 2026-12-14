@@ -42,7 +42,9 @@ def test_compact_when_window_has_nested_and_boxed_layouts_then_all_tightened():
     assert margins(outer) == (mod.MARGIN,) * 4
     assert row.spacing() == inner.spacing() == mod.SPACING
     assert margins(row) == (0, 0, 0, 0), "nested layouts keep zero margins"
-    assert margins(inner) == (2, mod.MARGIN, 2, mod.MARGIN), "only large sides are capped"
+    assert margins(inner) == (2, mod.MARGIN, 2, mod.MARGIN), (
+        "only large sides are capped"
+    )
 
 
 def test_compact_when_widget_has_no_layout_then_returns_widget():
@@ -117,4 +119,6 @@ def test_compact_layout_when_object_lacks_setters_then_returned_unchanged(caplog
 
     bare = Bare()
     assert compact_layout(bare) is bare, "objects without Qt setters pass through"
-    assert "lacks setContentsMargins/setSpacing" in caplog.text, "the missing setter is logged"
+    assert "lacks setContentsMargins/setSpacing" in caplog.text, (
+        "the missing setter is logged"
+    )

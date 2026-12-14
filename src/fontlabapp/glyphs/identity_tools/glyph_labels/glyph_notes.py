@@ -66,7 +66,15 @@ def first_line(text: str) -> str:
     return ""
 
 
-def save_note(native: Any, qtcore: Any, package_id: int, name: str, text: str, *, disclosure: dict[str, Any] | None = None) -> bool:
+def save_note(
+    native: Any,
+    qtcore: Any,
+    package_id: int,
+    name: str,
+    text: str,
+    *,
+    disclosure: dict[str, Any] | None = None,
+) -> bool:
     """Set the note of glyph NAME. One Undo step. Return True when it changed.
 
     Raise ValueError when the glyph is refused (auto layers, auto base, no
@@ -96,6 +104,7 @@ def save_note(native: Any, qtcore: Any, package_id: int, name: str, text: str, *
         stamp=qtcore.QDateTime.currentDateTimeUtc(),
     )
     import fontlabapp.core.edit_guards as _guards
+
     _guards.disclose(_done, disclosure)
     return True
 
@@ -263,17 +272,24 @@ def _dialog_type() -> type:
         def apply(self) -> None:
             """Save the note of the focused glyph. One Undo step."""
             import fontlabapp.core.edit_guards as result_guards
+
             disclosure = {"pending_updates": (), "pending_note": ""}
             name = self.glyph_name
             if self.facts is None or not name:
                 raise ValueError("Select a glyph first.")
             text = self.editor.toPlainText()
-            changed = save_note(native, QtCore, self.facts.package_id, name, text, disclosure=disclosure)
+            changed = save_note(
+                native, QtCore, self.facts.package_id, name, text, disclosure=disclosure
+            )
             self.last_result = {"glyph": name, "changed": changed}
             self.last_result.update(disclosure)
             self.loaded = text
             self.reload(focus=name)
-            self.status.setText(result_guards.append_note((f"Saved note for {name}" if changed else "No change"), disclosure))
+            self.status.setText(
+                result_guards.append_note(
+                    (f"Saved note for {name}" if changed else "No change"), disclosure
+                )
+            )
 
     return GlyphNotes
 

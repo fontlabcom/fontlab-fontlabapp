@@ -1,5 +1,6 @@
 # this_file: tests/test_fontui_designspace_sources.py
 """Real on-disk designspace source reports; no Qt or native runtime."""
+
 from pathlib import Path
 
 import pytest
@@ -12,15 +13,28 @@ from fontlabapp.fontui.designspace_sources import compare, refresh, render
 
 def fixture(tmp_path: Path, *, layer=False):
     doc = DesignSpaceDocument()
-    doc.addAxisDescriptor(name="Weight", tag="wght", minimum=100, default=100,
-                          maximum=900, map=[(100, 0), (900, 1)])
+    doc.addAxisDescriptor(
+        name="Weight",
+        tag="wght",
+        minimum=100,
+        default=100,
+        maximum=900,
+        map=[(100, 0), (900, 1)],
+    )
     for index in range(2):
         font = Font()
-        for field, value in dict(unitsPerEm=1000, ascender=800 + index,
-                                descender=-200, xHeight=500, capHeight=700,
-                                italicAngle=-index).items():
+        for field, value in dict(
+            unitsPerEm=1000,
+            ascender=800 + index,
+            descender=-200,
+            xHeight=500,
+            capHeight=700,
+            italicAngle=-index,
+        ).items():
             setattr(font.info, field, value)
-        target = font.layers.newLayer("alternate") if layer else font.layers.defaultLayer
+        target = (
+            font.layers.newLayer("alternate") if layer else font.layers.defaultLayer
+        )
         glyph = target.newGlyph("A")
         glyph.width = 600 + index * 0.5
         pen = glyph.getPen()
@@ -30,9 +44,12 @@ def fixture(tmp_path: Path, *, layer=False):
         pen.closePath()
         target.newGlyph("left" if index == 0 else "right")
         font.save(tmp_path / f"{index}.ufo")
-        doc.addSourceDescriptor(name=f"source {index}", filename=f"{index}.ufo",
-                                layerName="alternate" if layer else None,
-                                designLocation={"Weight": index})
+        doc.addSourceDescriptor(
+            name=f"source {index}",
+            filename=f"{index}.ufo",
+            layerName="alternate" if layer else None,
+            designLocation={"Weight": index},
+        )
     path = tmp_path / "test.designspace"
     doc.write(path)
     return path
@@ -74,7 +91,9 @@ def test_compare_when_named_layer_and_topology_diff_then_reports(tmp_path):
 
 
 @pytest.mark.parametrize("problem", ["source", "layer", "empty", "discrete"])
-def test_compare_when_unavailable_or_unsupported_then_fails_without_view_update(tmp_path, problem):
+def test_compare_when_unavailable_or_unsupported_then_fails_without_view_update(
+    tmp_path, problem
+):
     path = fixture(tmp_path)
     doc = DesignSpaceDocument.fromfile(path)
     if problem == "source":
@@ -85,7 +104,10 @@ def test_compare_when_unavailable_or_unsupported_then_fails_without_view_update(
         doc.sources = []
     else:
         from fontTools.designspaceLib import DiscreteAxisDescriptor
-        doc.axes = [DiscreteAxisDescriptor(name="Weight", tag="wght", values=[0, 1], default=0)]
+
+        doc.axes = [
+            DiscreteAxisDescriptor(name="Weight", tag="wght", values=[0, 1], default=0)
+        ]
     doc.write(path)
     output = []
     with pytest.raises((ValueError, UFOLibError, NotImplementedError)):
@@ -129,7 +151,9 @@ def test_compare_when_source_has_no_path_then_refuses(tmp_path):
 def test_compare_when_three_sources_then_checks_every_source(tmp_path):
     path = fixture(tmp_path)
     doc = DesignSpaceDocument.fromfile(path)
-    doc.addSourceDescriptor(name="third", filename="0.ufo", designLocation={"Weight": 0.5})
+    doc.addSourceDescriptor(
+        name="third", filename="0.ufo", designLocation={"Weight": 0.5}
+    )
     doc.write(path)
     result = compare(path)
     assert result.glyphs[0].advances == (600, 600.5, 600)
@@ -147,7 +171,9 @@ def test_compare_when_missing_document_then_raises(tmp_path):
 def test_compare_when_bad_metric_then_raises(tmp_path):
     path = fixture(tmp_path)
     info = tmp_path / "1.ufo" / "fontinfo.plist"
-    info.write_text(info.read_text().replace("<integer>801</integer>", "<real>nan</real>"))
+    info.write_text(
+        info.read_text().replace("<integer>801</integer>", "<real>nan</real>")
+    )
     with pytest.raises((ValueError, UFOLibError)):
         compare(path)
 
@@ -161,12 +187,17 @@ def test_compare_when_anisotropic_location_then_refuses(tmp_path):
         compare(path)
 
 
-def test_demo_when_called_or_run_as_script_then_prints_real_report(tmp_path, capsys, monkeypatch):
+def test_demo_when_called_or_run_as_script_then_prints_real_report(
+    tmp_path, capsys, monkeypatch
+):
     import runpy
     import sys
 
     path = fixture(tmp_path)
-    demo = Path(__file__).resolve().parents[1] / "Scripts/Font Editors/Designspace Source Report Demo.py"
+    demo = (
+        Path(__file__).resolve().parents[1]
+        / "Scripts/Font Editors/Designspace Source Report Demo.py"
+    )
     namespace = runpy.run_path(str(demo))
     assert capsys.readouterr().out == ""
     namespace["main"](path)
@@ -177,22 +208,26 @@ def test_demo_when_called_or_run_as_script_then_prints_real_report(tmp_path, cap
     assert capsys.readouterr().out == expected
 
 
-@pytest.mark.parametrize('phase', ['document', 'source', 'glyph', 'render', 'publish'])
+@pytest.mark.parametrize("phase", ["document", "source", "glyph", "render", "publish"])
 def test_refresh_when_checkpoint_cancels_then_no_partial_report(tmp_path, phase):
     import inspect
     from fontlabapp.fontui import designspace_sources as module
 
     path = fixture(tmp_path)
     output = []
+
     def check():
         frame = inspect.currentframe().f_back
         function = frame.f_code.co_name
-        if ((phase == 'document' and function == 'compare')
-                or (phase == 'source' and function == '_source')
-                or (phase == 'glyph' and function == '_glyph')
-                or (phase == 'render' and function == 'render')
-                or (phase == 'publish' and function == 'refresh')):
+        if (
+            (phase == "document" and function == "compare")
+            or (phase == "source" and function == "_source")
+            or (phase == "glyph" and function == "_glyph")
+            or (phase == "render" and function == "render")
+            or (phase == "publish" and function == "refresh")
+        ):
             raise InterruptedError(phase)
+
     with pytest.raises(InterruptedError, match=phase):
         module.refresh(path, output.append, check=check)
     assert output == []

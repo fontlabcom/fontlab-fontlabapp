@@ -118,9 +118,11 @@ def test_panel_when_built_then_no_control_shadows_a_qt_member(panel):
     # PythonQt refuses to overwrite slots ("Slot 'lower' can not be overwritten").
     w, _, _ = panel
     clashes = [
-        name for name in vars(w)
+        name
+        for name in vars(w)
         if hasattr(QtWidgets.QDialog, name)
-        and "Signal" not in type(getattr(QtWidgets.QDialog, name)).__name__  # bound signals are fine
+        and "Signal"
+        not in type(getattr(QtWidgets.QDialog, name)).__name__  # bound signals are fine
     ]
     assert clashes == [], f"rename controls that shadow QDialog members: {clashes}"
 

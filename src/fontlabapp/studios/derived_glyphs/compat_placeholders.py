@@ -1,6 +1,7 @@
 # this_file: src/fontlabapp/studios/derived_glyphs/compat_placeholders.py
 # SPDX-License-Identifier: Apache-2.0
 'Create empty placeholder glyphs from typed glyph names or characters, on every\nmaster.\n\nWhat it does:\n    Type or paste glyph names and characters, separated by spaces, commas or\n    new lines. The script creates one empty glyph per entry, with a layer on\n    every master and the chosen advance width. A single non-ASCII character\n    becomes\n    uniXXXX (or uXXXXX) and gets that code point. A name of that form also\n    gets its code point, unless another glyph has it already. ASCII tokens\n    are glyph names: A stays A; & and 1 are invalid names.\n\nHow it works:\n    A small non-modal panel shows a live table: the name, the code point and\n    what will happen. Existing glyphs, repeated entries and invalid names\n    are listed and skipped. Create checks the font again. FontLab\'s own Add\n    Glyph command makes each new glyph with a layer on every master, the\n    advance width and the code point (shared module fly.ap.glyphs.creation).\n    After the write the script reads every new glyph back, and checks that\n    no automatic glyph of the font changed.\n\nWhy this design:\n    - Placeholders let you build features, classes, kerning groups and test\n      strings before the drawings exist. Unlike Font > Add Glyphs, the panel\n      takes characters directly, previews every name and code point, and\n      skips what exists instead of asking.\n    - An existing glyph is never overwritten, and a code point that another\n      glyph has is never assigned twice.\n    - FontLab\'s text conversion can change some characters, so the script\n      refuses text with NUL, no-break space or the Unicode line and paragraph\n      separators instead of creating changed names.\n    - A code point write needs an active Font window and no open Glyph\n      window, as every Unicode writer of this menu does. Create discloses\n      queued ids and their possible date changes. The script does not\n      call UpdateAll (fl#8537).\n    - FontLab can rebuild an automatic glyph when a new name appears. When\n      the font has automatic glyphs without a recipe whose names share a\n      dotted suffix with a new name (a new e.sc and eacute.sc), the row\n      shows "may rebuild auto ..." and is skipped unless you tick "Create\n      even if FontLab may rebuild these auto glyphs". A change of the text\n      clears the tick.\n    - Each new glyph is recorded as its own Undo step.\n\nHow to use:\n    Open a font and activate its Font window. Run the script. Type the names\n    or characters, set the advance width, check the table and press Create.\n\nBenefit:\n    A complete glyph set skeleton, named and encoded, in seconds.\n\nCredit:\n    Adapted from the author\'s own FontLab sample, Apache-2.0\n    (generate_placeholder_glyphs.py, "Placeholder Glyphs").'
+
 from __future__ import annotations
 
 import re
@@ -20,51 +21,69 @@ UNSAFE = (
     ("\u2029", "paragraph separator"),
 )
 MAX_ROWS = 500
+
+
 def check_text(text: str):
     """Delegate the retained callable contract to the studio model."""
     from fontlabapp.studios.derived_glyphs import placeholders as implementation
+
     return implementation.check_text(text)
 
 
 def char_name(char: str):
     """Delegate the retained callable contract to the studio model."""
     from fontlabapp.studios.derived_glyphs import placeholders as implementation
+
     return implementation.char_name(char)
 
 
 def code_of(name: str):
     """Delegate the retained callable contract to the studio model."""
     from fontlabapp.studios.derived_glyphs import placeholders as implementation
+
     return implementation.code_of(name)
 
 
 def parse(text: str):
     """Delegate the retained callable contract to the studio model."""
     from fontlabapp.studios.derived_glyphs import placeholders as implementation
+
     return implementation.parse(text)
 
 
 def font_codes():
     """Delegate the retained callable contract to the studio model."""
     from fontlabapp.studios.derived_glyphs import placeholders as implementation
+
     return implementation.font_codes()
 
 
-def plan(entries: Sequence[Entry], exists: Callable[[str], bool], codes: dict[int, str]):
+def plan(
+    entries: Sequence[Entry], exists: Callable[[str], bool], codes: dict[int, str]
+):
     """Delegate the retained callable contract to the studio model."""
     from fontlabapp.studios.derived_glyphs import placeholders as implementation
+
     return implementation.plan(entries, exists, codes)
 
 
 def gate(package: Any, rows: Sequence[Row], facts: Any, allow_rebuild: bool):
     """Delegate the retained callable contract to the studio model."""
     from fontlabapp.studios.derived_glyphs import placeholders as implementation
+
     return implementation.gate(package, rows, facts, allow_rebuild)
 
 
-def create(package: Any, rows: Sequence[Row], advance: int, facts: Any, allow_rebuild: bool=False):
+def create(
+    package: Any,
+    rows: Sequence[Row],
+    advance: int,
+    facts: Any,
+    allow_rebuild: bool = False,
+):
     """Delegate the retained callable contract to the studio model."""
     from fontlabapp.studios.derived_glyphs import placeholders as implementation
+
     return implementation.create(package, rows, advance, facts, allow_rebuild)
 
 
@@ -72,17 +91,22 @@ def __getattr__(name: str):
     if name not in ("Entry", "Row"):
         raise AttributeError(name)
     from fontlabapp.studios.derived_glyphs import placeholders
+
     return getattr(placeholders, name)
+
 
 def panel_type() -> type:
     """Build the panel class once Qt is available (inside FontLab)."""
     from fontlabapp.fontui import outline_generators_backends
+
     glyph_creation = outline_generators_backends().glyph_creation
     import fontlabapp.core.history.glyphs as history
     from fontlabapp.fontui import outline_generators_backends
+
     layer_writer = outline_generators_backends().layer_writer
     import fontlabapp.core.scripting as scripting  # noqa: PLR0402 - avoid native parent fallback
     from fontlabapp.fontui import outline_generators_backends
+
     qt = outline_generators_backends().qt
 
     QtGui = qt.QtGui
@@ -266,6 +290,7 @@ def panel_type() -> type:
             scripting.close_script_dialog(self, event, KEY)
 
     return PlaceholderPanel
+
 
 def main() -> Any:
     """Open the panel. A second run replaces the first panel."""

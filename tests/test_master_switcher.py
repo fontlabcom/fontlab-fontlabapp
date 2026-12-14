@@ -51,7 +51,9 @@ def test_switch_when_known_master_then_set_master_with_notify_and_no_refresh(api
     calls = []
     p.setMaster = lambda *args: calls.append(args)
     api.switch(p, "Bold")
-    assert calls == [("Bold", True)], f"switch must call only setMaster(name, True): {calls}"
+    assert calls == [("Bold", True)], (
+        f"switch must call only setMaster(name, True): {calls}"
+    )
     assert not hasattr(api, "_native"), "switch must not load a native refresh"
     with pytest.raises(ValueError, match="master"):
         api.switch(p, "missing")

@@ -5,6 +5,7 @@
 Original inspiration: Alex Slobzheninov, https://github.com/slobzheninov/Glyphs-Scripts.
 Preserves selected OR active slot capture and exact typed native writer semantics.
 """
+
 import math
 from fontlabapp.studios._kerning_ui import line_edit, get, row
 from itertools import pairwise
@@ -13,7 +14,7 @@ from typing import Any
 from fontlabapp.core import scripting
 from fontlabapp.studios._kerning_ui import Panel, button
 
-TITLE = 'Steal Kerning From Next Pair'
+TITLE = "Steal Kerning From Next Pair"
 selection = scripting.layer_selection_api()
 kerning = scripting.kerning_tool_backends().batch
 
@@ -255,6 +256,7 @@ def default_height(package: Any) -> float:
 
 class StealStage:
     """Apply only the displayed height and recaptured four-slot measurement."""
+
     def __init__(self, package: Any = scripting.current_package) -> None:
         self.package = package
         self.accepted: dict | None = None
@@ -271,26 +273,39 @@ class StealStage:
     def apply(self, height: float) -> dict:
         data, self.accepted = self.accepted, None
         if data is None:
-            raise ValueError('Preview Changes before applying the matched gap.')
+            raise ValueError("Preview Changes before applying the matched gap.")
         self.package()
-        if height != data['height']:
-            raise ValueError('Height changed; Preview Changes again.')
+        if height != data["height"]:
+            raise ValueError("Height changed; Preview Changes again.")
         return write(data)
 
 
 class StealPanel(Panel):
     """Match the first selected pair to the second at the displayed Height."""
+
     def __init__(self, tool: Any) -> None:
         super().__init__(tool)
         self.stage = StealStage(tool.shell.package)
-        self.height_edit = line_edit(self.widget, '0', slot=self.height_changed)
-        row(self.widget, self.layout, 'Height', self.height_edit)
-        button(self.widget, self.layout, 'Use half the shown x-height', self.use_default)
-        self.grid = self.table(['Target', 'Master', 'Reference', 'Record', 'Height', 'Computed value'])
-        self.subtitle.setText('Select four consecutive Glyph-window slots. Match the first pair to the second at Height. Open contours are skipped and reported.')
-        tool.shell.set_actions(self.widget, refresh=self.refresh, preview=self.preview,
-                               apply=self.apply, ready=self.stage.ready, dirty=self.stage.ready,
-                               apply_label='Apply matched gap')
+        self.height_edit = line_edit(self.widget, "0", slot=self.height_changed)
+        row(self.widget, self.layout, "Height", self.height_edit)
+        button(
+            self.widget, self.layout, "Use half the shown x-height", self.use_default
+        )
+        self.grid = self.table(
+            ["Target", "Master", "Reference", "Record", "Height", "Computed value"]
+        )
+        self.subtitle.setText(
+            "Select four consecutive Glyph-window slots. Match the first pair to the second at Height. Open contours are skipped and reported."
+        )
+        tool.shell.set_actions(
+            self.widget,
+            refresh=self.refresh,
+            preview=self.preview,
+            apply=self.apply,
+            ready=self.stage.ready,
+            dirty=self.stage.ready,
+            apply_label="Apply matched gap",
+        )
         self.default_pending = True
 
     def height_changed(self, *args: Any) -> None:
@@ -298,13 +313,13 @@ class StealPanel(Panel):
         self.refresh()
 
     def use_default(self) -> None:
-        self.height_edit.setText(f'{default_height(self.tool.shell.package()):g}')
+        self.height_edit.setText(f"{default_height(self.tool.shell.package()):g}")
         self.default_pending = False
 
     def refresh(self) -> None:
         self.stage.accepted = None
         self.grid.set_rows([])
-        self.tool.say('Preview Changes to measure the selected pairs at Height.')
+        self.tool.say("Preview Changes to measure the selected pairs at Height.")
 
     def preview(self) -> None:
         if self.default_pending:
@@ -313,20 +328,40 @@ class StealPanel(Panel):
         try:
             height = float(get(self.height_edit.text))
         except ValueError as error:
-            raise ValueError('Height must be a finite number.') from error
+            raise ValueError("Height must be a finite number.") from error
         data = self.stage.preview(height)
-        master = next(iter(data['edits']))
-        self.grid.set_rows([(' '.join(data['names'][:2]), master,
-                             (master, ' '.join(data['names'][2:]), data['record'], data['height'], data['value']))])
-        self.tool.show_pair(*data['names'][:2], master)
-        self.tool.say(f"Unkerned gaps: {data['gaps'][0]:g} and {data['gaps'][1]:g} units. " + ' '.join(data['notices']))
+        master = next(iter(data["edits"]))
+        self.grid.set_rows(
+            [
+                (
+                    " ".join(data["names"][:2]),
+                    master,
+                    (
+                        master,
+                        " ".join(data["names"][2:]),
+                        data["record"],
+                        data["height"],
+                        data["value"],
+                    ),
+                )
+            ]
+        )
+        self.tool.show_pair(*data["names"][:2], master)
+        self.tool.say(
+            f"Unkerned gaps: {data['gaps'][0]:g} and {data['gaps'][1]:g} units. "
+            + " ".join(data["notices"])
+        )
 
     def apply(self) -> None:
         result = self.stage.apply(float(get(self.height_edit.text)))
-        if result['value'] == 0:
-            message = 'Pair record removed.' if result['changed'] else 'Pair record already absent.'
+        if result["value"] == 0:
+            message = (
+                "Pair record removed."
+                if result["changed"]
+                else "Pair record already absent."
+            )
         else:
             message = f"Kerning {'set to' if result['changed'] else 'unchanged at'} {result['value']} units."
-        self.tool.say(message + ' ' + ' '.join(result['notices']))
+        self.tool.say(message + " " + " ".join(result["notices"]))
         if self.tool.preview is not None:
             self.tool.preview.refresh()

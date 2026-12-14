@@ -199,10 +199,12 @@ class Finder(names_dialog_type()):
         """Select one double-clicked result in the scanned font only."""
         self.ensure_snapshot()
         if 0 <= row < len(self.matches):
-            count = len(self.select_names([qt_value(self.table.item(row, 0), 'text')]))
-            self.last_result = {"selected": [qt_value(self.table.item(row, 0), 'text')]}
+            count = len(self.select_names([qt_value(self.table.item(row, 0), "text")]))
+            self.last_result = {"selected": [qt_value(self.table.item(row, 0), "text")]}
             self.status.setText(
-                f"Selected {qt_value(self.table.item(row, 0), 'text')}" if count else "Glyph not found",
+                f"Selected {qt_value(self.table.item(row, 0), 'text')}"
+                if count
+                else "Glyph not found",
             )
 
 

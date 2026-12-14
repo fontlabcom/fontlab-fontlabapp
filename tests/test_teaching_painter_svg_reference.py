@@ -51,22 +51,36 @@ def world(studio_qt, monkeypatch):  # noqa: F811
     from PySide6 import QtSvg, QtSvgWidgets
 
     qt = sys.modules["PythonQt"]
-    qt.QtSvg = types.SimpleNamespace(QGraphicsSvgItem=QtSvgWidgets.QGraphicsSvgItem, QSvgRenderer=QtSvg.QSvgRenderer)
+    qt.QtSvg = types.SimpleNamespace(
+        QGraphicsSvgItem=QtSvgWidgets.QGraphicsSvgItem, QSvgRenderer=QtSvg.QSvgRenderer
+    )
     with_properties(qt.QtGui)
-    state = types.SimpleNamespace(package=Pkg(), shown=[], glyph="default", source=("src",))
+    state = types.SimpleNamespace(
+        package=Pkg(), shown=[], glyph="default", source=("src",)
+    )
     path = qt.QtGui.QPainterPath()
     path.addRect(10, 20, 500, 700)
     state.path = path
-    natives = {"fontlab": types.SimpleNamespace(MainWindow=lambda: None), "PythonQt": qt}
-    monkeypatch.setattr(fontlabapp, "_native", lambda name: natives[name], raising=False)
+    natives = {
+        "fontlab": types.SimpleNamespace(MainWindow=lambda: None),
+        "PythonQt": qt,
+    }
+    monkeypatch.setattr(
+        fontlabapp, "_native", lambda name: natives[name], raising=False
+    )
     monkeypatch.setattr(scripting, "current_package", lambda *ident: state.package)
     monkeypatch.setattr(scripting, "names_dialog_type", lambda: dialog_base(qt.QtGui))
     monkeypatch.setattr(
-        scripting, "show_script_dialog", lambda cls, key: state.shown.append(key) or cls(None)
+        scripting,
+        "show_script_dialog",
+        lambda cls, key: state.shown.append(key) or cls(None),
     )
     monkeypatch.setattr(
-        coordinates, "current_glyph",
-        lambda package: state.package.glyph if state.glyph == "default" else state.glyph,
+        coordinates,
+        "current_glyph",
+        lambda package: (
+            state.package.glyph if state.glyph == "default" else state.glyph
+        ),
     )
     monkeypatch.setattr(inspectors, "outline", lambda layer: state.path)
     monkeypatch.setattr(inspectors, "outline_source", lambda layer: state.source)
@@ -81,13 +95,27 @@ def test_capture_outline_when_ready_then_label_and_path(world):
 @pytest.mark.parametrize(
     ("edit", "message"),
     [
-        (lambda w: setattr(w, "package", None), "Open a font and a glyph before Compare."),
+        (
+            lambda w: setattr(w, "package", None),
+            "Open a font and a glyph before Compare.",
+        ),
         (lambda w: setattr(w, "glyph", None), "Open a glyph before Compare."),
-        (lambda w: setattr(w.package.glyph.layer, "isNull", True), "The glyph has no current-master layer."),
-        (lambda w: setattr(w.package.glyph, "package", types.SimpleNamespace(id=9)),
-         "The current glyph belongs to another font."),
-        (lambda w: setattr(w.package.glyph, "name", "A "), "The glyph or master name cannot be transferred exactly."),
-        (lambda w: setattr(w, "path", types.SimpleNamespace(isEmpty=lambda: True)), "The current glyph has no drawable outline."),
+        (
+            lambda w: setattr(w.package.glyph.layer, "isNull", True),
+            "The glyph has no current-master layer.",
+        ),
+        (
+            lambda w: setattr(w.package.glyph, "package", types.SimpleNamespace(id=9)),
+            "The current glyph belongs to another font.",
+        ),
+        (
+            lambda w: setattr(w.package.glyph, "name", "A "),
+            "The glyph or master name cannot be transferred exactly.",
+        ),
+        (
+            lambda w: setattr(w, "path", types.SimpleNamespace(isEmpty=lambda: True)),
+            "The current glyph has no drawable outline.",
+        ),
     ],
 )
 def test_capture_outline_when_context_invalid_then_refused(world, edit, message):
@@ -102,7 +130,9 @@ def test_capture_outline_when_outline_changes_then_refused(world, monkeypatch):
 
     calls = iter([("a",), ("b",)])
     monkeypatch.setattr(inspectors, "outline_source", lambda layer: next(calls))
-    with pytest.raises(ValueError, match="Font, glyph, master or outline changed; Compare again."):
+    with pytest.raises(
+        ValueError, match="Font, glyph, master or outline changed; Compare again."
+    ):
         mod.capture_outline()
 
 
@@ -129,43 +159,64 @@ def test_reference_file_when_valid_then_path(tmp_path):
 @pytest.mark.parametrize("name", ["rel.svg", "{tmp}/missing.svg", "{tmp}/a.txt"])
 def test_reference_file_when_invalid_then_refused(tmp_path, name):
     (tmp_path / "a.txt").write_text("x")
-    with pytest.raises(ValueError, match="Enter an absolute path to an existing .svg file."):
+    with pytest.raises(
+        ValueError, match="Enter an absolute path to an existing .svg file."
+    ):
         mod.reference_file(name.format(tmp=tmp_path))
 
 
 def test_alignment_matrix_when_fitting_then_uniform_centered():
-    assert mod.alignment_matrix((0, 0, 100, 50), (0, 0, 200, 200)) == (2.0, 0.0, 0.0, 2.0, 0.0, 50.0)
+    assert mod.alignment_matrix((0, 0, 100, 50), (0, 0, 200, 200)) == (
+        2.0,
+        0.0,
+        0.0,
+        2.0,
+        0.0,
+        50.0,
+    )
 
 
 @pytest.mark.parametrize("source", [(0, 0, 0, 5), (0, 0, float("nan"), 5)])
 def test_alignment_matrix_when_degenerate_then_refused(source):
-    with pytest.raises(ValueError, match="SVG and glyph bounds must have finite positive dimensions."):
+    with pytest.raises(
+        ValueError, match="SVG and glyph bounds must have finite positive dimensions."
+    ):
         mod.alignment_matrix(source, (0, 0, 10, 10))
 
 
 def test_alignment_matrix_when_scale_overflows_then_refused():
-    with pytest.raises(ValueError, match="The SVG display scale is outside the finite range."):
+    with pytest.raises(
+        ValueError, match="The SVG display scale is outside the finite range."
+    ):
         mod.alignment_matrix((0, 0, 1e-320, 1e-320), (0, 0, 1e300, 1e300))
 
 
 def test_reference_matrix_when_font_units_then_viewbox_mapping():
-    assert mod.reference_matrix((0, 0, 50, 100), (10, 20, 100, 200), (0, 0, 1, 1), True) == (
-        2.0, 0.0, 0.0, 2.0, 10.0, 20.0)
+    assert mod.reference_matrix(
+        (0, 0, 50, 100), (10, 20, 100, 200), (0, 0, 1, 1), True
+    ) == (2.0, 0.0, 0.0, 2.0, 10.0, 20.0)
 
 
 def test_reference_matrix_when_fit_then_normalized():
-    assert mod.reference_matrix((0, 0, 100, 100), (0, 0, 100, 100), (0, 0, 50, 50), False) == (
-        0.5, 0.0, 0.0, 0.5, 0.0, 0.0)
+    assert mod.reference_matrix(
+        (0, 0, 100, 100), (0, 0, 100, 100), (0, 0, 50, 50), False
+    ) == (0.5, 0.0, 0.0, 0.5, 0.0, 0.0)
 
 
 def test_reference_matrix_when_degenerate_then_refused():
-    with pytest.raises(ValueError, match="SVG bounds and viewBox need finite positive dimensions."):
+    with pytest.raises(
+        ValueError, match="SVG bounds and viewBox need finite positive dimensions."
+    ):
         mod.reference_matrix((0, 0, 0, 1), (0, 0, 1, 1), (0, 0, 1, 1), True)
 
 
 def test_reference_matrix_when_overflow_then_refused():
-    with pytest.raises(ValueError, match="SVG user-coordinate mapping is outside the finite range."):
-        mod.reference_matrix((0, 0, 1e-300, 1e-300), (0, 0, 1e300, 1e300), (0, 0, 1, 1), True)
+    with pytest.raises(
+        ValueError, match="SVG user-coordinate mapping is outside the finite range."
+    ):
+        mod.reference_matrix(
+            (0, 0, 1e-300, 1e-300), (0, 0, 1e300, 1e300), (0, 0, 1, 1), True
+        )
 
 
 @pytest.fixture
@@ -234,7 +285,10 @@ def test_compare_when_qtsvg_missing_then_refused(panel):
     qt = sys.modules["PythonQt"]
     qt.QtSvg = types.SimpleNamespace()
     click(panel, "Compare")
-    assert panel.message.text() == "This FontLab Qt build does not expose QGraphicsSvgItem."
+    assert (
+        panel.message.text()
+        == "This FontLab Qt build does not expose QGraphicsSvgItem."
+    )
 
 
 def test_compare_when_svg_invalid_then_refused_and_cleared(panel):
@@ -254,7 +308,9 @@ def test_compare_when_svg_animated_then_refused(panel, monkeypatch):
     monkeypatch.setattr(QtSvg.QSvgRenderer, "animated", lambda self: True)
     panel.source_entry.setText(str(anim))
     click(panel, "Compare")
-    assert panel.message.text() == "Use a static SVG reference; animated SVG is refused."
+    assert (
+        panel.message.text() == "Use a static SVG reference; animated SVG is refused."
+    )
     assert panel.canvas.items() == []
 
 
@@ -279,7 +335,10 @@ def test_reposition_when_boxes_degenerate_then_scene_cleared(panel):
     click(panel, "Compare")
     panel.reference_boxes = ((0, 0, 0, 0), (0, 0, 1, 1), (0, 0, 1, 1))
     assert panel.reposition_reference() is False
-    assert panel.message.text() == "SVG bounds and viewBox need finite positive dimensions."
+    assert (
+        panel.message.text()
+        == "SVG bounds and viewBox need finite positive dimensions."
+    )
     assert panel.reference_item is None
 
 
@@ -308,7 +367,9 @@ def test_close_when_clicked_then_registry_released(panel):
 def test_close_when_scope_refuses_then_ignored(panel, monkeypatch):
     sys._fontlab_samples[mod.KEY] = panel
     monkeypatch.setattr(panel.scope, "finish", lambda **k: False)
-    event = types.SimpleNamespace(ignored=False, ignore=lambda: setattr(event, "ignored", True))
+    event = types.SimpleNamespace(
+        ignored=False, ignore=lambda: setattr(event, "ignored", True)
+    )
     panel.closeEvent(event)
     assert event.ignored and sys._fontlab_samples[mod.KEY] is panel
 
@@ -317,7 +378,9 @@ def test_close_when_cleanup_raises_then_message_and_ignored(panel, monkeypatch):
     def boom(**k):
         raise RuntimeError("stuck")
 
-    event = types.SimpleNamespace(ignored=False, ignore=lambda: setattr(event, "ignored", True))
+    event = types.SimpleNamespace(
+        ignored=False, ignore=lambda: setattr(event, "ignored", True)
+    )
     with monkeypatch.context() as patch:
         patch.setattr(panel.scope, "finish", boom)
         panel.closeEvent(event)
@@ -341,20 +404,30 @@ def test_main_when_show_fails_then_warning_box(world, monkeypatch):
     import fontlabapp.qt.dialogs as dialogs
 
     seen = []
-    monkeypatch.setattr(scripting, "show_script_dialog", lambda cls, key: (_ for _ in ()).throw(ValueError("nope")))
-    monkeypatch.setattr(dialogs, "run_standard_message_box", lambda *a: seen.append(a[2:5]))
+    monkeypatch.setattr(
+        scripting,
+        "show_script_dialog",
+        lambda cls, key: (_ for _ in ()).throw(ValueError("nope")),
+    )
+    monkeypatch.setattr(
+        dialogs, "run_standard_message_box", lambda *a: seen.append(a[2:5])
+    )
     assert mod.main() is None
     assert seen == [("Glyph SVG Reference", "nope", "Warning")]
 
 
-def test_capture_outline_when_clock_reaches_deadline_exactly_at_first_read_then_timeout(world, monkeypatch):
+def test_capture_outline_when_clock_reaches_deadline_exactly_at_first_read_then_timeout(
+    world, monkeypatch
+):
     ticks = iter([0.0, 2.0])  # `>=` at the context check refuses; `>` would accept
     monkeypatch.setattr(mod, "monotonic", lambda: next(ticks))
     with pytest.raises(TimeoutError, match="Outline capture expired; Compare again."):
         mod.capture_outline()
 
 
-def test_capture_outline_when_clock_reaches_deadline_exactly_after_reads_then_timeout(world, monkeypatch):
+def test_capture_outline_when_clock_reaches_deadline_exactly_after_reads_then_timeout(
+    world, monkeypatch
+):
     ticks = iter([0.0, 0.1, 0.2, 2.0])  # final check: `>=` refuses, `>` would accept
     monkeypatch.setattr(mod, "monotonic", lambda: next(ticks))
     with pytest.raises(TimeoutError, match="Outline capture expired; Compare again."):
@@ -362,7 +435,9 @@ def test_capture_outline_when_clock_reaches_deadline_exactly_after_reads_then_ti
 
 
 @pytest.mark.parametrize("item,boxes", [(None, ((0, 0, 1, 1),) * 3), ("loaded", None)])
-def test_reposition_when_only_one_cached_piece_present_then_false_without_error(panel, item, boxes):
+def test_reposition_when_only_one_cached_piece_present_then_false_without_error(
+    panel, item, boxes
+):
     panel.reference_item, panel.reference_boxes = item, boxes
     before = panel.message.text()
     assert panel.reposition_reference() is False

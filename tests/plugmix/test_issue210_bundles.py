@@ -16,16 +16,30 @@ def bundle(root, folder_name="Demo", folder_kind="reporter", source=None, **chan
     name, kind = folder_name, folder_kind
     path = root / bundles.KINDS[kind] / (name + ".fontlab" + kind.title())
     path.mkdir(parents=True, exist_ok=True)
-    data = dict(id=name.lower(), name=name, kind=kind, version="1.0.0", entry="plugin:Example", min_app_version="0.1.0")
+    data = dict(
+        id=name.lower(),
+        name=name,
+        kind=kind,
+        version="1.0.0",
+        entry="plugin:Example",
+        min_app_version="0.1.0",
+    )
     data.update(changes)
     (path / "plugin.json").write_text(json.dumps(data))
-    (path / "plugin.py").write_text(source or f'from fontlabapp.plugins import {kind.title()}\nclass Example({kind.title()}):\n name="{name.lower()}"\n title="{name}"\n')
+    (path / "plugin.py").write_text(
+        source
+        or f'from fontlabapp.plugins import {kind.title()}\nclass Example({kind.title()}):\n name="{name.lower()}"\n title="{name}"\n'
+    )
     return path
 
 
 def test_discovery_when_rescanned_then_classes_and_import_effects_are_stable(tmp_path):
     bundle(tmp_path, "Zebra")
-    first = bundle(tmp_path, "Alpha", source='from .helper import Reporter\nclass Example(Reporter):\n name="alpha"\n title="Alpha"\n')
+    first = bundle(
+        tmp_path,
+        "Alpha",
+        source='from .helper import Reporter\nclass Example(Reporter):\n name="alpha"\n title="Alpha"\n',
+    )
     (first / "helper.py").write_text("from fontlabapp.plugins import Reporter\n")
     errors = []
     found = bundles.discover(tmp_path, lambda e, s: errors.append(e), "1.0.0")
@@ -48,7 +62,9 @@ def test_discovery_when_each_kind_then_loads_contract(tmp_path, kind, canonical)
     assert bundles.load_bundle(path, "1.0.0").kind == kind
 
 
-@pytest.mark.parametrize("suffix", [".FONTLABREPORTER", ".fontlabREPORTER", ".fontlabtool"])
+@pytest.mark.parametrize(
+    "suffix", [".FONTLABREPORTER", ".fontlabREPORTER", ".fontlabtool"]
+)
 def test_manifest_when_unaccepted_suffix_then_rejected(tmp_path, suffix):
     path = bundle(tmp_path)
     renamed = path.with_name("Demo" + suffix)
@@ -66,13 +82,25 @@ def test_manifest_when_wrong_parent_then_rejected(tmp_path):
         bundles.load_bundle(moved, "1.0.0")
 
 
-@pytest.mark.parametrize("change", [
-    {"id": ""}, {"id": "../bad"}, {"name": 2}, {"kind": "unknown"},
-    {"kind": "tool"}, {"version": "1"}, {"min_app_version": "1.2"},
-    {"min_app_version": "9.0.0"}, {"entry": "../plugin:Example"},
-    {"entry": "plugin.Example"}, {"entry": "plugin:bad-name"},
-    {"entry": "missing:Example"}, {"id": "wrong"}, {"name": "Wrong"},
-])
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"id": ""},
+        {"id": "../bad"},
+        {"name": 2},
+        {"kind": "unknown"},
+        {"kind": "tool"},
+        {"version": "1"},
+        {"min_app_version": "1.2"},
+        {"min_app_version": "9.0.0"},
+        {"entry": "../plugin:Example"},
+        {"entry": "plugin.Example"},
+        {"entry": "plugin:bad-name"},
+        {"entry": "missing:Example"},
+        {"id": "wrong"},
+        {"name": "Wrong"},
+    ],
+)
 def test_discovery_when_invalid_bundle_then_reports_and_continues(tmp_path, change):
     bundle(tmp_path, "Bad", **change)
     bundle(tmp_path, "Good")
@@ -83,17 +111,29 @@ def test_discovery_when_invalid_bundle_then_reports_and_continues(tmp_path, chan
 
 
 def test_discovery_when_import_or_json_fails_then_isolated(tmp_path):
-    for index, source in enumerate(('raise RuntimeError("import failed")', 'raise SystemExit("exit")', 'Example = object')):
+    for index, source in enumerate(
+        (
+            'raise RuntimeError("import failed")',
+            'raise SystemExit("exit")',
+            "Example = object",
+        )
+    ):
         bundle(tmp_path, f"Bad{index}", source=source)
     broken = bundle(tmp_path, "Broken")
     (broken / "plugin.json").write_text("[]")
     duplicate = bundle(tmp_path, "Zulu", id="good", name="Good")
-    (duplicate / "plugin.py").write_text('from fontlabapp.plugins import Reporter\nclass Example(Reporter):\n name="good"\n title="Good"\n')
+    (duplicate / "plugin.py").write_text(
+        'from fontlabapp.plugins import Reporter\nclass Example(Reporter):\n name="good"\n title="Good"\n'
+    )
     bundle(tmp_path, "Good")
     errors = []
-    assert list(bundles.discover(tmp_path, lambda e, s: errors.append(e), "1.0.0")) == ["good"]
+    assert list(bundles.discover(tmp_path, lambda e, s: errors.append(e), "1.0.0")) == [
+        "good"
+    ]
     assert len(errors) == 5
-    assert not any(str(broken) in str(getattr(m, "__path__", "")) for m in sys.modules.values())
+    assert not any(
+        str(broken) in str(getattr(m, "__path__", "")) for m in sys.modules.values()
+    )
 
 
 def test_manifest_when_entry_is_symlink_to_source_checkout_then_loads(tmp_path):
@@ -106,7 +146,9 @@ def test_manifest_when_entry_is_symlink_to_source_checkout_then_loads(tmp_path):
         (path / name).unlink()
         (path / name).symlink_to(source / name)
     assert bundles.load_bundle(path, "1.0.0").name == "demo"
-    assert set(bundles.discover(tmp_path / "ext", lambda *a: pytest.fail(str(a)), "1.0.0")) == {"demo"}
+    assert set(
+        bundles.discover(tmp_path / "ext", lambda *a: pytest.fail(str(a)), "1.0.0")
+    ) == {"demo"}
 
 
 def test_manifest_when_nested_entry_file_is_symlink_in_real_folder_then_loads(tmp_path):
@@ -145,7 +187,9 @@ def test_manifest_when_plugin_json_folder_escapes_then_rejected(tmp_path):
     assert not bundles._inside(tmp_path / "plugin.json", path)
 
 
-def test_manifest_when_app_too_old_then_message_names_bundle_versions_and_installer(tmp_path):
+def test_manifest_when_app_too_old_then_message_names_bundle_versions_and_installer(
+    tmp_path,
+):
     path = bundle(tmp_path, min_app_version="1.2.10")
     with pytest.raises(ValueError) as caught:
         bundles.manifest(path, "1.2.9+74.g621033e")
@@ -159,13 +203,21 @@ def test_versions_and_scan_error_are_reported(tmp_path, monkeypatch):
     assert bundles.app_version() == "1.2.3.dev2"
     path = bundle(tmp_path)
     assert bundles.manifest(path)["id"] == "demo"
-    monkeypatch.setattr(bundles.metadata, "version", lambda name: (_ for _ in ()).throw(bundles.metadata.PackageNotFoundError(name)))
+    monkeypatch.setattr(
+        bundles.metadata,
+        "version",
+        lambda name: (_ for _ in ()).throw(bundles.metadata.PackageNotFoundError(name)),
+    )
     assert bundles.app_version() is None
     newer = bundle(tmp_path / "src", min_app_version="9.0.0")
-    assert bundles.manifest(newer)["id"] == "demo", "source checkouts must not reject bundles by version"
+    assert bundles.manifest(newer)["id"] == "demo", (
+        "source checkouts must not reject bundles by version"
+    )
     with pytest.raises(ValueError, match="requires App"):
         bundles.manifest(path, "unknown")
-    monkeypatch.setattr(Path, "glob", lambda *args: (_ for _ in ()).throw(OSError("denied")))
+    monkeypatch.setattr(
+        Path, "glob", lambda *args: (_ for _ in ()).throw(OSError("denied"))
+    )
     errors = []
     assert bundles.discover(tmp_path, lambda e, s: errors.append(e)) == {}
     assert len(errors) == 5
@@ -182,7 +234,9 @@ def test_registry_when_rescanned_then_adds_once_and_preserves_active_identity(tm
     fresh = registry.Registry(tmp_path, extensions_dir=root)
     assert fresh.rescan() == state.available()
     calls = []
-    state.listeners.extend([lambda: (_ for _ in ()).throw(RuntimeError("bad")), lambda: calls.append(True)])
+    state.listeners.extend(
+        [lambda: (_ for _ in ()).throw(RuntimeError("bad")), lambda: calls.append(True)]
+    )
     state.enable("demo")
     state.disable("demo")
     assert calls == [True, True]
@@ -190,7 +244,11 @@ def test_registry_when_rescanned_then_adds_once_and_preserves_active_identity(tm
 
 def test_registry_when_entry_metadata_fails_then_bundles_survive(tmp_path, monkeypatch):
     bundle(tmp_path)
-    monkeypatch.setattr(registry.metadata, "entry_points", lambda: (_ for _ in ()).throw(ValueError("metadata")))
+    monkeypatch.setattr(
+        registry.metadata,
+        "entry_points",
+        lambda: (_ for _ in ()).throw(ValueError("metadata")),
+    )
     errors = []
     assert list(registry.discover(lambda e, s: errors.append(e), tmp_path)) == ["demo"]
     assert len(errors) == 1
@@ -202,7 +260,9 @@ def test_legacy_imports_when_loaded_then_warn_and_share_module_identity():
         importlib.reload(legacy)
     canonical = importlib.import_module("fontlabapp.plugins.registry")
     assert importlib.import_module("fontlabapp.plugmix.registry") is canonical
-    assert importlib.import_module("fontlabapp.plugmix.filters.host") is importlib.import_module("fontlabapp.plugins.filters.host")
+    assert importlib.import_module(
+        "fontlabapp.plugmix.filters.host"
+    ) is importlib.import_module("fontlabapp.plugins.filters.host")
     assert legacy.Reporter is importlib.import_module("fontlabapp.plugins").Reporter
     assert canonical.__spec__.name == "fontlabapp.plugins.registry"
     with pytest.raises(ModuleNotFoundError):
@@ -211,7 +271,9 @@ def test_legacy_imports_when_loaded_then_warn_and_share_module_identity():
         legacy.not_present
 
 
-def test_legacy_concrete_import_when_reference_bundle_installed_then_resolves(tmp_path, monkeypatch):
+def test_legacy_concrete_import_when_reference_bundle_installed_then_resolves(
+    tmp_path, monkeypatch
+):
     legacy = importlib.import_module("fontlabapp.plugmix")
     state = registry.Registry(tmp_path)
     monkeypatch.setattr(registry, "_current", state)
@@ -225,17 +287,27 @@ def test_legacy_concrete_import_when_reference_bundle_installed_then_resolves(tm
         sys.modules[canonical] = old
 
 
-def test_rescan_when_saved_reporters_arrive_then_restores_once_despite_bad_plugin(tmp_path):
+def test_rescan_when_saved_reporters_arrive_then_restores_once_despite_bad_plugin(
+    tmp_path,
+):
     from test_plugmix_registry_boot_menu import Painters
 
     root = tmp_path / "Extensions"
-    (tmp_path / "fontlab-plugmix.json").write_text(json.dumps({"enabled": ["bad", "good"], "params": {}}))
+    (tmp_path / "fontlab-plugmix.json").write_text(
+        json.dumps({"enabled": ["bad", "good"], "params": {}})
+    )
     errors = []
-    state = registry.Registry(tmp_path, lambda error, source: errors.append(str(error)), extensions_dir=root)
+    state = registry.Registry(
+        tmp_path, lambda error, source: errors.append(str(error)), extensions_dir=root
+    )
     painters = Painters()
     state.attach(painters, object(), lambda *args: None)
     assert state.enabled() == ("bad", "good") and not state._tokens
-    bundle(root, "Bad", source='from fontlabapp.plugins import Reporter\nclass Example(Reporter):\n name="bad"\n title="Bad"\n def __init__(self):\n  raise RuntimeError("broken constructor")\n')
+    bundle(
+        root,
+        "Bad",
+        source='from fontlabapp.plugins import Reporter\nclass Example(Reporter):\n name="bad"\n title="Bad"\n def __init__(self):\n  raise RuntimeError("broken constructor")\n',
+    )
     bundle(root, "Good")
     state.rescan()
     assert set(state._tokens) == {"good"} and len(painters.calls) == 1

@@ -17,7 +17,13 @@ from fontlabapp.core.edit_guards import require_history_scope
 class WriteError(RuntimeError):
     """A late native failure; history may remain even after owned-node removal."""
 
-    def __init__(self, errors: tuple, *, pending_nodes: tuple = (), history_finalized: bool = False) -> None:
+    def __init__(
+        self,
+        errors: tuple,
+        *,
+        pending_nodes: tuple = (),
+        history_finalized: bool = False,
+    ) -> None:
         super().__init__(
             "Node duplication failed; inspect native history before retrying. "
             + "; ".join(str(e) for e in errors)
@@ -201,8 +207,16 @@ def publish(
             remove_owned(attempted, layers, deadline, errors)
     finally:
         if opened:
-            finalized = notify(list(glyphs.values()), items, stamp if attempted else None,
-                               native, deadline, errors)
+            finalized = notify(
+                list(glyphs.values()),
+                items,
+                stamp if attempted else None,
+                native,
+                deadline,
+                errors,
+            )
     if errors:
-        raise WriteError(tuple(errors), pending_nodes=tuple(attempted), history_finalized=finalized) from errors[0]
+        raise WriteError(
+            tuple(errors), pending_nodes=tuple(attempted), history_finalized=finalized
+        ) from errors[0]
     return tuple(attempted)

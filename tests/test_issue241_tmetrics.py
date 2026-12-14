@@ -1,5 +1,6 @@
 # this_file: tests/test_issue241_tmetrics.py
 """Master selection and text-host round trips on the actual TMetrics controller."""
+
 from _tmetrics_fakes import TwoLayerFont
 from test_cov_ui_tmetrics import tm_mod  # noqa: F401
 
@@ -32,7 +33,9 @@ def make(module, **kwargs):
     return module.TMetrics(font, host=host, **kwargs), host
 
 
-def test_master_selection_targets_layer_metrics_and_refuses_wrong_master_kerning(tm_mod):  # noqa: F811 - shared fixture
+def test_master_selection_targets_layer_metrics_and_refuses_wrong_master_kerning(
+    tm_mod,
+):  # noqa: F811 - shared fixture
     window, host = make(tm_mod, text="AV")
     window.layer_control.setCurrentIndex(2)
     assert window.layer == window.model.layer == "Bold"
@@ -113,7 +116,9 @@ def test_follow_when_first_layout_fails_then_retries(tm_mod, monkeypatch):  # no
     assert window.drawn == window.model.fingerprint()
 
 
-def test_follow_when_observer_changes_font_after_refresh_then_refreshes_again(tm_mod, monkeypatch):  # noqa: F811
+def test_follow_when_observer_changes_font_after_refresh_then_refreshes_again(
+    tm_mod, monkeypatch
+):  # noqa: F811
     window, host = make(tm_mod)
     follow_text = window._follow_text
 
@@ -174,6 +179,12 @@ def test_first_available_host_preserves_draft_and_readonly_preview(tm_mod):  # n
 
 def test_window_when_created_then_compact_metrics_and_view_above_controls(tm_mod):  # noqa: F811 - shared fixture
     window, _ = make(tm_mod, text="AV")
-    assert [args for call, args in window.layout.calls if call == "setContentsMargins"] == [(6, 6, 6, 6)]
-    assert [args for call, args in window.layout.calls if call == "setSpacing"] == [(4,)]
-    assert [args for call, args in window.layout.calls if call == "insertWidget"] == [(0, window.scroll, 1)]
+    assert [
+        args for call, args in window.layout.calls if call == "setContentsMargins"
+    ] == [(6, 6, 6, 6)]
+    assert [args for call, args in window.layout.calls if call == "setSpacing"] == [
+        (4,)
+    ]
+    assert [args for call, args in window.layout.calls if call == "insertWidget"] == [
+        (0, window.scroll, 1)
+    ]

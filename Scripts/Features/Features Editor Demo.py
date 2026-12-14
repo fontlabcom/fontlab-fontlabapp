@@ -35,13 +35,21 @@ def panel_class() -> type:
         KEY = "features_editor_demo"
 
         def __init__(self, parent=None) -> None:
-            super().__init__(parent, title=TITLE, subtitle="Suffix pairs and the feature code they give. Read-only: nothing here changes the font.", key=self.KEY)
+            super().__init__(
+                parent,
+                title=TITLE,
+                subtitle="Suffix pairs and the feature code they give. Read-only: nothing here changes the font.",
+                key=self.KEY,
+            )
 
         def setup(self) -> None:
             """Create the tag and suffix fields and the preview box."""
             body = self.prepare()
             self.apply_button.setText("Apply (demo: no write)")
-            self.tag_edit, self.suffix_edit = gui.QLineEdit("ss01"), gui.QLineEdit(".ss01")
+            self.tag_edit, self.suffix_edit = (
+                gui.QLineEdit("ss01"),
+                gui.QLineEdit(".ss01"),
+            )
             form = gui.QFormLayout()
             form.addRow("Feature tag", self.tag_edit)
             form.addRow("Glyph suffix", self.suffix_edit)
@@ -60,7 +68,9 @@ def panel_class() -> type:
             self.preview.clear()
             pairs = code.suffix_pairs(self.names, self.suffix_edit.text)
             self.preview.setPlainText(code.feature_text(self.tag_edit.text, pairs))
-            self.status.setText(f"{len(pairs)} suffix pairs among {len(self.names)} glyphs. Nothing changed.")
+            self.status.setText(
+                f"{len(pairs)} suffix pairs among {len(self.names)} glyphs. Nothing changed."
+            )
 
         def apply(self) -> None:
             """Replace the writing Apply: state that nothing was written."""
@@ -79,13 +89,22 @@ def main() -> None:
     parent = fly.fl.MainWindow()
     kind = qt.QtGui.QMessageBox
     if current_package() is None:
-        run_standard_message_box(qt, parent, TITLE, "Open a font first. The panel previews feature code for its glyphs.", "Information", kind.Ok)
+        run_standard_message_box(
+            qt,
+            parent,
+            TITLE,
+            "Open a font first. The panel previews feature code for its glyphs.",
+            "Information",
+            kind.Ok,
+        )
         return
     try:
         panel = panel_class()
         show_script_dialog(panel, panel.KEY)
     except (ValueError, RuntimeError, TimeoutError) as error:
-        run_standard_message_box(qt, parent, TITLE, f"The panel did not open: {error}", "Warning", kind.Ok)
+        run_standard_message_box(
+            qt, parent, TITLE, f"The panel did not open: {error}", "Warning", kind.Ok
+        )
 
 
 if __name__ == "__main__":

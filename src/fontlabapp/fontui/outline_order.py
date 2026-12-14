@@ -6,6 +6,7 @@ Uses native midpoint containment, cross-shape ambiguity holds and original
 raw-Smooth save-risk advice. Original implementations: FontLab samples,
 Apache-2.0; Scriptmix immutable provenance remains unchanged.
 """
+
 from typing import Any
 
 import PythonQt as qt

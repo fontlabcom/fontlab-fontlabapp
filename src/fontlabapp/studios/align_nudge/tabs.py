@@ -189,4 +189,13 @@ class SimplifyTab(Tab):
 TAB_CLASSES = (("Align & distribute", AlignTab), ("Interpolated nudge", NudgeTab),
                ("Overlap nodes", OverlapTab), ("Simplify", SimplifyTab))  # fmt: skip
 
-__all__ = ["COMPATIBLE_LABEL", "DIFFER_NOTE", "SCOPE_NOTE", "TAB_CLASSES", "AlignTab", "NudgeTab", "OverlapTab", "SimplifyTab"]
+__all__ = [
+    "COMPATIBLE_LABEL",
+    "DIFFER_NOTE",
+    "SCOPE_NOTE",
+    "TAB_CLASSES",
+    "AlignTab",
+    "NudgeTab",
+    "OverlapTab",
+    "SimplifyTab",
+]

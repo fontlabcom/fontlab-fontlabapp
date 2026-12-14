@@ -57,7 +57,7 @@ this_file: TODO.md
 - [ ] WP08 native: Font Revision Comparison and Metric Reports candidate launchers are unadopted until native parity.
 - [ ] WP08 native: qualify S60–S66 candidate launchers before adoption. Check Reference Image Viewer, Geometry Audit (Dangerous Offcurves opens an exact-layer proof tab on Refresh), Master Structure Audit, Open Contours row selection/double-click/nonzero gap markers, and Nodes Near Zones selection/double-click/tolerance rescan. Live Glyph Info still uses its Scriptmix dialog.
 - [ ] WP09: qualify all nine labs and 51 profiles in installed FontLab. Check captured target/master switches from local controls, read-only previews, Unicode/IME and deferred MIME.
-- [ ] Port WP10 Codex labs snapshot (App c957722-era teaching_* modules + 20 Examples tests) onto WP09 routes (production_path/run_profile); App-level tests to 80% per module before landing
+- [ ] Port WP10 Codex labs snapshot (App c957722-era teaching\_\* modules + 20 Examples tests) onto WP09 routes (production_path/run_profile); App-level tests to 80% per module before landing
 - [ ] WP10: kill the remaining embedded show() mutants in the teaching modules with assertions (issue250/review/wp10port-batch3-4-review.md).
 - [ ] Native WP10: qualify all sixteen teaching/GetGo labs in PythonQt, captured glyph/layer previews, font-switch refusal, table sorting/resizing, staged Refresh refusal and Close/reopen.
 - [ ] Native WP10: verify retained writer Apply/Undo/Redo/save-reopen and whole-font/source preservation; GetGo verified-fixture previews and disposable operations need a dedicated no-document session.

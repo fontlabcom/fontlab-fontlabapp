@@ -14,29 +14,41 @@ from _demo_support import stub_module
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_font_browser_when_run_then_opens_detached_triangle_through_canonical_factory(monkeypatch):
+def test_font_browser_when_run_then_opens_detached_triangle_through_canonical_factory(
+    monkeypatch,
+):
     import fontlabapp.fontui as fontui
 
     owner = NS(widget=MagicMock())
     fonts = []
-    monkeypatch.setattr(fontui, "font_browser", lambda values: fonts.extend(values) or owner)
+    monkeypatch.setattr(
+        fontui, "font_browser", lambda values: fonts.extend(values) or owner
+    )
     namespace = runpy.run_path(str(ROOT / "examples/font_browser.py"))
     assert namespace["browser"] is owner
-    font, = fonts
+    (font,) = fonts
     assert font.info.familyName == "Browser demonstration"
     assert font.info.styleName == "Regular" and list(font.keys()) == ["A"]
     assert font["A"].width == 600
-    assert [(point.x, point.y) for point in font["A"].contours[0].points] == [(50, 0), (300, 700), (550, 0)]
+    assert [(point.x, point.y) for point in font["A"].contours[0].points] == [
+        (50, 0),
+        (300, 700),
+        (550, 0),
+    ]
     owner.widget.resize.assert_called_once_with(850, 1000)
     owner.widget.show.assert_called_once_with()
 
 
-def test_font_features_when_called_then_retains_editor_for_explicit_borrowed_font(monkeypatch):
+def test_font_features_when_called_then_retains_editor_for_explicit_borrowed_font(
+    monkeypatch,
+):
     import fontlabapp.fontui as fontui
 
     font, calls = object(), []
     owner = NS(widget=MagicMock())
-    monkeypatch.setattr(fontui, "features_editor", lambda value: calls.append(value) or owner)
+    monkeypatch.setattr(
+        fontui, "features_editor", lambda value: calls.append(value) or owner
+    )
     namespace = runpy.run_path(str(ROOT / "examples/font_features.py"))
     assert calls == []
     assert namespace["edit_features"](font) is owner
@@ -45,12 +57,20 @@ def test_font_features_when_called_then_retains_editor_for_explicit_borrowed_fon
     owner.widget.show.assert_called_once_with()
 
 
-def test_native_smoke_when_run_then_preserves_explicit_no_preference_initialization(monkeypatch, capsys):
+def test_native_smoke_when_run_then_preserves_explicit_no_preference_initialization(
+    monkeypatch, capsys
+):
     import fontlabapp
 
     calls = []
-    app = NS(main=object(), ui=object(), versions=NS(app_version="9-test", qt_version="qt-test"))
-    monkeypatch.setitem(fontlabapp.__dict__, "Application", lambda **kwargs: calls.append(kwargs) or app)
+    app = NS(
+        main=object(),
+        ui=object(),
+        versions=NS(app_version="9-test", qt_version="qt-test"),
+    )
+    monkeypatch.setitem(
+        fontlabapp.__dict__, "Application", lambda **kwargs: calls.append(kwargs) or app
+    )
     namespace = runpy.run_path(str(ROOT / "examples/native_smoke.py"))
     assert namespace["app"] is app
     assert calls == [{"with_ui": True, "with_preflib": False}]
@@ -58,7 +78,9 @@ def test_native_smoke_when_run_then_preserves_explicit_no_preference_initializat
 
 
 @pytest.mark.parametrize("has_glyph", [False, True])
-def test_drawing_when_run_then_captures_only_owned_preview_and_optional_glyph_and_closes_compositions(monkeypatch, tmp_path, has_glyph):
+def test_drawing_when_run_then_captures_only_owned_preview_and_optional_glyph_and_closes_compositions(
+    monkeypatch, tmp_path, has_glyph
+):
     import fontlabapp
 
     (tmp_path / "Desktop").mkdir()
@@ -88,7 +110,11 @@ def test_drawing_when_run_then_captures_only_owned_preview_and_optional_glyph_an
             events.append("released")
 
         def glyph_windows(self):
-            return [NS(draw=draw, canvas=NS(viewPort=NS(grab=lambda: "pixmap")))] if has_glyph else []
+            return (
+                [NS(draw=draw, canvas=NS(viewPort=NS(grab=lambda: "pixmap")))]
+                if has_glyph
+                else []
+            )
 
         create_panel = staticmethod(compose)
         create_dialog = staticmethod(compose)

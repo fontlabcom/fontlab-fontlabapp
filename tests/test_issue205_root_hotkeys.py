@@ -111,8 +111,9 @@ def test_lazy_service_packages_when_requested_then_load_only_the_chosen_platform
     monkeypatch.setattr(
         app,
         "import_module",
-        lambda path, package: calls.append((path, package))
-        or NS(**{n: marker for n in app.__all__}),
+        lambda path, package: (
+            calls.append((path, package)) or NS(**{n: marker for n in app.__all__})
+        ),
     )
     for name, child in app._COMPONENTS.items():
         monkeypatch.setitem(vars(app), name, object())

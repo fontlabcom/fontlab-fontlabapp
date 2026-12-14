@@ -136,9 +136,9 @@ def run_standard_message_box(
     return run_owned_dialog(
         kind(parent),
         configure,
-        lambda box, result: kind.Cancel
-        if result == -1
-        else box.standardButton(box.clickedButton()),
+        lambda box, result: (
+            kind.Cancel if result == -1 else box.standardButton(box.clickedButton())
+        ),
     )
 
 

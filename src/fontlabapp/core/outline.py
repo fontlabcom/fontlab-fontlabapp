@@ -43,7 +43,9 @@ def font_info(package: Any, *, fontpr: Any = None) -> dict[str, Any]:
     return data
 
 
-def master_measures(data: dict[str, Any], master: str) -> tuple[tuple[float, ...], tuple[float, ...], tuple[float, ...]]:
+def master_measures(
+    data: dict[str, Any], master: str
+) -> tuple[tuple[float, ...], tuple[float, ...], tuple[float, ...]]:
     """(ascender, cap height, x height, descender), horizontal and vertical stems of ``master``.
 
     Reads the ``fontMaster`` record whose name matches ``master`` (before any
@@ -61,11 +63,16 @@ def master_measures(data: dict[str, Any], master: str) -> tuple[tuple[float, ...
     if len(matches) != 1:
         raise ValueError(f"Master {name} has no unique native record.")
     record = matches[0]
-    metrics = tuple(float(record.get(key, 0)) for key in ("ascender", "capsHeight", "xHeight", "descender"))
+    metrics = tuple(
+        float(record.get(key, 0))
+        for key in ("ascender", "capsHeight", "xHeight", "descender")
+    )
     stems = []
     for key in ("fontStemsH", "fontStemsV"):
         values = record.get(key, [])
-        if not isinstance(values, (list, tuple)) or any(not isinstance(v, dict) for v in values):
+        if not isinstance(values, (list, tuple)) or any(
+            not isinstance(v, dict) for v in values
+        ):
             raise ValueError("Unreadable associated-master stem list.")
         stems.append(tuple(float(v.get("value", 0)) for v in values))
     return metrics, stems[0], stems[1]

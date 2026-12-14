@@ -11,7 +11,7 @@ while the timeout callback runs. This avoids teardown inside native dispatch.
 from collections.abc import Callable
 from typing import Any, Generic, TypeVar
 
-Target = TypeVar('Target')
+Target = TypeVar("Target")
 
 
 class DeferredBatch(Generic[Target]):

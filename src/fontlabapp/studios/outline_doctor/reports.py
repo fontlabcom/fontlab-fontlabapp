@@ -39,7 +39,10 @@ def own_paths(layer: Any) -> list[tuple[int, list[tuple[float, float, bool]], bo
             raise ValueError(COMPOSITE_ERROR)
         matrix = matrix_of(shape.transform)
         for contour in shape.contours:
-            nodes = [(*apply(matrix, float(n.x), float(n.y)), not n.isOn()) for n in contour.nodes()]
+            nodes = [
+                (*apply(matrix, float(n.x), float(n.y)), not n.isOn())
+                for n in contour.nodes()
+            ]
             found.append((number, nodes, bool(contour.closed)))
             number += 1
     return found
@@ -51,7 +54,9 @@ def plan_open(layer: Any, options: Mapping[str, Any], context: Context) -> list[
     for number, nodes, closed in own_paths(layer):
         if closed or not nodes:
             continue
-        gap = round(math.hypot(nodes[-1][0] - nodes[0][0], nodes[-1][1] - nodes[0][1]), 1)
+        gap = round(
+            math.hypot(nodes[-1][0] - nodes[0][0], nodes[-1][1] - nodes[0][1]), 1
+        )
         rows.append(Issue(f"contour {number + 1}", plural(len(nodes), "node"), f"gap {gap:g}",
                           problem="gap" if gap > 0 else "", marks=((number, 0), (number, len(nodes) - 1))))  # fmt: skip
     return rows
@@ -92,12 +97,17 @@ def measure(points: tuple) -> tuple[float, float]:
     return angle, length
 
 
-def segment_findings(angle: float, length: float, horizontal: tuple, vertical: tuple) -> list[tuple]:
+def segment_findings(
+    angle: float, length: float, horizontal: tuple, vertical: tuple
+) -> list[tuple]:
     result = []
     for target in (0, 180, 90, -90):
         if angle != target and target - ANGLE < angle < target + ANGLE:
             result.append(("angle", angle, target))
-    for label, stems, axes in (("horizontal stem", horizontal, (0, 180)), ("vertical stem", vertical, (90, -90))):
+    for label, stems, axes in (
+        ("horizontal stem", horizontal, (0, 180)),
+        ("vertical stem", vertical, (90, -90)),
+    ):
         if length in stems:
             continue
         if any(axis - ANGLE < angle < axis + ANGLE for axis in axes):
@@ -117,15 +127,29 @@ def plan_near(layer: Any, options: Mapping[str, Any], context: Context) -> list[
             raise ValueError(TT_ERROR)
         path = nodes[1:] + nodes[:1] if closed else nodes
         for index, segment in enumerate(segments(path)):
-            for kind, actual, target in segment_findings(*measure(segment), horizontal, vertical):
-                rows.append(_finding(number, "segment", index, kind, actual, target, None))
+            for kind, actual, target in segment_findings(
+                *measure(segment), horizontal, vertical
+            ):
+                rows.append(
+                    _finding(number, "segment", index, kind, actual, target, None)
+                )
         for index, (x, y, _) in enumerate(path):
             checks = (("x zero", x, 0), ("y zero", y, 0),
                       *zip(("ascender", "cap height", "x height", "descender"), (y,) * 4, metrics, strict=True))  # fmt: skip
             for label, actual, target in checks:
                 if actual != target and target - METRIC < actual < target + METRIC:
                     stored = (index + 1) % len(nodes) if closed else index
-                    rows.append(_finding(number, "node", index, "node " + label, actual, target, stored))
+                    rows.append(
+                        _finding(
+                            number,
+                            "node",
+                            index,
+                            "node " + label,
+                            actual,
+                            target,
+                            stored,
+                        )
+                    )
     return rows
 
 
@@ -134,9 +158,22 @@ def _is_tt(layer: Any, number: int) -> bool:
     return bool(own[number].isTT)
 
 
-def _finding(number: int, part: str, index: int, kind: str, actual: float, target: float, stored: int | None) -> Issue:
+def _finding(
+    number: int,
+    part: str,
+    index: int,
+    kind: str,
+    actual: float,
+    target: float,
+    stored: int | None,
+) -> Issue:
     marks = ((number, stored),) if stored is not None else ()
-    return Issue(f"path {number + 1}, {part} {index + 1}", kind, f"{actual:g} → {target:g}?", marks=marks)
+    return Issue(
+        f"path {number + 1}, {part} {index + 1}",
+        kind,
+        f"{actual:g} → {target:g}?",
+        marks=marks,
+    )
 
 
 # Dangerous Offcurves -----------------------------------------------------------
@@ -145,7 +182,12 @@ def curves(path: list[tuple[float, float, bool]]) -> list[tuple[tuple, int]]:
     result = []
     for i, node in enumerate(path):
         if node[2] and not path[i - 1][2]:
-            window = (path[i - 1], node, path[(i + 1) % len(path)], path[(i + 2) % len(path)])
+            window = (
+                path[i - 1],
+                node,
+                path[(i + 1) % len(path)],
+                path[(i + 2) % len(path)],
+            )
             result.append((tuple(n[:2] for n in window), i))
     return result
 
@@ -169,7 +211,9 @@ def axis_hits(curve: tuple, control: tuple, axis: int) -> tuple:
     fixed = 1 - axis
     if all(point[fixed] == control[fixed] for point in curve):
         return ()
-    result = [(hit.t1, tuple(hit.pt)) for hit in values if 0 < hit.t1 < 1 and 0 <= hit.t2 <= 1]
+    result = [
+        (hit.t1, tuple(hit.pt)) for hit in values if 0 < hit.t1 < 1 and 0 <= hit.t2 <= 1
+    ]
     for t, point in ((0, curve[0]), (1, curve[-1])):
         if point[fixed] == control[fixed] and -PROBE <= point[axis] <= PROBE:
             result.append((t, point))
@@ -178,7 +222,12 @@ def axis_hits(curve: tuple, control: tuple, axis: int) -> tuple:
 
 def dangerous(curve: tuple, threshold: float = THRESHOLD) -> bool:
     b, c = curve[1:3]
-    hits = (axis_hits(curve, b, 0), axis_hits(curve, b, 1), axis_hits(curve, c, 0), axis_hits(curve, c, 1))
+    hits = (
+        axis_hits(curve, b, 0),
+        axis_hits(curve, b, 1),
+        axis_hits(curve, c, 0),
+        axis_hits(curve, c, 1),
+    )
     if not all(hits):
         return False
     points = tuple(row[0][1] for row in hits)
@@ -186,7 +235,9 @@ def dangerous(curve: tuple, threshold: float = THRESHOLD) -> bool:
                                        abs(points[2][0] - c[0]), abs(points[3][1] - c[1])))  # fmt: skip
 
 
-def plan_dangerous(layer: Any, options: Mapping[str, Any], context: Context) -> list[Issue]:
+def plan_dangerous(
+    layer: Any, options: Mapping[str, Any], context: Context
+) -> list[Issue]:
     threshold = float(options.get("threshold", THRESHOLD))
     if not math.isfinite(threshold):
         raise ValueError("The threshold must be finite.")
@@ -194,7 +245,9 @@ def plan_dangerous(layer: Any, options: Mapping[str, Any], context: Context) -> 
     for number, nodes, _ in own_paths(layer):
         for curve, index in curves(nodes):
             if any(not math.isfinite(v) for p in curve for v in p):
-                raise ValueError("Cubic coordinates must be finite and the axis horizontal or vertical.")
+                raise ValueError(
+                    "Cubic coordinates must be finite and the axis horizontal or vertical."
+                )
             if dangerous(curve, threshold):
                 rows.append(Issue(f"contour {number + 1}", f"handle {index + 1}", f"closer than {threshold:g}",
                                   marks=((number, index), (number, (index + 1) % len(nodes)))))  # fmt: skip

@@ -50,8 +50,16 @@ GENERATOR = Generator(
     tab="Word finder",
     tab_order=50,
     order=10,
-    choices=(("lowercase", "lowercase"), ("Capitalised", "Capitalised"), ("UPPERCASE", "UPPERCASE")),
-    scripts={"lowercase": "Word Finder", "Capitalised": "Word Finder", "UPPERCASE": "Word Finder"},
+    choices=(
+        ("lowercase", "lowercase"),
+        ("Capitalised", "Capitalised"),
+        ("UPPERCASE", "UPPERCASE"),
+    ),
+    scripts={
+        "lowercase": "Word Finder",
+        "Capitalised": "Word Finder",
+        "UPPERCASE": "Word Finder",
+    },
     make=make,
     open=None,
     uses_font=True,

@@ -33,17 +33,29 @@ def test_tool_when_first_shown_then_priority_precedes_visibility_and_type_stays_
     menus._window_class = menus_module._tool_window_class(Observed)
     content = GUI.QLineEdit("retained draft")
     try:
-        token, window = menus.tool_window(content, "Owned tool", on_close=lambda: closed.append(1))
-        assert observations and all(flags & QtCore.Qt.WindowStaysOnTopHint for flags in observations), "Request priority before first native show"
-        assert window.windowFlags() & QtCore.Qt.WindowType_Mask == QtCore.Qt.Tool, "Preserve Tool rather than becoming a dialog or embedded widget"
-        assert window.windowTitle() == "Owned tool" and content.text() == "retained draft"
+        token, window = menus.tool_window(
+            content, "Owned tool", on_close=lambda: closed.append(1)
+        )
+        assert observations and all(
+            flags & QtCore.Qt.WindowStaysOnTopHint for flags in observations
+        ), "Request priority before first native show"
+        assert window.windowFlags() & QtCore.Qt.WindowType_Mask == QtCore.Qt.Tool, (
+            "Preserve Tool rather than becoming a dialog or embedded widget"
+        )
+        assert (
+            window.windowTitle() == "Owned tool" and content.text() == "retained draft"
+        )
         window.hide()
         window.show()
-        assert observations[-1] & QtCore.Qt.WindowStaysOnTopHint, "Reuse must retain priority"
+        assert observations[-1] & QtCore.Qt.WindowStaysOnTopHint, (
+            "Reuse must retain priority"
+        )
         menus.remove(token)
         drain()
         assert not valid(window) and valid(content) and content.parentWidget() is None
-        assert closed == [1] and errors == [], "Dispose the shell exactly once and retain caller-owned content"
+        assert closed == [1] and errors == [], (
+            "Dispose the shell exactly once and retain caller-owned content"
+        )
     finally:
         menus.close()
         content.deleteLater()
@@ -56,17 +68,29 @@ def test_tool_when_host_parent_dies_and_content_reopens_then_old_reaper_keeps_ne
     content = GUI.QLineEdit("still editable", host)
     closed, destroyed = [], []
     try:
-        _, first = menus.tool_window(content, "First", on_close=lambda: closed.append("first"))
+        _, first = menus.tool_window(
+            content, "First", on_close=lambda: closed.append("first")
+        )
         first.destroyed.connect(lambda *args: destroyed.append("first"))
         host.deleteLater()
         drain()
-        assert valid(content) and valid(first), "Host deletion must not take caller-owned plugin content with it"
+        assert valid(content) and valid(first), (
+            "Host deletion must not take caller-owned plugin content with it"
+        )
         assert first.close(), "Title-bar Close should accept the owned shell"
-        token, second = menus.tool_window(content, "Second", on_close=lambda: closed.append("second"))
+        token, second = menus.tool_window(
+            content, "Second", on_close=lambda: closed.append("second")
+        )
         drain()
         assert destroyed == ["first"] and not valid(first)
-        assert valid(second) and content.parentWidget() is second and content.text() == "still editable"
-        assert second.windowFlags() & QtCore.Qt.WindowStaysOnTopHint, "A newly reopened tool also requests priority"
+        assert (
+            valid(second)
+            and content.parentWidget() is second
+            and content.text() == "still editable"
+        )
+        assert second.windowFlags() & QtCore.Qt.WindowStaysOnTopHint, (
+            "A newly reopened tool also requests priority"
+        )
         menus.remove(token)
         drain()
         assert closed == ["first", "second"] and valid(content) and not valid(second)
@@ -80,10 +104,18 @@ def test_tool_when_host_parent_dies_and_content_reopens_then_old_reaper_keeps_ne
 
 
 @pytest.mark.parametrize("route", ["panel", "Apply", "Cancel", "titlebar", "unload"])
-def test_glyport_plugin_when_opened_and_closed_then_priority_and_exact_owned_lifetime(route):
-    host_type = importlib.import_module("fontlab_glyport.plugins.fontlab_host").FontLabPluginHost
+def test_glyport_plugin_when_opened_and_closed_then_priority_and_exact_owned_lifetime(
+    route,
+):
+    host_type = importlib.import_module(
+        "fontlab_glyport.plugins.fontlab_host"
+    ).FontLabPluginHost
     errors, outcomes = [], []
-    host = host_type(NS(QtGui=GUI, QtCore=QtCore), NS(), error_sink=lambda error, widget: errors.append(error))
+    host = host_type(
+        NS(QtGui=GUI, QtCore=QtCore),
+        NS(),
+        error_sink=lambda error, widget: errors.append(error),
+    )
 
     class View(GUI.QWidget):
         @property
@@ -100,12 +132,18 @@ def test_glyport_plugin_when_opened_and_closed_then_priority_and_exact_owned_lif
         else:
             token = host.run_dialog(view, "Plugin filter", "Apply", outcomes.append)
         window = view.parentWidget()
-        assert window.windowFlags() & QtCore.Qt.WindowStaysOnTopHint, "Actual Glyport plugin routes must inherit App's priority policy"
+        assert window.windowFlags() & QtCore.Qt.WindowStaysOnTopHint, (
+            "Actual Glyport plugin routes must inherit App's priority policy"
+        )
         assert window.windowFlags() & QtCore.Qt.WindowType_Mask == QtCore.Qt.Tool
         if route in ("Apply", "Cancel"):
-            buttons = {button.text(): button for button in window.findChildren(GUI.QPushButton)}
+            buttons = {
+                button.text(): button for button in window.findChildren(GUI.QPushButton)
+            }
             buttons[route].click()
-            assert valid(window), "Keep native emitters alive until the click dispatch returns"
+            assert valid(window), (
+                "Keep native emitters alive until the click dispatch returns"
+            )
         elif route == "titlebar":
             window.close()
         else:
@@ -113,7 +151,9 @@ def test_glyport_plugin_when_opened_and_closed_then_priority_and_exact_owned_lif
         drain()
         assert not valid(window) and valid(view) and view.parentWidget() is None
         assert outcomes == ([] if route == "panel" else [route == "Apply"])
-        assert not errors and not host.has_items, "Unregister the exact plugin session without touching caller-owned content"
+        assert not errors and not host.has_items, (
+            "Unregister the exact plugin session without touching caller-owned content"
+        )
     finally:
         host.close()
         view.deleteLater()
@@ -121,10 +161,16 @@ def test_glyport_plugin_when_opened_and_closed_then_priority_and_exact_owned_lif
 
 
 @pytest.mark.parametrize("stage", ["flags", "show", "raise"])
-def test_shared_launcher_when_display_fails_then_exact_owner_remains_recoverable(stage, monkeypatch):
+def test_shared_launcher_when_display_fails_then_exact_owner_remains_recoverable(
+    stage, monkeypatch
+):
     parent = GUI.QWidget()
     qt = NS(QtGui=GUI, QtCore=QtCore)
-    monkeypatch.setattr(scripting, "_native", lambda name: NS(MainWindow=lambda: parent) if name == "fontlab" else qt)
+    monkeypatch.setattr(
+        scripting,
+        "_native",
+        lambda name: NS(MainWindow=lambda: parent) if name == "fontlab" else qt,
+    )
     monkeypatch.setattr(sys, "_fontlab_samples", {}, raising=False)
     failure = RuntimeError("display failed at " + stage)
     made, ticks = [], []
@@ -155,14 +201,18 @@ def test_shared_launcher_when_display_fails_then_exact_owner_remains_recoverable
             GUI.QDialog.raise_(self)
 
         def closeEvent(self, event):
-            scripting.close_script_dialog(self, event, "failure-test", timers=(self.timer,))
+            scripting.close_script_dialog(
+                self, event, "failure-test", timers=(self.timer,)
+            )
 
     try:
         with pytest.raises(RuntimeError) as caught:
             scripting.show_script_dialog(Dialog, "failure-test")
         assert caught.value is failure, "Propagate the original display exception"
         (failed,) = made
-        assert sys._fontlab_samples["failure-test"] is failed, "Keep a reachable exact owner rather than abandon a wired dialog"
+        assert sys._fontlab_samples["failure-test"] is failed, (
+            "Keep a reachable exact owner rather than abandon a wired dialog"
+        )
         failed.inject = None
 
         def healthy(parent):
@@ -173,7 +223,9 @@ def test_shared_launcher_when_display_fails_then_exact_owner_remains_recoverable
         replacement = scripting.show_script_dialog(healthy, "failure-test")
         assert sys._fontlab_samples["failure-test"] is replacement
         drain()
-        assert not valid(failed), "Retry closes/deletes the original owner before replacing it"
+        assert not valid(failed), (
+            "Retry closes/deletes the original owner before replacing it"
+        )
         replacement.close()
         drain()
         assert not valid(replacement) and not sys._fontlab_samples

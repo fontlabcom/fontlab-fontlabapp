@@ -155,7 +155,15 @@ def show(qt: Any, parent: Any, *, embedded: bool = False) -> Any:
         """Own controls and retain failed Close cleanup for a retry."""
 
         def __init__(self) -> None:
-            gui.QWidget.__init__(self, parent, core.Qt.WindowFlags(core.Qt.Widget if embedded else core.Qt.Tool | core.Qt.WindowStaysOnTopHint))
+            gui.QWidget.__init__(
+                self,
+                parent,
+                core.Qt.WindowFlags(
+                    core.Qt.Widget
+                    if embedded
+                    else core.Qt.Tool | core.Qt.WindowStaysOnTopHint
+                ),
+            )
             self.setWindowTitle(TITLE)
             self.setAttribute(core.Qt.WA_QuitOnClose, False)
             self.resize(720, 540)
@@ -298,7 +306,10 @@ def show(qt: Any, parent: Any, *, embedded: bool = False) -> Any:
         panel.destination = panel.add_field("New output file (absolute path)")
         panel.add_button("Refresh Current Font", panel.refresh_info)
         panel.add_button("Export New", panel.save_output)
-        panel.add_button("Discard Translation" if embedded else "Discard and Close", panel.discard_close)
+        panel.add_button(
+            "Discard Translation" if embedded else "Discard and Close",
+            panel.discard_close,
+        )
         panel.refresh_info()
         if not embedded:
             panel.show()
@@ -323,4 +334,3 @@ def main() -> None:
         show(qt, fl.MainWindow())
     except (ValueError, RuntimeError, TimeoutError) as error:
         print(f"{TITLE}: {error}")
-

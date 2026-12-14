@@ -16,8 +16,12 @@ def show(monkeypatch):
     closed = []
     monkeypatch.setattr(ui, "_native", lambda name: NS(QtGui=QtWidgets))
     monkeypatch.setattr(ui, "show_script_dialog", lambda cls, key: cls())
-    monkeypatch.setattr(ui, "close_script_dialog", lambda dialog, event, key: closed.append(key))
-    monkeypatch.setattr(ui, "connect_guarded", lambda owner, signal, slot: signal.connect(slot))
+    monkeypatch.setattr(
+        ui, "close_script_dialog", lambda dialog, event, key: closed.append(key)
+    )
+    monkeypatch.setattr(
+        ui, "connect_guarded", lambda owner, signal, slot: signal.connect(slot)
+    )
     yield lambda result: (ui.show_result(result), closed)
     assert app is not None
 
@@ -35,7 +39,10 @@ def test_show_result_when_targets_skipped_then_all_are_listed_read_only(show):
     assert "Inserted 2 nodes" in dialog.findChild(QtWidgets.QLabel).text()
     output = dialog.findChild(QtWidgets.QPlainTextEdit)
     assert output.isReadOnly()
-    assert output.toPlainText().splitlines() == ["Glyph A, layer Regular: path 0, node 3", "Glyph B, layer Bold: path 1, node 7"]
+    assert output.toPlainText().splitlines() == [
+        "Glyph A, layer Regular: path 0, node 3",
+        "Glyph B, layer Bold: path 1, node 7",
+    ]
 
 
 def test_close_when_button_or_reject_then_owned_close_runs_and_flag_resets(show):
@@ -43,8 +50,12 @@ def test_close_when_button_or_reject_then_owned_close_runs_and_flag_resets(show)
     dialog.findChild(QtWidgets.QPushButton).click()
     assert closed == ["node-duplicator-result"]
     dialog.reject()
-    assert closed == ["node-duplicator-result"] * 2, "reject routes through the owned close"
+    assert closed == ["node-duplicator-result"] * 2, (
+        "reject routes through the owned close"
+    )
     assert dialog._closing is False
     dialog._closing = True
     dialog.reject()
-    assert closed == ["node-duplicator-result"] * 2, "a closing dialog uses the native reject"
+    assert closed == ["node-duplicator-result"] * 2, (
+        "a closing dialog uses the native reject"
+    )

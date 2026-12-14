@@ -1,5 +1,6 @@
 # this_file: tests/test_fontui_node_editor.py
 """Shared-shell Node Editor controls, accepted actions and retryable teardown."""
+
 import importlib
 import sys
 from types import SimpleNamespace as NS
@@ -63,7 +64,9 @@ def ui(studio_qt, monkeypatch):  # noqa: F811
             return "1 contour"
 
     for name, cls in (("duplicate", "DuplicatePanel"), ("coordinates", "NodePanel")):
-        monkeypatch.setitem(sys.modules, f"fontlabapp.fontui.node_editor.{name}", NS(**{cls: Panel}))
+        monkeypatch.setitem(
+            sys.modules, f"fontlabapp.fontui.node_editor.{name}", NS(**{cls: Panel})
+        )
     made = NS(module=module, package=package, views=views, Panel=Panel)
     yield made
     for shell in tuple(module.OPEN_WINDOWS):
@@ -75,7 +78,13 @@ def test_shell_has_five_embedded_tasks_read_only_preview_and_owned_close(ui):
     module = ui.module
     shell = module.show()
     assert [shell.tabs.tabText(i) for i in range(shell.tabs.count())] == [
-        "Per-glyph Duplicator", "Current Layer", "All Foreground Layers", "Two Handles", "Coordinates", "About"]
+        "Per-glyph Duplicator",
+        "Current Layer",
+        "All Foreground Layers",
+        "Two Handles",
+        "Coordinates",
+        "About",
+    ]
     assert ui.views[0].options["read_only"] and not ui.views[0].options["controls"]
     panels = [p for p in shell.children if isinstance(p, module.PanelOwner)]
     assert len(panels) == 2
@@ -94,9 +103,11 @@ def test_write_actions_accept_preview_discard_and_refuse_refresh(ui, monkeypatch
     shell = ui.module.show()
     tab = next(p for p in shell.children if isinstance(p, ui.module.WriteTab))
     before = NS(bound={1: (NS(name="a"), NS(name="Regular", id=1))})
+
     def accepted():
         tab.session.accepted = before
         return NS(inserted=1, skipped=(), no_selection_message="")
+
     monkeypatch.setattr(tab.session, "preview", accepted)
     monkeypatch.setattr(tab.session, "apply", lambda: {"inserted": 1})
     tab.preview()
@@ -121,7 +132,11 @@ def test_per_glyph_controls_preview_refresh_apply(ui, monkeypatch):
     tab.session.accepted = "accepted"
     with pytest.raises(ValueError, match="Discard"):
         tab.refresh()
-    monkeypatch.setattr(tab.session, "preview", lambda: NS(work=[(NS(name="a"), NS(name="Regular"), [])]))
+    monkeypatch.setattr(
+        tab.session,
+        "preview",
+        lambda: NS(work=[(NS(name="a"), NS(name="Regular"), [])]),
+    )
     tab.preview()
     assert "Preview accepted" in shell.status.text()
     monkeypatch.setattr(ui.module.scripting, "current_package", lambda *a: None)
@@ -148,30 +163,50 @@ def test_no_font_and_failed_build_leave_no_successful_shell(ui, monkeypatch):
     with pytest.raises(ValueError, match="Open a font"):
         ui.module.show()
     monkeypatch.setattr(ui.module.scripting, "current_package", lambda *a: ui.package)
-    monkeypatch.setattr(ui.module.fontui, "glyph_view", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("preview fault")))
+    monkeypatch.setattr(
+        ui.module.fontui,
+        "glyph_view",
+        lambda *a, **k: (_ for _ in ()).throw(RuntimeError("preview fault")),
+    )
     with pytest.raises(RuntimeError, match="preview fault"):
         ui.module.show()
     assert not ui.module.OPEN_WINDOWS
 
 
-def test_preview_render_failure_discards_acceptance_and_empty_source_refuses(ui, monkeypatch):
+def test_preview_render_failure_discards_acceptance_and_empty_source_refuses(
+    ui, monkeypatch
+):
     shell = ui.module.show()
-    for tab in [p for p in shell.children if isinstance(p, (ui.module.WriteTab, ui.module.DuplicateTab))]:
+    for tab in [
+        p
+        for p in shell.children
+        if isinstance(p, (ui.module.WriteTab, ui.module.DuplicateTab))
+    ]:
+
         def accept(tab=tab):
             if isinstance(tab, ui.module.WriteTab):
-                tab.session.accepted = NS(bound={1: (NS(name="a"), NS(name="Regular", id=1))})
+                tab.session.accepted = NS(
+                    bound={1: (NS(name="a"), NS(name="Regular", id=1))}
+                )
                 return NS(inserted=1, skipped=(), no_selection_message="")
             tab.session.accepted = "stamp"
             return NS(work=[(NS(name="a"), NS(name="Regular"), [])])
+
         monkeypatch.setattr(tab.session, "preview", accept)
-        monkeypatch.setattr(tab.preview_view, "load", lambda *a: (_ for _ in ()).throw(RuntimeError("draw fault")))
+        monkeypatch.setattr(
+            tab.preview_view,
+            "load",
+            lambda *a: (_ for _ in ()).throw(RuntimeError("draw fault")),
+        )
         with pytest.raises(RuntimeError, match="draw fault"):
             tab.preview()
         assert not tab.session.dirty
     tab = next(p for p in shell.children if isinstance(p, ui.module.WriteTab))
+
     def empty():
         tab.session.accepted = NS(bound={})
         return NS(inserted=0)
+
     monkeypatch.setattr(tab.session, "preview", empty)
     with pytest.raises(ValueError, match="Select a glyph"):
         tab.preview()
@@ -191,7 +226,11 @@ def test_coordinates_follow_only_active_tab_and_contain_errors(ui, monkeypatch):
     tab.panel._snapshot_valid = True
     errors = []
     tab.panel.show_error = errors.append
-    monkeypatch.setattr(tab.preview_view, "load", lambda *a: (_ for _ in ()).throw(RuntimeError("draw fault")))
+    monkeypatch.setattr(
+        tab.preview_view,
+        "load",
+        lambda *a: (_ for _ in ()).throw(RuntimeError("draw fault")),
+    )
     tab.follow()
     assert len(errors) == 1 and "draw fault" in shell.status.text()
 
@@ -226,8 +265,10 @@ def test_write_failure_retains_owned_recovery_exception(ui, monkeypatch):
     tab = next(p for p in shell.children if isinstance(p, ui.module.WriteTab))
     error = RuntimeError("partial history")
     error.pending_nodes = (object(),)
+
     def fail():
         raise error
+
     monkeypatch.setattr(tab.session, "apply", fail)
     with pytest.raises(RuntimeError, match="partial history"):
         tab.apply()

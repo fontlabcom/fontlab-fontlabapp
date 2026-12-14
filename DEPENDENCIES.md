@@ -12,7 +12,6 @@ Conditional requirements in `install.vfpy` use `packaging==26.3` through `uv run
 
 Canonical APIs: [Requirement.marker](https://packaging.pypa.io/en/stable/requirements.html) and [Marker.evaluate](https://packaging.pypa.io/en/stable/markers.html). No custom PEP 508 parser is used. Cold-cache and native installation qualification remain separate.
 
-
 ## 2026-11-07 — fontlab-python-pens (Issue 235)
 
 App now requires `fontlab-python-pens` (import name `fontlab_pens`): a
@@ -41,11 +40,11 @@ No dependencies added. Existing injected Qt identifies PythonQt by its module
 name. Its measured transfer defect is refused; ordinary Qt and storage retain
 existing NUL behavior. Tests use existing read-only Qt5/Qt6 installations.
 
-
 No runtime pip dependency. FontLab supplies `fontlab`, `fontgate`, `fontpr` and
 PythonQt (Qt 5.15), imported only on native access.
 
 Optional extras, all imported lazily with fallbacks:
+
 - `markdown`: Markdown>=3.7 (BSD-3-Clause) and pymdown-extensions>=10 (MIT) for
   rich message formatting. Keyboard keys use PyMdown's `keys` extension.
 - `hotkeys`: pyobjc-framework-Quartz>=10 (MIT, macOS only; cp311 universal2 wheels)
@@ -146,7 +145,7 @@ Official local pyfontgate/fgkerning.cxx and QtGui stubs were consulted for nativ
 items/set/remove/scale and QBoxLayout insertion. Native acceptance is pending.
 
 Kerning batch preflight also follows FontLab's native load limit in
-Proteus/workspace2/ioengine.cpp: every final master must stay within +/-2*UPM.
+Proteus/workspace2/ioengine.cpp: every final master must stay within +/-2\*UPM.
 This is a persistence constraint, not a new dependency or Fontport API change.
 
 Exceptions Finder and Pairs From Text require forthcoming App0.2.9's
@@ -178,14 +177,12 @@ error on VanillaSession access. Feature helpers in `fontlabapp.core.scripting`
 lazily forward to `fontlabapp.fontui.feature_blocks`. Cold imports remain
 host-free.
 
-
 Image resources use Python stdlib only. Qt is an explicit injected namespace,
 not an imported Python binding. PDF conversion invokes the existing macOS
 /usr/bin/sips command on request, with a bounded timeout and scratch cleanup;
 non-macOS callers can inject their own runner/executable. No required Glyport
 or Fontport dependency is introduced. The relocated Glyport implementation is
 MIT-licensed; its complete notice is retained in NOTICE.
-
 
 The host-free ui_graph module uses stdlib dataclasses and mappings for ordered
 node/tree/event records and versioned JSON serialization. Frame dictionaries
@@ -199,7 +196,6 @@ not reproduce its accumulated1/130lookup, first-interval-zero interpolation,
 strict detail threshold and duplicate endpoint behavior. This is an adaptation
 of the licensed core algorithm, not a new general geometry dependency.
 
-
 qt_dialogs is stdlib-only and receives Qt explicitly. It constructs prepared
 message boxes, runs supplied boxes/owned file choosers with deleteLater in
 finally, and shows/closes boxes using caller-owned storage. It connects no
@@ -208,13 +204,11 @@ destroyed-signal ownership and is not substituted for this legacy lifecycle.
 Callback/answer/filter/foreign parent policy stays in the caller. Original MIT
 attribution is retained in NOTICE; no required Glyport/Fontport edge is added.
 
-
 Shared owned dialog execution uses App qt_dialogs.run_owned_dialog. The caller
 retains all text conversion, defaults and acceptance/cancel policy. The helper
 adds no package, Qt binding, signal or application event loop. Glyport requires
 the unpublished reviewed App>=0.2.32.dev0 API; release/lock refresh is still a
 publication gate.
-
 
 instance_style_names uses stdlib regex/dataclasses only. No existing matching
 helper was found in App. These are licensed source-specific computation rules;
@@ -260,7 +254,6 @@ Z2 extrema add no dependency: stdlib dataclasses/math/time, existing native
 package/layer readers, named-tab sender and owned snapshot dialog. Foreground
 role/order mapping follows the reviewed Glyphs2.5 iterator and existing bridge.
 
-
 Issue120 Z3: share binding-free one-axis stack distributions in stack_layout.
 Cocoa/Vanilla adapters retain their enum/coordinate/natural-size/hidden/ownership
 policy. Existing nonempty finite geometry is exact; empty helper input returns
@@ -270,7 +263,6 @@ identity are tested. No required dependency or native qualification added.
 Z4 adds no dependency: stdlib immutable records plus existing native selection
 and owned snapshot dialog. Scriptmix requires unpublished reviewed App>=0.2.51.dev0
 via Fly. No required reverse package edge or third-party implementation is added.
-
 
 ## Issue120 shared key routing Z8
 
@@ -288,7 +280,6 @@ Z13 adds no third-party dependency. Immutable topology/model helpers use stdlib 
 
 Z14 adds no third-party package. Generic image presentation uses stdlib and injected existing Qt. Glyport requires the reviewed unpublished App>=0.2.58.dev0 candidate; native and released-dependency gates remain open.
 
-
 ## Issue120 Z15 — nested callback suppression
 
 App.callback_guard.quiet_callbacks owns the eight existing programmatic callback
@@ -296,12 +287,11 @@ suppression scopes. It restores the incoming flag on normal/error/cancellation
 exits, so nested setters cannot unmute an outer update. Qt signal connections
 and unrelated listeners stay active; Cocoa target/action/delegate/bindings and
 Vanilla callback/edit/selection policy remain in Glyport. The helper imports only
-stdlib and accepts Python wrappers with an existing writable _quiet flag on their
+stdlib and accepts Python wrappers with an existing writable \_quiet flag on their
 UI thread. It provides no rollback, thread synchronization or widget ownership.
 Glyport requires reviewed unpublished App>=0.2.59.dev0. Actual PythonQt/plugin/
 font/cache/history/dirty/save/reopen, released dependencies and every original
 issue120 gate remain pending D25. No originals/corpus/live installation change.
-
 
 ## Issue120 Z16 — complete part2 modification calendar candidate
 
@@ -326,7 +316,6 @@ unexecuted. Actual PythonQt/FontLab/getter/cache/font/history/dirty/reopen/nativ
 workflow, release/integration/download/docs/publication and full issue120 gates
 remain pending D25. Standalone scalar/Qt tests do not accept those requirements.
 
-
 ## Issue120 Z17 — complete distinct part3 calendar candidate
 
 Part3 retains every Qt locale in original order, native language/country labels
@@ -349,7 +338,6 @@ live install, canonical merge, release or publication is introduced. Actual
 PythonQt/native UI/getter/font/cache/history/dirty/save/reopen and all original
 issue120 source/integration/distribution/docs/publication gates remain pending D25.
 
-
 ## Issue120 Z18 — shared signal connections
 
 App.signal_connections.track_connection and disconnect_connections own the exact
@@ -361,14 +349,13 @@ unattempted pairs still retained. Only owned slots are disconnected. Repeated
 empty teardown is harmless; unrelated listeners remain active.
 
 Glyport keeps callback guards, target/action/delegate/binding and foreign API
-policy, private _slots layout and owner cleanup order. No widget framework,
+policy, private \_slots layout and owner cleanup order. No widget framework,
 connection-wide disconnect, new dependency, live installation or original/corpus
 execution is introduced. Slots must satisfy the binding's existing safety rules;
 this helper cannot repair invalid native wrappers or cancel queued callbacks.
 Reviewed unpublished App>=0.2.62.dev0 and Glyport1.0.8.dev28 are candidates only.
 Actual PythonQt/plugin/teardown and complete font/cache/history/dirty/save/reopen,
 released dependencies and every original issue120 gate remain pending D25.
-
 
 ## Issue120 Z20 — complete glyph-name completion pair
 
@@ -418,7 +405,6 @@ N119 adds no dependency. Duplicate-anchor UI uses injected host Qt5/PythonQt and
 
 N137 shares Qt table-selection mechanics without new runtime packages or a binding import. Glyport requires unpublished reviewed App>=0.2.113.dev0; the private relative .local/shared-ui-next-z42/app-dist find-links supplies exact ordinary artifacts for coherent uv lock/check/sync and consumer resolution. No public registry availability or native acceptance is claimed.
 
-
 N141 combined source uses App0.2.115.dev0 and Glyport1.0.8.dev35. Glyport declares App>=0.2.115.dev0 for the union of complete shared deferred scheduling and table selection. The private relative `.local/ui-integration-z43/app-dist` flat index supplies exact reviewed App wheel/sdist before normal `uv lock --check`, `uv sync --locked` and installed-consumer resolution. No absolute private path enters package metadata, no reverse App dependency is added and no public registry availability is claimed.
 
 N143 uses existing injected Qt and stdlib only. Glyport needs reviewed unpublished App>=0.2.116.dev0. Private .local/shared-ui-next-z43/app-dist holds exact ordinary artifacts for coherent uv lock/check/sync/run; no registry publication or native claim.
@@ -428,7 +414,6 @@ Master-layer Point Counter reuses local `text_holder_editor` literal MIME and re
 Duplicate Unicodes reuses App-owned glyph catalog facts, dependency analysis, exact signal ownership and completion lifecycle. No new runtime dependency; menu requires Fly and App0.2.121.dev0.
 
 N181: generic Qt numeric ranges use stdlib and injected native setters only. Glyport requires reviewed unpublished App>=0.2.131.dev0; ordinary local artifacts supply the prerequisite. No App→Glyport required edge, foreign Qt import, Fontport policy or registry/publication claim is added.
-
 
 N267 color UI requires reviewed unpublished fontlab-fontlabapp>=0.2.158.dev0. Glyport1.0.8.dev41 uses the exact local App wheel through relative `.local/color-ui-z59/app-dist` in its owned lock; normal uv lock/check/sync must resolve that same candidate. No new Qt or foreign dependency is introduced; binding injection stays unchanged.
 

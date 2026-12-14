@@ -184,8 +184,12 @@ class TopLevel:
 def make_qt(top_levels=None):
     app = SimpleNamespace(topLevelWidgets=lambda: list(top_levels or []))
     return SimpleNamespace(
-        QtGui=SimpleNamespace(QAction=Action, QMenu=Menu, QWidget=Widget, QApplication=app),
-        QtCore=SimpleNamespace(QTimer=Timer, Qt=SimpleNamespace(Tool=11, WindowStaysOnTopHint=0x40000)),
+        QtGui=SimpleNamespace(
+            QAction=Action, QMenu=Menu, QWidget=Widget, QApplication=app
+        ),
+        QtCore=SimpleNamespace(
+            QTimer=Timer, Qt=SimpleNamespace(Tool=11, WindowStaysOnTopHint=0x40000)
+        ),
     )
 
 
@@ -229,11 +233,15 @@ def test_add_action_when_no_menu_matches_then_one_owned_menu_created_and_reused(
 
 
 def test_own_menu_when_menubar_has_same_title_then_owned_menu_is_separate_and_reused():
-    owned, _, bar, menus = make_menus(titles=("File", "Glyphs Plugins"), owned_title="Glyphs Plugins")
+    owned, _, bar, menus = make_menus(
+        titles=("File", "Glyphs Plugins"), owned_title="Glyphs Plugins"
+    )
     first = owned.own_menu()
     assert first is not menus["Glyphs Plugins"], "never another host's same-titled menu"
     assert owned.own_menu() is first and owned._owned_menu[0] is first
-    assert sum(a.menu() is first for a in bar.actions()) == 1, "added to the menubar once"
+    assert sum(a.menu() is first for a in bar.actions()) == 1, (
+        "added to the menubar once"
+    )
 
 
 def test_own_menu_when_passed_to_add_action_then_action_lands_in_owned_menu():
@@ -250,7 +258,9 @@ def test_close_when_menu_created_only_via_own_menu_then_menu_removed():
     menu = owned.own_menu()
     owned.close()
     assert menu.deleted and owned._owned_menu is None
-    assert [a.text for a in bar.actions()] == ["File", "&Edit"], "owned menu left the bar"
+    assert [a.text for a in bar.actions()] == ["File", "&Edit"], (
+        "owned menu left the bar"
+    )
     assert errors == []
 
 
@@ -262,7 +272,11 @@ def test_add_action_when_index_given_then_inserted_before_that_action():
     owned.add_action("File", "last", lambda: None, index=99)
     owned.add_action("File", "tail", lambda: None, index=-1)
     assert [a.text for a in menus["File"].actions()] == [
-        "first", "one", "two", "last", "tail",
+        "first",
+        "one",
+        "two",
+        "last",
+        "tail",
     ]
 
 
@@ -286,7 +300,9 @@ def test_add_menu_when_actions_added_to_it_then_close_removes_them_then_submenu(
 
 def test_add_action_when_checkable_then_action_is_checkable():
     owned, _, _, _ = make_menus()
-    assert owned.action(owned.add_action("File", "x", lambda: None, checkable=True)).checkable
+    assert owned.action(
+        owned.add_action("File", "x", lambda: None, checkable=True)
+    ).checkable
     assert not owned.action(owned.add_action("File", "y", lambda: None)).checkable
 
 
@@ -342,10 +358,14 @@ def test_reap_when_drain_already_scheduled_and_nested_tick_inside_slot_then_work
         seen.append(("after tick", len(owned._pending), ran[:]))
 
     tokens.append(owned.add_action("File", "self", callback))
-    owned._defer(lambda: ran.append("deferred"))  # outside any slot: queued and the shared drain is scheduled
+    owned._defer(
+        lambda: ran.append("deferred")
+    )  # outside any slot: queued and the shared drain is scheduled
     assert owned._pending and owned._reaper.active and ran == []
     owned.action(tokens[0]).trigger()
-    assert seen == [("before tick", 1), ("after tick", 1, [])], "reap must not run while our slot runs"
+    assert seen == [("before tick", 1), ("after tick", 1, [])], (
+        "reap must not run while our slot runs"
+    )
     assert owned._reaper.active, "the slot exit scheduled the drain again"
     owned._reaper.fire()
     assert ran == ["deferred"] and owned._pending == []
@@ -391,7 +411,9 @@ def test_close_when_items_exist_then_newest_first_and_owned_menu_dropped():
     owned.close()
     assert menus["File"].removed == ["c", "a"] and owned_menu.removed == ["b"]
     assert owned_menu.deleted and owned._owned_menu is None
-    assert [a.text for a in bar.actions()] == ["File", "&Edit"], "owned menu left the bar"
+    assert [a.text for a in bar.actions()] == ["File", "&Edit"], (
+        "owned menu left the bar"
+    )
     assert errors == [] and owned._tokens == {}
 
 
@@ -414,7 +436,10 @@ def test_close_when_called_inside_a_slot_then_everything_deferred():
     closer.trigger()
     assert VIOLATIONS == [] and len(menus["File"].actions()) == 2
     owned._reaper.fire()
-    assert menus["File"].actions() == [] and menus["File"].removed == ["other", "closer"]
+    assert menus["File"].actions() == [] and menus["File"].removed == [
+        "other",
+        "closer",
+    ]
     assert VIOLATIONS == [] and errors == [] and owned._pending == []
 
 
@@ -530,7 +555,9 @@ def test_main_window_when_getter_missing_then_gc_safe_top_level_scan():
 
 def test_main_window_when_absent_then_runtime_error():
     qt = make_qt([TopLevel("Dialog")])
-    owned = OwnedMenus(qt, SimpleNamespace(MainWindow=lambda: None), error_sink=lambda e, o: None)
+    owned = OwnedMenus(
+        qt, SimpleNamespace(MainWindow=lambda: None), error_sink=lambda e, o: None
+    )
     with pytest.raises(RuntimeError, match="main window"):
         owned.main_window()
     with pytest.raises(RuntimeError, match="main window"):
@@ -539,8 +566,9 @@ def test_main_window_when_absent_then_runtime_error():
 
 def test_main_window_when_injected_then_no_lookup():
     window = MainWindow(MenuBar())
-    owned = OwnedMenus(make_qt(), SimpleNamespace(), error_sink=lambda e, o: None,
-                       main_window=window)
+    owned = OwnedMenus(
+        make_qt(), SimpleNamespace(), error_sink=lambda e, o: None, main_window=window
+    )
     assert owned.main_window() is window
 
 
@@ -548,7 +576,9 @@ def test_main_window_when_absent_then_typed_main_window_not_found():
     from fontlabapp.qt.safe import MainWindowNotFound
 
     qt = make_qt([TopLevel("Dialog")])
-    owned = OwnedMenus(qt, SimpleNamespace(MainWindow=lambda: None), error_sink=lambda e, o: None)
+    owned = OwnedMenus(
+        qt, SimpleNamespace(MainWindow=lambda: None), error_sink=lambda e, o: None
+    )
     with pytest.raises(MainWindowNotFound, match="main window not found"):
         owned.main_window()
 
@@ -576,7 +606,9 @@ def test_defer_when_first_during_a_drain_then_runs_after_the_running_batch():
     owned._defer(teardown)
     owned._defer(lambda: order.append("b"))
     owned._reaper.fire()
-    assert order == ["a", "b", "late"] and errors == [], "documented limit of first=True"
+    assert order == ["a", "b", "late"] and errors == [], (
+        "documented limit of first=True"
+    )
 
 
 def test_defer_when_first_then_same_order_as_legacy_pending_reorder():
@@ -659,7 +691,10 @@ assert not loaded, loaded
 """
     result = subprocess.run(
         [sys.executable, "-I", "-S", "-c", script, package_root],
-        capture_output=True, text=True, timeout=20, check=False,
+        capture_output=True,
+        text=True,
+        timeout=20,
+        check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
 
@@ -672,7 +707,9 @@ def test_public_state_when_action_dispatches_then_read_only_properties_follow_li
     owned, errors, _, _ = make_menus()
     assert not owned.has_items and not owned.dispatching
     seen = []
-    token = owned.add_action("Edit", "State", lambda: seen.append((owned.has_items, owned.dispatching)))
+    token = owned.add_action(
+        "Edit", "State", lambda: seen.append((owned.has_items, owned.dispatching))
+    )
     assert owned.has_items and not owned.dispatching
     owned.action(token).trigger()
     assert seen == [(True, True)] and not errors
@@ -705,7 +742,9 @@ def test_remove_menu_when_child_triggers_removal_then_children_disconnect_after_
     assert [a.text for a in bar.actions()] == ["File", "&Edit"]
 
 
-def test_remove_menu_when_qt_deletes_it_then_later_close_has_no_dead_action(monkeypatch):
+def test_remove_menu_when_qt_deletes_it_then_later_close_has_no_dead_action(
+    monkeypatch,
+):
     from PySide6 import QtCore, QtGui, QtWidgets
     from shiboken6 import isValid
 
@@ -738,5 +777,7 @@ def test_remove_when_deferred_undo_fails_inside_slot_then_error_goes_to_sink_not
     menus["File"].actions()[1].trigger()  # the removal fails later, not in the slot
     assert errors == [] and owned._reaper.active
     owned._reaper.fire()
-    assert [type(e) for e in errors] == [RuntimeError] and "remove victim" in str(errors[0])
+    assert [type(e) for e in errors] == [RuntimeError] and "remove victim" in str(
+        errors[0]
+    )
     assert victim not in owned._tokens and VIOLATIONS == []

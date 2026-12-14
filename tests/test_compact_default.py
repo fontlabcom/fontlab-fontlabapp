@@ -27,7 +27,9 @@ def restore_modules():
         if parent in saved and hasattr(saved[parent], leaf):
             attrs[name] = getattr(saved[parent], leaf)
     yield
-    for name in [n for n in sys.modules if n.startswith("fontlabapp") and n not in saved]:
+    for name in [
+        n for n in sys.modules if n.startswith("fontlabapp") and n not in saved
+    ]:
         del sys.modules[name]
     sys.modules.update(saved)
     for name, value in attrs.items():
@@ -35,7 +37,12 @@ def restore_modules():
         setattr(saved[parent], leaf, value)
     for name in list(sys.modules):
         parent, _, leaf = name.rpartition(".")
-        if name.startswith("fontlabapp") and name not in saved and parent in saved and hasattr(saved[parent], leaf):
+        if (
+            name.startswith("fontlabapp")
+            and name not in saved
+            and parent in saved
+            and hasattr(saved[parent], leaf)
+        ):
             delattr(saved[parent], leaf)
 
 
@@ -92,7 +99,9 @@ def tabs_for_stack():
     return tabs
 
 
-def test_owned_when_embedded_then_inset_follows_the_host_and_top_level_is_compact(studio_qt):
+def test_owned_when_embedded_then_inset_follows_the_host_and_top_level_is_compact(
+    studio_qt,
+):
     lifecycle = studio_qt.modules.lifecycle
     top = lifecycle.Owned(None)
     inner = lifecycle.Owned(top.widget)
@@ -103,12 +112,25 @@ def test_owned_when_embedded_then_inset_follows_the_host_and_top_level_is_compac
     in_tab = lifecycle.Owned(tabs)
     roomy = lifecycle.Owned(top.widget, compact=False)
     studio_qt.owned.extend([top, inner, in_stack, in_tab, in_tab_stack, roomy])
-    assert (margins(top.layout), top.layout.spacing()) == ((6, 6, 6, 6), 4), "top level: panel metrics"
-    assert (margins(inner.layout), inner.layout.spacing()) == ((0, 0, 0, 0), 4), "in another Owned: host insets"
-    assert (margins(in_stack.layout), in_stack.layout.spacing()) == ((6, 6, 6, 6), 4), "a stand-alone stack supplies nothing"
-    assert (margins(in_tab_stack.layout), in_tab_stack.layout.spacing()) == ((6, 6, 6, 6), 4), "tab widget's page stack"
-    assert (margins(in_tab.layout), in_tab.layout.spacing()) == ((6, 6, 6, 6), 4), "a tab page has no inset of its own"
-    assert margins(roomy.layout) != (0, 0, 0, 0) and roomy.layout.spacing() != 4, "compact=False opts out"
+    assert (margins(top.layout), top.layout.spacing()) == ((6, 6, 6, 6), 4), (
+        "top level: panel metrics"
+    )
+    assert (margins(inner.layout), inner.layout.spacing()) == ((0, 0, 0, 0), 4), (
+        "in another Owned: host insets"
+    )
+    assert (margins(in_stack.layout), in_stack.layout.spacing()) == ((6, 6, 6, 6), 4), (
+        "a stand-alone stack supplies nothing"
+    )
+    assert (margins(in_tab_stack.layout), in_tab_stack.layout.spacing()) == (
+        (6, 6, 6, 6),
+        4,
+    ), "tab widget's page stack"
+    assert (margins(in_tab.layout), in_tab.layout.spacing()) == ((6, 6, 6, 6), 4), (
+        "a tab page has no inset of its own"
+    )
+    assert margins(roomy.layout) != (0, 0, 0, 0) and roomy.layout.spacing() != 4, (
+        "compact=False opts out"
+    )
 
 
 def test_create_dialog_when_build_makes_roomy_layout_then_compact(binding):
@@ -175,7 +197,9 @@ def restore_modules():
 
     saved = {n: m for n, m in sys.modules.items() if n.startswith("fontlabapp")}
     yield
-    for name in [n for n in sys.modules if n.startswith("fontlabapp") and n not in saved]:
+    for name in [
+        n for n in sys.modules if n.startswith("fontlabapp") and n not in saved
+    ]:
         del sys.modules[name]
     for name, module in saved.items():
         sys.modules[name] = module
@@ -193,16 +217,22 @@ def _fresh(studio_qt, monkeypatch, *names):
     return [importlib.import_module(name) for name in names]
 
 
-def test_font_browser_when_created_then_compact_metrics(studio_qt, monkeypatch, restore_modules):
+def test_font_browser_when_created_then_compact_metrics(
+    studio_qt, monkeypatch, restore_modules
+):
     (fonts,) = _fresh(studio_qt, monkeypatch, "fontlabapp.fontui.fonts")
     window = fonts.FontBrowser((), follow=False)
     studio_qt.owned.append(window)
     assert margins(window.layout) == (6, 6, 6, 6) and window.layout.spacing() == 4
 
 
-def test_designspace_panel_when_created_then_compact_metrics(studio_qt, monkeypatch, restore_modules):
+def test_designspace_panel_when_created_then_compact_metrics(
+    studio_qt, monkeypatch, restore_modules
+):
     (mod,) = _fresh(studio_qt, monkeypatch, "fontlabapp.fontui.designspace")
-    space = NS(axes=[], sources=[], instances=[], defaults=lambda: {}, location=lambda *a: None)
+    space = NS(
+        axes=[], sources=[], instances=[], defaults=lambda: {}, location=lambda *a: None
+    )
     window = mod.DesignspacePanel(space)
     studio_qt.owned.append(window)
     assert margins(window.layout) == (6, 6, 6, 6) and window.layout.spacing() == 4
@@ -210,11 +240,27 @@ def test_designspace_panel_when_created_then_compact_metrics(studio_qt, monkeypa
 
 DEMOS = [  # script, fontui factory, how the demo script makes its model
     ("Designspace Panel Demo", "designspace_panel", lambda n: n["SampleDesignspace"]()),
-    ("Font Info Editor Demo", "font_info_editor", lambda n: n["SampleFont"](n["sample_info"]())),
-    ("Font Browser Demo", "font_browser", lambda n: [n["sample_ufo"](*f) for f in n["FONTS"]]),
-    ("Groups Editor Demo", "groups_editor", lambda n: n["SampleFont"](n["sample_ufo"]())),
+    (
+        "Font Info Editor Demo",
+        "font_info_editor",
+        lambda n: n["SampleFont"](n["sample_info"]()),
+    ),
+    (
+        "Font Browser Demo",
+        "font_browser",
+        lambda n: [n["sample_ufo"](*f) for f in n["FONTS"]],
+    ),
+    (
+        "Groups Editor Demo",
+        "groups_editor",
+        lambda n: n["SampleFont"](n["sample_ufo"]()),
+    ),
     ("FontParts Features Editor Demo", "features_editor", lambda n: n["SampleFont"]()),
-    ("FontParts Kerning Editor Demo", "kerning_editor", lambda n: n["SampleFont"](n["sample_ufo"]())),
+    (
+        "FontParts Kerning Editor Demo",
+        "kerning_editor",
+        lambda n: n["SampleFont"](n["sample_ufo"]()),
+    ),
     ("Glyph Sequence Demo", "glyph_sequence", lambda n: n["sample_ufo"]()),
     ("Glyph Browser Demo", "glyph_browser", lambda n: n["sample_ufo"]()),
     ("Transform Editor Demo", "transform_editor", lambda n: n["sample_ufo"]()),
@@ -232,14 +278,27 @@ def test_editor_demo_when_built_in_real_qt_then_total_outer_inset_is_six(
 
     from _demo_support import run_script, script_path
 
-    keep = {"fontlabapp.fontui", "fontlabapp.fontui.lifecycle", "fontlabapp.fontui.table", "fontlabapp.fontui.appshell"}
-    for name in [n for n in sys.modules if n.startswith("fontlabapp.fontui.") and n not in keep]:
-        monkeypatch.delitem(sys.modules, name)  # rebind the editors to this test's real Qt
+    keep = {
+        "fontlabapp.fontui",
+        "fontlabapp.fontui.lifecycle",
+        "fontlabapp.fontui.table",
+        "fontlabapp.fontui.appshell",
+    }
+    for name in [
+        n for n in sys.modules if n.startswith("fontlabapp.fontui.") and n not in keep
+    ]:
+        monkeypatch.delitem(
+            sys.modules, name
+        )  # rebind the editors to this test's real Qt
     fly_fontui = ModuleType("fly.ap.fontui")
     real = importlib.import_module("fontlabapp.fontui")
-    if factory == "kerning_editor":  # its filter reads PythonQt's `.text` property (a method in PySide6)
+    if (
+        factory == "kerning_editor"
+    ):  # its filter reads PythonQt's `.text` property (a method in PySide6)
         kerning = importlib.import_module("fontlabapp.fontui.kerning")
-        monkeypatch.setattr(kerning.KerningEditor, "fill", lambda self, pairs=None: None)
+        monkeypatch.setattr(
+            kerning.KerningEditor, "fill", lambda self, pairs=None: None
+        )
     setattr(fly_fontui, factory, getattr(real, factory))
     monkeypatch.setitem(sys.modules, "fly.ap.fontui", fly_fontui)
     names = run_script(script_path("Font Editors", title), "imported")
@@ -248,7 +307,9 @@ def test_editor_demo_when_built_in_real_qt_then_total_outer_inset_is_six(
     demo = names["Demo"](*args)
     main = GUI.QMainWindow()  # keep a reference: the dialog dies with it
     demo.owned = widgets.create_dialog(main, "T", demo.build)
-    assert margins(demo.editor.widget.parentWidget().layout()) == (6, 6, 6, 6), "dialog supplies the inset"
+    assert margins(demo.editor.widget.parentWidget().layout()) == (6, 6, 6, 6), (
+        "dialog supplies the inset"
+    )
     assert margins(demo.editor.layout) == (0, 0, 0, 0), "the panel root adds none"
     demo.owned.close()
 
@@ -260,13 +321,23 @@ def _shaped(factory_name, make_args):
         layout = GUI.QVBoxLayout(content)
         content.editor = getattr(fontui, factory_name)(*make_args(), parent=content)
         layout.addWidget(content.editor.widget)
+
     return build
 
 
 SHAPES = [  # the four src windows hand-build `QVBoxLayout(content)` + `factory(parent=content)` like this
-    ("features_editor (feature_proof.py:61)", lambda: _shaped("features_editor", lambda: (_FakeFont(),))),
-    ("glyph_sequence (feature_proof.py:63, detached_transform.py:255)", lambda: _shaped("glyph_sequence", lambda: (_FakeFont(),))),
-    ("transform_editor (batch_recipes.py:39, detached_transform.py:248)", lambda: _shaped("transform_editor", lambda: (None,))),
+    (
+        "features_editor (feature_proof.py:61)",
+        lambda: _shaped("features_editor", lambda: (_FakeFont(),)),
+    ),
+    (
+        "glyph_sequence (feature_proof.py:63, detached_transform.py:255)",
+        lambda: _shaped("glyph_sequence", lambda: (_FakeFont(),)),
+    ),
+    (
+        "transform_editor (batch_recipes.py:39, detached_transform.py:248)",
+        lambda: _shaped("transform_editor", lambda: (None,)),
+    ),
 ]
 
 
@@ -287,19 +358,32 @@ class _FakeFont:
 
 
 @pytest.mark.parametrize("label,builder", SHAPES, ids=[s[0] for s in SHAPES])
-def test_src_window_shapes_when_built_in_dialog_then_total_outer_inset_is_six(restore_modules, binding, studio_qt, monkeypatch, label, builder):
+def test_src_window_shapes_when_built_in_dialog_then_total_outer_inset_is_six(
+    restore_modules, binding, studio_qt, monkeypatch, label, builder
+):
     import sys
 
-    keep = {"fontlabapp.fontui", "fontlabapp.fontui.lifecycle", "fontlabapp.fontui.table", "fontlabapp.fontui.appshell"}
-    for name in [n for n in sys.modules if n.startswith("fontlabapp.fontui.") and n not in keep]:
+    keep = {
+        "fontlabapp.fontui",
+        "fontlabapp.fontui.lifecycle",
+        "fontlabapp.fontui.table",
+        "fontlabapp.fontui.appshell",
+    }
+    for name in [
+        n for n in sys.modules if n.startswith("fontlabapp.fontui.") and n not in keep
+    ]:
         monkeypatch.delitem(sys.modules, name)
     main = GUI.QMainWindow()
     seen = {}
     build = builder()
-    owned = widgets.create_dialog(main, "T", lambda content: (build(content), seen.update(editor=content.editor)))
+    owned = widgets.create_dialog(
+        main, "T", lambda content: (build(content), seen.update(editor=content.editor))
+    )
     editor = seen["editor"]
     assert margins(editor.widget.parentWidget().layout()) == (6, 6, 6, 6)
-    assert margins(editor.layout) == (0, 0, 0, 0), "the embedded root adds no second inset"
+    assert margins(editor.layout) == (0, 0, 0, 0), (
+        "the embedded root adds no second inset"
+    )
     owned.close()
 
 
@@ -307,29 +391,51 @@ def test_add_tab_when_owned_built_in_a_root_then_page_reads_tab_inset(studio_qt)
     lifecycle, appshell = studio_qt.modules.lifecycle, studio_qt.modules.appshell
     shell = appshell.AppShell("T", None, package=lambda: None)
     studio_qt.owned.append(shell)
-    pages = {name: lifecycle.Owned(shell.widget, compact=name != "roomy") for name in ("added", "never", "roomy")}
-    assert all(margins(p.layout) == (0, 0, 0, 0) or name == "roomy" for name, p in pages.items())
+    pages = {
+        name: lifecycle.Owned(shell.widget, compact=name != "roomy")
+        for name in ("added", "never", "roomy")
+    }
+    assert all(
+        margins(p.layout) == (0, 0, 0, 0) or name == "roomy"
+        for name, p in pages.items()
+    )
     for name in ("added", "roomy"):
         shell.add_tab(NS(build=lambda app, page=pages[name]: page, title=name))
-    assert (margins(pages["added"].layout), pages["added"].layout.spacing()) == ((6, 6, 6, 6), 4)
-    assert margins(pages["never"].layout) == (0, 0, 0, 0) and pages["never"].layout.spacing() == 4
-    assert margins(pages["roomy"].layout) == qt_default(), "compact=False stays at exact Qt defaults"
+    assert (margins(pages["added"].layout), pages["added"].layout.spacing()) == (
+        (6, 6, 6, 6),
+        4,
+    )
+    assert (
+        margins(pages["never"].layout) == (0, 0, 0, 0)
+        and pages["never"].layout.spacing() == 4
+    )
+    assert margins(pages["roomy"].layout) == qt_default(), (
+        "compact=False stays at exact Qt defaults"
+    )
 
 
-def test_add_tab_when_page_hosts_an_inner_owned_then_inner_stays_zero_and_about_is_plain(studio_qt):
+def test_add_tab_when_page_hosts_an_inner_owned_then_inner_stays_zero_and_about_is_plain(
+    studio_qt,
+):
     lifecycle, appshell = studio_qt.modules.lifecycle, studio_qt.modules.appshell
     shell = appshell.AppShell("T", None, package=lambda: None)
     studio_qt.owned.append(shell)
-    page = lifecycle.Owned(shell.widget)  # Hint Tools / Open Contours: Owned(shell.widget), then add_tab
+    page = lifecycle.Owned(
+        shell.widget
+    )  # Hint Tools / Open Contours: Owned(shell.widget), then add_tab
     inner = lifecycle.Owned(page.widget)
     shell.add_tab(NS(build=lambda app: page, title="Page"))
     assert margins(page.layout) == (6, 6, 6, 6) and page.layout.spacing() == 4
     assert margins(inner.layout) == (0, 0, 0, 0), "an inner Owned adds no second inset"
     about = shell.about
-    assert about.layout() is None, "About is a plain label: it has no layout of its own to inset"
+    assert about.layout() is None, (
+        "About is a plain label: it has no layout of its own to inset"
+    )
 
 
-def test_owned_when_compact_false_inside_compacted_host_then_qt_defaults_and_sibling_zero(restore_modules, binding, studio_qt):
+def test_owned_when_compact_false_inside_compacted_host_then_qt_defaults_and_sibling_zero(
+    restore_modules, binding, studio_qt
+):
     lifecycle = studio_qt.modules.lifecycle
     seen = {}
 
@@ -347,7 +453,9 @@ def test_owned_when_compact_false_inside_compacted_host_then_qt_defaults_and_sib
     owned.close()
 
 
-def test_add_tab_when_builder_returns_an_owned_root_widget_then_page_reads_tab_inset(studio_qt):
+def test_add_tab_when_builder_returns_an_owned_root_widget_then_page_reads_tab_inset(
+    studio_qt,
+):
     lifecycle, appshell = studio_qt.modules.lifecycle, studio_qt.modules.appshell
     shell = appshell.AppShell("T", None, package=lambda: None)
     studio_qt.owned.append(shell)
@@ -371,7 +479,9 @@ def _wrapper(parent_layout_host, roots):
     return wrapper, layout
 
 
-def test_add_tab_when_builder_returns_plain_wrappers_then_total_inset_is_six_even_nested(studio_qt):
+def test_add_tab_when_builder_returns_plain_wrappers_then_total_inset_is_six_even_nested(
+    studio_qt,
+):
     lifecycle, appshell = studio_qt.modules.lifecycle, studio_qt.modules.appshell
     shell = appshell.AppShell("T", None, package=lambda: None)
     studio_qt.owned.append(shell)
@@ -381,8 +491,15 @@ def test_add_tab_when_builder_returns_plain_wrappers_then_total_inset_is_six_eve
     wrapper, layout = _wrapper(None, [outer_owned.widget, nested])
     shell.add_tab(NS(build=lambda app: wrapper, title="W"))
     assert (margins(layout), layout.spacing()) == ((6, 6, 6, 6), 4)
-    assert margins(nested_layout) == (0, 0, 0, 0), "a nested wrapper adds no second inset"
-    assert margins(inner.layout) == (0, 0, 0, 0) and margins(outer_owned.layout) == (0, 0, 0, 0)
+    assert margins(nested_layout) == (0, 0, 0, 0), (
+        "a nested wrapper adds no second inset"
+    )
+    assert margins(inner.layout) == (0, 0, 0, 0) and margins(outer_owned.layout) == (
+        0,
+        0,
+        0,
+        0,
+    )
     assert inner.layout.spacing() == 4 and nested_layout.spacing() == 4
 
 
@@ -396,11 +513,21 @@ def test_add_tab_when_page_is_a_layoutless_widget_then_it_is_left_alone(studio_q
 
 
 def test_add_tab_when_kerning_panel_is_built_by_its_real_class_then_wrapper_six_and_table_root_zero(
-        restore_modules, isolated_studio_modules, studio_qt, monkeypatch):
+    restore_modules, isolated_studio_modules, studio_qt, monkeypatch
+):
     import sys
 
-    for name in [n for n in sys.modules if n.startswith("fontlabapp.fontui.") and n not in
-                 {"fontlabapp.fontui.lifecycle", "fontlabapp.fontui.table", "fontlabapp.fontui.appshell"}]:
+    for name in [
+        n
+        for n in sys.modules
+        if n.startswith("fontlabapp.fontui.")
+        and n
+        not in {
+            "fontlabapp.fontui.lifecycle",
+            "fontlabapp.fontui.table",
+            "fontlabapp.fontui.appshell",
+        }
+    ]:
         monkeypatch.delitem(sys.modules, name)
     import importlib
 

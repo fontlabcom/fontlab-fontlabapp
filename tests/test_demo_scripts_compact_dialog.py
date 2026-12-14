@@ -34,13 +34,20 @@ def margins(layout):
     return (m.left(), m.top(), m.right(), m.bottom())
 
 
-def test_compact_dialog_when_main_then_real_compact_metrics_and_view_above_controls(app) -> None:
+def test_compact_dialog_when_main_then_real_compact_metrics_and_view_above_controls(
+    app,
+) -> None:
     names = run_script(DEMO)
     (dialog,) = names["_KEEP"]
     outer = dialog.layout()
-    assert margins(outer) == (0, 0, 0, 0), "split_view lets the view reach the window edges"
+    assert margins(outer) == (0, 0, 0, 0), (
+        "split_view lets the view reach the window edges"
+    )
     view, controls = outer.itemAt(0).widget(), outer.itemAt(1).widget()
-    assert isinstance(view, QtWidgets.QGraphicsView) and view.frameShape() == QtWidgets.QFrame.NoFrame
+    assert (
+        isinstance(view, QtWidgets.QGraphicsView)
+        and view.frameShape() == QtWidgets.QFrame.NoFrame
+    )
     assert outer.stretch(0) == 1, "the view takes all extra space"
     assert margins(controls.layout()) == (compact.MARGIN,) * 4
     assert controls.layout().spacing() == compact.SPACING
@@ -64,4 +71,7 @@ def test_compact_dialog_when_imported_then_nothing_runs(app) -> None:
 def test_demo_source_when_wiring_close_then_uses_lambda_not_bound_cpp_method() -> None:
     """FontLab 9.1.9813 PythonQt ignores a bound C++ method as a slot (native probe p17)."""
     source = DEMO.read_text(encoding="utf-8")
-    assert "clicked.connect(dialog.close)" not in source and "clicked.connect(lambda" in source
+    assert (
+        "clicked.connect(dialog.close)" not in source
+        and "clicked.connect(lambda" in source
+    )

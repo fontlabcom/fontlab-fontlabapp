@@ -139,12 +139,22 @@ def report(package: Any, master: str, names: list[str]) -> dict:
 class EnergyPanel(Panel):
     def __init__(self, tool: Tool) -> None:
         super().__init__(tool)
-        self.grid = self.table(["Glyph", "Right sidebearing Δ", "Left sidebearing Δ", "Right samples",
-                                "Left samples"], self.row_chosen)
+        self.grid = self.table(
+            [
+                "Glyph",
+                "Right sidebearing Δ",
+                "Left sidebearing Δ",
+                "Right samples",
+                "Left samples",
+            ],
+            self.row_chosen,
+        )
         buttons = QtGui.QHBoxLayout()
         self.layout.addLayout(buttons)
         button(self.widget, buttons, "Use selection", tool.reload)
-        self.open_button = button(self.widget, buttons, "Open report", lambda: self.run(self.open_report))
+        self.open_button = button(
+            self.widget, buttons, "Open report", lambda: self.run(self.open_report)
+        )
         self.result: dict | None = None
 
     def refresh(self) -> None:
@@ -165,8 +175,16 @@ class EnergyPanel(Panel):
                     f"{r['evaluated_pairs']} pairs; {r['kept_pair_count']} ambiguous pairs kept. Read-only."
                 )
                 rows = [
-                    (s["glyph"], r["master"], (delta(s["right_sidebearing_delta"]), delta(s["left_sidebearing_delta"]),
-                                              s["right_sample_count"], s["left_sample_count"]))
+                    (
+                        s["glyph"],
+                        r["master"],
+                        (
+                            delta(s["right_sidebearing_delta"]),
+                            delta(s["left_sidebearing_delta"]),
+                            s["right_sample_count"],
+                            s["left_sample_count"],
+                        ),
+                    )
                     for s in r["independent_spacing_suggestions"]
                 ]
         self.grid.set_rows(rows)
@@ -179,7 +197,19 @@ class EnergyPanel(Panel):
         """Show the full report in the shared read-only JSON report window."""
         if self.result is None:
             raise ValueError("Select glyphs in the Font window first.")
-        return self.tool.backends().reports.show_report(self.result, title=f"{TITLE} — Read-only", key=KEY)
+        return self.tool.backends().reports.show_report(
+            self.result, title=f"{TITLE} — Read-only", key=KEY
+        )
 
 
-__all__ = ["DETAIL_LIMIT", "KEY", "TITLE", "EnergyPanel", "analyze", "effective", "energy", "report", "side_index"]
+__all__ = [
+    "DETAIL_LIMIT",
+    "KEY",
+    "TITLE",
+    "EnergyPanel",
+    "analyze",
+    "effective",
+    "energy",
+    "report",
+    "side_index",
+]

@@ -58,14 +58,25 @@ def export_csv(
 class PairsPanel(Panel):
     def __init__(self, tool: Tool) -> None:
         super().__init__(tool)
-        self.master = row(self.widget, self.layout, "Master", combo(self.widget, [], self.contain(self.show_rows)))
-        self.filter = line_edit(self.widget, placeholder="Filter: T, @L_A, =V …", slot=self.contain(self.show_rows))
+        self.master = row(
+            self.widget,
+            self.layout,
+            "Master",
+            combo(self.widget, [], self.contain(self.show_rows)),
+        )
+        self.filter = line_edit(
+            self.widget,
+            placeholder="Filter: T, @L_A, =V …",
+            slot=self.contain(self.show_rows),
+        )
         self.layout.addWidget(self.filter)
         self.grid = self.table(["Left", "Right", "Value"], self.row_chosen)
         buttons = QtGui.QHBoxLayout()
         self.layout.addLayout(buttons)
         button(self.widget, buttons, "Refresh", tool.reload)
-        self.export_button = button(self.widget, buttons, "Export CSV…", lambda: self.run(self.export))
+        self.export_button = button(
+            self.widget, buttons, "Export CSV…", lambda: self.run(self.export)
+        )
         self.pairs: dict = {}
         self.rows: list[tuple[str, str, float]] = []
         self.dialog: Any = None
@@ -90,19 +101,33 @@ class PairsPanel(Panel):
 
     def show_rows(self) -> None:
         tool, master = self.tool, self.chosen()
-        self.snapshot = fontui.kerning_snapshot(tool.package) if tool.package is not None else None
-        self.pairs = kerning_pairs(tool.package, master) if tool.package is not None and master else {}
+        self.snapshot = (
+            fontui.kerning_snapshot(tool.package) if tool.package is not None else None
+        )
+        self.pairs = (
+            kerning_pairs(tool.package, master)
+            if tool.package is not None and master
+            else {}
+        )
         text = get(self.filter.text)
         self.rows = filtered(self.pairs, text)
         if tool.package is None:
             self.subtitle.setText("Open a font first.")
         else:
-            classes = sum(1 for a, b in self.pairs if a.startswith("@") or b.startswith("@"))
-            self.subtitle.setText(f"{master}: {len(self.pairs)} pairs, {classes} of them with a class side")
+            classes = sum(
+                1 for a, b in self.pairs if a.startswith("@") or b.startswith("@")
+            )
+            self.subtitle.setText(
+                f"{master}: {len(self.pairs)} pairs, {classes} of them with a class side"
+            )
         self.grid.set_rows([(a, master, (b, v)) for a, b, v in self.rows])
         self.export_button.setEnabled(bool(self.rows))
         if tool.package is not None:
-            tool.say(f"{len(self.rows)} of {len(self.pairs)} pairs" if text.strip() else f"{len(self.pairs)} pairs")
+            tool.say(
+                f"{len(self.rows)} of {len(self.pairs)} pairs"
+                if text.strip()
+                else f"{len(self.pairs)} pairs"
+            )
 
     def row_chosen(self, name: str, master: Any) -> None:
         """Preview the chosen row's pair (first column left side, second column right side) on its master."""
@@ -120,23 +145,32 @@ class PairsPanel(Panel):
         self.check_source()
         dialog = self.dialog
         if dialog is None:
-            dialog = self.dialog = QtGui.QFileDialog(self.widget, "Export kerning pairs")
+            dialog = self.dialog = QtGui.QFileDialog(
+                self.widget, "Export kerning pairs"
+            )
             dialog.setAcceptMode(QtGui.QFileDialog.AcceptSave)
             dialog.setNameFilter("CSV files (*.csv)")
             dialog.setDefaultSuffix("csv")
             dialog.selectFile(f"kerning-{self.chosen()}.csv")
-            self.tool.shell.connect(dialog.fileSelected, lambda path: self.run(lambda: self.write(path)))
+            self.tool.shell.connect(
+                dialog.fileSelected, lambda path: self.run(lambda: self.write(path))
+            )
         dialog.open()
 
     def check_source(self) -> None:
         self.tool.shell.package()
-        if self.snapshot is None or fontui.kerning_snapshot(self.tool.package) != self.snapshot:
+        if (
+            self.snapshot is None
+            or fontui.kerning_snapshot(self.tool.package) != self.snapshot
+        ):
             raise ValueError("Kerning results are stale; refresh before exporting.")
 
     def write(self, path: str) -> int:
         self.check_source()
-        rows = [self.rows[self.grid.proxy.mapToSource(self.grid.proxy.index(n, 0)).row()]
-                for n in range(self.grid.proxy.rowCount())]
+        rows = [
+            self.rows[self.grid.proxy.mapToSource(self.grid.proxy.index(n, 0)).row()]
+            for n in range(self.grid.proxy.rowCount())
+        ]
         count = export_csv(rows, self.chosen(), path)
         self.last_export = {"path": path, "pairs": count}
         self.tool.say(f"Exported {count} pairs to {pathlib.Path(path).name}")

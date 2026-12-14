@@ -26,7 +26,11 @@ REFUSED = ("\0", " ", " ", " ")
 
 def passages(language: str) -> tuple[str, ...]:
     """The bundled passages of ``language`` (``english`` or ``spanish``), in source order."""
-    data = json.loads(files("fontlabapp").joinpath("proof", "real_text_passages.json").read_text(encoding="utf-8"))
+    data = json.loads(
+        files("fontlabapp")
+        .joinpath("proof", "real_text_passages.json")
+        .read_text(encoding="utf-8")
+    )
     return tuple(data[language])
 
 
@@ -51,7 +55,9 @@ def open_current(language: str, context: Context) -> None:
     package = current_package()
     if package is None:
         raise ValueError(NO_FONT)
-    proof_studio_backends().text_tab.open_text_tab(context.text(), expected_id=int(package.id))
+    proof_studio_backends().text_tab.open_text_tab(
+        context.text(), expected_id=int(package.id)
+    )
 
 
 def open_tab(language: str) -> None:
@@ -59,7 +65,9 @@ def open_tab(language: str) -> None:
     package = current_package()
     if package is None:
         raise ValueError(NO_FONT)
-    proof_studio_backends().text_tab.open_text_tab(proof_text(language), expected_id=int(package.id))
+    proof_studio_backends().text_tab.open_text_tab(
+        proof_text(language), expected_id=int(package.id)
+    )
 
 
 GENERATOR = Generator(

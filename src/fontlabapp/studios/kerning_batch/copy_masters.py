@@ -34,9 +34,14 @@ MODES = [
 ]
 
 
-def copy_edits(edit: Any, pairs: dict, source: str, targets: list[str], mode: str, percent: float) -> dict:
+def copy_edits(
+    edit: Any, pairs: dict, source: str, targets: list[str], mode: str, percent: float
+) -> dict:
     """``{target: {pair: value or None}}`` for each ticked target, from one snapshot's pairs."""
-    return {target: edit.copy_plan(pairs[source], pairs[target], mode, percent) for target in targets}
+    return {
+        target: edit.copy_plan(pairs[source], pairs[target], mode, percent)
+        for target in targets
+    }
 
 
 class CopyPanel(Panel):
@@ -45,13 +50,36 @@ class CopyPanel(Panel):
     def __init__(self, tool: Tool) -> None:
         super().__init__(tool)
         form = self.layout
-        self.source = row(self.widget, form, "From", combo(self.widget, [], self.rebuild))
-        self.percent = row(self.widget, form, "Scale",
-                           spin(self.widget, 0.0, 400.0, 100.0, suffix=" %", decimals=1, slot=self.update))
-        self.mode = row(self.widget, form, "Mode", combo(self.widget, [text for text, _ in MODES], self.update))
+        self.source = row(
+            self.widget, form, "From", combo(self.widget, [], self.rebuild)
+        )
+        self.percent = row(
+            self.widget,
+            form,
+            "Scale",
+            spin(
+                self.widget,
+                0.0,
+                400.0,
+                100.0,
+                suffix=" %",
+                decimals=1,
+                slot=self.update,
+            ),
+        )
+        self.mode = row(
+            self.widget,
+            form,
+            "Mode",
+            combo(self.widget, [text for text, _ in MODES], self.update),
+        )
         label(self.widget, form, "To masters")
-        self.targets = CheckTable(self.widget, form, ["Master", "Pairs now", "Added", "Changed", "Removed"],
-                                  self.toggled)
+        self.targets = CheckTable(
+            self.widget,
+            form,
+            ["Master", "Pairs now", "Added", "Changed", "Removed"],
+            self.toggled,
+        )
         self.count = label(self.widget, form)
         buttons = QtGui.QHBoxLayout()
         form.addLayout(buttons)
@@ -71,7 +99,11 @@ class CopyPanel(Panel):
         return MODES[get(self.mode.currentIndex)][1]
 
     def chosen_targets(self) -> list[str]:
-        return [m for m in self.tool.masters if self.checked.get(m) and m != self.source_master()]
+        return [
+            m
+            for m in self.tool.masters
+            if self.checked.get(m) and m != self.source_master()
+        ]
 
     def set_targets(self, names: list[str]) -> None:
         """Tick exactly these target masters (used by scripts and tests)."""
@@ -106,7 +138,10 @@ class CopyPanel(Panel):
         if self.filling:
             return
         others = [m for m in self.tool.masters if m != self.source_master()]
-        self.targets.set_rows([(m, "", "", "", "") for m in others], [bool(self.checked.get(m)) for m in others])
+        self.targets.set_rows(
+            [(m, "", "", "", "") for m in others],
+            [bool(self.checked.get(m)) for m in others],
+        )
         self.update()
 
     def update(self) -> None:
@@ -123,9 +158,17 @@ class CopyPanel(Panel):
             self.snapshot = snapshot = fontui.kerning_snapshot(tool.package)
             source = self.source_master()
             chosen = self.chosen_targets()
-            self.edits = copy_edits(tool.backends().edit, snapshot.pairs, source, chosen, self.mode_key(),
-                                    get(self.percent.value))
-            self.subtitle.setText(f"{source} has {len(snapshot.pairs[source])} pairs. Tick the masters that receive them.")
+            self.edits = copy_edits(
+                tool.backends().edit,
+                snapshot.pairs,
+                source,
+                chosen,
+                self.mode_key(),
+                get(self.percent.value),
+            )
+            self.subtitle.setText(
+                f"{source} has {len(snapshot.pairs[source])} pairs. Tick the masters that receive them."
+            )
             self.targets.filling = True
             self.targets.view.setSortingEnabled(False)
             for number in range(get(self.targets.view.rowCount)):
@@ -133,7 +176,9 @@ class CopyPanel(Panel):
                 target = snapshot.pairs[master]
                 numbers = [len(target), "", "", ""]
                 if master in self.edits:
-                    added, changed, removed = tool.backends().edit.summary(target, self.edits[master])
+                    added, changed, removed = tool.backends().edit.summary(
+                        target, self.edits[master]
+                    )
                     numbers = [len(target), added, changed, removed]
                     total += added + changed + removed
                 for column, value in enumerate(numbers, 1):
@@ -148,8 +193,11 @@ class CopyPanel(Panel):
             self.apply_button.setEnabled(False)
             return
         n = len(chosen)
-        self.count.setText(f"{total} pair edits in {n} master{'s' if n != 1 else ''}" if chosen
-                           else "Tick at least one target master")
+        self.count.setText(
+            f"{total} pair edits in {n} master{'s' if n != 1 else ''}"
+            if chosen
+            else "Tick at least one target master"
+        )
         self.apply_button.setEnabled(bool(chosen) and total > 0)
 
     def ready(self) -> bool:
@@ -162,11 +210,23 @@ class CopyPanel(Panel):
 
         def write() -> bool:
             edit = self.tool.backends().edit
-            result = {m: edit.summary(snapshot.pairs[m], changes) for m, changes in edits.items()}
-            done = self.tool.write(self.ACTION, f"kerning from {source} to {', '.join(edits)}", edits, snapshot)
+            result = {
+                m: edit.summary(snapshot.pairs[m], changes)
+                for m, changes in edits.items()
+            }
+            done = self.tool.write(
+                self.ACTION,
+                f"kerning from {source} to {', '.join(edits)}",
+                edits,
+                snapshot,
+            )
             self.tool.reload()
-            self.tool.say("Copied: " + " · ".join(f"{m} +{a} ~{c} −{r}" for m, (a, c, r) in result.items())
-                          if done else f"{self.tool.app}: nothing changed.")
+            self.tool.say(
+                "Copied: "
+                + " · ".join(f"{m} +{a} ~{c} −{r}" for m, (a, c, r) in result.items())
+                if done
+                else f"{self.tool.app}: nothing changed."
+            )
             return done
 
         done = bool(self.run(write))

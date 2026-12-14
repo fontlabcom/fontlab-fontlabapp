@@ -49,7 +49,9 @@ class Removal:
     foreground_ids: tuple[int, ...]
 
 
-def plan(source: Snapshot, masters: bool, deadline: float | None = None) -> tuple[Removal, ...]:
+def plan(
+    source: Snapshot, masters: bool, deadline: float | None = None
+) -> tuple[Removal, ...]:
     """Preserve font/layer order; reject unrepresentable relationships prewrite.
 
     A native fallback can share one mask between a master and an auxiliary.
@@ -80,10 +82,16 @@ def plan(source: Snapshot, masters: bool, deadline: float | None = None) -> tupl
             or background.glyph_id != row.glyph_id
             or background.glyph != row.glyph
         ):
-            raise ValueError("Background mapping is missing or has an invalid owner/role.")
+            raise ValueError(
+                "Background mapping is missing or has an invalid owner/role."
+            )
         linked.setdefault(background.identity, []).append(row)
-    if not masters and any(row.mask and row.identity not in linked for row in source.layers):
-        raise ValueError("An unmapped background mask cannot identify its original layer.")
+    if not masters and any(
+        row.mask and row.identity not in linked for row in source.layers
+    ):
+        raise ValueError(
+            "An unmapped background mask cannot identify its original layer."
+        )
     result, seen = [], set()
     for row in source.layers:
         checkpoint()
@@ -96,15 +104,22 @@ def plan(source: Snapshot, masters: bool, deadline: float | None = None) -> tupl
             raise ValueError("Background is shared with an excluded auxiliary layer.")
         background = by_id[row.background]
         result.append(
-            Removal(row.glyph_id, row.glyph, background.identity, background.name,
-                    tuple(owner.identity for owner in owners))
+            Removal(
+                row.glyph_id,
+                row.glyph,
+                background.identity,
+                background.name,
+                tuple(owner.identity for owner in owners),
+            )
         )
         seen.add(row.background)
     checkpoint()
     return tuple(result)
 
 
-def automatic_dependants(source: Snapshot, targets: set[str], deadline: float) -> list[str]:
+def automatic_dependants(
+    source: Snapshot, targets: set[str], deadline: float
+) -> list[str]:
     """Fence transitive automatic dependencies without an unbounded graph walk."""
     reverse: dict[str, set[str]] = {}
     automatic: set[str] = set()

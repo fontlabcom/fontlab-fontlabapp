@@ -60,11 +60,20 @@ class Studio:
             if package is None:
                 raise ValueError(NO_FONT)
             snapshot = fontui.kerning_snapshot(package)
-            if preserve and self.master is not None and self.master not in snapshot.masters:
-                raise ValueError(f"The captured master {self.master} is missing; reopen this tool.")
+            if (
+                preserve
+                and self.master is not None
+                and self.master not in snapshot.masters
+            ):
+                raise ValueError(
+                    f"The captured master {self.master} is missing; reopen this tool."
+                )
             masters, native = {}, {}
             for name in snapshot.masters:
-                classes = {g: (members, ROLES.get(mode, "")) for g, (members, mode) in snapshot.groups[name].items()}
+                classes = {
+                    g: (members, ROLES.get(mode, ""))
+                    for g, (members, mode) in snapshot.groups[name].items()
+                }
                 masters[name] = model.from_native(snapshot.pairs[name], classes)
                 native[name] = {
                     model._prefixed(g, side): "@" + g
@@ -72,7 +81,11 @@ class Studio:
                     for side in model.NATIVE_SIDES.get(role, ())
                 }
             self.masters, self.native, self.snapshot = masters, native, snapshot
-            self.current = self.master if preserve and self.master is not None else str(package.master)
+            self.current = (
+                self.master
+                if preserve and self.master is not None
+                else str(package.master)
+            )
             if not preserve and self.master not in self.masters:
                 self.master = self.current
         except (ValueError, RuntimeError, TypeError) as error:
@@ -92,13 +105,22 @@ class Studio:
         from PythonQt import QtGui
 
         panel = view.__self__
-        fields = {name: widget.text() if callable(widget.text) else widget.text
-                  for name, widget in vars(panel).items() if isinstance(widget, QtGui.QLineEdit)}
-        grid = {name: widget.text() if callable(widget.text) else widget.text
-                for name, widget in getattr(panel, "grid", {}).items()}
+        fields = {
+            name: widget.text() if callable(widget.text) else widget.text
+            for name, widget in vars(panel).items()
+            if isinstance(widget, QtGui.QLineEdit)
+        }
+        grid = {
+            name: widget.text() if callable(widget.text) else widget.text
+            for name, widget in getattr(panel, "grid", {}).items()
+        }
         table = getattr(panel, "table", None)
         filter_box = getattr(table, "filter_box", None)
-        filter_text = (filter_box.text() if callable(filter_box.text) else filter_box.text) if filter_box is not None else None
+        filter_text = (
+            (filter_box.text() if callable(filter_box.text) else filter_box.text)
+            if filter_box is not None
+            else None
+        )
         try:
             view()
         finally:
@@ -127,7 +149,9 @@ class Studio:
             try:
                 layer = font.getLayer(master)
             except (AttributeError, KeyError, ValueError) as error:
-                raise ValueError(f"Cannot read glyphs of {master}; make it the current master.") from error
+                raise ValueError(
+                    f"Cannot read glyphs of {master}; make it the current master."
+                ) from error
         if name not in layer:
             raise ValueError(f"Glyph {name} is not in the font.")
         return layer[name]
@@ -161,8 +185,13 @@ class Studio:
         label = f"{APP}: {action} {subject}"
         try:
             edits = {m: changes for m, changes in plan().items() if changes}
-            native = {m: {self.native_key(m, k): v for k, v in changes.items()} for m, changes in edits.items()}
-            done = bool(native) and fontui.write_kerning(package, native, label, expected=self.snapshot)
+            native = {
+                m: {self.native_key(m, k): v for k, v in changes.items()}
+                for m, changes in edits.items()
+            }
+            done = bool(native) and fontui.write_kerning(
+                package, native, label, expected=self.snapshot
+            )
         except WRITE_ERRORS as error:
             self.say(f"{APP}: {error}")
             return False
@@ -180,19 +209,28 @@ class Studio:
             raise ValueError(NO_FONT)
         return self.master, self.masters[self.master]
 
-    def set_pairs(self, action: str, subject: str, values: Sequence[tuple[str, str, float]]) -> bool:
+    def set_pairs(
+        self, action: str, subject: str, values: Sequence[tuple[str, str, float]]
+    ) -> bool:
         """Set each ``(left, right, value)`` on the selected master: the most specific record, else the class one."""
 
         def plan() -> Edits:
             master, data = self._target()
-            return {master: {model.target_key(data, left, right): value for left, right, value in values}}
+            return {
+                master: {
+                    model.target_key(data, left, right): value
+                    for left, right, value in values
+                }
+            }
 
         return self.write(action, subject, plan)
 
     def set_pair(self, left: str, right: str, value: float) -> bool:
         return self.set_pairs("kerning", pair_text(left, right), [(left, right, value)])
 
-    def set_grid(self, left: str, right: str, values: Mapping[str, float | None]) -> bool:
+    def set_grid(
+        self, left: str, right: str, values: Mapping[str, float | None]
+    ) -> bool:
         """Pair Editor grid: write each master's cell (None deletes that master's record), one Undo step."""
 
         def plan() -> Edits:
@@ -222,7 +260,9 @@ class Studio:
             if model.is_group(left) or model.is_group(right):
                 raise ValueError("Kern To Max needs two glyphs, not groups.")
             master, data = self._target()
-            value = model.kern_to_max(self.glyph(master, left).width, self.glyph(master, right).width)
+            value = model.kern_to_max(
+                self.glyph(master, left).width, self.glyph(master, right).width
+            )
             return {master: {model.target_key(data, left, right): value}}
 
         return self.write("Kern To Max", pair_text(left, right), plan)
@@ -252,7 +292,11 @@ class Studio:
 
         done = self.write("delete", subject, plan)
         if done and kept:
-            self.say(f"{self.status} Exceptions kept: " + "; ".join(dict.fromkeys(kept)) + ".")
+            self.say(
+                f"{self.status} Exceptions kept: "
+                + "; ".join(dict.fromkeys(kept))
+                + "."
+            )
         return done
 
     def steal(self, glyphs: Sequence[str], height: float) -> tuple[int, float, float]:
@@ -260,7 +304,9 @@ class Studio:
         if self.font() is None:
             raise ValueError(NO_FONT)
         if len(glyphs) != 4:
-            raise ValueError("Enter four glyph names: the pair to change, then the reference pair.")
+            raise ValueError(
+                "Enter four glyph names: the pair to change, then the reference pair."
+            )
         master, data = self._target()
         widths, spans = [], []
         for name in glyphs:

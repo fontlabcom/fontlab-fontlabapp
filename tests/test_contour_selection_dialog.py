@@ -7,6 +7,7 @@ import sys
 from types import SimpleNamespace as NS
 
 import pytest
+
 if os.environ.get("FONTLABAPP_TEST_QT5") == "1":
     from PyQt5 import QtCore, QtGui, QtWidgets, sip
 
@@ -27,9 +28,7 @@ def panel(monkeypatch):
     gui = NS(**{n: getattr(QtWidgets, n) for n in dir(QtWidgets) if n.startswith("Q")})
     gui.QLineEdit = LineEdit
     monkeypatch.setitem(sys.modules, "PythonQt", NS(QtCore=QtCore, QtGui=gui))
-    monkeypatch.delitem(
-        sys.modules, "fontlabapp.contours.selection.ui", raising=False
-    )
+    monkeypatch.delitem(sys.modules, "fontlabapp.contours.selection.ui", raising=False)
     mod = importlib.import_module("fontlabapp.contours.selection.ui")
     calls = []
     monkeypatch.setattr(mod, "capture", lambda **kwargs: "opening source")
@@ -149,7 +148,9 @@ def test_visible_dialog_closes_accepts_and_destroys_once(panel, terminal):
     elif terminal == "reject":
         widget.reject()
     else:
-        event = QtGui.QKeyEvent(QtCore.QEvent.KeyPress, QtCore.Qt.Key_Escape, QtCore.Qt.NoModifier)
+        event = QtGui.QKeyEvent(
+            QtCore.QEvent.KeyPress, QtCore.Qt.Key_Escape, QtCore.Qt.NoModifier
+        )
         QtWidgets.QApplication.sendEvent(widget, event)
     assert not widget.isVisible(), "Cleanup must not leave a visible closed owner."
     assert widget._closed and widget.source is None and not widget._connections

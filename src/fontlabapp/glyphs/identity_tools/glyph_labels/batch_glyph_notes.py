@@ -77,8 +77,15 @@ def plan_notes(
 
 
 def apply_notes(
-    native: Any, qtcore: Any, package_id: int, names: list[str], text: str, append: bool
-, *, disclosure: dict[str, Any] | None = None) -> list[str]:
+    native: Any,
+    qtcore: Any,
+    package_id: int,
+    names: list[str],
+    text: str,
+    append: bool,
+    *,
+    disclosure: dict[str, Any] | None = None,
+) -> list[str]:
     """Write the note to NAMES. One Undo step. Return the names changed.
 
     Refused glyphs are skipped. Raise ValueError for an empty selection, a
@@ -113,6 +120,7 @@ def apply_notes(
         stamp=qtcore.QDateTime.currentDateTimeUtc(),
     )
     import fontlabapp.core.edit_guards as _guards
+
     _guards.disclose(_done, disclosure)
     return [entry.name for entry, _ in todo]
 
@@ -234,6 +242,7 @@ def _dialog_type() -> type:
         def apply(self) -> None:
             """Write the note to the selected glyphs. One Undo step."""
             import fontlabapp.core.edit_guards as result_guards
+
             disclosure = {"pending_updates": (), "pending_note": ""}
             changed = apply_notes(
                 native,
@@ -242,14 +251,20 @@ def _dialog_type() -> type:
                 self.names,
                 self.note_input.toPlainText(),
                 self.mode.currentIndex == 1,
-            disclosure=disclosure)
+                disclosure=disclosure,
+            )
             self.last_result = {"glyphs": len(changed), "changed": changed}
             self.last_result.update(disclosure)
             self.reload()
             self.status.setText(
-                result_guards.append_note(("Updated the note on 1 glyph"
-                if len(changed) == 1
-                else f"Updated notes on {len(changed)} glyphs"), disclosure)
+                result_guards.append_note(
+                    (
+                        "Updated the note on 1 glyph"
+                        if len(changed) == 1
+                        else f"Updated notes on {len(changed)} glyphs"
+                    ),
+                    disclosure,
+                )
             )
 
     return BatchGlyphNotes

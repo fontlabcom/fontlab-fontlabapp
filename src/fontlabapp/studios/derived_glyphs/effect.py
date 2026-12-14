@@ -78,9 +78,11 @@ def _valid(layer: Any) -> bool:
 def ring_shape(layer: Any, line: int) -> Any:
     """Return one flShape: the stroked outline of ``layer`` with join loops removed."""
     from fontlabapp.fontui import outline_generators_backends
+
     outline_generators = outline_generators_backends()
     contour_copy = outline_generators.contour_copy
     from fontlabapp.fontui import outline_generators_backends
+
     ap = outline_generators_backends()
     qt = ap.qt
 
@@ -104,6 +106,7 @@ def ring_shape(layer: Any, line: int) -> Any:
 def layer_note(layer: Any, reason: str) -> str:
     """Return why ``layer`` gets no ring, or "" when it can get one."""
     from fontlabapp.fontui import outline_generators_backends
+
     outline_generators = outline_generators_backends()
     contour_copy = outline_generators.contour_copy
 
@@ -129,6 +132,7 @@ def survey(
 ) -> list[Row]:
     """Plan every glyph/master. Change nothing."""
     from fontlabapp.fontui import outline_generators_backends
+
     outline_generators = outline_generators_backends()
     contour_copy = outline_generators.contour_copy
     import fontlabapp.core.history.glyphs as history
@@ -167,13 +171,21 @@ def outline(
     RuntimeError with the Undo hint.
     """
     from fontlabapp.fontui import outline_generators_backends
+
     outline_generators = outline_generators_backends()
     contour_copy = outline_generators.contour_copy
     import fontlabapp.core.history.glyphs as history
 
     todo = [r for r in rows if not r.note]
     if not todo:
-        return {"pending_updates": (), "pending_note": "", "layers": 0, "glyphs": 0, "contours": 0, "mismatches": []}
+        return {
+            "pending_updates": (),
+            "pending_note": "",
+            "layers": 0,
+            "glyphs": 0,
+            "contours": 0,
+            "mismatches": [],
+        }
     prepared = [
         (row, ring_shape(row.layer, line)) for row in todo
     ]  # all geometry before history
@@ -204,7 +216,8 @@ def outline(
         TITLE, [r.layer for r in todo], glyphs, mutate,
         operation="geometry", facts=facts, allow_bases=allow_bases, read_back=read_back,
     )  # fmt: skip
-    return {"pending_note": done.pending_note, 
+    return {
+        "pending_note": done.pending_note,
         "pending_updates": done.pending_updates,
         "layers": len(todo),
         "glyphs": len(glyphs),
@@ -217,12 +230,15 @@ def panel_type() -> type:
     """Build the panel class once Qt is available (inside FontLab)."""
     import fontlabapp.core.history.glyphs as history
     from fontlabapp.fontui import outline_generators_backends
+
     outline_generators = outline_generators_backends()
     layer_writer = outline_generators.layer_writer
     from fontlabapp.fontui import outline_generators_backends
+
     outline_generators = outline_generators_backends()
     selection_panel = outline_generators.selection_panel
     from fontlabapp.fontui import outline_generators_backends
+
     outline_generators = outline_generators_backends()
     qt = outline_generators.qt
 

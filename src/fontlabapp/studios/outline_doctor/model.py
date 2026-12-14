@@ -168,12 +168,16 @@ def moved(points: Sequence[Point], shape: Any) -> tuple[Point, ...]:
     return tuple((x + dx, y + dy, on) for x, y, on in points)
 
 
-def after(position: int, index: int, points: Sequence[Point] | None, shape: Any) -> tuple:
+def after(
+    position: int, index: int, points: Sequence[Point] | None, shape: Any
+) -> tuple:
     """One ``Issue.after`` entry: deleted (None) or replaced by ``points``."""
     return (((position, index), None if points is None else moved(points, shape)),)
 
 
-def segments_of(points: Sequence[Point], truetype: bool) -> tuple[tuple[tuple[float, float], ...], ...]:
+def segments_of(
+    points: Sequence[Point], truetype: bool
+) -> tuple[tuple[tuple[float, float], ...], ...]:
     """Closed line/cubic/quadratic segments starting at the first on-curve node."""
     points = list(points)
     start = next((i for i, p in enumerate(points) if p[2]), None)

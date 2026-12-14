@@ -35,7 +35,12 @@ def panel_class() -> type:
         KEY = "font_info_panel_demo"
 
         def __init__(self, parent=None) -> None:
-            super().__init__(parent, title=TITLE, subtitle="Font Info of the current master. Read-only: nothing here changes the font.", key=self.KEY)
+            super().__init__(
+                parent,
+                title=TITLE,
+                subtitle="Font Info of the current master. Read-only: nothing here changes the font.",
+                key=self.KEY,
+            )
 
         def setup(self) -> None:
             """Relabel Apply so that it is clear it writes nothing."""
@@ -45,9 +50,20 @@ def panel_class() -> type:
             """Fill the table with the current master's values and keep Apply disabled."""
             self.ensure_font()
             info = self.package.info
-            self.rows(("Field", "Value"), [(field, "" if getattr(info, field) is None else getattr(info, field)) for field in FIELDS])
+            self.rows(
+                ("Field", "Value"),
+                [
+                    (
+                        field,
+                        "" if getattr(info, field) is None else getattr(info, field),
+                    )
+                    for field in FIELDS
+                ],
+            )
             self.apply_button.setEnabled(False)
-            self.status.setText(f"{len(FIELDS)} fields of master {self.package.master}. Nothing changed.")
+            self.status.setText(
+                f"{len(FIELDS)} fields of master {self.package.master}. Nothing changed."
+            )
 
         def apply(self) -> None:
             """Replace the writing Apply: state that nothing was written."""
@@ -66,13 +82,22 @@ def main() -> None:
     parent = fly.fl.MainWindow()
     kind = qt.QtGui.QMessageBox
     if current_package() is None:
-        run_standard_message_box(qt, parent, TITLE, "Open a font first. The panel lists its Font Info.", "Information", kind.Ok)
+        run_standard_message_box(
+            qt,
+            parent,
+            TITLE,
+            "Open a font first. The panel lists its Font Info.",
+            "Information",
+            kind.Ok,
+        )
         return
     try:
         panel = panel_class()
         show_script_dialog(panel, panel.KEY)
     except (ValueError, RuntimeError, TimeoutError) as error:
-        run_standard_message_box(qt, parent, TITLE, f"The panel did not open: {error}", "Warning", kind.Ok)
+        run_standard_message_box(
+            qt, parent, TITLE, f"The panel did not open: {error}", "Warning", kind.Ok
+        )
 
 
 if __name__ == "__main__":

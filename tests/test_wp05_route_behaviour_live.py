@@ -36,7 +36,8 @@ def nodes(anchors, monkeypatch, app_sources):  # noqa: F811
 
     anchors.qt.QtCore.QTimer = Timer
     spec = importlib.util.spec_from_file_location(
-        "fontlabapp.contours.nodes.coordinates", app_sources / "contours/nodes/coordinates.py"
+        "fontlabapp.contours.nodes.coordinates",
+        app_sources / "contours/nodes/coordinates.py",
     )
     api = importlib.util.module_from_spec(spec)
     monkeypatch.setitem(sys.modules, "fontlabapp.contours.nodes.coordinates", api)
@@ -87,7 +88,9 @@ def test_no_font_is_diagnosed_complete_and_owned_close_disconnects_timer(
     assert all(slot not in signal.slots for signal, slot in connections)
 
 
-def test_renamed_node_menu_file_execution_starts_and_closes_its_owned_timer(nodes, monkeypatch, app_sources):
+def test_renamed_node_menu_file_execution_starts_and_closes_its_owned_timer(
+    nodes, monkeypatch, app_sources
+):
     import runpy
 
     monkeypatch.setattr(sys, "_fontlab_samples", {}, raising=False)
@@ -97,9 +100,13 @@ def test_renamed_node_menu_file_execution_starts_and_closes_its_owned_timer(node
         str(app_sources / "fontui/node_editor/coordinates.py"), run_name="__main__"
     )
     dialog = sys._fontlab_samples[namespace["KEY"]]
-    assert dialog.timer.isActive(), "Running the menu file must start its owned live view"
+    assert dialog.timer.isActive(), (
+        "Running the menu file must start its owned live view"
+    )
     dialog.close_button.clicked.emit()
-    assert not dialog.timer.isActive(), "Close must stop the live view after category relocation"
+    assert not dialog.timer.isActive(), (
+        "Close must stop the live view after category relocation"
+    )
     assert namespace["KEY"] not in sys._fontlab_samples
 
 
@@ -279,5 +286,3 @@ def test_cached_row_tampering_is_refused_before_copy(nodes):
         and not dialog.apply_button.enabled
         and not nodes.state.copied
     )
-
-

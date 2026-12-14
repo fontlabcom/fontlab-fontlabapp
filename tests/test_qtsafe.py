@@ -25,7 +25,9 @@ def gc_state(request):
 
 
 @pytest.mark.parametrize("fail", [False, True], ids=["success", "error"])
-@pytest.mark.parametrize("path", ["all", "top", "top-filtered", "children", "preview", "canvas"])
+@pytest.mark.parametrize(
+    "path", ["all", "top", "top-filtered", "children", "preview", "canvas"]
+)
 def test_widget_lookup_when_enumerating_then_gc_disabled_and_restored(
     monkeypatch, gc_state, fail, path
 ):
@@ -51,7 +53,9 @@ def test_widget_lookup_when_enumerating_then_gc_disabled_and_restored(
         lookup = ui.buildWidgetsDict
     elif path in {"top", "top-filtered"}:
         parent = SimpleNamespace(topLevelWidgets=enumerate_widgets)
-        lookup = lambda: ui.findWidgets(parent, "FontPreviewWidget" if path == "top-filtered" else None)
+        lookup = lambda: ui.findWidgets(
+            parent, "FontPreviewWidget" if path == "top-filtered" else None
+        )
     elif path == "children":
         parent = SimpleNamespace(findChildren=enumerate_widgets)
         lookup = lambda: ui.findWidgets(parent, "FontPreviewWidget")
@@ -62,7 +66,9 @@ def test_widget_lookup_when_enumerating_then_gc_disabled_and_restored(
         parent = SimpleNamespace(findChildren=enumerate_widgets)
         glyph = GlyphWindow(
             SimpleNamespace(widgetViewport=parent),
-            SimpleNamespace(getCanvasForViewport=lambda w: widget if w is widget else None),
+            SimpleNamespace(
+                getCanvasForViewport=lambda w: widget if w is widget else None
+            ),
         )
         lookup = lambda: glyph.canvas
 
@@ -137,7 +143,10 @@ assert not any(name.split('.')[0] in {
 """
     result = subprocess.run(
         [sys.executable, "-I", "-S", "-c", script, package_root],
-        capture_output=True, text=True, timeout=20, check=False,
+        capture_output=True,
+        text=True,
+        timeout=20,
+        check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
 
@@ -267,10 +276,14 @@ def _no_main_window_qt():
 def test_main_window_when_nothing_found_then_typed_error_keeps_old_text():
     from fontlabapp.qt.safe import MainWindowNotFound, main_window
 
-    assert issubclass(MainWindowNotFound, RuntimeError), "old except-RuntimeError callers"
+    assert issubclass(MainWindowNotFound, RuntimeError), (
+        "old except-RuntimeError callers"
+    )
     with pytest.raises(MainWindowNotFound) as info:
         main_window(SimpleNamespace(MainWindow=lambda: None), _no_main_window_qt())
-    assert "main window not found" in str(info.value), "text-matching callers keep working"
+    assert "main window not found" in str(info.value), (
+        "text-matching callers keep working"
+    )
 
 
 def test_qt_list_when_refused_off_thread_then_plain_runtime_error_not_missing_window():
@@ -290,4 +303,6 @@ def test_qt_list_when_refused_off_thread_then_plain_runtime_error_not_missing_wi
     thread.start()
     thread.join(5)
     assert len(caught) == 1, caught
-    assert not isinstance(caught[0], MainWindowNotFound), "thread refusal is no missing host"
+    assert not isinstance(caught[0], MainWindowNotFound), (
+        "thread refusal is no missing host"
+    )

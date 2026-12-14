@@ -26,7 +26,9 @@ def notify(title: str, text: str, details: str = "") -> None:
     from fly.ap.qt.dialogs import create_message_box, run_message_box
 
     qt = fly.qt
-    box = create_message_box(qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details)
+    box = create_message_box(
+        qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details
+    )
     box.setWindowTitle(title)
     run_message_box(box, qt.QtGui.QMessageBox.Ok)
 
@@ -54,7 +56,11 @@ def main() -> None:
     except (ValueError, RuntimeError) as error:
         notify(TITLE, f"The master buttons could not be read: {error}")
         return
-    notify(TITLE, f"{len(lines)} master buttons. Nothing was switched or written.", "\n".join(lines))
+    notify(
+        TITLE,
+        f"{len(lines)} master buttons. Nothing was switched or written.",
+        "\n".join(lines),
+    )
 
 
 if __name__ == "__main__":

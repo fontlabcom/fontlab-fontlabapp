@@ -37,6 +37,7 @@ class Backends:
     def cleanup_failure(self, owner: Any, error: BaseException) -> None:
         """Retain a failed shell owner if its cleanup also fails."""
         from fontlabapp.qt.widgets import _cleanup_failure
+
         _cleanup_failure(owner, error)
 
 

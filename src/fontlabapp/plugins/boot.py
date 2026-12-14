@@ -51,13 +51,17 @@ def _runtime() -> tuple[Any, Any, Any]:
     return qt, fontlab, menus_cls
 
 
-def install(config_dir: str | Path | None = None, extensions_dir: str | Path | None = None) -> None:
+def install(
+    config_dir: str | Path | None = None, extensions_dir: str | Path | None = None
+) -> None:
     """Idempotently restore every plugin kind and its owned native hooks."""
     global _state
     path = None if config_dir is None else Path(config_dir)
     requested_path = path
     if _state is not None:
-        if path != _state.config_dir or (extensions_dir is not None and Path(extensions_dir) != _state.extensions_dir):
+        if path != _state.config_dir or (
+            extensions_dir is not None and Path(extensions_dir) != _state.extensions_dir
+        ):
             raise ValueError(
                 "fontlabapp.plugins is already installed with another config directory"
             )
@@ -72,7 +76,9 @@ def install(config_dir: str | Path | None = None, extensions_dir: str | Path | N
         extensions_dir = user_data / "Extensions"
         if path is None:
             path = user_data / "Data"
-    reporters = registry.configure(path, error_sink=_error, extensions_dir=extensions_dir)
+    reporters = registry.configure(
+        path, error_sink=_error, extensions_dir=extensions_dir
+    )
     painters = select_backend(qt, fontlab, _error)
     menus = None
     filters = None
@@ -96,7 +102,9 @@ def install(config_dir: str | Path | None = None, extensions_dir: str | Path | N
             Services(qt, fontlab, menus, painters, _error), reporters, palettes
         )
         generals.install()
-        reporters_panel = ReportersPanel(Services(qt, fontlab, menus, painters, _error), reporters)
+        reporters_panel = ReportersPanel(
+            Services(qt, fontlab, menus, painters, _error), reporters
+        )
         reporters_panel.install(panels_menu)
         menu.install(menus, reporters)  # last, so View > Reporters ends View
     except Exception:
@@ -129,8 +137,16 @@ def install(config_dir: str | Path | None = None, extensions_dir: str | Path | N
                 painters.close()
         raise
     _state = _State(
-        requested_path, reporters, painters, menus, filters, palettes, tools, generals,
-        reporters_panel, None if extensions_dir is None else Path(extensions_dir)
+        requested_path,
+        reporters,
+        painters,
+        menus,
+        filters,
+        palettes,
+        tools,
+        generals,
+        reporters_panel,
+        None if extensions_dir is None else Path(extensions_dir),
     )
 
 
@@ -144,7 +160,10 @@ def uninstall() -> None:
     # so a palette refusal cannot leave a retained state without its panel.
     if state.palettes.close() is False:
         return
-    if getattr(state, "reporters_panel", None) is not None and state.reporters_panel.close() is False:
+    if (
+        getattr(state, "reporters_panel", None) is not None
+        and state.reporters_panel.close() is False
+    ):
         return
     _state = None
     state.reporters.listeners.clear()

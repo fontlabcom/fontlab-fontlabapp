@@ -1,5 +1,6 @@
 # this_file: tests/test_node_editor_preview.py
 """Detached previews retain open endpoints and source coordinates."""
+
 from types import SimpleNamespace as NS
 
 import pytest

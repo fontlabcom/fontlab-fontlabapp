@@ -1,6 +1,7 @@
 # this_file: src/fontlabapp/studios/derived_glyphs/effects.py
 # SPDX-License-Identifier: Apache-2.0
 """Shadow and hollow-outline tabs, using the original guarded writers."""
+
 from importlib import import_module
 from typing import Any
 
@@ -12,7 +13,6 @@ from ..transform_studio.native import snapshot
 from ._shared import PlanPanel, plural
 
 outline_generators = outline_generators_backends()
-
 
 
 class EffectsPanel(PlanPanel):
@@ -31,12 +31,25 @@ class EffectsPanel(PlanPanel):
 
     def build_controls(self, form: Any) -> None:
         self.controls = []
-        settings = (("Offset x", -1000, 1000, 40), ("Offset y", -1000, 1000, -40)) if self.mode == "shadow" else (("Line width", 2, 400, 30),)
+        settings = (
+            (("Offset x", -1000, 1000, 40), ("Offset y", -1000, 1000, -40))
+            if self.mode == "shadow"
+            else (("Line width", 2, 400, 30),)
+        )
         for title, low, high, value in settings:
-            control = spin(self.widget, low, high, value, suffix=" units", slot=self.contain(self.refresh))
+            control = spin(
+                self.widget,
+                low,
+                high,
+                value,
+                suffix=" units",
+                slot=self.contain(self.refresh),
+            )
             form_row(self.widget, form, title, control)
             self.controls.append(control)
-        self.scope = combo(self.widget, ["Current master", "All masters"], self.contain(self.refresh))
+        self.scope = combo(
+            self.widget, ["Current master", "All masters"], self.contain(self.refresh)
+        )
         form_row(self.widget, form, "Masters", self.scope)
 
     def settings(self) -> tuple[int, ...]:
@@ -44,13 +57,25 @@ class EffectsPanel(PlanPanel):
 
     def plan(self, package: Any, facts: Any) -> list[Any]:
         masters = self.masters if get(self.scope.currentIndex) else [self.tool.current]
-        return self.model.survey(package, self.names or [], masters, facts, self.consented())
+        return self.model.survey(
+            package, self.names or [], masters, facts, self.consented()
+        )
 
     def plan_key(self, package: Any, rows: list[Any]) -> Any:
-        return (package.id, self.settings(), tuple(
-            (row.glyph.name, row.master, row.note, getattr(row.layer, "id", id(row.layer)), snapshot(row.layer) if row.layer is not None else None)
-            for row in rows
-        ))
+        return (
+            package.id,
+            self.settings(),
+            tuple(
+                (
+                    row.glyph.name,
+                    row.master,
+                    row.note,
+                    getattr(row.layer, "id", id(row.layer)),
+                    snapshot(row.layer) if row.layer is not None else None,
+                )
+                for row in rows
+            ),
+        )
 
     def cells(self, row: Any) -> tuple:
         return row.glyph.name, row.master, (row.note or row.contours,)

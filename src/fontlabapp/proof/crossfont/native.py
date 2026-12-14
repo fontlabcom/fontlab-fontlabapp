@@ -7,12 +7,14 @@ are read directly; flPackage.master is the stored key-layer getter (flpackage.cp
 18416). Only the two composite participants resolve selected-master own shapes.
 Native complete-font note/lib/date/history preservation still needs qualification.
 """
+
 from time import monotonic
 from math import isfinite
 from typing import Any
 from fontlabapp import _native
 from fontlabapp.anchors.duplicates.capture import check, require_main_thread
 from fontlabapp.proof.crossfont.model import Font, Glyph, Snapshot
+
 
 def _read(composites: bool, deadline: float) -> Snapshot:
     check(deadline)
@@ -26,9 +28,15 @@ def _read(composites: bool, deadline: float) -> Snapshot:
         check(deadline)
         opened.append(font)
     ids = tuple(int(font.id) for font in opened)
-    if current_id not in ids or (composites and len(ids) < 2) or len(set(ids)) != len(ids):
+    if (
+        current_id not in ids
+        or (composites and len(ids) < 2)
+        or len(set(ids)) != len(ids)
+    ):
         raise ValueError("Open font identities changed or no other font is open.")
-    participants = {current_id, next(i for i in ids if i != current_id)} if composites else set()
+    participants = (
+        {current_id, next(i for i in ids if i != current_id)} if composites else set()
+    )
     packages = {}
     if composites:
         for item in native.flWorkspace.instance().packages():
@@ -48,10 +56,14 @@ def _read(composites: bool, deadline: float) -> Snapshot:
         if composites:
             package = packages.get(identifier)
             if package is None or package.isNull:
-                raise ValueError("A comparison font is not registered in the workspace.")
+                raise ValueError(
+                    "A comparison font is not registered in the workspace."
+                )
             master = str(package.master)
             if master not in tuple(str(m) for m in package.masters):
-                raise ValueError("The selected master cannot be resolved without changing the font.")
+                raise ValueError(
+                    "The selected master cannot be resolved without changing the font."
+                )
         glyphs = []
         for canonical in font.glyphs:
             check(deadline)
@@ -69,15 +81,27 @@ def _read(composites: bool, deadline: float) -> Snapshot:
                     if shape.isComponent:
                         bases.append(str(shape.shapeData.componentGlyph))
             glyphs.append(Glyph(name, tuple(bases)))
-        rows.append(Font(identifier, None if composites else (str(font.path) or None), master, tuple(glyphs)))
+        rows.append(
+            Font(
+                identifier,
+                None if composites else (str(font.path) or None),
+                master,
+                tuple(glyphs),
+            )
+        )
     check(deadline)
     return Snapshot(current_id, tuple(rows))
+
 
 def capture(*, composites: bool = False, deadline: float | None = None) -> Snapshot:
     """Publish only two identical complete reads within one absolute deadline."""
     require_main_thread()
     deadline = monotonic() + 3.5 if deadline is None else deadline
-    if isinstance(deadline, bool) or not isinstance(deadline, (int, float)) or not isfinite(deadline):
+    if (
+        isinstance(deadline, bool)
+        or not isinstance(deadline, (int, float))
+        or not isfinite(deadline)
+    ):
         raise ValueError("A finite absolute report deadline is required.")
     before = _read(composites, deadline)
     if _read(composites, deadline) != before:

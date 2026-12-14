@@ -312,8 +312,13 @@ class KerningEditor(Owned):
             pair = (self.left_control.text, self.right_control.text)
             value = float(self.value_control.text) if action == "apply" else None
             values = apply_kerning(
-                self.font, action, pair, value, undo_name="Edit font kerning",
-                pairs=pairs, before=before,
+                self.font,
+                action,
+                pair,
+                value,
+                undo_name="Edit font kerning",
+                pairs=pairs,
+                before=before,
             )
             if values is None:
                 self.diagnostic.setText("No changes to apply.")

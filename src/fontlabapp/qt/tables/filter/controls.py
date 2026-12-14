@@ -74,9 +74,14 @@ def build(dialog: Any, custom: bool, official: bool = False) -> None:
         dates = QtGui.QHBoxLayout()
         dates.setSpacing(6)
         dialog.limit_dates = QtGui.QCheckBox("Limit dates")
-        dialog.limit_dates.setToolTip("Apply inclusive date limits to the third column.")
+        dialog.limit_dates.setToolTip(
+            "Apply inclusive date limits to the third column."
+        )
         dates.addWidget(dialog.limit_dates)
-        for name, label in (("date_from", "From"), ("date_to", "To")):  # not lower/upper: QWidget slots
+        for name, label in (
+            ("date_from", "From"),
+            ("date_to", "To"),
+        ):  # not lower/upper: QWidget slots
             editor = QtGui.QDateEdit()
             editor.setDateRange(QtCore.QDate(1, 1, 1), QtCore.QDate(9999, 12, 31))
             editor.setDisplayFormat("yyyy-MM-dd")

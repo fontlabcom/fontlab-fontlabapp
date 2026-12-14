@@ -35,7 +35,9 @@ class MasterData(NamedTuple):
     groups: dict[str, tuple[str, ...]]
 
 
-def from_native(pairs: Mapping[Pair, float], classes: Mapping[str, tuple[Any, str]]) -> MasterData:
+def from_native(
+    pairs: Mapping[Pair, float], classes: Mapping[str, tuple[Any, str]]
+) -> MasterData:
     """Convert ``core.scripting`` reads (``@class`` keys, side roles) to UFO keys.
 
     Class names map as Fontport's native groups do: the side prefix is added
@@ -79,11 +81,17 @@ def is_group(name: str) -> bool:
     return name.startswith(PREFIXES)
 
 
-def side_groups(groups: Mapping[str, Sequence[str]], glyph: str) -> tuple[str | None, str | None]:
+def side_groups(
+    groups: Mapping[str, Sequence[str]], glyph: str
+) -> tuple[str | None, str | None]:
     """The ``(kern1, kern2)`` groups containing ``glyph``; more than one per side refused."""
     found: list[str | None] = []
     for prefix in PREFIXES:
-        names = [name for name, members in groups.items() if name.startswith(prefix) and glyph in members]
+        names = [
+            name
+            for name, members in groups.items()
+            if name.startswith(prefix) and glyph in members
+        ]
         if len(names) > 1:
             raise ValueError(f"Glyph {glyph} has multiple kerning groups on one side.")
         found.append(names[0] if names else None)
@@ -95,7 +103,9 @@ def candidates(data: MasterData, left: str, right: str) -> list[Pair]:
     lefts = [left] if is_group(left) else [left, side_groups(data.groups, left)[0]]
     rights = [right] if is_group(right) else [right, side_groups(data.groups, right)[1]]
     keys = [(a, b) for a in lefts for b in rights if a and b]
-    return sorted(keys, key=lambda key: (is_group(key[0]) and is_group(key[1]), is_group(key[0])))
+    return sorted(
+        keys, key=lambda key: (is_group(key[0]) and is_group(key[1]), is_group(key[0]))
+    )
 
 
 def effective(data: MasterData, left: str, right: str) -> tuple[float, Pair | None]:
@@ -118,7 +128,9 @@ def target_key(data: MasterData, left: str, right: str) -> Pair:
     return found if found is not None else class_key(data, left, right)
 
 
-def overrides(data: MasterData, key: Pair, left: str, right: str) -> list[tuple[Pair, float]]:
+def overrides(
+    data: MasterData, key: Pair, left: str, right: str
+) -> list[tuple[Pair, float]]:
     """Existing records more specific than ``key`` that keep overriding it."""
     keys = candidates(data, left, right)
     return [(k, data.pairs[k]) for k in keys[: keys.index(key)] if k in data.pairs]
@@ -127,7 +139,9 @@ def overrides(data: MasterData, key: Pair, left: str, right: str) -> list[tuple[
 def kern_to_max(left_width: float, right_width: float) -> int:
     """Minus half the narrower advance, truncated toward zero."""
     widths = (left_width, right_width)
-    if not all(isinstance(w, (int, float)) and math.isfinite(w) and w >= 0 for w in widths):
+    if not all(
+        isinstance(w, (int, float)) and math.isfinite(w) and w >= 0 for w in widths
+    ):
         raise ValueError("Both advance widths must be finite and nonnegative.")
     return -int(min(widths) / 2)
 
@@ -135,7 +149,9 @@ def kern_to_max(left_width: float, right_width: float) -> int:
 def check_range(value: float, upm: Any, master: str, pair: Pair) -> None:
     """Refuse a value outside FontLab's save/reopen range of twice units per em."""
     if not isinstance(upm, (int, float)) or upm <= 0:
-        raise ValueError("The font needs valid positive units per em before editing kerning.")
+        raise ValueError(
+            "The font needs valid positive units per em before editing kerning."
+        )
     limit = 2 * upm
     if abs(value) > limit:
         left, right = (display(name) for name in pair)
@@ -187,7 +203,9 @@ def glyph_pairs(masters: Mapping[str, MasterData], glyph: str) -> list[Pair]:
     return sorted(keys, key=lambda key: (display(key[0]), display(key[1])))
 
 
-def group_peers(groups: Mapping[str, Sequence[str]], glyph: str, order: Sequence[str]) -> dict[str, list[str]]:
+def group_peers(
+    groups: Mapping[str, Sequence[str]], glyph: str, order: Sequence[str]
+) -> dict[str, list[str]]:
     """Other members of the glyph's visual-side groups, in font order.
 
     ``L`` is the left side of the glyph (its ``kern2`` group, used when it is a
@@ -202,7 +220,9 @@ def group_peers(groups: Mapping[str, Sequence[str]], glyph: str, order: Sequence
     return peers
 
 
-def extents(recording: Sequence[tuple[str, tuple]], height: float, name: str, layer: str) -> tuple[tuple[float, float], int]:
+def extents(
+    recording: Sequence[tuple[str, tuple]], height: float, name: str, layer: str
+) -> tuple[tuple[float, float], int]:
     """Min/max x where closed contours cross ``height``; also the open-contour count."""
     xs: list[float] = []
     open_count = 0
@@ -216,11 +236,15 @@ def extents(recording: Sequence[tuple[str, tuple]], height: float, name: str, la
             elif min(y0, y1) <= height <= max(y0, y1) and y0 != y1:
                 xs.append(x0 + (height - y0) * (x1 - x0) / (y1 - y0))
     if not xs:
-        raise ValueError(f"{name}: No closed outline crossing at height {height:g} in {layer}.")
+        raise ValueError(
+            f"{name}: No closed outline crossing at height {height:g} in {layer}."
+        )
     return (min(xs), max(xs)), open_count
 
 
-def _contours(recording: Sequence[tuple[str, tuple]]) -> list[tuple[list[tuple[float, float]], bool]]:
+def _contours(
+    recording: Sequence[tuple[str, tuple]],
+) -> list[tuple[list[tuple[float, float]], bool]]:
     """Flatten a recording into point lists; quadratic spans elevated, curves 12 steps."""
     from fontTools.pens.basePen import decomposeQuadraticSegment
 
@@ -236,14 +260,22 @@ def _contours(recording: Sequence[tuple[str, tuple]]) -> list[tuple[list[tuple[f
         elif operator == "qCurveTo" and args and args[-1] is not None and points:
             for control, end in decomposeQuadraticSegment(args):
                 start = points[-1]
-                c1 = (start[0] + 2 * (control[0] - start[0]) / 3, start[1] + 2 * (control[1] - start[1]) / 3)
-                c2 = (end[0] + 2 * (control[0] - end[0]) / 3, end[1] + 2 * (control[1] - end[1]) / 3)
+                c1 = (
+                    start[0] + 2 * (control[0] - start[0]) / 3,
+                    start[1] + 2 * (control[1] - start[1]) / 3,
+                )
+                c2 = (
+                    end[0] + 2 * (control[0] - end[0]) / 3,
+                    end[1] + 2 * (control[1] - end[1]) / 3,
+                )
                 points += _cubic(start, c1, c2, end)
         elif operator in ("closePath", "endPath"):
             contours.append((points, operator == "closePath"))
             points = []
         elif operator in ("curveTo", "qCurveTo"):
-            raise ValueError(f"Unsupported {operator} segment; Steal needs on-curve contour starts.")
+            raise ValueError(
+                f"Unsupported {operator} segment; Steal needs on-curve contour starts."
+            )
     return contours
 
 
@@ -252,11 +284,18 @@ def _cubic(p0: Any, p1: Any, p2: Any, p3: Any) -> list[tuple[float, float]]:
     for step in range(1, CURVE_STEPS + 1):
         t = step / CURVE_STEPS
         u = 1 - t
-        out.append(tuple(u**3 * a + 3 * u * u * t * b + 3 * u * t * t * c + t**3 * d for a, b, c, d in zip(p0, p1, p2, p3, strict=True)))
+        out.append(
+            tuple(
+                u**3 * a + 3 * u * u * t * b + 3 * u * t * t * c + t**3 * d
+                for a, b, c, d in zip(p0, p1, p2, p3, strict=True)
+            )
+        )
     return out
 
 
-def steal_value(widths: Sequence[float], spans: Sequence[tuple[float, float]], reference: float) -> tuple[int, float, float]:
+def steal_value(
+    widths: Sequence[float], spans: Sequence[tuple[float, float]], reference: float
+) -> tuple[int, float, float]:
     """Kerning for pair 1 so its gap matches pair 2 (kerned by ``reference``)."""
     gap1 = widths[0] - spans[0][1] + spans[1][0]
     gap2 = widths[2] - spans[2][1] + spans[3][0]

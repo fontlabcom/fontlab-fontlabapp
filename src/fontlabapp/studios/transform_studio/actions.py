@@ -1,6 +1,7 @@
 # this_file: src/fontlabapp/studios/transform_studio/actions.py
 # SPDX-License-Identifier: Apache-2.0
 """Pin an outline composition to its original native and preview font."""
+
 from typing import Any
 
 
@@ -15,7 +16,9 @@ def capture(shell: Any, font: Any) -> Any:
 
     def package() -> Any:
         live = getter()
-        if live is original or (identity is not None and getattr(live, "id", None) == identity):
+        if live is original or (
+            identity is not None and getattr(live, "id", None) == identity
+        ):
             return original
         return None
 

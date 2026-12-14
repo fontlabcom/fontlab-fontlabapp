@@ -31,18 +31,32 @@ def notify(title: str, text: str, details: str = "") -> None:
     from fly.ap.qt.dialogs import create_message_box, run_message_box
 
     qt = fly.qt
-    box = create_message_box(qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details)
+    box = create_message_box(
+        qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details
+    )
     box.setWindowTitle(title)
     run_message_box(box, qt.QtGui.QMessageBox.Ok)
 
 
-def sample_shape(number: int, base: str, dx: float, dy: float, scale: float = 1.0) -> SimpleNamespace:
+def sample_shape(
+    number: int, base: str, dx: float, dy: float, scale: float = 1.0
+) -> SimpleNamespace:
     """A plain stand-in for a component shape with a translation and a uniform scale."""
     matrix = SimpleNamespace(
-        m11=lambda: scale, m22=lambda: scale, m12=lambda: 0.0, m21=lambda: 0.0,
-        dx=lambda: dx, dy=lambda: dy, isAffine=lambda: True,
+        m11=lambda: scale,
+        m22=lambda: scale,
+        m12=lambda: 0.0,
+        m21=lambda: 0.0,
+        dx=lambda: dx,
+        dy=lambda: dy,
+        isAffine=lambda: True,
     )
-    return SimpleNamespace(id=number, isComponent=True, shapeData=SimpleNamespace(componentGlyph=base), transform=matrix)
+    return SimpleNamespace(
+        id=number,
+        isComponent=True,
+        shapeData=SimpleNamespace(componentGlyph=base),
+        transform=matrix,
+    )
 
 
 def explanation_lines() -> list[str]:
@@ -51,11 +65,17 @@ def explanation_lines() -> list[str]:
     from fly.ap.components.creation import NewComponent
 
     def glyph_of(name: str, *shapes: SimpleNamespace) -> SimpleNamespace:
-        layer = SimpleNamespace(isNull=False, autoLayer=False, name="Regular", shapes=list(shapes))
+        layer = SimpleNamespace(
+            isNull=False, autoLayer=False, name="Regular", shapes=list(shapes)
+        )
         return SimpleNamespace(name=name, findLayer=lambda master: layer)
 
     glyphs = [
-        glyph_of("aacute", sample_shape(1, "acute", 120, 600), sample_shape(2, "dotaccent", -40, 0)),
+        glyph_of(
+            "aacute",
+            sample_shape(1, "acute", 120, 600),
+            sample_shape(2, "dotaccent", -40, 0),
+        ),
         glyph_of("ccedilla", sample_shape(3, "cedilla", 30, -10, scale=0.5)),
     ]
 
@@ -65,25 +85,66 @@ def explanation_lines() -> list[str]:
             x, y = writer.offset(shape)
             new = f"{writer.fmt(x + STEP)}, {writer.fmt(y)}"
             if writer.plain_move(shape):
-                rows.append(writer.Change(writer.base_of(shape), writer.offset_text((x, y)), new, (shape.id, (x + STEP, y))))
+                rows.append(
+                    writer.Change(
+                        writer.base_of(shape),
+                        writer.offset_text((x, y)),
+                        new,
+                        (shape.id, (x + STEP, y)),
+                    )
+                )
             else:
-                rows.append(writer.Change(writer.base_of(shape), writer.offset_text((x, y)), new, problem="scaled or turned, not a plain move"))
+                rows.append(
+                    writer.Change(
+                        writer.base_of(shape),
+                        writer.offset_text((x, y)),
+                        new,
+                        problem="scaled or turned, not a plain move",
+                    )
+                )
         return rows
 
     plan = writer.collect(glyphs, ["Regular"], planner)
-    lines = [f"Two sample glyphs; the plan moves each plain component by {STEP} units (components.writer.collect):"]
-    lines += [f"  {label}: {change.name} {change.old} -> {change.new}" + (f"  [blocked: {change.problem}]" if change.problem else "") for label, change in plan.rows]
-    lines.append(f"  Layers to write: {len(plan.work)}. A blocked row keeps its whole layer out of the work list; problems: {plan.problems or 'none'}.")
-    lines += ["", "Eject one level of a component (Decompose, Nested Finder) would give " + writer.parts_text(3, 1) + " and " + writer.parts_text(1, 0) + "."]
-    lines += ["", "Creation helper input, built but never used to create anything: " + repr(NewComponent("acute", "Regular", 120, 600))]
-    lines.append("Real scripts call components.creation.build_components before the Undo step and add_component inside it.")
-    lines.append("Panel base of the real scripts: fontlabapp.components.panel.model.panel_type")
+    lines = [
+        f"Two sample glyphs; the plan moves each plain component by {STEP} units (components.writer.collect):"
+    ]
+    lines += [
+        f"  {label}: {change.name} {change.old} -> {change.new}"
+        + (f"  [blocked: {change.problem}]" if change.problem else "")
+        for label, change in plan.rows
+    ]
+    lines.append(
+        f"  Layers to write: {len(plan.work)}. A blocked row keeps its whole layer out of the work list; problems: {plan.problems or 'none'}."
+    )
+    lines += [
+        "",
+        "Eject one level of a component (Decompose, Nested Finder) would give "
+        + writer.parts_text(3, 1)
+        + " and "
+        + writer.parts_text(1, 0)
+        + ".",
+    ]
+    lines += [
+        "",
+        "Creation helper input, built but never used to create anything: "
+        + repr(NewComponent("acute", "Regular", 120, 600)),
+    ]
+    lines.append(
+        "Real scripts call components.creation.build_components before the Undo step and add_component inside it."
+    )
+    lines.append(
+        "Panel base of the real scripts: fontlabapp.components.panel.model.panel_type"
+    )
     return lines
 
 
 def main() -> None:
     """Show the sample plan; no font is needed and nothing is written."""
-    notify(TITLE, "Sample component plan. Nothing was written.", "\n".join(explanation_lines()))
+    notify(
+        TITLE,
+        "Sample component plan. Nothing was written.",
+        "\n".join(explanation_lines()),
+    )
 
 
 if __name__ == "__main__":

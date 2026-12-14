@@ -12,8 +12,12 @@ from fontlabapp.fontui.teaching_painter import sketch as mod
 
 
 def test_sketch_svg_when_strokes_then_polylines_in_font_units():
-    text = mod.sketch_svg("A / Regular", [[(0, 0), (10, 5.5)], []], (-100, -100, 1200, 1200))
-    assert text.startswith('<svg xmlns="http://www.w3.org/2000/svg" viewBox="-100 -1100 1200 1200">')
+    text = mod.sketch_svg(
+        "A / Regular", [[(0, 0), (10, 5.5)], []], (-100, -100, 1200, 1200)
+    )
+    assert text.startswith(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-100 -1100 1200 1200">'
+    )
     assert "<title>Sketch for A / Regular</title>" in text
     assert text.count("<polyline") == 1 and 'points="0,0 10,5.5"' in text
 
@@ -23,11 +27,36 @@ def test_sketch_svg_when_strokes_then_polylines_in_font_units():
     [
         ("A", [], (0, 0, 1, 1), "Draw a stroke before preparing SVG text."),
         ("A", [[]], (0, 0, 1, 1), "Draw a stroke before preparing SVG text."),
-        ("A", [[(0, float("nan"))]], (0, 0, 1, 1), "Sketch coordinates and a positive view box must be finite."),
-        ("A", [[(0, 0)]], (0, 0, 0, 1), "Sketch coordinates and a positive view box must be finite."),
-        ("A", [[(0, 0)] * (mod.MAX_POINTS + 1)], (0, 0, 1, 1), "Sketch point limit exceeded; clear or undo a stroke."),
-        ("A\x01", [[(0, 0)]], (0, 0, 1, 1), "The glyph label cannot be represented as XML text."),
-        ("A\ud800", [[(0, 0)]], (0, 0, 1, 1), "The glyph label cannot be represented as XML text."),
+        (
+            "A",
+            [[(0, float("nan"))]],
+            (0, 0, 1, 1),
+            "Sketch coordinates and a positive view box must be finite.",
+        ),
+        (
+            "A",
+            [[(0, 0)]],
+            (0, 0, 0, 1),
+            "Sketch coordinates and a positive view box must be finite.",
+        ),
+        (
+            "A",
+            [[(0, 0)] * (mod.MAX_POINTS + 1)],
+            (0, 0, 1, 1),
+            "Sketch point limit exceeded; clear or undo a stroke.",
+        ),
+        (
+            "A\x01",
+            [[(0, 0)]],
+            (0, 0, 1, 1),
+            "The glyph label cannot be represented as XML text.",
+        ),
+        (
+            "A\ud800",
+            [[(0, 0)]],
+            (0, 0, 1, 1),
+            "The glyph label cannot be represented as XML text.",
+        ),
     ],
 )
 def test_sketch_svg_when_invalid_then_refused(label, strokes, box, message):
@@ -37,7 +66,9 @@ def test_sketch_svg_when_invalid_then_refused(label, strokes, box, message):
 
 
 def test_sketch_svg_when_label_has_markup_then_escaped():
-    assert "<title>Sketch for a&lt;b&amp;c</title>" in mod.sketch_svg("a<b&c", [[(0, 0)]], (0, 0, 1, 1))
+    assert "<title>Sketch for a&lt;b&amp;c</title>" in mod.sketch_svg(
+        "a<b&c", [[(0, 0)]], (0, 0, 1, 1)
+    )
 
 
 class Layer:
@@ -72,13 +103,23 @@ def world(studio_qt, monkeypatch):  # noqa: F811
     state = types.SimpleNamespace(package=Pkg(), shown=[], current=None, clock=None)
     path = qt.QtGui.QPainterPath()
     path.addRect(0, 0, 500, 700)
-    fl = types.SimpleNamespace(CurrentGlyph=lambda: state.current or state.package.glyph)
+    fl = types.SimpleNamespace(
+        CurrentGlyph=lambda: state.current or state.package.glyph
+    )
     natives = {"fontlab": fl, "PythonQt": qt}
-    monkeypatch.setattr(fontlabapp, "_native", lambda name: natives[name], raising=False)
-    monkeypatch.setattr(coordinates, "_native", lambda name: natives[name], raising=False)
+    monkeypatch.setattr(
+        fontlabapp, "_native", lambda name: natives[name], raising=False
+    )
+    monkeypatch.setattr(
+        coordinates, "_native", lambda name: natives[name], raising=False
+    )
     monkeypatch.setattr(scripting, "current_package", lambda *ident: state.package)
     monkeypatch.setattr(scripting, "names_dialog_type", lambda: dialog_base(qt.QtGui))
-    monkeypatch.setattr(scripting, "show_script_dialog", lambda cls, key: state.shown.append(key) or cls(None))
+    monkeypatch.setattr(
+        scripting,
+        "show_script_dialog",
+        lambda cls, key: state.shown.append(key) or cls(None),
+    )
     monkeypatch.setattr(inspectors, "outline", lambda layer: path)
     state.path = path
     return state
@@ -98,10 +139,22 @@ def test_capture_outline_when_outline_exceeds_em_then_box_grows(world):
 @pytest.mark.parametrize(
     ("edit", "message"),
     [
-        (lambda w: setattr(w, "package", None), "Open a font and a glyph before capturing an outline."),
-        (lambda w: setattr(w, "current", types.SimpleNamespace(name="missing")), "Open a glyph before capturing an outline."),
-        (lambda w: setattr(w.package.glyph.layer, "isNull", True), "The current glyph has no layer in the current master."),
-        (lambda w: setattr(w.package, "upm", float("inf")), "The current font has an invalid UPM."),
+        (
+            lambda w: setattr(w, "package", None),
+            "Open a font and a glyph before capturing an outline.",
+        ),
+        (
+            lambda w: setattr(w, "current", types.SimpleNamespace(name="missing")),
+            "Open a glyph before capturing an outline.",
+        ),
+        (
+            lambda w: setattr(w.package.glyph.layer, "isNull", True),
+            "The current glyph has no layer in the current master.",
+        ),
+        (
+            lambda w: setattr(w.package, "upm", float("inf")),
+            "The current font has an invalid UPM.",
+        ),
     ],
 )
 def test_capture_outline_when_context_invalid_then_refused(world, edit, message):
@@ -120,19 +173,27 @@ def test_capture_outline_when_package_changes_then_refused(world, monkeypatch):
         return world.path
 
     monkeypatch.setattr(inspectors, "outline", outline)
-    with pytest.raises(ValueError, match="Glyph, font or master changed; capture again."):
+    with pytest.raises(
+        ValueError, match="Glyph, font or master changed; capture again."
+    ):
         mod.capture_outline()
-    monkeypatch.setattr(scripting, "current_package", lambda *ident: None if ident else world.package)
+    monkeypatch.setattr(
+        scripting, "current_package", lambda *ident: None if ident else world.package
+    )
     world.package.master = "Regular"
     monkeypatch.setattr(inspectors, "outline", lambda layer: world.path)
-    with pytest.raises(ValueError, match="Glyph, font or master changed; capture again."):
+    with pytest.raises(
+        ValueError, match="Glyph, font or master changed; capture again."
+    ):
         mod.capture_outline()
 
 
 def test_capture_outline_when_deadline_passes_then_timeout(world, monkeypatch):
     ticks = iter([0.0, 5.0])
     monkeypatch.setattr(mod, "monotonic", lambda: next(ticks))
-    with pytest.raises(TimeoutError, match="Outline capture expired; no partial result."):
+    with pytest.raises(
+        TimeoutError, match="Outline capture expired; no partial result."
+    ):
         mod.capture_outline()
 
 
@@ -159,7 +220,9 @@ def panel(world):
 
 
 def click(dialog, qt, text):
-    (found,) = [b for b in dialog.findChildren(qt.QtGui.QPushButton) if b.text() == text]
+    (found,) = [
+        b for b in dialog.findChildren(qt.QtGui.QPushButton) if b.text() == text
+    ]
     found.click()
 
 
@@ -180,16 +243,24 @@ def test_canvas_mapping_when_resized_then_scale_fits_box_centered(panel):
 
 def test_panel_when_captured_then_status_and_reference_set(panel):
     dialog = captured(panel)
-    assert dialog.status.text() == "Captured A / Regular. Draw over this detached outline."
-    assert dialog.canvas.reference_path is not None and dialog.glyph_label == "A / Regular"
+    assert (
+        dialog.status.text() == "Captured A / Regular. Draw over this detached outline."
+    )
+    assert (
+        dialog.canvas.reference_path is not None and dialog.glyph_label == "A / Regular"
+    )
 
 
-def test_panel_when_capture_refused_then_reference_cleared_and_status_shows_error(panel):
+def test_panel_when_capture_refused_then_reference_cleared_and_status_shows_error(
+    panel,
+):
     dialog, world, qt = panel
     world.package = None
     click(dialog, qt, "Capture")
     assert dialog.canvas.reference_path is None
-    assert dialog.status.text() == "Open a font and a glyph before capturing an outline."
+    assert (
+        dialog.status.text() == "Open a font and a glyph before capturing an outline."
+    )
 
 
 def test_draw_when_no_capture_then_mouse_press_ignored(panel):
@@ -205,11 +276,19 @@ def test_draw_when_dragged_then_stroke_recorded_and_svg_prepared(panel):
     canvas.mouseMoveEvent(Event(100, 100))
     canvas.mouseMoveEvent(Event(200, 150))
     canvas.mouseReleaseEvent(Event(300, 150))
-    assert len(canvas.strokes[0]) == 3 and canvas.point_count == 3 and not canvas.drawing
-    assert dialog.status.text() == "Scratch sketch. Copy SVG Text before closing to retain it."
+    assert (
+        len(canvas.strokes[0]) == 3 and canvas.point_count == 3 and not canvas.drawing
+    )
+    assert (
+        dialog.status.text()
+        == "Scratch sketch. Copy SVG Text before closing to retain it."
+    )
     click(dialog, sys.modules["PythonQt"], "SVG Text")
     assert dialog.output.toPlainText().startswith("<svg ")
-    assert dialog.status.text() == "Select and copy SVG text. The grey reference outline is not included."
+    assert (
+        dialog.status.text()
+        == "Select and copy SVG text. The grey reference outline is not included."
+    )
 
 
 def test_draw_when_click_without_move_then_short_mark_added(panel):
@@ -237,7 +316,10 @@ def test_draw_when_point_limit_reached_then_refused_with_status(panel):
     assert canvas.strokes == []
     canvas.strokes, canvas.drawing = [[(0.0, 0.0)]], True
     canvas.mouseMoveEvent(Event(9, 9))
-    assert not canvas.drawing and dialog.status.text() == "Sketch point limit reached; Clear or Undo Stroke."
+    assert (
+        not canvas.drawing
+        and dialog.status.text() == "Sketch point limit reached; Clear or Undo Stroke."
+    )
 
 
 def test_release_when_move_fails_then_status_set_and_drawing_stopped(panel):
@@ -253,7 +335,9 @@ def test_capture_when_strokes_exist_then_refused(panel):
     dialog = captured(panel)
     dialog.canvas.mousePressEvent(Event(5, 5))
     click(dialog, panel[2], "Capture")
-    assert dialog.status.text() == "Clear or Undo Stroke before capturing another glyph."
+    assert (
+        dialog.status.text() == "Clear or Undo Stroke before capturing another glyph."
+    )
 
 
 def test_undo_and_clear_when_strokes_then_points_and_output_reset(panel):
@@ -264,7 +348,9 @@ def test_undo_and_clear_when_strokes_then_points_and_output_reset(panel):
         dialog.canvas.mouseReleaseEvent(Event(x + 5, x))
     assert len(dialog.canvas.strokes) == 2
     click(dialog, qt, "Undo Stroke")
-    assert len(dialog.canvas.strokes) == 1 and dialog.canvas.point_count == len(dialog.canvas.strokes[0])
+    assert len(dialog.canvas.strokes) == 1 and dialog.canvas.point_count == len(
+        dialog.canvas.strokes[0]
+    )
     click(dialog, qt, "Clear")
     assert dialog.canvas.strokes == [] and dialog.canvas.point_count == 0
     click(dialog, qt, "Undo Stroke")
@@ -312,21 +398,38 @@ def test_main_when_called_then_shows_sketch_pad(world):
     assert dialog.windowTitle() == "Glyph Sketch Pad"
 
 
-def test_capture_outline_when_clock_reaches_deadline_exactly_then_timeout(world, monkeypatch):
+def test_capture_outline_when_clock_reaches_deadline_exactly_then_timeout(
+    world, monkeypatch
+):
     ticks = iter([0.0, 2.0])  # `>=` refuses, `>` would accept
     monkeypatch.setattr(mod, "monotonic", lambda: next(ticks))
-    with pytest.raises(TimeoutError, match="Outline capture expired; no partial result."):
+    with pytest.raises(
+        TimeoutError, match="Outline capture expired; no partial result."
+    ):
         mod.capture_outline()
 
 
 def test_sketch_svg_when_points_exactly_at_limit_then_accepted_and_one_more_refused():
     assert mod.sketch_svg("A", [[(0, 0)] * mod.MAX_POINTS], (0, 0, 1, 1))
     with pytest.raises(ValueError, match="point limit"):
-        mod.sketch_svg("A", [[(0, 0)] * (mod.MAX_POINTS - 1), [(0, 0)] * 2], (0, 0, 1, 1))
+        mod.sketch_svg(
+            "A", [[(0, 0)] * (mod.MAX_POINTS - 1), [(0, 0)] * 2], (0, 0, 1, 1)
+        )
 
 
-@pytest.mark.parametrize("label,refused", [("A\x1f", True), ("A\x20", False), ("A\ud7ff", False), ("A\udfff", True), ("A\ue000", False)])
-def test_sketch_svg_when_label_char_at_control_or_surrogate_edge_then_only_unrepresentable_refused(label, refused):
+@pytest.mark.parametrize(
+    "label,refused",
+    [
+        ("A\x1f", True),
+        ("A\x20", False),
+        ("A\ud7ff", False),
+        ("A\udfff", True),
+        ("A\ue000", False),
+    ],
+)
+def test_sketch_svg_when_label_char_at_control_or_surrogate_edge_then_only_unrepresentable_refused(
+    label, refused
+):
     if refused:
         with pytest.raises(ValueError, match="cannot be represented"):
             mod.sketch_svg(label, [[(0, 0)]], (0, 0, 1, 1))
@@ -334,17 +437,29 @@ def test_sketch_svg_when_label_char_at_control_or_surrogate_edge_then_only_unrep
         assert mod.sketch_svg(label, [[(0, 0)]], (0, 0, 1, 1))
 
 
-def test_capture_outline_when_glyph_disappears_during_capture_then_refused(world, monkeypatch):
+def test_capture_outline_when_glyph_disappears_during_capture_then_refused(
+    world, monkeypatch
+):
     import fontlabapp.contours.nodes.coordinates as coordinates
 
     real = coordinates.current_glyph
     calls = []
-    monkeypatch.setattr(coordinates, "current_glyph", lambda package: real(package) if not calls.append(1) and len(calls) == 1 else None)
-    with pytest.raises(ValueError, match="Glyph, font or master changed; capture again."):
+    monkeypatch.setattr(
+        coordinates,
+        "current_glyph",
+        lambda package: (
+            real(package) if not calls.append(1) and len(calls) == 1 else None
+        ),
+    )
+    with pytest.raises(
+        ValueError, match="Glyph, font or master changed; capture again."
+    ):
         mod.capture_outline()
 
 
-def test_paint_when_painter_cannot_be_created_then_failure_kept_and_no_cleanup_error(panel, monkeypatch):
+def test_paint_when_painter_cannot_be_created_then_failure_kept_and_no_cleanup_error(
+    panel, monkeypatch
+):
     dialog = captured(panel)
     qt = panel[2]
 
@@ -354,4 +469,6 @@ def test_paint_when_painter_cannot_be_created_then_failure_kept_and_no_cleanup_e
     monkeypatch.setattr(qt.QtGui, "QPainter", broken)
     dialog.canvas.update()
     dialog.canvas.paintEvent(None)
-    assert dialog.status.text() == "Sketch paint failed: no painter"  # `painter.end()` on None must not run
+    assert (
+        dialog.status.text() == "Sketch paint failed: no painter"
+    )  # `painter.end()` on None must not run

@@ -218,7 +218,9 @@ def panel_type(qt: Any) -> type:
             self.message.setTextFormat(core.Qt.PlainText)
             self.stack.addWidget(self.message)
             self.add_button("Compare", self.compare)
-            self.add_button("Close", lambda: getattr(self, "lab_close", self.close)(), closing=True)
+            self.add_button(
+                "Close", lambda: getattr(self, "lab_close", self.close)(), closing=True
+            )
 
         def failure(self, error: Exception) -> None:
             """Show callback errors in the panel, including capture timeouts."""
@@ -369,6 +371,7 @@ def main() -> Any:
     """Open via the host registry; never construct another application."""
     import fontlabapp.core.scripting as scripting  # noqa: PLR0402 - Fly requires module import
     from fontlabapp import _native
+
     fl, qt = _native("fontlab"), _native("PythonQt")
 
     try:

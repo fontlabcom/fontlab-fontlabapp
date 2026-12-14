@@ -17,7 +17,10 @@ no font, master, selection, history, preference, Output or clipboard is written.
 import unicodedata
 
 TITLE = "Case Coverage Demo"
-SUBCATEGORY = {"Lu": "Uppercase", "Ll": "Lowercase"}  # every other category stays "Other"
+SUBCATEGORY = {
+    "Lu": "Uppercase",
+    "Ll": "Lowercase",
+}  # every other category stays "Other"
 SMALLCAP_KEYS = (
     "missing_lowercase_smallcaps",
     "missing_uppercase_smallcaps",
@@ -32,7 +35,9 @@ def notify(title: str, text: str, details: str = "") -> None:
     from fly.ap.qt.dialogs import create_message_box, run_message_box
 
     qt = fly.qt
-    box = create_message_box(qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details)
+    box = create_message_box(
+        qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details
+    )
     box.setWindowTitle(title)
     run_message_box(box, qt.QtGui.QMessageBox.Ok)
 
@@ -56,7 +61,11 @@ def case_lines(report: dict) -> list[str]:
     for row in report["rows"]:
         counts[row["status"]] = counts.get(row["status"], 0) + 1
     lines = [f"{status}: {count}" for status, count in sorted(counts.items())]
-    lines.append("all clear" if report["all_clear"] else "needs attention: " + ", ".join(dict.fromkeys(report["proof"])))
+    lines.append(
+        "all clear"
+        if report["all_clear"]
+        else "needs attention: " + ", ".join(dict.fromkeys(report["proof"]))
+    )
     return lines
 
 
@@ -74,16 +83,31 @@ def main() -> None:
     from fly.ap.glyphs.smallcaps.capture import current_report
 
     try:
-        snapshot = run(Options(allFonts=False), metadata, preferred, proof=lambda *args, **kwargs: None)
+        snapshot = run(
+            Options(allFonts=False),
+            metadata,
+            preferred,
+            proof=lambda *args, **kwargs: None,
+        )
         smallcaps = current_report()
     except (ValueError, TimeoutError) as error:
         notify(TITLE, "The reports could not be built: " + str(error))
         return
     lines = []
     for font in snapshot.fonts:
-        lines += [f"Case coverage: {font.label} ({font.master})"] + case_lines(font.report) + [""]
-    lines += ["Small caps: " + smallcaps["family"] + f" ({smallcaps['master']})"] + smallcap_lines(smallcaps)
-    notify(TITLE, "Case coverage and small caps read for the current font.", "\n".join(lines))
+        lines += (
+            [f"Case coverage: {font.label} ({font.master})"]
+            + case_lines(font.report)
+            + [""]
+        )
+    lines += [
+        "Small caps: " + smallcaps["family"] + f" ({smallcaps['master']})"
+    ] + smallcap_lines(smallcaps)
+    notify(
+        TITLE,
+        "Case coverage and small caps read for the current font.",
+        "\n".join(lines),
+    )
 
 
 if __name__ == "__main__":

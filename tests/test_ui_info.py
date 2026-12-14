@@ -329,39 +329,51 @@ def _diagnostic(editor):
     return editor.diagnostic.setText.call_args.args[0]
 
 
-def test_refresh_when_backend_reports_metric_clearing_unsupported_then_hint_quotes_reason(editor_class):
+def test_refresh_when_backend_reports_metric_clearing_unsupported_then_hint_quotes_reason(
+    editor_class,
+):
     editor, _ = editor_fixture(editor_class)
     editor.font.capabilities = lambda: {
         "info.clearOptionalMetric": {"supported": False, "reason": "None is refused"}
     }
     editor.refresh()
     assert "can't clear a blank metric" in _diagnostic(editor)
-    assert "None is refused" not in _diagnostic(editor), "technical reason is tooltip only"
+    assert "None is refused" not in _diagnostic(editor), (
+        "technical reason is tooltip only"
+    )
     editor.diagnostic.setToolTip.assert_called_with("None is refused")
 
 
-def test_refresh_when_backend_reports_metric_clearing_supported_then_no_unset_warning(editor_class):
+def test_refresh_when_backend_reports_metric_clearing_supported_then_no_unset_warning(
+    editor_class,
+):
     editor, _ = editor_fixture(editor_class)
-    editor.font.capabilities = lambda: {
-        "info.clearOptionalMetric": {"supported": True}
-    }
+    editor.font.capabilities = lambda: {"info.clearOptionalMetric": {"supported": True}}
     editor.refresh()
     assert "clear a blank metric" not in _diagnostic(editor)
     assert "staged until Apply" in _diagnostic(editor)
     editor.diagnostic.setToolTip.assert_called_with("")
 
 
-def test_refresh_when_capabilities_missing_or_failing_then_keeps_generic_hint(editor_class):
+def test_refresh_when_capabilities_missing_or_failing_then_keeps_generic_hint(
+    editor_class,
+):
     editor, _ = editor_fixture(editor_class)
-    assert "can't clear a blank metric" in _diagnostic(editor), "model without capabilities()"
+    assert "can't clear a blank metric" in _diagnostic(editor), (
+        "model without capabilities()"
+    )
+
     def boom():
         raise RuntimeError("closed")
+
     editor.font.capabilities = boom
     editor.refresh()
     assert "can't clear a blank metric" in _diagnostic(editor), "failing capabilities()"
 
 
-def test_refresh_when_capability_entry_not_a_mapping_then_keeps_generic_hint(editor_class):
+def test_refresh_when_capability_entry_not_a_mapping_then_keeps_generic_hint(
+    editor_class,
+):
     editor, _ = editor_fixture(editor_class)
     editor.font.capabilities = lambda: {"info.clearOptionalMetric": "no"}
     editor.refresh()

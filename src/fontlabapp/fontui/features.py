@@ -154,13 +154,12 @@ class FeaturesEditor(Owned):
             tags = [tag for tag, _ in loaded["features"]]
             if len(tags) != len(set(tags)):
                 loaded = {
-                    "prefix": loaded["prefix"] + "".join(code for _, code in loaded["features"]),
+                    "prefix": loaded["prefix"]
+                    + "".join(code for _, code in loaded["features"]),
                     "features": [],
                 }
                 self.editable = False
-                self._read_only_reason = (
-                    "Duplicate feature tags cannot be edited by occurrence; inspect only."
-                )
+                self._read_only_reason = "Duplicate feature tags cannot be edited by occurrence; inspect only."
             self.state = FeatureState(loaded)
         except Exception as exc:  # noqa: BLE001 - borrowed document boundary
             self._unavailable(exc)
@@ -173,10 +172,13 @@ class FeaturesEditor(Owned):
         if not self._show(self.key):
             return False
         self.diagnostic.setText(
-            self._read_only_reason if self._read_only_reason != READ_ONLY
+            self._read_only_reason
+            if self._read_only_reason != READ_ONLY
             else "Original source contains unsupported paragraph markers; inspect only."
             if self.text_control.ambiguous
-            else "Edits are staged until Apply." if self.editable else READ_ONLY
+            else "Edits are staged until Apply."
+            if self.editable
+            else READ_ONLY
         )
         return True
 

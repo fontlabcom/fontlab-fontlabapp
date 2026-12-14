@@ -46,7 +46,7 @@ def test_scan_pattern_when_wrong_forms_then_found():
         assert WRONG.search(line), line
     assert not WRONG.search("font_id=scripting.font_id(package)")
     assert not WRONG.search("font_id=int(package.fgId)")
-    assert not WRONG.search('font_id=identifier')
+    assert not WRONG.search("font_id=identifier")
     assert not WRONG.search('font_id=font["id"]')
 
 

@@ -38,12 +38,20 @@ def _builder(generator: Generator) -> Any:
         owner = Panel(shell.widget)
         owner.tab = None
         try:
-            owner.tab = GeneratorTab(studio_for(shell), generator.title, generators=(generator,), parent=owner.widget)
+            owner.tab = GeneratorTab(
+                studio_for(shell),
+                generator.title,
+                generators=(generator,),
+                parent=owner.widget,
+            )
         except BaseException:
             owner.close()
             raise
         owner.layout.addWidget(owner.tab.widget)
-        shell.set_actions(owner, refresh=owner.tab.regenerate, preview=owner.tab.regenerate)
+        shell.set_actions(
+            owner, refresh=owner.tab.regenerate, preview=owner.tab.regenerate
+        )
+
         def selected(index: int) -> None:
             if shell.tabs.widget(index) is owner.widget:
                 try:
@@ -73,15 +81,23 @@ def show_context(parent: Any = None, **kwargs: Any) -> Any:
             current = package()
             current_id = None if current is None else current.id
             if current_id != expected_id:
-                raise ValueError("The active font changed. Close and reopen Context Proof for that font.")
+                raise ValueError(
+                    "The active font changed. Close and reopen Context Proof for that font."
+                )
             return callback(*args, **options)
+
         return run
 
     kwargs["selection"] = guard(kwargs.get("selection") or selected_names)
     routes = tuple(replace(g, open=guard(g.open)) for g in context_generators())
-    shell = show(parent, title="Context Proof", tab_specs=tuple(
-        TabSpec(generator.title, _builder(generator)) for generator in routes
-    ), **kwargs)
+    shell = show(
+        parent,
+        title="Context Proof",
+        tab_specs=tuple(
+            TabSpec(generator.title, _builder(generator)) for generator in routes
+        ),
+        **kwargs,
+    )
     shell.tabs.setUsesScrollButtons(True)
     shell.set_about(
         "Context Proof\nSelect glyphs, including repeated Glyph-window occurrences, "

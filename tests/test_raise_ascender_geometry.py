@@ -10,7 +10,7 @@ import fontlabapp.contours.raise_ascender._geometry as geometry
 import pytest
 from fontlabapp.contours.raise_ascender.model import Layer, plan
 
-if os.environ.get('FONTLABAPP_TEST_QT5') == '1':
+if os.environ.get("FONTLABAPP_TEST_QT5") == "1":
     from PyQt5 import QtCore as C, QtGui as G
 else:
     from PySide6 import QtCore as C, QtGui as G

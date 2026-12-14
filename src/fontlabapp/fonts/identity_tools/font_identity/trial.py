@@ -432,7 +432,9 @@ def studio_panel_type() -> type:
             """Populate completely before enabling sorting and keyboard access."""
             self.table.setSortingEnabled(False)
             super().refresh()
-            self.table.horizontalHeader().setSectionResizeMode(qt.QtGui.QHeaderView.Interactive)
+            self.table.horizontalHeader().setSectionResizeMode(
+                qt.QtGui.QHeaderView.Interactive
+            )
             self.table.setSelectionBehavior(qt.QtGui.QAbstractItemView.SelectRows)
             self.table.setSelectionMode(qt.QtGui.QAbstractItemView.SingleSelection)
             self.table.setFocusPolicy(qt.QtCore.Qt.StrongFocus)

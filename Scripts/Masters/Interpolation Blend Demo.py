@@ -92,7 +92,9 @@ class Demo:
 
         def moved(value: int) -> None:
             view.mix = model.blend(a, b, value / 100)
-            label.setText(f"{heading}\nMix: {value}% of the way from the first outline to the second")
+            label.setText(
+                f"{heading}\nMix: {value}% of the way from the first outline to the second"
+            )
             view.update()
 
         layout = gui.QVBoxLayout(content)
@@ -136,7 +138,9 @@ def main() -> None:
     demo = Demo(kit)
     _HANDLES.append(demo)
     try:
-        demo.owned = create_dialog(main_window(fly.fl, qt), "Interpolation Blend Demo", demo.build)
+        demo.owned = create_dialog(
+            main_window(fly.fl, qt), "Interpolation Blend Demo", demo.build
+        )
     except BaseException:
         demo.release()
         raise

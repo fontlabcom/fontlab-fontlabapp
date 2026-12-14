@@ -44,7 +44,8 @@ class _Facade(ModuleType):
             for exported in namespace.get("_legacy_exports", ()):
                 namespace.pop(exported, None)
             exports = {
-                key: value for key, value in vars(model).items()
+                key: value
+                for key, value in vars(model).items()
                 if not key.startswith("__") and key not in namespace
             }
             namespace.update(exports)
@@ -81,9 +82,13 @@ def _facade_model(module: ModuleType) -> ModuleType:
 
 def _package_attribute(module: ModuleType, name: str) -> bool:
     """Keep metadata and real child names on the package without importing them."""
-    return name.startswith("__") or importlib.machinery.PathFinder.find_spec(
-        f"{module.__name__}.{name}", module.__path__
-    ) is not None
+    return (
+        name.startswith("__")
+        or importlib.machinery.PathFinder.find_spec(
+            f"{module.__name__}.{name}", module.__path__
+        )
+        is not None
+    )
 
 
 def configure_facade(package: str, target: str) -> None:

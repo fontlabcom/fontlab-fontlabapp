@@ -18,7 +18,9 @@ def mod():
 
 
 def test_review_heading_when_names_then_checklist_else_refused(mod):
-    assert mod.review_heading(("A", "B")) == "\n## Font review: 2 glyphs\n/A /B\n- [ ] \n"
+    assert (
+        mod.review_heading(("A", "B")) == "\n## Font review: 2 glyphs\n/A /B\n- [ ] \n"
+    )
     with pytest.raises(ValueError, match="no glyphs"):
         mod.review_heading(())
 
@@ -64,25 +66,37 @@ def test_panel_when_inserting_then_heading_and_checklist_added_and_dirty(review)
 
 def test_panel_when_names_unavailable_then_status_shows_reason(review, monkeypatch):
     module, qt, parent = review
-    monkeypatch.setattr(module, "capture_names", lambda: (_ for _ in ()).throw(ValueError("No font")))
+    monkeypatch.setattr(
+        module, "capture_names", lambda: (_ for _ in ()).throw(ValueError("No font"))
+    )
     panel = module.show(qt, parent, embedded=True)
     click(panel, qt, "Font Heading")
     assert panel.status.text() == "No font" and panel.editor.toPlainText() == ""
 
 
-def test_panel_when_copy_and_export_then_text_checked_and_written(review, monkeypatch, tmp_path):
+def test_panel_when_copy_and_export_then_text_checked_and_written(
+    review, monkeypatch, tmp_path
+):
     module, qt, parent = review
     panel = module.show(qt, parent, embedded=True)
     panel.editor.setPlainText("- [ ] item")
     copied = []
-    monkeypatch.setattr(qt.QtGui.QApplication, "clipboard", staticmethod(lambda: NS(setText=copied.append)))
+    monkeypatch.setattr(
+        qt.QtGui.QApplication,
+        "clipboard",
+        staticmethod(lambda: NS(setText=copied.append)),
+    )
     click(panel, qt, "Copy")
     assert copied == ["- [ ] item"]
     panel.destination.setText(str(tmp_path / "notes.md"))
     hooks = []
     panel.after_save = lambda: hooks.append(1)
     click(panel, qt, "Export New")
-    assert (tmp_path / "notes.md").read_text() == "- [ ] item" and hooks == [1] and not panel.dirty
+    assert (
+        (tmp_path / "notes.md").read_text() == "- [ ] item"
+        and hooks == [1]
+        and not panel.dirty
+    )
     click(panel, qt, "Export New")
     assert "exists" in panel.status.text().lower()
 
@@ -95,7 +109,10 @@ def test_panel_when_load_then_notes_failures_and_dirty_guard(review, tmp_path):
     panel.source.setText(str(source))
     click(panel, qt, "Load")
     assert panel.editor.toPlainText() == "# notes\n" and not panel.dirty
-    assert panel.status.text() == "Loaded. Line endings converted to LF. BOM removed. Edits stay local until Export New."
+    assert (
+        panel.status.text()
+        == "Loaded. Line endings converted to LF. BOM removed. Edits stay local until Export New."
+    )
     plain = tmp_path / "p.md"
     plain.write_text("x")
     panel.source.setText(str(plain))
@@ -119,12 +136,17 @@ def test_panel_close_discard_and_failures(review):
     module, qt, parent = review
     panel = module.show(qt, parent, embedded=True)
     event = NS(ignored=False, accepted=False)
-    event.ignore, event.accept = (lambda: setattr(event, "ignored", True)), (lambda: setattr(event, "accepted", True))
+    event.ignore, event.accept = (
+        (lambda: setattr(event, "ignored", True)),
+        (lambda: setattr(event, "accepted", True)),
+    )
     panel.editor.setPlainText("draft")
     panel.closeEvent(event)
     assert event.ignored and "Unsaved draft" in panel.status.text()
     panel.dirty = False
-    panel.connections.append((NS(disconnect=lambda s: (_ for _ in ()).throw(RuntimeError("busy"))), None))
+    panel.connections.append(
+        (NS(disconnect=lambda s: (_ for _ in ()).throw(RuntimeError("busy"))), None)
+    )
     panel.closeEvent(event)
     assert "Close paused: busy" in panel.status.text()
     panel.connections.pop()
@@ -143,7 +165,11 @@ def test_show_failure_visible_main_build(review, monkeypatch):
     assert window.isVisible()
     window.close()
     module._PANELS.clear()
-    monkeypatch.setattr(qt.QtGui, "QLineEdit", lambda *a: (_ for _ in ()).throw(RuntimeError("no entry")))
+    monkeypatch.setattr(
+        qt.QtGui,
+        "QLineEdit",
+        lambda *a: (_ for _ in ()).throw(RuntimeError("no entry")),
+    )
     with pytest.raises(RuntimeError, match="no entry"):
         module.show(qt, parent)
     assert module._PANELS == []

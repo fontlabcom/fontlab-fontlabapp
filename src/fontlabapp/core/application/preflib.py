@@ -30,6 +30,7 @@
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 from typing import Any
+
 try:
     from fontlabapp.core.utils import attribdict, deepmerge, json
 except ImportError:
@@ -62,7 +63,6 @@ class PrefLib(object):
         if not isinstance(value, dict):
             raise ValueError("Preference library must contain a JSON object")
         return attribdict(value)
-
 
     def attribdict2json(self, adict: Any) -> Any:
         return json.dumps(

@@ -40,22 +40,64 @@ class FontsPanel(Panel):
         form = QtGui.QVBoxLayout()
         self.layout.addLayout(form)
         refresh = self.contain(self.refresh)
-        self.source_font = row(self.widget, form, "Source font:", combo(self.widget, [], self.contain(self.font_chosen)))
-        self.source_layer = row(self.widget, form, "Source Layer:", combo(self.widget, [], refresh))
-        self.selected = row(self.widget, form, "Copy from:", combo(self.widget, SOURCE_SCOPES, refresh))
-        self.which = row(self.widget, form, "Which anchors:", combo(self.widget, ANCHOR_SCOPES, refresh))
-        self.anchor_names = row(self.widget, form, "Anchors list:",
-                                line_edit(self.widget, "", "Comma separated list of anchors: top, left", refresh))
-        self.destination_font = row(self.widget, form, "Destination font:",
-                                    combo(self.widget, [], self.contain(self.font_chosen)))
-        self.destination_layer = row(self.widget, form, "Destination Layer:", combo(self.widget, [], refresh))
-        self.location = row(self.widget, form, "Location:", combo(self.widget, LOCATIONS, refresh))
-        self.collision = row(self.widget, form, "Handle Collision:", combo(self.widget, COLLISIONS, refresh))
+        self.source_font = row(
+            self.widget,
+            form,
+            "Source font:",
+            combo(self.widget, [], self.contain(self.font_chosen)),
+        )
+        self.source_layer = row(
+            self.widget, form, "Source Layer:", combo(self.widget, [], refresh)
+        )
+        self.selected = row(
+            self.widget, form, "Copy from:", combo(self.widget, SOURCE_SCOPES, refresh)
+        )
+        self.which = row(
+            self.widget,
+            form,
+            "Which anchors:",
+            combo(self.widget, ANCHOR_SCOPES, refresh),
+        )
+        self.anchor_names = row(
+            self.widget,
+            form,
+            "Anchors list:",
+            line_edit(
+                self.widget, "", "Comma separated list of anchors: top, left", refresh
+            ),
+        )
+        self.destination_font = row(
+            self.widget,
+            form,
+            "Destination font:",
+            combo(self.widget, [], self.contain(self.font_chosen)),
+        )
+        self.destination_layer = row(
+            self.widget, form, "Destination Layer:", combo(self.widget, [], refresh)
+        )
+        self.location = row(
+            self.widget, form, "Location:", combo(self.widget, LOCATIONS, refresh)
+        )
+        self.collision = row(
+            self.widget,
+            form,
+            "Handle Collision:",
+            combo(self.widget, COLLISIONS, refresh),
+        )
         self.collision.setCurrentIndex(1)
-        self.rename_side = row(self.widget, form, "Collision rename:", combo(self.widget, RENAMES, refresh))
+        self.rename_side = row(
+            self.widget, form, "Collision rename:", combo(self.widget, RENAMES, refresh)
+        )
         self.rename_side.setCurrentIndex(1)
-        self.suffix = row(self.widget, form, "Addon suffix:", line_edit(self.widget, ".bak", "Examples: .new, .bak, .1", refresh))
-        italic = QtGui.QHBoxLayout()  # the original's "Italic:" row: check box, then the angle
+        self.suffix = row(
+            self.widget,
+            form,
+            "Addon suffix:",
+            line_edit(self.widget, ".bak", "Examples: .new, .bak, .1", refresh),
+        )
+        italic = (
+            QtGui.QHBoxLayout()
+        )  # the original's "Italic:" row: check box, then the angle
         form.addLayout(italic)
         label(self.widget, italic, "Italic:")
         self.italic = check(self.widget, italic, "Use italic angle", False, refresh)
@@ -75,7 +117,11 @@ class FontsPanel(Panel):
     # options -----------------------------------------------------------------
     def options(self) -> Any:
         """The chosen ``anchors.crossfont.model.Options``."""
-        specific = str(get(self.anchor_names.text)) if get(self.which.currentIndex) == 1 else None
+        specific = (
+            str(get(self.anchor_names.text))
+            if get(self.which.currentIndex) == 1
+            else None
+        )
         return transfer.font_options(
             relative=get(self.location.currentIndex) == 1,
             italic=bool(get(self.italic.isChecked)),
@@ -98,7 +144,9 @@ class FontsPanel(Panel):
         layer_box.clear()
         layer_box.addItem(transfer.ALL_MASTERS)
         index = get(font_box.currentIndex)
-        masters = list(self.fonts[index].masters) if 0 <= index < len(self.fonts) else []
+        masters = (
+            list(self.fonts[index].masters) if 0 <= index < len(self.fonts) else []
+        )
         for master in masters:
             layer_box.addItem(master)
         if keep in masters:
@@ -148,8 +196,13 @@ class FontsPanel(Panel):
         if len(self.fonts) < 2:
             self.subtitle.setText("Open a second font to copy anchors into.")
             return
-        source, destination = self.chosen(self.source_font), self.chosen(self.destination_font)
-        self.subtitle.setText(f"{transfer.font_label(source)} → {transfer.font_label(destination)}")
+        source, destination = (
+            self.chosen(self.source_font),
+            self.chosen(self.destination_font),
+        )
+        self.subtitle.setText(
+            f"{transfer.font_label(source)} → {transfer.font_label(destination)}"
+        )
         self.plan = transfer.fonts_preview(
             source.identity, destination.identity, str(get(self.source_layer.currentText)),
             str(get(self.destination_layer.currentText)), get(self.selected.currentIndex) == 1, self.options(),
@@ -157,10 +210,20 @@ class FontsPanel(Panel):
         plan = self.plan
         self.grid.set_rows(plan.rows)
         skipped = len(plan.snapshot.skipped)
-        text = (f"{len(plan.rows)} anchor edit{'s' if len(plan.rows) != 1 else ''} in "
-                f"{len(plan.names)} glyph{'s' if len(plan.names) != 1 else ''}") if plan.rows else "Nothing to process!"
+        text = (
+            (
+                f"{len(plan.rows)} anchor edit{'s' if len(plan.rows) != 1 else ''} in "
+                f"{len(plan.names)} glyph{'s' if len(plan.names) != 1 else ''}"
+            )
+            if plan.rows
+            else "Nothing to process!"
+        )
         if skipped:
-            text += f" · {skipped} skipped: " + "; ".join(plan.snapshot.skipped[:3]) + (" …" if skipped > 3 else "")
+            text += (
+                f" · {skipped} skipped: "
+                + "; ".join(plan.snapshot.skipped[:3])
+                + (" …" if skipped > 3 else "")
+            )
         if plan.problem:
             text = f"Refused. {plan.problem}"
         self.count.setText(text)
@@ -168,7 +231,11 @@ class FontsPanel(Panel):
 
     def row_chosen(self, name: str, master: Any) -> None:
         """Preview the glyph only when the destination is the shown font."""
-        if self.plan is not None and self.tool.package is not None and self.plan.args[1] == self.tool.package.id:
+        if (
+            self.plan is not None
+            and self.tool.package is not None
+            and self.plan.args[1] == self.tool.package.id
+        ):
             show_glyph(self.tool, name, master)
 
     def apply(self) -> bool:
@@ -178,7 +245,9 @@ class FontsPanel(Panel):
             if plan is None:
                 raise ValueError("Nothing to change.")
             source = next((f for f in self.fonts if f.identity == plan.args[0]), None)
-            done = transfer.fonts_apply(self.tool, plan, (source.label if source else "") or "Untitled")
+            done = transfer.fonts_apply(
+                self.tool, plan, (source.label if source else "") or "Untitled"
+            )
             status = self.tool.status
             self.tool.reload()
             self.tool.say(status)
@@ -187,4 +256,12 @@ class FontsPanel(Panel):
         return bool(self.run(write))
 
 
-__all__ = ["ANCHOR_SCOPES", "COLLISIONS", "COLUMNS", "LOCATIONS", "RENAMES", "SOURCE_SCOPES", "FontsPanel"]
+__all__ = [
+    "ANCHOR_SCOPES",
+    "COLLISIONS",
+    "COLUMNS",
+    "LOCATIONS",
+    "RENAMES",
+    "SOURCE_SCOPES",
+    "FontsPanel",
+]

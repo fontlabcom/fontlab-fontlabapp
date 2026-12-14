@@ -40,7 +40,11 @@ class FeatureProof:
         layout = gui.QVBoxLayout(content)
         self.target = gui.QLabel(content)
         try:
-            label = "No font supplied" if self.font is None else FontListState.label(self.font)
+            label = (
+                "No font supplied"
+                if self.font is None
+                else FontListState.label(self.font)
+            )
         except Exception as error:
             label = f"Target unavailable: {error}"
         self.target.setText(label)
@@ -50,7 +54,8 @@ class FeatureProof:
             "and kerning; OpenType substitutions/positioning are not applied. "
             "The font is captured at launch. External changes keep dirty drafts; "
             "explicit Apply may overwrite newer source. Revert reloads it. "
-            "Closing leaves the font open.", content,
+            "Closing leaves the font open.",
+            content,
         )
         note.setWordWrap(True)
         layout.addWidget(note)
@@ -63,7 +68,9 @@ class FeatureProof:
         layout.addWidget(self.proof.widget)
         self.refresh_button = gui.QPushButton("Refresh proof", content)
         layout.addWidget(self.refresh_button)
-        self.scope.connect(self.refresh_button.clicked, lambda *args: self.refresh_proof())
+        self.scope.connect(
+            self.refresh_button.clicked, lambda *args: self.refresh_proof()
+        )
         if self._closing:
             self._fence()
         else:

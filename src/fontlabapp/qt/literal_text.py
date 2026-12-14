@@ -38,7 +38,9 @@ def document_raw_text(qt: Any, document: Any) -> str:
             pass
     parts = []
     block = value(document, "begin")
-    for _ in range(value(document, "blockCount")):  # bounded: never loop on a bad wrapper
+    for _ in range(
+        value(document, "blockCount")
+    ):  # bounded: never loop on a bad wrapper
         if not value(block, "isValid"):
             break
         parts.append(read_text(qt, value(block, "text")))

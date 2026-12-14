@@ -22,7 +22,9 @@ def tool_for(shell: Any) -> Tool:
     return tool
 
 
-def show(parent: Any = None, *, package: Any = None, font: Any = None, preview: Any = None) -> Any:
+def show(
+    parent: Any = None, *, package: Any = None, font: Any = None, preview: Any = None
+) -> Any:
     """Open Anchor Transfer for the current font; return the shell.
 
     ``package``/``font`` are getters and ``preview`` a factory ``(shell, tool)``

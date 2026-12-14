@@ -305,7 +305,9 @@ def test_palette_shows_when_close_filter_base_is_missing(tmp_path, monkeypatch):
     assert all(item.closed for item in created)
 
 
-@pytest.mark.parametrize("failure", [False, ExceptionGroup("close failed", [TypeError("dock")])])
+@pytest.mark.parametrize(
+    "failure", [False, ExceptionGroup("close failed", [TypeError("dock")])]
+)
 def test_palette_keeps_refused_or_failed_dock_for_retry(tmp_path, monkeypatch, failure):
     host, state, created, errors = palette_host(tmp_path, monkeypatch)
     assert host.toggle("step_and_repeat") is True
@@ -677,9 +679,7 @@ def test_repeat_refuses_displayed_nonmaster_layer(monkeypatch, glyph):
         lambda *args, **kwargs: pytest.fail("must refuse before reading selection"),
     )
     services = Services(fake_qt(), NS(), Menus(), None, lambda e, p: None)
-    plan, result, status = repeat_selected(
-        {"count": 1, "dx": 2, "dy": 3}, services
-    )
+    plan, result, status = repeat_selected({"count": 1, "dx": 2, "dy": 3}, services)
     assert plan is result is None and "master layer" in status
 
 

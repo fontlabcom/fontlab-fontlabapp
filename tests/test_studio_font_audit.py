@@ -40,7 +40,11 @@ def no_history(monkeypatch):
     def refuse(*args, **kwargs):
         raise AssertionError("Font Audit touched history")
 
-    for name in [n for n in dir(history) if not n.startswith("_") and callable(getattr(history, n))]:
+    for name in [
+        n
+        for n in dir(history)
+        if not n.startswith("_") and callable(getattr(history, n))
+    ]:
         monkeypatch.setattr(history, name, refuse)
 
 
@@ -62,8 +66,11 @@ class Layer(Frozen):
     def __init__(self, width, contours, components=()):
         self.advanceWidth = width
         self._contours = contours
-        self.shapes = [NS(shapeData=None)] + [NS(shapeData=NS(componentGlyph=b)) for b in components] + [
-            NS(shapeData=NS(componentGlyph=""))]
+        self.shapes = (
+            [NS(shapeData=None)]
+            + [NS(shapeData=NS(componentGlyph=b)) for b in components]
+            + [NS(shapeData=NS(componentGlyph=""))]
+        )
         self.freeze()
 
     def getContours(self):
@@ -90,11 +97,26 @@ def L(width, contours, components=()):
 
 SPECS = [  # name, codes, {master: layer}, mark, note
     ("A", [0x41], {"Regular": L(600.123, 2), "Bold": L(650, 2)}, 5, " check "),
-    ("Aacute", [0xC1], {"Regular": L(600, 0, ("A", "acutecomb")), "Bold": L(650, 0, ("A", "acutecomb"))}, 0, ""),
+    (
+        "Aacute",
+        [0xC1],
+        {
+            "Regular": L(600, 0, ("A", "acutecomb")),
+            "Bold": L(650, 0, ("A", "acutecomb")),
+        },
+        0,
+        "",
+    ),
     ("a", [0x61, 0xFF41], {"Regular": L(500, 2), "Bold": L(520, 2)}, 5, None),
     ("a.sc", [], {"Regular": L(480, 1)}, 1005, None),
     ("b.ss01", [], {"Regular": L(500, 0), "Bold": L(520, 1)}, 400, None),
-    ("A.alt", [0x41], {"Regular": L(600, 1), "Bold": L(600, 1, ("acutecomb",))}, 0, None),
+    (
+        "A.alt",
+        [0x41],
+        {"Regular": L(600, 1), "Bold": L(600, 1, ("acutecomb",))},
+        0,
+        None,
+    ),
     ("space", [0x20], {"Regular": L(250, 0), "Bold": L(250, 0)}, 0, None),
     ("tag", [0xE0041], {"Regular": L(0, 0), "Bold": L(0, 0)}, 0, None),
     ("acutecomb", [0x301], {"Regular": L(0, 1), "Bold": L(0, 1)}, 200, "x"),
@@ -118,7 +140,11 @@ class Package(Frozen):
         return self._glyphs.get(name)
 
     def kerning(self, master):
-        return {("A", "V"): -50, ("V", "A"): -40} if master == "Regular" else {("A", "V"): -60}
+        return (
+            {("A", "V"): -50, ("V", "A"): -40}
+            if master == "Regular"
+            else {("A", "V"): -60}
+        )
 
 
 class World:
@@ -132,18 +158,29 @@ class World:
         self.legacy = [NS(name=n) for n in names]
         self.selected = set(selected)
         self.selections = []
-        self.font = NS(glyphs=[NS(name=g.name, unicodes=list(g.unicodes), mark=g.mark) for g in glyphs])
+        self.font = NS(
+            glyphs=[
+                NS(name=g.name, unicodes=list(g.unicodes), mark=g.mark) for g in glyphs
+            ]
+        )
         world = self
 
         class FLFont(list):
             pass
 
-        self.fl = NS(font=FLFont(self.legacy), Selected=lambda i: world.legacy[i].name in world.selected)
+        self.fl = NS(
+            font=FLFont(self.legacy),
+            Selected=lambda i: world.legacy[i].name in world.selected,
+        )
         self.fontlab = NS(
             CurrentFont=lambda: world.font,
             flWorkspace=NS(instance=lambda: NS(currentPackage=world.current)),
             FontMetrics=lambda package, master: NS(
-                ascender=750.0 if master == "Regular" else 760.5, capsHeight=700, xHeight=500.25, descender=-250),
+                ascender=750.0 if master == "Regular" else 760.5,
+                capsHeight=700,
+                xHeight=500.25,
+                descender=-250,
+            ),
         )
 
     def native(self, name):
@@ -171,10 +208,18 @@ def _original(title, **names):
 
 def _copy(title, world):
     lineno, digest, source = COPIES[title]
-    assert hashlib.sha256(source.encode()).hexdigest() == digest and lineno in (36, 47, 48)
+    assert hashlib.sha256(source.encode()).hexdigest() == digest and lineno in (
+        36,
+        47,
+        48,
+    )
     from fontlabapp.core.scripting import current_package
 
-    namespace = {"Any": object, "ap": NS(FL=NS(fl=world.fl)), "current_package": current_package}
+    namespace = {
+        "Any": object,
+        "ap": NS(FL=NS(fl=world.fl)),
+        "current_package": current_package,
+    }
     exec(source, namespace)  # noqa: S102 - verbatim test fixture
     return namespace["glyph_records"]
 
@@ -230,15 +275,31 @@ def test_catalogue_when_read_then_every_fact_without_fgglyph(world):
     from fontlabapp.studios import _records
 
     for glyph in world.package._glyphs.values():
-        object.__setattr__(glyph, "fgGlyph", property(lambda s: (_ for _ in ()).throw(AssertionError)))
+        object.__setattr__(
+            glyph, "fgGlyph", property(lambda s: (_ for _ in ()).throw(AssertionError))
+        )
     cat = _records.catalogue(world.package)
-    assert (cat.package_id, cat.family, cat.upm, cat.master, cat.masters) == (7, "Fake Sans", 1000, "Bold", MASTERS)
+    assert (cat.package_id, cat.family, cat.upm, cat.master, cat.masters) == (
+        7,
+        "Fake Sans",
+        1000,
+        "Bold",
+        MASTERS,
+    )
     by = cat.by_name()
     assert [r.name for r in cat.records] == [s[0] for s in SPECS]
-    assert by["A"].widths == (600.123, 650.0) and by["A"].contours == (2, 2) and by["A"].mark == 5
+    assert (
+        by["A"].widths == (600.123, 650.0)
+        and by["A"].contours == (2, 2)
+        and by["A"].mark == 5
+    )
     assert by["Aacute"].composite and by["Aacute"].components == ("A", "acutecomb")
     assert by["A.alt"].composite and by["A.alt"].components == ("acutecomb",)
-    assert by["a.sc"].widths == (480.0, None) and by["a.sc"].current_contours is None and not by["a.sc"].export
+    assert (
+        by["a.sc"].widths == (480.0, None)
+        and by["a.sc"].current_contours is None
+        and not by["a.sc"].export
+    )
     assert by["a"].unicodes == (0x61, 0xFF41) and by["a"].export
     assert by["acutecomb"].note == "x" and by["space"].note == ""
 
@@ -275,9 +336,21 @@ def test_overview_when_compared_then_original_cards_and_rows(world, cat):
     original = _original("Font Overview", fontlab=world.fontlab)
     cards, rows = original["overview"](world.package)
     assert model.overview_cards(cat) == cards
-    assert list(cards) == ["Glyphs", "Encoded glyphs", "Code points", "Masters", "Composites", "Empty on Bold",
-                           "Marked", "With notes"]
-    assert cards["Empty on Bold"] == 2 and cards["Composites"] == 2 and cards["With notes"] == 2
+    assert list(cards) == [
+        "Glyphs",
+        "Encoded glyphs",
+        "Code points",
+        "Masters",
+        "Composites",
+        "Empty on Bold",
+        "Marked",
+        "With notes",
+    ]
+    assert (
+        cards["Empty on Bold"] == 2
+        and cards["Composites"] == 2
+        and cards["With notes"] == 2
+    )
     assert session.font_metrics(world.package) == rows
     assert model.metric_text(760.5) == "760.5" and model.metric_text(700) == "700"
     assert model.subtitle(cat) == "Fake Sans · 1000 units per em · current master Bold"
@@ -290,14 +363,29 @@ def test_glyph_table_when_compared_then_original_rows_and_csv(world, cat, tmp_pa
     names = [s[0] for s in SPECS] + ["nothere"]
     header, rows = original["table"](world.package, names)
     assert model.table(cat, names) == (header, rows)
-    assert header == ["glyph", "unicode", "width Regular", "width Bold", "contours", "components"]
+    assert header == [
+        "glyph",
+        "unicode",
+        "width Regular",
+        "width Bold",
+        "contours",
+        "components",
+    ]
     assert rows[0][2] == 600.12 and rows[3][3] == "" and rows[2][1] == "0061 FF41"
     assert model.to_csv(header, rows) == original["to_csv"](header, rows)
     ours, theirs = tmp_path / "ours.csv", tmp_path / "theirs.csv"
-    assert model.write_csv(ours, header, rows) == original["write_csv"](theirs, header, rows)
+    assert model.write_csv(ours, header, rows) == original["write_csv"](
+        theirs, header, rows
+    )
     data = ours.read_bytes()
-    assert data == theirs.read_bytes() and data.startswith(b"\xef\xbb\xbf") and b"\r" not in data
-    assert model.table_subtitle(cat, rows).startswith("9 glyphs · widths for 2 masters · contours and components on Bold")
+    assert (
+        data == theirs.read_bytes()
+        and data.startswith(b"\xef\xbb\xbf")
+        and b"\r" not in data
+    )
+    assert model.table_subtitle(cat, rows).startswith(
+        "9 glyphs · widths for 2 masters · contours and components on Bold"
+    )
 
 
 @pytest.mark.parametrize("show_all", [False, True])
@@ -305,22 +393,33 @@ def test_unicode_when_compared_then_original_blocks(world, cat, show_all):
     from fontlabapp.studios.font_audit import model
     from fontlabapp.studios.font_audit.blocks import BLOCKS, BLOCKS_TEXT
 
-    original = _original("Unicode Coverage", fontlab=world.fontlab,
-                         BLOCKS=[(int(a, 16), int(b, 16), n) for a, b, n in (line.split(" ", 2)
-                                 for line in BLOCKS_TEXT.strip().splitlines())])
+    original = _original(
+        "Unicode Coverage",
+        fontlab=world.fontlab,
+        BLOCKS=[
+            (int(a, 16), int(b, 16), n)
+            for a, b, n in (
+                line.split(" ", 2) for line in BLOCKS_TEXT.strip().splitlines()
+            )
+        ],
+    )
     assert len(BLOCKS) == 338
     assert hashlib.sha256(BLOCKS_TEXT.encode()).hexdigest() == (
-        "e046dc0cb6f462bb99a8e4f39818c18eb9380038012186e0038b27a1dc1f26ce")
+        "e046dc0cb6f462bb99a8e4f39818c18eb9380038012186e0038b27a1dc1f26ce"
+    )
     codes = original["font_codes"]()
     assert model.font_codes(cat) == codes and codes[0x41] == "A"
     rows, outside = original["coverage"](list(codes), show_all)
     assert model.coverage(list(codes), show_all) == (rows, outside)
     assert outside == [0xE0041]
-    assert model.coverage_status(rows, outside).endswith(" · 1 code points outside planes 0–1")
+    assert model.coverage_status(rows, outside).endswith(
+        " · 1 code points outside planes 0–1"
+    )
     assert model.coverage_status(rows, []) == f"{len(rows)} blocks listed"
     assert model.percent(1, 3) == "33%" and model.percent(0, 0) == "–"
     assert model.coverage_subtitle(codes, rows).endswith(
-        "complete. Click a block to preview it; use Select block glyphs in Font window to select its glyphs.")
+        "complete. Click a block to preview it; use Select block glyphs in Font window to select its glyphs."
+    )
     assert model.coverage_subtitle({}, []) == "Open a font with encoded glyphs first."
     assert model.block_names(codes, 0x0, 0x7F) == ["A", "a", "space"]
 
@@ -332,10 +431,17 @@ def test_empty_when_compared_then_original_scan(world, cat, skip):
     original = _original("Empty Glyphs", fontlab=world.fontlab)
     expected = original["scan"](world.package, skip)
     assert model.scan_empty(cat, skip) == expected
-    assert ("a.sc", ["Bold"]) in expected and ("Aacute", ["Regular", "Bold"]) in expected
+    assert ("a.sc", ["Bold"]) in expected and (
+        "Aacute",
+        ["Regular", "Bold"],
+    ) in expected
     assert ("space" in dict(expected)) is (not skip)
-    assert model.empty_subtitle(expected, MASTERS).endswith("only on some (likely mistakes).")
-    assert model.empty_subtitle([("x", ["Regular"])], MASTERS).startswith("1 glyph without")
+    assert model.empty_subtitle(expected, MASTERS).endswith(
+        "only on some (likely mistakes)."
+    )
+    assert model.empty_subtitle([("x", ["Regular"])], MASTERS).startswith(
+        "1 glyph without"
+    )
 
 
 def test_labels_when_compared_then_original_groups_and_names(world, cat):
@@ -351,7 +457,9 @@ def test_labels_when_compared_then_original_groups_and_names(world, cat):
         assert model.suffix_of(name) == original["suffix_of"](name)
     assert model.HUES == original["HUES"]
     marks, suffixes = model.statistics(labels)
-    assert model.label_subtitle(labels, marks, suffixes).startswith("9 glyphs: 5 marked in 4 colours, 3 with a suffix")
+    assert model.label_subtitle(labels, marks, suffixes).startswith(
+        "9 glyphs: 5 marked in 4 colours, 3 with a suffix"
+    )
     assert model.label_subtitle([], [], []) == "Open a font first."
     assert model.mark_rgb(0) is None and model.mark_rgb(10) == ("hsl", 9, 200, 150)
     assert model.mark_rgb(1300) == ("rgb", 225, 225, 225)
@@ -426,7 +534,9 @@ def test_session_check_when_stale_then_original_messages(world):
     assert session.REFRESH_FIRST.startswith("Refresh")
 
 
-def test_session_selected_names_when_error_then_empty_no_current_glyph(world, monkeypatch):
+def test_session_selected_names_when_error_then_empty_no_current_glyph(
+    world, monkeypatch
+):
     from fontlabapp.core import scripting
     from fontlabapp.studios.font_audit import session
 
@@ -445,7 +555,11 @@ def test_session_select_when_default_then_core_select_glyphs(world, monkeypatch)
     from fontlabapp.studios.font_audit import session
 
     calls = []
-    monkeypatch.setattr(session, "select_glyphs", lambda names, *, package_id: calls.append((names, package_id)) or names)
+    monkeypatch.setattr(
+        session,
+        "select_glyphs",
+        lambda names, *, package_id: calls.append((names, package_id)) or names,
+    )
     studio = session.Studio(Shell(), font=lambda: None)
     assert studio.select(("a", "b"), 7) == ["a", "b"] and calls == [(["a", "b"], 7)]
 
@@ -454,7 +568,9 @@ def test_backends_when_loaded_then_original_modules():
     from fontlabapp.core.scripting import font_audit_backends
 
     backends = font_audit_backends()
-    assert backends.case_coverage.__name__ == "fontlabapp.glyphs.case_coverage.controller"
+    assert (
+        backends.case_coverage.__name__ == "fontlabapp.glyphs.case_coverage.controller"
+    )
     assert backends.smallcaps.__name__ == "fontlabapp.glyphs.smallcaps.capture"
     assert backends.reports.__name__ == "fontlabapp.proof.reports.model"
     assert backends.unreferenced.__name__ == "fontlabapp.glyphs.unreferenced"
@@ -466,11 +582,19 @@ class Backends:
         self.world = world
         self.calls = []
         self.rows = [("b.ss01", "alternate"), ("a.sc", "small cap")]
-        self.case_coverage = NS(show=lambda metadata, preferred: self.calls.append(("case", metadata, preferred))
-                                or "case window")
-        self.smallcaps = NS(current_report=lambda: self.calls.append(("capture",)) or {"counts": {}})
-        self.reports = NS(show_report=lambda report, *, title, key: self.calls.append(("report", report, title, key))
-                          or "report window")
+        self.case_coverage = NS(
+            show=lambda metadata, preferred: (
+                self.calls.append(("case", metadata, preferred)) or "case window"
+            )
+        )
+        self.smallcaps = NS(
+            current_report=lambda: self.calls.append(("capture",)) or {"counts": {}}
+        )
+        self.reports = NS(
+            show_report=lambda report, *, title, key: (
+                self.calls.append(("report", report, title, key)) or "report window"
+            )
+        )
         self.unreferenced = NS(unreferenced=lambda package: list(self.rows))
 
 
@@ -494,16 +618,28 @@ def fa(studio_qt, world, monkeypatch):  # noqa: F811
 
     world.selected = {"A", "a"}
     shell = studios.show(
-        package=lambda: world.current, font=lambda: "font", preview=lambda shell, studio: preview,
-        select=select, backends=lambda: backends, case_metadata="meta", case_preferred="pref",
+        package=lambda: world.current,
+        font=lambda: "font",
+        preview=lambda shell, studio: preview,
+        select=select,
+        backends=lambda: backends,
+        case_metadata="meta",
+        case_preferred="pref",
     )
     studio_qt.owned.append(shell)
     shell.statuses = []
     set_status = shell.set_status
     shell.set_status = lambda text: (shell.statuses.append(text), set_status(text))
     tabs_module = sys.modules[TABS]
-    yield NS(shell=shell, preview=preview, tabs=tabs_module, world=world, backends=backends, qt=studio_qt,
-             studio=shell.font_audit)
+    yield NS(
+        shell=shell,
+        preview=preview,
+        tabs=tabs_module,
+        world=world,
+        backends=backends,
+        qt=studio_qt,
+        studio=shell.font_audit,
+    )
     sys.modules.pop(TABS, None)
 
 
@@ -516,7 +652,15 @@ def _tab(fa, title, **kwargs):
 
 def test_show_when_opened_then_six_tabs_in_order(fa):
     titles = [fa.shell.tabs.tabText(i) for i in range(fa.shell.tabs.count())]
-    assert titles == ["Overview", "Glyph table", "Unicode", "Empty", "Case & small caps", "Unreferenced", "About"]
+    assert titles == [
+        "Overview",
+        "Glyph table",
+        "Unicode",
+        "Empty",
+        "Case & small caps",
+        "Unreferenced",
+        "About",
+    ]
     assert fa.shell.preview is fa.preview
     from fontlabapp.studios import font_audit
 
@@ -555,16 +699,30 @@ def test_overview_tab_when_no_font_then_dashes(fa):
     assert "Refresh the report before selecting glyphs." in fa.studio.shell.statuses[-1]
 
 
-def test_glyph_table_tab_when_selection_then_default_scope_copy_and_export(fa, tmp_path):
+def test_glyph_table_tab_when_selection_then_default_scope_copy_and_export(
+    fa, tmp_path
+):
     copied = []
     tab = _tab(fa, "Glyph table", clipboard=copied.append)
-    assert tab.scope.currentIndex() == 1 and tab.scope.itemText(1) == "Selected glyphs (2)"
+    assert (
+        tab.scope.currentIndex() == 1 and tab.scope.itemText(1) == "Selected glyphs (2)"
+    )
     assert [r[0] for r in tab.rows] == ["A", "a"]
-    assert tab.view.columns == ("glyph", "unicode", "width Regular", "width Bold", "contours", "components")
+    assert tab.view.columns == (
+        "glyph",
+        "unicode",
+        "width Regular",
+        "width Bold",
+        "contours",
+        "components",
+    )
     assert not tab.export_button.isEnabled() and tab.copy_button.isEnabled()
     assert fa.studio.shell.statuses[-1] == "Choose a file to export, or copy the CSV."
     tab.copy()
-    assert copied[0].startswith("glyph,unicode,width Regular") and fa.studio.shell.statuses[-1] == "Copied 2 rows"
+    assert (
+        copied[0].startswith("glyph,unicode,width Regular")
+        and fa.studio.shell.statuses[-1] == "Copied 2 rows"
+    )
     tab.scope.setCurrentIndex(0)
     assert len(tab.rows) == 9
     path = tmp_path / "out.csv"
@@ -572,11 +730,17 @@ def test_glyph_table_tab_when_selection_then_default_scope_copy_and_export(fa, t
     assert tab.export_button.isEnabled()
     tab.export()
     assert path.read_bytes().startswith(b"\xef\xbb\xbfglyph,unicode")
-    assert tab.last_result["rows"] == 9 and fa.studio.shell.statuses[-1] == "Wrote 9 rows to out.csv"
+    assert (
+        tab.last_result["rows"] == 9
+        and fa.studio.shell.statuses[-1] == "Wrote 9 rows to out.csv"
+    )
     tab.row_chosen("a")
     assert fa.preview.calls[-1] == ("set_text", "/a")
     tab.choose()
-    assert tab.chooser.defaultSuffix() == "csv" and tab.chooser.windowTitle() == "Export glyph table"
+    assert (
+        tab.chooser.defaultSuffix() == "csv"
+        and tab.chooser.windowTitle() == "Export glyph table"
+    )
     tab.chooser.fileSelected.emit(str(tmp_path / "x.csv"))
     assert tab.path.text().endswith("x.csv")
     tab.choose()
@@ -586,15 +750,24 @@ def test_glyph_table_tab_when_selection_then_default_scope_copy_and_export(fa, t
 def test_glyph_table_tab_when_one_selected_then_all_glyphs(fa):
     fa.world.selected = {"a"}
     tab = _tab(fa, "Glyph table")
-    assert tab.scope.currentIndex() == 0 and tab.scope.itemText(1) == "Selected glyphs (1)"
+    assert (
+        tab.scope.currentIndex() == 0 and tab.scope.itemText(1) == "Selected glyphs (1)"
+    )
 
 
 def test_glyph_table_tab_when_no_font_then_inert(fa):
     fa.world.current = None
     tab = _tab(fa, "Glyph table")
-    assert tab.subtitle.text() == "Open a font first." and tab.rows == [] and tab.names() == []
+    assert (
+        tab.subtitle.text() == "Open a font first."
+        and tab.rows == []
+        and tab.names() == []
+    )
     tab.run(tab.export)
-    assert fa.studio.shell.statuses[-1] == "Font Audit: Choose a file to export, or copy the CSV."
+    assert (
+        fa.studio.shell.statuses[-1]
+        == "Font Audit: Choose a file to export, or copy the CSV."
+    )
 
 
 def test_unicode_tab_when_block_chosen_then_preview_and_select(fa):
@@ -616,7 +789,9 @@ def test_unicode_tab_when_no_font_then_refused(fa):
     tab = _tab(fa, "Unicode")
     assert tab.subtitle.text() == "Open a font first."
     tab.run(tab.select_block)
-    assert fa.studio.shell.statuses[-1].endswith("Refresh the report before selecting glyphs.")
+    assert fa.studio.shell.statuses[-1].endswith(
+        "Refresh the report before selecting glyphs."
+    )
 
 
 def test_empty_tab_when_scanned_then_masters_and_select(fa):
@@ -627,11 +802,17 @@ def test_empty_tab_when_scanned_then_masters_and_select(fa):
     assert dict((r[0], r[2]) for r in tab.view.rows)["a.sc"] == ("✓", "empty")
     assert tab.select_button.isEnabled()
     assert fa.studio.shell.statuses[-1] == (
-        "Click a row to preview it; use Select in Font window to select it (all rows when none is chosen).")
+        "Click a row to preview it; use Select in Font window to select it (all rows when none is chosen)."
+    )
     assert tab.select_rows() == names  # no row chosen: every row
     tab.row_chosen("a.sc")
-    assert fa.preview.calls[-1] == ("set_text", "/a.sc") and tab.select_rows() == ["a.sc"]
-    assert tab.select_rows([0, 99]) == [names[0]] and fa.studio.shell.statuses[-1] == "Selected 1 glyph"
+    assert fa.preview.calls[-1] == ("set_text", "/a.sc") and tab.select_rows() == [
+        "a.sc"
+    ]
+    assert (
+        tab.select_rows([0, 99]) == [names[0]]
+        and fa.studio.shell.statuses[-1] == "Selected 1 glyph"
+    )
     tab.skip.setChecked(False)
     assert "space" in [r[0] for r in tab.view.rows]
 
@@ -639,17 +820,31 @@ def test_empty_tab_when_scanned_then_masters_and_select(fa):
 def test_empty_tab_when_no_font_then_refused(fa):
     fa.world.current = None
     tab = _tab(fa, "Empty")
-    assert tab.subtitle.text() == "Open a font first." and not tab.select_button.isEnabled()
+    assert (
+        tab.subtitle.text() == "Open a font first."
+        and not tab.select_button.isEnabled()
+    )
     tab.run(tab.select_rows)
-    assert fa.studio.shell.statuses[-1] == "Font Audit: Refresh the report with an open font first."
+    assert (
+        fa.studio.shell.statuses[-1]
+        == "Font Audit: Refresh the report with an open font first."
+    )
 
 
 def test_case_tab_when_buttons_then_original_backends(fa):
     tab = _tab(fa, "Case & small caps")
     assert tab.case_coverage() == "case window"
     assert tab.smallcaps() == "report window"
-    assert fa.backends.calls == [("case", "meta", "pref"), ("capture",),
-                                 ("report", {"counts": {}}, "Smallcap Consistency", "report_smallcap_consistency")]
+    assert fa.backends.calls == [
+        ("case", "meta", "pref"),
+        ("capture",),
+        (
+            "report",
+            {"counts": {}},
+            "Smallcap Consistency",
+            "report_smallcap_consistency",
+        ),
+    ]
     fa.studio.case_metadata = None
     tab.run(tab.case_coverage)
     assert "needs GlyphData" in fa.studio.shell.statuses[-1]
@@ -662,12 +857,21 @@ def test_unreferenced_tab_when_apply_then_selects_after_fresh_check(fa):
     tab.row_chosen("b.ss01")
     assert fa.preview.calls[-1] == ("set_text", "/b.ss01")
     assert tab.apply() == ["b.ss01", "a.sc"]
-    assert fa.studio.shell.statuses[-1] == "Selected 2 glyphs in the Font window for review"
+    assert (
+        fa.studio.shell.statuses[-1]
+        == "Selected 2 glyphs in the Font window for review"
+    )
     fa.backends.rows = []
     tab.run(tab.apply)
-    assert fa.studio.shell.statuses[-1] == "Font Audit: Unreferenced glyphs changed; refresh this tab."
+    assert (
+        fa.studio.shell.statuses[-1]
+        == "Font Audit: Unreferenced glyphs changed; refresh this tab."
+    )
     fa.studio.reload()
-    assert fa.studio.shell.statuses[-1] == "Every glyph is encoded or referenced" and not tab.select_button.isEnabled()
+    assert (
+        fa.studio.shell.statuses[-1] == "Every glyph is encoded or referenced"
+        and not tab.select_button.isEnabled()
+    )
 
 
 def test_unreferenced_tab_when_backend_refuses_or_no_font_then_status(fa):
@@ -676,7 +880,10 @@ def test_unreferenced_tab_when_backend_refuses_or_no_font_then_status(fa):
 
     fa.backends.unreferenced = NS(unreferenced=refuse)
     tab = _tab(fa, "Unreferenced")
-    assert fa.studio.shell.statuses[-1] == "Font Audit: Glyph source changed; reopen this tool."
+    assert (
+        fa.studio.shell.statuses[-1]
+        == "Font Audit: Glyph source changed; reopen this tool."
+    )
     fa.world.current = None
     fa.studio.reload()
     assert tab.subtitle.text() == "Open a font, then run this script again."
@@ -687,10 +894,14 @@ def test_show_when_default_preview_then_read_only_metrics_preview(monkeypatch):
     import fontlabapp.studios.font_audit.app as app
 
     calls = []
-    monkeypatch.setattr(fontui, "metrics_preview", lambda *a, **k: calls.append((a, k)) or "preview")
+    monkeypatch.setattr(
+        fontui, "metrics_preview", lambda *a, **k: calls.append((a, k)) or "preview"
+    )
     shell = NS(widget="w", hint_check="check")
     assert app._metrics_preview(shell, NS(font=lambda: "font")) == "preview"
-    assert calls == [(("font", "w"), {"controls": False, "hint_check": "check", "read_only": True})]
+    assert calls == [
+        (("font", "w"), {"controls": False, "hint_check": "check", "read_only": True})
+    ]
     assert app._metrics_preview(shell, NS(font=lambda: None)) is None
 
 

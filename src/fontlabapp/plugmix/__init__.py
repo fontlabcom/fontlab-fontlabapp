@@ -25,7 +25,9 @@ class _Alias(importlib.abc.MetaPathFinder, importlib.abc.Loader):
             spec = module.__spec__ if module is not None else None
             if spec is not None:
                 return importlib.util.spec_from_loader(
-                    fullname, self, is_package=spec.submodule_search_locations is not None
+                    fullname,
+                    self,
+                    is_package=spec.submodule_search_locations is not None,
                 )
         return None
 
@@ -44,8 +46,13 @@ class _Alias(importlib.abc.MetaPathFinder, importlib.abc.Loader):
         if spec is not None:
             return importlib.import_module(canonical)
         parts = canonical.split(".")
-        kinds = {"plugins": "reporter", "filters": "filter", "palettes": "palette",
-                 "tools": "tool", "general_plugins": "general"}
+        kinds = {
+            "plugins": "reporter",
+            "filters": "filter",
+            "palettes": "palette",
+            "tools": "tool",
+            "general_plugins": "general",
+        }
         if len(parts) == 4 and parts[2] in kinds:
             registry = importlib.import_module("fontlabapp.plugins.registry")
             for cls in registry.current().available(kinds[parts[2]]).values():

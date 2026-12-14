@@ -22,7 +22,11 @@ MAX_ROWS = 300
 def dialog_class() -> type:
     """Build the inspector class on the shared read-only kerning shell."""
     import fly
-    from fly.ap.core.scripting import kerning_classes, kerning_pairs, kerning_snapshot_refresh
+    from fly.ap.core.scripting import (
+        kerning_classes,
+        kerning_pairs,
+        kerning_snapshot_refresh,
+    )
     from fly.ap.kerning.inspect.ui import KerningDialog
 
     gui = fly.qt.QtGui
@@ -34,7 +38,9 @@ def dialog_class() -> type:
 
         def __init__(self, parent=None) -> None:
             super().__init__(parent, TITLE, self.KEY)
-            self.subtitle.setText("Explicit pairs of one master, largest first. Read-only: nothing here changes the font.")
+            self.subtitle.setText(
+                "Explicit pairs of one master, largest first. Read-only: nothing here changes the font."
+            )
             self.master_box = gui.QComboBox()
             self.master_box.addItems(self.masters)
             if self.current_master in self.masters:
@@ -53,7 +59,9 @@ def dialog_class() -> type:
             footer.addWidget(self.refresh_button)
             footer.addWidget(self.close_button)
             self.root.addLayout(footer)
-            self._connect(self.master_box.currentIndexChanged, lambda *args: self.refresh())
+            self._connect(
+                self.master_box.currentIndexChanged, lambda *args: self.refresh()
+            )
             self._connect(self.refresh_button.clicked, lambda *args: self.refresh())
             self._connect(self.close_button.clicked, lambda *args: self.close())
             self.refresh()
@@ -64,12 +72,16 @@ def dialog_class() -> type:
             master = self.masters[self.master_box.currentIndex]
             pairs = kerning_pairs(self.package, master)
             classes = kerning_classes(self.package, master)
-            shown = sorted(pairs.items(), key=lambda item: (-abs(item[1]), item[0]))[:MAX_ROWS]
+            shown = sorted(pairs.items(), key=lambda item: (-abs(item[1]), item[0]))[
+                :MAX_ROWS
+            ]
             self.table.setRowCount(len(shown))
             for row, ((left, right), value) in enumerate(shown):
                 for column, text in enumerate((left, right, f"{value:g}")):
                     self.table.setItem(row, column, gui.QTableWidgetItem(text))
-            self.status.setText(f"{master}: {len(pairs)} explicit pairs, {len(classes)} classes; {len(shown)} shown. Nothing changed.")
+            self.status.setText(
+                f"{master}: {len(pairs)} explicit pairs, {len(classes)} classes; {len(shown)} shown. Nothing changed."
+            )
 
         def refresh(self) -> None:
             """Scan again; show a failed read in the status line."""
@@ -91,13 +103,22 @@ def main() -> None:
     parent = fly.fl.MainWindow()
     kind = qt.QtGui.QMessageBox
     if current_package() is None:
-        run_standard_message_box(qt, parent, TITLE, "Open a font first. The panel lists its kerning.", "Information", kind.Ok)
+        run_standard_message_box(
+            qt,
+            parent,
+            TITLE,
+            "Open a font first. The panel lists its kerning.",
+            "Information",
+            kind.Ok,
+        )
         return
     try:
         panel = dialog_class()
         show_script_dialog(panel, panel.KEY)
     except (ValueError, RuntimeError, TimeoutError) as error:
-        run_standard_message_box(qt, parent, TITLE, f"The panel did not open: {error}", "Warning", kind.Ok)
+        run_standard_message_box(
+            qt, parent, TITLE, f"The panel did not open: {error}", "Warning", kind.Ok
+        )
 
 
 if __name__ == "__main__":

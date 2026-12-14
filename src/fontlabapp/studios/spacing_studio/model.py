@@ -34,7 +34,11 @@ EQUALIZE_RULES = (
     ("Both = the smaller", "min"),
     ("Both = the larger", "max"),
 )
-WIDTH_MODES = (("Keep current width", "keep"), ("Set width to", "set"), ("Change width by", "add"))
+WIDTH_MODES = (
+    ("Keep current width", "keep"),
+    ("Set width to", "set"),
+    ("Change width by", "add"),
+)
 WIDTH_DEFAULT = 500
 COPY_MODES = (
     ("LSB and RSB", "both"),
@@ -43,7 +47,10 @@ COPY_MODES = (
     ("Advance width (centred)", "width"),
 )
 SYNC_RULES = (("Proportional to ink width", True), ("Same values", False))
-ITALIC_MODES = (("Add to italic sidebearings", "add"), ("Set italic sidebearings to", "set"))
+ITALIC_MODES = (
+    ("Add to italic sidebearings", "add"),
+    ("Set italic sidebearings to", "set"),
+)
 MEASURES = ("Advance", "Width", "Height", "Left", "Right")
 COMPARE_MODES = ("Difference", "Percent")
 DEFAULT_STRINGS = "HHOHOOH nnonoon"
@@ -86,7 +93,9 @@ def measure(edges: tuple[float, float] | None, width: float) -> Metrics | None:
     return Metrics(unit(left), unit(width - right), width, left, right)
 
 
-def make_plan(before: Metrics, lsb: int, rsb: int, width: float | None = None) -> Plan | str:
+def make_plan(
+    before: Metrics, lsb: int, rsb: int, width: float | None = None
+) -> Plan | str:
     """The ``Plan`` that gives ``before`` the sidebearings ``lsb``/``rsb``; a note when impossible."""
     new_width = lsb + before.ink + rsb if width is None else width
     if new_width < 0:
@@ -108,7 +117,9 @@ def tuned(current: int, mode: str, value: float) -> int:
     raise ValueError(f"Unknown operation {mode!r}.")
 
 
-def tune(before: Metrics, mode: str, lsb: float | None, rsb: float | None) -> Plan | str:
+def tune(
+    before: Metrics, mode: str, lsb: float | None, rsb: float | None
+) -> Plan | str:
     """Apply ``tuned`` to each side given; None keeps that side."""
     new_lsb = before.lsb if lsb is None else tuned(before.lsb, mode, lsb)
     new_rsb = before.rsb if rsb is None else tuned(before.rsb, mode, rsb)
@@ -120,7 +131,9 @@ def equalized(lsb: int, rsb: int, rule: str) -> tuple[int, int]:
     if rule == "average":
         left = (lsb + rsb) // 2
         return left, lsb + rsb - left
-    side = {"lsb": lsb, "rsb": rsb, "min": min(lsb, rsb), "max": max(lsb, rsb)}.get(rule)
+    side = {"lsb": lsb, "rsb": rsb, "min": min(lsb, rsb), "max": max(lsb, rsb)}.get(
+        rule
+    )
     if side is None:
         raise ValueError(f"Unknown rule {rule!r}.")
     return side, side
@@ -141,14 +154,18 @@ def centred(before: Metrics, mode: str, value: float) -> Plan | str:
     return make_plan(before, new_lsb, new_width - ink - new_lsb, new_width)
 
 
-def copied(before: Metrics, reference: tuple[int, int, float], mode: str, offset: int) -> Plan | str:
+def copied(
+    before: Metrics, reference: tuple[int, int, float], mode: str, offset: int
+) -> Plan | str:
     """Copy Metrics From Reference: ``reference`` is (lsb, rsb, width) of the same master."""
     ref_lsb, ref_rsb, ref_width = reference
     if mode == "width":
         new_width = unit(ref_width) + offset
         change = new_width - unit(before.width)
         left = int(change / 2)
-        return make_plan(before, before.lsb + left, before.rsb + change - left, new_width)
+        return make_plan(
+            before, before.lsb + left, before.rsb + change - left, new_width
+        )
     lsb = ref_lsb + offset if mode in ("both", "lsb") else before.lsb
     rsb = ref_rsb + offset if mode in ("both", "rsb") else before.rsb
     return make_plan(before, lsb, rsb)
@@ -164,7 +181,11 @@ def synced(before: Metrics, reference: Metrics, proportional: bool) -> Plan | st
 
 
 def italic(
-    before: Metrics, edges: tuple[float, float], mode: str, lsb: float | None, rsb: float | None
+    before: Metrics,
+    edges: tuple[float, float],
+    mode: str,
+    lsb: float | None,
+    rsb: float | None,
 ) -> Plan | str:
     """Italic Sidebearings: change the de-slanted (italic) sidebearings ``edges`` describe."""
     width = before.width
@@ -176,23 +197,46 @@ def italic(
     if new_width < 0:
         return NEGATIVE_NOTE
     lsb_after = before.lsb + dx
-    return Plan(dx, new_width, lsb_after, unit(new_width - before.right - dx), bool(dx) or new_width != width)
+    return Plan(
+        dx,
+        new_width,
+        lsb_after,
+        unit(new_width - before.right - dx),
+        bool(dx) or new_width != width,
+    )
 
 
-def offset_rows(rows: Iterable[tuple[str, Metrics | None]], offset: int) -> list[tuple[str, str, str, str]]:
+def offset_rows(
+    rows: Iterable[tuple[str, Metrics | None]], offset: int
+) -> list[tuple[str, str, str, str]]:
     """Sidebearing Offset Preview: (name, new LSB, new RSB, advance); the advance never changes."""
-    if not isinstance(offset, int) or isinstance(offset, bool) or abs(offset) > OFFSET_LIMIT:
-        raise ValueError(f"Offset must be an integer from -{OFFSET_LIMIT} to {OFFSET_LIMIT}.")
+    if (
+        not isinstance(offset, int)
+        or isinstance(offset, bool)
+        or abs(offset) > OFFSET_LIMIT
+    ):
+        raise ValueError(
+            f"Offset must be an integer from -{OFFSET_LIMIT} to {OFFSET_LIMIT}."
+        )
     result = []
     for name, metrics in rows:
         if metrics is None:
             result.append((name, "", "", ""))
         else:
-            result.append((name, str(metrics.lsb + offset), str(metrics.rsb - offset), f"{metrics.width:g}"))
+            result.append(
+                (
+                    name,
+                    str(metrics.lsb + offset),
+                    str(metrics.rsb - offset),
+                    f"{metrics.width:g}",
+                )
+            )
     return result
 
 
-def measure_value(metrics: Metrics | None, height: float | None, which: str) -> float | None:
+def measure_value(
+    metrics: Metrics | None, height: float | None, which: str
+) -> float | None:
     """One Layer Metric Comparison measurement; None when an empty layer has no such value."""
     if which == "Advance":
         return None if metrics is None else metrics.width
@@ -222,7 +266,8 @@ def subject(names: Sequence[str]) -> str:
 
 
 def order_plans(
-    entries: Sequence[tuple[str, str, Plan | None, str]], users: Mapping[str, Iterable[str]]
+    entries: Sequence[tuple[str, str, Plan | None, str]],
+    users: Mapping[str, Iterable[str]],
 ) -> list[tuple[str, str, Plan | None, str]]:
     """Bases before composites per master; drop the plan of a composite whose base moves.
 
@@ -245,7 +290,14 @@ def order_plans(
     for glyph, master, plan, note in entries:
         base = affected.get((glyph, master))
         if plan is not None and base is not None:
-            result.append((glyph, master, None, f"{glyph}: skipped; its base {base} moves in this step"))
+            result.append(
+                (
+                    glyph,
+                    master,
+                    None,
+                    f"{glyph}: skipped; its base {base} moves in this step",
+                )
+            )
         else:
             result.append((glyph, master, plan, note))
     depth = _depths(users)

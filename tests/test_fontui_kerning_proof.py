@@ -14,7 +14,9 @@ import test_fontui_glyph_metrics as _fixtures
 composition_env = _fixtures.composition_env
 
 PAIR = ("public.kern1.A", "public.kern2.V")
-PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==")
+PNG = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=="
+)
 
 
 @pytest.fixture
@@ -32,7 +34,7 @@ def real_fonts(composition_env, monkeypatch):
     source.data["owned/payload.bin"] = b"owned\0\xff"
     glyph = source["A"]
     glyph.note, glyph.lib["owned"] = "Preserve note", [1, 2, 3]
-    glyph.image = Image("owned.png", (1.25, .2, -.1, .9, 13.5, -17.75))
+    glyph.image = Image("owned.png", (1.25, 0.2, -0.1, 0.9, 13.5, -17.75))
     glyph.anchors = [Anchor(100, 700, "top", identifier="owned-anchor")]
     glyph.guidelines = [Guideline(25, 0, 90, "owned-guide")]
     source.newGlyph("B").width = 420
@@ -49,6 +51,7 @@ def real_fonts(composition_env, monkeypatch):
         def unexpected(*args, **kwargs):
             forbidden.append(name)
             raise AssertionError("Unexpected borrowed-font mutator: " + name)
+
         return unexpected
 
     for backend in backends:
@@ -60,13 +63,34 @@ def real_fonts(composition_env, monkeypatch):
 
         monkeypatch.setattr(backend, "set_kerning", apply)
         monkeypatch.setattr(backend, "close", lambda: closes.append(True))
-        for name in ("write_glyph", "edit_image", "new_glyph", "remove_glyph",
-                     "rename_glyph", "new_layer", "remove_layer", "rename_layer",
-                     "set_info", "set_info_many", "set_groups", "set_lib",
-                     "set_features", "set_feature_blocks", "save_options", "save"):
+        for name in (
+            "write_glyph",
+            "edit_image",
+            "new_glyph",
+            "remove_glyph",
+            "rename_glyph",
+            "new_layer",
+            "remove_layer",
+            "rename_layer",
+            "set_info",
+            "set_info_many",
+            "set_groups",
+            "set_lib",
+            "set_features",
+            "set_feature_blocks",
+            "save_options",
+            "save",
+        ):
             monkeypatch.setattr(backend, name, refuse(name))
-    state = SimpleNamespace(env=composition_env, fonts=fonts, backends=backends,
-                            expected=expected, writes=writes, closes=closes, owners=owners)
+    state = SimpleNamespace(
+        env=composition_env,
+        fonts=fonts,
+        backends=backends,
+        expected=expected,
+        writes=writes,
+        closes=closes,
+        owners=owners,
+    )
     yield state
     for owner in reversed(owners):
         if hasattr(owner, "release"):
@@ -93,7 +117,9 @@ def editor_for(state):
 
 
 @pytest.mark.parametrize("route", ["changed", "empty", "read_error", "stale_error"])
-def test_refresh_when_real_read_pending_then_clear_before_read_and_truthful_final(real_fonts, monkeypatch, route):
+def test_refresh_when_real_read_pending_then_clear_before_read_and_truthful_final(
+    real_fonts, monkeypatch, route
+):
     from fontlab_fontport.errors import StaleObjectError
 
     state = real_fonts
@@ -107,7 +133,11 @@ def test_refresh_when_real_read_pending_then_clear_before_read_and_truthful_fina
     state.expected[0] = deepcopy(backend.font)
     original = backend.get_kerning
     reads = []
-    error = OSError("owned read failure") if route == "read_error" else StaleObjectError("owned stale read")
+    error = (
+        OSError("owned read failure")
+        if route == "read_error"
+        else StaleObjectError("owned stale read")
+    )
 
     def read():
         child = editor.preview
@@ -124,17 +154,26 @@ def test_refresh_when_real_read_pending_then_clear_before_read_and_truthful_fina
         assert editor.diagnostic.text == editor.preview.diagnostic.text == str(error)
     else:
         assert editor.preview.run is not prior
-        assert [(g.name, g.x) for g in editor.preview.run.glyphs] == [("A", 0), ("V", 480 if route == "changed" else 600)]
+        assert [(g.name, g.x) for g in editor.preview.run.glyphs] == [
+            ("A", 0),
+            ("V", 480 if route == "changed" else 600),
+        ]
         assert editor.preview.selected_index == 0
-    assert reads and reads[0] == (None, {}, None), "Old proof survives the first fallible model read"
+    assert reads and reads[0] == (None, {}, None), (
+        "Old proof survives the first fallible model read"
+    )
     assert not state.writes
 
 
 @pytest.mark.parametrize("first", ["left_control", "right_control"])
-def test_empty_pair_when_ordinary_signals_then_independent_proof_survives_reload(real_fonts, first):
+def test_empty_pair_when_ordinary_signals_then_independent_proof_survives_reload(
+    real_fonts, first
+):
     editor = editor_for(real_fonts)
     getattr(editor, first).setText("")
-    getattr(editor, "right_control" if first == "left_control" else "left_control").setText("")
+    getattr(
+        editor, "right_control" if first == "left_control" else "left_control"
+    ).setText("")
     assert editor.preview.run is None and not editor.preview.outlines
     editor.preview.text_control.setText("/V /A")
     editor.reload_button.clicked.emit()
@@ -143,7 +182,9 @@ def test_empty_pair_when_ordinary_signals_then_independent_proof_survives_reload
 
 
 @pytest.mark.parametrize("independent", [False, True])
-def test_inspect_when_both_fields_cleared_without_signals_then_no_linked_success_claim(real_fonts, independent):
+def test_inspect_when_both_fields_cleared_without_signals_then_no_linked_success_claim(
+    real_fonts, independent
+):
     editor = editor_for(real_fonts)
     if independent:
         editor.preview.text_control.setText("/V /A")
@@ -153,10 +194,17 @@ def test_inspect_when_both_fields_cleared_without_signals_then_no_linked_success
         control.setText("")
         control.blockSignals(blocked)
     editor.inspect()
-    assert editor.diagnostic.text == importlib.import_module("fontlabapp.fontui.kerning").EMPTY_PAIR_TEXT
+    assert (
+        editor.diagnostic.text
+        == importlib.import_module("fontlabapp.fontui.kerning").EMPTY_PAIR_TEXT
+    )
     assert not editor.delete_button.enabled
-    assert editor.preview.run is prior, "Valid proof text need not be erased by an empty pair prompt"
-    assert [(g.name, g.x) for g in prior.glyphs] == ([("V", 0), ("A", 600)] if independent else [("A", 0), ("V", 520)])
+    assert editor.preview.run is prior, (
+        "Valid proof text need not be erased by an empty pair prompt"
+    )
+    assert [(g.name, g.x) for g in prior.glyphs] == (
+        [("V", 0), ("A", 600)] if independent else [("A", 0), ("V", 520)]
+    )
     real_fonts.backends[0].font.kerning[PAIR] = -120
     real_fonts.expected[0].kerning[PAIR] = -120
     assert editor.refresh()
@@ -199,7 +247,9 @@ def test_apply_when_real_value_then_exact_readback_and_one_callback(real_fonts, 
     real_fonts.expected[0].kerning[("A", "V")] = float(value)
     assert dict(editor.font.kerning) == dict(real_fonts.expected[0].kerning)
     assert callbacks == [(real_fonts.fonts[0], dict(real_fonts.expected[0].kerning))]
-    assert len(real_fonts.writes) == 1 and "effective: " + value in editor.diagnostic.text
+    assert (
+        len(real_fonts.writes) == 1 and "effective: " + value in editor.diagnostic.text
+    )
     assert editor.preview.run.glyphs[1].x == 600 + float(value)
     editor.apply_button.clicked.emit()
     assert len(real_fonts.writes) == len(callbacks) == 1
@@ -212,12 +262,22 @@ def test_apply_when_real_value_then_exact_readback_and_one_callback(real_fonts, 
     assert len(real_fonts.writes) == len(callbacks) == 2
 
 
-@pytest.mark.parametrize("left,right,value", [
-    ("A", "V", ""), ("A", "V", "NaN"), ("A", "V", "Inf"),
-    ("A", "V", "1e999"), ("A", "V", "words"), ("", "V", "1"),
-    ("missing", "V", "1"), ("public.kern2.V", "V", "1"),
-])
-def test_apply_when_invalid_then_complete_fonts_preserved(real_fonts, left, right, value):
+@pytest.mark.parametrize(
+    "left,right,value",
+    [
+        ("A", "V", ""),
+        ("A", "V", "NaN"),
+        ("A", "V", "Inf"),
+        ("A", "V", "1e999"),
+        ("A", "V", "words"),
+        ("", "V", "1"),
+        ("missing", "V", "1"),
+        ("public.kern2.V", "V", "1"),
+    ],
+)
+def test_apply_when_invalid_then_complete_fonts_preserved(
+    real_fonts, left, right, value
+):
     editor = window_for(real_fonts).editor
     callbacks = []
     editor.on_apply = lambda *args: callbacks.append(args)
@@ -227,7 +287,9 @@ def test_apply_when_invalid_then_complete_fonts_preserved(real_fonts, left, righ
 
 
 @pytest.mark.parametrize("failure", ["refuse", "ignore", "partial"])
-def test_apply_when_backend_fails_then_truthful_state_and_no_callback(real_fonts, monkeypatch, failure):
+def test_apply_when_backend_fails_then_truthful_state_and_no_callback(
+    real_fonts, monkeypatch, failure
+):
     editor = window_for(real_fonts).editor
     callbacks = []
     editor.on_apply = lambda *args: callbacks.append(args)
@@ -244,7 +306,9 @@ def test_apply_when_backend_fails_then_truthful_state_and_no_callback(real_fonts
     type_pair(editor, value="-10")
     assert editor.edit("apply") is False
     assert not callbacks
-    assert ("readback differs" if failure == "ignore" else "owned write failure") in editor.diagnostic.text
+    assert (
+        "readback differs" if failure == "ignore" else "owned write failure"
+    ) in editor.diagnostic.text
 
 
 def test_callback_when_raises_after_real_write_then_success_not_replayed(real_fonts):
@@ -263,14 +327,18 @@ def test_callback_when_raises_after_real_write_then_success_not_replayed(real_fo
     assert "Applied kerning; refresh callback failed" in editor.diagnostic.text
 
 
-def test_close_when_accepted_callback_finishes_window_then_fenced_and_deferred(real_fonts):
+def test_close_when_accepted_callback_finishes_window_then_fenced_and_deferred(
+    real_fonts,
+):
     owner = window_for(real_fonts)
     editor, child = owner.editor, owner.editor.preview
     observed = []
 
     def close(*args):
         owner._finished()
-        observed.append((editor.closed, child.closed, editor.widget.deleted, child.widget.deleted))
+        observed.append(
+            (editor.closed, child.closed, editor.widget.deleted, child.widget.deleted)
+        )
         editor.apply_button.clicked.emit()
 
     editor.on_apply = close
@@ -335,7 +403,9 @@ def test_show_when_host_current_changes_then_explicit_target_is_retained(real_fo
 
 
 @pytest.mark.parametrize("stage", ["hide", "deleteLater", "ack"])
-def test_release_when_child_refuses_then_retained_until_retry(real_fonts, monkeypatch, stage):
+def test_release_when_child_refuses_then_retained_until_retry(
+    real_fonts, monkeypatch, stage
+):
     owner = window_for(real_fonts)
     child = owner.editor.preview
     target, name = (child, "close") if stage == "ack" else (child.widget, stage)
@@ -360,7 +430,9 @@ def test_release_when_busy_or_destroyed_then_deferred_and_idempotent(real_fonts)
 
 
 @pytest.mark.parametrize("returned", [None, False, 0])
-def test_release_when_child_acknowledges_then_return_truthiness_is_irrelevant(real_fonts, monkeypatch, returned):
+def test_release_when_child_acknowledges_then_return_truthiness_is_irrelevant(
+    real_fonts, monkeypatch, returned
+):
     owner = window_for(real_fonts)
     child = owner.editor.preview
     close = child.close
@@ -373,10 +445,16 @@ def test_release_when_child_acknowledges_then_return_truthiness_is_irrelevant(re
     assert owner.release() and child._close_complete
 
 
-def test_release_when_disconnect_refuses_then_same_owner_retries(real_fonts, monkeypatch):
+def test_release_when_disconnect_refuses_then_same_owner_retries(
+    real_fonts, monkeypatch
+):
     owner = window_for(real_fonts)
     child = owner.editor.preview
-    signal, _ = next(record for record in child.connections if record is not child._own_observer and record is not child._parent_observer)
+    signal, _ = next(
+        record
+        for record in child.connections
+        if record is not child._own_observer and record is not child._parent_observer
+    )
     disconnect = signal.disconnect
     monkeypatch.setattr(signal, "disconnect", lambda callback: False)
     assert owner.release() is False and owner._stranded[0] is child
@@ -384,7 +462,9 @@ def test_release_when_disconnect_refuses_then_same_owner_retries(real_fonts, mon
     assert owner.release() and child._close_complete
 
 
-def test_show_when_target_label_fails_then_visible_target_diagnostic(real_fonts, monkeypatch):
+def test_show_when_target_label_fails_then_visible_target_diagnostic(
+    real_fonts, monkeypatch
+):
     from fontlabapp.fontui.model import FontListState
 
     def fail(font):
@@ -396,7 +476,9 @@ def test_show_when_target_label_fails_then_visible_target_diagnostic(real_fonts,
 
 
 @pytest.mark.parametrize("error_type", [KeyboardInterrupt, SystemExit])
-def test_constructor_when_cleanup_interrupted_then_original_and_retry_handle_survive(real_fonts, monkeypatch, error_type):
+def test_constructor_when_cleanup_interrupted_then_original_and_retry_handle_survive(
+    real_fonts, monkeypatch, error_type
+):
     module = importlib.import_module("fontlabapp.fontui.kerning_proof")
     original = module.KerningProof.build
     error = ValueError("owned build failure")
@@ -426,10 +508,15 @@ def test_constructor_when_cleanup_interrupted_then_original_and_retry_handle_sur
 
 @pytest.mark.parametrize("role", ["editor", "sequence", "dialog"])
 @pytest.mark.parametrize("refuse", [False, True])
-def test_constructor_when_actual_partial_owner_then_original_error_and_retry(real_fonts, monkeypatch, role, refuse):
+def test_constructor_when_actual_partial_owner_then_original_error_and_retry(
+    real_fonts, monkeypatch, role, refuse
+):
     module = importlib.import_module("fontlabapp.fontui.kerning_proof")
-    cls = (importlib.import_module("fontlabapp.fontui.kerning").KerningEditor
-           if role == "editor" else importlib.import_module("fontlabapp.fontui.sequence").Sequence)
+    cls = (
+        importlib.import_module("fontlabapp.fontui.kerning").KerningEditor
+        if role == "editor"
+        else importlib.import_module("fontlabapp.fontui.sequence").Sequence
+    )
     captured, restores = [], []
     error = ValueError("owned construction failure")
     if role == "dialog":
@@ -461,7 +548,11 @@ def test_constructor_when_actual_partial_owner_then_original_error_and_retry(rea
         module.show(real_fonts.fonts[0], real_fonts.env.parent)
 
     def contains(failure):
-        return failure is error or isinstance(failure, BaseExceptionGroup) and any(contains(e) for e in failure.exceptions)
+        return (
+            failure is error
+            or isinstance(failure, BaseExceptionGroup)
+            and any(contains(e) for e in failure.exceptions)
+        )
 
     assert contains(caught.value) and captured
     if refuse:
@@ -475,12 +566,18 @@ def test_constructor_when_actual_partial_owner_then_original_error_and_retry(rea
     assert all(child._close_complete for child in captured)
 
 
-def test_show_when_parent_omitted_then_existing_native_parent_route(real_fonts, monkeypatch):
+def test_show_when_parent_omitted_then_existing_native_parent_route(
+    real_fonts, monkeypatch
+):
     import fontlabapp
     from fontlabapp.qt import safe
 
     module = importlib.import_module("fontlabapp.fontui.kerning_proof")
-    monkeypatch.setattr(fontlabapp, "_native", lambda name: real_fonts.env.qt if name == "PythonQt" else object())
+    monkeypatch.setattr(
+        fontlabapp,
+        "_native",
+        lambda name: real_fonts.env.qt if name == "PythonQt" else object(),
+    )
     monkeypatch.setattr(safe, "main_window", lambda host, qt: real_fonts.env.parent)
     owner = module.show(real_fonts.fonts[0])
     real_fonts.owners.append(owner)
@@ -492,7 +589,7 @@ def test_cold_import_when_optional_providers_blocked_then_inert():
     import subprocess
     import sys
 
-    code = '''import sys
+    code = """import sys
 class Block:
     def find_spec(self, name, *args):
         if name.split('.')[0] in ('PythonQt', 'fontlab', 'fontlab_fontport', 'fontgate'):
@@ -500,24 +597,41 @@ class Block:
 sys.meta_path.insert(0, Block())
 import fontlabapp.fontui.kerning_proof as module
 assert module.__all__ == ('show',) and module._HANDLES == []
-'''
-    env = {k: v for k, v in os.environ.items() if k not in ("COVERAGE_PROCESS_CONFIG", "COVERAGE_PROCESS_START")}
-    result = subprocess.run([sys.executable, "-I", "-B", "-c", code], env=env, capture_output=True, text=True, timeout=20)
+"""
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if k not in ("COVERAGE_PROCESS_CONFIG", "COVERAGE_PROCESS_START")
+    }
+    result = subprocess.run(
+        [sys.executable, "-I", "-B", "-c", code],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=20,
+    )
     assert result.returncode == 0, result.stderr
 
 
 @pytest.mark.parametrize("boundary", ["scope", "child"])
 @pytest.mark.parametrize("failure", ["refusal", KeyboardInterrupt, SystemExit])
-def test_release_when_teardown_fails_then_real_actions_are_fenced_until_retry(real_fonts, monkeypatch, boundary, failure):
+def test_release_when_teardown_fails_then_real_actions_are_fenced_until_retry(
+    real_fonts, monkeypatch, boundary, failure
+):
     owner = window_for(real_fonts)
     editor, child = owner.editor, owner.editor.preview
     type_pair(editor, left=PAIR[0], right=PAIR[1], value="-25")
     callbacks, updates = [], []
     editor.on_apply = lambda *args: callbacks.append(args)
     child.on_update = lambda *args: updates.append(args)
-    stale_apply = next(callback for signal, callback in editor.connections
-                       if signal is editor.apply_button.clicked)
-    target, name = (owner.scope, "finish") if boundary == "scope" else (child.widget, "hide")
+    stale_apply = next(
+        callback
+        for signal, callback in editor.connections
+        if signal is editor.apply_button.clicked
+    )
+    target, name = (
+        (owner.scope, "finish") if boundary == "scope" else (child.widget, "hide")
+    )
     original = getattr(target, name)
 
     def refuse():
@@ -532,14 +646,20 @@ def test_release_when_teardown_fails_then_real_actions_are_fenced_until_retry(re
         else:
             with pytest.raises(failure, match="owned teardown interruption"):
                 owner.release()
-        assert not owner._released and owner in importlib.import_module("fontlabapp.fontui.kerning_proof")._HANDLES
+        assert (
+            not owner._released
+            and owner
+            in importlib.import_module("fontlabapp.fontui.kerning_proof")._HANDLES
+        )
         editor.apply_button.clicked.emit()
         editor.delete_button.clicked.emit()
         stale_apply()
         direct = (editor.edit("apply"), editor.edit("delete"))
         child.refresh()
         child._notify_update()
-        assert not real_fonts.writes, "Teardown has begun: no subsequent real backend write is permitted"
+        assert not real_fonts.writes, (
+            "Teardown has begun: no subsequent real backend write is permitted"
+        )
         assert not callbacks and not updates
         assert editor.closed and child.closed and editor.on_apply is None
         assert direct == (False, False)
@@ -547,10 +667,14 @@ def test_release_when_teardown_fails_then_real_actions_are_fenced_until_retry(re
         monkeypatch.setattr(target, name, original)
         assert owner.release()
     assert editor._close_complete and child._close_complete and owner._released
-    assert owner not in importlib.import_module("fontlabapp.fontui.kerning_proof")._HANDLES
+    assert (
+        owner not in importlib.import_module("fontlabapp.fontui.kerning_proof")._HANDLES
+    )
 
 
-def test_refresh_when_real_update_clears_pair_then_one_layout_read_pass_and_publication(real_fonts, monkeypatch):
+def test_refresh_when_real_update_clears_pair_then_one_layout_read_pass_and_publication(
+    real_fonts, monkeypatch
+):
     editor = editor_for(real_fonts)
     child = editor.preview
     module = importlib.import_module("fontlabapp.fontui.sequence")

@@ -279,7 +279,9 @@ class CalculatePanel(Panel):
         except ERRORS as error:
             refresh_error = f" · Refresh failed: {error}"
         note = f" · {result['pending_note']}" if result.get("pending_note") else ""
-        self.tool.say(f"{title}. Applied {result['changed']} metric fields{note}{refresh_error}")
+        self.tool.say(
+            f"{title}. Applied {result['changed']} metric fields{note}{refresh_error}"
+        )
 
     def compare(self) -> None:
         """The Vertical Metrics Reporter: one read of every open font and master."""

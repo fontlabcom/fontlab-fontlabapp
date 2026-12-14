@@ -127,8 +127,14 @@ class MasterTable:
         self.filling = False
 
     def visual_row(self, number: int) -> int:
-        return next((row for row in range(self.count())
-                     if self.view.item(row, 0).data(QtCore.Qt.UserRole) == number), -1)
+        return next(
+            (
+                row
+                for row in range(self.count())
+                if self.view.item(row, 0).data(QtCore.Qt.UserRole) == number
+            ),
+            -1,
+        )
 
     def count(self) -> int:
         rows: Any = self.view.rowCount
@@ -144,8 +150,10 @@ class MasterTable:
 
     def selected(self) -> list[int]:
         return sorted(
-            {int(self.view.item(index.row(), 0).data(QtCore.Qt.UserRole))
-             for index in self.view.selectionModel().selectedRows(0)}
+            {
+                int(self.view.item(index.row(), 0).data(QtCore.Qt.UserRole))
+                for index in self.view.selectionModel().selectedRows(0)
+            }
         )
 
     def select(self, number: int) -> None:

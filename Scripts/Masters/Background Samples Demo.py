@@ -27,7 +27,9 @@ def notify(title: str, text: str, details: str = "") -> None:
     from fly.ap.qt.dialogs import create_message_box, run_message_box
 
     qt = fly.qt
-    box = create_message_box(qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details)
+    box = create_message_box(
+        qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details
+    )
     box.setWindowTitle(title)
     run_message_box(box, qt.QtGui.QMessageBox.Ok)
 
@@ -39,9 +41,15 @@ def transforms() -> list[str]:
     lines = []
     for mode, value in (("scale", 50), ("shift", 30)):
         operation = model.Transform(mode, value)
-        lines.append(f"{mode} {value}: nodes {POINTS} -> {operation.points(POINTS)}; component x 50 -> {operation.component(MATRIX)[6]:g}")
-    lines.append(f"Scale applied twice (repeat=2) to the first node: {model.Transform('scale', 50).points(POINTS[:1], repeat=2)}")
-    lines.append(f"selected_paths((all, some, none, all)) -> {model.selected_paths(((True, True), (True, False), (False,), (True,)))}")
+        lines.append(
+            f"{mode} {value}: nodes {POINTS} -> {operation.points(POINTS)}; component x 50 -> {operation.component(MATRIX)[6]:g}"
+        )
+    lines.append(
+        f"Scale applied twice (repeat=2) to the first node: {model.Transform('scale', 50).points(POINTS[:1], repeat=2)}"
+    )
+    lines.append(
+        f"selected_paths((all, some, none, all)) -> {model.selected_paths(((True, True), (True, False), (False,), (True,)))}"
+    )
     for text in ("12.5", "twelve"):
         try:
             lines.append(f"numeric({text!r}) -> {model.numeric(text):g}")
@@ -55,26 +63,42 @@ def clearing() -> list[str]:
     from fly.ap.masters.background.clear import model
 
     def fore(identity: int, name: str, master: bool, background: int) -> object:
-        return model.Layer(1, "A", identity, name, master, False, False, False, background)
+        return model.Layer(
+            1, "A", identity, name, master, False, False, False, background
+        )
 
     def mask(identity: int, name: str) -> object:
         return model.Layer(1, "A", identity, name, False, True, True, False, None)
 
-    layers = (fore(1, "Regular", True, 2), mask(2, "Regular background"), fore(3, "Regular trial", False, 4), mask(4, "trial background"))
+    layers = (
+        fore(1, "Regular", True, 2),
+        mask(2, "Regular background"),
+        fore(3, "Regular trial", False, 4),
+        mask(4, "trial background"),
+    )
     source = model.Snapshot(("sample",), ("Regular",), layers, ())
     lines = []
     for scope, masters in (("All layers", False), ("Masters only", True)):
         removals = model.plan(source, masters)
-        lines.append(f"{scope}: {', '.join(f'{r.glyph} / {r.mask_name} (owners {list(r.foreground_ids)})' for r in removals) or 'nothing'}")
+        lines.append(
+            f"{scope}: {', '.join(f'{r.glyph} / {r.mask_name} (owners {list(r.foreground_ids)})' for r in removals) or 'nothing'}"
+        )
     return lines
 
 
 def main() -> None:
     """Show the sample results; no font is needed."""
     lines = []
-    for heading, build in (("Scale and Shift", transforms), ("Clear Backgrounds plan", clearing)):
+    for heading, build in (
+        ("Scale and Shift", transforms),
+        ("Clear Backgrounds plan", clearing),
+    ):
         lines += [heading + ":", *build(), ""]
-    notify(TITLE, "Sample background results. Nothing was read or written.", "\n".join(lines))
+    notify(
+        TITLE,
+        "Sample background results. Nothing was read or written.",
+        "\n".join(lines),
+    )
 
 
 if __name__ == "__main__":

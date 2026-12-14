@@ -3,7 +3,12 @@
 """Behaviour checks for three Resistenza rewrites; no native acceptance claim."""
 
 from _wp07_routes import behavior_path
-from _wp05_scriptmix_shim import app_module_name, app_names_used, app_namespace, check_real_app_names
+from _wp05_scriptmix_shim import (
+    app_module_name,
+    app_names_used,
+    app_namespace,
+    check_real_app_names,
+)
 import ast
 import copy
 import importlib.util
@@ -24,7 +29,9 @@ PATHS = {
 
 def load(title: str) -> Any:
     """Load one menu without starting its UI."""
-    spec = importlib.util.spec_from_file_location(title.replace(" ", "_"), behavior_path(PATHS[title]))
+    spec = importlib.util.spec_from_file_location(
+        title.replace(" ", "_"), behavior_path(PATHS[title])
+    )
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
     try:
@@ -77,12 +84,6 @@ def test_public_contract(title: str) -> None:
             and node.value.id == "self"
         ):
             assert node.attr not in forbidden
-
-
-
-
-
-
 
 
 def instance(style: str, group: str = "", active: bool = True) -> Any:
@@ -852,7 +853,11 @@ def world(native_world: Any, monkeypatch: pytest.MonkeyPatch) -> Any:
         "contour_copy",
     ):
         module = importlib.import_module(app_module_name(name))
-        monkeypatch.setitem(sys.modules, app_module_name(name).replace("fontlabapp.", "fly.ap.", 1), module)
+        monkeypatch.setitem(
+            sys.modules,
+            app_module_name(name).replace("fontlabapp.", "fly.ap.", 1),
+            module,
+        )
         state.app[name] = module
         app_namespace(sys.modules["fly"].ap, **{name: module})
     qt = sys.modules["PythonQt"]
@@ -936,7 +941,9 @@ def world(native_world: Any, monkeypatch: pytest.MonkeyPatch) -> Any:
     monkeypatch.setattr(
         state.app["edit_guards"], "require_selection_window", require_window
     )
-    monkeypatch.setattr(state.app["edit_guards"], "require_no_editors", lambda **_: None)
+    monkeypatch.setattr(
+        state.app["edit_guards"], "require_no_editors", lambda **_: None
+    )
     monkeypatch.setattr(
         state.app["layer_selection"],
         "capture",
@@ -981,20 +988,6 @@ def seed(world: Any) -> tuple[Any, Any, Any]:
     return package, glyph, shape
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 def test_style_write_uses_real_history_and_package_value_list(world: Any) -> None:
     tool = load("Style Linker")
     package, _, _ = seed(world)
@@ -1037,7 +1030,9 @@ def test_style_write_refuses_stale_switched_and_pending(world: Any) -> None:
         tool.apply_links(package.fgId, expected, plan)
     world.updates.append(1)
     report = []
-    tool.apply_links(package.fgId, tool.instance_state(package.instances), plan, report=report)
+    tool.apply_links(
+        package.fgId, tool.instance_state(package.instances), plan, report=report
+    )
     assert world.updates == [1] and world.history and "8537" in report[0]
 
 
@@ -1047,14 +1042,6 @@ def target_font(world: Any) -> Any:
     package.info = NS(familyName="Destination", unitsPerEm=1000)
     world.fonts[package.fgId] = package
     return package
-
-
-
-
-
-
-
-
 
 
 @pytest.mark.parametrize("title", PATHS)
@@ -1072,16 +1059,6 @@ def test_panels_are_nonmodal_use_owned_signals_and_close(
     assert ("close", True) in LOG, "Close uses the common lifecycle"
 
 
-
-
-
-
-
-
-
-
-
-
 @pytest.mark.parametrize("title", PATHS)
 def test_main_routes_to_shared_owned_registry(
     world: Any, title: str, monkeypatch: pytest.MonkeyPatch
@@ -1092,8 +1069,6 @@ def test_main_routes_to_shared_owned_registry(
     menu = load(title)
     assert menu.main() is world.shown[-1][1]
     assert world.shown[-1][0] == menu.KEY
-
-
 
 
 def test_style_panel_apply_and_empty_font_feedback(
@@ -1111,8 +1086,6 @@ def test_style_panel_apply_and_empty_font_feedback(
     panel.refresh_button.press()
     assert "Open a font" in panel.status.text
     assert not panel.apply_button.isEnabled()
-
-
 
 
 @pytest.mark.parametrize("title", PATHS)
@@ -1146,10 +1119,6 @@ def test_close_disconnects_all_owned_signals_before_deletion(
     assert all(slot not in signal.slots for signal, slot in owned)
 
 
-
-
-
-
 def test_style_keeps_automatic_base_groups_instead_of_guessing_family(
     world: Any,
 ) -> None:
@@ -1164,28 +1133,6 @@ def test_style_keeps_automatic_base_groups_instead_of_guessing_family(
         tool.apply_links(package.fgId, tool.instance_state(package.instances), []) == 0
     )
     assert not world.history
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 def test_style_empty_tsn_is_visible_and_per_instance_family_is_retained(
@@ -1256,9 +1203,6 @@ def test_style_failure_retains_original_values_and_finishes_notifications(
     assert (
         world.history == [("Style Linker", [package, package.mastersContainer()])] * 2
     )
-
-
-
 
 
 from _wp05_scriptmix_shim import app_sources, canonical_app_bindings, real_app  # noqa: E402,F401,I001

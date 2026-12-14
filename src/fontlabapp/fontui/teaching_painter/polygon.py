@@ -141,12 +141,20 @@ def layer_geometry(layer: Any, qt: Any) -> tuple:
     return tuple(shapes)
 
 
-def draw_current(tips: int, outer: float, inner: float, rotation: float, *, disclosure: dict[str, Any] | None = None) -> None:
+def draw_current(
+    tips: int,
+    outer: float,
+    inner: float,
+    rotation: float,
+    *,
+    disclosure: dict[str, Any] | None = None,
+) -> None:
     """Append one closed contour, fence context and check attached node geometry."""
     import fontlabapp.core.history.glyphs as history
     import fontlabapp.core.scripting as scripting  # noqa: PLR0402 - Fly module import
     import fontlabapp.masters.inspect.model as masters
     from fontlabapp import _native
+
     fl, qt = _native("fontlab"), _native("PythonQt")
 
     def context() -> tuple[Any, Any, Any, tuple]:
@@ -247,6 +255,7 @@ def draw_current(tips: int, outer: float, inner: float, rotation: float, *, disc
         read_back=read_back,
     )
     import fontlabapp.core.edit_guards as _guards
+
     _guards.disclose(result, disclosure)
     if result.mismatches:
         raise RuntimeError(" ".join(result.mismatches) + " " + history.UNDO_HINT)
@@ -323,7 +332,10 @@ def panel_type(qt: Any) -> type:
             )
             self._connect(self.save_button.clicked, lambda *args: self.publish(True))
             self._connect(self.draw_button.clicked, lambda *args: self.draw_polygon())
-            self._connect(self.close_button.clicked, lambda *args: getattr(self, "lab_close", self.close)())
+            self._connect(
+                self.close_button.clicked,
+                lambda *args: getattr(self, "lab_close", self.close)(),
+            )
             self.resize(660, 700)
 
         def parameters(self) -> tuple[int, float, float, float]:
@@ -338,13 +350,17 @@ def panel_type(qt: Any) -> type:
         def draw_polygon(self) -> None:
             """Add one contour or show the shared refusal/recovery message."""
             import fontlabapp.core.edit_guards as result_guards
+
             disclosure = {"pending_updates": (), "pending_note": ""}
             try:
                 getattr(self, "lab_check_target", lambda: None)()
                 draw_current(*self.parameters(), disclosure=disclosure)
                 getattr(self, "lab_applied", lambda: None)()
                 self.status.setText(
-                    result_guards.append_note("Drawn one closed contour. Edit > Undo removes this action.", disclosure)
+                    result_guards.append_note(
+                        "Drawn one closed contour. Edit > Undo removes this action.",
+                        disclosure,
+                    )
                 )
             except (ValueError, RuntimeError, TimeoutError) as error:
                 self.status.setText(result_guards.append_note(str(error), disclosure))
@@ -389,7 +405,6 @@ def panel_type(qt: Any) -> type:
                     self.status.setText(str(error))
 
     return Panel
-
 
 
 def main() -> Any:

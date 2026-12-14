@@ -17,7 +17,10 @@ from pathlib import Path
 from typing import Any
 
 from fontlabapp.masters.layers.compatibility.model import (
-    Difference, GlyphLayers, Layer, differences,
+    Difference,
+    GlyphLayers,
+    Layer,
+    differences,
 )
 
 METRICS = ("unitsPerEm", "ascender", "descender", "xHeight", "capHeight", "italicAngle")
@@ -69,7 +72,11 @@ class Report:
 
 
 def _number(value: Any) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not isfinite(value):
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, (int, float))
+        or not isfinite(value)
+    ):
         raise ValueError("Source metrics and advance widths must be finite numbers")
     return float(value)
 
@@ -97,19 +104,25 @@ def _source(descriptor: Any, check: Callable[[], None]) -> tuple[str, tuple, dic
     return layer, metrics, glyphs
 
 
-def _glyph(name: str, rows: list[dict], labels: tuple[str, ...], check: Callable[[], None]) -> Glyph:
+def _glyph(
+    name: str, rows: list[dict], labels: tuple[str, ...], check: Callable[[], None]
+) -> Glyph:
     advances, layers = [], []
     for glyphs, label in zip(rows, labels, strict=True):
         check()
         glyph = glyphs.get(name)
         advances.append(None if glyph is None else _number(glyph.width))
         if glyph is not None:
-            layers.append(Layer(
-                label,
-                tuple(tuple(p.type or "offcurve" for p in c) for c in glyph.contours),
-                frozenset(a.name for a in glyph.anchors if a.name),
-                frozenset(c.baseGlyph for c in glyph.components),
-            ))
+            layers.append(
+                Layer(
+                    label,
+                    tuple(
+                        tuple(p.type or "offcurve" for p in c) for c in glyph.contours
+                    ),
+                    frozenset(a.name for a in glyph.anchors if a.name),
+                    frozenset(c.baseGlyph for c in glyph.components),
+                )
+            )
     comparable = len(layers) == len(rows) and len(layers) > 1
     found = differences(GlyphLayers(name, tuple(layers))) if comparable else ()
     return Glyph(name, tuple(advances), not found if comparable else None, found)
@@ -137,57 +150,85 @@ def compare(path: str | Path, *, check: Callable[[], None] = lambda: None) -> Re
         raise ValueError("The designspace has no sources")
     rows, sources = [], []
     for descriptor, location in zip(document.sources, designspace.sources, strict=True):
-        if any(isinstance(value, tuple) for value in descriptor.designLocation.values()):
+        if any(
+            isinstance(value, tuple) for value in descriptor.designLocation.values()
+        ):
             raise ValueError("Anisotropic source locations are unsupported")
         check()
         layer, metrics, glyphs = _source(descriptor, check)
         rows.append(glyphs)
         reference = set(rows[0])
-        sources.append(Source(
-            location.name, descriptor.path, layer,
-            tuple(descriptor.getFullDesignLocation(document).items()),
-            location.coordinates, metrics,
-            tuple(sorted(reference - glyphs.keys())),
-            tuple(sorted(glyphs.keys() - reference)),
-        ))
+        sources.append(
+            Source(
+                location.name,
+                descriptor.path,
+                layer,
+                tuple(descriptor.getFullDesignLocation(document).items()),
+                location.coordinates,
+                metrics,
+                tuple(sorted(reference - glyphs.keys())),
+                tuple(sorted(glyphs.keys() - reference)),
+            )
+        )
     labels = tuple(f"{i + 1}: {s.name}" for i, s in enumerate(sources))
     names = sorted(set().union(*(set(row) for row in rows)))
-    axes = tuple(Axis(a.name, a.tag, a.minimum, a.default, a.maximum, tuple(a.map))
-                 for a in designspace.axes)
-    return Report(axes, tuple(sources), tuple(_glyph(n, rows, labels, check) for n in names))
+    axes = tuple(
+        Axis(a.name, a.tag, a.minimum, a.default, a.maximum, tuple(a.map))
+        for a in designspace.axes
+    )
+    return Report(
+        axes, tuple(sources), tuple(_glyph(n, rows, labels, check) for n in names)
+    )
 
 
 def render(report: Report, *, check: Callable[[], None] = lambda: None) -> str:
     """Render a plain-text metrics table and per-glyph diagnostic summary."""
-    lines = ["Source metrics (raw units; missing/extra relative to source 1)",
-             "Source\tUPM\tascender\tdescender\txHeight\tcapHeight\titalicAngle"]
+    lines = [
+        "Source metrics (raw units; missing/extra relative to source 1)",
+        "Source\tUPM\tascender\tdescender\txHeight\tcapHeight\titalicAngle",
+    ]
     for axis in report.axes:
         check()
-        lines.append(f"Axis {axis.name} ({axis.tag}): {axis.minimum:g}–{axis.maximum:g}; "
-                     f"default {axis.default:g}; map {axis.mapping}")
+        lines.append(
+            f"Axis {axis.name} ({axis.tag}): {axis.minimum:g}–{axis.maximum:g}; "
+            f"default {axis.default:g}; map {axis.mapping}"
+        )
     for i, source in enumerate(report.sources, 1):
         check()
         values = "\t".join("unset" if v is None else f"{v:g}" for v in source.metrics)
-        lines.extend((f"{i}: {source.name}\t{values}",
-                      f"  {source.path}; layer {source.layer}",
-                      f"  design location: {dict(source.design_location)}; "
-                      f"user location: {dict(source.user_location)}",
-                      f"  Missing: {', '.join(source.missing) or 'none'}; "
-                      f"extra: {', '.join(source.extra) or 'none'}"))
+        lines.extend(
+            (
+                f"{i}: {source.name}\t{values}",
+                f"  {source.path}; layer {source.layer}",
+                f"  design location: {dict(source.design_location)}; "
+                f"user location: {dict(source.user_location)}",
+                f"  Missing: {', '.join(source.missing) or 'none'}; "
+                f"extra: {', '.join(source.extra) or 'none'}",
+            )
+        )
     lines.append("Structural checks only; not an interpolation certificate.")
     for glyph in report.glyphs:
         check()
-        status = "not comparable" if glyph.compatible is None else (
-            "compatible" if glyph.compatible else "not compatible")
+        status = (
+            "not comparable"
+            if glyph.compatible is None
+            else ("compatible" if glyph.compatible else "not compatible")
+        )
         widths = ", ".join("missing" if v is None else f"{v:g}" for v in glyph.advances)
         lines.append(f"{glyph.name}: advances [{widths}]; {status}")
-        lines.extend(f"  {d.kind}: {d.previous_layer}={d.previous}; {d.layer}={d.current}"
-                     for d in glyph.differences)
+        lines.extend(
+            f"  {d.kind}: {d.previous_layer}={d.previous}; {d.layer}={d.current}"
+            for d in glyph.differences
+        )
     return "\n".join(lines)
 
 
-def refresh(path: str | Path, set_text: Callable[[str], Any], *,
-            check: Callable[[], None] = lambda: None) -> Report:
+def refresh(
+    path: str | Path,
+    set_text: Callable[[str], Any],
+    *,
+    check: Callable[[], None] = lambda: None,
+) -> Report:
     """Thin view hook: callback exceptions propagate; no widget is owned here."""
     result = compare(path, check=check)
     text = render(result, check=check)

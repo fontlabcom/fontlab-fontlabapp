@@ -138,7 +138,9 @@ class DesignspacePanel(Owned):
             try:
                 self.on_location(self.current)
             except Exception as exc:  # noqa: BLE001 - consumer callback boundary
-                self.status.setText(f"{qt_value(self.status, 'text')}; callback failed: {exc}")
+                self.status.setText(
+                    f"{qt_value(self.status, 'text')}; callback failed: {exc}"
+                )
 
     def reset(self) -> None:
         if self.closed:

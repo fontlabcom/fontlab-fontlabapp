@@ -127,16 +127,25 @@ class MetricsPanel(QtGui.QDialog):
         self.close_button = QtGui.QPushButton("Close")
         self.apply_button = QtGui.QPushButton("Apply")
         self.apply_button.setDefault(True)
-        for button in (self.selection_button, self.refresh_button, self.close_button, self.apply_button):
+        for button in (
+            self.selection_button,
+            self.refresh_button,
+            self.close_button,
+            self.apply_button,
+        ):
             footer.addWidget(button)
         self.build()
         root.addWidget(self.table, 1)
         root.addWidget(self.allow_auto)
         root.addLayout(footer)
-        connect_guarded(self, self.allow_auto.toggled, lambda *a: self.override_toggled())
+        connect_guarded(
+            self, self.allow_auto.toggled, lambda *a: self.override_toggled()
+        )
         connect_guarded(self, self.scope.currentIndexChanged, lambda *a: self.refresh())
         connect_guarded(self, self.selection_button.clicked, lambda *a: self.reselect())
-        connect_guarded(self, self.refresh_button.clicked, lambda *a: self.refresh_target())
+        connect_guarded(
+            self, self.refresh_button.clicked, lambda *a: self.refresh_target()
+        )
         connect_guarded(self, self.apply_button.clicked, lambda *a: self.apply())
         connect_guarded(self, self.close_button.clicked, lambda *a: self.close())
         try:
@@ -153,10 +162,13 @@ class MetricsPanel(QtGui.QDialog):
                 SimpleNamespace(connect=self._connect_history), self.refresh_target
             )
         except Exception as error:  # noqa: BLE001 - manual Refresh remains available
-            self.status.setText(f"Automatic Undo/Redo refresh unavailable; use Refresh. {error!r}")
+            self.status.setText(
+                f"Automatic Undo/Redo refresh unavailable; use Refresh. {error!r}"
+            )
 
     def _connect_history(self, signal: Any, callback: Any) -> None:
         """Adapt history subscriptions to the panel's guarded owned connections."""
+
         def slot(*args: Any) -> None:
             if self._completion_lifetime.closed:
                 return
@@ -182,7 +194,9 @@ class MetricsPanel(QtGui.QDialog):
         """Return the glyphs to edit. The default is the captured selection."""
         found = [package.findName(name) for name in self.names]
         if any(g is None or g.isNull for g in found):
-            raise ValueError("A captured glyph is missing. Press Use selection to choose again.")
+            raise ValueError(
+                "A captured glyph is missing. Press Use selection to choose again."
+            )
         return found
 
     def planner(self, package: Any, glyphs: list[Any]) -> Planner:
@@ -216,7 +230,9 @@ class MetricsPanel(QtGui.QDialog):
     def font_package(self) -> Any:
         """Return the bound font. Refuse a closed or switched font (``ValueError``)."""
         if self.package_id is None:
-            raise ValueError("Open a font and select glyphs. Then run this script again.")
+            raise ValueError(
+                "Open a font and select glyphs. Then run this script again."
+            )
         package = current_package()
         if package is None or package.id != self.package_id:
             raise ValueError("The font changed. Run this script again.")
@@ -226,7 +242,9 @@ class MetricsPanel(QtGui.QDialog):
         """Return the captured master, or all masters requested by the control."""
         if self.scope.currentIndex == 0:
             if self.master not in package.masters:
-                raise ValueError("The captured master is missing. Press Use selection to choose again.")
+                raise ValueError(
+                    "The captured master is missing. Press Use selection to choose again."
+                )
             return [self.master]
         return list(package.masters)
 
@@ -238,7 +256,12 @@ class MetricsPanel(QtGui.QDialog):
             raise ValueError(self.empty_message())
         if self._facts is None:
             self._facts = scan_auto_facts(package)
-        return survey(glyphs, self.chosen_masters(package), self.planner(package, glyphs), facts=self._facts)
+        return survey(
+            glyphs,
+            self.chosen_masters(package),
+            self.planner(package, glyphs),
+            facts=self._facts,
+        )
 
     # ----- actions
     def reselect(self) -> None:
@@ -321,11 +344,17 @@ class MetricsPanel(QtGui.QDialog):
         self.table.setRowCount(len(shown))
         for row, entry in enumerate(shown):
             label = f"{entry.glyph.name} · {entry.master}"
-            cells = [label, *entry.plan.cells] if entry.plan is not None else [label, entry.note]
+            cells = (
+                [label, *entry.plan.cells]
+                if entry.plan is not None
+                else [label, entry.note]
+            )
             for column, text in enumerate(cells):
                 item = QtGui.QTableWidgetItem(text)
                 if column:
-                    item.setTextAlignment(int(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter))
+                    item.setTextAlignment(
+                        int(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter)
+                    )
                 if entry.plan is not None and column in self.ACCENT:
                     bold = item.font()
                     bold.setBold(True)
@@ -337,7 +366,9 @@ class MetricsPanel(QtGui.QDialog):
         """Return the rebuild warning for ``todo``. Cache it per set of glyph names."""
         names = frozenset(e.glyph.name for e in todo)
         if names not in self._rebuild_cache:
-            self._rebuild_cache = {names: rebuild_note(auto_dependants(self._facts, names))}
+            self._rebuild_cache = {
+                names: rebuild_note(auto_dependants(self._facts, names))
+            }
         return self._rebuild_cache[names]
 
     def apply(self) -> None:
@@ -355,7 +386,9 @@ class MetricsPanel(QtGui.QDialog):
             result = commit(self.TITLE, entries, facts=facts, allow_bases=allowed)
         except Exception as error:  # noqa: BLE001 - report in the panel, never into the host
             self.refresh()
-            self.status.setText(str(error) if isinstance(error, ValueError) else f"Error: {error!r}")
+            self.status.setText(
+                str(error) if isinstance(error, ValueError) else f"Error: {error!r}"
+            )
             return
         self.last_result = result
         self.refresh()
@@ -366,7 +399,9 @@ class MetricsPanel(QtGui.QDialog):
         )
         if result["auto_skipped"]:
             skipped = result["auto_skipped"]
-            text += f" · {skipped} {'layer' if skipped == 1 else 'layers'} skipped (auto)"
+            text += (
+                f" · {skipped} {'layer' if skipped == 1 else 'layers'} skipped (auto)"
+            )
         if result["mismatches"]:
             count = len(result["mismatches"])
             text += f" · {count} did not read back as planned: " + "; ".join(

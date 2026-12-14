@@ -124,9 +124,14 @@ def disclose(result: Any, target: dict[str, Any] | None = None) -> None:
     tests; standalone callers without a target see the same note in Output.
     """
     if target is not None:
-        target.update(pending_updates=result["pending_updates"], pending_note=result["pending_note"])
+        target.update(
+            pending_updates=result["pending_updates"],
+            pending_note=result["pending_note"],
+        )
     elif result["pending_note"]:
-        print(f"Queued glyph ids: {result['pending_updates']} · {result['pending_note']}")
+        print(
+            f"Queued glyph ids: {result['pending_updates']} · {result['pending_note']}"
+        )
 
 
 def canvas_glyphs(
@@ -154,7 +159,11 @@ def canvas_glyphs(
     module = _native("fontlab") if native is None else native
     limit = monotonic() + CANVAS_SCAN_SECONDS if deadline is None else deadline
     workspace = getattr(module, "flWorkspace", None)
-    active = None if workspace is None else getattr(workspace.instance(), "getActiveCanvas", None)
+    active = (
+        None
+        if workspace is None
+        else getattr(workspace.instance(), "getActiveCanvas", None)
+    )
     if active is None:
         return None
     canvas = active()

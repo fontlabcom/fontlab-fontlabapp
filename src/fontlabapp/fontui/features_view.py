@@ -33,7 +33,8 @@ def build(owner: Any) -> None:
     ):
         row.addWidget(item)
     owner.text_control = create_source_input(
-        SimpleNamespace(QtCore=QtCore, QtGui=QtGui), owner.widget,
+        SimpleNamespace(QtCore=QtCore, QtGui=QtGui),
+        owner.widget,
         is_closed=lambda: owner.closed,
         on_change=lambda: owner._mark(),
         on_diagnostic=lambda text: owner.diagnostic.setText(text),

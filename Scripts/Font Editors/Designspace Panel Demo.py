@@ -28,7 +28,9 @@ from dataclasses import dataclass
 
 TITLE = "Designspace Panel Demo"
 MODULES = ("fly.ap.fontui.designspace",)
-CAPTION = "A made-up designspace with two axes. Built from " + " and ".join(MODULES) + "."
+CAPTION = (
+    "A made-up designspace with two axes. Built from " + " and ".join(MODULES) + "."
+)
 IDLE = "Move an axis or pick a source."
 _HANDLES: list = []  # each open demo stays referenced until its window closes
 
@@ -59,7 +61,10 @@ class SampleDesignspace:
     """Two axes, three sources and two instances, answering what the panel asks."""
 
     def __init__(self) -> None:
-        self.axes = (Axis("Weight", "wght", 100, 400, 900), Axis("Width", "wdth", 75, 100, 125))
+        self.axes = (
+            Axis("Weight", "wght", 100, 400, 900),
+            Axis("Width", "wdth", 75, 100, 125),
+        )
         self.sources = (
             Location("source", "Light", (("Weight", 100.0), ("Width", 100.0))),
             Location("source", "Regular", (("Weight", 400.0), ("Width", 100.0))),
@@ -67,7 +72,13 @@ class SampleDesignspace:
         )
         self.instances = (
             Location("instance", "Semibold", (("Weight", 600.0), ("Width", 100.0))),
-            Location("instance", "Wide Light", (("Weight", 100.0), ("Width", 125.0)), False, "No font is made for it"),
+            Location(
+                "instance",
+                "Wide Light",
+                (("Weight", 100.0), ("Width", 125.0)),
+                False,
+                "No font is made for it",
+            ),
         )
 
     def defaults(self) -> dict:
@@ -97,7 +108,9 @@ def notify(title: str, text: str, details: str = "") -> None:
     from fly.ap.qt.dialogs import create_message_box, run_message_box
 
     qt = fly.qt
-    box = create_message_box(qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details)
+    box = create_message_box(
+        qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details
+    )
     box.setWindowTitle(title)
     run_message_box(box, qt.QtGui.QMessageBox.Ok)
 
@@ -106,7 +119,13 @@ class Demo:
     """One open window: the panel, its signal scope and the dialog that hosts it."""
 
     def __init__(self, qt, scope_type, designspace) -> None:
-        self.qt, self.designspace, self.editor, self.owned, self.status = qt, designspace, None, None, None
+        self.qt, self.designspace, self.editor, self.owned, self.status = (
+            qt,
+            designspace,
+            None,
+            None,
+            None,
+        )
         self.problems: list = []
         self.scope = scope_type(self.problems.append)
 
@@ -142,7 +161,11 @@ class Demo:
         from fly.ap.qt.widgets import release_owned
 
         if not release_owned(self.scope, self.owned, self.problems, (self.editor,)):
-            notify(TITLE, "Qt refused part of the release; the window is kept open.", "\n".join(map(str, self.problems)))
+            notify(
+                TITLE,
+                "Qt refused part of the release; the window is kept open.",
+                "\n".join(map(str, self.problems)),
+            )
         elif self in _HANDLES:
             _HANDLES.remove(self)
 

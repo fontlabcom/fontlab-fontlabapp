@@ -138,7 +138,10 @@ def test_metrics_controller_when_selected_then_real_comparison_and_host_diagnost
     controller = env.modules[0].show(font, env.parent)
     choose(controller.browser, ["A", "V"])
     assert controller.rows[0] == ("Advance", 600.5)
-    assert controller.table.items[-2:] == [("A", "600.5", "Same"), ("V", "600.0", "Different")]
+    assert controller.table.items[-2:] == [
+        ("A", "600.5", "Same"),
+        ("V", "600.0", "Different"),
+    ]
     assert controller.comparison.text == "1 same width · 1 different"
     assert "1 glyphs are on different width" in controller.comparison.calls[-1][1][0]
     assert controller.browser.preview.name == "A"
@@ -332,7 +335,11 @@ def demo_namespace(env, monkeypatch, run_name="inspection"):
     import fontlabapp
 
     original_native = fontlabapp._native
-    stub_natives(monkeypatch, fontlabapp, lambda name: SimpleNamespace() if name == 'fontlab' else original_native(name))
+    stub_natives(
+        monkeypatch,
+        fontlabapp,
+        lambda name: SimpleNamespace() if name == "fontlab" else original_native(name),
+    )
     monkeypatch.setattr(safe, "main_window", lambda native, qt: env.parent)
 
     def forbidden(*args, **kwargs):
@@ -487,7 +494,11 @@ def _assert_stranded_cleanup(env, monkeypatch, index, role, stage, trigger="dire
     first = owner.release()
     assert first is False
     assert child.closed and not child._close_complete
-    observers = tuple(pair for pair in (child._own_observer, child._parent_observer) if pair is not None)
+    observers = tuple(
+        pair
+        for pair in (child._own_observer, child._parent_observer)
+        if pair is not None
+    )
     assert {id(pair) for pair in child.connections} == {id(pair) for pair in observers}
     assert any(problem is error for problem in owner.problems)
     assert owner in module._HANDLES and owner.font is font
@@ -743,21 +754,28 @@ def test_glyph_metrics_when_release_succeeds_then_children_are_collectible(
     _assert_clean_release_collects_children(composition_env, 0)
 
 
-
-@pytest.mark.parametrize("case", ['metrics', 'anchors', 'unicode'])
-def test_composition_when_all_actual_death_witnesses_arrive_then_retained_release_finishes(composition_env, monkeypatch, case):
+@pytest.mark.parametrize("case", ["metrics", "anchors", "unicode"])
+def test_composition_when_all_actual_death_witnesses_arrive_then_retained_release_finishes(
+    composition_env, monkeypatch, case
+):
     index = {"metrics": 0, "anchors": 1, "unicode": 2}[case]
-    module, owner, font, backend, before = _new_checked_controller(composition_env, index)
+    module, owner, font, backend, before = _new_checked_controller(
+        composition_env, index
+    )
     child = owner.browser.preview
     normal = child.widget.hide
     error = RuntimeError("pause real child before parent witness")
+
     def fail():
         raise error
+
     monkeypatch.setattr(child.widget, "hide", fail)
     assert owner.release() is False and owner.font is font
     monkeypatch.setattr(child.widget, "hide", normal)
     owner._destroyed()
-    assert owner.release() is False, "outer controller witness alone cannot prove child death"
+    assert owner.release() is False, (
+        "outer controller witness alone cannot prove child death"
+    )
     children = [owner.browser.preview, owner.browser]
     if owner.sequence is not None:
         children.append(owner.sequence)
@@ -765,9 +783,11 @@ def test_composition_when_all_actual_death_witnesses_arrive_then_retained_releas
     roots = [c.widget for c in children]
     signals = [root.destroyed for root in roots] + [outer.widget.destroyed]
     dead_calls = []
+
     def forbidden():
         dead_calls.append("native Root action")
         raise AssertionError("no Root action after actual supported own witness")
+
     for root in roots:
         monkeypatch.setattr(root, "hide", forbidden)
         monkeypatch.setattr(root, "deleteLater", forbidden)

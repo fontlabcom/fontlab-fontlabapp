@@ -81,9 +81,7 @@ def concat(first: Affine, then: Affine, *, finite: bool = True) -> Affine:
     return result
 
 
-def apply(
-    t: Affine, x: float, y: float, *, finite: bool = True
-) -> tuple[float, float]:
+def apply(t: Affine, x: float, y: float, *, finite: bool = True) -> tuple[float, float]:
     """Map one point ``(x, y)`` through ``t``."""
     a, b, c, d, e, f = t
     result = x * a + y * c + e, x * b + y * d + f
@@ -122,7 +120,9 @@ def from_qtransform(qt_transform: Any, *, finite: bool = True) -> Affine:
     return values  # type: ignore[return-value]
 
 
-def viewport_transform(canvas: Any, point_type: Callable[[float, float], Any]) -> Affine:
+def viewport_transform(
+    canvas: Any, point_type: Callable[[float, float], Any]
+) -> Affine:
     """Sample ``canvas.mapToViewportF`` at (0,0), (1,0), (0,1) as one Affine.
 
     ``mapToViewportF`` maps canvas units to widget pixels and is affine. Three

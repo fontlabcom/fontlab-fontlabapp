@@ -570,21 +570,37 @@ def test_poll_when_backend_reused_then_old_registered_slot_cannot_read_new_epoch
         backend.close() if teardown == "close" else backend.remove(token)
         assert timer.deleted is (timer_fault is None)
         assert (timer in backend._kept_timers) is (timer_fault is not None)
-        assert errors == ([] if sink_fails else [failure] * (epoch + 1) * bool(timer_fault))
+        assert errors == (
+            [] if sink_fails else [failure] * (epoch + 1) * bool(timer_fault)
+        )
         active[0] = Canvas(10 + epoch)
         current = backend.register(Example(), qt, None)
         current_slot = backend._timer.timeout.slots[0]
         next_canvas = Canvas(20 + epoch)
         active[0] = next_canvas
-        before = len(reads), len(errors), len(Timer.made), [t.starts for t in Timer.made]
+        before = (
+            len(reads),
+            len(errors),
+            len(Timer.made),
+            [t.starts for t in Timer.made],
+        )
         for old in stale:
             old()
-        assert (len(reads), len(errors), len(Timer.made), [t.starts for t in Timer.made]) == before
-        assert next_canvas.appended == [], "stale polling cannot attach current reporters"
+        assert (
+            len(reads),
+            len(errors),
+            len(Timer.made),
+            [t.starts for t in Timer.made],
+        ) == before
+        assert next_canvas.appended == [], (
+            "stale polling cannot attach current reporters"
+        )
         current_slot()
         assert reads[-1] is next_canvas and len(next_canvas.appended) == 1
-        assert disconnected == [] if timer_fault == "stop" else (
-            len(disconnected) == 1 and disconnected[0] is slot
+        assert (
+            disconnected == []
+            if timer_fault == "stop"
+            else (len(disconnected) == 1 and disconnected[0] is slot)
         ), "disconnect must receive the exact connected callable"
         backend.remove(current)
     backend.close()
@@ -635,7 +651,9 @@ def test_repaint_when_backend_or_watch_reused_then_old_slot_cannot_repaint(
         assert timer.deleted is (timer_fault is None)
         assert (timer in backend._kept_timers) is (timer_fault is not None)
         assert item._owner is None and item.deleted
-        assert errors == ([] if sink_fails else [failure] * (epoch + 1) * bool(timer_fault))
+        assert errors == (
+            [] if sink_fails else [failure] * (epoch + 1) * bool(timer_fault)
+        )
         canvas = active[0]
         current_filter = watched(canvas)[-1]
         current_filter.eventFilter(canvas.viewPort, Event(MOVE))
@@ -650,8 +668,10 @@ def test_repaint_when_backend_or_watch_reused_then_old_slot_cannot_repaint(
         current_timer.fire()
         assert canvas.calls == ["updateScreenRect", "updateViewport"]
         assert canvas.updates == [("QRectF", "viewport-rect")]
-        assert disconnected == [] if timer_fault == "stop" else (
-            len(disconnected) == 1 and disconnected[0] is slot
+        assert (
+            disconnected == []
+            if timer_fault == "stop"
+            else (len(disconnected) == 1 and disconnected[0] is slot)
         ), "disconnect must receive the exact connected callable"
         canvas.calls.clear()
         canvas.updates.clear()
@@ -701,7 +721,9 @@ def test_poll_when_timer_start_fails_then_old_connected_slot_stays_inert_on_retr
     connected = []
     connect = failed_timer.timeout.connect
     monkeypatch.setattr(
-        failed_timer.timeout, "connect", lambda slot: connected.append(slot) or connect(slot)
+        failed_timer.timeout,
+        "connect",
+        lambda slot: connected.append(slot) or connect(slot),
     )
 
     def refuse():
@@ -767,7 +789,8 @@ def test_poll_when_active_getter_reenters_then_obsolete_canvas_is_not_attached(
 
 @pytest.mark.parametrize("transition", ["close", "reuse", "current"])
 def test_poll_when_error_sink_reenters_then_replacement_painter_is_not_lost(
-    monkeypatch, transition,
+    monkeypatch,
+    transition,
 ):
     class FaultCanvas(Canvas):
         fault = None
@@ -886,10 +909,14 @@ def test_flush_when_native_boundary_reenters_then_old_repaint_stops(
         monkeypatch.setattr(old, "updateScreenRect", update_then_cross)
     flush()
     assert crossings == [transition]
-    expected = ["updateScreenRect", "updateViewport"] if transition == "current" else (
-        ["updateScreenRect"] if boundary == "updateScreenRect" else []
+    expected = (
+        ["updateScreenRect", "updateViewport"]
+        if transition == "current"
+        else (["updateScreenRect"] if boundary == "updateScreenRect" else [])
     )
-    assert old.calls == expected, "no further old native repaint after ownership changed"
+    assert old.calls == expected, (
+        "no further old native repaint after ownership changed"
+    )
     assert errors == []
     if transition == "reuse":
         assert replacement.calls == []
@@ -940,6 +967,7 @@ def test_flush_when_old_rect_fails_after_reentry_then_current_failure_is_reporte
     old.viewPort.hook = cross
     flush()
     if transition == "reuse":
+
         def fail_update(rect):
             raise current_failure
 
@@ -1040,7 +1068,9 @@ def test_watch_when_successful_attachment_reenters_then_no_filter_is_orphaned(
     if boundary == "installEventFilter":
         assert len(installed) == 1, "the native install completed before reentry"
     if transition != "current":
-        assert viewport.filters == [], "an obsolete install cannot leave an active filter"
+        assert viewport.filters == [], (
+            "an obsolete install cannot leave an active filter"
+        )
     if transition == "reuse":
         assert backend._watch.canvas is replacement
         assert len(replacement.viewPort.filters) == 1
@@ -1103,9 +1133,13 @@ def test_poll_when_later_canvas_id_reenters_then_replacement_attaches_to_its_can
         backend.register(Mouse(), qt, None)
     if transition != "current":
         backend._timer.timeout.slots[0]()
-        assert candidate.appended == [], "new reporter must not attach to obsolete ID result"
+        assert candidate.appended == [], (
+            "new reporter must not attach to obsolete ID result"
+        )
         assert len(replacement.appended) == len(replacement.viewPort.filters) == 1
-        assert candidate.viewPort.filters == [], "the old ID read must not orphan a filter"
+        assert candidate.viewPort.filters == [], (
+            "the old ID read must not orphan a filter"
+        )
         assert backend._watch.canvas is replacement
     else:
         assert len(candidate.appended) == len(candidate.viewPort.filters) == 1
@@ -1172,7 +1206,9 @@ def test_watch_when_only_mouse_reporter_is_removed_then_same_timer_stays_unwatch
     timer.timeout.slots[0]()
     assert crossings == [True] and backend._timer is timer
     assert len(canvas.appended) == 1, "the ordinary reporter remains attached"
-    assert viewport.filters == [], "surviving ordinary reporter does not authorize mouse watch"
+    assert viewport.filters == [], (
+        "surviving ordinary reporter does not authorize mouse watch"
+    )
     assert backend._watch is None and errors == []
     backend.remove(plain)
 
@@ -1348,12 +1384,14 @@ def test_late_filter_cleanup_when_reporting_then_existing_pending_repaint_surviv
     monkeypatch.setattr(viewport, "installEventFilter", install_then_reuse)
     active[0] = old
     backend._timer.timeout.slots[0]()
-    (watch, timer), = pending
+    ((watch, timer),) = pending
     assert backend._watch is watch and backend._repaint is timer
     assert timer.running and timer.starts == 1 and not timer.deleted
     timer.fire()
     assert replacement.calls == ["updateScreenRect", "updateViewport"]
-    assert timer.starts == 1 and errors == [failure], "no second MOVE primes this repaint"
+    assert timer.starts == 1 and errors == [failure], (
+        "no second MOVE primes this repaint"
+    )
     backend.close()
     assert timer.deleted and replacement.viewPort.filters == []
 
@@ -1392,7 +1430,8 @@ def test_register_when_timer_setup_refuses_then_exact_error_and_retry_are_preser
 
 
 @pytest.mark.parametrize(
-    "boundary", ["constructor", "setSingleShot", "setInterval", "connect", "isActive", "start"]
+    "boundary",
+    ["constructor", "setSingleShot", "setInterval", "connect", "isActive", "start"],
 )
 def test_mouse_move_when_timer_setup_refuses_then_filter_boundary_allows_retry(
     monkeypatch, boundary
@@ -1422,7 +1461,9 @@ def test_mouse_move_when_timer_setup_refuses_then_filter_boundary_allows_retry(
     timer = backend._repaint
     assert timer.running and timer.starts == 1
     timer.fire()
-    assert canvas.calls == ["updateScreenRect", "updateViewport"] and errors == [failure]
+    assert canvas.calls == ["updateScreenRect", "updateViewport"] and errors == [
+        failure
+    ]
     backend.close()
     assert timer.deleted and watched(canvas) == []
 

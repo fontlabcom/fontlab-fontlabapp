@@ -76,7 +76,9 @@ def _master(data: dict, layer: str) -> tuple:
     stems = []
     for key in ("fontStemsH", "fontStemsV"):
         values = master.get(key, [])
-        if not isinstance(values, (list, tuple)) or any(not isinstance(v, dict) for v in values):
+        if not isinstance(values, (list, tuple)) or any(
+            not isinstance(v, dict) for v in values
+        ):
             raise ValueError("Unreadable associated-master stem list.")
         stems.append(tuple(report.number(v.get("value", 0)) for v in values))
     return name, metrics, *stems

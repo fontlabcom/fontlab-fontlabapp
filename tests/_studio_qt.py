@@ -17,23 +17,33 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 APP = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
 
-MODULES = ("fontlabapp.fontui.lifecycle", "fontlabapp.fontui.table", "fontlabapp.fontui.appshell")
+MODULES = (
+    "fontlabapp.fontui.lifecycle",
+    "fontlabapp.fontui.table",
+    "fontlabapp.fontui.appshell",
+)
 
 
 def gui_namespace() -> NS:
     names = {n: getattr(QtCore, n) for n in dir(QtCore) if n.startswith("Q")}
     names.update({n: getattr(QtGui, n) for n in dir(QtGui) if n.startswith("Q")})
-    names.update({n: getattr(QtWidgets, n) for n in dir(QtWidgets) if n.startswith("Q")})
+    names.update(
+        {n: getattr(QtWidgets, n) for n in dir(QtWidgets) if n.startswith("Q")}
+    )
     return NS(**names)
 
 
 @pytest.fixture
 def studio_qt(monkeypatch):
     """Install real Qt as PythonQt; yield freshly loaded shell/table modules."""
-    monkeypatch.setitem(sys.modules, "PythonQt", NS(QtCore=QtCore, QtGui=gui_namespace()))
+    monkeypatch.setitem(
+        sys.modules, "PythonQt", NS(QtCore=QtCore, QtGui=gui_namespace())
+    )
     for name in MODULES:
         monkeypatch.delitem(sys.modules, name, raising=False)
-    modules = NS(**{name.rsplit(".", 1)[1]: importlib.import_module(name) for name in MODULES})
+    modules = NS(
+        **{name.rsplit(".", 1)[1]: importlib.import_module(name) for name in MODULES}
+    )
     owned: list = []
     yield NS(modules=modules, owned=owned, app=APP, QtCore=QtCore)
     for item in reversed(owned):

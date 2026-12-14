@@ -325,64 +325,86 @@ def test_fix2_native_range_keeps_original_nice_step_selection():
         ("", None),
     ],
 )
-def test_associated_master_when_layer_named_then_master_before_at_or_hash(name, expected):
+def test_associated_master_when_layer_named_then_master_before_at_or_hash(
+    name, expected
+):
     assert api().associated_master(name, ["Regular", "Bold"]) == expected
 
 
-
-@pytest.mark.parametrize("name,masters,expected", [
-    ("Bold", ["Bold", "Bold Italic"], None),
-    ("Bold Italic", ["Bold", "Bold Italic"], None),
-    ("BOLD ITALIC", ["Bold", "Bold Italic"], None),
-    ("Bold Italic backup x", ["Bold", "Bold Italic"], "Bold Italic"),
-    ("Bold backup x", ["Bold", "Bold Italic"], "Bold"),
-    ("bold italic backup x", ["Bold", "Bold Italic"], None),
-    ("regular sketch", ["Regular"], None),
-    ("BOLD backup x", ["Bold", "BOLD"], "BOLD"),
-    ("Bold backup x", ["Bold", "BOLD"], "Bold"),
-    ("Bold backup x", ["Bold", "Bold backup x"], None),
-    ("Bold backup x extra", ["Bold", "Bold backup x"], "Bold backup x"),
-    ("Bold backup |temp| x", ["Bold"], None),
-    ("Bold backup |TEMP| x", ["Bold"], "Bold"),
-    ("Bold#bracket", ["Bold"], None),
-    ("Bold@ old", ["Bold", "Bold Italic"], "Bold"),
-    ("bold italic@ old", ["Bold", "Bold Italic"], None),
-    ("Unknown@ old", ["Bold"], None),
-    ("Boldness copy", ["Bold"], None),
-    ("", ["Bold"], None),
-])
-def test_backup_master_when_copy_cases_then_resolves_longest_master(name, masters, expected):
+@pytest.mark.parametrize(
+    "name,masters,expected",
+    [
+        ("Bold", ["Bold", "Bold Italic"], None),
+        ("Bold Italic", ["Bold", "Bold Italic"], None),
+        ("BOLD ITALIC", ["Bold", "Bold Italic"], None),
+        ("Bold Italic backup x", ["Bold", "Bold Italic"], "Bold Italic"),
+        ("Bold backup x", ["Bold", "Bold Italic"], "Bold"),
+        ("bold italic backup x", ["Bold", "Bold Italic"], None),
+        ("regular sketch", ["Regular"], None),
+        ("BOLD backup x", ["Bold", "BOLD"], "BOLD"),
+        ("Bold backup x", ["Bold", "BOLD"], "Bold"),
+        ("Bold backup x", ["Bold", "Bold backup x"], None),
+        ("Bold backup x extra", ["Bold", "Bold backup x"], "Bold backup x"),
+        ("Bold backup |temp| x", ["Bold"], None),
+        ("Bold backup |TEMP| x", ["Bold"], "Bold"),
+        ("Bold#bracket", ["Bold"], None),
+        ("Bold@ old", ["Bold", "Bold Italic"], "Bold"),
+        ("bold italic@ old", ["Bold", "Bold Italic"], None),
+        ("Unknown@ old", ["Bold"], None),
+        ("Boldness copy", ["Bold"], None),
+        ("", ["Bold"], None),
+    ],
+)
+def test_backup_master_when_copy_cases_then_resolves_longest_master(
+    name, masters, expected
+):
     assert api().backup_master(name, masters) == expected
     for master in masters:
         assert api().is_backup_layer(name, master, masters) == (expected == master)
 
 
-@pytest.mark.parametrize("taken,expected", [
-    ([], "Bold backup x"),
-    (["BOLD BACKUP X"], "Bold backup x (2)"),
-    (["Bold backup x", "bold backup x (2)"], "Bold backup x (3)"),
-])
-def test_backup_name_when_copy_collisions_then_suffix_and_number_preserved(taken, expected):
-    assert api().backup_layer_name("Bold", iter(taken), " x ", ["Bold", "Bold Italic"]) == expected
+@pytest.mark.parametrize(
+    "taken,expected",
+    [
+        ([], "Bold backup x"),
+        (["BOLD BACKUP X"], "Bold backup x (2)"),
+        (["Bold backup x", "bold backup x (2)"], "Bold backup x (3)"),
+    ],
+)
+def test_backup_name_when_copy_collisions_then_suffix_and_number_preserved(
+    taken, expected
+):
+    assert (
+        api().backup_layer_name("Bold", iter(taken), " x ", ["Bold", "Bold Italic"])
+        == expected
+    )
 
 
-@pytest.mark.parametrize("base,suffix,masters,message", [
-    ("Bold", "", ["Bold"], "suffix"),
-    ("Bold", "  ", ["Bold"], "suffix"),
-    ("Bold", "x@y", ["Bold"], "must not contain"),
-    ("Bold", "x#y", ["Bold"], "must not contain"),
-    ("Bold", "x|temp|y", ["Bold"], "must not contain"),
-    ("Bold", "x|TEMP|y", ["Bold"], "must not contain"),
-    ("Bold", "x", ["Bold", "Bold backup x"], "master name"),
-    ("Bold", "x", ["Bold", "Bold backup"], "would read as master"),
-    ("Missing", "x", ["Bold"], "would read as master"),
-])
-def test_backup_name_when_copy_refusals_then_readable_error(base, suffix, masters, message):
+@pytest.mark.parametrize(
+    "base,suffix,masters,message",
+    [
+        ("Bold", "", ["Bold"], "suffix"),
+        ("Bold", "  ", ["Bold"], "suffix"),
+        ("Bold", "x@y", ["Bold"], "must not contain"),
+        ("Bold", "x#y", ["Bold"], "must not contain"),
+        ("Bold", "x|temp|y", ["Bold"], "must not contain"),
+        ("Bold", "x|TEMP|y", ["Bold"], "must not contain"),
+        ("Bold", "x", ["Bold", "Bold backup x"], "master name"),
+        ("Bold", "x", ["Bold", "Bold backup"], "would read as master"),
+        ("Missing", "x", ["Bold"], "would read as master"),
+    ],
+)
+def test_backup_name_when_copy_refusals_then_readable_error(
+    base, suffix, masters, message
+):
     with pytest.raises(ValueError, match=message):
         api().backup_layer_name(base, [], suffix, masters)
 
 
 def test_default_suffix_when_given_datetime_then_matches_script_timestamp():
     from datetime import datetime
+
     assert api().STAMP_FORMAT == "%H:%M:%S, %d/%m/%y"
-    assert api().default_suffix(datetime(2026, 10, 22, 8, 9, 10)) == "08:09:10, 22/10/26"
+    assert (
+        api().default_suffix(datetime(2026, 10, 22, 8, 9, 10)) == "08:09:10, 22/10/26"
+    )

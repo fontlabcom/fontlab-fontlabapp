@@ -58,7 +58,9 @@ def notify(text: str, details: str = "") -> None:
 
     qt = fly.qt
     parent = fly.fl.MainWindow()
-    box = create_message_box(qt.QtGui, TITLE, text, "Information", (parent,), detail=details)
+    box = create_message_box(
+        qt.QtGui, TITLE, text, "Information", (parent,), detail=details
+    )
     box.setWindowTitle(TITLE)
     run_message_box(box, qt.QtGui.QMessageBox.Ok)
 
@@ -90,9 +92,14 @@ def main() -> None:
     from fly.ap.proof.text_filter.ui import TextFilterDialog
 
     if is_open(KEY):
-        notify("A Text Simplifier panel is already open. Close it, then run this demo again.")
+        notify(
+            "A Text Simplifier panel is already open. Close it, then run this demo again."
+        )
         return
-    notify(f"filter_text ran on {len(CASES)} samples.", "\n".join(filter_lines(filter_text)))
+    notify(
+        f"filter_text ran on {len(CASES)} samples.",
+        "\n".join(filter_lines(filter_text)),
+    )
     core = fly.qt.QtCore
     try:
         path = Path(tempfile.gettempdir()) / INI

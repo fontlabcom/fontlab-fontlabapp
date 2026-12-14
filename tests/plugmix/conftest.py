@@ -42,6 +42,7 @@ def glyph() -> GlyphSnapshot:
         Metrics(800, -200, 500, 700, 10, 1000),
     )
 
+
 # Concrete regression fixtures now live in the explicitly selected reference pack.
 import importlib
 import json
@@ -55,7 +56,9 @@ for _row in json.loads((_PACK / "tests/bundle-map.json").read_text()):
     if "original" not in _row:
         continue
     _cls = bundles.load_bundle(_PACK / _row["bundle"])
-    _name = "fontlabapp.plugins." + _row["original"].removesuffix(".py").replace("/", ".")
+    _name = "fontlabapp.plugins." + _row["original"].removesuffix(".py").replace(
+        "/", "."
+    )
     _module = sys.modules[_cls.__module__]
     sys.modules[_name] = _module
     _parent, _, _child = _name.rpartition(".")

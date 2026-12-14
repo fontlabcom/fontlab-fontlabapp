@@ -55,23 +55,59 @@ class Demo:
     def build(self, content) -> None:
         """Create the labelled painters inside ``content`` (the demo's own dialog)."""
         gui, kit = self.kit.gui, self.kit
-        paths = {name: kit.outline_path([points]) for name, points in (("box", BOX), ("round", ROUND))}
+        paths = {
+            name: kit.outline_path([points])
+            for name, points in (("box", BOX), ("round", ROUND))
+        }
         layers = {
             master: {
-                "box": (kit.outline_path([grow(BOX, grow_by), grow(COUNTER, -grow_by)]), 700 + 2 * grow_by),
+                "box": (
+                    kit.outline_path([grow(BOX, grow_by), grow(COUNTER, -grow_by)]),
+                    700 + 2 * grow_by,
+                ),
                 "round": (kit.outline_path([grow(ROUND, grow_by)]), 700 + 2 * grow_by),
             }
             for master, grow_by in MASTERS
         }
         widths = [layers[master]["box"][1] for master, _ in MASTERS]
-        run = [layers["Regular"][name] for name in ("box", "round")] + [(None, 500), layers["Regular"]["box"]]
+        run = [layers["Regular"][name] for name in ("box", "round")] + [
+            (None, 500),
+            layers["Regular"]["box"],
+        ]
         waterfall, rows, grid = kit.WaterfallView(), kit.MasterRows(), kit.Grid()
         waterfall.set_content(run, SIZES, UPM, FRAME[1])
-        rows.set_content([(m, [layers[m]["box"], layers[m]["round"], (None, 500)], sum(w for _, w in layers[m].values())) for m, _ in MASTERS], 40, UPM, FRAME)
-        grid.set_content([(name, [(m, *layers[m][name]) for m, _ in MASTERS]) for name in ("box", "round")] + [("missing", [(m, None, 0) for m, _ in MASTERS])], [m for m, _ in MASTERS], FRAME, 120)
+        rows.set_content(
+            [
+                (
+                    m,
+                    [layers[m]["box"], layers[m]["round"], (None, 500)],
+                    sum(w for _, w in layers[m].values()),
+                )
+                for m, _ in MASTERS
+            ],
+            40,
+            UPM,
+            FRAME,
+        )
+        grid.set_content(
+            [
+                (name, [(m, *layers[m][name]) for m, _ in MASTERS])
+                for name in ("box", "round")
+            ]
+            + [("missing", [(m, None, 0) for m, _ in MASTERS])],
+            [m for m, _ in MASTERS],
+            FRAME,
+            120,
+        )
         order = kit.OrderView()
         order.columns = [
-            (m, [contour_info(grow(BOX, g), kit.signed_area), contour_info(grow(COUNTER, -g), kit.signed_area, 1)])
+            (
+                m,
+                [
+                    contour_info(grow(BOX, g), kit.signed_area),
+                    contour_info(grow(COUNTER, -g), kit.signed_area, 1),
+                ],
+            )
             for m, g in MASTERS
         ]
         info = gui.QLabel(
@@ -81,7 +117,12 @@ class Demo:
         )
         holder = gui.QWidget(content)
         stack = gui.QVBoxLayout(holder)
-        for title, view in (("Waterfall", waterfall), ("Master rows", rows), ("Glyph by master grid", grid), ("Contour order", order)):
+        for title, view in (
+            ("Waterfall", waterfall),
+            ("Master rows", rows),
+            ("Glyph by master grid", grid),
+            ("Contour order", order),
+        ):
             stack.addWidget(gui.QLabel(title, holder))
             stack.addWidget(view)
         area = gui.QScrollArea(content)
@@ -131,7 +172,9 @@ def main() -> None:
     demo = Demo(kit)
     _HANDLES.append(demo)
     try:
-        demo.owned = create_dialog(main_window(fly.fl, qt), "Proof Painters Demo", demo.build)
+        demo.owned = create_dialog(
+            main_window(fly.fl, qt), "Proof Painters Demo", demo.build
+        )
     except BaseException:
         demo.release()
         raise

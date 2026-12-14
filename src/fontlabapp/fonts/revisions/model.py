@@ -82,7 +82,15 @@ def _packages(workspace: Any) -> tuple:
         masters = tuple(str(master) for master in package.masters)
         if len(masters) != len(set(masters)):
             raise ValueError("Open font has duplicate master names")
-        choices.append(FontChoice(int(package.fgId), int(package.id), str(package.title_name()), masters, str(package.path)))
+        choices.append(
+            FontChoice(
+                int(package.fgId),
+                int(package.id),
+                str(package.title_name()),
+                masters,
+                str(package.path),
+            )
+        )
     if len(choices) != len({choice.font_id for choice in choices}):
         raise ValueError("Open fonts have duplicate FontGate IDs")
     return packages, tuple(choices)
@@ -100,7 +108,14 @@ def _geometry(layer: Any, include_components: bool) -> tuple:
         contours = []
         if shape.isComponent:
             if include_components:
-                components.append((index, str(shape.shapeData.componentGlyph), str(shape.shapeData.componentLayer), matrix))
+                components.append(
+                    (
+                        index,
+                        str(shape.shapeData.componentGlyph),
+                        str(shape.shapeData.componentLayer),
+                        matrix,
+                    )
+                )
         else:
             for contour in shape.contours:
                 nodes = []
@@ -108,31 +123,78 @@ def _geometry(layer: Any, include_components: bool) -> tuple:
                 for node in contour.nodes():
                     raw = int(node.nodeState)
                     # pygate binds nodeType as string-valued Python ``type``.
-                    nodes.append((_number(node.x), _number(node.y), str(node.type), raw & ~TRANSIENT_NODE_FLAGS))
+                    nodes.append(
+                        (
+                            _number(node.x),
+                            _number(node.y),
+                            str(node.type),
+                            raw & ~TRANSIENT_NODE_FLAGS,
+                        )
+                    )
                     states.append(raw)
-                contours.append((bool(contour.closed), bool(contour.isTT), tuple(nodes)))
+                contours.append(
+                    (bool(contour.closed), bool(contour.isTT), tuple(nodes))
+                )
                 raw_states.append((index, tuple(states)))
         shapes.append((bool(shape.isComponent), matrix, tuple(contours)))
     geometry = (_matrix(layer.transform), tuple(shapes))
-    return geometry, tuple(components) if include_components else None, tuple(raw_states)
+    return (
+        geometry,
+        tuple(components) if include_components else None,
+        tuple(raw_states),
+    )
 
 
-def _glyph(package: Any, name: str, master: str, present: bool, components: bool) -> GlyphRecord:
+def _glyph(
+    package: Any, name: str, master: str, present: bool, components: bool
+) -> GlyphRecord:
     glyph = package.findName(name)
     if glyph is None or glyph.isNull or str(glyph.name) != name:
         raise ValueError("Glyph membership changed during revision capture")
     layer = glyph.findLayer(master) if present else None
     state = "missing_master" if not present else "missing_layer"
     if layer is None or layer.isNull:
-        return GlyphRecord(name, int(glyph.id), None, state, None, (), (), () if components else None, ())
+        return GlyphRecord(
+            name,
+            int(glyph.id),
+            None,
+            state,
+            None,
+            (),
+            (),
+            () if components else None,
+            (),
+        )
     geometry, bases, raw = _geometry(layer, components)
-    anchors = tuple((str(anchor.name), _number(anchor.point.x()), _number(anchor.point.y())) for anchor in layer.anchors)
-    return GlyphRecord(name, int(glyph.id), int(layer.id), "present", _number(layer.advanceWidth), geometry, anchors, bases, raw)
+    anchors = tuple(
+        (str(anchor.name), _number(anchor.point.x()), _number(anchor.point.y()))
+        for anchor in layer.anchors
+    )
+    return GlyphRecord(
+        name,
+        int(glyph.id),
+        int(layer.id),
+        "present",
+        _number(layer.advanceWidth),
+        geometry,
+        anchors,
+        bases,
+        raw,
+    )
 
 
-def _capture(workspace: Any, font_id: int, master: str, components: bool) -> RevisionSnapshot:
+def _capture(
+    workspace: Any, font_id: int, master: str, components: bool
+) -> RevisionSnapshot:
     packages, domain = _packages(workspace)
-    found = next(((package, choice) for package, choice in zip(packages, domain, strict=True) if choice.font_id == font_id), None)
+    found = next(
+        (
+            (package, choice)
+            for package, choice in zip(packages, domain, strict=True)
+            if choice.font_id == font_id
+        ),
+        None,
+    )
     if found is None:
         raise ValueError("Chosen font is no longer open")
     package, choice = found
@@ -141,11 +203,15 @@ def _capture(workspace: Any, font_id: int, master: str, components: bool) -> Rev
     if len(names) != len(set(names)):
         raise ValueError("Font has duplicate glyph names")
     present = master in choice.masters
-    records = tuple(_glyph(package, name, master, present, components) for name in names)
+    records = tuple(
+        _glyph(package, name, master, present, components) for name in names
+    )
     return RevisionSnapshot(choice, master, present, records, domain, components)
 
 
-def capture(workspace: Any, font_id: int, master: str, *, components: bool = True) -> RevisionSnapshot:
+def capture(
+    workspace: Any, font_id: int, master: str, *, components: bool = True
+) -> RevisionSnapshot:
     """Capture the explicit font/master twice; refuse an unstable or invalid read.
 
     Includes all glyphs in font order, missing layers, raw ordered local contours,
@@ -164,7 +230,12 @@ def capture(workspace: Any, font_id: int, master: str, *, components: bool = Tru
 def validate(workspace: Any, snapshot: RevisionSnapshot) -> None:
     """Reject any captured source/domain change, including raw selection flags."""
     try:
-        current = capture(workspace, snapshot.font.font_id, snapshot.master, components=snapshot.include_components)
+        current = capture(
+            workspace,
+            snapshot.font.font_id,
+            snapshot.master,
+            components=snapshot.include_components,
+        )
     except (ValueError, RuntimeError, AttributeError, TypeError) as error:
         raise ValueError("Revision snapshot is stale or unreadable; refresh") from error
     if current != snapshot:
@@ -177,7 +248,11 @@ def compare(left: RevisionSnapshot, right: RevisionSnapshot) -> tuple[Difference
         raise ValueError("Revision snapshots use different component scope")
     result = []
     if left.master_present != right.master_present:
-        result.append(Difference("", ("master_presence",), left.master_present, right.master_present))
+        result.append(
+            Difference(
+                "", ("master_presence",), left.master_present, right.master_present
+            )
+        )
     left_names = tuple(glyph.name for glyph in left.glyphs)
     right_names = tuple(glyph.name for glyph in right.glyphs)
     if left_names != right_names:
@@ -188,7 +263,11 @@ def compare(left: RevisionSnapshot, right: RevisionSnapshot) -> tuple[Difference
         if before is None or after is None:
             result.append(Difference(name, ("glyph_presence",), before, after))
             continue
-        fields = tuple(field for field in ("state", "advance", "geometry", "anchors", "components") if getattr(before, field) != getattr(after, field))
+        fields = tuple(
+            field
+            for field in ("state", "advance", "geometry", "anchors", "components")
+            if getattr(before, field) != getattr(after, field)
+        )
         if before.raw_node_states != after.raw_node_states:
             fields += ("raw_node_state",)
         if fields:

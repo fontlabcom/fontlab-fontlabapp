@@ -99,9 +99,11 @@ def restore_shape(
     if keep_view_state:
         clone.active, clone.selected = source.active, source.selected
     for old, new in zip(before, after, strict=True):
-        states = [node.nodeState for node in old.nodes()] if keep_view_state else [
-            node.nodeState & SELECTED for node in new.nodes()
-        ]
+        states = (
+            [node.nodeState for node in old.nodes()]
+            if keep_view_state
+            else [node.nodeState & SELECTED for node in new.nodes()]
+        )
         repair_nodes(old, new)
         for node, state in zip(new.nodes(), states, strict=True):
             node.nodeState = state if keep_view_state else node.nodeState | state

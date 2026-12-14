@@ -30,7 +30,9 @@ def notify(title: str, text: str, details: str = "") -> None:
     from fly.ap.qt.dialogs import create_message_box, run_message_box
 
     qt = fly.qt
-    box = create_message_box(qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details)
+    box = create_message_box(
+        qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details
+    )
     box.setWindowTitle(title)
     run_message_box(box, qt.QtGui.QMessageBox.Ok)
 
@@ -39,9 +41,13 @@ def plan_lines(report: dict) -> list[str]:
     """Per-master counts and the first mismatches from the plan description."""
     lines = []
     for master in report["masters"]:
-        lines.append(f"{master['master']}: {master['comparisons']} comparisons, {master['mismatch_count']} mismatches, {master['net_changed_keys']} keys would change.")
+        lines.append(
+            f"{master['master']}: {master['comparisons']} comparisons, {master['mismatch_count']} mismatches, {master['net_changed_keys']} keys would change."
+        )
         for row in master["mismatches"][:MAX_ROWS]:
-            lines.append(f"    {row['glyph_pair'][0]} / {row['glyph_pair'][1]}: before {row['before']}, would {row['operation']} at {row['requested_value']:g}")
+            lines.append(
+                f"    {row['glyph_pair'][0]} / {row['glyph_pair'][1]}: before {row['before']}, would {row['operation']} at {row['requested_value']:g}"
+            )
     if report["skipped_masters"]:
         lines.append("Skipped masters: " + ", ".join(report["skipped_masters"]))
     return lines
@@ -65,13 +71,19 @@ def main() -> None:
 
     try:
         before = capture(package, check)
-        result = plan(before.kerning, tuple(name for _, _, name in before.bindings), check=check)
+        result = plan(
+            before.kerning, tuple(name for _, _, name in before.bindings), check=check
+        )
     except (ValueError, RuntimeError, TimeoutError) as error:
         notify(TITLE, f"No plan could be made: {error}")
         return
     report = describe(result, False)
     changes = sum(master["net_changed_keys"] for master in report["masters"])
-    notify(TITLE, f"Dry run: {changes} key(s) would change. Nothing was written.", "\n".join(plan_lines(report)))
+    notify(
+        TITLE,
+        f"Dry run: {changes} key(s) would change. Nothing was written.",
+        "\n".join(plan_lines(report)),
+    )
 
 
 if __name__ == "__main__":

@@ -1,5 +1,6 @@
 # this_file: tests/test_fontui_tabular_audit_demo.py
 """The shipped App demo uses a genuine FontWorld and retains show results."""
+
 import runpy
 from pathlib import Path
 
@@ -13,12 +14,17 @@ def test_demo_dispatches_one_real_world_and_retains_owner(monkeypatch, run_name)
 
     calls = []
     retained = object()
+
     def show(world):
         assert isinstance(world, FontWorld)
         calls.append(world)
         return retained
+
     monkeypatch.setattr(tabular_audit, "show", show)
-    path = Path(__file__).resolve().parents[1] / "Scripts/Font Editors/Tabular Width Audit Demo.py"
+    path = (
+        Path(__file__).resolve().parents[1]
+        / "Scripts/Font Editors/Tabular Width Audit Demo.py"
+    )
     namespace = runpy.run_path(str(path), run_name=run_name)
     if run_name == "audit_demo":
         assert calls == []

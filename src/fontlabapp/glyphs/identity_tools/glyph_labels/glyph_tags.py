@@ -93,7 +93,9 @@ def apply_tags(
     names: list[str],
     add: Sequence[str] = (),
     remove: Sequence[str] = (),
- *, disclosure: dict[str, Any] | None = None) -> list[str]:
+    *,
+    disclosure: dict[str, Any] | None = None,
+) -> list[str]:
     """Add and remove tags on NAMES. One Undo step. Return the names changed.
 
     Refused glyphs (those that own an auto layer) are skipped. Raise ValueError for
@@ -134,6 +136,7 @@ def apply_tags(
         stamp=qtcore.QDateTime.currentDateTimeUtc(),
     )
     import fontlabapp.core.edit_guards as _guards
+
     _guards.disclose(_done, disclosure)
     return [entry.name for entry, _ in plans]
 
@@ -291,6 +294,7 @@ def _dialog_type() -> type:
         def _write(self, add: list[str], remove: list[str], message: str) -> None:
             """Write one plan. Reload from the font afterwards. Show MESSAGE."""
             import fontlabapp.core.edit_guards as result_guards
+
             disclosure = {"pending_updates": (), "pending_note": ""}
             changed = apply_tags(
                 native,
@@ -299,12 +303,17 @@ def _dialog_type() -> type:
                 self.targets,
                 add,
                 remove,
-            disclosure=disclosure)
+                disclosure=disclosure,
+            )
             self.last_result = {"added": add, "removed": remove, "changed": changed}
             self.last_result.update(disclosure)
             self.reload()
             noun = "glyph" if len(changed) == 1 else "glyphs"
-            self.status.setText(result_guards.append_note((f"{message} on {len(changed)} {noun}"), disclosure))
+            self.status.setText(
+                result_guards.append_note(
+                    (f"{message} on {len(changed)} {noun}"), disclosure
+                )
+            )
 
         def add_tag(self) -> None:
             """Add the typed tag to the selected glyphs."""

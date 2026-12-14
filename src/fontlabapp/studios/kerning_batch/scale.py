@@ -26,7 +26,9 @@ class ScalePanel(ValuesPanel):
     ZERO = "Delete pairs that become 0"
 
     def make_parameter(self) -> Any:
-        return spin(self.widget, 0.0, 400.0, 100.0, suffix=" %", decimals=1, slot=self.refresh)
+        return spin(
+            self.widget, 0.0, 400.0, 100.0, suffix=" %", decimals=1, slot=self.refresh
+        )
 
     def value(self) -> float:
         return get(self.parameter.value)

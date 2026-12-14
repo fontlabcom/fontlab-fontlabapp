@@ -40,7 +40,9 @@ def tool(monkeypatch):
     )
     gui.QDialog, gui.QLineEdit = Dialog, Edit
     monkeypatch.setitem(sys.modules, "PythonQt", NS(QtCore=QtCore, QtGui=gui))
-    monkeypatch.delitem(sys.modules, "fontlabapp.contours.angularizzle.ui", raising=False)
+    monkeypatch.delitem(
+        sys.modules, "fontlabapp.contours.angularizzle.ui", raising=False
+    )
     module = importlib.import_module("fontlabapp.contours.angularizzle.ui")
     backend, preferences = OwnedBackend((layer(),)), {}
     widget = module.AngularizzleDialog(backend=backend, preferences=preferences)

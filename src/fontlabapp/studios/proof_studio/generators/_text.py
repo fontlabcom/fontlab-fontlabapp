@@ -23,4 +23,3 @@ def glyph_names(text: str, facts: Facts) -> list[str | None]:
 def names_run(names: list[str | None]) -> str:
     """``/a /b …`` for the glyphs that exist, in order (missing ones are left out)."""
     return " ".join(f"/{name}" for name in names if name is not None)
-

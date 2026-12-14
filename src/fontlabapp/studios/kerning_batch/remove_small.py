@@ -21,8 +21,14 @@ TITLE = "Remove Small Kerning"
 
 def small_rows(found: dict) -> tuple[dict, list[tuple]]:
     """Deletion edits and table rows from ``{master: [(left, right, value)]}``."""
-    edits = {master: {(a, b): None for a, b, _ in items} for master, items in found.items()}
-    rows = [(pair_text(a, b), master, (master, v)) for master, items in found.items() for a, b, v in items]
+    edits = {
+        master: {(a, b): None for a, b, _ in items} for master, items in found.items()
+    }
+    rows = [
+        (pair_text(a, b), master, (master, v))
+        for master, items in found.items()
+        for a, b, v in items
+    ]
     return edits, rows
 
 
@@ -31,7 +37,15 @@ class RemoveSmallPanel(PlanPanel):
     COLUMNS = ("Pair", "Master", "Value")
 
     def build_controls(self, form: Any) -> None:
-        box = spin(self.widget, 1, 500, 5, prefix="|value| < ", suffix=" units", slot=self.refresh)
+        box = spin(
+            self.widget,
+            1,
+            500,
+            5,
+            prefix="|value| < ",
+            suffix=" units",
+            slot=self.refresh,
+        )
         self.threshold = row(self.widget, form, "Remove", box)
         self.scope = self.scope_box(form)
 
@@ -44,14 +58,20 @@ class RemoveSmallPanel(PlanPanel):
     def plan(self, snapshot: Any) -> tuple[dict, list[tuple], str]:
         tool = self.tool
         masters = tool.scope(get(self.scope.currentIndex) == 1)
-        found = tool.backends().edit.small_values({m: snapshot.pairs[m] for m in masters}, get(self.threshold.value))
+        found = tool.backends().edit.small_values(
+            {m: snapshot.pairs[m] for m in masters}, get(self.threshold.value)
+        )
         total = sum(len(snapshot.pairs[m]) for m in masters)
         n = len(masters)
         self.subtitle.setText(
             f"{total} pairs in {n} master{'s' if n != 1 else ''}; pairs closer to zero than the threshold are deleted."
         )
         edits, rows = small_rows(found)
-        status = f"{len(rows)} to remove ({counts({m: len(f) for m, f in found.items()})})" if rows else "No pairs below the threshold"
+        status = (
+            f"{len(rows)} to remove ({counts({m: len(f) for m, f in found.items()})})"
+            if rows
+            else "No pairs below the threshold"
+        )
         return edits, rows, status
 
     def result(self, edits: dict) -> str:

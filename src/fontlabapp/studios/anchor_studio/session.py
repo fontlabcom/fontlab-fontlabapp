@@ -74,13 +74,20 @@ def _metrics(package: Any, master: str) -> Any:
 
 def pins_of(layer: Any) -> tuple[Pin, ...]:
     """The layer's anchors as ``Pin`` tuples, in native order."""
-    return tuple(Pin(str(pin.name), float(pin.point.x()), float(pin.point.y())) for pin in layer.anchors)
+    return tuple(
+        Pin(str(pin.name), float(pin.point.x()), float(pin.point.y()))
+        for pin in layer.anchors
+    )
 
 
 def facts_of(layer: Any) -> Facts:
     box = layer.boundingBox
     empty = box.width() <= 0 and box.height() <= 0
-    ink = None if empty else (box.x(), box.y(), box.x() + box.width(), box.y() + box.height())
+    ink = (
+        None
+        if empty
+        else (box.x(), box.y(), box.x() + box.width(), box.y() + box.height())
+    )
     return Facts(pins_of(layer), ink, float(layer.advanceWidth))
 
 
@@ -128,7 +135,11 @@ def prepare(layer: Any, edits: Sequence[tuple]) -> list[tuple[str, Any, Any]]:
         if edit[0] == "set":
             same = [pin for pin in pins if str(pin.name) == edit[1]]
             x, y = edit[2]
-            steps.append(("move", same[0], point(x, y)) if same else ("add", None, new_pin(edit[1], x, y)))
+            steps.append(
+                ("move", same[0], point(x, y))
+                if same
+                else ("add", None, new_pin(edit[1], x, y))
+            )
         elif edit[0] == "remove":
             steps.append(("remove", pins[edit[1]], None))
         else:
@@ -247,7 +258,10 @@ class Studio:
         return chosen
 
     def metric(self, master: str, attribute: str | None) -> int:
-        return model.metric_value(None if attribute is None else self._metrics(self.package(), master), attribute)
+        return model.metric_value(
+            None if attribute is None else self._metrics(self.package(), master),
+            attribute,
+        )
 
     def italic_angle(self) -> float:
         return float(getattr(self.package(), "italicAngle_value", 0) or 0)
@@ -282,7 +296,9 @@ class Studio:
         self.rows = rows
         return rows
 
-    def census(self, names: Sequence[str] | None = None, *, all_masters: bool = False) -> dict[str, list[int]]:
+    def census(
+        self, names: Sequence[str] | None = None, *, all_masters: bool = False
+    ) -> dict[str, list[int]]:
         """Anchor names over the chosen layers with editable/auto layer counts."""
         rows = []
         for name in self._names(names):
@@ -295,11 +311,15 @@ class Studio:
     def optical(self, layer: Any) -> int | str:
         """Optical x of ``layer`` within the per-layer time budget, or the reason it failed."""
         try:
-            return model.estimate_rings(self._rings(layer), monotonic() + model.OPTICAL_BUDGET)
+            return model.estimate_rings(
+                self._rings(layer), monotonic() + model.OPTICAL_BUDGET
+            )
         except (ValueError, TimeoutError, RuntimeError, TypeError) as error:
             return str(error)
 
-    def cloud(self, anchor: str, names: Sequence[str] | None = None) -> tuple[dict[str, Any], list[tuple[str, str, float, float]]]:
+    def cloud(
+        self, anchor: str, names: Sequence[str] | None = None
+    ) -> tuple[dict[str, Any], list[tuple[str, str, float, float]]]:
         """The ``anchor`` cloud on every master, as Cloud View drew it per master.
 
         Returns one overlay per master (faint outlines plus a marker per anchor)
@@ -314,7 +334,11 @@ class Studio:
                 layer = self.layer(name, master)
                 if layer is None:
                     continue
-                found = [(name, master, pin.x, pin.y) for pin in pins_of(layer) if pin.name == anchor]
+                found = [
+                    (name, master, pin.x, pin.y)
+                    for pin in pins_of(layer)
+                    if pin.name == anchor
+                ]
                 if found:
                     contours.extend(model.outline(self._rings(layer)))
                     hits.extend(found)
@@ -323,7 +347,9 @@ class Studio:
             points.extend(hits)
         return overlays, points
 
-    def anchor_rows(self, names: Sequence[str] | None = None) -> list[tuple[str, str, str, float, float]]:
+    def anchor_rows(
+        self, names: Sequence[str] | None = None
+    ) -> list[tuple[str, str, str, float, float]]:
         """Every anchor of the glyph list on every master: ``(glyph, master, anchor, x, y)``. Reads only."""
         self.targets(False)
         rows = []
@@ -331,10 +357,14 @@ class Studio:
             for master in self.masters:
                 layer = self.layer(name, master)
                 if layer is not None:
-                    rows.extend((name, master, pin.name, pin.x, pin.y) for pin in pins_of(layer))
+                    rows.extend(
+                        (name, master, pin.name, pin.x, pin.y) for pin in pins_of(layer)
+                    )
         return rows
 
-    def rings(self, name: str, size: int, names: Sequence[str] | None = None) -> tuple[Any, list[tuple[str, str, Pin]]]:
+    def rings(
+        self, name: str, size: int, names: Sequence[str] | None = None
+    ) -> tuple[Any, list[tuple[str, str, Pin]]]:
         """Rings around stacked anchors of ``name`` and every stacked anchor of the glyph list."""
         master = self.targets(False)[0]
         found = []
@@ -344,7 +374,9 @@ class Studio:
             if layer is None:
                 continue
             pins = pins_of(layer)
-            found.extend((glyph, master, pin) for group in model.stacked(pins) for pin in group)
+            found.extend(
+                (glyph, master, pin) for group in model.stacked(pins) for pin in group
+            )
             if glyph == name:
                 overlay = model.rings_overlay(pins, size)
         return overlay, found
@@ -360,20 +392,33 @@ class Studio:
             return False
         blocked = [row for row in rows if row.blocked]
         if blocked:
-            first = next(change.problem for change in blocked[0].changes if change.problem)
-            self.say(f"{APP}: refused. {blocked[0].glyph} ({blocked[0].master}): {first}")
+            first = next(
+                change.problem for change in blocked[0].changes if change.problem
+            )
+            self.say(
+                f"{APP}: refused. {blocked[0].glyph} ({blocked[0].master}): {first}"
+            )
             self._refresh()
             return False
         pending = [row for row in rows if row.edits and not row.note]
-        skipped = [f"{row.glyph} ({row.master}): {row.note}" for row in rows if row.note and row.edits]
+        skipped = [
+            f"{row.glyph} ({row.master}): {row.note}"
+            for row in rows
+            if row.note and row.edits
+        ]
         if not pending:
-            self.say(f"{APP}: no change." + (" Skipped: " + " ".join(skipped) if skipped else ""))
+            self.say(
+                f"{APP}: no change."
+                + (" Skipped: " + " ".join(skipped) if skipped else "")
+            )
             self._refresh()
             return False
         label = f"{APP}: {action} {model.subject([row.glyph for row in pending])}"
         try:
             layers = [self.layer(row.glyph, row.master) for row in pending]
-            glyphs = list({row.glyph: self.native_glyph(row.glyph) for row in pending}.values())
+            glyphs = list(
+                {row.glyph: self.native_glyph(row.glyph) for row in pending}.values()
+            )
             steps = [prepare(layer, row.edits) for row, layer in zip(pending, layers)]
         except (ValueError, KeyError, TypeError, IndexError, RuntimeError) as error:
             self.say(f"{APP}: {error}")
@@ -386,16 +431,32 @@ class Studio:
         def read_back() -> list[str]:
             problems = []
             for row, layer in zip(pending, layers):
-                problems += model.verify(f"{row.glyph} ({row.master})", row.facts.pins, row.edits, pins_of(layer))  # type: ignore[union-attr]
+                problems += model.verify(
+                    f"{row.glyph} ({row.master})",
+                    row.facts.pins,
+                    row.edits,
+                    pins_of(layer),
+                )  # type: ignore[union-attr]
             return problems
 
-        committed = self.shell.history(label, glyphs, mutate, layers=layers, read_back=read_back, allow_bases=allow_bases)
+        committed = self.shell.history(
+            label,
+            glyphs,
+            mutate,
+            layers=layers,
+            read_back=read_back,
+            allow_bases=allow_bases,
+        )
         if committed is None:
             self._refresh()
             return False
         mismatches = list(getattr(committed, "mismatches", ()) or ())
         if mismatches:
-            self.say(f"Partly applied: {label}. " + "; ".join(mismatches) + f". {ROUNDING_NOTE}")
+            self.say(
+                f"Partly applied: {label}. "
+                + "; ".join(mismatches)
+                + f". {ROUNDING_NOTE}"
+            )
         elif skipped:
             self.say(f"{self.shell_status()} Skipped: " + " ".join(skipped))
         if self.preview is not None:
@@ -411,7 +472,9 @@ class Studio:
         for view in list(self.views):
             view()
 
-    def remove_hints(self, names: Sequence[str] | None = None, *, all_masters: bool = False) -> int:
+    def remove_hints(
+        self, names: Sequence[str] | None = None, *, all_masters: bool = False
+    ) -> int:
         """Remove PostScript hints from the chosen layers: one ``"Anchor Studio: remove hints <glyph>"`` step each."""
         try:
             chosen, targets = self._names(names), self.targets(all_masters)
@@ -422,7 +485,12 @@ class Studio:
                     layer = self.layer(name, master)
                     if layer is None or not fontui.layer_is_hinted(layer).ps_hints:
                         continue
-                    state = fontui.remove_hints(layer, f"{APP}: remove hints {name}", glyph=glyph, commit=self._commit)
+                    state = fontui.remove_hints(
+                        layer,
+                        f"{APP}: remove hints {name}",
+                        glyph=glyph,
+                        commit=self._commit,
+                    )
                     removed += 0 if state.ps_hints else 1
         except (ValueError, KeyError, TypeError, RuntimeError) as error:
             self.say(f"{APP}: {error}")
@@ -432,8 +500,17 @@ class Studio:
         self._refresh()
         return removed
 
-    def _commit(self, label: str, layers: list[Any], glyphs: list[Any], mutate: Any, read_back: Any) -> Any:
-        return self.shell.history(label, glyphs, mutate, layers=layers, read_back=read_back)
+    def _commit(
+        self,
+        label: str,
+        layers: list[Any],
+        glyphs: list[Any],
+        mutate: Any,
+        read_back: Any,
+    ) -> Any:
+        return self.shell.history(
+            label, glyphs, mutate, layers=layers, read_back=read_back
+        )
 
     # Planner factories -----------------------------------------------------
     def bounds_planner(self, wanted: Sequence[tuple[str, str, float]]) -> model.Planner:
@@ -441,26 +518,42 @@ class Studio:
             raise ValueError("Tick at least one anchor.")
         return lambda name, facts, layer, master: model.bounds_changes(facts, wanted)
 
-    def centre_planner(self, anchors: Sequence[str], reference: str, fraction: float, angle: float) -> model.Planner:
+    def centre_planner(
+        self, anchors: Sequence[str], reference: str, fraction: float, angle: float
+    ) -> model.Planner:
         if not anchors:
             raise ValueError("Type the anchor names to centre.")
-        return lambda name, facts, layer, master: model.centre_changes(facts, anchors, reference, fraction, angle)
+        return lambda name, facts, layer, master: model.centre_changes(
+            facts, anchors, reference, fraction, angle
+        )
 
-    def snap_planner(self, anchors: Sequence[str], attribute: str | None, offset: float) -> model.Planner:
+    def snap_planner(
+        self, anchors: Sequence[str], attribute: str | None, offset: float
+    ) -> model.Planner:
         if not anchors:
             raise ValueError("Type the anchor names to snap.")
 
         def plan(name: str, facts: Facts, layer: Any, master: str) -> list[Change]:
-            return model.snap_changes(facts, anchors, self.metric(master, attribute) + offset)
+            return model.snap_changes(
+                facts, anchors, self.metric(master, attribute) + offset
+            )
 
         return plan
 
-    def round_planner(self, step: int, do_x: bool, do_y: bool, anchors: Sequence[str]) -> model.Planner:
-        model.round_changes(Facts((), None, 0), step, do_x, do_y, ())  # validate the controls at once
-        return lambda name, facts, layer, master: model.round_changes(facts, step, do_x, do_y, anchors)
+    def round_planner(
+        self, step: int, do_x: bool, do_y: bool, anchors: Sequence[str]
+    ) -> model.Planner:
+        model.round_changes(
+            Facts((), None, 0), step, do_x, do_y, ()
+        )  # validate the controls at once
+        return lambda name, facts, layer, master: model.round_changes(
+            facts, step, do_x, do_y, anchors
+        )
 
     def optical_planner(self) -> model.Planner:
-        return lambda name, facts, layer, master: model.optical_changes(facts, self.optical(layer))
+        return lambda name, facts, layer, master: model.optical_changes(
+            facts, self.optical(layer)
+        )
 
     def rename_planner(self, find: str, replace: str, regex: bool) -> model.Planner:
         rename = model.renamer(find, replace, regex)
@@ -472,10 +565,22 @@ class Studio:
         return lambda name, facts, layer, master: model.delete_changes(facts, anchors)
 
     def duplicates_planner(self, coincident: bool) -> model.Planner:
-        return lambda name, facts, layer, master: model.duplicate_changes(facts, coincident)
+        return lambda name, facts, layer, master: model.duplicate_changes(
+            facts, coincident
+        )
 
     def extraneous_planner(self) -> model.Planner:
         return lambda name, facts, layer, master: model.opposite_changes(facts)
 
 
-__all__ = ["NO_FONT", "NO_GLYPHS", "Row", "Studio", "facts_of", "layer_rings", "pins_of", "prepare", "write"]
+__all__ = [
+    "NO_FONT",
+    "NO_GLYPHS",
+    "Row",
+    "Studio",
+    "facts_of",
+    "layer_rings",
+    "pins_of",
+    "prepare",
+    "write",
+]

@@ -650,27 +650,7 @@ def test_real_app_helpers_when_scripts_import_them_then_signatures_exist():
 # ---------------------------------------------------------------- core arithmetic
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 # ---------------------------------------------------------------- panels
-
-
-
-
 
 
 def edited(world, name, glyphs, configure=None, **kwargs):
@@ -708,32 +688,6 @@ def check_one_undo(world, title, layers, glyphs):
         )
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 def auto_composite_world(world):
     """Glyph n (width 101) is the base of the auto glyph ntilde."""
     base = two_master_glyph("n", (101, 10, 90), (101, 10, 90))
@@ -750,25 +704,7 @@ def auto_composite_world(world):
     return base, plain
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 # ---------------------------------------------------------------- real App names
-
-
 
 
 def auto_pair(base_name, auto_name):
@@ -780,23 +716,3 @@ def auto_pair(base_name, auto_name):
     shape.shapeData.componentGlyph = base_name
     layer.shapes = [shape]
     return base, Glyph(auto_name, {"Light": layer})
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

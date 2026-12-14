@@ -101,7 +101,9 @@ class BatchProcess:
             env = {key: os.environ[key] for key in ENV_KEYS if key in os.environ}
             writer = None
             if sys.platform == "darwin":
-                self.output, writer = socket.socketpair(socket.AF_UNIX, socket.SOCK_STREAM)
+                self.output, writer = socket.socketpair(
+                    socket.AF_UNIX, socket.SOCK_STREAM
+                )
             try:
                 with open(self.stderr_path, "wb") as errors:
                     self.child = subprocess.Popen(
@@ -200,29 +202,50 @@ def _ack(answer: Any, stage: str) -> None:
 
 
 def _clear_error(entry: dict) -> None:
-    entry.update(first_error=None, current_error=None, reporting_error=None,
-                 error_group=None, fault_stage=None)
+    entry.update(
+        first_error=None,
+        current_error=None,
+        reporting_error=None,
+        error_group=None,
+        fault_stage=None,
+    )
 
 
 def _error(entry: dict, stage: str, error: BaseException) -> BaseException:
     if entry["fault_stage"] != stage:
         entry["first_error"] = error
-    entry.update(fault_stage=stage, current_error=error, reporting_error=None,
-                 error_group=None)
+    entry.update(
+        fault_stage=stage, current_error=error, reporting_error=None, error_group=None
+    )
     try:
-        print(f"fontlabapp batch: {stage}, run {id(entry['process'])}: {type(error).__name__}", file=sys.stderr)
+        print(
+            f"fontlabapp batch: {stage}, run {id(entry['process'])}: {type(error).__name__}",
+            file=sys.stderr,
+        )
     except BaseException as reporting:
-        group = BaseExceptionGroup("Batch operation and reporting failed", [error, reporting])
+        group = BaseExceptionGroup(
+            "Batch operation and reporting failed", [error, reporting]
+        )
         group.owner = entry
         entry.update(reporting_error=reporting, error_group=group)
         return group
     return error
 
 
-def _shared_error(timer: dict, entry: dict, stage: str, error: BaseException) -> BaseException:
+def _shared_error(
+    timer: dict, entry: dict, stage: str, error: BaseException
+) -> BaseException:
     if timer["fault"] is None and entry["current_error"] is not None:
-        timer["prior_fault"] = {key: entry[key] for key in
-                                ("first_error", "current_error", "reporting_error", "error_group", "fault_stage")}
+        timer["prior_fault"] = {
+            key: entry[key]
+            for key in (
+                "first_error",
+                "current_error",
+                "reporting_error",
+                "error_group",
+                "fault_stage",
+            )
+        }
     timer.update(owner=entry, fault=stage)
     return _error(entry, "timer " + stage, error)
 
@@ -243,8 +266,10 @@ def _watch(entry: dict) -> None:
         return
     entry["stage"] = "witness connect"
     if entry["witness"] is None:
+
         def destroyed(*args: Any) -> None:
             entry["widget_dead"] = True
+
         entry["witness"] = (entry["widget"].destroyed, destroyed)
     signal, callback = entry["witness"]
     if entry["witness_ambiguous"]:
@@ -261,9 +286,20 @@ def _watch(entry: dict) -> None:
 
 def _setup_timer(entry: dict) -> None:
     if not _TIMER:
-        _TIMER.append(dict(timer=None, signal=None, connected=False, ambiguous=False,
-                           running=False, stopped=False, busy=False, fault=None,
-                           owner=None, prior_fault=None))
+        _TIMER.append(
+            dict(
+                timer=None,
+                signal=None,
+                connected=False,
+                ambiguous=False,
+                running=False,
+                stopped=False,
+                busy=False,
+                fault=None,
+                owner=None,
+                prior_fault=None,
+            )
+        )
     timer = _TIMER[0]
     timer["busy"] = True
     stage = "construct"
@@ -356,16 +392,43 @@ def supervise(process: BatchProcess, widget: Any, grace: float, interval: int) -
     """Accept or explicitly resume this run's exact cleanup ownership."""
     entry = process._supervision
     if entry is None:
-        entry = dict(process=process, widget=widget, grace=grace, interval=interval,
-                     since=None, admitted=False, overflow=False, accepted=False,
-                     busy=False, complete=False, started=False, widget_dead=False,
-                     witness=None, witness_connected=False, witness_ambiguous=False,
-                     witness_retired=False, exited=False, released=False, deleted=False,
-                     terminate_ack=False, kill_ack=False, cap_kill_ack=False,
-                     first_error=None, current_error=None, reporting_error=None,
-                     error_group=None, fault_stage=None, stage="registration")
+        entry = dict(
+            process=process,
+            widget=widget,
+            grace=grace,
+            interval=interval,
+            since=None,
+            admitted=False,
+            overflow=False,
+            accepted=False,
+            busy=False,
+            complete=False,
+            started=False,
+            widget_dead=False,
+            witness=None,
+            witness_connected=False,
+            witness_ambiguous=False,
+            witness_retired=False,
+            exited=False,
+            released=False,
+            deleted=False,
+            terminate_ack=False,
+            kill_ack=False,
+            cap_kill_ack=False,
+            first_error=None,
+            current_error=None,
+            reporting_error=None,
+            error_group=None,
+            fault_stage=None,
+            stage="registration",
+        )
         process._supervision = entry
-    if entry["process"] is not process or entry["widget"] is not widget or entry["grace"] != grace or entry["interval"] != interval:
+    if (
+        entry["process"] is not process
+        or entry["widget"] is not widget
+        or entry["grace"] != grace
+        or entry["interval"] != interval
+    ):
         raise RuntimeError("Batch supervision arguments changed")
     if entry["busy"]:
         entry["reentry_error"] = RuntimeError("Batch supervision is in progress")
@@ -394,7 +457,10 @@ def supervise(process: BatchProcess, widget: Any, grace: float, interval: int) -
         if entry["overflow"]:
             if not entry["cap_kill_ack"]:
                 entry["stage"] = "cap kill"
-                print(f"fontlabapp batch: {len(_PENDING)} pending children; killing pid {process.child.pid}", file=sys.stderr)
+                print(
+                    f"fontlabapp batch: {len(_PENDING)} pending children; killing pid {process.child.pid}",
+                    file=sys.stderr,
+                )
                 _ack(process.kill(), "cap kill")
                 entry["cap_kill_ack"] = True
             entry["stage"] = "cap poll"
@@ -421,7 +487,10 @@ def supervise(process: BatchProcess, widget: Any, grace: float, interval: int) -
         _clear_error(entry)
         if entry["complete"]:
             _PENDING[:] = [pending for pending in _PENDING if pending is not entry]
-            if not any(pending["accepted"] and pending["current_error"] is None for pending in _PENDING):
+            if not any(
+                pending["accepted"] and pending["current_error"] is None
+                for pending in _PENDING
+            ):
                 _stop_timer(entry)
     except BaseException as error:
         if _TIMER and _TIMER[0]["fault"] is not None:
@@ -439,7 +508,11 @@ def _finish(entry: dict) -> None:
         entry["stage"] = "release"
         _ack(entry["process"].release(), "release")
         entry["released"] = True
-    if entry["widget"] is not None and not entry["widget_dead"] and not entry["deleted"]:
+    if (
+        entry["widget"] is not None
+        and not entry["widget_dead"]
+        and not entry["deleted"]
+    ):
         entry["stage"] = "delete"
         _ack(entry["widget"].deleteLater(), "delete")
         entry["deleted"] = True
@@ -459,11 +532,22 @@ def _tick(*args: Any) -> None:
     timer = _TIMER[0]
     if timer["busy"] or timer["fault"] is not None or not timer["running"]:
         return
-    ready = [entry for entry in _PENDING if entry["accepted"] and not entry["busy"]
-             and entry["current_error"] is None]
+    ready = [
+        entry
+        for entry in _PENDING
+        if entry["accepted"] and not entry["busy"] and entry["current_error"] is None
+    ]
     if not ready:
-        owner = next((entry for entry in _PENDING if entry["accepted"]
-                      and not entry["busy"] and entry["current_error"] is not None), None)
+        owner = next(
+            (
+                entry
+                for entry in _PENDING
+                if entry["accepted"]
+                and not entry["busy"]
+                and entry["current_error"] is not None
+            ),
+            None,
+        )
         if owner is not None:
             try:
                 _stop_timer(owner)
@@ -490,7 +574,9 @@ def _tick(*args: Any) -> None:
             _error(entry, entry["stage"], error)
         finally:
             entry["busy"] = False
-    if not any(entry["accepted"] and entry["current_error"] is None for entry in _PENDING):
+    if not any(
+        entry["accepted"] and entry["current_error"] is None for entry in _PENDING
+    ):
         try:
             _stop_timer(owner)
         except BaseException:

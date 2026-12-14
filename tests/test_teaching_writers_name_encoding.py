@@ -18,7 +18,12 @@ def mod():
 
 
 def package(mod, master="Regular", pid=1, **over):
-    return NS(isNull=False, id=pid, master=master, info=NS(**({f: f"{f}-v" for f in mod.FIELDS} | over)))
+    return NS(
+        isNull=False,
+        id=pid,
+        master=master,
+        info=NS(**({f: f"{f}-v" for f in mod.FIELDS} | over)),
+    )
 
 
 def sequence(packages):
@@ -46,7 +51,9 @@ def test_capture_info_when_stable_then_returned(mod, monkeypatch):
     assert mod.capture_info()[1]["familyName"] == "familyName-v"
 
 
-@pytest.mark.parametrize("case", ["none", "null", "gone", "other", "blank", "nontext", "master", "change"])
+@pytest.mark.parametrize(
+    "case", ["none", "null", "gone", "other", "blank", "nontext", "master", "change"]
+)
 def test_capture_info_when_context_breaks_then_refused(mod, case):
     p = package(mod)
     changed = package(mod, familyName="changed")
@@ -75,14 +82,22 @@ def test_export_new_guards(mod, tmp_path):
 
 
 def test_encoding_report_when_mixed_text_then_per_encoding_records(mod):
-    info = {f: "abc" for f in mod.FIELDS} | {"familyName": "Ünï€", "postscriptFontName": "Psé"}
+    info = {f: "abc" for f in mod.FIELDS} | {
+        "familyName": "Ünï€",
+        "postscriptFontName": "Psé",
+    }
     report = json.loads(mod.encoding_report(("R", info)))
-    assert report["scope"] == "Current master: R" and len(report["records"]) == 4 * len(mod.FIELDS)
+    assert report["scope"] == "Current master: R" and len(report["records"]) == 4 * len(
+        mod.FIELDS
+    )
     pick = {(r["field"], r["encoding"]): r for r in report["records"]}
     euro = pick["familyName", "cp1252"]
     assert euro["hex"] == "dc6eef80" and euro["unencodable"] == []
     ascii_ = pick["familyName", "ascii"]
-    assert ascii_["hex"] is None and ascii_["unencodable"][0] == {"index": 0, "codepoint": "U+00DC"}
+    assert ascii_["hex"] is None and ascii_["unencodable"][0] == {
+        "index": 0,
+        "codepoint": "U+00DC",
+    }
     mac = pick["familyName", "mac_roman"]
     assert mac["hex"] == "Ünï€".encode("mac_roman").hex() and mac["unencodable"] == []
     ps = pick["postscriptFontName", "ascii"]
@@ -99,7 +114,11 @@ def panel_world(studio_qt, monkeypatch):  # noqa: F811
     from fontlabapp.fontui.teaching_writers import font_name_encoding_audit as module
 
     qt = sys.modules["PythonQt"]
-    monkeypatch.setattr(module, "capture_info", lambda: ("Regular", {f: f"{f}-v" for f in module.FIELDS}))
+    monkeypatch.setattr(
+        module,
+        "capture_info",
+        lambda: ("Regular", {f: f"{f}-v" for f in module.FIELDS}),
+    )
     parent = qt.QtGui.QWidget()
     yield module, qt, parent
     module._PANELS.clear()
@@ -112,17 +131,27 @@ def click(panel, qt, text):
 def test_panel_when_refreshed_and_exported(panel_world, tmp_path):
     module, qt, parent = panel_world
     panel = module.show(qt, parent, embedded=True)
-    assert panel.master_line.text() == "Current master: Regular" and '"records"' in panel.preview.toPlainText()
+    assert (
+        panel.master_line.text() == "Current master: Regular"
+        and '"records"' in panel.preview.toPlainText()
+    )
     panel.destination.setText(str(tmp_path / "o.json"))
     click(panel, qt, "Export New")
-    assert panel.status_line.text().startswith("Output exported") and (tmp_path / "o.json").exists()
+    assert (
+        panel.status_line.text().startswith("Output exported")
+        and (tmp_path / "o.json").exists()
+    )
     click(panel, qt, "Export New")
     assert "File exists" in panel.status_line.text()
 
 
 def test_panel_when_capture_fails_then_cleared(panel_world, monkeypatch):
     module, qt, parent = panel_world
-    monkeypatch.setattr(module, "capture_info", lambda: (_ for _ in ()).throw(ValueError("Open a font first.")))
+    monkeypatch.setattr(
+        module,
+        "capture_info",
+        lambda: (_ for _ in ()).throw(ValueError("Open a font first.")),
+    )
     panel = module.show(qt, parent, embedded=True)
     assert panel.info is None and panel.preview.toPlainText() == ""
     click(panel, qt, "Export New")
@@ -133,7 +162,10 @@ def test_panel_close_destroy_and_show_failure(panel_world, monkeypatch):
     module, qt, parent = panel_world
     panel = module.show(qt, parent, embedded=True)
     event = NS(ignored=0, accepted=0)
-    event.ignore, event.accept = (lambda: setattr(event, "ignored", 1)), (lambda: setattr(event, "accepted", 1))
+    event.ignore, event.accept = (
+        (lambda: setattr(event, "ignored", 1)),
+        (lambda: setattr(event, "accepted", 1)),
+    )
     panel.scope.finish = lambda destroyed=False: False
     panel.closeEvent(event)
     assert event.ignored and panel in module._PANELS
@@ -146,7 +178,11 @@ def test_panel_close_destroy_and_show_failure(panel_world, monkeypatch):
     import fontlabapp.core.signals.scope as signals
 
     with monkeypatch.context() as local:
-        local.setattr(qt.QtGui, "QPlainTextEdit", lambda *a: (_ for _ in ()).throw(RuntimeError("no edit")))
+        local.setattr(
+            qt.QtGui,
+            "QPlainTextEdit",
+            lambda *a: (_ for _ in ()).throw(RuntimeError("no edit")),
+        )
         with pytest.raises(RuntimeError):
             module.show(qt, parent, embedded=True)
         assert module._PANELS == []
@@ -159,13 +195,20 @@ def test_panel_close_destroy_and_show_failure(panel_world, monkeypatch):
 def test_main_prints_error(panel_world, monkeypatch, capsys):
     module, qt, parent = panel_world
     monkeypatch.setitem(sys.modules, "fontlab", NS(MainWindow=lambda: parent))
-    monkeypatch.setattr(module, "show", lambda q, p: (_ for _ in ()).throw(ValueError("nope")))
+    monkeypatch.setattr(
+        module, "show", lambda q, p: (_ for _ in ()).throw(ValueError("nope"))
+    )
     module.main()
     assert capsys.readouterr().out == f"{module.TITLE}: nope\n"
 
 
-@pytest.mark.parametrize("master,message", [(" ", "must have a name"), ("", "must have a name"), (7, "must have a name")])
-def test_capture_info_when_master_name_unusable_then_named_refusal(mod, master, message):
+@pytest.mark.parametrize(
+    "master,message",
+    [(" ", "must have a name"), ("", "must have a name"), (7, "must have a name")],
+)
+def test_capture_info_when_master_name_unusable_then_named_refusal(
+    mod, master, message
+):
     with pytest.raises(ValueError, match=message):
         mod.capture_info(sequence([package(mod, master=master)] * 10))
 

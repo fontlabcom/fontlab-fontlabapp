@@ -128,7 +128,9 @@ class _Unsupported(dict):
 
     def __getitem__(self, name):
         if name in self.raising:
-            raise NotImplementedError(f"components.unresolvedBase: Cyclic component dependency: {name}")
+            raise NotImplementedError(
+                f"components.unresolvedBase: Cyclic component dependency: {name}"
+            )
         return super().__getitem__(name)
 
     @contextmanager
@@ -145,7 +147,9 @@ class _Unsupported(dict):
         self.edits.append((name, layer, undo_name))
 
 
-def unsupported_layer(owner_raises: bool = False, editable: bool = True) -> _Unsupported:
+def unsupported_layer(
+    owner_raises: bool = False, editable: bool = True
+) -> _Unsupported:
     """``own`` has a triangle and a component of ``knot``; ``knot`` (or ``own``) raises."""
     own = RGlyph()
     own.width = 300

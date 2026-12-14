@@ -133,7 +133,9 @@ def test_font_browser_when_refreshed_then_preserves_selection_and_disables_missi
         "Duplicate identities are removed and no font starts selected"
     )
     factory.assert_called_once_with(None, panel.widget, callback, False, False)
-    assert not inner._close_complete, "An initialized child has not acknowledged cleanup"
+    assert not inner._close_complete, (
+        "An initialized child has not acknowledged cleanup"
+    )
     panel.font_list.setCurrentRow(0)
     assert inner.state.font is first and inner.preview.font is first, (
         "Selection supplies the exact font to both views"
@@ -179,16 +181,21 @@ def test_feature_view_when_built_then_labels_staging_and_explicit_apply(monkeypa
     with owned_application():
         module = importlib.import_module(name)
         widget = module.QtGui.QWidget()
-        owner = NS(widget=widget, layout=module.QtGui.QVBoxLayout(widget),
-                   closed=False, _mark=lambda: None)
+        owner = NS(
+            widget=widget,
+            layout=module.QtGui.QVBoxLayout(widget),
+            closed=False,
+            _mark=lambda: None,
+        )
         try:
             module.build(owner)
             assert owner.block_control.accessibleName() == "Feature block", (
                 "The block selector is labelled"
             )
-            assert owner.text_control.accessibleName() == "Feature code (stored, not compiled)", (
-                "The code editor discloses staging"
-            )
+            assert (
+                owner.text_control.accessibleName()
+                == "Feature code (stored, not compiled)"
+            ), "The code editor discloses staging"
             assert (
                 owner.apply_button.text() == "&Apply to font"
                 and owner.revert_button.text() == "Re&vert to font"
@@ -265,9 +272,9 @@ def test_preview_when_painted_then_draws_overlays_and_releases_painter_on_error(
     )
 
 
-
 def _install_browser_constructor_boundary(controls, monkeypatch):
     """Supply only list/item/pixmap capabilities used by the real constructors."""
+
     class BrowserItem(fq.Item):
         def __init__(self, name):
             super().__init__(name)
@@ -301,21 +308,28 @@ def _install_browser_constructor_boundary(controls, monkeypatch):
     monkeypatch.setattr(controls.qt.QtGui.QPixmap, "fill", fill, raising=False)
 
 
-@pytest.mark.parametrize("case", ['hide', 'deleteLater'])
-def test_browser_when_actual_preview_fails_then_callbacks_and_work_are_fenced_before_child(controls, monkeypatch, case):
+@pytest.mark.parametrize("case", ["hide", "deleteLater"])
+def test_browser_when_actual_preview_fails_then_callbacks_and_work_are_fenced_before_child(
+    controls, monkeypatch, case
+):
     _install_browser_constructor_boundary(controls, monkeypatch)
     from copy import deepcopy
+
     module = controls.load("fontlabapp.fontui.native")
     font = fq.ufo_font()
     before = deepcopy(font)
-    owner = module.Browser(font, on_activate=lambda *a: None, on_selection=lambda *a: None)
+    owner = module.Browser(
+        font, on_activate=lambda *a: None, on_selection=lambda *a: None
+    )
     child = owner.preview
     assert type(child).__name__ == "Preview"
     normal = getattr(child.widget, case)
     error = RuntimeError("real Preview partial stage")
+
     def fail():
         assert owner.closed and owner.on_selection is None and owner.on_activate is None
         raise error
+
     monkeypatch.setattr(child.widget, case, fail)
     captured = None
     try:
@@ -330,11 +344,16 @@ def test_browser_when_actual_preview_fails_then_callbacks_and_work_are_fenced_be
     assert owner._close_complete and child._close_complete and font == before
 
 
-
-@pytest.mark.parametrize("case", ['browser-hide', 'browser-deleteLater', 'preview-hide', 'preview-deleteLater'])
-def test_font_browser_when_nested_partial_close_fails_then_retry_skips_completed_descendants(controls, monkeypatch, case):
+@pytest.mark.parametrize(
+    "case",
+    ["browser-hide", "browser-deleteLater", "preview-hide", "preview-deleteLater"],
+)
+def test_font_browser_when_nested_partial_close_fails_then_retry_skips_completed_descendants(
+    controls, monkeypatch, case
+):
     _install_browser_constructor_boundary(controls, monkeypatch)
     from copy import deepcopy
+
     role, stage = case.split("-", 1)
     module = controls.load("fontlabapp.fontui.fonts")
     font = fq.ufo_font()
@@ -343,17 +362,21 @@ def test_font_browser_when_nested_partial_close_fails_then_retry_skips_completed
     browser, preview = owner.browser, owner.browser.preview
     preview_close = preview.close
     calls = []
+
     def close_preview():
         calls.append("preview")
         return preview_close()
+
     monkeypatch.setattr(preview, "close", close_preview)
     target = browser if role == "browser" else preview
     normal = getattr(target.widget, stage)
     error = RuntimeError("real nested stage")
+
     def fail():
         assert owner.closed and browser.closed
         assert browser.on_activate is browser.on_selection is None
         raise error
+
     monkeypatch.setattr(target.widget, stage, fail)
     captured = None
     try:
@@ -369,19 +392,22 @@ def test_font_browser_when_nested_partial_close_fails_then_retry_skips_completed
     assert font == before
 
 
-
-@pytest.mark.parametrize("case", ['none', 'false', 'zero'])
-def test_browser_when_child_closes_normally_then_falsy_return_remains_ignored(controls, monkeypatch, case):
+@pytest.mark.parametrize("case", ["none", "false", "zero"])
+def test_browser_when_child_closes_normally_then_falsy_return_remains_ignored(
+    controls, monkeypatch, case
+):
     _install_browser_constructor_boundary(controls, monkeypatch)
     module = controls.load("fontlabapp.fontui.native")
     owner = module.Browser(fq.ufo_font())
     child = owner.preview
     normal = child.close
     calls = []
+
     def close_child():
         calls.append(case)
         normal()
         return {"none": None, "false": False, "zero": 0}[case]
+
     monkeypatch.setattr(child, "close", close_child)
     owner.close()
     owner.close()

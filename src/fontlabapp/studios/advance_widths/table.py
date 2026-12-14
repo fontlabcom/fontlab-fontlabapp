@@ -47,7 +47,12 @@ class TablePanel(Panel):
         buttons = QtGui.QHBoxLayout()
         self.layout.addLayout(buttons)
         button(self.widget, buttons, "Refresh", tool.reload)
-        self.select_button = button(self.widget, buttons, "Select flagged", lambda: self.run(self.select_flagged))
+        self.select_button = button(
+            self.widget,
+            buttons,
+            "Select flagged",
+            lambda: self.run(self.select_flagged),
+        )
         self.rows: list[tuple] = []
         self.masters: list[str] = []
         self.names: list[str] = []
@@ -63,7 +68,9 @@ class TablePanel(Panel):
             return
         old, self.columns = self.grid, columns
         self.grid = fontui.glyph_table(columns, self.widget)
-        self.grid.row_selected.connect(lambda name, master: show_glyph(self.tool, name, master))
+        self.grid.row_selected.connect(
+            lambda name, master: show_glyph(self.tool, name, master)
+        )
         self.holder.addWidget(self.tool.shell.embed(self.grid))
         if old is not None:
             self.holder.removeWidget(old.widget)
@@ -87,8 +94,14 @@ class TablePanel(Panel):
     def source_values(self) -> tuple:
         """The original's source check: raw master widths and the report of ``names``."""
         glyphs = self.require_glyphs(self.names)
-        raw = tuple((glyph.name, tuple(widths.master_widths(glyph, self.masters))) for glyph in glyphs)
-        rows = tuple((name, tuple(values), trend) for name, values, trend in widths.width_report(glyphs, self.masters))
+        raw = tuple(
+            (glyph.name, tuple(widths.master_widths(glyph, self.masters)))
+            for glyph in glyphs
+        )
+        rows = tuple(
+            (name, tuple(values), trend)
+            for name, values, trend in widths.width_report(glyphs, self.masters)
+        )
         return raw, rows
 
     def ensure_snapshot(self) -> None:
@@ -108,7 +121,13 @@ class TablePanel(Panel):
 
     def refresh(self) -> None:
         tool = self.tool
-        self.rows, self.masters, self.names, self.domain, self.source = [], list(tool.masters), [], None, None
+        self.rows, self.masters, self.names, self.domain, self.source = (
+            [],
+            list(tool.masters),
+            [],
+            None,
+            None,
+        )
         self.make_grid()
         domain = None if tool.package is None else self.live_domain()
         names = [] if tool.package is None else tool.selected_names()
@@ -117,7 +136,9 @@ class TablePanel(Panel):
         if tool.package is None:
             self.subtitle.setText("Open a font first.")
         elif not count:
-            self.subtitle.setText("Select glyphs in the Font window, then press Refresh.")
+            self.subtitle.setText(
+                "Select glyphs in the Font window, then press Refresh."
+            )
         else:
             self.subtitle.setText(f"{count} glyph{'s' if count != 1 else ''} × {len(self.masters)} masters, "
                                   f"masters in font order: {' → '.join(self.masters)}")  # fmt: skip
@@ -140,13 +161,17 @@ class TablePanel(Panel):
                                            MIXED if trend == "mixed" else trend))
                             for name, values, trend in shown])  # fmt: skip
         flagged = self.flagged()
-        self.status.setText(f"{len(flagged)} of {len(self.rows)} glyphs with a mixed progression")
+        self.status.setText(
+            f"{len(flagged)} of {len(self.rows)} glyphs with a mixed progression"
+        )
         self.select_button.setEnabled(bool(flagged))
 
     def select_flagged(self) -> None:
         self.ensure_snapshot()
         count = self.tool.select(self.flagged())
-        self.status.setText(f"Selected {count} glyph{'s' if count != 1 else ''} in the Font window")
+        self.status.setText(
+            f"Selected {count} glyph{'s' if count != 1 else ''} in the Font window"
+        )
 
 
 __all__ = ["MISSING", "MIXED", "TablePanel"]

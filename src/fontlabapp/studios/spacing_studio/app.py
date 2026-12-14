@@ -21,7 +21,9 @@ def studio_for(shell: Any) -> Studio:
     return studio
 
 
-def show(parent: Any = None, *, package: Any = None, font: Any = None, preview: Any = None) -> Any:
+def show(
+    parent: Any = None, *, package: Any = None, font: Any = None, preview: Any = None
+) -> Any:
     """Open Spacing Studio for the current font; return the shell.
 
     ``package``/``font`` are getters and ``preview`` a factory ``(shell, studio)``
@@ -35,6 +37,7 @@ def show(parent: Any = None, *, package: Any = None, font: Any = None, preview: 
         captured_package = capture(package or current_package)
         pending = object()
         captured_font = pending
+
         def frozen_font() -> Any:
             nonlocal captured_font
             if captured_font is pending:
@@ -43,16 +46,19 @@ def show(parent: Any = None, *, package: Any = None, font: Any = None, preview: 
                 captured_package()
                 captured_font = candidate
             return captured_font
+
         shell._package = captured_package
         studio = shell.spacing_studio = Studio(shell, font=frozen_font)
         studio.preview_factory = lambda: (preview or _metrics_preview)(shell, studio)
         for spec in tabs(APP):
             shell.add_tab(spec)
         bind(studio)
-        shell.set_about("Spacing Studio\nChoose glyphs and a master. Preview an action, review the rows, then Apply Changes.\n"
-                        "Discard preview keeps the controls for a new plan. Strings and offset previews only read.\n"
-                        "Source: https://github.com/fontlabcom/fontlab-fontlabapp\n"
-                        "Credits: FontLab App contributors; see package NOTICE and source licences.")
+        shell.set_about(
+            "Spacing Studio\nChoose glyphs and a master. Preview an action, review the rows, then Apply Changes.\n"
+            "Discard preview keeps the controls for a new plan. Strings and offset previews only read.\n"
+            "Source: https://github.com/fontlabcom/fontlab-fontlabapp\n"
+            "Credits: FontLab App contributors; see package NOTICE and source licences."
+        )
         try:
             studio.reload()
         except ERRORS as error:
@@ -62,7 +68,11 @@ def show(parent: Any = None, *, package: Any = None, font: Any = None, preview: 
         before = len(shell.connections)
         try:
             attached = fontui.follow_history(shell, lambda: _refresh(shell, studio))
-            note = "" if attached == 2 else "Automatic Undo/Redo refresh incomplete; use Refresh or Preview Changes."
+            note = (
+                ""
+                if attached == 2
+                else "Automatic Undo/Redo refresh incomplete; use Refresh or Preview Changes."
+            )
         except Exception as error:  # noqa: BLE001 - keep manual refresh usable
             attached = len(shell.connections) - before
             note = f"Automatic Undo/Redo refresh incomplete; use Refresh or Preview Changes. {error}"
@@ -92,7 +102,9 @@ def _refresh(shell: Any, studio: Studio) -> None:
             staged.request = staged.accepted = None
         if getattr(panel, "offset_snapshot", None) is not None:
             panel.offset_snapshot = None
-            records = [(owner, [] if owner is panel else rows) for owner, rows in records]
+            records = [
+                (owner, [] if owner is panel else rows) for owner, rows in records
+            ]
         panel.records = []
         if hasattr(panel, "comparison"):
             panel.comparison = []
@@ -100,7 +112,9 @@ def _refresh(shell: Any, studio: Studio) -> None:
         studio.reload(preserve=studio.master is not None)
         for panel, rows in records:
             panel.refresh_sources(rows)
-        studio.say("Spacing refreshed. Controls kept; preview again before Apply or selected-layer offsets.")
+        studio.say(
+            "Spacing refreshed. Controls kept; preview again before Apply or selected-layer offsets."
+        )
     except Exception as error:  # noqa: BLE001 - contain native history callbacks
         for panel in panels:
             panel.records = []
@@ -116,8 +130,11 @@ def _metrics_preview(shell: Any, studio: Studio) -> Any:
     font = studio.font()
     if font is None:
         return None
-    preview = fontui.metrics_preview(font, shell.widget, controls=False, hint_check=shell.hint_check, read_only=True)
+    preview = fontui.metrics_preview(
+        font, shell.widget, controls=False, hint_check=shell.hint_check, read_only=True
+    )
     preview.kerning_control.setChecked(False)
     return preview
+
 
 __all__ = ["show", "studio_for"]

@@ -473,7 +473,9 @@ def test_selected_layers_uses_lazy_checked_app_adapter(monkeypatch):
         ),
     )
     assert snapshot.selected_layers() == "selected"
-    assert requested[0][0] == "fontlabapp.masters.layers.selection" and requested[0][1] > 0
+    assert (
+        requested[0][0] == "fontlabapp.masters.layers.selection" and requested[0][1] > 0
+    )
 
 
 def test_apply_filter_commits_multiple_glyphs_once_and_reads_back(glyph, monkeypatch):
@@ -704,12 +706,22 @@ def test_layer_editor_rejects_shared_shape_and_reports_failed_readback():
 
     contour = NS(id=1, nodes=lambda: [], closed=True)
     shape = NS(
-        id=2, contours=[contour], isComponent=False,
-        transform=NS(m11=lambda: 1, m22=lambda: 1, m12=lambda: 0,
-                     m21=lambda: 0, dx=lambda: 0, dy=lambda: 0),
+        id=2,
+        contours=[contour],
+        isComponent=False,
+        transform=NS(
+            m11=lambda: 1,
+            m22=lambda: 1,
+            m12=lambda: 0,
+            m21=lambda: 0,
+            dx=lambda: 0,
+            dy=lambda: 0,
+        ),
     )
     layer = NS(shapes=[shape])
-    change = _Deletion((0,), snapshot._contours(layer, lambda read: list(read())), _native_state(layer))
+    change = _Deletion(
+        (0,), snapshot._contours(layer, lambda read: list(read())), _native_state(layer)
+    )
     editor = LayerEditEditor(NS(outline_shapes=lambda layer: ([], ["shared"])))
     with pytest.raises(ValueError, match="shared"):
         editor.prepare(layer, [change])
@@ -730,12 +742,22 @@ def _coordinate_fixture(x=111.16900299684018):
         return NS(x=lambda: value, y=lambda: 5.0)
 
     node = NS(
-        id=7, position=position(x), nodeState=3, selected=False, smooth=False,
+        id=7,
+        position=position(x),
+        nodeState=3,
+        selected=False,
+        smooth=False,
         isOn=lambda: True,
     )
     contour = NS(id=1, nodes=lambda: [node], closed=True)
-    identity = NS(m11=lambda: 1, m22=lambda: 1, m12=lambda: 0, m21=lambda: 0,
-                  dx=lambda: 0, dy=lambda: 0)
+    identity = NS(
+        m11=lambda: 1,
+        m22=lambda: 1,
+        m12=lambda: 0,
+        m21=lambda: 0,
+        dx=lambda: 0,
+        dy=lambda: 0,
+    )
     identity.map = lambda point: point
     shape = NS(id=2, contours=[contour], isComponent=False, transform=identity)
     layer = NS(shapes=[shape])

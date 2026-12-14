@@ -121,7 +121,9 @@ def test_hook_contains_install_failure(startup, monkeypatch, capsys):
     assert "broken plugin host" in capsys.readouterr().out
 
 
-def test_startup_hook_when_executed_then_uses_real_fly_and_canonical_plugin_install(startup):
+def test_startup_hook_when_executed_then_uses_real_fly_and_canonical_plugin_install(
+    startup,
+):
     code = """
 import importlib
 from pathlib import Path
@@ -138,8 +140,16 @@ assert calls == ["install"]
 assert importlib.import_module("fly.ap.plugins") is plugins
 """
     result = subprocess.run(
-        [sys.executable, "-I", "-c", code,
-         str(ROOT.parent / "fontlab-fly" / "src"), startup.HOOK.decode("utf-8")],
-        capture_output=True, text=True, timeout=30,
+        [
+            sys.executable,
+            "-I",
+            "-c",
+            code,
+            str(ROOT.parent / "fontlab-fly" / "src"),
+            startup.HOOK.decode("utf-8"),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=30,
     )
     assert result.returncode == 0, result.stdout + result.stderr

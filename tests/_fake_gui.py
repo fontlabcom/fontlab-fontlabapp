@@ -19,11 +19,20 @@ class Widget:
         self.text = args[0] if args and isinstance(args[0], str) else ""
         self.checked = False
         self.plain = ""
-        self.clicked, self.textChanged, self.toggled, self.cellChanged = Signal(), Signal(), Signal(), Signal()
+        self.clicked, self.textChanged, self.toggled, self.cellChanged = (
+            Signal(),
+            Signal(),
+            Signal(),
+            Signal(),
+        )
         self.children = []
 
     def __getattr__(self, name):
-        if name.startswith("__") or name in ("master_names", "lab_refresh_preview", "lab_check_target"):
+        if name.startswith("__") or name in (
+            "master_names",
+            "lab_refresh_preview",
+            "lab_check_target",
+        ):
             raise AttributeError(name)
         return lambda *a, **k: None
 
@@ -85,7 +94,17 @@ class Dialog(Widget):
 
 def gui():
     return NS(
-        QDialog=Dialog, QVBoxLayout=Widget, QHBoxLayout=Widget, QLabel=Widget, QLineEdit=Widget,
-        QPlainTextEdit=Widget, QCheckBox=Widget, QPushButton=Widget, QTableWidget=Table,
-        QTableWidgetItem=Item, QComboBox=Widget, QFormLayout=Widget, QTransform=Widget,
+        QDialog=Dialog,
+        QVBoxLayout=Widget,
+        QHBoxLayout=Widget,
+        QLabel=Widget,
+        QLineEdit=Widget,
+        QPlainTextEdit=Widget,
+        QCheckBox=Widget,
+        QPushButton=Widget,
+        QTableWidget=Table,
+        QTableWidgetItem=Item,
+        QComboBox=Widget,
+        QFormLayout=Widget,
+        QTransform=Widget,
     )

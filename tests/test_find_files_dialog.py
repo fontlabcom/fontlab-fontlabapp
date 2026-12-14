@@ -296,7 +296,7 @@ def test_physical_long_home_preserves_geometry_and_complete_directory(
         (home / "Documents").mkdir()
     assert home.resolve() == home
     env = dict(os.environ, HOME=str(home), USERPROFILE=str(home))
-    code = r'''
+    code = r"""
 import json, os, sys
 from pathlib import Path
 from types import SimpleNamespace as NS
@@ -367,10 +367,13 @@ print(json.dumps(record), flush=True)
 window.close()
 C.QCoreApplication.sendPostedEvents(None, C.QEvent.DeferredDelete)
 assert before == after == ([640, 460] if sys.argv[1] == "text" else [700, 300]), record
-'''
+"""
     result = subprocess.run(
         [sys.executable, "-B", "-c", code, profile],
-        env=env, capture_output=True, text=True, timeout=60,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
     )
     (tmp_path / "long-home-child.stdout").write_text(result.stdout, encoding="utf8")
     (tmp_path / "long-home-child.stderr").write_text(result.stderr, encoding="utf8")

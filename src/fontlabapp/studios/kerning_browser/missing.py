@@ -82,16 +82,41 @@ def missing(
 class MissingPanel(Panel):
     def __init__(self, tool: Tool) -> None:
         super().__init__(tool)
-        self.left_text = row(self.widget, self.layout, "Left",
-                             line_edit(self.widget, "AFLPTVWY", "Left glyphs: names, characters or @class", self.contain(self.show_rows)))
-        self.right_text = row(self.widget, self.layout, "Right",
-                              line_edit(self.widget, "aeosuy", "Right glyphs: names, characters or @class", self.contain(self.show_rows)))
-        self.master = row(self.widget, self.layout, "Master", combo(self.widget, [], self.contain(self.show_rows)))
+        self.left_text = row(
+            self.widget,
+            self.layout,
+            "Left",
+            line_edit(
+                self.widget,
+                "AFLPTVWY",
+                "Left glyphs: names, characters or @class",
+                self.contain(self.show_rows),
+            ),
+        )
+        self.right_text = row(
+            self.widget,
+            self.layout,
+            "Right",
+            line_edit(
+                self.widget,
+                "aeosuy",
+                "Right glyphs: names, characters or @class",
+                self.contain(self.show_rows),
+            ),
+        )
+        self.master = row(
+            self.widget,
+            self.layout,
+            "Master",
+            combo(self.widget, [], self.contain(self.show_rows)),
+        )
         self.grid = self.table(["Left", "Right"], self.row_chosen)
         buttons = QtGui.QHBoxLayout()
         self.layout.addLayout(buttons)
         button(self.widget, buttons, "Refresh", tool.reload)
-        self.copy_button = button(self.widget, buttons, "Copy list", lambda: self.run(self.copy))
+        self.copy_button = button(
+            self.widget, buttons, "Copy list", lambda: self.run(self.copy)
+        )
         self.lefts: list[str] = []
         self.rights: list[str] = []
         self.missing: list[tuple[str, str]] = []
@@ -149,10 +174,15 @@ class MissingPanel(Panel):
 
     def copy(self) -> str:
         self.tool.shell.package()
-        if self.snapshot is None or fontui.kerning_snapshot(self.tool.package) != self.snapshot:
+        if (
+            self.snapshot is None
+            or fontui.kerning_snapshot(self.tool.package) != self.snapshot
+        ):
             raise ValueError("Kerning results are stale; refresh before copying.")
-        shown = [self.missing[self.grid.proxy.mapToSource(self.grid.proxy.index(n, 0)).row()]
-                 for n in range(self.grid.proxy.rowCount())]
+        shown = [
+            self.missing[self.grid.proxy.mapToSource(self.grid.proxy.index(n, 0)).row()]
+            for n in range(self.grid.proxy.rowCount())
+        ]
         text = "\n".join(f"{a} {b}" for a, b in shown)
         clipboard(text)
         self.tool.say(f"Copied {len(shown)} pairs to the clipboard")

@@ -84,7 +84,8 @@ def load_presets(directory: Path, *, check: Callable = lambda: None) -> Presets:
     try:
         lines = read_presets(path, check=check)
         return Presets(
-            lines, f"Local presets loaded from {path}; UTF-8 BOM and newlines normalized."
+            lines,
+            f"Local presets loaded from {path}; UTF-8 BOM and newlines normalized.",
         )
     except (TimeoutError, InterruptedError):
         raise

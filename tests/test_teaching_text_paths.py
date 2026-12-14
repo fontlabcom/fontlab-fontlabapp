@@ -40,13 +40,19 @@ def test_diagnose_when_each_problem_then_one_record_each(mod):
     kinds = lambda c: [f["kind"] for f in mod.diagnose([c], 4)]  # noqa: E731
     assert kinds(contour(SQUARE, closed=False)) == ["open"]
     assert kinds(contour([(0, 0), (50, 50)])) == ["few-on-curve"]
-    assert kinds(contour([(0, 0, False), (50, 50, False), (60, 70, False)])) == ["few-on-curve"]
+    assert kinds(contour([(0, 0, False), (50, 50, False), (60, 70, False)])) == [
+        "few-on-curve"
+    ]
     assert kinds(contour([(0, 0), (0, 0), (100, 0), (100, 100)])) == ["repeated-point"]
     assert kinds(contour([(0, 0), (1, 0), (1, 1), (0, 1)])) == ["small-extent"]
-    assert kinds(contour([(0, 0), (4, 0), (4, 4), (0, 4)])) == []  # exactly the threshold is not small
+    assert (
+        kinds(contour([(0, 0), (4, 0), (4, 4), (0, 4)])) == []
+    )  # exactly the threshold is not small
     assert kinds(contour([(0, 0), (math.nan, 0), (1, 1)])) == ["nonfinite"]
     seam = mod.diagnose([contour([(0, 0), (100, 0), (100, 100), (0, 0)])], 4)
-    assert seam == [{"contour": 1, "kind": "repeated-point", "node": 4, "point": [0.0, 0.0]}]
+    assert seam == [
+        {"contour": 1, "kind": "repeated-point", "node": 4, "point": [0.0, 0.0]}
+    ]
     empty = mod.diagnose([contour([])], 4)
     assert [f["kind"] for f in empty] == ["few-on-curve"] and empty[0]["count"] == 0
     small = mod.diagnose([contour([(0, 0), (1, 0), (1, 1), (0, 1)])], 4)[0]
@@ -62,15 +68,25 @@ def test_diagnose_when_three_on_curve_nodes_then_not_few_and_two_is(mod):
 
 def test_diagnose_when_single_closed_node_then_no_seam_repeat(mod):
     kinds = [f["kind"] for f in mod.diagnose([contour([(5, 5)])], 4)]
-    assert kinds == ["few-on-curve", "small-extent"]  # one node has no neighbour to repeat
+    assert kinds == [
+        "few-on-curve",
+        "small-extent",
+    ]  # one node has no neighbour to repeat
 
 
 def test_diagnose_when_open_contour_ends_coincide_then_no_wrap_repeat(mod):
-    open_loop = mod.diagnose([contour([(0, 0), (100, 0), (100, 100), (0, 0)], closed=False)], 4)
-    assert [f["kind"] for f in open_loop] == ["open"]  # open endpoints stay distinct; no wrap comparison
+    open_loop = mod.diagnose(
+        [contour([(0, 0), (100, 0), (100, 100), (0, 0)], closed=False)], 4
+    )
+    assert [f["kind"] for f in open_loop] == [
+        "open"
+    ]  # open endpoints stay distinct; no wrap comparison
 
 
-@pytest.mark.parametrize("points", [[(0, 0), (100, 0), (100, 1), (0, 1)], [(0, 0), (1, 0), (1, 100), (0, 100)]])
+@pytest.mark.parametrize(
+    "points",
+    [[(0, 0), (100, 0), (100, 1), (0, 1)], [(0, 0), (1, 0), (1, 100), (0, 100)]],
+)
 def test_diagnose_when_only_one_extent_small_then_small_extent(mod, points):
     found = mod.diagnose([contour(points)], 4)
     assert [f["kind"] for f in found] == ["small-extent"]
@@ -105,8 +121,10 @@ class Service:
         if name not in self.stamps:
             return None
         layer = NS(getContours=lambda: self.contours.get(name, []))
-        return NS(lastModified=NS(toMSecsSinceEpoch=lambda: self.stamps[name]),
-                  findLayer=lambda master: None if name == "nolayer" else layer)
+        return NS(
+            lastModified=NS(toMSecsSinceEpoch=lambda: self.stamps[name]),
+            findLayer=lambda master: None if name == "nolayer" else layer,
+        )
 
     def current_package(self, expected=None):
         return self.package if self.package_alive else None
@@ -135,9 +153,17 @@ def test_scan_when_two_passes_then_report_after_verification_only(mod):
     names = ["a", "nolayer", "c"]
     scan, service, font = scan_of(mod, names, {"a": [contour(SQUARE, closed=False)]})
     assert scan.progress() == "Scanning 0 / 3 glyphs"
-    assert scan.step() is None and scan.checking and scan.progress() == "Checking 0 / 3 glyphs"
+    assert (
+        scan.step() is None
+        and scan.checking
+        and scan.progress() == "Checking 0 / 3 glyphs"
+    )
     report = run_to_end(scan)
-    assert report["schema"] == 1 and report["glyphs_scanned"] == 3 and report["master"] == "Regular"
+    assert (
+        report["schema"] == 1
+        and report["glyphs_scanned"] == 3
+        and report["master"] == "Regular"
+    )
     assert report["missing_layers"] == ["nolayer"] and list(report["problems"]) == ["a"]
     assert report["package_id"] == 3 and report["min_extent"] == 4
 
@@ -215,13 +241,17 @@ def test_scan_when_default_service_and_native_then_resolved_lazily(mod, monkeypa
     font = Font(["a"])
     service = Service(font, {})
     monkeypatch.setattr(scripting, "current_package", service.current_package)
-    monkeypatch.setattr(fontlabapp, "_native", lambda name: NS(CurrentFont=lambda: font), raising=False)
+    monkeypatch.setattr(
+        fontlabapp, "_native", lambda name: NS(CurrentFont=lambda: font), raising=False
+    )
     assert mod.Scan(4).total == 1
 
 
 def test_report_text_and_export(mod, tmp_path):
     report = {"a": "é", "n": 1}
-    assert mod.report_text(report) == json.dumps(report, ensure_ascii=True, indent=2) + "\n" and "\\u00e9" in mod.report_text(report)
+    assert mod.report_text(report) == json.dumps(
+        report, ensure_ascii=True, indent=2
+    ) + "\n" and "\\u00e9" in mod.report_text(report)
     with pytest.raises(ValueError):
         mod.report_text({"x": math.nan})
     target = tmp_path / "r.json"
@@ -247,7 +277,16 @@ def paths(lab, monkeypatch):  # noqa: F811
     service = Service(font, {"a": [contour(SQUARE, closed=False)]})
     monkeypatch.setattr(scripting, "current_package", service.current_package)
     monkeypatch.setattr(scripting, "select_glyphs", service.select_glyphs)
-    monkeypatch.setattr(fontlabapp, "_native", lambda name: NS(CurrentFont=lambda: font, MainWindow=lambda: parent) if name == "fontlab" else sys.modules[name], raising=False)
+    monkeypatch.setattr(
+        fontlabapp,
+        "_native",
+        lambda name: (
+            NS(CurrentFont=lambda: font, MainWindow=lambda: parent)
+            if name == "fontlab"
+            else sys.modules[name]
+        ),
+        raising=False,
+    )
     yield module, qt, parent, service
     module._PANELS.clear()
 
@@ -263,21 +302,31 @@ def finish(panel):
         panel.scan_step()
 
 
-def test_panel_when_refreshed_then_ticks_publish_report_and_selection_and_export_work(paths, tmp_path):
+def test_panel_when_refreshed_then_ticks_publish_report_and_selection_and_export_work(
+    paths, tmp_path
+):
     module, qt, parent, service = paths
     panel = module.show(qt, parent, embedded=True)
     assert panel in module._PANELS and panel.scan_work is not None
     assert panel.status_line.text().startswith("Scanning the current master")
     finish(panel)
-    assert panel.result["problems"].keys() == {"a"} and "1 findings; 2 glyphs scanned" in panel.status_line.text()
+    assert (
+        panel.result["problems"].keys() == {"a"}
+        and "1 findings; 2 glyphs scanned" in panel.status_line.text()
+    )
     assert json.loads(panel.preview.toPlainText())["glyphs_scanned"] == 2
     hooks = []
     panel.lab_refresh_preview = lambda: hooks.append(1)
     click(panel, qt, "Select glyphs with findings")
-    assert service.selected == (["a"], 3) and panel.status_line.text() == "Selected 1 glyphs with findings."
+    assert (
+        service.selected == (["a"], 3)
+        and panel.status_line.text() == "Selected 1 glyphs with findings."
+    )
     panel.destination.setText(str(tmp_path / "out.json"))
     click(panel, qt, "Export")
-    assert (tmp_path / "out.json").exists() and panel.status_line.text().startswith("Captured report exported")
+    assert (tmp_path / "out.json").exists() and panel.status_line.text().startswith(
+        "Captured report exported"
+    )
     click(panel, qt, "Export")
     assert "exists" in panel.status_line.text().lower()
     click(panel, qt, "Cancel")
@@ -308,7 +357,10 @@ def test_panel_when_scan_fails_then_cancelled_with_reason(paths):
     service.stamps["a"] = 8
     for _ in range(5):
         panel.scan_step()
-    assert panel.status_line.text() == "Font glyphs changed; refresh the report." and panel.scan_work is None
+    assert (
+        panel.status_line.text() == "Font glyphs changed; refresh the report."
+        and panel.scan_work is None
+    )
     service.package_alive = False
     click(panel, qt, "Refresh")
     assert panel.status_line.text() == "Open a font first."
@@ -318,7 +370,10 @@ def test_panel_when_closed_or_destroyed_then_released_or_retained(paths):
     module, qt, parent, service = paths
     panel = module.show(qt, parent, embedded=True)
     event = NS(ignored=False, accepted=False)
-    event.ignore, event.accept = (lambda: setattr(event, "ignored", True)), (lambda: setattr(event, "accepted", True))
+    event.ignore, event.accept = (
+        (lambda: setattr(event, "ignored", True)),
+        (lambda: setattr(event, "accepted", True)),
+    )
     panel.scope.finish = lambda destroyed=False: False
     panel.closeEvent(event)
     assert event.ignored and panel in module._PANELS
@@ -331,7 +386,9 @@ def test_panel_when_closed_or_destroyed_then_released_or_retained(paths):
     other.release_owner()
 
 
-def test_show_when_start_fails_then_cleaned_up_and_main_build(paths, monkeypatch, capsys):
+def test_show_when_start_fails_then_cleaned_up_and_main_build(
+    paths, monkeypatch, capsys
+):
     module, qt, parent, service = paths
     shown_panel = module.show(qt, parent)
     assert shown_panel.isVisible()
@@ -339,7 +396,11 @@ def test_show_when_start_fails_then_cleaned_up_and_main_build(paths, monkeypatch
     shown_panel.deleteLater()
     module._PANELS.clear()
     with monkeypatch.context() as local:
-        local.setattr(qt.QtGui.QWidget, "show", lambda self: (_ for _ in ()).throw(RuntimeError("no screen")))
+        local.setattr(
+            qt.QtGui.QWidget,
+            "show",
+            lambda self: (_ for _ in ()).throw(RuntimeError("no screen")),
+        )
         with pytest.raises(RuntimeError, match="no screen"):
             module.show(qt, parent)
     assert module._PANELS == []
@@ -348,6 +409,8 @@ def test_show_when_start_fails_then_cleaned_up_and_main_build(paths, monkeypatch
     monkeypatch.setattr(module, "show", lambda q, p: seen.append(p))
     module.main()
     assert seen == [parent]
-    monkeypatch.setattr(module, "show", lambda q, p: (_ for _ in ()).throw(ValueError("nope")))
+    monkeypatch.setattr(
+        module, "show", lambda q, p: (_ for _ in ()).throw(ValueError("nope"))
+    )
     module.main()
     assert capsys.readouterr().out == f"{module.TITLE}: nope\n"

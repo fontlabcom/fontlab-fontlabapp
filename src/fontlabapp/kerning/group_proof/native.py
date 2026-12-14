@@ -156,7 +156,9 @@ def diagnose(title: str, message: str) -> None:
     )
 
     def configure(current: Any) -> None:
-        current.setWindowFlags(current.windowFlags() | qt.QtCore.Qt.WindowStaysOnTopHint)
+        current.setWindowFlags(
+            current.windowFlags() | qt.QtCore.Qt.WindowStaysOnTopHint
+        )
         current.setWindowTitle(title)
         current.setStandardButtons(gui.QMessageBox.Ok)
 

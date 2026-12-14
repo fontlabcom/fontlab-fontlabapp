@@ -54,7 +54,9 @@ def features() -> set[str]:
 def names_in(path: Path) -> set[str]:
     """Every dotted ``fontlabapp...`` name an import or string literal spells out."""
     out: set[str] = set()
-    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"), feature_version=(3, 11))):
+    for node in ast.walk(
+        ast.parse(path.read_text(encoding="utf-8"), feature_version=(3, 11))
+    ):
         if isinstance(node, ast.Import):
             out.update(alias.name for alias in node.names)
         elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
@@ -62,7 +64,13 @@ def names_in(path: Path) -> set[str]:
             out.update(f"{node.module}.{alias.name}" for alias in node.names)
         elif isinstance(node, ast.Constant) and isinstance(node.value, str):
             out.update(DOTTED.findall(node.value))
-    return {"fontlabapp" + name.removeprefix("fly.ap") if name.startswith("fly.ap.") else name for name in out if name.startswith(("fontlabapp.", "fly.ap."))}
+    return {
+        "fontlabapp" + name.removeprefix("fly.ap")
+        if name.startswith("fly.ap.")
+        else name
+        for name in out
+        if name.startswith(("fontlabapp.", "fly.ap."))
+    }
 
 
 def referenced() -> set[str]:
@@ -80,12 +88,16 @@ def test_features_when_enumerated_then_filesystem_scan_finds_every_domain():
     found = features()
     assert len(found) > 100, f"suspiciously few features: {len(found)}"
     assert "fontlabapp.qt.tables" in found, "qt.tables must be enumerated"
-    assert not any("__pycache__" in name or "._" in name for name in found), sorted(found)
+    assert not any("__pycache__" in name or "._" in name for name in found), sorted(
+        found
+    )
 
 
 def test_demos_when_scanned_then_every_feature_is_referenced():
     names = referenced()
-    missing = sorted(f for f in features() - set(EXCLUDED) if not is_referenced(f, names))
+    missing = sorted(
+        f for f in features() - set(EXCLUDED) if not is_referenced(f, names)
+    )
     assert not missing, f"features with no demo reference ({len(missing)}): {missing}"
 
 
@@ -125,21 +137,29 @@ def test_names_in_when_comment_import_and_string_then_comment_is_ignored(tmp_pat
     assert "fontlabapp.a.comment" not in got, got
 
 
-def test_features_when_dot_directories_exist_then_they_are_skipped(tmp_path, monkeypatch):
+def test_features_when_dot_directories_exist_then_they_are_skipped(
+    tmp_path, monkeypatch
+):
     (tmp_path / ".omc" / "state").mkdir(parents=True)
     (tmp_path / "core" / ".omc").mkdir(parents=True)
     (tmp_path / "core" / "real.py").write_text("", encoding="utf-8")
     monkeypatch.setitem(globals(), "PACKAGE", tmp_path)
-    assert features() == {"fontlabapp.core.real"}, "dot-named tool state must not count as a feature"
+    assert features() == {"fontlabapp.core.real"}, (
+        "dot-named tool state must not count as a feature"
+    )
 
 
-@pytest.mark.parametrize("compiled", [False, True], ids=["absent-cache", "compiled-cache"])
+@pytest.mark.parametrize(
+    "compiled", [False, True], ids=["absent-cache", "compiled-cache"]
+)
 def test_features_when_caches_absent_or_compiled_then_complete_inventory_is_unchanged(
     tmp_path, monkeypatch, compiled
 ):
     expected = features()
     package = tmp_path / "fontlabapp"
-    shutil.copytree(PACKAGE, package, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    shutil.copytree(
+        PACKAGE, package, ignore=shutil.ignore_patterns("__pycache__", "*.pyc")
+    )
     assert not list(package.rglob("__pycache__")), "the owned copy must start cold"
     if compiled:
         for source in (package / "__init__.py", package / "core" / "__init__.py"):
@@ -147,7 +167,9 @@ def test_features_when_caches_absent_or_compiled_then_complete_inventory_is_unch
             assert list((source.parent / "__pycache__").glob("*.pyc"))
     monkeypatch.setitem(globals(), "PACKAGE", package)
     assert len(expected) > 100, "compare the complete package inventory"
-    assert features() == expected, "root and domain caches must not change any public feature"
+    assert features() == expected, (
+        "root and domain caches must not change any public feature"
+    )
     assert not any("__pycache__" in name for name in features())
     test_excluded_when_listed_then_every_entry_still_exists_and_has_a_reason()
 
@@ -160,13 +182,23 @@ def test_excluded_when_required_legacy_source_is_missing_then_stale_assertion_fa
     monkeypatch.setitem(globals(), "PACKAGE", tmp_path)
     test_excluded_when_listed_then_every_entry_still_exists_and_has_a_reason()
     legacy.unlink()
-    with pytest.raises(AssertionError, match="stale excluded name _legacy: nothing on disk"):
+    with pytest.raises(
+        AssertionError, match="stale excluded name _legacy: nothing on disk"
+    ):
         test_excluded_when_listed_then_every_entry_still_exists_and_has_a_reason()
 
 
-def test_names_in_when_fly_alias_then_keeps_feature_coverage_and_ignores_comments(tmp_path):
+def test_names_in_when_fly_alias_then_keeps_feature_coverage_and_ignores_comments(
+    tmp_path,
+):
     path = tmp_path / "demo.py"
-    path.write_text("from fly.ap.qt.tables import filter\nimport fly.ap.core.history.glyphs as history\nTARGET = 'fly.ap.ui.windows'\n# fly.ap.no_such_comment\n")
+    path.write_text(
+        "from fly.ap.qt.tables import filter\nimport fly.ap.core.history.glyphs as history\nTARGET = 'fly.ap.ui.windows'\n# fly.ap.no_such_comment\n"
+    )
     names = names_in(path)
-    assert {"fontlabapp.qt.tables.filter", "fontlabapp.core.history.glyphs", "fontlabapp.ui.windows"} <= names
+    assert {
+        "fontlabapp.qt.tables.filter",
+        "fontlabapp.core.history.glyphs",
+        "fontlabapp.ui.windows",
+    } <= names
     assert "fontlabapp.no_such_comment" not in names

@@ -27,7 +27,16 @@ history, preference, Output or clipboard is read or written.
 """
 
 _HANDLES: list = []  # each open demo stays referenced until its window closes
-WORDS = ("anchor", "anchorage", "angle", "glyph", "glyphs", "kern", "kerning", "outline")
+WORDS = (
+    "anchor",
+    "anchorage",
+    "angle",
+    "glyph",
+    "glyphs",
+    "kern",
+    "kerning",
+    "outline",
+)
 PRESETS = (
     ("Amber", (0.95, 0.75, 0.3, 1.0)),
     ("Teal", (0.2, 0.65, 0.65, 1.0)),
@@ -70,7 +79,9 @@ class Demo:
         content.resize(780, 600)
         layout = gui.QVBoxLayout(content)
         tabs = gui.QTabWidget(content)
-        self.status = gui.QLabel("Each tab uses one family of fontlabapp.qt helpers.", content)
+        self.status = gui.QLabel(
+            "Each tab uses one family of fontlabapp.qt helpers.", content
+        )
         layout.addWidget(tabs)
         layout.addWidget(self.status)
         for title, builder in TABS:
@@ -104,7 +115,9 @@ class Demo:
                 kept = True
                 self.problems.append(error)
         if kept:
-            self.fail(RuntimeError("Qt refused part of the release; the window is kept open."))
+            self.fail(
+                RuntimeError("Qt refused part of the release; the window is kept open.")
+            )
         elif self in _HANDLES:
             _HANDLES.remove(self)
 
@@ -123,7 +136,9 @@ def tab_sliders(demo, page, layout) -> None:
     def changed(number) -> None:
         position = numeric.position(number, 0, 20, numeric.STEPS)
         numeric.set_position(bar.setValue, position)
-        label.setText(f"Value {number} of 0..20 is step {position:.0f} of {numeric.STEPS}")
+        label.setText(
+            f"Value {number} of 0..20 is step {position:.0f} of {numeric.STEPS}"
+        )
 
     for control in controls:
         control.setRange(0, 20)
@@ -195,7 +210,9 @@ def tab_choices(demo, page, layout) -> None:
 
     demo.scope.connect(combo.activated, activated)
     demo.scope.connect(combo.lineEdit().editingFinished, edited)
-    demo.scope.connect(set_text.clicked, lambda *args: choices.set_combo_text(combo, "Condensed"))
+    demo.scope.connect(
+        set_text.clicked, lambda *args: choices.set_combo_text(combo, "Condensed")
+    )
     demo.scope.connect(set_nul.clicked, lambda *args: put_nul())
     for widget in (combo, report, set_text, line, set_nul, shown):
         layout.addWidget(widget)
@@ -214,10 +231,17 @@ def tab_colors(demo, page, layout) -> None:
 
     def apply(*args) -> None:
         channels = PRESETS[int(value(picker, "currentIndex"))][1]
-        box.setStyleSheet(colors.group_box_style(lambda: colors.rgba_css(channels), lambda: "black", 2, 6))
+        box.setStyleSheet(
+            colors.group_box_style(
+                lambda: colors.rgba_css(channels), lambda: "black", 2, 6
+            )
+        )
         swatch.setStyleSheet(colors.swatch_style(colors.rgba255(channels)))
         text_color = colors.color_palette(
-            gui, lambda: label, lambda: gui.QColor(*colors.rgba255(channels)), lambda palette: palette.WindowText
+            gui,
+            lambda: label,
+            lambda: gui.QColor(*colors.rgba255(channels)),
+            lambda palette: palette.WindowText,
         )
         label.setPalette(text_color)
 
@@ -238,13 +262,23 @@ def tab_dialogs(demo, page, layout) -> None:
 
     def show() -> None:
         dialogs.release_closed_message_boxes(demo.boxes)
-        box = dialogs.create_message_box(gui, "Owned message box", "It closes with the Widget Gallery.", "Information", (page,))
-        dialogs.show_message_box(box, demo.boxes, lambda current: current.setWindowTitle("Dialogs"))
+        box = dialogs.create_message_box(
+            gui,
+            "Owned message box",
+            "It closes with the Widget Gallery.",
+            "Information",
+            (page,),
+        )
+        dialogs.show_message_box(
+            box, demo.boxes, lambda current: current.setWindowTitle("Dialogs")
+        )
 
     demo.scope.connect(button.clicked, lambda *args: show())
     demo.closers.append(lambda: dialogs.close_message_boxes(demo.boxes))
     layout.addWidget(button)
-    layout.addWidget(gui.QLabel(f"dialogs.name_filters(['png', 'jpg']) = {filters}", page))
+    layout.addWidget(
+        gui.QLabel(f"dialogs.name_filters(['png', 'jpg']) = {filters}", page)
+    )
 
 
 def calendar_tab(demo, page, layout, controls_type) -> None:
@@ -282,7 +316,9 @@ def tab_completion(demo, page, layout) -> None:
 
     editor = CompletionEditor(demo.qt, page, wire, unwire, demo.fail)
     editor.replace_words(WORDS)
-    layout.addWidget(demo.gui.QLabel("Type three letters such as anc or gly, or press Ctrl+E.", page))
+    layout.addWidget(
+        demo.gui.QLabel("Type three letters such as anc or gly, or press Ctrl+E.", page)
+    )
     layout.addWidget(editor.widget)
     demo.closers.append(editor.close)
 
@@ -293,12 +329,18 @@ def tab_regexp(demo, page, layout) -> None:
     from fly.ap.qt.regexp.model import Rule, evaluate
 
     gui = demo.gui
-    pattern, text, result = gui.QLineEdit(page), gui.QLineEdit(page), gui.QLabel("", page)
+    pattern, text, result = (
+        gui.QLineEdit(page),
+        gui.QLineEdit(page),
+        gui.QLabel("", page),
+    )
     pattern.setText(r"(s\w+)")
     text.setText("small stones")
 
     def changed(*args) -> None:
-        found = evaluate(demo.core, Rule(value(pattern, "text")), value(text, "text"), ())
+        found = evaluate(
+            demo.core, Rule(value(pattern, "text")), value(text, "text"), ()
+        )
         result.setText(
             f"Match at {found['position']}, length {found['length']}, captures {found['captures']}"
             if found["valid"]
@@ -307,7 +349,13 @@ def tab_regexp(demo, page, layout) -> None:
 
     demo.scope.connect(pattern.textChanged, changed)
     demo.scope.connect(text.textChanged, changed)
-    for widget in (gui.QLabel("Pattern", page), pattern, gui.QLabel("Text", page), text, result):
+    for widget in (
+        gui.QLabel("Pattern", page),
+        pattern,
+        gui.QLabel("Text", page),
+        text,
+        result,
+    ):
         layout.addWidget(widget)
     changed()
 
@@ -320,7 +368,9 @@ def tab_trees(demo, page, layout) -> None:
 
     gui, core = demo.gui, demo.core
     tree = Tree(("Glyph", "Unicode"), SAMPLE_TREE)
-    label = gui.QLabel("Read-only above; the lower tree is an editable local draft.", page)
+    label = gui.QLabel(
+        "Read-only above; the lower tree is an editable local draft.", page
+    )
     views = []
     for model_class in (readonly_type(core), editable_type(core, gui)):
         view = gui.QTreeView(page)
@@ -336,7 +386,10 @@ def tab_trees(demo, page, layout) -> None:
             model.deactivate()
 
     edited = views[1][1]
-    demo.scope.connect(edited.dataChanged, lambda *args: label.setText(f"Draft edited: {edited.edited}"))
+    demo.scope.connect(
+        edited.dataChanged,
+        lambda *args: label.setText(f"Draft edited: {edited.edited}"),
+    )
     demo.closers.append(detach)
     layout.addWidget(label)
 
@@ -355,7 +408,9 @@ def tab_painting(demo, page, layout) -> None:
         painter.setBrush(gui.QColor("#ad6851"))
         painter.drawRect(100, 40, 80, 50)
 
-    layout.addWidget(gui.QLabel("The shapes below are painted by painting.drawing.Drawing.", page))
+    layout.addWidget(
+        gui.QLabel("The shapes below are painted by painting.drawing.Drawing.", page)
+    )
     layout.addWidget(frame)
     demo.closers.append(Drawing(frame, paint).close)
 
@@ -370,21 +425,29 @@ def tab_events(demo, page, layout) -> None:
     from fly.ap.qt.layouts.stack import distribute
 
     gui, core = demo.gui, demo.core
-    keys, sizes = gui.QLabel("Type in the field; Escape clears it.", page), gui.QLabel("", page)
+    keys, sizes = (
+        gui.QLabel("Type in the field; Escape clears it.", page),
+        gui.QLabel("", page),
+    )
     owners = {}  # emptied on release, so a late resize event does nothing
 
     def on_key(widget, event) -> bool:
         handled = event.key() == core.Qt.Key_Escape
         if handled:
             widget.clear()
-        keys.setText(f"Key code {event.key()}: " + ("Escape cleared the field" if handled else "passed to the field"))
+        keys.setText(
+            f"Key code {event.key()}: "
+            + ("Escape cleared the field" if handled else "passed to the field")
+        )
         return handled
 
     class KeyField(gui.QLineEdit):
         keyPressEvent = key_press_handler(gui.QLineEdit, on_key)
 
     class ResizePanel(gui.QFrame):
-        resizeEvent = resize_event_handler(gui.QFrame, lambda widget: owners.get("panel"), "on_resize")
+        resizeEvent = resize_event_handler(
+            gui.QFrame, lambda widget: owners.get("panel"), "on_resize"
+        )
 
     panel = ResizePanel(page)
     panel.setMinimumHeight(60)
@@ -397,7 +460,9 @@ def tab_events(demo, page, layout) -> None:
         starts = distribute(lengths, float(fitted_width), 4.0, "equal")
         for chip, start, length in zip(chips, starts, lengths, strict=True):
             chip.setGeometry(round(start), 0, round(length), 24)
-        sizes.setText(f"Panel {width} x {height}; content fitted to {fitted_width} x {fitted_height}")
+        sizes.setText(
+            f"Panel {width} x {height}; content fitted to {fitted_width} x {fitted_height}"
+        )
 
     owners["panel"] = SimpleNamespace(on_resize=on_resize)
     demo.closers.append(owners.clear)
@@ -432,7 +497,9 @@ def main() -> None:
     demo = Demo(qt, Scope)
     _HANDLES.append(demo)
     try:
-        demo.owned = create_dialog(main_window(fly.fl, qt), "Widget Gallery Demo", demo.build)
+        demo.owned = create_dialog(
+            main_window(fly.fl, qt), "Widget Gallery Demo", demo.build
+        )
     except BaseException:
         demo.release()
         raise

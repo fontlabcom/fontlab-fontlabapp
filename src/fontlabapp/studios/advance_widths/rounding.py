@@ -28,18 +28,40 @@ class RoundScalePanel(LayerPanel):
     )
 
     def build_controls(self, form: Any) -> None:
-        self.action = row(self.widget, form, "Action", combo(self.widget, ACTIONS, self.contain(self.refresh)))
+        self.action = row(
+            self.widget,
+            form,
+            "Action",
+            combo(self.widget, ACTIONS, self.contain(self.refresh)),
+        )
         self.step = row(self.widget, form, "Step", spin(self.widget, widths.STEP_MIN, widths.STEP_MAX,
                         widths.STEP_DEFAULT, suffix=" units", slot=self.contain(self.refresh)))  # fmt: skip
-        self.direction = row(self.widget, form, "Round",
-                             combo(self.widget, [t for t, _ in widths.DIRECTIONS], self.contain(self.refresh)))
-        self.source = row(self.widget, form, "Glyphs", combo(self.widget, widths.SOURCES, self.contain(self.refresh)))
+        self.direction = row(
+            self.widget,
+            form,
+            "Round",
+            combo(
+                self.widget,
+                [t for t, _ in widths.DIRECTIONS],
+                self.contain(self.refresh),
+            ),
+        )
+        self.source = row(
+            self.widget,
+            form,
+            "Glyphs",
+            combo(self.widget, widths.SOURCES, self.contain(self.refresh)),
+        )
         self.percent = row(self.widget, form, "Scale advances to", spin(self.widget, 10.0, 400.0,
                            widths.PERCENT_DEFAULT, suffix=" %", decimals=1, slot=self.contain(self.refresh)))  # fmt: skip
         self.percent.setSingleStep(1.0)
 
     def mode(self) -> str:
-        return self.MODES[max(get(self.action.currentIndex), 0)][0] if hasattr(self, "action") else "round"
+        return (
+            self.MODES[max(get(self.action.currentIndex), 0)][0]
+            if hasattr(self, "action")
+            else "round"
+        )
 
     def show_mode(self) -> None:
         super().show_mode()
@@ -52,12 +74,17 @@ class RoundScalePanel(LayerPanel):
         if self.mode() == "round" and get(self.source.currentIndex) == 1:
             from fontlabapp.core.scripting import names_font_glyphs
 
-            return widths.find_glyphs(self.tool.package, [name for name, _ in names_font_glyphs()])
+            return widths.find_glyphs(
+                self.tool.package, [name for name, _ in names_font_glyphs()]
+            )
         return super().target_glyphs()
 
     def planner(self, glyphs: list[Any], masters: list[str]) -> Any:
         if self.mode() == "round":
-            return widths.round_planner(get(self.step.value), widths.DIRECTIONS[get(self.direction.currentIndex)][1])
+            return widths.round_planner(
+                get(self.step.value),
+                widths.DIRECTIONS[get(self.direction.currentIndex)][1],
+            )
         return widths.scale_planner(get(self.percent.value))
 
     def hint(self) -> str:

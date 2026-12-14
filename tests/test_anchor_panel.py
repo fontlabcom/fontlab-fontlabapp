@@ -56,7 +56,11 @@ class Color:
         self.alpha = alpha
 
     def name(self, *args):
-        return self.value if isinstance(self.value, str) else f"#{self.alpha:02x}{self.value:06x}"
+        return (
+            self.value
+            if isinstance(self.value, str)
+            else f"#{self.alpha:02x}{self.value:06x}"
+        )
 
 
 class Palette:
@@ -82,7 +86,9 @@ class Font:
 
 
 class Widget:
-    SIGNALS = frozenset({"clicked", "valueChanged", "currentIndexChanged", "textChanged"})
+    SIGNALS = frozenset(
+        {"clicked", "valueChanged", "currentIndexChanged", "textChanged"}
+    )
 
     def __init__(self, *args, **kwargs):
         self.enabled, self.text, self.palette, self.font = True, "", Palette(), Font()
@@ -142,7 +148,9 @@ class Table(Widget):
 
     def texts(self):
         columns = max((c for _, c in self.cells), default=-1) + 1
-        return [[self.cells[r, c].text for c in range(columns)] for r in range(self.rows)]
+        return [
+            [self.cells[r, c].text for c in range(columns)] for r in range(self.rows)
+        ]
 
 
 class Dialog(Widget):
@@ -159,10 +167,21 @@ class Dialog(Widget):
 
 def fake_qt():
     gui = NS(
-        QDialog=Dialog, QLabel=Label, QSpinBox=Spin, QComboBox=Widget, QPushButton=Widget,
-        QTableWidget=Table, QTableWidgetItem=Item, QVBoxLayout=Widget, QHBoxLayout=Widget,
-        QGridLayout=Widget, QPalette=Palette, QColor=Color, QBrush=lambda c: NS(color=lambda: c),
-        QAbstractItemView=NS(NoEditTriggers=0, NoSelection=0), QHeaderView=NS(Stretch=0, ResizeToContents=1),
+        QDialog=Dialog,
+        QLabel=Label,
+        QSpinBox=Spin,
+        QComboBox=Widget,
+        QPushButton=Widget,
+        QTableWidget=Table,
+        QTableWidgetItem=Item,
+        QVBoxLayout=Widget,
+        QHBoxLayout=Widget,
+        QGridLayout=Widget,
+        QPalette=Palette,
+        QColor=Color,
+        QBrush=lambda c: NS(color=lambda: c),
+        QAbstractItemView=NS(NoEditTriggers=0, NoSelection=0),
+        QHeaderView=NS(Stretch=0, ResizeToContents=1),
     )
     core = NS(
         Qt=NS(AlignRight=2, ScrollBarAlwaysOff=3),
@@ -204,7 +223,10 @@ class Glyph:
 
     def __init__(self, name, pins, auto=()):
         self.name = name
-        self.layers = {m: Layer(name, m, [Pin(*p) for p in pins], m in auto) for m in ("Light", "Bold")}
+        self.layers = {
+            m: Layer(name, m, [Pin(*p) for p in pins], m in auto)
+            for m in ("Light", "Bold")
+        }
 
     def findLayer(self, master):
         return self.layers.get(master)
@@ -246,9 +268,15 @@ def env(monkeypatch):
     monkeypatch.setitem(sys.modules, "fontlab", native)
     monkeypatch.delitem(sys.modules, "fontlabapp.anchors.panel.ui", raising=False)
     state = NS(package=None, names=[], facts=history.auto_facts(()), native=native)
-    monkeypatch.setattr(scripting, "current_package", lambda pid=None: (
-        state.package if state.package is not None and pid in (None, state.package.id) else None
-    ))
+    monkeypatch.setattr(
+        scripting,
+        "current_package",
+        lambda pid=None: (
+            state.package
+            if state.package is not None and pid in (None, state.package.id)
+            else None
+        ),
+    )
     monkeypatch.setattr(scripting, "names_selected_names", lambda: list(state.names))
     monkeypatch.setattr(history, "scan_auto_facts", lambda package: state.facts)
     module = importlib.import_module("fontlabapp.anchors.panel.ui")
@@ -258,7 +286,13 @@ def env(monkeypatch):
 
 def font(*glyphs, pid=5):
     found = {g.name: g for g in glyphs}
-    return NS(id=pid, isNull=False, masters=["Light", "Bold"], master="Light", findName=found.get)
+    return NS(
+        id=pid,
+        isNull=False,
+        masters=["Light", "Bold"],
+        master="Light",
+        findName=found.get,
+    )
 
 
 def shift_panel(module):
@@ -285,7 +319,14 @@ def shift_panel(module):
                     x, y = aw.raw_point(pin)
                     if by:
                         new = (x + by, y)
-                        changes.append(aw.Change(pin.name, f"{x:g}, {y:g}", f"{new[0]:g}, {y:g}", ("set", pin.name, new)))
+                        changes.append(
+                            aw.Change(
+                                pin.name,
+                                f"{x:g}, {y:g}",
+                                f"{new[0]:g}, {y:g}",
+                                ("set", pin.name, new),
+                            )
+                        )
                 return changes
 
             return plan
@@ -309,24 +350,36 @@ def test_ink_when_called_then_brush_of_main_window_text(env):
 
 def test_readable_palette_when_text_is_pale_then_window_text_wins_per_group(env):
     widget = Widget()
-    widget.palette = Palette({
-        (Palette.Active, Palette.Base): 250, (Palette.Active, Palette.Text): 240,
-        (Palette.Active, Palette.WindowText): 20,
-        (Palette.Inactive, Palette.Base): 250, (Palette.Inactive, Palette.Text): 10,
-        (Palette.Inactive, Palette.WindowText): 200,
-    })
+    widget.palette = Palette(
+        {
+            (Palette.Active, Palette.Base): 250,
+            (Palette.Active, Palette.Text): 240,
+            (Palette.Active, Palette.WindowText): 20,
+            (Palette.Inactive, Palette.Base): 250,
+            (Palette.Inactive, Palette.Text): 10,
+            (Palette.Inactive, Palette.WindowText): 200,
+        }
+    )
     ap.readable_palette(widget)
-    assert widget.palette.set == [(Palette.Active, Palette.Text, 20), (Palette.Inactive, Palette.Text, 10)]
+    assert widget.palette.set == [
+        (Palette.Active, Palette.Text, 20),
+        (Palette.Inactive, Palette.Text, 10),
+    ]
 
 
 # ---------------------------------------------------------------- panel behaviour
 def test_panel_when_no_font_or_no_selection_then_explains_and_blocks(env):
     module, state = env
     panel = shift_panel(module)()
-    assert panel.subtitle.text == "Open a font first." and not panel.apply_button.enabled
+    assert (
+        panel.subtitle.text == "Open a font first." and not panel.apply_button.enabled
+    )
     state.package = font(Glyph("a", [("top", 1, 2)]))
     panel.reload_button.clicked.emit()
-    assert panel.subtitle.text.startswith("Select glyphs") and not panel.apply_button.enabled
+    assert (
+        panel.subtitle.text.startswith("Select glyphs")
+        and not panel.apply_button.enabled
+    )
 
 
 def test_panel_when_planned_then_preview_status_and_one_undo_apply(env):
@@ -339,15 +392,29 @@ def test_panel_when_planned_then_preview_status_and_one_undo_apply(env):
         ["a · Light", "top", "1, 2", "11, 2"],
         ["a · Light", "bottom", "3, 4", "13, 4"],
     ]
-    assert panel.status.text == "2 anchor changes on 1 layer" and panel.apply_button.enabled
+    assert (
+        panel.status.text == "2 anchor changes on 1 layer"
+        and panel.apply_button.enabled
+    )
     LOG.clear()
     panel.apply_button.clicked.emit()
     assert LOG == [
-        ("init", "a/Light"), ("init", "a"), ("move", "top"), ("move", "bottom"),
-        ("stamp", "a"), ("notify", "Shift Anchors", ["a/Light", "a"]), ("stamp", "a"),
+        ("init", "a/Light"),
+        ("init", "a"),
+        ("move", "top"),
+        ("move", "bottom"),
+        ("stamp", "a"),
+        ("notify", "Shift Anchors", ["a/Light", "a"]),
+        ("stamp", "a"),
     ]
     assert panel.status.text == "Changed 2 anchors on 1 layer"
-    assert panel.last_result == {"pending_note": "", "anchors": 2, "layers": 1, "skipped": [], "pending_updates": ()}
+    assert panel.last_result == {
+        "pending_note": "",
+        "anchors": 2,
+        "layers": 1,
+        "skipped": [],
+        "pending_updates": (),
+    }
 
 
 def test_panel_when_control_changes_then_preview_follows(env):
@@ -373,7 +440,10 @@ def test_panel_when_move_reaches_origin_then_status_is_redo_refusal(env):
 
 def test_panel_when_glyph_owns_auto_layer_then_blocked_row_first(env):
     module, state = env
-    state.package, state.names = font(Glyph("a", [("top", 1, 2)], auto=("Bold",))), ["a"]
+    state.package, state.names = (
+        font(Glyph("a", [("top", 1, 2)], auto=("Bold",))),
+        ["a"],
+    )
     state.facts = history.auto_facts([("a", True, ())])
     panel = shift_panel(module)()
     rows = panel.table.texts()
@@ -390,7 +460,11 @@ def test_panel_when_updates_queued_then_writes_discloses_and_queue_kept(env):
     LOG.clear()
     panel.apply()
     assert LOG and state.native.pending == [41]
-    assert panel.last_result["pending_updates"] == (41,) and "8537" in panel.status.text and panel.last_result["pending_note"] in panel.status.text
+    assert (
+        panel.last_result["pending_updates"] == (41,)
+        and "8537" in panel.status.text
+        and panel.last_result["pending_note"] in panel.status.text
+    )
 
 
 def test_panel_when_font_master_or_glyph_changed_then_apply_refused(env):
@@ -425,7 +499,10 @@ def test_panel_when_first_scan_raises_then_error_status_and_no_apply(env, monkey
 
 def test_panel_when_many_rows_then_preview_capped_and_edit_complete(env):
     module, state = env
-    state.package, state.names = font(Glyph("a", [(f"p{i}", i, 1) for i in range(600)])), ["a"]
+    state.package, state.names = (
+        font(Glyph("a", [(f"p{i}", i, 1) for i in range(600)])),
+        ["a"],
+    )
     panel = shift_panel(module)()
     assert panel.rows == ap.MAX_ROWS and panel.table.rows == ap.MAX_ROWS
     assert panel.status.text == "600 anchor changes on 1 layer"
@@ -454,8 +531,10 @@ def test_anchor_panel_class_when_parsed_then_every_method_documented_and_typed()
     methods = [f for f in cls.body if isinstance(f, ast.FunctionDef)]
     assert not [f.name for f in methods if not ast.get_docstring(f)]
     untyped = [
-        f.name for f in methods
-        if f.returns is None or any(a.annotation is None for a in f.args.args if a.arg != "self")
+        f.name
+        for f in methods
+        if f.returns is None
+        or any(a.annotation is None for a in f.args.args if a.arg != "self")
     ]
     assert not untyped, untyped
 
@@ -473,9 +552,12 @@ NATIVE_MEMBERS = {
 def test_anchor_panel_class_when_parsed_then_never_shadows_native_members():
     tree = ast.parse(SOURCE.read_text(encoding="utf-8"))
     assigned = {
-        n.attr for n in ast.walk(tree)
-        if isinstance(n, ast.Attribute) and isinstance(n.ctx, ast.Store)
-        and isinstance(n.value, ast.Name) and n.value.id == "self"
+        n.attr
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Attribute)
+        and isinstance(n.ctx, ast.Store)
+        and isinstance(n.value, ast.Name)
+        and n.value.id == "self"
     }
     cls = next(n for n in tree.body if isinstance(n, ast.ClassDef))
     defined = {f.name for f in cls.body if isinstance(f, ast.FunctionDef)}
@@ -485,8 +567,15 @@ def test_anchor_panel_class_when_parsed_then_never_shadows_native_members():
 def test_anchor_panel_when_parsed_then_shared_calls_go_through_modules():
     tree = ast.parse(SOURCE.read_text(encoding="utf-8"))
     imported = {
-        alias.name for n in tree.body if isinstance(n, ast.ImportFrom)
-        and n.module in ("fontlabapp.core.scripting", "fontlabapp.anchors.writer", "fontlabapp.core.history.glyphs")
+        alias.name
+        for n in tree.body
+        if isinstance(n, ast.ImportFrom)
+        and n.module
+        in (
+            "fontlabapp.core.scripting",
+            "fontlabapp.anchors.writer",
+            "fontlabapp.core.history.glyphs",
+        )
         for alias in n.names
     }
     assert imported == set(), "a copied name would ignore a replaced function"

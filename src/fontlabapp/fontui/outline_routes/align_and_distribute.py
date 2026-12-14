@@ -428,9 +428,7 @@ class GeometryPanel(outline_panel.panel_type()):
             self.capture_layers()
             super().apply()
             if outline_panel.NOT_STORED in self.status.text:
-                self.status.setText(
-                    self.status.text + " " + outline_panel.UNDO_HINT
-                )
+                self.status.setText(self.status.text + " " + outline_panel.UNDO_HINT)
         except (ValueError, RuntimeError, TimeoutError) as error:
             self.slot_error = str(error)
             self.apply_button.setEnabled(False)

@@ -62,7 +62,12 @@ def test_name_feature_decimal_and_hex(mod):
 
 @pytest.mark.parametrize(
     ("lang", "match"),
-    [("abc", "decimal or 0x"), ("0xzz", "decimal or 0x"), ("-1", "0..65535"), ("65536", "0..65535")],
+    [
+        ("abc", "decimal or 0x"),
+        ("0xzz", "decimal or 0x"),
+        ("-1", "0..65535"),
+        ("65536", "0..65535"),
+    ],
 )
 def test_name_feature_when_language_bad_then_refused(mod, lang, match):
     with pytest.raises(ValueError, match=match):
@@ -123,13 +128,18 @@ def test_panel_when_refreshed_edited_and_exported(panel_world, tmp_path):
     module, qt, parent = panel_world
     panel = module.show(qt, parent, embedded=True)
     assert panel.master_line.text() == "Current master: Regular"
-    assert panel.family_field.text() == "familyName-v" and panel.style_field.text() == "styleName-v"
+    assert (
+        panel.family_field.text() == "familyName-v"
+        and panel.style_field.text() == "styleName-v"
+    )
     assert panel.preview.toPlainText() == ""  # language empty
     assert not panel.unsaved
     panel.language_field.setText("1031")
     assert panel.unsaved and "Translation changed" in panel.status_line.text()
     click(panel, qt, "Refresh Current Font")
-    assert panel.status_line.text() == "Export or discard the translation before Refresh."
+    assert (
+        panel.status_line.text() == "Export or discard the translation before Refresh."
+    )
     click(panel, qt, "Export New")  # no destination
     assert "absolute" in panel.status_line.text()
     panel.destination.setText(str(tmp_path / "n.fea"))
@@ -137,7 +147,10 @@ def test_panel_when_refreshed_edited_and_exported(panel_world, tmp_path):
     assert panel.status_line.text().startswith("Output exported") and not panel.unsaved
     assert "0x0407" in (tmp_path / "n.fea").read_text()
     click(panel, qt, "Export New")
-    assert panel.status_line.text() == "[Errno 17] File exists: '" + str(tmp_path / "n.fea") + "'"
+    assert (
+        panel.status_line.text()
+        == "[Errno 17] File exists: '" + str(tmp_path / "n.fea") + "'"
+    )
     panel.family_field.setText("X")
     click(panel, qt, "Discard Translation")
     assert not panel.unsaved and panel.family_field.text() == "familyName-v"
@@ -159,7 +172,11 @@ def test_panel_prefers_typographic_names_and_shows_preview(panel_world, monkeypa
 
 def test_panel_when_capture_fails_then_cleared(panel_world, monkeypatch):
     module, qt, parent = panel_world
-    monkeypatch.setattr(module, "capture_info", lambda: (_ for _ in ()).throw(ValueError("Open a font first.")))
+    monkeypatch.setattr(
+        module,
+        "capture_info",
+        lambda: (_ for _ in ()).throw(ValueError("Open a font first.")),
+    )
     panel = module.show(qt, parent, embedded=True)
     assert panel.info is None and panel.status_line.text() == "Open a font first."
     assert panel.master_line.text() == "Current master: —"
@@ -173,7 +190,10 @@ def test_panel_when_language_invalid_then_status(panel_world):
     panel.language_field.setText("zz")
     panel.unsaved = False
     click(panel, qt, "Refresh Current Font")
-    assert "decimal or 0x" in panel.status_line.text() and panel.preview.toPlainText() == ""
+    assert (
+        "decimal or 0x" in panel.status_line.text()
+        and panel.preview.toPlainText() == ""
+    )
 
 
 def test_panel_non_embedded_discard_closes_and_close_guard(panel_world, monkeypatch):
@@ -181,7 +201,10 @@ def test_panel_non_embedded_discard_closes_and_close_guard(panel_world, monkeypa
     monkeypatch.setattr(qt.QtGui.QWidget, "show", lambda self: None)
     panel = module.show(qt, parent)
     event = NS(ignored=0, accepted=0)
-    event.ignore, event.accept = (lambda: setattr(event, "ignored", 1)), (lambda: setattr(event, "accepted", 1))
+    event.ignore, event.accept = (
+        (lambda: setattr(event, "ignored", 1)),
+        (lambda: setattr(event, "accepted", 1)),
+    )
     panel.mark_edited()
     panel.closeEvent(event)
     assert event.ignored and "Discard and Close" in panel.status_line.text()
@@ -206,7 +229,11 @@ def test_panel_release_owner_and_show_failure(panel_world, monkeypatch):
     import fontlabapp.core.signals.scope as signals
 
     with monkeypatch.context() as local:
-        local.setattr(qt.QtGui, "QPlainTextEdit", lambda *a: (_ for _ in ()).throw(RuntimeError("no edit")))
+        local.setattr(
+            qt.QtGui,
+            "QPlainTextEdit",
+            lambda *a: (_ for _ in ()).throw(RuntimeError("no edit")),
+        )
         with pytest.raises(RuntimeError):
             module.show(qt, parent, embedded=True)
         assert module._PANELS == []
@@ -219,13 +246,20 @@ def test_panel_release_owner_and_show_failure(panel_world, monkeypatch):
 def test_main_prints_error(panel_world, monkeypatch, capsys):
     module, qt, parent = panel_world
     monkeypatch.setitem(sys.modules, "fontlab", NS(MainWindow=lambda: parent))
-    monkeypatch.setattr(module, "show", lambda q, p: (_ for _ in ()).throw(ValueError("nope")))
+    monkeypatch.setattr(
+        module, "show", lambda q, p: (_ for _ in ()).throw(ValueError("nope"))
+    )
     module.main()
     assert capsys.readouterr().out == f"{module.TITLE}: nope\n"
 
 
-@pytest.mark.parametrize("master,message", [(" ", "must have a name"), ("", "must have a name"), (7, "must have a name")])
-def test_capture_info_when_master_name_unusable_then_named_refusal(mod, master, message):
+@pytest.mark.parametrize(
+    "master,message",
+    [(" ", "must have a name"), ("", "must have a name"), (7, "must have a name")],
+)
+def test_capture_info_when_master_name_unusable_then_named_refusal(
+    mod, master, message
+):
     with pytest.raises(ValueError, match=message):
         mod.capture_info(workspace([package(mod, master=master)] * 10))
 

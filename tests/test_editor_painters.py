@@ -317,7 +317,11 @@ def test_paint_when_two_painters_then_each_gets_own_save_restore():
     painters.register("after_native_layer", lambda c: None)
     _overlay(painters).paintEvent(None)
     assert painters.painter_log[-1].calls == [
-        "save", "restore", "save", "restore", "end",
+        "save",
+        "restore",
+        "save",
+        "restore",
+        "end",
     ]
 
 
@@ -363,7 +367,9 @@ def test_document_id_when_given_then_only_that_document_painted():
 
 
 def test_layer_resolver_when_given_then_layer_in_context():
-    painters, _, _ = _setup([Info(5, True)], layer_resolver=lambda info: ("layer", info.id))
+    painters, _, _ = _setup(
+        [Info(5, True)], layer_resolver=lambda info: ("layer", info.id)
+    )
     seen = []
     painters.register("after_native_layer", seen.append)
     _overlay(painters).paintEvent(None)
@@ -414,7 +420,10 @@ def test_detach_when_overlay_removed_then_destroyed_disconnected_before_delete()
     overlay = _overlay(painters)
     slots_at_delete = []
     original = overlay.deleteLater
-    overlay.deleteLater = lambda: (slots_at_delete.append(list(viewport.destroyed.slots)), original())
+    overlay.deleteLater = lambda: (
+        slots_at_delete.append(list(viewport.destroyed.slots)),
+        original(),
+    )
     painters.close()
     assert slots_at_delete == [[]], "signal disconnected before deleteLater"
 
@@ -498,7 +507,10 @@ assert not loaded, loaded
 """
     result = subprocess.run(
         [sys.executable, "-I", "-S", "-c", script, package_root],
-        capture_output=True, text=True, timeout=20, check=False,
+        capture_output=True,
+        text=True,
+        timeout=20,
+        check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
 
@@ -519,7 +531,11 @@ def test_entries_when_registered_then_typed_named_fields():
     token = painters.register("after_native_layer", callback, "all", document_id=7)
     entry = painters.painters[token]
     assert isinstance(entry, ep.PainterEntry), type(entry)
-    assert (entry.callback, entry.layer_filter, entry.document_id) == (callback, "all", 7)
+    assert (entry.callback, entry.layer_filter, entry.document_id) == (
+        callback,
+        "all",
+        7,
+    )
     attached = painters.overlays[id(viewport)]
     assert isinstance(attached, ep.OverlayEntry), type(attached)
     assert attached.viewport is viewport and attached.overlay.parent is viewport
@@ -560,7 +576,9 @@ def test_close_when_timer_stop_fails_then_kept_timer_tick_attaches_nothing():
     timer.stop = refuse
     with pytest.raises(OSError, match="stop refused"):
         painters.close()
-    assert timer in painters._kept_timers and timer.running, "still polling, still connected"
+    assert timer in painters._kept_timers and timer.running, (
+        "still polling, still connected"
+    )
     assert painters.overlays == {}
     timer.timeout.slots[0]()  # the native timer fires again after close
     assert painters.overlays == {}, "a closed registry attaches no overlay"

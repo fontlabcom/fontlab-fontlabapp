@@ -23,20 +23,40 @@ def main() -> None:
     import fly
     from fly.ap.core.scripting import current_package, show_script_dialog
     from fly.ap.proof.crossfont.model import show
-    from fly.ap.proof.reports.specialized_ui import MasterNodeReportDialog, SvgPathCommandsDialog
+    from fly.ap.proof.reports.specialized_ui import (
+        MasterNodeReportDialog,
+        SvgPathCommandsDialog,
+    )
     from fly.ap.qt.dialogs import run_standard_message_box
 
     qt = fly.qt
     parent = fly.fl.MainWindow()
     kind = qt.QtGui.QMessageBox
     if current_package() is None:
-        run_standard_message_box(qt, parent, TITLE, "Open a font first. These reports read the open fonts.", "Information", kind.Ok)
+        run_standard_message_box(
+            qt,
+            parent,
+            TITLE,
+            "Open a font first. These reports read the open fonts.",
+            "Information",
+            kind.Ok,
+        )
         return
     reports = (
         ("glyph set differences", show),
         ("composite differences", lambda: show(composites=True)),
-        ("master node report", lambda: show_script_dialog(MasterNodeReportDialog, MasterNodeReportDialog.KEY)),
-        ("SVG path commands", lambda: show_script_dialog(SvgPathCommandsDialog, SvgPathCommandsDialog.KEY)),
+        (
+            "master node report",
+            lambda: show_script_dialog(
+                MasterNodeReportDialog, MasterNodeReportDialog.KEY
+            ),
+        ),
+        (
+            "SVG path commands",
+            lambda: show_script_dialog(
+                SvgPathCommandsDialog, SvgPathCommandsDialog.KEY
+            ),
+        ),
     )
     failures = []
     for label, opener in reports:
@@ -45,7 +65,14 @@ def main() -> None:
         except (ValueError, RuntimeError, TimeoutError) as error:
             failures.append(f"{label}: {error}")
     if failures:
-        run_standard_message_box(qt, parent, TITLE, "Some reports did not open:\n" + "\n".join(failures), "Warning", kind.Ok)
+        run_standard_message_box(
+            qt,
+            parent,
+            TITLE,
+            "Some reports did not open:\n" + "\n".join(failures),
+            "Warning",
+            kind.Ok,
+        )
 
 
 if __name__ == "__main__":

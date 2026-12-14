@@ -61,9 +61,21 @@ class Component:
     def __init__(self, base, transform=None, share=False, refs=1, fail=None):
         self.vfj = {}
         self.id = next(IDS)
-        self.shapeData = NS(id=next(IDS), componentGlyph=base, componentLayer="", note="n", referenceCount=1)
+        self.shapeData = NS(
+            id=next(IDS),
+            componentGlyph=base,
+            componentLayer="",
+            note="n",
+            referenceCount=1,
+        )
         self.transform = transform or Transform(dx=5.0)
-        self.name, self.selected, self.share, self.refs, self.fail = "proto", True, share, refs, fail
+        self.name, self.selected, self.share, self.refs, self.fail = (
+            "proto",
+            True,
+            share,
+            refs,
+            fail,
+        )
         self.contours = []
         self.excluded, self.contentLocked, self.opacity = False, False, 1.0
         self.component_vfj, self.ignore = {}, set()
@@ -80,11 +92,15 @@ class Component:
         LOG.append(("clone", self.shapeData.componentGlyph))
         if self.fail is not None:
             raise self.fail
-        copy = Component(self.shapeData.componentGlyph, Transform(*self.transform.values))
+        copy = Component(
+            self.shapeData.componentGlyph, Transform(*self.transform.values)
+        )
         if self.share:
             copy.shapeData = self.shapeData
         copy.shapeData.referenceCount = self.refs
-        copy.vfj["locked"] = True  # A2 report 26: a clone serializes locked whatever the prototype says
+        copy.vfj["locked"] = (
+            True  # A2 report 26: a clone serializes locked whatever the prototype says
+        )
         return copy
 
 
@@ -97,7 +113,12 @@ class FontPR:
     """fontpr double: ``get_glyph`` returns a VFJ-shaped dict of the package glyph."""
 
     def __init__(self, package):
-        self.package, self.calls, self.fail, self.extra_element = package, [], None, False
+        self.package, self.calls, self.fail, self.extra_element = (
+            package,
+            [],
+            None,
+            False,
+        )
 
     def call(self, name, **arguments):
         self.calls.append((name, arguments))
@@ -111,7 +132,10 @@ class FontPR:
             elements = []
             for shape in layer.shapes:
                 if shape.isComponent:
-                    component = {"glyphName": shape.shapeData.componentGlyph, **shape.component_vfj}
+                    component = {
+                        "glyphName": shape.shapeData.componentGlyph,
+                        **shape.component_vfj,
+                    }
                     elements.append({"component": component, **shape.vfj})
                 else:
                     elements.append({"elementData": {"contours": []}})
@@ -136,7 +160,10 @@ def world(monkeypatch):
         Glyph("a", [Layer("L", 500), Layer("B", 520)]),
         Glyph("zero", [Layer("L", 500)]),
     )
-    qt = NS(QtCore=NS(QDateTime=NS(currentDateTimeUtc=lambda: tgc.STAMP)), QtGui=NS(QTransform=Transform))
+    qt = NS(
+        QtCore=NS(QDateTime=NS(currentDateTimeUtc=lambda: tgc.STAMP)),
+        QtGui=NS(QTransform=Transform),
+    )
     tools = FontPR(package)
     monkeypatch.setitem(sys.modules, "fontlab", native)
     monkeypatch.setitem(sys.modules, "fontpr", tools)
@@ -149,23 +176,43 @@ def build(world, wanted, target="a"):
 
 
 # ---------------------------------------------------------------- build
-def test_build_when_prototype_then_detached_retargeted_clones_in_order_and_font_unchanged(world):
-    wanted = [cc.NewComponent("A", "L"), cc.NewComponent("A", "B", 10, -5), cc.NewComponent("zero", "L", 300)]
+def test_build_when_prototype_then_detached_retargeted_clones_in_order_and_font_unchanged(
+    world,
+):
+    wanted = [
+        cc.NewComponent("A", "L"),
+        cc.NewComponent("A", "B", 10, -5),
+        cc.NewComponent("zero", "L", 300),
+    ]
     shapes = build(world, wanted)
-    assert [(s.shapeData.componentGlyph, s.shapeData.componentLayer, s.transform.values) for s in shapes] == [
+    assert [
+        (s.shapeData.componentGlyph, s.shapeData.componentLayer, s.transform.values)
+        for s in shapes
+    ] == [
         ("A", "L", (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)),
         ("A", "B", (1.0, 0.0, 0.0, 1.0, 10.0, -5.0)),
         ("zero", "L", (1.0, 0.0, 0.0, 1.0, 300.0, 0.0)),
     ]
-    assert all(s.name == "" and s.shapeData.note == "" and s.selected is False for s in shapes)
-    assert LOG == [("clone", "A")] * 3, "no history and no native command before the caller's commit"
-    assert world.proto.shapeData.componentGlyph == "A" and world.proto.transform.values[4] == 5.0
-    assert world.package.findName("a").findLayer("L").shapes == [], "nothing is in the font yet"
+    assert all(
+        s.name == "" and s.shapeData.note == "" and s.selected is False for s in shapes
+    )
+    assert LOG == [("clone", "A")] * 3, (
+        "no history and no native command before the caller's commit"
+    )
+    assert (
+        world.proto.shapeData.componentGlyph == "A"
+        and world.proto.transform.values[4] == 5.0
+    )
+    assert world.package.findName("a").findLayer("L").shapes == [], (
+        "nothing is in the font yet"
+    )
 
 
 def test_build_when_cloned_then_saved_vfj_locked_key_is_false(world):
     """D26-1: assert the glyph VFJ key; the contentLocked getter reads True on 9.0.9809 regardless."""
-    shapes = build(world, [cc.NewComponent("A", "L"), cc.NewComponent("A", "B", 10, -5)])
+    shapes = build(
+        world, [cc.NewComponent("A", "L"), cc.NewComponent("A", "B", 10, -5)]
+    )
     glyph = world.package.findName("a")
     for layer, shape in zip(glyph.layers, shapes, strict=True):
         cc.add_component(layer, shape)
@@ -184,7 +231,14 @@ def test_build_then_add_inside_one_commit_then_one_geometry_step(world):
         for layer, shape in zip(layers, shapes, strict=True):
             assert cc.add_component(layer, shape) is shape
 
-    history.commit("Unicase", layers, [target], mutate, operation="geometry", facts=facts_of(world.package))
+    history.commit(
+        "Unicase",
+        layers,
+        [target],
+        mutate,
+        operation="geometry",
+        facts=facts_of(world.package),
+    )
     assert LOG == [
         ("init", "L"), ("init", "B"), ("init", "a"),
         ("addShape", "L"), ("addShape", "B"),
@@ -224,15 +278,32 @@ def test_build_when_nothing_then_no_native_call(world):
 @pytest.mark.parametrize(
     ("item", "text"),
     [
-        (cc.NewComponent("missing", "L"), "a · L: kept; no base glyph missing with that layer"),
-        (cc.NewComponent("zero", "B"), "a · B: kept; no base glyph zero with that layer"),
-        (cc.NewComponent("", "L"), "a: kept; a component needs a base glyph and a layer"),
-        (cc.NewComponent("A", ""), "a: kept; a component needs a base glyph and a layer"),
-        (cc.NewComponent("A", "L", float("nan")), "a · L: kept; the offset must be finite numbers"),
+        (
+            cc.NewComponent("missing", "L"),
+            "a · L: kept; no base glyph missing with that layer",
+        ),
+        (
+            cc.NewComponent("zero", "B"),
+            "a · B: kept; no base glyph zero with that layer",
+        ),
+        (
+            cc.NewComponent("", "L"),
+            "a: kept; a component needs a base glyph and a layer",
+        ),
+        (
+            cc.NewComponent("A", ""),
+            "a: kept; a component needs a base glyph and a layer",
+        ),
+        (
+            cc.NewComponent("A", "L", float("nan")),
+            "a · L: kept; the offset must be finite numbers",
+        ),
     ],
     ids=["no-base", "no-layer", "empty-base", "empty-layer", "nan"],
 )
-def test_build_when_refused_then_value_error_naming_target_before_any_clone(world, item, text):
+def test_build_when_refused_then_value_error_naming_target_before_any_clone(
+    world, item, text
+):
     with pytest.raises(ValueError, match=text):
         build(world, [cc.NewComponent("A", "L"), item])
     assert LOG == []
@@ -248,15 +319,21 @@ def test_build_when_refused_then_value_error_naming_target_before_any_clone(worl
     ],
     ids=["shared-data", "references", "timeout", "native-error"],
 )
-def test_build_when_clone_fails_then_runtime_error_says_nothing_was_added(world, change, text):
+def test_build_when_clone_fails_then_runtime_error_says_nothing_was_added(
+    world, change, text
+):
     for key, value in change.items():
         setattr(world.proto, key, value)
     with pytest.raises(RuntimeError) as error:
         build(world, [cc.NewComponent("A", "L")])
     message = str(error.value)
     assert type(error.value) is RuntimeError and text in message
-    assert message.startswith("a: kept; ") and message.endswith("Nothing was added to the font.")
-    assert history.UNDO_HINT not in message and "Undo" not in message, "no Undo advice: the font is unchanged"
+    assert message.startswith("a: kept; ") and message.endswith(
+        "Nothing was added to the font."
+    )
+    assert history.UNDO_HINT not in message and "Undo" not in message, (
+        "no Undo advice: the font is unchanged"
+    )
     assert world.package.findName("a").findLayer("L").shapes == []
 
 
@@ -269,7 +346,9 @@ def test_add_component_when_layer_drops_shape_then_runtime_error(world):
         cc.add_component(layer, shapes[0])
 
 
-def test_add_component_when_layer_already_has_that_base_but_drops_new_then_runtime_error(world):
+def test_add_component_when_layer_already_has_that_base_but_drops_new_then_runtime_error(
+    world,
+):
     shapes = build(world, [cc.NewComponent("A", "L"), cc.NewComponent("A", "L")])
     layer = Layer("L", 0, [shapes[0]])
     layer.addShape = lambda shape: None
@@ -293,7 +372,13 @@ import fontlabapp.components.creation
 lazy = {'fontlabapp.core.scripting', 'PythonQt', 'fontlab', 'fontpr', 'fontgate'}
 assert not lazy & set(sys.modules), lazy & set(sys.modules)
 """
-    result = subprocess.run([sys.executable, "-I", "-S", "-c", script, root], capture_output=True, text=True, timeout=20, check=False)
+    result = subprocess.run(
+        [sys.executable, "-I", "-S", "-c", script, root],
+        capture_output=True,
+        text=True,
+        timeout=20,
+        check=False,
+    )
     assert result.returncode == 0, result.stdout + result.stderr
 
 
@@ -336,12 +421,24 @@ def test_prototype_when_style_member_unreadable_then_none(world, monkeypatch):
         ("element", {"excluded": True}),
         ("element", {"opacity": 0.4}),
     ],
-    ids=["attached", "anchor", "variation", "unknown", "nonspacing", "boolean", "locked", "excluded", "opacity"],
+    ids=[
+        "attached",
+        "anchor",
+        "variation",
+        "unknown",
+        "nonspacing",
+        "boolean",
+        "locked",
+        "excluded",
+        "opacity",
+    ],
 )
 def test_prototype_when_vfj_state_not_default_then_none_and_kept_row(world, where, vfj):
     (world.proto.component_vfj if where == "component" else world.proto.vfj).update(vfj)
     assert cc.prototype(world.package, facts_of(world.package)) is None
-    with pytest.raises(ValueError, match="a: kept; the font has no plain, unattached component"):
+    with pytest.raises(
+        ValueError, match="a: kept; the font has no plain, unattached component"
+    ):
         build(world, [cc.NewComponent("A", "L")])
     assert LOG == [], "no clone of a disqualified prototype"
 
@@ -384,17 +481,26 @@ def test_prototype_when_first_candidate_attached_then_next_qualifying_one(world)
 
 
 def test_no_prototype_text_when_read_then_no_absolute_constructor_claim():
-    assert "no component constructor is measured on this FontLab build" in cc.NO_PROTOTYPE
+    assert (
+        "no component constructor is measured on this FontLab build" in cc.NO_PROTOTYPE
+    )
     assert "gives Python no component constructor" not in cc.NO_PROTOTYPE
 
 
 # ---------------------------------------------------------------- full re-target read-back (re-review N4)
 @pytest.mark.parametrize(
     ("field", "offset"),
-    [("componentLayer", (10, -5)), ("transform", (10, -5)), ("transform", (10, 0)), ("transform", (5, -5))],
+    [
+        ("componentLayer", (10, -5)),
+        ("transform", (10, -5)),
+        ("transform", (10, 0)),
+        ("transform", (5, -5)),
+    ],
     ids=["layer", "both", "x-only", "y-only"],
 )
-def test_build_when_retarget_not_kept_then_runtime_error(world, monkeypatch, field, offset):
+def test_build_when_retarget_not_kept_then_runtime_error(
+    world, monkeypatch, field, offset
+):
     real = Component.clone
 
     def clone(self):
@@ -414,7 +520,9 @@ def test_build_when_retarget_not_kept_then_runtime_error(world, monkeypatch, fie
         return copy
 
     monkeypatch.setattr(Component, "clone", clone)
-    with pytest.raises(RuntimeError, match="did not re-target the component copy to A · B"):
+    with pytest.raises(
+        RuntimeError, match="did not re-target the component copy to A · B"
+    ):
         build(world, [cc.NewComponent("A", "B", *offset)])
 
 
@@ -430,7 +538,9 @@ def test_prototype_when_two_component_layers_then_one_vfj_read(world):
 def test_build_when_cache_shared_then_prototype_scan_reused(world):
     facts, cache = facts_of(world.package), {}
     for target in ("a", "zero"):
-        cc.build_components(world.package, target, [cc.NewComponent("A", "L")], facts, cache=cache)
+        cc.build_components(
+            world.package, target, [cc.NewComponent("A", "L")], facts, cache=cache
+        )
     assert len(world.tools.calls) == 1, "one Apply can reuse its prototype"
 
 
@@ -439,5 +549,7 @@ def test_build_when_missing_prototype_cached_then_scan_not_repeated(world):
     facts, cache = facts_of(world.package), {}
     for target in ("a", "zero"):
         with pytest.raises(ValueError, match="no plain"):
-            cc.build_components(world.package, target, [cc.NewComponent("A", "L")], facts, cache=cache)
+            cc.build_components(
+                world.package, target, [cc.NewComponent("A", "L")], facts, cache=cache
+            )
     assert len(world.tools.calls) == 1

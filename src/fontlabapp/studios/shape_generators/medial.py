@@ -1,6 +1,7 @@
 # this_file: src/fontlabapp/studios/shape_generators/medial.py
 # SPDX-License-Identifier: Apache-2.0
 """Myanmar medial-ra controls hosted with the unchanged all-master model."""
+
 from types import SimpleNamespace
 from typing import Any
 
@@ -11,9 +12,10 @@ from . import myanmar
 
 class MedialPanel(CopiesPanel):
     """Keep default U+103C resolution, width groups and whole-target refusals."""
-    HEADERS = ('Template', 'Extensions', 'Bounds / action')
+
+    HEADERS = ("Template", "Extensions", "Bounds / action")
     SELECTION = False
-    UNDO = 'create Myanmar medial-ra variants'
+    UNDO = "create Myanmar medial-ra variants"
 
     def __init__(self, tool: Any) -> None:
         self.source_type = myanmar.panel_type()
@@ -22,14 +24,17 @@ class MedialPanel(CopiesPanel):
 
     def build_controls(self, form: Any) -> None:
         self.group_count = spin(self.widget, 1, 5, 5, slot=self.contain(self.refresh))
-        row(self.widget, form, 'Width groups', self.group_count)
+        row(self.widget, form, "Width groups", self.group_count)
 
     def add_buttons(self, footer: Any) -> None:
-        button(self.widget, footer, 'Use selection', self.contain(self.reselect))
+        button(self.widget, footer, "Use selection", self.contain(self.reselect))
 
     def survey(self, package: Any, facts: Any, allow_rebuild: bool) -> list[Any]:
         self.live()
-        state = SimpleNamespace(names=self.names or [], group_count=SimpleNamespace(value=get(self.group_count.value)))
+        state = SimpleNamespace(
+            names=self.names or [],
+            group_count=SimpleNamespace(value=get(self.group_count.value)),
+        )
         return self.source_type.survey(state, package, facts, allow_rebuild)
 
     def jobs(self, rows: list[Any]) -> list[Any]:

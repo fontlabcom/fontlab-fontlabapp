@@ -38,10 +38,33 @@ HELP = "Capture current-font data, then query glyphs (name, unicode, modified). 
 
 
 FIELDS = ("name", "unicode", "modified")
-BUILTINS = {function.__name__: function for function in (
-    len, sum, min, max, sorted, str, int, float, round, set, list, dict, tuple,
-    any, all, enumerate, zip, range, bool, abs, isinstance, print,
-)}
+BUILTINS = {
+    function.__name__: function
+    for function in (
+        len,
+        sum,
+        min,
+        max,
+        sorted,
+        str,
+        int,
+        float,
+        round,
+        set,
+        list,
+        dict,
+        tuple,
+        any,
+        all,
+        enumerate,
+        zip,
+        range,
+        bool,
+        abs,
+        isinstance,
+        print,
+    )
+}
 
 
 def capture_current(status_line: Any) -> Any:
@@ -62,10 +85,15 @@ def capture_current(status_line: Any) -> Any:
 
 def snapshot_namespace(rows: tuple[tuple[str, str, str], ...]) -> dict[str, Any]:
     """Build one detached namespace; reuse the single built-in dictionary."""
-    return {"glyphs": [dict(zip(FIELDS, row)) for row in rows], "__builtins__": BUILTINS}
+    return {
+        "glyphs": [dict(zip(FIELDS, row)) for row in rows],
+        "__builtins__": BUILTINS,
+    }
 
 
-def _run_guarded(source: str, namespace: dict[str, Any], output: StringIO, guard: Any) -> str:
+def _run_guarded(
+    source: str, namespace: dict[str, Any], output: StringIO, guard: Any
+) -> str:
     """Execute under ``guard`` and return the printable result.
 
     This frame must not be traced by the host: a self-reinstalling tracer (coverage's
@@ -87,7 +115,9 @@ def _run_guarded(source: str, namespace: dict[str, Any], output: StringIO, guard
 def evaluate(source: str, namespace: dict[str, Any], seconds: float = 5.0) -> str:
     """Bound trusted Python execution; chain global/local traces and restore both."""
     if not 0 < seconds <= 60:
-        raise ValueError("Choose a query deadline greater than 0 and at most 60 seconds.")
+        raise ValueError(
+            "Choose a query deadline greater than 0 and at most 60 seconds."
+        )
     previous = sys.gettrace()
     if previous is not None and not callable(previous):
         # Refuse an opaque trace object; None permits normal untraced panel slots.
@@ -112,7 +142,9 @@ def evaluate(source: str, namespace: dict[str, Any], seconds: float = 5.0) -> st
         previous_opcodes = frame.f_trace_opcodes
         if watched:
             previous_opcodes = query_frames.setdefault(frame, previous_opcodes)
-            frame.f_trace_opcodes = True  # Single-line loops can have no further line events.
+            frame.f_trace_opcodes = (
+                True  # Single-line loops can have no further line events.
+            )
             check()
 
         def local_trace(frame: Any, event: str, arg: Any) -> Any:
@@ -154,7 +186,11 @@ def show(qt: Any, parent: Any, *, embedded: bool = False) -> Any:
         """Keep controls and callback references until native cleanup succeeds."""
 
         def __init__(self) -> None:
-            gui.QWidget.__init__(self, parent, core.Qt.WindowFlags(core.Qt.Tool | core.Qt.WindowStaysOnTopHint))
+            gui.QWidget.__init__(
+                self,
+                parent,
+                core.Qt.WindowFlags(core.Qt.Tool | core.Qt.WindowStaysOnTopHint),
+            )
             self.setWindowTitle(TITLE)
             self.setAttribute(core.Qt.WA_QuitOnClose, False)
             self.resize(700, 500)
@@ -164,7 +200,9 @@ def show(qt: Any, parent: Any, *, embedded: bool = False) -> Any:
             self.status_line = gui.QLabel(HELP, self)
             self.status_line.setWordWrap(True)
             self.box.addWidget(self.status_line)
-            self.scope = signals.Scope(lambda error: self.status_line.setText(str(error)))
+            self.scope = signals.Scope(
+                lambda error: self.status_line.setText(str(error))
+            )
             self.scope.connect(self.destroyed, lambda *args: self.release_owner())
 
         def add_button(self, text: str, action: Any) -> None:
@@ -198,9 +236,13 @@ def show(qt: Any, parent: Any, *, embedded: bool = False) -> Any:
             """Replace old output with one complete current-font snapshot."""
             self.stop_owned()
             self.output_box.setPlainText("")
-            self.query_namespace = snapshot_namespace(tuple(capture_current(self.status_line).rows))
+            self.query_namespace = snapshot_namespace(
+                tuple(capture_current(self.status_line).rows)
+            )
             count = len(self.query_namespace["glyphs"])
-            self.status_line.setText(f"Ready: {count} glyphs. Capture resets variables.")
+            self.status_line.setText(
+                f"Ready: {count} glyphs. Capture resets variables."
+            )
             getattr(self, "lab_refresh_preview", lambda: None)()
 
         def stop_query(self) -> None:
@@ -222,23 +264,31 @@ def show(qt: Any, parent: Any, *, embedded: bool = False) -> Any:
                 result = evaluate(source, self.query_namespace, seconds)
             except Exception as error:  # noqa: BLE001 - trusted console boundary
                 self.output_box.setPlainText(f"{type(error).__name__}: {error}")
-                self.status_line.setText("Query failed. Correct the input or adjust its deadline.")
+                self.status_line.setText(
+                    "Query failed. Correct the input or adjust its deadline."
+                )
                 return
             self.output_box.setPlainText(result)
-            self.status_line.setText("Result from the captured snapshot. Capture after font edits.")
+            self.status_line.setText(
+                "Result from the captured snapshot. Capture after font edits."
+            )
 
     panel = Panel()
     _PANELS.append(panel)
     try:
         panel.query_namespace = None
-        panel.box.addWidget(gui.QLabel("Query deadline (seconds; Python events only)", panel))
+        panel.box.addWidget(
+            gui.QLabel("Query deadline (seconds; Python events only)", panel)
+        )
         panel.deadline_control = gui.QDoubleSpinBox(panel)
         panel.deadline_control.setRange(0.01, 60.0)
         panel.deadline_control.setValue(5.0)
         panel.box.addWidget(panel.deadline_control)
         panel.query_entry = gui.QLineEdit(panel)
         panel.query_entry.setText("len(glyphs)")
-        panel.scope.connect(panel.query_entry.returnPressed, lambda *args: panel.run_query())
+        panel.scope.connect(
+            panel.query_entry.returnPressed, lambda *args: panel.run_query()
+        )
         panel.box.addWidget(panel.query_entry)
         panel.output_box = gui.QPlainTextEdit(panel)
         panel.output_box.setReadOnly(True)
@@ -262,6 +312,7 @@ def show(qt: Any, parent: Any, *, embedded: bool = False) -> Any:
 def main() -> None:
     """Resolve the running FontLab window lazily; never create an application."""
     from fontlabapp import _native
+
     fl = _native("fontlab")
     qt = _native("PythonQt")
 

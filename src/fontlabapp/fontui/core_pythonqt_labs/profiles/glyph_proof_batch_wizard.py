@@ -187,7 +187,6 @@ def main(parent: Any = None) -> Any:
     return show_script_dialog(Dialog, "dialogs_trivialwizard")
 
 
-
 def build(parent: Any) -> Any:
     """Build this retained workflow inside its lab tab."""
     return main(parent)

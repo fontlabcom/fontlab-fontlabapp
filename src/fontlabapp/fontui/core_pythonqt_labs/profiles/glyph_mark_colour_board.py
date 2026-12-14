@@ -112,8 +112,13 @@ def board_snapshot(
 
 
 def apply_mark(
-    context: tuple[int, int, str], identity: int, name: str, mark: int
-, *, disclosure: dict[str, Any] | None = None) -> bool:
+    context: tuple[int, int, str],
+    identity: int,
+    name: str,
+    mark: int,
+    *,
+    disclosure: dict[str, Any] | None = None,
+) -> bool:
     """Set one glyph mark and check overrides without assuming propagation.
 
     Native propagation to layers that share the old glyph mark is unverified;
@@ -175,6 +180,7 @@ def apply_mark(
         read_back=read_back,
     )
     import fly.ap.core.edit_guards as _guards
+
     _guards.disclose(result, disclosure)
     if result.mismatches:
         raise history.PartialWriteError(
@@ -275,6 +281,7 @@ def panel_type(qt: Any) -> type:
         def dropEvent(self, event: Any) -> None:
             """One drop is one metadata action; partial failures keep the Undo hint."""
             import fly.ap.core.edit_guards as result_guards
+
             disclosure = {"pending_updates": (), "pending_note": ""}
             try:
                 mark = self.dropped_mark(event)
@@ -283,16 +290,24 @@ def panel_type(qt: Any) -> type:
                     self.glyph_identity,
                     self.glyph_name,
                     mark,
-                disclosure=disclosure)
-                self.setText(result_guards.append_note(self.glyph_name + f"\nMark {mark}", disclosure))
+                    disclosure=disclosure,
+                )
+                self.setText(
+                    result_guards.append_note(
+                        self.glyph_name + f"\nMark {mark}", disclosure
+                    )
+                )
                 css = next(row[2] for row in SWATCHES if row[1] == mark)
                 self.setStyleSheet(
                     f"background: {css}; border: 1px solid #808080; padding: 8px;"
                 )
                 self.board_owner.message.setText(
-                    result_guards.append_note("Mark applied; one Edit > Undo step."
-                    if changed
-                    else "Mark already has that colour; no change.", disclosure)
+                    result_guards.append_note(
+                        "Mark applied; one Edit > Undo step."
+                        if changed
+                        else "Mark already has that colour; no change.",
+                        disclosure,
+                    )
                 )
                 event.setDropAction(core.Qt.CopyAction)
                 event.accept()
@@ -426,8 +441,8 @@ def main() -> Any:
     return scripting.show_script_dialog(panel_type(qt), KEY)
 
 
-
 def build(parent: Any) -> Any:
     """Build this retained workflow inside its lab tab."""
     from fly import qt
+
     return panel_type(qt)(parent)

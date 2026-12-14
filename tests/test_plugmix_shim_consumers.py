@@ -33,24 +33,43 @@ def _offences_in(source: str, rel: str, package: list[str]) -> list[str]:
             target = _resolve(node, package)
             names = [f"{target}.{a.name}" for a in node.names]
             if _is_legacy(target) or any(_is_legacy(n) for n in names):
-                found.append(f"{rel}:{node.lineno} from-import {'.' * node.level}{node.module or ''}")
+                found.append(
+                    f"{rel}:{node.lineno} from-import {'.' * node.level}{node.module or ''}"
+                )
         elif isinstance(node, ast.Import):
-            found += [f"{rel}:{node.lineno} import {a.name}" for a in node.names if _is_legacy(a.name)]
-        elif isinstance(node, ast.Constant) and isinstance(node.value, str) and LEGACY in node.value:
+            found += [
+                f"{rel}:{node.lineno} import {a.name}"
+                for a in node.names
+                if _is_legacy(a.name)
+            ]
+        elif (
+            isinstance(node, ast.Constant)
+            and isinstance(node.value, str)
+            and LEGACY in node.value
+        ):
             if (rel, node.value) not in ALLOWED_STRINGS:
-                found.append(f"{rel}:{node.lineno} string or docstring names {LEGACY} (allowed: ALLOWED_STRINGS)")
+                found.append(
+                    f"{rel}:{node.lineno} string or docstring names {LEGACY} (allowed: ALLOWED_STRINGS)"
+                )
     return found
 
 
 def _offences(path: Path) -> list[str]:
-    return _offences_in(path.read_text(encoding="utf-8"), path.relative_to(SRC).as_posix(), _package(path))
+    return _offences_in(
+        path.read_text(encoding="utf-8"),
+        path.relative_to(SRC).as_posix(),
+        _package(path),
+    )
 
 
 def test_app_modules_when_scanned_then_none_outside_the_shim_name_fontlabapp_plugmix():
     modules = [p for p in SRC.rglob("*.py") if SHIM not in p.parents]
     assert modules, "the scan must see the App sources"
     offences = [item for path in modules for item in _offences(path)]
-    assert offences == [], "use fontlabapp.plugins; only the shim itself keeps the old name:\n" + "\n".join(offences)
+    assert offences == [], (
+        "use fontlabapp.plugins; only the shim itself keeps the old name:\n"
+        + "\n".join(offences)
+    )
 
 
 def test_scan_when_relative_or_absolute_legacy_import_then_flagged():
@@ -67,5 +86,10 @@ def test_scan_when_relative_or_absolute_legacy_import_then_flagged():
 
 def test_scan_when_similar_or_unrelated_import_then_not_flagged():
     package = ["fontlabapp", "glyphs"]
-    for source in ("from ..plugmixer import x", "from .. import plugins", "from . import identity", "import fontlabapp.plugins"):
+    for source in (
+        "from ..plugmixer import x",
+        "from .. import plugins",
+        "from . import identity",
+        "import fontlabapp.plugins",
+    ):
         assert _offences_in(source, "glyphs/m.py", package) == [], source

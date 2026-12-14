@@ -39,10 +39,15 @@ STALE = "Anchors changed since the dry run; press Refresh."
 #: Every partly-applied message ends with this hint (as Anchor Studio).
 ROUNDING_NOTE = "Check Preferences > Rounding."
 ALLOW_AUTO_LABEL = "Edit bases of auto glyphs anyway"
-SAME_FONT = "Choose two different fonts: the source font cannot also be the destination."
+SAME_FONT = (
+    "Choose two different fonts: the source font cannot also be the destination."
+)
 
 # Copy Anchors From Glyph
-MODES = ["Add and move (keep other anchors)", "Replace (remove anchors the source lacks)"]
+MODES = [
+    "Add and move (keep other anchors)",
+    "Replace (remove anchors the source lacks)",
+]
 SCALE_LABEL = "Scale x by advance-width ratio"
 # Mirror Across Masters
 ONLY_MISSING = "Only add missing anchors"
@@ -321,7 +326,11 @@ def import_changes(
 # ---------------------------------------------------------------- From glyph
 def point_text(point: tuple[float, float] | None) -> str:
     """``"x, y"`` of a point, or "–" for none."""
-    return "–" if point is None else f"{anchor_writer.fmt(point[0])}, {anchor_writer.fmt(point[1])}"
+    return (
+        "–"
+        if point is None
+        else f"{anchor_writer.fmt(point[0])}, {anchor_writer.fmt(point[1])}"
+    )
 
 
 def copy_changes(source: Any, target: Any, scale: bool, replace: bool) -> list[Any]:
@@ -336,7 +345,14 @@ def copy_changes(source: Any, target: Any, scale: bool, replace: bool) -> list[A
         if old == new:
             continue
         edit = ("remove", name, None) if new is None else ("set", name, new)
-        rows.append(anchor_writer.Change(name, point_text(old), "removed" if new is None else point_text(new), edit))
+        rows.append(
+            anchor_writer.Change(
+                name,
+                point_text(old),
+                "removed" if new is None else point_text(new),
+                edit,
+            )
+        )
     return rows
 
 
@@ -352,7 +368,9 @@ def copy_planner(source: Any, scale: bool, replace: bool) -> Callable[..., list[
     return plan
 
 
-def mirror_planner(source_master: str, scale: bool, only_missing: bool) -> Callable[..., list[Any]]:
+def mirror_planner(
+    source_master: str, scale: bool, only_missing: bool
+) -> Callable[..., list[Any]]:
     """Mirror Across Masters planner: copy ``source_master`` into each target master."""
 
     def plan(glyph: Any, master: str, layer: Any) -> list[Any]:
@@ -364,7 +382,9 @@ def mirror_planner(source_master: str, scale: bool, only_missing: bool) -> Calla
     return plan
 
 
-def mirror_targets(masters: list[str], ticked: Iterable[str], source_master: str) -> list[str]:
+def mirror_targets(
+    masters: list[str], ticked: Iterable[str], source_master: str
+) -> list[str]:
     """The ticked target masters without the source; refuse as the original did."""
     if len(masters) < 2:
         raise ValueError(ONE_MASTER)
@@ -374,7 +394,9 @@ def mirror_targets(masters: list[str], ticked: Iterable[str], source_master: str
     return chosen
 
 
-def derive_planner(package: Any, names: list[str], masters: list[str]) -> Callable[..., list[Any]]:
+def derive_planner(
+    package: Any, names: list[str], masters: list[str]
+) -> Callable[..., list[Any]]:
     """Derive Anchors From Components planner over the whole font and every master."""
     notes: dict[tuple[str, str], list[Any]] = {}
     inferred = derived_points(package, names, masters, notes)
@@ -393,7 +415,9 @@ def catalog_names() -> list[str]:
     return [row[0] for row in _backends.catalog.capture().rows]
 
 
-def csv_planner(records: dict, glyphs: list[Any], master: str) -> Callable[..., list[Any]]:
+def csv_planner(
+    records: dict, glyphs: list[Any], master: str
+) -> Callable[..., list[Any]]:
     """Add Anchors From File planner on the current master; refuse as the original did."""
     if set(records) != {glyph.name for glyph in glyphs}:
         raise ValueError("CSV glyph rows changed; press Load.")
@@ -463,11 +487,15 @@ def rebuild_note(facts: Any, names: Iterable[str]) -> str:
     found = sorted({d for name in wanted for d in facts.dependants(name)} - wanted)
     if not found:
         return ""
-    shown = ", ".join(found[:5]) + (f" +{len(found) - 5} more" if len(found) > 5 else "")
+    shown = ", ".join(found[:5]) + (
+        f" +{len(found) - 5} more" if len(found) > 5 else ""
+    )
     return f"FontLab rebuilds auto glyphs {shown}; their anchors and locks may change and Undo does not restore them"
 
 
-def dry_run(glyphs: list[Any], masters: list[str], planner: Callable[..., list[Any]], facts: Any) -> Dry:
+def dry_run(
+    glyphs: list[Any], masters: list[str], planner: Callable[..., list[Any]], facts: Any
+) -> Dry:
     """Plan once with ``anchors.writer.collect`` and decide whether Apply may run.
 
     Auto layers are listed as skipped; a glyph that owns auto layers is
@@ -491,12 +519,25 @@ def dry_run(glyphs: list[Any], masters: list[str], planner: Callable[..., list[A
     rows = []
     for label, change in plan.rows:
         name, _, master = label.partition(" · ")
-        rows.append((name, master or None, (change.name, change.old, change.problem or change.new)))
+        rows.append(
+            (
+                name,
+                master or None,
+                (change.name, change.old, change.problem or change.new),
+            )
+        )
     return Dry(plan.work, rows, plan.skipped, problem, frozenset(bases), rebuild_note(facts, bases),
                fingerprint(plan.work))  # fmt: skip
 
 
-def apply(tool: Any, action: str, dry: Dry, replan: Callable[[], Dry | None], *, allow_bases: bool = False) -> bool:
+def apply(
+    tool: Any,
+    action: str,
+    dry: Dry,
+    replan: Callable[[], Dry | None],
+    *,
+    allow_bases: bool = False,
+) -> bool:
     """Write exactly the edits of ``dry`` as one named Undo step.
 
     ``replan`` builds the same plan from the live font; when it differs from
@@ -511,13 +552,20 @@ def apply(tool: Any, action: str, dry: Dry, replan: Callable[[], Dry | None], *,
     if dry.bases and not allow_bases:
         raise ValueError(f'{dry.note}. Tick "{ALLOW_AUTO_LABEL}" to go on.')
     live = replan() if tool.package is not None else None
-    if live is None or live.shown != dry.shown or live.problem or live.bases != dry.bases:
+    if (
+        live is None
+        or live.shown != dry.shown
+        or live.problem
+        or live.bases != dry.bases
+    ):
         raise ValueError(STALE)
     work = live.work
     label = f"{APP}: {action} {subject(glyph.name for glyph, _, _ in work)}"
     glyphs = list({glyph.name: glyph for glyph, _, _ in work}.values())
     layers = [layer for _, layer, _ in work]
-    prepared = [(layer, anchor_writer.prepare(layer, edits)) for _, layer, edits in work]
+    prepared = [
+        (layer, anchor_writer.prepare(layer, edits)) for _, layer, edits in work
+    ]
     before = [anchor_writer.anchor_points(layer) for layer in layers]
 
     def mutate() -> None:
@@ -532,12 +580,18 @@ def apply(tool: Any, action: str, dry: Dry, replan: Callable[[], Dry | None], *,
     if committed is None:
         return False
     if committed.mismatches:
-        tool.say(f"Partly applied: {label}. " + "; ".join(committed.mismatches) + f". {ROUNDING_NOTE}")
+        tool.say(
+            f"Partly applied: {label}. "
+            + "; ".join(committed.mismatches)
+            + f". {ROUNDING_NOTE}"
+        )
         return True
     plural = anchor_writer.plural
     note = f" · {plural(len(dry.skipped), 'auto layer')} skipped" if dry.skipped else ""
     note += f" · {committed.pending_note}" if committed.pending_note else ""
-    tool.say(f"{label}. Changed {plural(live.anchors, 'anchor')} on {plural(len(work), 'layer')}{note}")
+    tool.say(
+        f"{label}. Changed {plural(live.anchors, 'anchor')} on {plural(len(work), 'layer')}{note}"
+    )
     return True
 
 
@@ -565,18 +619,34 @@ def font_label(row: Any) -> str:
     return f"{row.label or 'Untitled'} [#{row.identity}]"
 
 
-def font_options(*, relative: bool = False, italic: bool = False, angle: int = 10, rename: bool = True,
-                 rename_destination: bool = True, suffix: str = ".bak", specific: str | None = None) -> Any:
+def font_options(
+    *,
+    relative: bool = False,
+    italic: bool = False,
+    angle: int = 10,
+    rename: bool = True,
+    rename_destination: bool = True,
+    suffix: str = ".bak",
+    specific: str | None = None,
+) -> Any:
     """``anchors.crossfont.model.Options`` with the original defaults."""
-    return crossfont.model.Options(relative, italic, angle, rename, rename_destination, suffix, specific)
+    return crossfont.model.Options(
+        relative, italic, angle, rename, rename_destination, suffix, specific
+    )
 
 
 def _capture(args: tuple) -> Any:
     return crossfont.capture.read(*args, monotonic() + 3)
 
 
-def fonts_preview(source: int, destination: int, source_layer: str, destination_layer: str,
-                  only_selected: bool, options: Any) -> FontsPlan:
+def fonts_preview(
+    source: int,
+    destination: int,
+    source_layer: str,
+    destination_layer: str,
+    only_selected: bool,
+    options: Any,
+) -> FontsPlan:
     """Capture both fonts and list every edit ``copy_layer`` plans (no native name normalisation)."""
     if source == destination:
         raise ValueError(SAME_FONT)
@@ -586,17 +656,25 @@ def fonts_preview(source: int, destination: int, source_layer: str, destination_
     for name, left, right, src, dst in snapshot.layers:
         if src is None or dst is None:
             continue
-        result = crossfont.model.copy_layer(src.pins, dst.pins, src.width, dst.width, options)
+        result = crossfont.model.copy_layer(
+            src.pins, dst.pins, src.width, dst.width, options
+        )
         if not result.edits:
             continue
         if dst.automatic and not problem:
-            problem = "Automatic destination layers cannot safely receive copied anchors."
+            problem = (
+                "Automatic destination layers cannot safely receive copied anchors."
+            )
         names.append(name)
         for edit in result.edits:
             anchors += edit.action == "add"
             point = f"{anchor_writer.fmt(edit.pin.x)}, {anchor_writer.fmt(edit.pin.y)}"
-            rows.append((name, right, (f"{left} → {right}", edit.action, edit.pin.name, point)))
-    return FontsPlan(args, options, snapshot, rows, list(dict.fromkeys(names)), anchors, problem)
+            rows.append(
+                (name, right, (f"{left} → {right}", edit.action, edit.pin.name, point))
+            )
+    return FontsPlan(
+        args, options, snapshot, rows, list(dict.fromkeys(names)), anchors, problem
+    )
 
 
 def fonts_apply(tool: Any, plan: FontsPlan, source_label: str) -> bool:
@@ -619,7 +697,8 @@ def fonts_apply(tool: Any, plan: FontsPlan, source_label: str) -> bool:
         tool.say(f"Partly applied: {label}. {error}")
         return True
     lines = list(result["skipped"]) + [
-        f"Zero source advance: {name}/{anchor}; used absolute x." for name, anchor in result["zero_advance"]
+        f"Zero source advance: {name}/{anchor}; used absolute x."
+        for name, anchor in result["zero_advance"]
     ]
     summary = f"Copied {result['anchors']} anchors across {result['layers']} layers."
     if not result["anchors"]:
@@ -629,11 +708,51 @@ def fonts_apply(tool: Any, plan: FontsPlan, source_label: str) -> bool:
 
 
 __all__ = [
-    "ALLOW_AUTO_LABEL", "ALL_MASTERS", "APP", "CSV_FILTER", "CSV_INFO", "CSV_TITLE", "MODES", "NO_TARGETS",
-    "ONE_MASTER", "ONLY_MISSING", "ROUNDING_NOTE", "SAME_FONT", "SCALE_LABEL", "STALE", "Dry", "FontsPlan",
-    "Matrix", "apply", "attachment_in_base", "auto_facts", "catalog_names", "coefficients", "copy_changes", "copy_planner",
-    "csv_glyphs", "csv_planner", "derive_planner", "derived_points", "dry_run", "file_table", "find_glyphs",
-    "fingerprint", "font_label", "font_options", "font_rows", "fonts_apply", "fonts_preview", "import_changes",
-    "layer_evidence", "load_table", "mirror_changes", "mirror_planner", "mirror_targets", "parse_table",
-    "point_text", "rebuild_note", "subject",
+    "ALLOW_AUTO_LABEL",
+    "ALL_MASTERS",
+    "APP",
+    "CSV_FILTER",
+    "CSV_INFO",
+    "CSV_TITLE",
+    "MODES",
+    "NO_TARGETS",
+    "ONE_MASTER",
+    "ONLY_MISSING",
+    "ROUNDING_NOTE",
+    "SAME_FONT",
+    "SCALE_LABEL",
+    "STALE",
+    "Dry",
+    "FontsPlan",
+    "Matrix",
+    "apply",
+    "attachment_in_base",
+    "auto_facts",
+    "catalog_names",
+    "coefficients",
+    "copy_changes",
+    "copy_planner",
+    "csv_glyphs",
+    "csv_planner",
+    "derive_planner",
+    "derived_points",
+    "dry_run",
+    "file_table",
+    "find_glyphs",
+    "fingerprint",
+    "font_label",
+    "font_options",
+    "font_rows",
+    "fonts_apply",
+    "fonts_preview",
+    "import_changes",
+    "layer_evidence",
+    "load_table",
+    "mirror_changes",
+    "mirror_planner",
+    "mirror_targets",
+    "parse_table",
+    "point_text",
+    "rebuild_note",
+    "subject",
 ]

@@ -540,4 +540,3 @@ def main() -> Any:
     except (ValueError, RuntimeError, TimeoutError) as error:
         print(f"{TITLE}: {error}")
         return None
-

@@ -52,7 +52,11 @@ class Callbacks:
 
 def _item(value: Any) -> Any:
     item = QtGui.QStandardItem()
-    shown = value if isinstance(value, (int, float)) and not isinstance(value, bool) else str(value)
+    shown = (
+        value
+        if isinstance(value, (int, float)) and not isinstance(value, bool)
+        else str(value)
+    )
     item.setData(shown, QtCore.Qt.DisplayRole)
     item.setEditable(False)
     return item
@@ -61,7 +65,9 @@ def _item(value: Any) -> Any:
 class GlyphTable(Owned):
     """Owned sortable, resizable, filterable glyph table; see the module text."""
 
-    def __init__(self, columns: Sequence[str], parent: Any = None, layer_column: bool = False):
+    def __init__(
+        self, columns: Sequence[str], parent: Any = None, layer_column: bool = False
+    ):
         super().__init__(parent)
         self.columns = tuple(columns)
         self.layer_column = bool(layer_column)
@@ -88,14 +94,24 @@ class GlyphTable(Owned):
         self.layout.addWidget(self.filter_box)
         self.layout.addWidget(self.view)
         self.connect(self.filter_box.textChanged, self.proxy.setFilterFixedString)
-        self.connect(self.view.selectionModel().currentRowChanged, self._current_changed)
+        self.connect(
+            self.view.selectionModel().currentRowChanged, self._current_changed
+        )
 
     def set_rows(self, rows: Sequence[GlyphRow]) -> None:
         """Replace every row; sorting and the filter stay as the user set them."""
         self.rows = [GlyphRow(*row) for row in rows]
         self.model.setRowCount(0)
         for row in self.rows:
-            cells = [row.glyph_name, *(("" if row.layer is None else row.layer,) if self.layer_column else ()), *row.values]
+            cells = [
+                row.glyph_name,
+                *(
+                    ("" if row.layer is None else row.layer,)
+                    if self.layer_column
+                    else ()
+                ),
+                *row.values,
+            ]
             self.model.appendRow([_item(value) for value in cells])
 
     def _current_changed(self, current: Any, *args: Any) -> None:

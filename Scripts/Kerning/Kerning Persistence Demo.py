@@ -29,12 +29,21 @@ def main() -> None:
     parent = fly.fl.MainWindow()
     kind = qt.QtGui.QMessageBox
     if current_package() is None:
-        run_standard_message_box(qt, parent, TITLE, "Open a font first. The audit reads its kerning.", "Information", kind.Ok)
+        run_standard_message_box(
+            qt,
+            parent,
+            TITLE,
+            "Open a font first. The audit reads its kerning.",
+            "Information",
+            kind.Ok,
+        )
         return
     try:
         show_script_dialog(KerningPersistenceDialog, KerningPersistenceDialog.KEY)
     except (ValueError, RuntimeError, TimeoutError) as error:
-        run_standard_message_box(qt, parent, TITLE, f"The audit did not open: {error}", "Warning", kind.Ok)
+        run_standard_message_box(
+            qt, parent, TITLE, f"The audit did not open: {error}", "Warning", kind.Ok
+        )
 
 
 if __name__ == "__main__":

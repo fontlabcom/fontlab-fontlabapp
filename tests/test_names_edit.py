@@ -83,7 +83,12 @@ def font(log=None):
     return Native(
         [
             Glyph(log, "A", 1, [Layer(log, "A/Regular"), Layer(log, "A/Bold")]),
-            Glyph(log, "Aacute", 2, [Layer(log, "Aacute/Regular", auto=True, bases=("A", "acute"))]),
+            Glyph(
+                log,
+                "Aacute",
+                2,
+                [Layer(log, "Aacute/Regular", auto=True, bases=("A", "acute"))],
+            ),
             Glyph(log, "acute", 3, [Layer(log, "acute/Regular")]),
             Glyph(log, "B", 4, [Layer(log, "B/Regular")]),
             Glyph(log, "empty", 5, []),
@@ -139,7 +144,11 @@ def test_refusal_when_operation_then_policy_reason(name, operation, reason):
 def test_editable_when_names_mixed_then_split_in_order():
     ok, refused = ne.editable(ne.scan(font()), ["B", "A", "Aacute", "acute"], "rename")
     assert ok == ["B"]
-    assert refused == {"A": "base of auto Aacute", "Aacute": "has auto layers", "acute": "base of auto Aacute"}
+    assert refused == {
+        "A": "base of auto Aacute",
+        "Aacute": "has auto layers",
+        "acute": "base of auto Aacute",
+    }
 
 
 def test_fresh_facts_when_same_font_and_settled_then_new_scan():
@@ -156,7 +165,9 @@ def test_fresh_facts_when_updates_pending_then_disclosed_and_queue_kept():
     native = font()
     native.pending = [2]
     facts = ne.fresh_facts(3, native=native)
-    assert not hasattr(facts, "pending_updates"), "Only commit captures the pre-write queue"
+    assert not hasattr(facts, "pending_updates"), (
+        "Only commit captures the pre-write queue"
+    )
     assert native.pending == [2]
 
 
@@ -165,7 +176,15 @@ def test_commit_when_entries_then_all_layers_inited_one_notify_layers_then_glyph
     facts = ne.scan(native)
     log = native.log
     entries = [facts.entries["B"], facts.entries["A"]]
-    ne.commit("Notes", entries, lambda: log.append(("mutate",)), operation="metadata", facts=facts, native=native, stamp=STAMP)
+    ne.commit(
+        "Notes",
+        entries,
+        lambda: log.append(("mutate",)),
+        operation="metadata",
+        facts=facts,
+        native=native,
+        stamp=STAMP,
+    )
     assert log == [
         ("init", "B/Regular"),
         ("init", "A/Regular"),
@@ -185,7 +204,15 @@ def test_commit_when_rename_base_of_auto_then_refused_before_history():
     native = font()
     facts = ne.scan(native)
     with pytest.raises(ValueError, match="A: base of auto Aacute"):
-        ne.commit("Rename", [facts.entries["A"]], lambda: None, operation="rename", facts=facts, native=native, stamp=STAMP)
+        ne.commit(
+            "Rename",
+            [facts.entries["A"]],
+            lambda: None,
+            operation="rename",
+            facts=facts,
+            native=native,
+            stamp=STAMP,
+        )
     assert native.log == []
 
 
@@ -193,7 +220,15 @@ def test_commit_when_auto_owner_then_refused_even_for_metadata():
     native = font()
     facts = ne.scan(native)
     with pytest.raises(ValueError, match="has auto layers|auto layer"):
-        ne.commit("Tags", [facts.entries["Aacute"]], lambda: None, operation="metadata", facts=facts, native=native, stamp=STAMP)
+        ne.commit(
+            "Tags",
+            [facts.entries["Aacute"]],
+            lambda: None,
+            operation="metadata",
+            facts=facts,
+            native=native,
+            stamp=STAMP,
+        )
     assert native.log == []
 
 
@@ -204,8 +239,18 @@ def test_commit_when_mutate_fails_then_partial_write_error_with_undo_text():
     def mutate():
         raise OSError("name setter refused")
 
-    with pytest.raises(history.PartialWriteError, match="Native changes may remain; use Edit > Undo"):
-        ne.commit("Rename", [facts.entries["B"]], mutate, operation="rename", facts=facts, native=native, stamp=STAMP)
+    with pytest.raises(
+        history.PartialWriteError, match="Native changes may remain; use Edit > Undo"
+    ):
+        ne.commit(
+            "Rename",
+            [facts.entries["B"]],
+            mutate,
+            operation="rename",
+            facts=facts,
+            native=native,
+            stamp=STAMP,
+        )
     assert ("notify", "Rename", ["B/Regular", "B"]) in native.log
 
 
@@ -216,8 +261,19 @@ def test_commit_when_unicode_window_given_then_guards_run(monkeypatch):
     facts = ne.scan(native)
     seen = []
     monkeypatch.setattr(guards, "require_selection_window", seen.append)
-    monkeypatch.setattr(guards, "require_no_editors", lambda **_: seen.append("editors"))
-    ne.commit("Unicode", [facts.entries["B"]], lambda: None, operation="unicode", facts=facts, native=native, stamp=STAMP, window=3)
+    monkeypatch.setattr(
+        guards, "require_no_editors", lambda **_: seen.append("editors")
+    )
+    ne.commit(
+        "Unicode",
+        [facts.entries["B"]],
+        lambda: None,
+        operation="unicode",
+        facts=facts,
+        native=native,
+        stamp=STAMP,
+        window=3,
+    )
     assert seen == [3, "editors"]
 
 
@@ -225,8 +281,14 @@ def test_commit_when_read_back_given_then_mismatches_returned():
     native = font()
     facts = ne.scan(native)
     result = ne.commit(
-        "Notes", [facts.entries["B"]], lambda: None, operation="metadata", facts=facts,
-        native=native, stamp=STAMP, read_back=lambda: ["B: note not stored"],
+        "Notes",
+        [facts.entries["B"]],
+        lambda: None,
+        operation="metadata",
+        facts=facts,
+        native=native,
+        stamp=STAMP,
+        read_back=lambda: ["B: note not stored"],
     )
     assert result.mismatches == ("B: note not stored",)
 
@@ -252,6 +314,9 @@ assert 'fontlabapp.core.scripting' not in sys.modules
 """
     result = subprocess.run(
         [sys.executable, "-I", "-S", "-c", script, package_root],
-        capture_output=True, text=True, timeout=20, check=False,
+        capture_output=True,
+        text=True,
+        timeout=20,
+        check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr

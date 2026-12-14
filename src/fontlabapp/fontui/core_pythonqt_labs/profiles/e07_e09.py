@@ -1,6 +1,7 @@
 # this_file: src/fontlabapp/fontui/core_pythonqt_labs/profiles/e07_e09.py
 # SPDX-License-Identifier: Apache-2.0
 """Exact retained proof, Unicode and review profiles, imported only on use."""
+
 from functools import partial
 from importlib import import_module
 from typing import Any
@@ -24,8 +25,14 @@ def character_map(part: int, parent: Any) -> Any:
 
 PROFILES = {
     "E07": (
-        ("Glyph Batch Recipe Settings", partial(build_profile, "glyph_batch_recipe_settings")),
-        ("Glyph Proof Batch Wizard", partial(build_profile, "glyph_proof_batch_wizard")),
+        (
+            "Glyph Batch Recipe Settings",
+            partial(build_profile, "glyph_batch_recipe_settings"),
+        ),
+        (
+            "Glyph Proof Batch Wizard",
+            partial(build_profile, "glyph_proof_batch_wizard"),
+        ),
         ("Glyph Proof Groups", partial(build_profile, "glyph_proof_groups")),
         ("Glyph Proof Worksheet", partial(build_profile, "glyph_proof_worksheet")),
         ("Pair Proof Generator", partial(build_profile, "pair_proof_generator")),
@@ -38,7 +45,10 @@ PROFILES = {
         ("Glyph Encoding Chart", partial(build_profile, "glyph_encoding_chart")),
         ("Glyph Character Map", partial(character_map, 2)),
         ("Glyph Character Map - Styles", partial(character_map, 3)),
-        ("Proof Text Coverage Dialog", partial(build_profile, "proof_text_coverage_dialog")),
+        (
+            "Proof Text Coverage Dialog",
+            partial(build_profile, "proof_text_coverage_dialog"),
+        ),
         ("Unicode Issues Dock", partial(build_profile, "unicode_issues_dock")),
         ("Apply Unicode Map", partial(build_profile, "apply_unicode_map")),
     ),

@@ -56,18 +56,30 @@ def checked(text: str) -> str:
     if any(char in text for char in ("\0", "\u00a0", "\u2028", "\u2029")) or any(
         0xD800 <= ord(char) <= 0xDFFF for char in text
     ):
-        raise ValueError("Use text without NUL, NBSP, line separators or lone surrogates.")
+        raise ValueError(
+            "Use text without NUL, NBSP, line separators or lone surrogates."
+        )
     return text
 
 
 def coverage_report(sample: str, rows: tuple[tuple[str, str, str], ...]) -> str:
     """Compare literal proof scalars with all Unicode assignments; return JSON."""
     needed = set(map(ord, checked(sample)))
-    encoded = {int(token.removeprefix("U+"), 16) for _, codes, _ in rows for token in codes.split()}
-    return json.dumps({"sample": sample, "glyph_count": len(rows),
-                       "missing": [f"U+{point:04X}" for point in sorted(needed - encoded)],
-                       "covered": [f"U+{point:04X}" for point in sorted(needed & encoded)]},
-                      ensure_ascii=True, indent=2)
+    encoded = {
+        int(token.removeprefix("U+"), 16)
+        for _, codes, _ in rows
+        for token in codes.split()
+    }
+    return json.dumps(
+        {
+            "sample": sample,
+            "glyph_count": len(rows),
+            "missing": [f"U+{point:04X}" for point in sorted(needed - encoded)],
+            "covered": [f"U+{point:04X}" for point in sorted(needed & encoded)],
+        },
+        ensure_ascii=True,
+        indent=2,
+    )
 
 
 def persist_sample(settings: Any, sample: str | None, no_error: object) -> None:
@@ -78,8 +90,9 @@ def persist_sample(settings: Any, sample: str | None, no_error: object) -> None:
         settings.setValue("proof/sample", checked(sample))
     settings.sync()
     if settings.status() != no_error:
-        raise RuntimeError("Settings write failed. The sample may not persist; retry Save.")
-
+        raise RuntimeError(
+            "Settings write failed. The sample may not persist; retry Save."
+        )
 
 
 _PANELS: list[Any] = []
@@ -95,7 +108,11 @@ def show(qt: Any, parent: Any, *, embedded: bool = False) -> Any:
         """Keep controls and callback references until native cleanup succeeds."""
 
         def __init__(self) -> None:
-            gui.QWidget.__init__(self, parent, core.Qt.WindowFlags(core.Qt.Tool | core.Qt.WindowStaysOnTopHint))
+            gui.QWidget.__init__(
+                self,
+                parent,
+                core.Qt.WindowFlags(core.Qt.Tool | core.Qt.WindowStaysOnTopHint),
+            )
             self._capture = capture_current
             self.setWindowTitle(TITLE)
             self.setAttribute(core.Qt.WA_QuitOnClose, False)
@@ -106,7 +123,9 @@ def show(qt: Any, parent: Any, *, embedded: bool = False) -> Any:
             self.status_line = gui.QLabel(HELP, self)
             self.status_line.setWordWrap(True)
             self.box.addWidget(self.status_line)
-            self.scope = signals.Scope(lambda error: self.status_line.setText(str(error)))
+            self.scope = signals.Scope(
+                lambda error: self.status_line.setText(str(error))
+            )
             self.scope.connect(self.destroyed, lambda *args: self.release_owner())
 
         def add_button(self, text: str, action: Any) -> None:
@@ -143,7 +162,9 @@ def show(qt: Any, parent: Any, *, embedded: bool = False) -> Any:
 
         def save_sample(self) -> None:
             """Persist the sample in this example's namespace only."""
-            persist_sample(self.sample_settings, self.sample_text(), core.QSettings.NoError)
+            persist_sample(
+                self.sample_settings, self.sample_text(), core.QSettings.NoError
+            )
             self.status_line.setText("Sample saved for the next launch.")
 
         def reset_sample(self) -> None:
@@ -157,9 +178,13 @@ def show(qt: Any, parent: Any, *, embedded: bool = False) -> Any:
             """Clear stale results before a fresh, complete FontLab capture."""
             self.output_box.setPlainText("")
             sample = self.sample_text()
-            report = coverage_report(sample, tuple(self._capture(self.status_line).rows))
+            report = coverage_report(
+                sample, tuple(self._capture(self.status_line).rows)
+            )
             self.output_box.setPlainText(report)
-            self.status_line.setText("Coverage at the last check. Copy JSON with Cmd+C.")
+            self.status_line.setText(
+                "Coverage at the last check. Copy JSON with Cmd+C."
+            )
 
         def copy_sample(self) -> None:
             """Put literal proof text on the clipboard for a FontLab text field."""
@@ -169,7 +194,9 @@ def show(qt: Any, parent: Any, *, embedded: bool = False) -> Any:
     panel = Panel()
     _PANELS.append(panel)
     try:
-        panel.sample_settings = core.QSettings(SETTINGS_ORGANIZATION, SETTINGS_APPLICATION, panel)
+        panel.sample_settings = core.QSettings(
+            SETTINGS_ORGANIZATION, SETTINGS_APPLICATION, panel
+        )
         panel.sample_settings.setFallbacksEnabled(False)
         panel.sample_entry = gui.QLineEdit(panel)
         stored = str(panel.sample_settings.value("proof/sample", DEFAULT))
@@ -215,8 +242,8 @@ def main() -> None:
         print(f"{TITLE}: {error}")
 
 
-
 def build(parent: Any) -> Any:
     """Build this retained workflow inside its lab tab."""
     from fly import qt
+
     return show(qt, parent, embedded=True)

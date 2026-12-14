@@ -16,21 +16,38 @@ import _cov_qt as fq
 
 @pytest.mark.parametrize("kind", ["tglyph", "tmetrics"])
 @pytest.mark.parametrize("refusal", ["raise", "false"])
-def test_shell_when_preview_disconnect_fails_then_retry_completes(request, monkeypatch, kind, refusal):
+def test_shell_when_preview_disconnect_fails_then_retry_completes(
+    request, monkeypatch, kind, refusal
+):
     module = request.getfixturevalue("tg_mod" if kind == "tglyph" else "tm_mod")
     if kind == "tglyph":
         child = module.TGlyph(editable_font(), "a", read_only=True)
     else:
-        child = module.TMetrics(EditableFont(), on_open_glyph=lambda name: None, text="AV", read_only=True)
-    monkeypatch.setattr(fq, "RECORDED_METHODS", fq.RECORDED_METHODS | {
-        "setSizeConstraint", "setChildrenCollapsible", "setContentsMargins",
-        "insertWidget", "addTab", "setVisible",
-    })
+        child = module.TMetrics(
+            EditableFont(), on_open_glyph=lambda name: None, text="AV", read_only=True
+        )
+    monkeypatch.setattr(
+        fq,
+        "RECORDED_METHODS",
+        fq.RECORDED_METHODS
+        | {
+            "setSizeConstraint",
+            "setChildrenCollapsible",
+            "setContentsMargins",
+            "insertWidget",
+            "addTab",
+            "setVisible",
+        },
+    )
     monkeypatch.setattr(fq, "SIGNALS", fq.SIGNALS | {"currentChanged"})
-    monkeypatch.setattr(fq.FakeWidget, "currentWidget", lambda self: None, raising=False)
+    monkeypatch.setattr(
+        fq.FakeWidget, "currentWidget", lambda self: None, raising=False
+    )
     monkeypatch.delitem(sys.modules, "fontlabapp.fontui.appshell", raising=False)
     fq._forget_on_parent("fontlabapp.fontui.appshell", monkeypatch)
-    shell = importlib.import_module("fontlabapp.fontui.appshell").AppShell("Retry", preview=kind)
+    shell = importlib.import_module("fontlabapp.fontui.appshell").AppShell(
+        "Retry", preview=kind
+    )
     shell.set_preview(child)
     attempts = []
 
@@ -42,7 +59,9 @@ def test_shell_when_preview_disconnect_fails_then_retry_completes(request, monke
             return False
         return None
 
-    child.connect(SimpleNamespace(connect=lambda slot: None, disconnect=disconnect), lambda: None)
+    child.connect(
+        SimpleNamespace(connect=lambda slot: None, disconnect=disconnect), lambda: None
+    )
     try:
         shell.close_button.clicked.emit()
         assert child.closed and not child._close_complete

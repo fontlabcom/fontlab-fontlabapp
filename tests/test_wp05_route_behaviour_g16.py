@@ -370,7 +370,13 @@ def make_qt() -> ModuleType:
     core = NS(
         QPointF=Point,
         QDateTime=NS(currentDateTimeUtc=lambda: "UTC stamp"),
-        Qt=NS(WindowStaysOnTopHint=0x40000, AlignRight=2, ScrollBarAlwaysOff=3, DashLine=4, NoPen=0),
+        Qt=NS(
+            WindowStaysOnTopHint=0x40000,
+            AlignRight=2,
+            ScrollBarAlwaysOff=3,
+            DashLine=4,
+            NoPen=0,
+        ),
     )
     gui = NS(
         QDialog=Dialog,
@@ -675,8 +681,10 @@ def native_world(monkeypatch: pytest.MonkeyPatch) -> World:
     fontlab.flGlyph = NS(updatedFgGlyphs=lambda: tuple(w.pending))
     fontlab.FontMetrics = lambda package, master: NS(xHeight=w.x_height)
     fontgate = ModuleType("fontgate")
+
     def names():
         return list(w.glyphs)
+
     fl = NS(Selected=lambda index: names()[index] in w.selected)
 
     class FLFont:
@@ -801,10 +809,6 @@ def seed(world: Any, title: str) -> list[Any]:
     return world.layer("A").shapes[0].contours[0].nodes()
 
 
-
-
-
-
 @pytest.mark.parametrize("title", NAMES)
 def test_panel_action_and_one_history_step(world: Any, title: str) -> None:
     nodes = seed(world, title)
@@ -853,7 +857,11 @@ def test_refusals_write_nothing(world: Any, title: str, fault: str) -> None:
         assert panel.apply_button.enabled
         press(panel)
         assert world.history() and tuple(world.pending) == before
-        assert panel.last_result["pending_updates"] == before and "8537" in panel.status.text and panel.last_result["pending_note"] in panel.status.text
+        assert (
+            panel.last_result["pending_updates"] == before
+            and "8537" in panel.status.text
+            and panel.last_result["pending_note"] in panel.status.text
+        )
         return
     assert not panel.apply_button.enabled, (title, fault, panel.status.text)
     press(panel)
@@ -1237,10 +1245,6 @@ def test_rotate_preset_applies_in_one_click(
     assert len(world.notifications()) == 1, "preset click writes exactly once"
 
 
-
-
-
-
 def test_explicit_fly_app_paths_have_no_private_names() -> None:
     """Also catch full fly.ap.module._member paths without import aliases."""
     for path in [route_path(title) for title in NAMES]:
@@ -1252,5 +1256,9 @@ def test_explicit_fly_app_paths_have_no_private_names() -> None:
             while isinstance(current, ast.Attribute):
                 parts.insert(0, current.attr)
                 current = current.value
-            if isinstance(current, ast.Name) and current.id == "fly" and parts[0] == "ap":
+            if (
+                isinstance(current, ast.Name)
+                and current.id == "fly"
+                and parts[0] == "ap"
+            ):
                 assert all(not part.startswith("_") for part in parts), (path, parts)

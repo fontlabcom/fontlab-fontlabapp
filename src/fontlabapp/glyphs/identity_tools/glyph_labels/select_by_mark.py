@@ -214,9 +214,15 @@ class SelectByMark(names_dialog_type()):
             rows = sorted(
                 {index.row() for index in self.table.selectionModel().selectedRows()},
             )
-        rows = [next(index for index, (mark, _) in enumerate(self.groups)
-                     if mark_label(mark) == qt_value(self.table.item(row, 0), "text"))
-                for row in rows if 0 <= row < len(self.groups)]
+        rows = [
+            next(
+                index
+                for index, (mark, _) in enumerate(self.groups)
+                if mark_label(mark) == qt_value(self.table.item(row, 0), "text")
+            )
+            for row in rows
+            if 0 <= row < len(self.groups)
+        ]
         names = [
             name
             for row in rows

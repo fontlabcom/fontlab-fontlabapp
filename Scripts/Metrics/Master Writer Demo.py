@@ -29,7 +29,9 @@ def notify(title: str, text: str, details: str = "") -> None:
     from fly.ap.qt.dialogs import create_message_box, run_message_box
 
     qt = fly.qt
-    box = create_message_box(qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details)
+    box = create_message_box(
+        qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details
+    )
     box.setWindowTitle(title)
     run_message_box(box, qt.QtGui.QMessageBox.Ok)
 
@@ -40,7 +42,10 @@ def explanation_lines() -> list[str]:
 
     lines = [
         "Writable fields, in write order: " + ", ".join(master_writer.FIELDS),
-        "Aliases: " + ", ".join(f"{alias} -> {field}" for alias, field in master_writer.ALIASES.items()),
+        "Aliases: "
+        + ", ".join(
+            f"{alias} -> {field}" for alias, field in master_writer.ALIASES.items()
+        ),
         f"Undo step name: {master_writer.TITLE}",
         "",
         f"Sample request: {SAMPLE}",
@@ -58,7 +63,11 @@ def explanation_lines() -> list[str]:
 
 def main() -> None:
     """Show the explanation; no font is needed and nothing is written."""
-    notify(TITLE, "Sample metrics request, checked but never written.", "\n".join(explanation_lines()))
+    notify(
+        TITLE,
+        "Sample metrics request, checked but never written.",
+        "\n".join(explanation_lines()),
+    )
 
 
 if __name__ == "__main__":

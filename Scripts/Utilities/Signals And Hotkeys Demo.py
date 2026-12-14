@@ -79,7 +79,14 @@ class Demo:
         self.click_button = gui.QPushButton("Count a click", content)
         quiet_button = gui.QPushButton("Click it programmatically (quiet)", content)
         check = gui.QCheckBox("Track this toggle", content)
-        for widget in (hotkeys, self.status, field, self.click_button, quiet_button, check):
+        for widget in (
+            hotkeys,
+            self.status,
+            field,
+            self.click_button,
+            quiet_button,
+            check,
+        ):
             layout.addWidget(widget)
         self.scope.connect(self.click_button.clicked, self.on_click)
         self.scope.connect(quiet_button.clicked, self.on_programmatic)
@@ -151,7 +158,9 @@ def main() -> None:
     demo = Demo(kit)
     _HANDLES.append(demo)
     try:
-        demo.owned = create_dialog(main_window(fly.fl, qt), "Signals And Hotkeys Demo", demo.build)
+        demo.owned = create_dialog(
+            main_window(fly.fl, qt), "Signals And Hotkeys Demo", demo.build
+        )
     except BaseException:
         demo.release()
         raise

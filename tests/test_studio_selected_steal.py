@@ -1,5 +1,6 @@
 # this_file: tests/test_studio_selected_steal.py
 """Retain selected-pair scanline numerical and failure oracles in the App gate."""
+
 import importlib
 import sys
 from types import SimpleNamespace as NS
@@ -11,28 +12,77 @@ from _studio_qt import studio_qt  # noqa: F401
 
 @pytest.fixture
 def four_slots(studio_qt, monkeypatch):  # noqa: F811
-    module = importlib.import_module('fontlabapp.studios.kerning_studio.selected_steal')
-    package = NS(id=7, master='Regular', masters=['Regular', 'Bold'], kerning=lambda master: NS(get=lambda pair: -25))
-    rows = [NS(glyph_name=name, index=index, block_id=11,
-               layer=NS(name='Regular', isMasterLayer=True, advanceWidth=500,
-                        edges=(50, 450) if index < 2 else (75, 425),
-                        shapes=[NS(contours=[NS(isTT=False, closed=True)])]))
-            for index, name in enumerate(['A', 'V', 'V', 'A'])]
-    selection = NS(context=(7, 'Regular', 'editor'), occurrences=tuple(rows))
-    groups = {'AGroup': (('A',), 'KernLeft'), 'VGroup': (('V',), 'KernRight')}
-    pair = (('AGroup', 'groupMode'), ('VGroup', 'groupMode'))
-    snapshot = NS(groups={m: groups for m in package.masters}, pairs={m: {pair: -80} for m in package.masters})
+    module = importlib.import_module("fontlabapp.studios.kerning_studio.selected_steal")
+    package = NS(
+        id=7,
+        master="Regular",
+        masters=["Regular", "Bold"],
+        kerning=lambda master: NS(get=lambda pair: -25),
+    )
+    rows = [
+        NS(
+            glyph_name=name,
+            index=index,
+            block_id=11,
+            layer=NS(
+                name="Regular",
+                isMasterLayer=True,
+                advanceWidth=500,
+                edges=(50, 450) if index < 2 else (75, 425),
+                shapes=[NS(contours=[NS(isTT=False, closed=True)])],
+            ),
+        )
+        for index, name in enumerate(["A", "V", "V", "A"])
+    ]
+    selection = NS(context=(7, "Regular", "editor"), occurrences=tuple(rows))
+    groups = {"AGroup": (("A",), "KernLeft"), "VGroup": (("V",), "KernRight")}
+    pair = (("AGroup", "groupMode"), ("VGroup", "groupMode"))
+    snapshot = NS(
+        groups={m: groups for m in package.masters},
+        pairs={m: {pair: -80} for m in package.masters},
+    )
     writes = []
-    monkeypatch.setattr(module, 'selection', NS(capture=lambda deadline: selection))
-    monkeypatch.setattr(module, 'scripting', NS(current_package=lambda: package,
-                        kerning_pair_value=lambda kern, left, right: kern.get((left, right))))
-    monkeypatch.setattr(module, 'kerning', NS(snapshot_kerning=lambda p, typed: snapshot,
-                        write_kerning=lambda *args, **kw: writes.append((args, kw)) or True))
-    monkeypatch.setattr(module, 'masters', NS(
-        layer_contours=lambda layer: [[(layer.edges[0], 0, True), (layer.edges[1], 0, True),
-                                       (layer.edges[1], 500, True), (layer.edges[0], 500, True)]],
-        polygon=lambda points: [(x, y) for x, y, _ in points]))
-    return NS(module=module, package=package, rows=rows, selection=selection, snapshot=snapshot, writes=writes, qt=studio_qt)
+    monkeypatch.setattr(module, "selection", NS(capture=lambda deadline: selection))
+    monkeypatch.setattr(
+        module,
+        "scripting",
+        NS(
+            current_package=lambda: package,
+            kerning_pair_value=lambda kern, left, right: kern.get((left, right)),
+        ),
+    )
+    monkeypatch.setattr(
+        module,
+        "kerning",
+        NS(
+            snapshot_kerning=lambda p, typed: snapshot,
+            write_kerning=lambda *args, **kw: writes.append((args, kw)) or True,
+        ),
+    )
+    monkeypatch.setattr(
+        module,
+        "masters",
+        NS(
+            layer_contours=lambda layer: [
+                [
+                    (layer.edges[0], 0, True),
+                    (layer.edges[1], 0, True),
+                    (layer.edges[1], 500, True),
+                    (layer.edges[0], 500, True),
+                ]
+            ],
+            polygon=lambda points: [(x, y) for x, y, _ in points],
+        ),
+    )
+    return NS(
+        module=module,
+        package=package,
+        rows=rows,
+        selection=selection,
+        snapshot=snapshot,
+        writes=writes,
+        qt=studio_qt,
+    )
 
 
 @pytest.mark.parametrize("group_record_exists", [False, True])
@@ -122,7 +172,6 @@ def test_steal_bad_selection_refuses(four_slots: Any, failure: str) -> None:
     assert four_slots.writes == []
 
 
-
 def test_steal_transformed_components_and_quadratic_crossings(
     four_slots: Any, monkeypatch: Any
 ) -> None:
@@ -137,7 +186,8 @@ def test_steal_transformed_components_and_quadratic_crossings(
             return self.coords[1]
 
     from fontlabapp.core.scripting import masters_api
-    monkeypatch.setattr(four_slots.module, 'masters', masters_api())
+
+    monkeypatch.setattr(four_slots.module, "masters", masters_api())
 
     def layer(points: list, quadratic: bool, offset: float) -> Any:
         contour = NS(
@@ -175,53 +225,75 @@ def test_steal_transformed_components_and_quadratic_crossings(
         tool.extents(arc, 25, glyph_name="A")
 
 
-
-@pytest.mark.parametrize('problem', ['font', 'expected', 'context', 'width', 'reference', 'groups', 'structure', 'finite', 'deadline'])
-def test_measurement_refuses_invalid_capture_before_any_write(four_slots, monkeypatch, problem):
+@pytest.mark.parametrize(
+    "problem",
+    [
+        "font",
+        "expected",
+        "context",
+        "width",
+        "reference",
+        "groups",
+        "structure",
+        "finite",
+        "deadline",
+    ],
+)
+def test_measurement_refuses_invalid_capture_before_any_write(
+    four_slots, monkeypatch, problem
+):
     f = four_slots
-    if problem == 'font':
-        monkeypatch.setattr(f.module.scripting, 'current_package', lambda: None)
-    elif problem == 'context':
-        f.selection.context = (7, 'Regular', 'font')
-    elif problem == 'width':
-        f.rows[0].layer.advanceWidth = float('nan')
-    elif problem == 'reference':
-        f.package.kerning = lambda master: NS(get=lambda pair: float('inf'))
-    elif problem == 'groups':
-        f.snapshot.groups['Regular']['another'] = (('A',), 'KernLeft')
-    elif problem == 'structure':
-        monkeypatch.setattr(f.module.masters, 'layer_contours', lambda layer: [])
-    elif problem == 'finite':
-        monkeypatch.setattr(f.module.masters, 'polygon', lambda points: [(float('nan'), 0)])
-    elif problem == 'deadline':
+    if problem == "font":
+        monkeypatch.setattr(f.module.scripting, "current_package", lambda: None)
+    elif problem == "context":
+        f.selection.context = (7, "Regular", "font")
+    elif problem == "width":
+        f.rows[0].layer.advanceWidth = float("nan")
+    elif problem == "reference":
+        f.package.kerning = lambda master: NS(get=lambda pair: float("inf"))
+    elif problem == "groups":
+        f.snapshot.groups["Regular"]["another"] = (("A",), "KernLeft")
+    elif problem == "structure":
+        monkeypatch.setattr(f.module.masters, "layer_contours", lambda layer: [])
+    elif problem == "finite":
+        monkeypatch.setattr(
+            f.module.masters, "polygon", lambda points: [(float("nan"), 0)]
+        )
+    elif problem == "deadline":
         times = iter([0, 0, 5])
-        monkeypatch.setattr(f.module, 'monotonic', lambda: next(times))
+        monkeypatch.setattr(f.module, "monotonic", lambda: next(times))
     with pytest.raises((ValueError, TimeoutError)):
-        f.module.plan(250, 99 if problem == 'expected' else 7)
+        f.module.plan(250, 99 if problem == "expected" else 7)
     assert not f.writes
 
 
 def test_write_partial_failure_preserves_undo_guidance(four_slots, monkeypatch):
     f = four_slots
     preview = f.module.plan(250)
+
     def fail(*args, **kw):
-        raise RuntimeError('native write failed')
-    monkeypatch.setattr(f.module.kerning, 'write_kerning', fail)
-    with pytest.raises(RuntimeError, match='use Edit > Undo'):
+        raise RuntimeError("native write failed")
+
+    monkeypatch.setattr(f.module.kerning, "write_kerning", fail)
+    with pytest.raises(RuntimeError, match="use Edit > Undo"):
         f.module.write(preview)
 
 
 def test_default_height_uses_shown_master_or_current_fallback(four_slots, monkeypatch):
     f = four_slots
     calls = []
-    monkeypatch.setitem(sys.modules, 'fontlab', NS(FontMetrics=lambda package, master: calls.append(master) or NS(xHeight=550)))
+    monkeypatch.setitem(
+        sys.modules,
+        "fontlab",
+        NS(FontMetrics=lambda package, master: calls.append(master) or NS(xHeight=550)),
+    )
     assert f.module.default_height(None) == 0
-    f.package.master = 'Bold'
-    assert f.module.default_height(f.package) == 275 and calls == ['Regular']
-    f.rows[0].layer.name = 'Auxiliary'
-    assert f.module.default_height(f.package) == 275 and calls[-1] == 'Bold'
+    f.package.master = "Bold"
+    assert f.module.default_height(f.package) == 275 and calls == ["Regular"]
+    f.rows[0].layer.name = "Auxiliary"
+    assert f.module.default_height(f.package) == 275 and calls[-1] == "Bold"
     f.selection.occurrences = ()
-    assert f.module.default_height(f.package) == 275 and calls[-1] == 'Bold'
-    f.selection.context = (99, 'Bold', 'editor')
-    with pytest.raises(ValueError, match='changed'):
+    assert f.module.default_height(f.package) == 275 and calls[-1] == "Bold"
+    f.selection.context = (99, "Bold", "editor")
+    with pytest.raises(ValueError, match="changed"):
         f.module.default_height(f.package)

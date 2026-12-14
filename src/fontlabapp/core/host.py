@@ -63,7 +63,11 @@ PANELS: dict[str, tuple[str, int | None, str | None]] = {
     "actionSelectionsPanel": ("selections", 36, "@selectionspanel.SelectionsPanel"),
     "actionSourcePanel": ("source", 32, "@sourcepanel.SourcePanel"),
     "actionStrokePanel": ("stroke", 7, "@strokepanel.StrokePanel"),
-    "actionSuperkerningPanel": ("superkerning", None, "@superkerningpanel.SuperkerningPanel"),
+    "actionSuperkerningPanel": (
+        "superkerning",
+        None,
+        "@superkerningpanel.SuperkerningPanel",
+    ),
     "actionTablesPanel": ("tables", 34, "@tablespanel.TablesPanel"),
     "actionTransformPanel": ("transform", 4, "@paneltransform.PanelTransform"),
     "actionTTHPanel": ("tt_hinting", 27, "@tthpanel.TTHPanel"),
@@ -105,12 +109,17 @@ def _aliases(child: Action | Menu) -> set[str]:
     if isinstance(child, Menu):
         return {object_slug(child.qmenu.objectName)}
     tip = child.tooltip.split(": ", 1)[-1]
-    return {object_slug(child.code), snake(tip.removesuffix(" panel").replace("&", "&&"))}
+    return {
+        object_slug(child.code),
+        snake(tip.removesuffix(" panel").replace("&", "&&")),
+    }
 
 
 def _missing(kind: str, key: str, names: list[str]) -> str:
     near = difflib.get_close_matches(key, names, n=3)
-    return f"{kind} has no {key!r}" + (f"; did you mean {', '.join(near)}?" if near else "")
+    return f"{kind} has no {key!r}" + (
+        f"; did you mean {', '.join(near)}?" if near else ""
+    )
 
 
 class Action:
@@ -176,10 +185,14 @@ class Action:
             return self
         group = self.qaction.actionGroup()
         if not checked and group is not None and group.isExclusive():
-            raise ValueError(f"{self.path} is in an exclusive group; check another option instead")
+            raise ValueError(
+                f"{self.path} is in an exclusive group; check another option instead"
+            )
         self.trigger()
         if self.checked != checked:
-            raise RuntimeError(f"{self.path} is still {'checked' if self.checked else 'unchecked'}")
+            raise RuntimeError(
+                f"{self.path} is still {'checked' if self.checked else 'unchecked'}"
+            )
         return self
 
     def __repr__(self) -> str:
@@ -194,8 +207,13 @@ class Action:
 class Menu:
     """A QMenu whose entries are attributes named by ``fontlabapp.core.menu_names``."""
 
-    def __init__(self, qmenu: Any, path: tuple[str, ...] = (), names: dict | None = None,
-                 identity: tuple[str, ...] = ()) -> None:
+    def __init__(
+        self,
+        qmenu: Any,
+        path: tuple[str, ...] = (),
+        names: dict | None = None,
+        identity: tuple[str, ...] = (),
+    ) -> None:
         self.qmenu = qmenu
         self.parts = path
         # Name bindings shared by every Menu of one Host: {menu identity: {entry identity: name}}.
@@ -220,7 +238,9 @@ class Menu:
         ``primary``: identity -> its primary name; ``keep``: QAction wrappers
         whose ``id()`` serves as identity, retained so the id is never reused.
         """
-        return self._names.setdefault(self._identity, {"names": {}, "primary": {}, "keep": {}})
+        return self._names.setdefault(
+            self._identity, {"names": {}, "primary": {}, "keep": {}}
+        )
 
     def _ident(self, qaction: Any) -> str:
         """Identity of an entry: its (sub)menu or action objectName, else the QAction itself.
@@ -267,8 +287,11 @@ class Menu:
             names.setdefault(proposal, ident)  # alias for the current label, if free
             path = (*self.parts, clean_label(label))
             sub = qaction.menu()
-            child = (Menu(sub, path, self._names, (*self._identity, ident)) if sub is not None
-                     else Action(qaction, path))
+            child = (
+                Menu(sub, path, self._names, (*self._identity, ident))
+                if sub is not None
+                else Action(qaction, path)
+            )
             children[primary[ident]] = child
             by_ident[ident] = child
         return children, by_ident
@@ -285,7 +308,9 @@ class Menu:
         if name in names:  # primary or alias, bound for the Host's life
             child = by_ident.get(names[name])
             if child is None:
-                raise AttributeError(f"{name} belongs to an entry no longer in {self!r}")
+                raise AttributeError(
+                    f"{name} belongs to an entry no longer in {self!r}"
+                )
             return child
         matches = [i for i, c in by_ident.items() if name in _aliases(c)]
         if len(matches) == 1:
@@ -301,7 +326,14 @@ class Menu:
         child = children.get(head)
         if child is None:
             forms = _forms(head)
-            child = next((c for c in children.values() if (c.title if isinstance(c, Menu) else c.label).lower() in forms), None)
+            child = next(
+                (
+                    c
+                    for c in children.values()
+                    if (c.title if isinstance(c, Menu) else c.label).lower() in forms
+                ),
+                None,
+            )
         if child is None:
             raise KeyError(_missing(repr(self), head, list(children)))
         if rest:
@@ -390,13 +422,17 @@ class Actions(Mapping[str, Action]):
             while key in keyed:  # unnamed entries with identical paths: "path (#2)"
                 key, n = f"{path} (#{n})", n + 1
             keyed[key] = i
-        index = {key: found[i] for key, i in sorted(keyed.items(), key=lambda item: item[1])}
+        index = {
+            key: found[i] for key, i in sorted(keyed.items(), key=lambda item: item[1])
+        }
         seen: dict[tuple, int] = {}
         ordinal = {}
         for a in found:
             ordinal[id(a)] = seen.get((a.parts, a.code), 0)
             seen[(a.parts, a.code)] = ordinal[id(a)] + 1
-        self._keys = {k: (a.parts, a.code, False, ordinal[id(a)]) for k, a in index.items()}
+        self._keys = {
+            k: (a.parts, a.code, False, ordinal[id(a)]) for k, a in index.items()
+        }
         known = {a.code for a in index.values() if a.code}
         for qaction in self._extra():
             if qaction.objectName and qaction.objectName not in known:
@@ -410,13 +446,21 @@ class Actions(Mapping[str, Action]):
             return None
         parts, code, main_window, nth = self._keys[key]
         if main_window:
-            return next((Action(q) for q in self._extra() if q.objectName == code), None)
+            return next(
+                (Action(q) for q in self._extra() if q.objectName == code), None
+            )
         menu: Menu = self._menu
         for title in parts[:-1]:
-            menu = next((c for c in menu if isinstance(c, Menu) and c.title == title), None)
+            menu = next(
+                (c for c in menu if isinstance(c, Menu) and c.title == title), None
+            )
             if menu is None:
                 return None
-        same = [c for c in menu if isinstance(c, Action) and c.label == parts[-1] and c.code == code]
+        same = [
+            c
+            for c in menu
+            if isinstance(c, Action) and c.label == parts[-1] and c.code == code
+        ]
         return same[nth] if nth < len(same) else None
 
     def __getitem__(self, key: str) -> Action:
@@ -454,7 +498,9 @@ class Actions(Mapping[str, Action]):
         return [
             a
             for a in self._build().values()
-            if text in a.path.lower() or text in a.code.lower() or text in a.tooltip.lower()
+            if text in a.path.lower()
+            or text in a.code.lower()
+            or text in a.tooltip.lower()
         ]
 
     def __repr__(self) -> str:
@@ -488,7 +534,9 @@ class Panel:
     def label(self) -> str:
         """Human name, e.g. ``"Anchors & Pins"`` (from the panel action's tooltip)."""
         tip = self.action.tooltip
-        return tip.removesuffix(" panel") if tip.endswith(" panel") else self.action.label
+        return (
+            tip.removesuffix(" panel") if tip.endswith(" panel") else self.action.label
+        )
 
     @property
     def widget(self) -> Any:
@@ -498,7 +546,9 @@ class Panel:
     @property
     def supported(self) -> bool:
         """Whether FontLab offers a verified way to read or set this panel's visibility."""
-        return self.panel_id is not None or self.action.checkable or self._tip is not None
+        return (
+            self.panel_id is not None or self.action.checkable or self._tip is not None
+        )
 
     def _require(self) -> None:
         if not self.supported:
@@ -555,7 +605,9 @@ class Panels:
     def items(self) -> dict[str, Panel]:
         index = self._actions._build()
         # A QAction may sit in several menus; one Panel per objectName.
-        found = list({a.code: a for a in reversed(index.values()) if a.code in PANELS}.values())[::-1]
+        found = list(
+            {a.code: a for a in reversed(index.values()) if a.code in PANELS}.values()
+        )[::-1]
         widget = _WidgetFinder(self._widgets)
         panels = [Panel(a, self._main, widget) for a in found]
         return {p.name: p for p in sorted(panels, key=lambda p: p.name)}
@@ -614,7 +666,9 @@ class GlyphAction:
             "undo": undo,
         }
         arguments = {k: v for k, v in options.items() if v is not None}
-        return self._call("run_actions", actions=[{"id": self.id, **parameters}], **arguments)
+        return self._call(
+            "run_actions", actions=[{"id": self.id, **parameters}], **arguments
+        )
 
     def __repr__(self) -> str:
         return f"<GlyphAction {self.id!r} ({self.label})>"
@@ -657,25 +711,34 @@ class GlyphActions:
 class Host:
     """The tree for one main window; ``fontlabapp.core.host.menu`` etc. use the live one."""
 
-    def __init__(self, main: Any, qaction_type: Any = None, widgets: Any = None, call: Any = None) -> None:
+    def __init__(
+        self, main: Any, qaction_type: Any = None, widgets: Any = None, call: Any = None
+    ) -> None:
         if qaction_type is None:
             from fontlabapp import _native
 
             qaction_type = _native("PythonQt").QtGui.QAction
         if widgets is None:
+
             def widgets() -> list[Any]:
                 from fontlabapp import _native
 
-                return qt_list(_native("PythonQt").QtGui.QApplication.instance().allWidgets)
+                return qt_list(
+                    _native("PythonQt").QtGui.QApplication.instance().allWidgets
+                )
+
         if call is None:
+
             def call(name: str, **arguments: Any) -> Any:
                 from fontlabapp import _native
 
                 return _native("fontpr").call(name, **arguments)
+
         self.main = main
         self.menu = MenuBar(main.menuBar(), names={})
         self.actions = Actions(
-            self.menu, lambda: [c for c in main.children() if isinstance(c, qaction_type)]
+            self.menu,
+            lambda: [c for c in main.children() if isinstance(c, qaction_type)],
         )
         self.panels = Panels(self.actions, main, widgets)
         self.glyph_actions = GlyphActions(call)

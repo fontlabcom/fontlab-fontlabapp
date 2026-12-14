@@ -255,7 +255,9 @@ def test_complete_large_utf8_file_all_chunk_line_and_cleanup_boundaries(tmp_path
     assert read_presets(path) == ("a,b",)
 
 
-def test_presets_directory_when_no_explicit_then_user_folder_scripts(monkeypatch, tmp_path):
+def test_presets_directory_when_no_explicit_then_user_folder_scripts(
+    monkeypatch, tmp_path
+):
     import types
     from fontlabapp.masters.text import settings as mts
 

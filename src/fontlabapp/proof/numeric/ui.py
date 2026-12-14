@@ -28,7 +28,9 @@ def panel_type(core: Any, gui: Any) -> type:
             """Build against the supplied binding and capture without font writes."""
             if part not in (2, 3):
                 raise ValueError("Choose original spinbox part2 or part3.")
-            gui.QWidget.__init__(self, parent, core.Qt.Window | core.Qt.WindowStaysOnTopHint)
+            gui.QWidget.__init__(
+                self, parent, core.Qt.Window | core.Qt.WindowStaysOnTopHint
+            )
             self.part, self.capture = part, capture
             self.key = f"glyph_numeric_{part}"
             self.closed = self.dead = self.busy = False

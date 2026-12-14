@@ -82,7 +82,9 @@ def base_of(shape: Any) -> str:
     return str(shape.shapeData.componentGlyph)
 
 
-def round_changes(layer: Any, grid: int, offsets: bool, anchors: bool = False) -> list[outline_writer.Change]:
+def round_changes(
+    layer: Any, grid: int, offsets: bool, anchors: bool = False
+) -> list[outline_writer.Change]:
     """Rows for one layer: off-grid nodes, then component offsets, then notes.
 
     Node edit: ("nodes", [(node, x, y)]) with x, y in shape coordinates.
@@ -90,16 +92,28 @@ def round_changes(layer: Any, grid: int, offsets: bool, anchors: bool = False) -
     """
     anchor_edits = []
     if anchors:
-        repeated = anchor_writer.duplicated(layer, [str(pin.name) for pin in layer.anchors])
+        repeated = anchor_writer.duplicated(
+            layer, [str(pin.name) for pin in layer.anchors]
+        )
         if repeated:
-            return [outline_writer.Change("anchors", "", f"several anchors named {', '.join(repeated)}; layer kept")]
+            return [
+                outline_writer.Change(
+                    "anchors",
+                    "",
+                    f"several anchors named {', '.join(repeated)}; layer kept",
+                )
+            ]
         for pin in layer.anchors:
             old = anchor_writer.raw_point(pin)
             new = (snap(old[0], grid), snap(old[1], grid))
             if old == new:
                 continue
             if anchor_writer.on_origin(new):
-                return [outline_writer.Change("anchors", "", "anchor would move to 0, 0; layer kept (fl#8527)")]
+                return [
+                    outline_writer.Change(
+                        "anchors", "", "anchor would move to 0, 0; layer kept (fl#8527)"
+                    )
+                ]
             anchor_edits.append(("set", str(pin.name), new))
     shapes, notes = outline_writer.outline_shapes(layer)
     moves = []
@@ -142,8 +156,14 @@ def round_changes(layer: Any, grid: int, offsets: bool, anchors: bool = False) -
                 )
             )
     if anchor_edits:
-        rows.append(outline_writer.Change("anchors", f"{len(anchor_edits)} off grid", f"on grid {grid}",
-                                          ("anchors", anchor_edits)))
+        rows.append(
+            outline_writer.Change(
+                "anchors",
+                f"{len(anchor_edits)} off grid",
+                f"on grid {grid}",
+                ("anchors", anchor_edits),
+            )
+        )
     return rows + outline_writer.note_rows(notes)
 
 
@@ -186,8 +206,11 @@ class RoundEditor(outline_writer.Editor):
             for step in steps:
                 if step[0] == "anchors":
                     points = anchor_writer.anchor_points(layer)
-                    missed.extend(f"{layer.name}/{name}" for _, name, value in step[2]
-                                  if points.get(name) != value)
+                    missed.extend(
+                        f"{layer.name}/{name}"
+                        for _, name, value in step[2]
+                        if points.get(name) != value
+                    )
                     continue
                 if step[0] == "nodes":
                     wrong = [

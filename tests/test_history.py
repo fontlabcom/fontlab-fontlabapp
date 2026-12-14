@@ -78,7 +78,9 @@ def setup(**native):
 def run(layers, glyphs, mutate, native, **kw):
     kw.setdefault("operation", "geometry")
     kw.setdefault("facts", PLAIN)
-    return history.commit("Edit", layers, glyphs, mutate, native=native, stamp=STAMP, **kw)
+    return history.commit(
+        "Edit", layers, glyphs, mutate, native=native, stamp=STAMP, **kw
+    )
 
 
 # ---------------------------------------------------------------- facts and refusals
@@ -94,7 +96,9 @@ def test_auto_facts_when_base_name_is_not_str_then_normalised_with_str():
 
 def test_auto_facts_when_records_read_then_auto_owners_and_component_users():
     facts = history.auto_facts(
-        records(("A", False, ()), ("Aacute", True, ("A", "acute")), ("Aacute", False, ()))
+        records(
+            ("A", False, ()), ("Aacute", True, ("A", "acute")), ("Aacute", False, ())
+        )
     )
     assert facts.autos == frozenset({"Aacute"})
     assert facts.users == {"A": frozenset({"Aacute"}), "acute": frozenset({"Aacute"})}
@@ -102,7 +106,9 @@ def test_auto_facts_when_records_read_then_auto_owners_and_component_users():
 
 def test_dependants_when_chain_through_manual_composite_then_auto_end_found():
     facts = history.auto_facts(
-        records(("e", False, ()), ("ebar", False, ("e",)), ("ebaracute", True, ("ebar",)))
+        records(
+            ("e", False, ()), ("ebar", False, ("e",)), ("ebaracute", True, ("ebar",))
+        )
     )
     assert facts.dependants("e") == ("ebaracute",)
     assert facts.dependants("ebar") == ("ebaracute",)
@@ -134,12 +140,20 @@ def test_refusal_when_metadata_then_only_auto_owner_refused():
 def test_refusal_when_bases_allowed_then_base_passes_but_auto_owner_still_refused():
     facts = history.auto_facts(records(("A", False, ()), ("Aacute", True, ("A",))))
     assert history.refusal(facts, "A", "geometry", allow_bases=True) == ""
-    assert history.refusal(facts, "Aacute", "geometry", allow_bases=True) == "has auto layers"
+    assert (
+        history.refusal(facts, "Aacute", "geometry", allow_bases=True)
+        == "has auto layers"
+    )
 
 
 def test_refusal_when_many_dependants_then_two_named_and_ellipsis():
     facts = history.auto_facts(
-        records(("A", False, ()), ("Ac", True, ("A",)), ("Ab", True, ("A",)), ("Aa", True, ("A",)))
+        records(
+            ("A", False, ()),
+            ("Ac", True, ("A",)),
+            ("Ab", True, ("A",)),
+            ("Aa", True, ("A",)),
+        )
     )
     assert history.refusal(facts, "A", "rename") == "base of auto Aa, Ab…"
 
@@ -150,8 +164,12 @@ def test_refusal_when_unknown_operation_then_value_error():
 
 
 def test_refusals_when_names_given_then_only_refused_names_with_reason():
-    facts = history.auto_facts(records(("A", False, ()), ("Aacute", True, ("A",)), ("B", False, ())))
-    assert history.refusals(facts, ["A", "B", "Aacute"], "metadata") == {"Aacute": "has auto layers"}
+    facts = history.auto_facts(
+        records(("A", False, ()), ("Aacute", True, ("A",)), ("B", False, ()))
+    )
+    assert history.refusals(facts, ["A", "B", "Aacute"], "metadata") == {
+        "Aacute": "has auto layers"
+    }
 
 
 def test_scan_auto_facts_when_package_given_then_guides_records_used(monkeypatch):
@@ -197,7 +215,9 @@ def test_commit_when_mutate_creates_layers_then_created_between_layers_and_glyph
     new = Item(log, "A/Regular copy")
     result = run(layers, glyphs, lambda: [new], native)
     notify = [e for e in log if e[0] == "notify"]
-    assert notify == [("notify", "Edit", ["A/Regular", "B/Regular", "A/Regular copy", "A", "B"])]
+    assert notify == [
+        ("notify", "Edit", ["A/Regular", "B/Regular", "A/Regular copy", "A", "B"])
+    ]
     assert result.created == (new,) and result.mismatches == ()
 
 
@@ -213,9 +233,13 @@ def test_commit_when_declared_layer_is_auto_then_refused_before_any_history():
     ("operation", "refused"),
     [("rename", True), ("unicode", True), ("geometry", True), ("metadata", False)],
 )
-def test_commit_when_glyph_is_base_of_auto_then_refused_per_operation(operation, refused):
+def test_commit_when_glyph_is_base_of_auto_then_refused_per_operation(
+    operation, refused
+):
     log, layers, glyphs, native = setup()
-    facts = history.auto_facts(records(("A", False, ()), ("B", False, ()), ("Aacute", True, ("A",))))
+    facts = history.auto_facts(
+        records(("A", False, ()), ("B", False, ()), ("Aacute", True, ("A",)))
+    )
     mutate = lambda: log.append(("mutate",))
     if refused:
         with pytest.raises(ValueError, match="A: base of auto Aacute"):
@@ -237,8 +261,17 @@ def test_commit_when_glyph_owns_auto_layer_then_refused_for_every_operation(oper
 
 def test_commit_when_bases_allowed_then_base_of_auto_written():
     log, layers, glyphs, native = setup()
-    facts = history.auto_facts(records(("A", False, ()), ("B", False, ()), ("Aacute", True, ("A",))))
-    run(layers, glyphs, lambda: log.append(("mutate",)), native, facts=facts, allow_bases=True)
+    facts = history.auto_facts(
+        records(("A", False, ()), ("B", False, ()), ("Aacute", True, ("A",)))
+    )
+    run(
+        layers,
+        glyphs,
+        lambda: log.append(("mutate",)),
+        native,
+        facts=facts,
+        allow_bases=True,
+    )
     assert ("mutate",) in log and log[-1] == ("stamp", "B", STAMP)
 
 
@@ -255,6 +288,7 @@ def test_commit_when_default_then_pending_queue_disclosed_without_clearing(capsy
     assert ("mutate",) in log
     assert result.pending_updates == (3,) and native.pending == [3]
     import fontlabapp.core.edit_guards as guards
+
     guards.disclose(result)
     output = capsys.readouterr().out
     assert result["pending_note"] in output and "8537" in output
@@ -264,10 +298,20 @@ def test_commit_when_window_given_then_unicode_guards_run_first(monkeypatch):
     log, layers, glyphs, native = setup()
     import fontlabapp.core.edit_guards as guards
 
-    monkeypatch.setattr(guards, "require_selection_window", lambda pid: log.append(("window", pid)))
-    monkeypatch.setattr(guards, "require_no_editors", lambda **kw: log.append(("editors", kw.get("action"))))
+    monkeypatch.setattr(
+        guards, "require_selection_window", lambda pid: log.append(("window", pid))
+    )
+    monkeypatch.setattr(
+        guards,
+        "require_no_editors",
+        lambda **kw: log.append(("editors", kw.get("action"))),
+    )
     run(layers, glyphs, lambda: None, native, operation="unicode", window=12)
-    assert log[:3] == [("window", 12), ("editors", "writing to the font"), ("init", "A/Regular", 0)]
+    assert log[:3] == [
+        ("window", 12),
+        ("editors", "writing to the font"),
+        ("init", "A/Regular", 0),
+    ]
 
 
 def test_commit_when_window_guard_refuses_then_nothing_written(monkeypatch):
@@ -291,12 +335,25 @@ def test_commit_when_mutate_fails_partway_then_finalised_and_runtime_error_names
         raise OSError("setter refused")
 
     with pytest.raises(history.PartialWriteError) as info:
-        run(layers, glyphs, mutate, native, read_back=lambda: log.append(("read_back",)) or [])
+        run(
+            layers,
+            glyphs,
+            mutate,
+            native,
+            read_back=lambda: log.append(("read_back",)) or [],
+        )
     error = info.value
     assert isinstance(error, RuntimeError)
     assert "Native changes may remain; use Edit > Undo" in str(error)
     assert "setter refused" in str(error) and isinstance(error.__cause__, OSError)
-    assert [e[0] for e in log] == ["init"] * 4 + ["mutate", "stamp", "stamp", "notify", "stamp", "stamp"]
+    assert [e[0] for e in log] == ["init"] * 4 + [
+        "mutate",
+        "stamp",
+        "stamp",
+        "notify",
+        "stamp",
+        "stamp",
+    ]
     assert ("read_back",) not in log, "no read-back after a failed write"
     assert len(error.errors) == 1
 
@@ -312,7 +369,9 @@ def test_commit_when_init_fails_on_later_item_then_partial_write_error_before_mu
     assert history.UNDO_HINT in str(error), "the recovery text is part of the contract"
     assert isinstance(error.__cause__, OSError) and "init refused" in str(error)
     assert [str(e) for e in error.errors] == ["init refused"]
-    assert log == [("init", "A/Regular", 0)], "item 1 was initialised, nothing after the failure"
+    assert log == [("init", "A/Regular", 0)], (
+        "item 1 was initialised, nothing after the failure"
+    )
 
 
 def test_commit_when_notify_and_stamp_fail_then_every_error_collected():
@@ -329,7 +388,9 @@ def test_commit_when_notify_and_stamp_fail_then_every_error_collected():
 def test_commit_when_created_layer_is_auto_then_left_out_of_notify_and_error():
     log, layers, glyphs, native = setup()
     created = [Item(log, "A/new"), Item(log, "A/auto", auto=True)]
-    with pytest.raises(history.PartialWriteError, match="Native changes may remain; use Edit > Undo"):
+    with pytest.raises(
+        history.PartialWriteError, match="Native changes may remain; use Edit > Undo"
+    ):
         run(layers, glyphs, lambda: created, native)
     notify = [e for e in log if e[0] == "notify"]
     assert notify == [("notify", "Edit", ["A/Regular", "B/Regular", "A/new", "A", "B"])]
@@ -358,7 +419,15 @@ def test_commit_when_no_stamp_given_then_one_utc_stamp_from_pythonqt(monkeypatch
     made = []
     clock = NS(currentDateTimeUtc=lambda: made.append(1) or "UTC")
     monkeypatch.setitem(sys.modules, "PythonQt", NS(QtCore=NS(QDateTime=clock)))
-    history.commit("Edit", layers, glyphs, lambda: None, operation="metadata", facts=PLAIN, native=native)
+    history.commit(
+        "Edit",
+        layers,
+        glyphs,
+        lambda: None,
+        operation="metadata",
+        facts=PLAIN,
+        native=native,
+    )
     assert made == [1], "one shared stamp"
     assert {e[2] for e in log if e[0] == "stamp"} == {"UTC"}
 
@@ -366,7 +435,15 @@ def test_commit_when_no_stamp_given_then_one_utc_stamp_from_pythonqt(monkeypatch
 def test_commit_when_no_native_given_then_fontlab_module_used(monkeypatch):
     log, layers, glyphs, native = setup()
     monkeypatch.setitem(sys.modules, "fontlab", native)
-    history.commit("Edit", layers, glyphs, lambda: None, operation="metadata", facts=PLAIN, stamp=STAMP)
+    history.commit(
+        "Edit",
+        layers,
+        glyphs,
+        lambda: None,
+        operation="metadata",
+        facts=PLAIN,
+        stamp=STAMP,
+    )
     assert [e for e in log if e[0] == "notify"]
 
 
@@ -379,7 +456,13 @@ def retained(log):
 def test_commit_when_retain_given_then_retained_first_and_deep_flag_true():
     log, layers, glyphs, native = setup()
     new = Item(log, "A/Regular copy")
-    result = run(layers, glyphs, lambda: log.append(("mutate",)) or [new], native, retain=retained(log))
+    result = run(
+        layers,
+        glyphs,
+        lambda: log.append(("mutate",)) or [new],
+        native,
+        retain=retained(log),
+    )
     assert log == [
         ("init", "A/Regular", 0),
         ("init", "B/Regular", 0),
@@ -391,7 +474,16 @@ def test_commit_when_retain_given_then_retained_first_and_deep_flag_true():
         (
             "notify",
             "Edit",
-            ["shape", "data", "builder", "A/Regular", "B/Regular", "A/Regular copy", "A", "B"],
+            [
+                "shape",
+                "data",
+                "builder",
+                "A/Regular",
+                "B/Regular",
+                "A/Regular copy",
+                "A",
+                "B",
+            ],
             True,
         ),
         ("stamp", "A", STAMP),
@@ -423,7 +515,9 @@ def test_commit_when_retained_object_has_no_auto_attribute_then_accepted():
     plain = NS(name="builder")  # a native builder has no autoLayer property
     run(layers, glyphs, lambda: None, native, retain=[plain])
     notify = [e for e in log if e[0] == "notify"]
-    assert notify == [("notify", "Edit", ["builder", "A/Regular", "B/Regular", "A", "B"], True)]
+    assert notify == [
+        ("notify", "Edit", ["builder", "A/Regular", "B/Regular", "A", "B"], True)
+    ]
 
 
 def test_commit_when_retain_and_mutate_fails_partway_then_deep_notify_and_undo_hint():
@@ -440,7 +534,12 @@ def test_commit_when_retain_and_mutate_fails_partway_then_deep_notify_and_undo_h
     assert isinstance(error.__cause__, OSError)
     notify = [e for e in log if e[0] == "notify"]
     assert notify == [
-        ("notify", "Edit", ["shape", "data", "builder", "A/Regular", "B/Regular", "A", "B"], True)
+        (
+            "notify",
+            "Edit",
+            ["shape", "data", "builder", "A/Regular", "B/Regular", "A", "B"],
+            True,
+        )
     ], "the partial edit still reaches Undo with the retained objects"
 
 
@@ -500,7 +599,10 @@ assert not lazy & set(sys.modules), lazy & set(sys.modules)
 """
     result = subprocess.run(
         [sys.executable, "-I", "-S", "-c", script, package_root],
-        capture_output=True, text=True, timeout=20, check=False,
+        capture_output=True,
+        text=True,
+        timeout=20,
+        check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
 
@@ -509,10 +611,16 @@ assert not lazy & set(sys.modules), lazy & set(sys.modules)
 def test_commit_reads_queue_once_before_mutation_and_returns_named_disclosure(ids):
     log, layers, glyphs, native = setup(pending=ids)
     reads = []
-    native.flGlyph.updatedFgGlyphs = lambda: reads.append(tuple(native.pending)) or tuple(native.pending)
+    native.flGlyph.updatedFgGlyphs = lambda: (
+        reads.append(tuple(native.pending)) or tuple(native.pending)
+    )
+
     def mutate():
-        assert reads == [ids], "Queue snapshot must precede mutation and occur only once"
+        assert reads == [ids], (
+            "Queue snapshot must precede mutation and occur only once"
+        )
         native.pending.append(99)
+
     result = run(layers, glyphs, mutate, native)
     assert result["pending_updates"] == ids and result.pending_updates == ids
     assert reads == [ids] and native.pending == [*ids, 99]

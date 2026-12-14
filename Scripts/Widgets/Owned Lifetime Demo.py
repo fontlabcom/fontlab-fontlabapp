@@ -32,7 +32,10 @@ KEY = "owned-lifetime-demo"  # the Completion record's registry key, never regis
 
 def status_lines(owned: dict, record) -> list[str]:
     """closed and last_error per OwnedWidget, then the Completion record's fields."""
-    lines = [f"{label}: closed={item.closed}, last_error={item.last_error!r}" for label, item in owned.items()]
+    lines = [
+        f"{label}: closed={item.closed}, last_error={item.last_error!r}"
+        for label, item in owned.items()
+    ]
     return [
         *lines,
         f"Completion {record.key!r}: closed={record.closed}, finishing={record.finishing}, "
@@ -57,7 +60,9 @@ class Demo:
 
     def __init__(self, kit, main) -> None:
         self.kit, self.main = kit, main
-        self.owned = self.widget = self.panel = self.subject = self.record = self.status = None
+        self.owned = self.widget = self.panel = self.subject = self.record = (
+            self.status
+        ) = None
         self.hooks: list = []  # (signal, slot) pairs to disconnect on release
 
     def connect(self, signal, slot) -> None:
@@ -86,9 +91,18 @@ class Demo:
     def build(self, content) -> None:
         """Create the owned widget, panel and subject inside the demo's own dialog."""
         kit, gui = self.kit, self.kit.gui
-        self.widget = kit.create_widget(content, self.labelled("An owned child widget (create_widget)."))
-        self.panel = kit.create_panel(self.main, "Owned Panel Demo", self.labelled("An owned dock panel (create_panel)."), "right")
-        self.subject = kit.create_dialog(self.main, "Completion subject", self.build_subject)
+        self.widget = kit.create_widget(
+            content, self.labelled("An owned child widget (create_widget).")
+        )
+        self.panel = kit.create_panel(
+            self.main,
+            "Owned Panel Demo",
+            self.labelled("An owned dock panel (create_panel)."),
+            "right",
+        )
+        self.subject = kit.create_dialog(
+            self.main, "Completion subject", self.build_subject
+        )
         self.record = kit.install(self.subject.widget, KEY)
         self.status = gui.QLabel("", content)
         layout = gui.QVBoxLayout(content)
@@ -109,7 +123,11 @@ class Demo:
     def refresh(self, *args) -> None:
         """Re-read every state field into the status label (nothing after release)."""
         if self.status is not None:
-            owned = {"widget": self.widget, "panel": self.panel, "subject dialog": self.subject}
+            owned = {
+                "widget": self.widget,
+                "panel": self.panel,
+                "subject dialog": self.subject,
+            }
             self.status.setText("\n".join(status_lines(owned, self.record)))
 
     def close_one(self, item) -> None:

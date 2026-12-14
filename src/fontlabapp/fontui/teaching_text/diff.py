@@ -133,7 +133,13 @@ def diff_text(rows: Changes) -> str:
     )
 
 
-def show(qt: Any, parent: Any, capture: Callable[[], Any] | None = None, *, embedded: bool = False) -> Any:
+def show(
+    qt: Any,
+    parent: Any,
+    capture: Callable[[], Any] | None = None,
+    *,
+    embedded: bool = False,
+) -> Any:
     """Open a modeless first-to-latest comparison of one current font."""
     import fontlabapp.core.signals.scope as signals
     import fontlabapp.glyphs.catalog.model as catalogue
@@ -146,7 +152,11 @@ def show(qt: Any, parent: Any, capture: Callable[[], Any] | None = None, *, embe
         """Retain two detached snapshots and one reusable visible model."""
 
         def __init__(self) -> None:
-            gui.QWidget.__init__(self, parent, core.Qt.WindowFlags(core.Qt.Tool | core.Qt.WindowStaysOnTopHint))
+            gui.QWidget.__init__(
+                self,
+                parent,
+                core.Qt.WindowFlags(core.Qt.Tool | core.Qt.WindowStaysOnTopHint),
+            )
             self.baseline: Snapshot | None = None
             self.latest: Snapshot | None = None
             self.package_id: int | None = None
@@ -195,7 +205,9 @@ def show(qt: Any, parent: Any, capture: Callable[[], Any] | None = None, *, embe
                 ("Copy All Diff", self.copy_diff),
             ):
                 self.add_button(text, action)
-            self.add_button("Close", lambda: getattr(self, "lab_close", self.close)(), closing=True)
+            self.add_button(
+                "Close", lambda: getattr(self, "lab_close", self.close)(), closing=True
+            )
 
         def add_button(
             self, text: str, action: Callable[[], Any], *, closing: bool = False
@@ -327,6 +339,7 @@ def show(qt: Any, parent: Any, capture: Callable[[], Any] | None = None, *, embe
 def main() -> Any:
     """Use FontLab's existing application and report expected setup refusals."""
     from fontlabapp import _native
+
     fl = _native("fontlab")
     qt = _native("PythonQt")
 

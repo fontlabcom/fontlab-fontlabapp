@@ -43,6 +43,7 @@ class Bound:
     glyph: Any = field(compare=False, repr=False)
     layer: Any = field(compare=False, repr=False)
 
+
 @dataclass(frozen=True)
 class Snapshot:
     """Entire target occurrence, named metrics and whole-font dependency fence."""
@@ -169,7 +170,10 @@ class Backend:
         if self.capture(all_layers, deadline) != before:
             raise ValueError("Source changed before history.")
         ids = edit_guards.pending_updates(native)
-        pending = {"pending_updates": ids, "pending_note": edit_guards.pending_note(ids)}
+        pending = {
+            "pending_updates": ids,
+            "pending_note": edit_guards.pending_note(ids),
+        }
         edit_guards.disclose(pending, disclosure)
         check(deadline)
         result = run(

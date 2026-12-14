@@ -102,16 +102,24 @@ def test_rotation_when_quarter_turn_then_x_axis_maps_to_y_axis():
 
 def test_from_qtransform_when_valid_then_six_floats_in_qt_order():
     qt = SimpleNamespace(
-        m11=lambda: 1, m12=lambda: 2, m21=lambda: 3, m22=lambda: 4,
-        dx=lambda: 5, dy=lambda: 6,
+        m11=lambda: 1,
+        m12=lambda: 2,
+        m21=lambda: 3,
+        m22=lambda: 4,
+        dx=lambda: 5,
+        dy=lambda: 6,
     )
     assert affine.from_qtransform(qt) == (1.0, 2.0, 3.0, 4.0, 5.0, 6.0)
 
 
 def test_from_qtransform_when_non_finite_then_value_error():
     qt = SimpleNamespace(
-        m11=lambda: math.nan, m12=lambda: 0, m21=lambda: 0, m22=lambda: 1,
-        dx=lambda: 0, dy=lambda: 0,
+        m11=lambda: math.nan,
+        m12=lambda: 0,
+        m21=lambda: 0,
+        m22=lambda: 1,
+        dx=lambda: 0,
+        dy=lambda: 0,
     )
     with pytest.raises(ValueError, match="finite"):
         affine.from_qtransform(qt)
@@ -169,6 +177,8 @@ assert not loaded, loaded
 """
     result = subprocess.run(
         [sys.executable, "-I", "-S", "-c", script, package_root],
-        capture_output=True, text=True, timeout=20,
+        capture_output=True,
+        text=True,
+        timeout=20,
     )
     assert result.returncode == 0, result.stdout + result.stderr

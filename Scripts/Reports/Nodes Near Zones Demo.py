@@ -25,7 +25,14 @@ def main() -> None:
         qt = fly.qt
         parent = fly.fl.MainWindow()
         kind = qt.QtGui.QMessageBox
-        run_standard_message_box(qt, parent, TITLE, f"Nodes Near Zones did not open: {error}", "Warning", kind.Ok)
+        run_standard_message_box(
+            qt,
+            parent,
+            TITLE,
+            f"Nodes Near Zones did not open: {error}",
+            "Warning",
+            kind.Ok,
+        )
 
 
 if __name__ == "__main__":

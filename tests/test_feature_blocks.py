@@ -153,12 +153,14 @@ def test_write_when_fontlab_missing_then_backend_import_fails_first(owned, monke
             package, expected, _with_smcp(expected), references=[], undo_name="x"
         )
     raised_in = err.traceback[-1]
-    assert (Path(str(raised_in.path)).name, raised_in.name) != ("feature_blocks.py", "write_feature_blocks"), (
-        "the App's own deferred import raised: the backend did not fail first"
-    )
-    assert any(Path(str(f.path)).name == "host.py" and f.name == "_package" for f in err.traceback), (
-        "the failure must originate in Fontport's NativeFontBackend._package"
-    )
+    assert (Path(str(raised_in.path)).name, raised_in.name) != (
+        "feature_blocks.py",
+        "write_feature_blocks",
+    ), "the App's own deferred import raised: the backend did not fail first"
+    assert any(
+        Path(str(f.path)).name == "host.py" and f.name == "_package"
+        for f in err.traceback
+    ), "the failure must originate in Fontport's NativeFontBackend._package"
     assert not events
 
 
@@ -260,7 +262,9 @@ def test_write_when_feature_code_already_terminated_then_no_extra_newline(owned)
 def test_write_when_feature_code_is_empty_then_it_is_not_given_a_newline(owned):
     from fontlabapp.fontui.feature_blocks import _terminated
 
-    assert _terminated({"prefix": "", "features": [("a", ""), ("b", "x"), ("c", "y\n")]}) == {
+    assert _terminated(
+        {"prefix": "", "features": [("a", ""), ("b", "x"), ("c", "y\n")]}
+    ) == {
         "prefix": "",
         "features": [("a", ""), ("b", "x\n"), ("c", "y\n")],
     }
@@ -299,7 +303,9 @@ _SS01 = "feature ss01 {\n sub a by a.sc;\n} ss01;"
         ("\n \n", "\n \n"),
     ],
 )
-def test_write_when_block_ends_in_blank_or_spaces_then_fontport_stages_it(owned, tail, stored):
+def test_write_when_block_ends_in_blank_or_spaces_then_fontport_stages_it(
+    owned, tail, stored
+):
     """Fontport's history split-back keeps a block only if its last line ends in a newline.
 
     Probed against the real stage_blocks: tails '', ' ', '\\n  ', '\\n\\t' are refused with
@@ -326,7 +332,10 @@ def test_fontport_still_refuses_unnormalised_trailing_spaces(owned):
     expected = scripting.read_feature_blocks(package)
     raw = {
         "prefix": expected["prefix"],
-        "features": [("ss01", _SS01 + "\n  "), ("kern", "feature kern {\n pos a b 1;\n} kern;\n")],
+        "features": [
+            ("ss01", _SS01 + "\n  "),
+            ("kern", "feature kern {\n pos a b 1;\n} kern;\n"),
+        ],
     }
     with pytest.raises(ValueError, match="history code differs"):
         stage_blocks(raw)
@@ -335,4 +344,6 @@ def test_fontport_still_refuses_unnormalised_trailing_spaces(owned):
 def test_terminated_when_code_is_only_blanks_then_it_stays_empty():
     from fontlabapp.fontui.feature_blocks import _terminated
 
-    assert _terminated({"prefix": "", "features": [("a", " \t")]})["features"] == [("a", "")]
+    assert _terminated({"prefix": "", "features": [("a", " \t")]})["features"] == [
+        ("a", "")
+    ]

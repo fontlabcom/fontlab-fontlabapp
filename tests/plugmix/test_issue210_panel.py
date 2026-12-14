@@ -33,46 +33,75 @@ def panel(tmp_path, monkeypatch):
     owner = Menus()
     owner.main_window = lambda: "main"
     errors, closes, shown = [], [], []
+
     class GridLayout(Layout):
         def addWidget(self, widget, *args):
             self.rows.append(widget)
+
         def removeWidget(self, widget):
             if widget in self.rows:
                 self.rows.remove(widget)
+
         def setContentsMargins(self, *args):
             pass
+
         def setSizeConstraint(self, constraint):
             pass
+
         def setSpacing(self, spacing):
             pass
+
     class Widget:
         def __init__(self, *args):
             pass
+
         def __getattr__(self, name):
             return lambda *args: None
+
         def viewport(self):
             return NS(width=lambda: 900)
+
         def resizeEvent(self, event):
             pass
-    qt = NS(QtGui=NS(QVBoxLayout=GridLayout, QGridLayout=GridLayout,
-                    QCheckBox=Checkbox, QWidget=Widget, QScrollArea=Widget,
-                    QFrame=NS(NoFrame=0), QLayout=NS(SetMinimumSize=2)))
+
+    qt = NS(
+        QtGui=NS(
+            QVBoxLayout=GridLayout,
+            QGridLayout=GridLayout,
+            QCheckBox=Checkbox,
+            QWidget=Widget,
+            QScrollArea=Widget,
+            QFrame=NS(NoFrame=0),
+            QLayout=NS(SetMinimumSize=2),
+        )
+    )
     services = Services(qt, None, owner, None, lambda e, s: errors.append(e))
     host = reporters_panel.ReportersPanel(services, state)
-    owned = NS(widget=NS(show=lambda: shown.append(True), resize=lambda *args: None,
-                         screen=lambda: NS(availableGeometry=lambda: NS(width=lambda: 1024, height=lambda: 768))),
-               close=lambda: closes.append(True))
+    owned = NS(
+        widget=NS(
+            show=lambda: shown.append(True),
+            resize=lambda *args: None,
+            screen=lambda: NS(
+                availableGeometry=lambda: NS(width=lambda: 1024, height=lambda: 768)
+            ),
+        ),
+        close=lambda: closes.append(True),
+    )
 
     def create(parent, title, build, area):
         assert (parent, title, area) == ("main", "Reporters", "right")
         build(object())
         return owned
 
-    monkeypatch.setattr(reporters_panel, "import_module", lambda name: NS(create_panel=create))
+    monkeypatch.setattr(
+        reporters_panel, "import_module", lambda name: NS(create_panel=create)
+    )
     return host, state, owner, errors, closes, shown, owned
 
 
-def test_panel_when_toggled_then_menu_and_external_registry_are_synchronized(tmp_path, monkeypatch):
+def test_panel_when_toggled_then_menu_and_external_registry_are_synchronized(
+    tmp_path, monkeypatch
+):
     host, state, owner, errors, closes, shown, owned = panel(tmp_path, monkeypatch)
     host.install()
     tokens = menu.install(owner, state)
@@ -94,7 +123,9 @@ def test_panel_when_toggled_then_menu_and_external_registry_are_synchronized(tmp
     assert host.close() is True and not errors
 
 
-def test_panel_when_save_fails_then_reverts_check_and_contains_callback(tmp_path, monkeypatch):
+def test_panel_when_save_fails_then_reverts_check_and_contains_callback(
+    tmp_path, monkeypatch
+):
     host, state, owner, errors, _, _, _ = panel(tmp_path, monkeypatch)
     host.show()
     state._save = lambda: (_ for _ in ()).throw(OSError("disk"))
@@ -114,7 +145,9 @@ def test_panel_when_close_refused_then_retains_signals(tmp_path, monkeypatch):
     assert host.close()
 
 
-def test_panel_when_construction_fails_then_disconnects_partial_controls(tmp_path, monkeypatch):
+def test_panel_when_construction_fails_then_disconnects_partial_controls(
+    tmp_path, monkeypatch
+):
     host, state, _, _, _, _, _ = panel(tmp_path, monkeypatch)
     checks = []
 
@@ -123,17 +156,25 @@ def test_panel_when_construction_fails_then_disconnects_partial_controls(tmp_pat
         checks.extend(host.checks.values())
         raise RuntimeError("construction")
 
-    monkeypatch.setattr(reporters_panel, "import_module", lambda name: NS(create_panel=fail))
+    monkeypatch.setattr(
+        reporters_panel, "import_module", lambda name: NS(create_panel=fail)
+    )
     with pytest.raises(RuntimeError, match="construction"):
         host.show()
     assert host.ui is None and not host.checks
     assert all(not check.toggled.slots for check in checks)
-    monkeypatch.setattr(reporters_panel, "import_module", lambda name: (_ for _ in ()).throw(ImportError("missing")))
+    monkeypatch.setattr(
+        reporters_panel,
+        "import_module",
+        lambda name: (_ for _ in ()).throw(ImportError("missing")),
+    )
     with pytest.raises(ImportError):
         host.show()
 
 
-def test_boot_when_host_data_root_then_discovers_extensions_and_is_idempotent(tmp_path, monkeypatch):
+def test_boot_when_host_data_root_then_discovers_extensions_and_is_idempotent(
+    tmp_path, monkeypatch
+):
     errors = []
     fake = NS(flPreferences=lambda: NS(dataPathDefault=lambda: str(tmp_path)))
     monkeypatch.setattr(boot, "_runtime", lambda: (object(), fake, Menus))
@@ -152,7 +193,9 @@ def test_boot_when_host_data_root_then_discovers_extensions_and_is_idempotent(tm
     state.reporters_panel.close = lambda: panel_closes.append(1) or real_close()
     state.palettes.close = lambda: False
     boot.uninstall()
-    assert boot._state is state and not panel_closes, "palette refusal must keep the panel open"
+    assert boot._state is state and not panel_closes, (
+        "palette refusal must keep the panel open"
+    )
     del state.palettes.close
     state.reporters_panel.close = lambda: False
     boot.uninstall()
@@ -167,6 +210,7 @@ def test_boot_when_host_data_root_then_discovers_extensions_and_is_idempotent(tm
 
 def test_show_reporters_when_called_then_boots_and_shows(monkeypatch):
     calls = []
+
     def install():
         calls.append("boot")
         boot._state = NS(reporters_panel=NS(show=lambda: calls.append("show")))
@@ -179,7 +223,9 @@ def test_show_reporters_when_called_then_boots_and_shows(monkeypatch):
     assert calls == ["boot", "show", "show"]
 
 
-def test_rescan_when_reporter_added_then_menu_and_open_panel_gain_toggle(tmp_path, monkeypatch):
+def test_rescan_when_reporter_added_then_menu_and_open_panel_gain_toggle(
+    tmp_path, monkeypatch
+):
     from test_issue210_bundles import bundle
 
     host, state, owner, errors, _, _, _ = panel(tmp_path, monkeypatch)
@@ -189,8 +235,12 @@ def test_rescan_when_reporter_added_then_menu_and_open_panel_gain_toggle(tmp_pat
     state._classes = None
     tokens = menu.install(owner, state)
     submenu = next(iter(owner.menus.values()))
-    submenu.clear = lambda: (_ for _ in ()).throw(AssertionError("unsafe clear during callback"))
-    owner.remove = lambda token: (_ for _ in ()).throw(AssertionError("rescan must preserve owned actions"))
+    submenu.clear = lambda: (_ for _ in ()).throw(
+        AssertionError("unsafe clear during callback")
+    )
+    owner.remove = lambda token: (_ for _ in ()).throw(
+        AssertionError("rescan must preserve owned actions")
+    )
     host.show()
     first = host.checks["one"]
     bundle(root, "Two")
@@ -208,13 +258,19 @@ def test_rescan_when_reporter_added_then_menu_and_open_panel_gain_toggle(tmp_pat
     host.close()
 
 
-def test_show_reporters_when_installed_with_explicit_path_then_uses_owner(tmp_path, monkeypatch):
+def test_show_reporters_when_installed_with_explicit_path_then_uses_owner(
+    tmp_path, monkeypatch
+):
     from test_plugmix_tool_general import environment
 
     services, _, _, _ = environment(tmp_path)
     services.menus.close = lambda: services.menus.actions.clear()
     services.painters.close = lambda: None
-    monkeypatch.setattr(boot, "_runtime", lambda: (services.qt, services.fontlab, lambda *args, **kw: services.menus))
+    monkeypatch.setattr(
+        boot,
+        "_runtime",
+        lambda: (services.qt, services.fontlab, lambda *args, **kw: services.menus),
+    )
     monkeypatch.setattr(boot, "select_backend", lambda *args: services.painters)
     monkeypatch.setattr(boot, "_state", None)
     boot.install(tmp_path)
@@ -231,7 +287,9 @@ def test_show_reporters_when_installed_with_explicit_path_then_uses_owner(tmp_pa
     state.reporters_panel.close = lambda: panel_closes.append(1) or real_close()
     state.palettes.close = lambda: False
     boot.uninstall()
-    assert boot._state is state and not panel_closes, "palette refusal must keep the panel open"
+    assert boot._state is state and not panel_closes, (
+        "palette refusal must keep the panel open"
+    )
     del state.palettes.close
     state.reporters_panel.close = lambda: False
     boot.uninstall()
@@ -239,7 +297,9 @@ def test_show_reporters_when_installed_with_explicit_path_then_uses_owner(tmp_pa
     state.reporters_panel.close = close
     boot.uninstall()
     assert not state.reporters.listeners
-    state.menus.action = lambda token: (_ for _ in ()).throw(AssertionError("dead owner"))
+    state.menus.action = lambda token: (_ for _ in ()).throw(
+        AssertionError("dead owner")
+    )
     state.reporters.enable("node_indexes")
     assert state.reporters.enabled() == ("node_indexes",)
 
@@ -250,7 +310,11 @@ def test_boot_when_menu_setup_fails_then_drops_owned_listeners(tmp_path, monkeyp
     services, _, _, _ = environment(tmp_path)
     services.menus.close = lambda: services.menus.actions.clear()
     services.painters.close = lambda: None
-    monkeypatch.setattr(boot, "_runtime", lambda: (services.qt, services.fontlab, lambda *args, **kw: services.menus))
+    monkeypatch.setattr(
+        boot,
+        "_runtime",
+        lambda: (services.qt, services.fontlab, lambda *args, **kw: services.menus),
+    )
     monkeypatch.setattr(boot, "select_backend", lambda *args: services.painters)
     monkeypatch.setattr(boot, "_state", None)
     saved = menu.install
@@ -267,9 +331,15 @@ def test_boot_when_menu_setup_fails_then_drops_owned_listeners(tmp_path, monkeyp
 
 
 @pytest.mark.parametrize("failure", ["screen", "resize"])
-def test_panel_when_initial_screen_query_fails_then_keeps_usable_owner_and_cleanup(tmp_path, monkeypatch, failure):
+def test_panel_when_initial_screen_query_fails_then_keeps_usable_owner_and_cleanup(
+    tmp_path, monkeypatch, failure
+):
     host, state, _, errors, _, _, owned = panel(tmp_path, monkeypatch)
-    setattr(owned.widget, failure, lambda *args: (_ for _ in ()).throw(RuntimeError("fitting unavailable")))
+    setattr(
+        owned.widget,
+        failure,
+        lambda *args: (_ for _ in ()).throw(RuntimeError("fitting unavailable")),
+    )
     host.show()
     assert host.owned is owned and len(host.checks) == 39
     assert host.sync in state.listeners and len(errors) == 1
@@ -280,10 +350,14 @@ def test_panel_when_initial_screen_query_fails_then_keeps_usable_owner_and_clean
     assert host.close() and not state.listeners
 
 
-def test_panel_when_qt_properties_are_values_then_build_sync_and_close_work(tmp_path, monkeypatch):
-    monkeypatch.setattr(Checkbox, "sizeHint", property(
-        lambda self: NS(width=len(self.title) * 8 + 24, height=24)
-    ))
+def test_panel_when_qt_properties_are_values_then_build_sync_and_close_work(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(
+        Checkbox,
+        "sizeHint",
+        property(lambda self: NS(width=len(self.title) * 8 + 24, height=24)),
+    )
     host, state, _, errors, _, _, owned = panel(tmp_path, monkeypatch)
     owned.widget.screen = NS(availableGeometry=NS(width=800, height=600))
     host.show()

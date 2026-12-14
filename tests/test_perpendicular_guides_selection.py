@@ -64,7 +64,13 @@ def source(monkeypatch):
         lambda name: NS(flWorkspace=NS(instance=lambda: NS(currentPackage=current))),
     )
     return NS(
-        doc=doc, package=package, glyph=glyph, layer=layer, fl=fl, calls=calls, current=current
+        doc=doc,
+        package=package,
+        glyph=glyph,
+        layer=layer,
+        fl=fl,
+        calls=calls,
+        current=current,
     )
 
 
@@ -85,8 +91,11 @@ def test_font_when_legacy_font_has_no_id_then_saved_path_fences_carrier(
 
     source.fl.font = Font()
     current = NS(isNull=False, path="/f/a.vfj", fgId=99)
-    monkeypatch.setattr(scripting, "_native", lambda name: NS(
-        flWorkspace=NS(instance=lambda: NS(currentPackage=current))))
+    monkeypatch.setattr(
+        scripting,
+        "_native",
+        lambda name: NS(flWorkspace=NS(instance=lambda: NS(currentPackage=current))),
+    )
     if ok:
         assert len(m.capture(monotonic() + 2).occurrences) == 1
     else:

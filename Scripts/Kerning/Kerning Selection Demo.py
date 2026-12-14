@@ -25,7 +25,9 @@ def notify(title: str, text: str, details: str = "") -> None:
     from fly.ap.qt.dialogs import create_message_box, run_message_box
 
     qt = fly.qt
-    box = create_message_box(qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details)
+    box = create_message_box(
+        qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details
+    )
     box.setWindowTitle(title)
     run_message_box(box, qt.QtGui.QMessageBox.Ok)
 
@@ -35,9 +37,13 @@ def report(selection, package) -> tuple[str, list[str]]:
     master = package.master
     rows = selection.find(package, [master])
     deletions = sum(len(pairs) for pairs in selection.exception_plan(rows).values())
-    lines = [f"Master {master}: {len(rows)} exception(s); {deletions} deletion(s) would be staged."]
+    lines = [
+        f"Master {master}: {len(rows)} exception(s); {deletions} deletion(s) would be staged."
+    ]
     for _, pair, value, broader, broader_value in rows[:MAX_ROWS]:
-        lines.append(f"  {pair[0]} {pair[1]} = {value:g} overrides {broader[0]} {broader[1]} = {broader_value:g}")
+        lines.append(
+            f"  {pair[0]} {pair[1]} = {value:g} overrides {broader[0]} {broader[1]} = {broader_value:g}"
+        )
     if len(rows) > MAX_ROWS:
         lines.append(f"  ... {len(rows) - MAX_ROWS} more")
     pairs = selection.adjacent_pairs(selection.parse_words(SAMPLE_TEXT, package))
@@ -45,7 +51,9 @@ def report(selection, package) -> tuple[str, list[str]]:
     lines += ["", f"Adjacent pairs of {SAMPLE_TEXT!r}:"]
     for pair in pairs:
         value, explicit = values[pair, master]
-        lines.append(f"  {pair[0]} {pair[1]} = {value:g} ({'explicit' if explicit else 'inherited or none'})")
+        lines.append(
+            f"  {pair[0]} {pair[1]} = {value:g} ({'explicit' if explicit else 'inherited or none'})"
+        )
     return f"{len(rows)} exception(s) in {master}. Nothing was changed.", lines
 
 

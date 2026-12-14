@@ -21,7 +21,11 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
-from fontlabapp.core.scripting import current_package, names_font_glyphs, names_legacy_font
+from fontlabapp.core.scripting import (
+    current_package,
+    names_font_glyphs,
+    names_legacy_font,
+)
 
 STALE = "Activate the original font and reopen this tool."
 ORDER = "Font encoding order changed; reopen this tool."
@@ -89,13 +93,21 @@ def glyph_records(package: Any) -> list[tuple[str, list[int]]]:
 def skipped(package: Any) -> frozenset[str]:
     """Names in ``public.skipExportGlyphs`` (absent: none), as Smallcap Consistency reads it."""
     skip = package.packageLib.get(SKIP_KEY, ())
-    if not isinstance(skip, (list, tuple)) or not all(isinstance(name, str) for name in skip):
+    if not isinstance(skip, (list, tuple)) or not all(
+        isinstance(name, str) for name in skip
+    ):
         raise ValueError(f"{SKIP_KEY} must be a list of glyph names.")
     return frozenset(skip)
 
 
-def _record(package: Any, name: str, codes: Iterable[int], masters: tuple[str, ...], current: str,
-            skip: frozenset[str]) -> GlyphRecord:
+def _record(
+    package: Any,
+    name: str,
+    codes: Iterable[int],
+    masters: tuple[str, ...],
+    current: str,
+    skip: frozenset[str],
+) -> GlyphRecord:
     glyph = package.findName(name)
     if glyph is None:
         return GlyphRecord(name, tuple(codes), False)
@@ -105,8 +117,12 @@ def _record(package: Any, name: str, codes: Iterable[int], masters: tuple[str, .
         name,
         tuple(codes),
         True,
-        widths=tuple(None if each is None else float(each.advanceWidth) for each in layers),
-        contours=tuple(None if each is None else len(each.getContours()) for each in layers),
+        widths=tuple(
+            None if each is None else float(each.advanceWidth) for each in layers
+        ),
+        contours=tuple(
+            None if each is None else len(each.getContours()) for each in layers
+        ),
         components=tuple(component_names(layer)) if layer is not None else (),
         current_contours=None if layer is None else len(layer.getContours()),
         composite=any(component_names(each) for each in layers if each is not None),
@@ -122,8 +138,19 @@ def catalogue(package: Any) -> Catalogue:
     masters = tuple(package.masters)
     current = package.master
     skip = skipped(package)
-    records = tuple(_record(package, name, codes, masters, current, skip) for name, codes in pairs)
-    return Catalogue(package.id, package.info.familyName, int(package.upm), current, masters, records)
+    records = tuple(
+        _record(package, name, codes, masters, current, skip) for name, codes in pairs
+    )
+    return Catalogue(
+        package.id, package.info.familyName, int(package.upm), current, masters, records
+    )
 
 
-__all__ = ["Catalogue", "GlyphRecord", "catalogue", "component_names", "glyph_records", "skipped"]
+__all__ = [
+    "Catalogue",
+    "GlyphRecord",
+    "catalogue",
+    "component_names",
+    "glyph_records",
+    "skipped",
+]

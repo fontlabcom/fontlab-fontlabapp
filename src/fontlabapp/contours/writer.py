@@ -90,7 +90,6 @@ def node_points(contour: Any) -> list[Point]:
     return [(float(n.x), float(n.y), bool(n.isOn())) for n in contour.nodes()]
 
 
-
 # Element sharing lives in ``fontlabapp.core.sharing`` so studios can reach it;
 # ``element_shared`` and ``sharing_operation`` stay importable from here.
 

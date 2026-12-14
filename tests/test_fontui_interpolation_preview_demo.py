@@ -1,5 +1,6 @@
 # this_file: tests/test_fontui_interpolation_preview_demo.py
 """Real App demo dispatch through FontWorld into the owned interpolation controls."""
+
 import importlib.util
 import runpy
 import sys
@@ -16,7 +17,9 @@ MODULE = ROOT / "src/fontlabapp/fontui/interpolation_preview.py"
 
 
 @pytest.mark.parametrize("dispatch", ["main", "script", "none"])
-def test_demo_when_invoked_then_capture_once_and_keep_borrowed_font(preview, monkeypatch, dispatch):  # noqa: F811 - imported pytest fixture
+def test_demo_when_invoked_then_capture_once_and_keep_borrowed_font(
+    preview, monkeypatch, dispatch
+):  # noqa: F811 - imported pytest fixture
     from fontlabapp.qt import safe
 
     _, api, _, _, parent = preview
@@ -32,11 +35,13 @@ def test_demo_when_invoked_then_capture_once_and_keep_borrowed_font(preview, mon
             return {"id": active[0]}
         raise AssertionError("Unexpected native operation: " + tool)
 
-    monkeypatch.setitem(sys.modules, "fontpr", SimpleNamespace(call=call, Error=RuntimeError))
+    monkeypatch.setitem(
+        sys.modules, "fontpr", SimpleNamespace(call=call, Error=RuntimeError)
+    )
     before = list(api._HANDLES)
     if dispatch == "script":
         runpy.run_path(str(ENTRY), run_name="__main__")
-        owner, = [item for item in api._HANDLES if item not in before]
+        (owner,) = [item for item in api._HANDLES if item not in before]
     else:
         spec = importlib.util.spec_from_file_location("interpolation_entry", ENTRY)
         entry = importlib.util.module_from_spec(spec)

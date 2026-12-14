@@ -31,7 +31,9 @@ def _builder(title: str) -> Any:
         from .tabs import GeneratorTab
 
         tab = GeneratorTab(studio_for(shell), title)
-        tab.widget.destroyed.connect(lambda *args: tab.close())  # close cancels a running Open
+        tab.widget.destroyed.connect(
+            lambda *args: tab.close()
+        )  # close cancels a running Open
         return tab.widget
 
     return build
@@ -48,7 +50,9 @@ def register_tabs() -> tuple[str, ...]:
     titles = tab_titles()
     registered = {spec.title for spec in tabs(APP)}  # survives a reload of this package
     for title in titles:
-        if title not in registered:  # new generator modules add their tabs; nothing is duplicated
+        if (
+            title not in registered
+        ):  # new generator modules add their tabs; nothing is duplicated
             register(APP, TabSpec(title, _builder(title)))
             registered.add(title)
     return titles

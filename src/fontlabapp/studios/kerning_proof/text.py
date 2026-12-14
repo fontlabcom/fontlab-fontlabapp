@@ -21,14 +21,14 @@ def parse_text(text: str, package: Any) -> list[str]:
     names, i = [], 0
     while i < len(text):
         char = text[i]
-        if char == '/':
+        if char == "/":
             j = i + 1
-            while j < len(text) and text[j] not in ' /':
+            while j < len(text) and text[j] not in " /":
                 j += 1
-            token = text[i + 1:j]
+            token = text[i + 1 : j]
             if token and package.findName(token) is not None:
                 names.append(token)
-            i = j + (1 if j < len(text) and text[j] == ' ' else 0)
+            i = j + (1 if j < len(text) and text[j] == " " else 0)
             continue
         glyph = package.findUnicode(ord(char))
         if glyph is not None:
@@ -77,7 +77,7 @@ class Canvas(QtGui.QWidget):
         self.paint_error = repr(error)
         try:
             self.owner.rows, self.owner.paths = [], {}
-            self.owner.tool.say(f'Proof error: {self.paint_error}')
+            self.owner.tool.say(f"Proof error: {self.paint_error}")
         except Exception:  # noqa: BLE001 - a destroyed owner cannot escape paint
             self.error_hook_failed = True
 
@@ -87,17 +87,36 @@ class Canvas(QtGui.QWidget):
         owner.ensure_target()
         if not owner.rows:
             painter.setPen(palette.color(QtGui.QPalette.WindowText))
-            painter.drawText(get(self.rect), int(QtCore.Qt.AlignCenter), 'Open a font first.' if owner.tool.package is None else 'Type some text above.')
+            painter.drawText(
+                get(self.rect),
+                int(QtCore.Qt.AlignCenter),
+                "Open a font first."
+                if owner.tool.package is None
+                else "Type some text above.",
+            )
             return
         painter.setRenderHint(QtGui.QPainter.Antialiasing, True)
         scale = get(owner.size.value) / owner.upm
         values = owner.show_values.isChecked()
-        bounds = {name: (path.boundingRect().left(), path.boundingRect().top(),
-                         path.boundingRect().right(), path.boundingRect().bottom())
-                  for name, path in owner.paths.items()}
-        scale, positions = kerning_proof_geometry(owner.rows, bounds, get(self.width) - 2 * MARGIN,
-                                                  get(self.height) - 2 * MARGIN, scale,
-                                                  owner.ascender, owner.descender, values)
+        bounds = {
+            name: (
+                path.boundingRect().left(),
+                path.boundingRect().top(),
+                path.boundingRect().right(),
+                path.boundingRect().bottom(),
+            )
+            for name, path in owner.paths.items()
+        }
+        scale, positions = kerning_proof_geometry(
+            owner.rows,
+            bounds,
+            get(self.width) - 2 * MARGIN,
+            get(self.height) - 2 * MARGIN,
+            scale,
+            owner.ascender,
+            owner.descender,
+            values,
+        )
         label_scale = scale / (get(owner.size.value) / owner.upm)
         small = painter.font()
         small.setPointSizeF(max(0.1, max(small.pointSizeF() * 0.8, 8) * label_scale))
@@ -106,10 +125,16 @@ class Canvas(QtGui.QWidget):
             left, baseline = left + MARGIN, baseline + MARGIN
             if kern and values:
                 painter.setPen(palette.color(QtGui.QPalette.Link))
-                painter.drawText(QtCore.QRectF(left - 20 * label_scale,
-                                              baseline - owner.descender * scale + 2 * label_scale,
-                                              40 * label_scale, 16 * label_scale),
-                                 int(QtCore.Qt.AlignCenter), f'{kern:g}')
+                painter.drawText(
+                    QtCore.QRectF(
+                        left - 20 * label_scale,
+                        baseline - owner.descender * scale + 2 * label_scale,
+                        40 * label_scale,
+                        16 * label_scale,
+                    ),
+                    int(QtCore.Qt.AlignCenter),
+                    f"{kern:g}",
+                )
             painter.save()
             painter.translate(left, baseline)
             painter.scale(scale, -scale)

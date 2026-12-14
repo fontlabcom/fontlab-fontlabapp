@@ -14,6 +14,7 @@ acceptance remain separate from this demo.
 def main():
     """Open the task studio in FontLab."""
     from fly.ap.studios.encoding_order.app import show
+
     return show()
 
 

@@ -151,7 +151,8 @@ class Glyph:
     def __init__(self, name, **layers):
         self.name = name
         self.by_master = {
-            m: Layer(name, m, shapes, auto=m.endswith("auto")) for m, shapes in layers.items()
+            m: Layer(name, m, shapes, auto=m.endswith("auto"))
+            for m, shapes in layers.items()
         }
 
     def findLayer(self, master):
@@ -191,7 +192,14 @@ class Native:
 
     def notifyChangesApplied(self, title, items, *flags):
         self.items = list(items)
-        LOG.append(("notify", title, [getattr(i, "marker", None) or i.name for i in items], flags))
+        LOG.append(
+            (
+                "notify",
+                title,
+                [getattr(i, "marker", None) or i.name for i in items],
+                flags,
+            )
+        )
 
 
 @pytest.fixture
@@ -240,7 +248,9 @@ def test_shape_index_when_shape_gone_then_value_error_asks_for_reload(native):
     _, aacute, component = accented()
     layer = aacute.by_master["L"]
     assert cw.shape_index(layer, component.id) == 1
-    with pytest.raises(ValueError, match="changed since the scan; press Reload selection"):
+    with pytest.raises(
+        ValueError, match="changed since the scan; press Reload selection"
+    ):
         cw.shape_index(layer, -1)
 
 
@@ -259,7 +269,10 @@ def test_collect_when_layers_auto_blocked_or_missing_then_only_plain_layers_in_w
 
     def planner(glyph, master, layer):
         if glyph.name == "B":
-            return [cw.Change("x", "", "", "edit"), cw.Change("y", "", "", problem="bad")]
+            return [
+                cw.Change("x", "", "", "edit"),
+                cw.Change("y", "", "", problem="bad"),
+            ]
         return [cw.Change("x", "", "new", "edit"), cw.Change("note", "", "shown only")]
 
     plan = cw.collect([plain, blocked], ["L", "Lauto", "Missing"], planner)
@@ -268,7 +281,13 @@ def test_collect_when_layers_auto_blocked_or_missing_then_only_plain_layers_in_w
     assert plan.skipped == ["A/Lauto"]
     assert ("A · Lauto", cw.Change("2 rows", "", "auto layer, skipped")) in plan.rows
     assert plan.problems == ["B · L: bad"]
-    assert [label for label, _ in plan.rows] == ["A · L", "A · L", "A · Lauto", "B · L", "B · L"]
+    assert [label for label, _ in plan.rows] == [
+        "A · L",
+        "A · L",
+        "A · Lauto",
+        "B · L",
+        "B · L",
+    ]
 
 
 # ---------------------------------------------------------------- refusals before history
@@ -282,6 +301,7 @@ def test_require_safe_when_updates_are_queued_then_writes_and_discloses(native, 
     assert component not in layer.shapes and native.pending == [41]
     assert result["pending_updates"] == (41,) and "8537" in result["pending_note"]
     import fontlabapp.core.edit_guards as guards
+
     guards.disclose(result)
     output = capsys.readouterr().out
     assert "(41,)" in output and result["pending_note"] in output
@@ -294,7 +314,10 @@ def test_require_safe_when_glyph_is_base_of_auto_composite_then_refuses_once(nat
     assert cw.blocked_rows(work, found) == [
         ("Aacute", cw.Change("blocked", "", "", problem="base of auto Aacutedot"))
     ], "one row per glyph, not per layer"
-    with pytest.raises(ValueError, match=r"cannot undo edits to these glyphs: Aacute: base of auto Aacutedot\. Choose"):
+    with pytest.raises(
+        ValueError,
+        match=r"cannot undo edits to these glyphs: Aacute: base of auto Aacutedot\. Choose",
+    ):
         cw.require_safe(work, found)
     cw.require_safe(work, facts(("Aacute", False, ("A",))))
     assert LOG == []
@@ -312,7 +335,9 @@ def chain(levels, last=None):
     ("levels", "expected"),
     [(63, ""), (64, "components nest more than 64 levels")],
 )
-def test_copy_problem_when_nesting_is_at_the_depth_limit_then_last_accepted_first_refused(levels, expected):
+def test_copy_problem_when_nesting_is_at_the_depth_limit_then_last_accepted_first_refused(
+    levels, expected
+):
     package, shape = chain(levels)
     assert cw.copy_problem(package, ("G0", "L"), shape, "L") == expected
 
@@ -375,7 +400,9 @@ def test_copy_problem_when_outer_transform_is_perspective_then_decompose_in_font
 
 
 def test_part_counts_when_base_has_contours_and_components_then_counts_them():
-    base = Glyph("B", L=[Shape(contours=[[0], [0]]), Shape(contours=[[0]]), Shape("C")], X=[])
+    base = Glyph(
+        "B", L=[Shape(contours=[[0], [0]]), Shape(contours=[[0]]), Shape("C")], X=[]
+    )
     package = Package(base)
     assert cw.part_counts(package, Shape("B"), "L") == (3, 1)
     assert cw.part_counts(package, Shape("B", layer="X"), "L") == (0, 0)
@@ -383,11 +410,16 @@ def test_part_counts_when_base_has_contours_and_components_then_counts_them():
 
 
 # ---------------------------------------------------------------- eject
-def test_keep_raw_state_when_copied_then_smooth_bits_name_and_note_back_source_untouched(native):
+def test_keep_raw_state_when_copied_then_smooth_bits_name_and_note_back_source_untouched(
+    native,
+):
     source = Shape(contours=[[SMOOTH | 0x4, 0x8]], name="bowl", note="keep")
     copy = copy_of(source)
     cw.keep_raw_state(source, copy)
-    assert [n.nodeState for n in copy.contours[0].nodes()] == [SMOOTH | 0x4 | 0x1, 0x8 | 0x1]
+    assert [n.nodeState for n in copy.contours[0].nodes()] == [
+        SMOOTH | 0x4 | 0x1,
+        0x8 | 0x1,
+    ]
     assert copy.name == "bowl" and copy._data.note == "keep"
     assert [n.nodeState for n in source.contours[0].nodes()] == [SMOOTH | 0x4, 0x8]
     assert (source.name, source._data.note) == ("bowl", "keep")
@@ -415,7 +447,9 @@ def test_eject_when_copy_count_differs_then_runtime_error(native):
 
 
 @pytest.mark.parametrize("unlock", [True, False])
-def test_eject_editor_prepare_when_unlock_then_only_new_contours_unlocked(native, unlock):
+def test_eject_editor_prepare_when_unlock_then_only_new_contours_unlocked(
+    native, unlock
+):
     inner = Shape("C")
     contour = Shape(contours=[[0]])
     outer = Shape("B", parts=[contour, inner])
@@ -425,18 +459,27 @@ def test_eject_editor_prepare_when_unlock_then_only_new_contours_unlocked(native
     assert shape is outer and placed == [] and len(copies) == 2
     assert copies[0].contentLocked is (not unlock)
     assert copies[1].contentLocked is True, "a component copy is never unlocked"
-    assert LOG[:3] == [("read-data", outer.id), ("read-builder", outer.id), ("refresh", outer.id)], (
-        "the cache refresh comes before the copy"
-    )
+    assert LOG[:3] == [
+        ("read-data", outer.id),
+        ("read-builder", outer.id),
+        ("refresh", outer.id),
+    ], "the cache refresh comes before the copy"
 
 
 # ---------------------------------------------------------------- apply_work
-def test_apply_work_when_ejected_then_retained_first_deep_and_read_before_history(native):
+def test_apply_work_when_ejected_then_retained_first_deep_and_read_before_history(
+    native,
+):
     _, aacute, component = accented()
     layer = aacute.by_master["L"]
     work = [(aacute, layer, [component.id])]
     result = cw.apply_work(work, "Decompose", facts(), cw.EjectEditor(unlock=True))
-    assert result == {"pending_note": "", "edits": 1, "layers": 1, "pending_updates": ()}
+    assert result == {
+        "pending_note": "",
+        "edits": 1,
+        "layers": 1,
+        "pending_updates": (),
+    }
     copy = layer.shapes[1]
     assert history_events() == [
         ("init", "Aacute/L"),
@@ -449,12 +492,20 @@ def test_apply_work_when_ejected_then_retained_first_deep_and_read_before_histor
     ]  # fmt: skip
     assert native.items[:3] == [component, component._data, component._data._builder]
     first_init = LOG.index(("init", "Aacute/L"))
-    builder_reads = [i for i, e in enumerate(LOG) if e == ("read-builder", component.id)]
+    builder_reads = [
+        i for i, e in enumerate(LOG) if e == ("read-builder", component.id)
+    ]
     assert len(builder_reads) == 2, "one read for the cache refresh, one for retain"
-    assert max(builder_reads) < first_init, "the retained builder is read before history opens"
+    assert max(builder_reads) < first_init, (
+        "the retained builder is read before history opens"
+    )
     assert LOG.index(("remove", "Aacute/L", component.id)) > first_init
     assert ("insert", "Aacute/L", 1, copy.id) in LOG and ("changed", "Aacute/L") in LOG
-    assert component not in layer.shapes and copy.name == "bowl" and copy.contentLocked is False
+    assert (
+        component not in layer.shapes
+        and copy.name == "bowl"
+        and copy.contentLocked is False
+    )
     assert [n.nodeState for n in copy.contours[0].nodes()] == [0x1, SMOOTH | 0x4 | 0x1]
 
 
@@ -468,7 +519,12 @@ class InPlaceEditor(cw.Editor):
 def test_apply_work_when_nothing_is_removed_then_two_argument_notify(native):
     _, aacute, _ = accented()
     work = [(aacute, aacute.by_master["L"], ["e1", "e2"])]
-    assert cw.apply_work(work, "Move", facts(), InPlaceEditor()) == {"pending_note": "", "edits": 2, "layers": 1, "pending_updates": ()}
+    assert cw.apply_work(work, "Move", facts(), InPlaceEditor()) == {
+        "pending_note": "",
+        "edits": 2,
+        "layers": 1,
+        "pending_updates": (),
+    }
     assert history_events() == [
         ("init", "Aacute/L"),
         ("init", "Aacute"),
@@ -480,7 +536,12 @@ def test_apply_work_when_nothing_is_removed_then_two_argument_notify(native):
 
 
 def test_apply_work_when_work_is_empty_then_zeros_and_no_native_call(native):
-    assert cw.apply_work([], "Move", facts(), InPlaceEditor()) == {"edits": 0, "layers": 0, "pending_updates": (), "pending_note": ""}
+    assert cw.apply_work([], "Move", facts(), InPlaceEditor()) == {
+        "edits": 0,
+        "layers": 0,
+        "pending_updates": (),
+        "pending_note": "",
+    }
     assert LOG == []
 
 
@@ -488,8 +549,16 @@ def test_apply_work_when_font_keeps_component_then_did_not_store(native):
     _, aacute, component = accented()
     layer = aacute.by_master["L"]
     layer.ignore = True
-    with pytest.raises(RuntimeError, match=r"did not store 1 change\(s\): Aacute/L/A\. Check those layers"):
-        cw.apply_work([(aacute, layer, [component.id])], "Decompose", facts(), cw.EjectEditor(True))
+    with pytest.raises(
+        RuntimeError,
+        match=r"did not store 1 change\(s\): Aacute/L/A\. Check those layers",
+    ):
+        cw.apply_work(
+            [(aacute, layer, [component.id])],
+            "Decompose",
+            facts(),
+            cw.EjectEditor(True),
+        )
     assert len([e for e in LOG if e[0] == "notify"]) == 1
 
 
@@ -498,8 +567,15 @@ def test_apply_work_when_write_fails_then_partial_write_error_and_one_notify(nat
     layer = aacute.by_master["L"]
     layer.fail = True
     with pytest.raises(history.PartialWriteError, match="use Edit > Undo"):
-        cw.apply_work([(aacute, layer, [component.id])], "Decompose", facts(), cw.EjectEditor(True))
-    assert len([e for e in LOG if e[0] == "notify"]) == 1, "the partial edit stays one Undo step"
+        cw.apply_work(
+            [(aacute, layer, [component.id])],
+            "Decompose",
+            facts(),
+            cw.EjectEditor(True),
+        )
+    assert len([e for e in LOG if e[0] == "notify"]) == 1, (
+        "the partial edit stays one Undo step"
+    )
 
 
 def test_apply_work_when_layer_update_refused_then_partial_write_error(native):
@@ -565,13 +641,23 @@ def moved(shape, matrix):
         (Matrix(m21=0.2), False),
         (Matrix(affine=False), False),
     ],
-    ids=["translation", "within-epsilon", "scale", "mirror", "slant-12", "slant-21", "perspective"],
+    ids=[
+        "translation",
+        "within-epsilon",
+        "scale",
+        "mirror",
+        "slant-12",
+        "slant-21",
+        "perspective",
+    ],
 )
 def test_plain_move_when_transform_is_checked_then_only_pure_translation(matrix, plain):
     assert cw.plain_move(moved(Shape("A"), matrix)) is plain
 
 
-def test_move_editor_when_applied_then_offset_set_matrix_kept_and_read_back(native, monkeypatch):
+def test_move_editor_when_applied_then_offset_set_matrix_kept_and_read_back(
+    native, monkeypatch
+):
     qt = NS(QtCore=sys.modules["PythonQt"].QtCore, QtGui=NS(QTransform=Matrix))
     monkeypatch.setitem(sys.modules, "PythonQt", qt)
     component = moved(Shape("acute"), Matrix(m11=2.0, m12=0.5, dx=1, dy=2))
@@ -579,7 +665,12 @@ def test_move_editor_when_applied_then_offset_set_matrix_kept_and_read_back(nati
     layer = glyph.by_master["L"]
     work = [(glyph, layer, [(component.id, (150.0, 200.0))])]
     result = cw.apply_work(work, "Align", facts(), cw.MoveEditor())
-    assert result == {"pending_note": "", "edits": 1, "layers": 1, "pending_updates": ()}
+    assert result == {
+        "pending_note": "",
+        "edits": 1,
+        "layers": 1,
+        "pending_updates": (),
+    }
     assert component.transform.values == (2.0, 0.5, 0.0, 1.0, 150.0, 200.0)
     assert layer.shapes[1] is component, "edited in place, never copied"
     assert ("shape-changed", component.id) in LOG
@@ -600,10 +691,20 @@ def test_move_editor_when_font_keeps_old_offset_then_did_not_store(native):
 def test_apply_work_when_parsed_then_one_geometry_commit_with_retain_and_read_back():
     import fontlabapp.masters.layers.writer as lw
 
-    assert cw.apply_work is lw.apply_work, "component_writer re-exports the generic kernel"
+    assert cw.apply_work is lw.apply_work, (
+        "component_writer re-exports the generic kernel"
+    )
     tree = ast.parse(Path(lw.__file__).read_text(encoding="utf-8"))
-    func = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "apply_work")
-    calls = [n for n in ast.walk(func) if isinstance(n, ast.Call) and ast.unparse(n.func) == "history.commit"]
+    func = next(
+        n
+        for n in tree.body
+        if isinstance(n, ast.FunctionDef) and n.name == "apply_work"
+    )
+    calls = [
+        n
+        for n in ast.walk(func)
+        if isinstance(n, ast.Call) and ast.unparse(n.func) == "history.commit"
+    ]
     assert len(calls) == 1
     keywords = {k.arg: ast.unparse(k.value) for k in calls[0].keywords}
     assert keywords["operation"] == "'geometry'" and keywords["retain"] == "retain"
@@ -632,6 +733,9 @@ assert not lazy & set(sys.modules), lazy & set(sys.modules)
 """
     result = subprocess.run(
         [sys.executable, "-I", "-S", "-c", script, package_root],
-        capture_output=True, text=True, timeout=20, check=False,
+        capture_output=True,
+        text=True,
+        timeout=20,
+        check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr

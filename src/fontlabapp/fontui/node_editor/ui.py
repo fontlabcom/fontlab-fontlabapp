@@ -63,7 +63,9 @@ class PanelOwner(Owned):
             if timer is not None:
                 timer.stop()
                 if timer.isActive():
-                    raise RuntimeError("Node coordinate timer did not stop; retry Close.")
+                    raise RuntimeError(
+                        "Node coordinate timer did not stop; retry Close."
+                    )
             for pair in reversed(tuple(getattr(self.panel, "_connections", ()))):
                 signal, slot = pair
                 if signal.disconnect(slot) is False:
@@ -84,7 +86,9 @@ class WriteTab(Owned):
         self.session = NativePlan(package, mode)
         self.details = QtGui.QLabel(
             "Select source nodes, then Preview Changes. "
-            "The first selected layer supplies indices for this policy.", self.widget)
+            "The first selected layer supplies indices for this policy.",
+            self.widget,
+        )
         self.details.setWordWrap(True)
         self.layout.addWidget(self.details)
         self.bind()
@@ -94,9 +98,14 @@ class WriteTab(Owned):
         self.discard_button = QtGui.QPushButton("Discard staged changes", self.widget)
         self.layout.addWidget(self.discard_button)
         self.connect(self.discard_button.clicked, lambda *a: self.discard())
-        self.shell.set_actions(self, refresh=self.refresh, preview=self.preview,
-                               apply=self.apply, dirty=lambda: self.session.dirty,
-                               ready=lambda: self.session.dirty)
+        self.shell.set_actions(
+            self,
+            refresh=self.refresh,
+            preview=self.preview,
+            apply=self.apply,
+            dirty=lambda: self.session.dirty,
+            ready=lambda: self.session.dirty,
+        )
 
     def discard(self):
         self.session.discard()
@@ -120,7 +129,9 @@ class WriteTab(Owned):
         glyph, layer = next(iter(before.bound.values()))
         try:
             self.preview_view.load(str(glyph.name), str(layer.name))
-            overlay = overlays.literal(self.preview_view.model.data, before, result, layer.id)
+            overlay = overlays.literal(
+                self.preview_view.model.data, before, result, layer.id
+            )
             self.preview_view.set_overlay(overlay)
         except BaseException:
             self.session.discard()
@@ -128,8 +139,13 @@ class WriteTab(Owned):
         self.details.setText(
             f"{result.inserted} inserted nodes; {len(result.skipped)} skipped indices.\n"
             f"{result.no_selection_message or ''}\n"
-            + "\n".join(f"{g.name} · {layer.name}" for g, layer in before.bound.values()))
-        self.shell.set_status("Preview accepted. Apply uses this exact captured source.")
+            + "\n".join(
+                f"{g.name} · {layer.name}" for g, layer in before.bound.values()
+            )
+        )
+        self.shell.set_status(
+            "Preview accepted. Apply uses this exact captured source."
+        )
 
     def apply(self):
         try:
@@ -139,7 +155,9 @@ class WriteTab(Owned):
             raise
         self.preview_view.set_overlay(None)
         self.preview_view.refresh()
-        self.shell.set_status(f"Applied: {result}. Use Edit > Undo to undo the operation.")
+        self.shell.set_status(
+            f"Applied: {result}. Use Edit > Undo to undo the operation."
+        )
 
     def close(self):
         self.session.discard()
@@ -183,7 +201,9 @@ class DuplicateTab(PanelOwner):
         glyph, layer, edits = plan.work[0]
         try:
             self.preview_view.load(str(glyph.name), str(layer.name))
-            self.preview_view.set_overlay(overlays.per_glyph(self.preview_view.model.data, layer, edits))
+            self.preview_view.set_overlay(
+                overlays.per_glyph(self.preview_view.model.data, layer, edits)
+            )
         except BaseException:
             self.session.discard()
             raise
@@ -206,8 +226,13 @@ class CoordinatesTab(PanelOwner):
             raise ValueError("The captured font changed while opening coordinates.")
         self.preview_view, self.shell = preview, shell
         self.connect(self.panel.timer.timeout, lambda *a: self.follow())
-        shell.set_actions(self, refresh=self.panel.tick, apply=self.panel.apply,
-                          ready=lambda: self.panel._snapshot_valid, apply_label="Copy Coordinates")
+        shell.set_actions(
+            self,
+            refresh=self.panel.tick,
+            apply=self.panel.apply,
+            ready=lambda: self.panel._snapshot_valid,
+            apply_label="Copy Coordinates",
+        )
 
     def follow(self):
         try:
@@ -226,24 +251,45 @@ def show(parent=None):
     package = scripting.current_package()
     if package is None:
         raise ValueError("Open a font before opening Node Editor.")
-    shell = NodeShell(TITLE, "tglyph", parent=parent,
-                     package=lambda: scripting.current_package(package.id))
+    shell = NodeShell(
+        TITLE,
+        "tglyph",
+        parent=parent,
+        package=lambda: scripting.current_package(package.id),
+    )
     OPEN_WINDOWS.append(shell)
     try:
         shell.set_about(ABOUT)
         font = fontui.current_font()
-        preview = fontui.glyph_view(font, parent=shell.widget, layer=str(package.master),
-                                    controls=False, read_only=True, hint_check=shell.hint_check)
+        preview = fontui.glyph_view(
+            font,
+            parent=shell.widget,
+            layer=str(package.master),
+            controls=False,
+            read_only=True,
+            hint_check=shell.hint_check,
+        )
         shell.set_preview(preview)
+
         # PanelOwner registers before construction can fail; add_tab must not own it twice.
         def embedded(cls):
             owner = cls(shell, package, preview)
             return owner.widget
 
         shell.add_tab(TabSpec("Per-glyph Duplicator", lambda s: embedded(DuplicateTab)))
-        for title, mode in (("Current Layer", "current"), ("All Foreground Layers", "all"),
-                            ("Two Handles", "handles")):
-            shell.add_tab(TabSpec(title, lambda s, m=mode: fontui._construct(WriteTab, s, package, m, preview)))
+        for title, mode in (
+            ("Current Layer", "current"),
+            ("All Foreground Layers", "all"),
+            ("Two Handles", "handles"),
+        ):
+            shell.add_tab(
+                TabSpec(
+                    title,
+                    lambda s, m=mode: fontui._construct(
+                        WriteTab, s, package, m, preview
+                    ),
+                )
+            )
         shell.add_tab(TabSpec("Coordinates", lambda s: embedded(CoordinatesTab)))
         shell.show()
     except BaseException as error:

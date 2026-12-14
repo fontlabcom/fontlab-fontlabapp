@@ -31,7 +31,17 @@ class _BrokenRaw(_NoRaw):
 
 @pytest.mark.parametrize(
     "text",
-    ["", "A", "A\nB", "A B", "line\u2028break", "nb\u00a0sp\ttab", "x\n\n", "\n", "\u0105\u0119 \u4e2d \U0001f642"],
+    [
+        "",
+        "A",
+        "A\nB",
+        "A B",
+        "line\u2028break",
+        "nb\u00a0sp\ttab",
+        "x\n\n",
+        "\n",
+        "\u0105\u0119 \u4e2d \U0001f642",
+    ],
 )
 def test_document_raw_text_when_toRawText_missing_then_blocks_match_it(text):
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
@@ -40,7 +50,9 @@ def test_document_raw_text_when_toRawText_missing_then_blocks_match_it(text):
     document.setPlainText(text)
     expected = document.toRawText()
     assert document_raw_text(None, document) == expected, "direct path uses toRawText"
-    assert document_raw_text(None, _NoRaw(document)) == expected, f"block fallback differs for {text!r}"
+    assert document_raw_text(None, _NoRaw(document)) == expected, (
+        f"block fallback differs for {text!r}"
+    )
 
 
 def test_document_raw_text_when_toRawText_call_fails_then_block_fallback_used():

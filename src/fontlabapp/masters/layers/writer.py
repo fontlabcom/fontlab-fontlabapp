@@ -205,7 +205,12 @@ def apply_work(
     )
     if done.mismatches:
         raise history.unstored_error(done.mismatches)
-    return {"pending_note": done.pending_note, "edits": sum(len(edits) for _, _, edits in work), "layers": len(work), "pending_updates": done.pending_updates}
+    return {
+        "pending_note": done.pending_note,
+        "edits": sum(len(edits) for _, _, edits in work),
+        "layers": len(work),
+        "pending_updates": done.pending_updates,
+    }
 
 
 __all__ = [

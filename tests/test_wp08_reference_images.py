@@ -20,7 +20,9 @@ def images(studio_qt, monkeypatch):  # noqa: F811
     sys.modules.pop(name, None)
 
 
-def test_shell_when_opened_then_embeds_original_read_only_image_workflow(images, tmp_path):
+def test_shell_when_opened_then_embeds_original_read_only_image_workflow(
+    images, tmp_path
+):
     module, env = images
     shell = module.show()
     viewer = shell.images.viewer
@@ -50,7 +52,9 @@ def test_shell_when_opened_then_embeds_original_read_only_image_workflow(images,
 
 
 @pytest.mark.parametrize("terminal", ["button", "escape", "viewer-close"])
-def test_close_when_viewer_refuses_then_retains_owner_for_retry(images, monkeypatch, terminal):
+def test_close_when_viewer_refuses_then_retains_owner_for_retry(
+    images, monkeypatch, terminal
+):
     module, env = images
     shell = module.show()
     viewer = shell.images.viewer
@@ -59,8 +63,11 @@ def test_close_when_viewer_refuses_then_retains_owner_for_retry(images, monkeypa
     if terminal == "button":
         shell.close_button.click()
     elif terminal == "escape":
-        event = module.QtGui.QKeyEvent(env.QtCore.QEvent.KeyPress, env.QtCore.Qt.Key_Escape,
-                                      env.QtCore.Qt.NoModifier)
+        event = module.QtGui.QKeyEvent(
+            env.QtCore.QEvent.KeyPress,
+            env.QtCore.Qt.Key_Escape,
+            env.QtCore.Qt.NoModifier,
+        )
         viewer.keyPressEvent(event)
     else:
         viewer.close()
@@ -72,7 +79,9 @@ def test_close_when_viewer_refuses_then_retains_owner_for_retry(images, monkeypa
     shell.close()
 
 
-def test_show_when_construction_fails_then_closes_or_retains_failed_cleanup(images, monkeypatch):
+def test_show_when_construction_fails_then_closes_or_retains_failed_cleanup(
+    images, monkeypatch
+):
     module, env = images
 
     def fail(*args):
@@ -84,7 +93,9 @@ def test_show_when_construction_fails_then_closes_or_retains_failed_cleanup(imag
     assert module._HANDLES == []
 
 
-def test_show_when_called_off_main_thread_then_refuses_before_shell(images, monkeypatch):
+def test_show_when_called_off_main_thread_then_refuses_before_shell(
+    images, monkeypatch
+):
     module, env = images
     monkeypatch.setattr(module, "current_thread", lambda: object())
     with pytest.raises(RuntimeError, match="main UI thread"):

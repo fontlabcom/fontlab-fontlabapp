@@ -344,7 +344,10 @@ def test_owned_diagnosis_cleans_up_on_normal_or_failed_execution(monkeypatch, fa
         native,
         "_native",
         lambda name: (
-            NS(QtGui=NS(QMessageBox=Box), QtCore=NS(Qt=NS(WindowStaysOnTopHint=0x40000)))
+            NS(
+                QtGui=NS(QMessageBox=Box),
+                QtCore=NS(Qt=NS(WindowStaysOnTopHint=0x40000)),
+            )
             if name == "PythonQt"
             else NS(MainWindow=lambda: parent)
         ),

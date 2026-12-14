@@ -73,7 +73,9 @@ def test_select_when_row_chosen_then_fields_show_pair_and_delete_enabled(kerning
         editor.diagnostic.text
     )
     assert "preview /A /V" in editor.diagnostic.text, "group keys preview first members"
-    assert editor.preview.text_control.text == "/A /V", "the preview shows the first members"
+    assert editor.preview.text_control.text == "/A /V", (
+        "the preview shows the first members"
+    )
 
 
 def test_select_when_row_out_of_range_then_ignored(kerning_mod):
@@ -103,7 +105,9 @@ def test_inspect_when_typed_pair_glyphs_then_effective_value_via_groups(kerning_
     editor, _ = make(kerning_mod)
     editor.left_control.setText("A")
     editor.right_control.setText("V")
-    assert "No explicit pair" in editor.diagnostic.text, "the pair is reported as not explicit"
+    assert "No explicit pair" in editor.diagnostic.text, (
+        "the pair is reported as not explicit"
+    )
     assert "effective: -80" in editor.diagnostic.text, editor.diagnostic.text
 
 
@@ -133,7 +137,9 @@ def test_edit_when_apply_then_pair_written_selected_and_callback_called(kerning_
     editor.value_control.setText("-30")
     editor.apply_button.clicked.emit()
     assert model.kerning[("A", "V")] == -30, "the typed pair is written"
-    assert model.kerning.undo_names == ["Edit font kerning"], "one named undo step is made"
+    assert model.kerning.undo_names == ["Edit font kerning"], (
+        "one named undo step is made"
+    )
     assert seen, "the callback is called"
     assert seen[0][("A", "V")] == -30, seen
     assert editor.diagnostic.text.startswith("Explicit value: -30"), (
@@ -162,7 +168,9 @@ def test_edit_when_value_not_a_number_then_error_shown(kerning_mod):
     editor.right_control.setText("V")
     editor.value_control.setText("abc")
     assert editor.edit("apply") is False, "a non-numeric value is refused"
-    assert "could not convert" in editor.diagnostic.text, "the conversion error is shown"
+    assert "could not convert" in editor.diagnostic.text, (
+        "the conversion error is shown"
+    )
     assert model.kerning.undo_names == [], "a refused edit writes nothing"
 
 
@@ -190,7 +198,9 @@ def test_edit_when_readback_differs_then_runtime_error_shown(kerning_mod):
     editor.right_control.setText("V")
     editor.value_control.setText("7")
     assert editor.edit("apply") is False, "a lost write is reported as failure"
-    assert "readback differs" in editor.diagnostic.text, "the readback mismatch is shown"
+    assert "readback differs" in editor.diagnostic.text, (
+        "the readback mismatch is shown"
+    )
 
 
 def test_edit_when_callback_raises_then_status_mentions_it(kerning_mod):
@@ -201,7 +211,9 @@ def test_edit_when_callback_raises_then_status_mentions_it(kerning_mod):
     editor.left_control.setText("A")
     editor.right_control.setText("V")
     editor.value_control.setText("9")
-    assert editor.edit("apply") is True, "the edit still applies when the callback fails"
+    assert editor.edit("apply") is True, (
+        "the edit still applies when the callback fails"
+    )
     assert "refresh callback failed: consumer bug" in editor.diagnostic.text, (
         "the callback failure is surfaced"
     )
@@ -288,18 +300,28 @@ def test_changed_when_draft_typed_and_model_closed_then_draft_untouched(kerning_
     editor.left_control.setText("A")
     editor.font = None
     editor._changed()
-    assert editor.left_control.text == "A", "the draft is not wiped when the font is gone"
+    assert editor.left_control.text == "A", (
+        "the draft is not wiped when the font is gone"
+    )
     assert editor.diagnostic.text == "No font supplied", "the missing font is reported"
 
 
-
-def test_close_when_actual_sequence_hide_fails_then_parent_work_is_fenced(kerning_mod, monkeypatch):
+def test_close_when_actual_sequence_hide_fails_then_parent_work_is_fenced(
+    kerning_mod, monkeypatch
+):
     from fontlabapp.fontui.sequence import Sequence
 
     editor, model = make(kerning_mod, on_apply=lambda *args: None)
     child = editor.preview
     assert isinstance(child, Sequence), "Kerning preview is the actual Sequence"
-    borrowed = (model.ufo, tuple(model.keys()), dict(model.groups), dict(model.kerning), tuple(model.groups.undo_names), tuple(model.kerning.undo_names))
+    borrowed = (
+        model.ufo,
+        tuple(model.keys()),
+        dict(model.groups),
+        dict(model.kerning),
+        tuple(model.groups.undo_names),
+        tuple(model.kerning.undo_names),
+    )
     before = (editor.closed, child.closed, child.widget.shown, child.widget.deleted)
     error = RuntimeError("controlled actual Sequence hide failure")
 
@@ -315,18 +337,29 @@ def test_close_when_actual_sequence_hide_fails_then_parent_work_is_fenced(kernin
     after = (editor.closed, child.closed, child.widget.shown, child.widget.deleted)
     assert captured is error
     assert editor.on_apply is None
-    assert editor.closed, "parent work must be fenced before actual Sequence cleanup can fail"
+    assert editor.closed, (
+        "parent work must be fenced before actual Sequence cleanup can fail"
+    )
     assert editor.preview is child and editor.font is model and child.font is model
     assert child.on_update is None and child.on_select is None
     assert child._selected_font is None and child._selected_glyph is None
     assert before == (False, False, True, False)
     assert after == (True, True, True, False)
-    assert borrowed == (model.ufo, tuple(model.keys()), dict(model.groups), dict(model.kerning), tuple(model.groups.undo_names), tuple(model.kerning.undo_names))
+    assert borrowed == (
+        model.ufo,
+        tuple(model.keys()),
+        dict(model.groups),
+        dict(model.kerning),
+        tuple(model.groups.undo_names),
+        tuple(model.kerning.undo_names),
+    )
 
 
 def test_window_when_created_then_compact_panel_metrics(kerning_mod):
     window = make(kerning_mod)[0]
-    assert [a for c, a in window.layout.calls if c == "setContentsMargins"] == [(6, 6, 6, 6)]
+    assert [a for c, a in window.layout.calls if c == "setContentsMargins"] == [
+        (6, 6, 6, 6)
+    ]
     assert [a for c, a in window.layout.calls if c == "setSpacing"] == [(4,)]
 
 
@@ -367,24 +400,36 @@ def _counted(module):
     return editor, model
 
 
-def test_fill_when_run_then_kerning_is_read_in_one_pass_without_per_key_getitem(kerning_mod):
+def test_fill_when_run_then_kerning_is_read_in_one_pass_without_per_key_getitem(
+    kerning_mod,
+):
     editor, model = _counted(kerning_mod)
     editor.fill()
-    assert model.kerning.getitems == 0, "fill must not read kerning key by key (quadratic natively)"
+    assert model.kerning.getitems == 0, (
+        "fill must not read kerning key by key (quadratic natively)"
+    )
     assert model.kerning.items_calls == 1, "fill reads one snapshot"
 
 
-def test_inspect_when_pair_typed_then_kerning_and_groups_are_read_in_one_pass(kerning_mod):
+def test_inspect_when_pair_typed_then_kerning_and_groups_are_read_in_one_pass(
+    kerning_mod,
+):
     editor, model = _counted(kerning_mod)
     editor.left_control.setText(PAIR[0])
     editor.right_control.setText(PAIR[1])
     model.kerning.items_calls = model.groups.items_calls = 0
     editor.inspect()
-    assert model.kerning.getitems == 0 and model.groups.getitems == 0, "no per-key reads"
-    assert model.kerning.items_calls == 1 and model.groups.items_calls == 1, "one snapshot each"
+    assert model.kerning.getitems == 0 and model.groups.getitems == 0, (
+        "no per-key reads"
+    )
+    assert model.kerning.items_calls == 1 and model.groups.items_calls == 1, (
+        "one snapshot each"
+    )
 
 
-def test_refresh_when_run_then_one_kerning_snapshot_serves_fill_and_inspect(kerning_mod):
+def test_refresh_when_run_then_one_kerning_snapshot_serves_fill_and_inspect(
+    kerning_mod,
+):
     editor, model = _counted(kerning_mod)
     editor.refresh(PAIR)
     assert model.kerning.getitems == 0 and model.groups.getitems == 0

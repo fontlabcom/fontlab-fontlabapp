@@ -81,11 +81,17 @@ def test_row_order_changes_do_not_create_false_dirty_masters(editor):
 
 def test_add_defaults_remove_multiple_selected_rows_and_restore_noop(editor):
     edited = editor.add("Regular", "Top").add("Thin", "Bottom")
-    assert ("Top", 500, 12, "T: 500") in edited.rows("Regular"), "Add names the row as FontLab does"
-    assert ("Bottom", 0, 12, "B: 0") in edited.rows("Thin"), "Add names the row as FontLab does"
+    assert ("Top", 500, 12, "T: 500") in edited.rows("Regular"), (
+        "Add names the row as FontLab does"
+    )
+    assert ("Bottom", 0, 12, "B: 0") in edited.rows("Thin"), (
+        "Add names the row as FontLab does"
+    )
     edited = edited.remove("Regular", [0, 2, 2])
     assert len(edited.rows("Regular")) == 3
-    assert edited.rows("Thin")[-1] == ("Bottom", 0, 12, "B: 0"), "the added bottom row stays"
+    assert edited.rows("Thin")[-1] == ("Bottom", 0, 12, "B: 0"), (
+        "the added bottom row stays"
+    )
     assert edited.remove("Thin", [1]).pending() == ("Regular",)
     assert editor.remove("Regular", []).plan() == ()
 
@@ -211,7 +217,9 @@ def test_original_fractional_values_are_normalized_only_for_staging_and_not_muta
     assert plan[0].before == raw, (
         "Keep raw baseline for native stale/preservation checks"
     )
-    assert plan[0].after == Zones((Zone(500, 12, ""),), (Zone(0, 12, "B: 0"),)), "only the added row is named"
+    assert plan[0].after == Zones((Zone(500, 12, ""),), (Zone(0, 12, "B: 0"),)), (
+        "only the added row is named"
+    )
 
 
 def test_direct_staged_constructor_normalizes_and_refuses_duplicate_or_foreign_master(
@@ -245,6 +253,10 @@ def test_proposal_iterator_failure_does_not_publish_partial_master_changes(edito
 def test_add_when_name_taken_in_kind_then_fontlab_suffix(editor):
     edited = editor.add("Regular", "Top").add("Regular", "Top").add("Regular", "Top")
     names = sorted(row[3] for row in edited.rows("Regular") if row[3].startswith("T: "))
-    assert names == ["T: 500", "T: 500.1", "T: 500.2"], f"suffixes as _check_zone_name: {names}"
+    assert names == ["T: 500", "T: 500.1", "T: 500.2"], (
+        f"suffixes as _check_zone_name: {names}"
+    )
     bottom = edited.add("Regular", "Bottom").rows("Regular")
-    assert ("Bottom", 0, 12, "B: 0") in bottom, "a Top name never makes a Bottom name taken"
+    assert ("Bottom", 0, 12, "B: 0") in bottom, (
+        "a Top name never makes a Bottom name taken"
+    )

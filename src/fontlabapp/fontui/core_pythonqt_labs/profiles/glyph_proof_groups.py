@@ -165,7 +165,6 @@ def main(parent: Any = None) -> Any:
     return scripting.show_script_dialog(Dialog, "widgets_glyph_proof_groups")
 
 
-
 def build(parent: Any) -> Any:
     """Build this retained workflow inside its lab tab."""
     return main(parent)

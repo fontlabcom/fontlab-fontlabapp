@@ -17,7 +17,9 @@ def test_check_names_when_valid_then_returned():
     assert mod.check_names(("A", ".notdef")) == ("A", ".notdef")
 
 
-@pytest.mark.parametrize("names", [("A", "A"), ("",), ("a b",), ("a/b",), ("a\x01",), ("a\ud800",)])
+@pytest.mark.parametrize(
+    "names", [("A", "A"), ("",), ("a b",), ("a/b",), ("a\x01",), ("a\ud800",)]
+)
 def test_check_names_when_invalid_then_refused(names):
     with pytest.raises(ValueError):
         mod.check_names(names)
@@ -46,7 +48,9 @@ def test_feature_draft_when_edges_then_escaped_statements():
 
 
 def test_feature_draft_when_name_not_feature_grammar_then_refused():
-    with pytest.raises(ValueError, match="cannot be emitted as an OpenType feature name"):
+    with pytest.raises(
+        ValueError, match="cannot be emitted as an OpenType feature name"
+    ):
         mod.feature_draft((("A", "1bad"),))
 
 
@@ -60,10 +64,18 @@ def world(studio_qt, monkeypatch):  # noqa: F811
     with_properties(qt.QtGui)
     state = types.SimpleNamespace(names=NAMES, shown=[])
     monkeypatch.setattr(
-        catalog, "capture", lambda deadline: types.SimpleNamespace(rows=[(n,) for n in state.names])
+        catalog,
+        "capture",
+        lambda deadline: types.SimpleNamespace(rows=[(n,) for n in state.names]),
     )
-    monkeypatch.setattr(fontlabapp, "_native", lambda name: sys.modules[name], raising=False)
-    monkeypatch.setattr(scripting, "show_script_dialog", lambda cls, key: state.shown.append(key) or cls(None))
+    monkeypatch.setattr(
+        fontlabapp, "_native", lambda name: sys.modules[name], raising=False
+    )
+    monkeypatch.setattr(
+        scripting,
+        "show_script_dialog",
+        lambda cls, key: state.shown.append(key) or cls(None),
+    )
     return state
 
 
@@ -96,8 +108,14 @@ def click(dialog, text):
 
 def test_refresh_when_pairs_then_scene_text_and_message(panel):
     assert panel.refresh() is True
-    assert panel.message.text() == "First 2 of 2 pairs shown; full draft available. Refresh after font changes."
-    assert panel.result.splitlines()[1:] == ["sub \\A by \\A.alt;", "sub \\B by \\B.alt;"]
+    assert (
+        panel.message.text()
+        == "First 2 of 2 pairs shown; full draft available. Refresh after font changes."
+    )
+    assert panel.result.splitlines()[1:] == [
+        "sub \\A by \\A.alt;",
+        "sub \\B by \\B.alt;",
+    ]
     assert panel.output_box.toPlainText() == panel.result
     assert len(panel.canvas.items()) == 10  # 2 texts + 3 lines per pair
 
@@ -121,7 +139,11 @@ def test_refresh_when_failure_then_cleared_and_message(panel):
     panel.suffix_entry.setText("zz")
     assert panel.refresh() is False
     assert panel.message.text().startswith("No matching base/variant pairs")
-    assert panel.result == "" and panel.canvas.items() == [] and panel.output_box.toPlainText() == ""
+    assert (
+        panel.result == ""
+        and panel.canvas.items() == []
+        and panel.output_box.toPlainText() == ""
+    )
 
 
 def test_refresh_when_preview_hook_present_then_called(panel):
@@ -237,8 +259,12 @@ def test_main_when_called_then_panel_shown(world):
     assert world.shown == [mod.KEY]
 
 
-def test_capture_names_when_clock_reaches_deadline_exactly_then_timeout(world, monkeypatch):
-    ticks = iter([0.0, 2.0])  # the 2.0 s budget ends here; `>=` refuses, `>` would accept
+def test_capture_names_when_clock_reaches_deadline_exactly_then_timeout(
+    world, monkeypatch
+):
+    ticks = iter(
+        [0.0, 2.0]
+    )  # the 2.0 s budget ends here; `>=` refuses, `>` would accept
     monkeypatch.setattr(mod, "monotonic", lambda: next(ticks))
     with pytest.raises(TimeoutError, match="Glyph-name transfer expired"):
         mod.capture_names()

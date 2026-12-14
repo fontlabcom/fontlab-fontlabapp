@@ -48,7 +48,9 @@ def notify(text: str) -> None:
 
     qt = fly.qt
     parent = fly.fl.MainWindow()
-    run_standard_message_box(qt, parent, TITLE, text, "Information", qt.QtGui.QMessageBox.Ok)
+    run_standard_message_box(
+        qt, parent, TITLE, text, "Information", qt.QtGui.QMessageBox.Ok
+    )
 
 
 def is_open(key: str) -> bool:
@@ -74,7 +76,9 @@ def main() -> None:
     from fly.ap.proof.text_holder.model import KEY, show
 
     if is_open(KEY):
-        notify("A Text Holder window is already open. Close it, then run this demo again.")
+        notify(
+            "A Text Holder window is already open. Close it, then run this demo again."
+        )
         return
     try:
         show(path=sample_path())

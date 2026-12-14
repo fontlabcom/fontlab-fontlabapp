@@ -71,9 +71,7 @@ def test_native_dependency_read_uses_all_layers_without_fontgate_getters(
     )
     glyph = NS(isNull=False, layers=[layer])
     package = NS(fgPackage=NS(glyphs=[NS(name="Aacute")]), findName=lambda name: glyph)
-    assert api.dependency_values(package) == (
-        ("Aacute", True, ("A",)),
-    )
+    assert api.dependency_values(package) == (("Aacute", True, ("A",)),)
 
 
 def test_dependency_values_when_package_is_not_active_then_reads_its_own_glyph_order(

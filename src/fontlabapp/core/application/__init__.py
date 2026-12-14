@@ -30,12 +30,18 @@
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 """Lazy application components; preference/utility imports do not load Qt."""
+
 from importlib import import_module
 from typing import Any
 
 __all__ = ["Application", "ApplicationPaths", "Versions", "ApplicationUI", "PrefLib"]
-_COMPONENTS = {"Application": "context", "ApplicationPaths": "paths",
-               "Versions": "versions", "ApplicationUI": "ui", "PrefLib": "preflib"}
+_COMPONENTS = {
+    "Application": "context",
+    "ApplicationPaths": "paths",
+    "Versions": "versions",
+    "ApplicationUI": "ui",
+    "PrefLib": "preflib",
+}
 
 
 def __getattr__(name: str) -> Any:

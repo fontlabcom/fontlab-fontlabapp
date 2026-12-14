@@ -22,10 +22,24 @@ from _demo_support import FakeSignal, Recorder
 
 SIGNALS = frozenset(
     {
-        "activated", "clicked", "closeEditor", "colorSelected", "currentIndexChanged",
-        "currentPageChanged", "dataChanged", "dateChanged", "destroyed", "editingFinished",
-        "editTextChanged", "finished", "selectionChanged", "textChanged", "timeout",
-        "toggled", "topLevelChanged", "valueChanged",
+        "activated",
+        "clicked",
+        "closeEditor",
+        "colorSelected",
+        "currentIndexChanged",
+        "currentPageChanged",
+        "dataChanged",
+        "dateChanged",
+        "destroyed",
+        "editingFinished",
+        "editTextChanged",
+        "finished",
+        "selectionChanged",
+        "textChanged",
+        "timeout",
+        "toggled",
+        "topLevelChanged",
+        "valueChanged",
     }
 )
 KNOWN_CONSTANTS = {"Key_Escape": 0x01000000}
@@ -350,7 +364,9 @@ class Color(Widget):
 class Locale(Widget):
     """A QLocale; matchingLocales returns two entries, as the official calendar needs."""
 
-    def __init__(self, language: str = "English", country: str = "United States") -> None:
+    def __init__(
+        self, language: str = "English", country: str = "United States"
+    ) -> None:
         super().__init__(language, country)
         self.language, self.country = language, country
 
@@ -370,7 +386,12 @@ class RegExp(Widget):
 
     def __init__(self, pattern: str = "") -> None:
         super().__init__(pattern)
-        self.pattern, self.flags, self.match, self.error = pattern, re.IGNORECASE, None, ""
+        self.pattern, self.flags, self.match, self.error = (
+            pattern,
+            re.IGNORECASE,
+            None,
+            "",
+        )
 
     def setPatternSyntax(self, syntax: Any) -> None:
         pass
@@ -393,7 +414,9 @@ class RegExp(Widget):
         return self.error
 
     def indexIn(self, text: str) -> int:
-        self.match = re.search(self.pattern, text, self.flags) if self.isValid() else None
+        self.match = (
+            re.search(self.pattern, text, self.flags) if self.isValid() else None
+        )
         return self.match.start() if self.match else -1
 
     def matchedLength(self) -> int:
@@ -437,15 +460,33 @@ def make_qt() -> SimpleNamespace:
 
     gui = namespace(
         {
-            "QCalendarWidget": Calendar, "QCheckBox": CheckBox, "QColor": Color, "QComboBox": Combo,
+            "QCalendarWidget": Calendar,
+            "QCheckBox": CheckBox,
+            "QColor": Color,
+            "QComboBox": Combo,
             "QCompleter": Completer,
-            "QDial": AbstractSlider, "QDropEvent": DropEvent, "QFrame": Frame, "QLabel": Label,
-            "QLineEdit": LineEdit, "QMessageBox": MessageBox, "QPainter": Painter, "QProgressBar": ProgressBar,
-            "QScrollBar": AbstractSlider, "QSlider": AbstractSlider, "QSpinBox": SpinBox,
-            "QStandardItem": StandardItem, "QStandardItemModel": StandardItemModel,
+            "QDial": AbstractSlider,
+            "QDropEvent": DropEvent,
+            "QFrame": Frame,
+            "QLabel": Label,
+            "QLineEdit": LineEdit,
+            "QMessageBox": MessageBox,
+            "QPainter": Painter,
+            "QProgressBar": ProgressBar,
+            "QScrollBar": AbstractSlider,
+            "QSlider": AbstractSlider,
+            "QSpinBox": SpinBox,
+            "QStandardItem": StandardItem,
+            "QStandardItemModel": StandardItemModel,
         }
     )
     core = namespace(
-        {"QLocale": Locale, "QMimeData": MimeData, "QModelIndex": model_index, "QRegExp": RegExp, "QTimer": Timer}
+        {
+            "QLocale": Locale,
+            "QMimeData": MimeData,
+            "QModelIndex": model_index,
+            "QRegExp": RegExp,
+            "QTimer": Timer,
+        }
     )
     return SimpleNamespace(QtGui=gui, QtCore=core, shots=shots, painters=painters)

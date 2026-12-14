@@ -143,7 +143,11 @@ def _owns_auto(glyph: Any) -> bool:
 
 
 def survey(
-    glyphs: list[Any], masters: list[str], planner: Planner, *, facts: AutoFacts | None = None,
+    glyphs: list[Any],
+    masters: list[str],
+    planner: Planner,
+    *,
+    facts: AutoFacts | None = None,
 ) -> list[Entry]:
     """Plan every glyph/master layer. Skipped layers are listed with a note.
 
@@ -183,7 +187,9 @@ def survey(
             if entry.layer is not None:
                 for shape in entry.layer.shapes:
                     if shape.isComponent:
-                        users.setdefault(str(shape.shapeData.componentGlyph), set()).add(str(entry.glyph.name))
+                        users.setdefault(
+                            str(shape.shapeData.componentGlyph), set()
+                        ).add(str(entry.glyph.name))
     moving = {(str(e.glyph.name), e.master) for e in entries if e.plan and e.plan.dx}
     affected: dict[tuple[str, str], str] = {}
     for base, master in sorted(moving):
@@ -198,7 +204,10 @@ def survey(
         base = affected.get((str(entry.glyph.name), entry.master))
         if entry.plan is not None and base is not None:
             entries[index] = Entry(
-                entry.glyph, entry.master, entry.layer, None,
+                entry.glyph,
+                entry.master,
+                entry.layer,
+                None,
                 f"{entry.glyph.name}: skipped; its base {base} moves in this step",
             )
     return entries
@@ -300,7 +309,8 @@ def commit(
         native=native,
         stamp=stamp,
     )
-    return {"pending_note": result.pending_note, 
+    return {
+        "pending_note": result.pending_note,
         "layers": len(todo),
         "glyphs": len(owners),
         "auto_skipped": skipped,

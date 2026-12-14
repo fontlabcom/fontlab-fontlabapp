@@ -65,9 +65,9 @@ def delivery(monkeypatch):
     monkeypatch.setattr(
         proof,
         "_native",
-        lambda name: native
-        if name == "fontlab"
-        else NS(QtGui=NS(QLineEdit=lambda: emitter)),
+        lambda name: (
+            native if name == "fontlab" else NS(QtGui=NS(QLineEdit=lambda: emitter))
+        ),
     )
     monkeypatch.setattr(proof, "monotonic", lambda: 0)
     return NS(

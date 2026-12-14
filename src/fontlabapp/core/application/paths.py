@@ -34,10 +34,10 @@ import sys
 from pathlib import Path
 
 
-
 class ApplicationPaths(object):
     def __init__(self, app: Any) -> None:
         from fontlabapp import _native
+
         QtCore = _native("PythonQt").QtCore
         self.app = app
         stdp = QtCore.QStandardPaths
@@ -82,4 +82,3 @@ class ApplicationPaths(object):
         self.appPrefLibPath = Path(
             self.sysUserPrefFolder, f"com.fontlab.{app_name}.lib.json"
         )
-

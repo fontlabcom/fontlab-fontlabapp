@@ -36,7 +36,11 @@ def make(_choice: str, options: Options) -> Proof:
     note = (
         f"Master {master} · {len(names)} glyphs · advance widths, no kerning. "
         "Use /name for unencoded glyphs."
-        + (f" TMetrics shows {clamp} size(s) below {TMETRICS_MIN} px at {TMETRICS_MIN} px." if clamp else "")
+        + (
+            f" TMetrics shows {clamp} size(s) below {TMETRICS_MIN} px at {TMETRICS_MIN} px."
+            if clamp
+            else ""
+        )
     )
     return Proof(
         tuple(text for _ in sizes),

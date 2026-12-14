@@ -91,8 +91,13 @@ def plan_renames(
 
 
 def apply_renames(
-    native: Any, qtcore: Any, package_id: int, pairs: list[tuple[str, str]]
-, *, disclosure: dict[str, Any] | None = None) -> list[tuple[str, str]]:
+    native: Any,
+    qtcore: Any,
+    package_id: int,
+    pairs: list[tuple[str, str]],
+    *,
+    disclosure: dict[str, Any] | None = None,
+) -> list[tuple[str, str]]:
     """Rename every pair that passes the checks. One Undo step. Return [(old, new)].
 
     Rescan first, so a stale preview cannot rename the wrong glyph. Raise
@@ -128,6 +133,7 @@ def apply_renames(
         stamp=qtcore.QDateTime.currentDateTimeUtc(),
     )
     import fontlabapp.core.edit_guards as _guards
+
     _guards.disclose(_done, disclosure)
     return renamed
 
@@ -139,6 +145,7 @@ def _dialog_type() -> type:
     from fontlabapp.core.scripting import names_dialog_type, names_selected_names
 
     import fontlab as native
+
     QtCore, QtGui = qt.QtCore, qt.QtGui
 
     class BatchRename(names_dialog_type()):
@@ -234,7 +241,9 @@ def _dialog_type() -> type:
                     "Glyphs tied to auto layers are refused."
                 )
                 names = (
-                    self.names if self.scope.currentIndex == 0 else list(self.facts.entries)
+                    self.names
+                    if self.scope.currentIndex == 0
+                    else list(self.facts.entries)
                 )
                 error = ""
                 try:
@@ -242,7 +251,10 @@ def _dialog_type() -> type:
                         (
                             n,
                             replaced(
-                                n, self.find.text, self.replace.text, self.regex.isChecked()
+                                n,
+                                self.find.text,
+                                self.replace.text,
+                                self.regex.isChecked(),
                             ),
                         )
                         for n in names
@@ -278,22 +290,32 @@ def _dialog_type() -> type:
                         f"{good} glyph{'s' if good != 1 else ''} to rename{note}"
                     )
             finally:
-                self.table.horizontalHeader().setSectionResizeMode(QtGui.QHeaderView.Interactive)
+                self.table.horizontalHeader().setSectionResizeMode(
+                    QtGui.QHeaderView.Interactive
+                )
                 self.table.setSortingEnabled(True)
 
         def apply(self) -> None:
             """Rename the passing rows. One Undo step."""
             import fontlabapp.core.edit_guards as result_guards
+
             disclosure = {"pending_updates": (), "pending_note": ""}
             pairs = [(old, new) for old, new, _ in self.plan]
             renamed = apply_renames(
-                native, QtCore, self.facts.package_id if self.facts else -1, pairs
-            , disclosure=disclosure)
+                native,
+                QtCore,
+                self.facts.package_id if self.facts else -1,
+                pairs,
+                disclosure=disclosure,
+            )
             self.last_result = {"renamed": renamed}
             self.last_result.update(disclosure)
             self.reload()
             self.status.setText(
-                result_guards.append_note((f"Renamed {len(renamed)} glyph{'s' if len(renamed) != 1 else ''}"), disclosure)
+                result_guards.append_note(
+                    (f"Renamed {len(renamed)} glyph{'s' if len(renamed) != 1 else ''}"),
+                    disclosure,
+                )
             )
 
     return BatchRename

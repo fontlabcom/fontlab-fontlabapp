@@ -68,7 +68,9 @@ class TabularAudit:
             if state.error:
                 raise ValueError(state.error)
             if not names:
-                self.status.setText("Select glyphs" if state.original else "Font has no glyphs")
+                self.status.setText(
+                    "Select glyphs" if state.original else "Font has no glyphs"
+                )
                 return
             values = tuple((name, float(font[name].width)) for name in names)
             report = compare(values, datetime.now().isoformat(timespec="seconds"))
@@ -76,7 +78,9 @@ class TabularAudit:
             if not self._closing:
                 self.report = report
                 self.comparison.setText(text)
-                self.status.setText(f"{len(report.rows)} selected glyphs; first row is the reference")
+                self.status.setText(
+                    f"{len(report.rows)} selected glyphs; first row is the reference"
+                )
         except Exception as error:
             if not self._closing:
                 self._clear(str(error))
@@ -141,7 +145,9 @@ class TabularAudit:
             return False
         try:
             complete = release_owned(
-                self.scope, self.owned, self.problems,
+                self.scope,
+                self.owned,
+                self.problems,
                 (SimpleNamespace(close=self._close_children),),
             )
         except Exception as error:

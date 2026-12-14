@@ -431,7 +431,10 @@ class EditorPainters:
         for entry in list(self.painters.values()):
             if entry.layer_filter not in (wanted, "all"):
                 continue
-            if entry.document_id is not None and entry.document_id != context.document_id:
+            if (
+                entry.document_id is not None
+                and entry.document_id != context.document_id
+            ):
                 continue
             context.painter.save()
             try:

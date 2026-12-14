@@ -6,6 +6,7 @@ import pytest
 from fontlabapp.glyphs.identity import GREY, Identity, mark_rgb, read
 from paint_safety import Spy, assert_paint_safe
 
+
 def native(log, *, tags=(), skip=None, unicodes=(0x41,), mark=1):
     """Return a spying package and glyph named ``A``."""
     lib = {} if skip is None else {"public.skipExportGlyphs": skip}

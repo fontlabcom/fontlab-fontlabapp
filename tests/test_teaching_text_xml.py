@@ -55,7 +55,10 @@ def make(xml, rows=ROWS):
 def test_panel_when_shown_then_rows_in_table_and_refresh_replaces_model(xml):
     module, qt, parent = xml
     panel = make(xml)
-    assert panel.status_line.text() == "Captured 2 glyphs." and panel.owned_model.rowCount() == 2
+    assert (
+        panel.status_line.text() == "Captured 2 glyphs."
+        and panel.owned_model.rowCount() == 2
+    )
     first = panel.owned_model
     hooks = []
     panel.lab_refresh_preview = lambda: hooks.append(1)
@@ -73,28 +76,46 @@ def test_panel_when_capture_or_staging_fails_then_old_result_kept(xml):
     assert panel.owned_model is kept
     with pytest.raises(ValueError):
         panel.stage((("A\0", "", ""),))
-    failing = module.show(qt, parent, lambda: (_ for _ in ()).throw(RuntimeError("no font")), embedded=True)
+    failing = module.show(
+        qt,
+        parent,
+        lambda: (_ for _ in ()).throw(RuntimeError("no font")),
+        embedded=True,
+    )
     assert failing.status_line.text() == "no font" and failing.owned_model is None
 
 
-def test_panel_when_copy_and_export_then_report_delivered_or_refused(xml, tmp_path, monkeypatch):
+def test_panel_when_copy_and_export_then_report_delivered_or_refused(
+    xml, tmp_path, monkeypatch
+):
     module, qt, parent = xml
-    empty = module.show(qt, parent, lambda: (_ for _ in ()).throw(ValueError("x")), embedded=True)
+    empty = module.show(
+        qt, parent, lambda: (_ for _ in ()).throw(ValueError("x")), embedded=True
+    )
     for action in (empty.copy_report, empty.export_report):
         with pytest.raises(ValueError, match="Refresh first"):
             action()
     panel = make(xml)
     copied = []
-    monkeypatch.setattr(qt.QtGui.QApplication, "clipboard", staticmethod(lambda: NS(setText=copied.append)))
+    monkeypatch.setattr(
+        qt.QtGui.QApplication,
+        "clipboard",
+        staticmethod(lambda: NS(setText=copied.append)),
+    )
     click(panel, qt, "Copy Report")
-    assert copied[0].startswith("<?xml") and panel.status_line.text() == "Report copied."
+    assert (
+        copied[0].startswith("<?xml") and panel.status_line.text() == "Report copied."
+    )
     panel.export_field.setText("relative.xml")
     with pytest.raises(ValueError, match="absolute"):
         panel.export_report()
     target = tmp_path / "r.xml"
     panel.export_field.setText(str(target))
     panel.export_report()
-    assert target.read_text().startswith("<?xml") and panel.status_line.text() == "Report exported."
+    assert (
+        target.read_text().startswith("<?xml")
+        and panel.status_line.text() == "Report exported."
+    )
     with pytest.raises(FileExistsError):
         panel.export_report()
 
@@ -103,7 +124,10 @@ def test_panel_close_and_destroy_paths(xml):
     module, qt, parent = xml
     panel = make(xml)
     event = NS(ignored=0, accepted=0)
-    event.ignore, event.accept = (lambda: setattr(event, "ignored", 1)), (lambda: setattr(event, "accepted", 1))
+    event.ignore, event.accept = (
+        (lambda: setattr(event, "ignored", 1)),
+        (lambda: setattr(event, "accepted", 1)),
+    )
     panel.scope.finish = lambda destroyed=False: False
     panel.closeEvent(event)
     assert event.ignored and panel in module._PANELS
@@ -130,7 +154,11 @@ def test_close_button_show_failure_main_build(xml, monkeypatch):
     assert calls == [1]
     module._PANELS.clear()
     with monkeypatch.context() as local:
-        local.setattr(qt.QtGui, "QTableView", lambda *a: (_ for _ in ()).throw(RuntimeError("no table")))
+        local.setattr(
+            qt.QtGui,
+            "QTableView",
+            lambda *a: (_ for _ in ()).throw(RuntimeError("no table")),
+        )
         with pytest.raises(RuntimeError, match="no table"):
             module.show(qt, parent, lambda: NS(rows=ROWS))
     monkeypatch.setitem(sys.modules, "fontlab", NS(MainWindow=lambda: parent))

@@ -54,8 +54,10 @@ def execute(
     result = plan(before.source, mode)
     layer_names = {row[0]: row[1] for row in before.metadata}
     glyph_names = {row[1]: row[0] for row in before.dependencies}
-    skipped_labels = tuple((glyph_names[layer], layer_names[layer], path, node)
-                           for _, layer, path, node in result.skipped)
+    skipped_labels = tuple(
+        (glyph_names[layer], layer_names[layer], path, node)
+        for _, layer, path, node in result.skipped
+    )
     check(deadline)
     changed = {o.layer for o in result.operations}
     names = {str(before.bound[k][0].name) for k in changed}
@@ -79,7 +81,9 @@ def execute(
                 _, facts, _ = read_layer(layer, glyph, deadline)
                 previous = next(f for f in before.metadata if f[0] == row.key)
                 if facts[:7] != previous[:7]:
-                    raise ValueError("Captured layer or shape metadata changed during insertion.")
+                    raise ValueError(
+                        "Captured layer or shape metadata changed during insertion."
+                    )
                 for p, path in enumerate(row.paths):
                     check(deadline)
                     contour = before.native_nodes[row.key][("path", p)]
@@ -125,7 +129,9 @@ def execute(
                                 )
             check(deadline)
         except BaseException as error:
-            raise WriteError((error,), pending_nodes=attached, history_finalized=True) from error
+            raise WriteError(
+                (error,), pending_nodes=attached, history_finalized=True
+            ) from error
     outcome = {
         "profile": mode,
         "inserted": result.inserted,

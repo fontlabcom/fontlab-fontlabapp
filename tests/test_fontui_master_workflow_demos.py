@@ -20,22 +20,29 @@ WORKFLOWS = (
 
 @pytest.mark.parametrize("title,module_name,all_fonts", WORKFLOWS)
 @pytest.mark.parametrize("entry", ["main", "__main__"])
-def test_demo_when_invoked_then_capture_once_and_return_owner(monkeypatch, title, module_name, all_fonts, entry):
+def test_demo_when_invoked_then_capture_once_and_return_owner(
+    monkeypatch, title, module_name, all_fonts, entry
+):
     calls = []
     font, owner = object(), object()
+
     class World:
         def __init__(self):
             calls.append(self)
+
         def CurrentFont(self):
             calls.append("current")
             return font
+
     world_module = ModuleType("fontlab_fontport.world")
     world_module.FontWorld = World
     target = ModuleType("fontlabapp.fontui." + module_name)
+
     def show(value):
         assert value is calls[0] if all_fonts else value is font
         calls.append("show")
         return owner
+
     target.show = show
     monkeypatch.setitem(sys.modules, world_module.__name__, world_module)
     monkeypatch.setitem(sys.modules, target.__name__, target)

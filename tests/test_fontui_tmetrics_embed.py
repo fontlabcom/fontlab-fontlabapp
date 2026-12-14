@@ -12,7 +12,9 @@ from fontlabapp.fontui.hinting import HintState
 class LayeredFont(EditableFont):
     def getLayer(self, name):
         source = self.ufo["V"]
-        return {"V": SimpleNamespace(width=source.width, bounds=tuple(source.getBounds()))}
+        return {
+            "V": SimpleNamespace(width=source.width, bounds=tuple(source.getBounds()))
+        }
 
 
 def embedded(module, font=None, **kwargs):
@@ -36,7 +38,9 @@ def test_controls_default_when_standalone_then_controls_visible(tm_mod):  # noqa
 
 
 def test_label_prefix_and_layer_when_writing_then_used_in_edit(tm_mod):  # noqa: F811
-    window = embedded(tm_mod, LayeredFont(), layer="Bold", label_prefix="Spacing Studio")
+    window = embedded(
+        tm_mod, LayeredFont(), layer="Bold", label_prefix="Spacing Studio"
+    )
     assert window.commit("width", "650")
     assert window.font.edits == [("V", "Bold", "Spacing Studio: width V")]
 
@@ -44,7 +48,9 @@ def test_label_prefix_and_layer_when_writing_then_used_in_edit(tm_mod):  # noqa:
 def test_kerning_when_layer_not_current_master_then_refused_in_status(tm_mod):  # noqa: F811
     window = embedded(tm_mod, layer="Bold", label_prefix="Kerning Studio")
     assert window.commit("kerning", "-50") is False
-    assert "Kerning edits on master Bold are not supported yet" in window.diagnostic.text
+    assert (
+        "Kerning edits on master Bold are not supported yet" in window.diagnostic.text
+    )
     assert "current master" not in window.diagnostic.text
 
 
@@ -53,7 +59,10 @@ def test_kerning_when_label_prefix_then_undo_name_names_app_and_pair(tm_mod):  #
     seen = []
     pairs = window.font.kerning
     original = pairs.apply
-    pairs.apply = lambda values, *, undo_name: (seen.append(undo_name), original(values, undo_name=undo_name))
+    pairs.apply = lambda values, *, undo_name: (
+        seen.append(undo_name),
+        original(values, undo_name=undo_name),
+    )
     assert window.commit("kerning", "-50")
     assert seen == ["Kerning Studio: kerning A V"]
 
@@ -90,18 +99,29 @@ def test_hint_guard_when_layer_hinted_then_sidebearings_off_width_works(tm_mod):
         return state
 
     window = embedded(tm_mod, hint_check=check)
-    assert not window.metric_controls["rsb"].enabled and not window.metric_controls["lsb"].enabled
+    assert (
+        not window.metric_controls["rsb"].enabled
+        and not window.metric_controls["lsb"].enabled
+    )
     assert window.metric_controls["width"].enabled
     assert window.diagnostic.text == state.text()
-    assert window.commit("rsb", "10") is False and window.diagnostic.text == f"Error: {state.text()}"
+    assert (
+        window.commit("rsb", "10") is False
+        and window.diagnostic.text == f"Error: {state.text()}"
+    )
     assert window.font.edits == []
     assert window.commit("width", "650")
     assert seen[0] == ("V", None)
 
 
 def test_set_layer_when_unhinted_then_sidebearings_back_on(tm_mod):  # noqa: F811
-    states = {"Hinted": HintState(True, False, False), "Clean": HintState(False, False, False)}
-    window = embedded(tm_mod, layer="Hinted", hint_check=lambda name, layer: states[layer])
+    states = {
+        "Hinted": HintState(True, False, False),
+        "Clean": HintState(False, False, False),
+    }
+    window = embedded(
+        tm_mod, layer="Hinted", hint_check=lambda name, layer: states[layer]
+    )
     assert not window.metric_controls["rsb"].enabled
     window.set_layer("Clean")
     assert window.layer == "Clean" and window.metric_controls["rsb"].enabled
@@ -125,7 +145,9 @@ def test_layer_when_non_default_then_readout_and_preview_read_that_layer(tm_mod)
     assert (glyph.name, glyph.advance, glyph.lsb, glyph.rsb) == ("A", 700, 50, 50)
     assert window.outlines["A"].bounds == (50, 0, 650, 700)
     cells = window.model.cells
-    assert cells[1].x == cells[0].x + cells[0].width + cells[0].kern, "layer widths re-space the run"
+    assert cells[1].x == cells[0].x + cells[0].width + cells[0].kern, (
+        "layer widths re-space the run"
+    )
 
 
 def test_layer_when_written_then_readout_shows_new_value(tm_mod):  # noqa: F811
@@ -159,11 +181,17 @@ def test_set_layer_when_switched_then_readout_follows(tm_mod):  # noqa: F811
     assert window.model.source is window.font
 
 
-def test_hint_check_when_not_injected_then_default_native_resolver_used(tm_mod, monkeypatch):  # noqa: F811
+def test_hint_check_when_not_injected_then_default_native_resolver_used(
+    tm_mod, monkeypatch
+):  # noqa: F811
     from fontlabapp.fontui import hinting
 
     seen = []
-    monkeypatch.setattr(hinting, "hint_state_of", lambda pkg, name, layer: seen.append((pkg, name, layer)) or HintState(True))
+    monkeypatch.setattr(
+        hinting,
+        "hint_state_of",
+        lambda pkg, name, layer: seen.append((pkg, name, layer)) or HintState(True),
+    )
     monkeypatch.setattr(hinting, "package_of", lambda font: "pkg")
     window = embedded(tm_mod, layer="public.default")
     assert window.hint_state().ps_hints
@@ -177,7 +205,9 @@ def test_read_only_when_commit_or_nudge_then_refused_without_edits(tm_mod):  # n
     assert window.commit("kerning", "-50") is False
     assert window.nudge("rsb", 5) is False
     assert window.nudge("kerning", 5) is False
-    assert window.font.edits == [] and tm_mod.READ_ONLY_MESSAGE in window.diagnostic.text
+    assert (
+        window.font.edits == [] and tm_mod.READ_ONLY_MESSAGE in window.diagnostic.text
+    )
 
 
 def test_set_view_when_sized_then_clamped_kerning_set_and_none_kept(tm_mod):  # noqa: F811

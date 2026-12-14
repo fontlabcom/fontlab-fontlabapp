@@ -7,13 +7,22 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_check_install_copies_when_copy_differs_then_exit_1_and_excluded_never_touched(tmp_path, capsys, monkeypatch):
+def test_check_install_copies_when_copy_differs_then_exit_1_and_excluded_never_touched(
+    tmp_path, capsys, monkeypatch
+):
     import importlib.util
 
-    spec = importlib.util.spec_from_file_location("cic", ROOT / "tools" / "check_install_copies.py")
+    spec = importlib.util.spec_from_file_location(
+        "cic", ROOT / "tools" / "check_install_copies.py"
+    )
     cic = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(cic)
-    for name, body in (("a", (ROOT / "install.vfpy").read_bytes()), ("b", b"other"), ("FontRig", b"x"), ("TypeRig-Icons", b"y")):
+    for name, body in (
+        ("a", (ROOT / "install.vfpy").read_bytes()),
+        ("b", b"other"),
+        ("FontRig", b"x"),
+        ("TypeRig-Icons", b"y"),
+    ):
         (tmp_path / name).mkdir()
         (tmp_path / name / "install.vfpy").write_bytes(body)
     touched = []
@@ -24,13 +33,19 @@ def test_check_install_copies_when_copy_differs_then_exit_1_and_excluded_never_t
             if any(x in str(path) for x in ("FontRig", "TypeRig-Icons")):
                 touched.append((name, str(path)))
             return real[name](path, *a, **k)
+
         return wrapper
 
     for n in real:
         monkeypatch.setattr(os, n, guard(n))
     assert cic.main([str(tmp_path)]) == 1
     out = capsys.readouterr().out
-    assert "same" in out and "DIFF" in out and "FontRig" not in out and "TypeRig-Icons" not in out
+    assert (
+        "same" in out
+        and "DIFF" in out
+        and "FontRig" not in out
+        and "TypeRig-Icons" not in out
+    )
     assert touched == [], touched
     (tmp_path / "b" / "install.vfpy").write_bytes((ROOT / "install.vfpy").read_bytes())
     assert cic.main([str(tmp_path)]) == 0

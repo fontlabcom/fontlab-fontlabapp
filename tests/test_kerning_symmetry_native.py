@@ -170,11 +170,13 @@ def test_error_report_and_postwrite_display_failure_are_distinct(monkeypatch):
 
 def test_display_failure_preserves_actual_partial_writer_undo_diagnosis(monkeypatch):
     _, kerns, history, _, names = fixture(monkeypatch)
-    kerns['Bold'].values[names[0], names[1]] = -19
-    kerns['Bold'].fail = True
+    kerns["Bold"].values[names[0], names[1]] = -19
+    kerns["Bold"].fail = True
+
     def fail(*args, **kwargs):
-        raise RuntimeError('display unavailable')
-    monkeypatch.setattr(report_api, 'show_report', fail)
-    with pytest.raises(RuntimeError, match='partially changed.*Undo.*display'):
+        raise RuntimeError("display unavailable")
+
+    monkeypatch.setattr(report_api, "show_report", fail)
+    with pytest.raises(RuntimeError, match="partially changed.*Undo.*display"):
         native.show()
-    assert len(history) == 2 and kerns['Light'].values[names[1], names[0]] == -17
+    assert len(history) == 2 and kerns["Light"].values[names[1], names[0]] == -17

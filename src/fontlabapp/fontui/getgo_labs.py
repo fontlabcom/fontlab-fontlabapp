@@ -24,12 +24,12 @@ def parameters(texts: dict[str, str], defaults: dict) -> dict:
         if isinstance(defaults[name], float):
             number = float(text)
             if not math.isfinite(number) or number <= 0:
-                raise ValueError('Scale must be finite and positive')
+                raise ValueError("Scale must be finite and positive")
             result[name] = number
         elif type(defaults[name]) is int:
-            number = None if text.strip().lower() in ('', 'none') else int(text)
+            number = None if text.strip().lower() in ("", "none") else int(text)
             if number is not None and number < 0:
-                raise ValueError('Limit must be a nonnegative integer or None')
+                raise ValueError("Limit must be a nonnegative integer or None")
             result[name] = number
         else:
             result[name] = None if defaults[name] is None and not text.strip() else text
@@ -45,35 +45,52 @@ class Task(Owned):
         super().__init__(shell.tabs)
         self.page = page
         self.preview_layout = QtGui.QVBoxLayout(page)
-        self.note = QtGui.QLabel('Preview Changes shows the unchanged source fixture and proposed lesson parameters.', page)
+        self.note = QtGui.QLabel(
+            "Preview Changes shows the unchanged source fixture and proposed lesson parameters.",
+            page,
+        )
         self.note.setWordWrap(True)
         self.preview_layout.addWidget(self.note)
-        help_label = QtGui.QLabel(spec['help'], self.widget)
+        help_label = QtGui.QLabel(spec["help"], self.widget)
         help_label.setWordWrap(True)
         self.layout.addWidget(help_label)
         self.fonts = QtGui.QComboBox(self.widget)
-        self.fonts.addItems(spec['fonts'])
-        self.fonts.setAccessibleName('Preview fixture')
+        self.fonts.addItems(spec["fonts"])
+        self.fonts.setAccessibleName("Preview fixture")
         self.layout.addWidget(self.fonts)
         self.inputs = {}
-        for name, default in spec['defaults'].items():
-            self.layout.addWidget(QtGui.QLabel(name.replace('_', ' ').title(), self.widget))
-            field = QtGui.QLineEdit('' if default is None else str(default), self.widget)
-            field.setAccessibleName(name.replace('_', ' ').title())
+        for name, default in spec["defaults"].items():
+            self.layout.addWidget(
+                QtGui.QLabel(name.replace("_", " ").title(), self.widget)
+            )
+            field = QtGui.QLineEdit(
+                "" if default is None else str(default), self.widget
+            )
+            field.setAccessibleName(name.replace("_", " ").title())
             if type(default) is int:
-                field.setPlaceholderText('Blank or None: show all entries')
+                field.setPlaceholderText("Blank or None: show all entries")
             self.inputs[name] = field
             self.layout.addWidget(field)
             self.connect(field.textChanged, lambda *args: self.invalidate())
         self.connect(self.fonts.currentIndexChanged, lambda *args: self.invalidate())
-        self.table = GlyphTable(('Result', 'Value'), self.widget)
+        self.table = GlyphTable(("Result", "Value"), self.widget)
         self.layout.addWidget(self.table.widget, 1)
-        shell.set_actions(self, refresh=self.refresh, preview=self.capture,
-                          apply=self.run if spec['writes'] else None, ready=self.ready,
-                          apply_label='Run on disposable copy' if not spec['entry'].startswith('export_') else 'Export new subset')
+        shell.set_actions(
+            self,
+            refresh=self.refresh,
+            preview=self.capture,
+            apply=self.run if spec["writes"] else None,
+            ready=self.ready,
+            apply_label="Run on disposable copy"
+            if not spec["entry"].startswith("export_")
+            else "Export new subset",
+        )
 
     def parameters(self) -> dict:
-        return parameters({name: value(field, 'text') for name, field in self.inputs.items()}, self.spec['defaults'])
+        return parameters(
+            {name: value(field, "text") for name, field in self.inputs.items()},
+            self.spec["defaults"],
+        )
 
     def invalidate(self) -> None:
         self.accepted = None
@@ -83,7 +100,7 @@ class Task(Owned):
 
     def refresh(self) -> None:
         """Keep input drafts; reports may be rerun without executing writer lessons."""
-        if self.spec['writes']:
+        if self.spec["writes"]:
             self.capture()
         else:
             self.run()
@@ -92,29 +109,62 @@ class Task(Owned):
         """Close the prior preview before replacing its owned detached font."""
         kwargs = self.parameters()
         self.invalidate()
-        self.provider.validate(self.spec['entry'], kwargs)
+        self.provider.validate(self.spec["entry"], kwargs)
         self.release_preview()
-        self.font, losses = self.provider.capture(value(self.fonts, 'currentText'))
+        self.font, losses = self.provider.capture(value(self.fonts, "currentText"))
         try:
-            if self.provider.preview == 'tmetrics':
+            if self.provider.preview == "tmetrics":
                 from .tmetrics import TMetrics
-                text = kwargs.get('text') or ''.join('/' + name for name in list(self.font.keys())[:8])
-                self.view = TMetrics(self.font, self.page, text=text, read_only=True, controls=False)
+
+                text = kwargs.get("text") or "".join(
+                    "/" + name for name in list(self.font.keys())[:8]
+                )
+                self.view = TMetrics(
+                    self.font, self.page, text=text, read_only=True, controls=False
+                )
             else:
                 from .tglyph import TGlyph
+
                 names = list(self.font.keys())
-                self.view = TGlyph(self.font, 'A' if 'A' in names else next(iter(names), None),
-                                   parent=self.page, read_only=True, controls=False)
+                self.view = TGlyph(
+                    self.font,
+                    "A" if "A" in names else next(iter(names), None),
+                    parent=self.page,
+                    read_only=True,
+                    controls=False,
+                )
             self.preview_layout.addWidget(self.view.widget, 1)
-            self.note.setText('Unchanged source fixture preview; proposed edits are not simulated. ' + '\n'.join(losses))
-            self.table.set_rows([GlyphRow('Operation', None, (self.spec['title'],)),
-                                 GlyphRow('Lesson fixtures', None, (', '.join(self.spec['fonts']),)),
-                                 GlyphRow('Preview fixture', None, (value(self.fonts, 'currentText'),)),
-                                 GlyphRow('Proposed parameters', None, (json.dumps(kwargs, ensure_ascii=False),)),
-                                 GlyphRow('Scope', None, ('New geometry file; never overwrite' if self.spec['entry'].startswith('export_')
-                                                        else 'New verified owned copy; discard any edits',))])
+            self.note.setText(
+                "Unchanged source fixture preview; proposed edits are not simulated. "
+                + "\n".join(losses)
+            )
+            self.table.set_rows(
+                [
+                    GlyphRow("Operation", None, (self.spec["title"],)),
+                    GlyphRow("Lesson fixtures", None, (", ".join(self.spec["fonts"]),)),
+                    GlyphRow(
+                        "Preview fixture", None, (value(self.fonts, "currentText"),)
+                    ),
+                    GlyphRow(
+                        "Proposed parameters",
+                        None,
+                        (json.dumps(kwargs, ensure_ascii=False),),
+                    ),
+                    GlyphRow(
+                        "Scope",
+                        None,
+                        (
+                            "New geometry file; never overwrite"
+                            if self.spec["entry"].startswith("export_")
+                            else "New verified owned copy; discard any edits",
+                        ),
+                    ),
+                ]
+            )
             self.accepted = kwargs
-            self.shell.set_status('Source fixture and proposed parameters ready. Apply runs the lesson; this preview does not simulate its result.')
+            self.shell.set_status(
+                "Source fixture and proposed parameters ready. Apply runs the lesson; this preview does not simulate its result."
+            )
         except BaseException:
             self.release_preview()
             raise
@@ -122,11 +172,24 @@ class Task(Owned):
     def run(self) -> None:
         kwargs = self.parameters()
         self.invalidate()
-        report = self.provider.run(self.spec['entry'], kwargs)
-        self.table.set_rows([GlyphRow(str(key), None, (item if isinstance(item, (int, float, str))
-                                                     else json.dumps(item, ensure_ascii=False),))
-                             for key, item in report.items()])
-        self.shell.set_status('Lesson completed on its verified owned copy. See the result and any export path below.')
+        report = self.provider.run(self.spec["entry"], kwargs)
+        self.table.set_rows(
+            [
+                GlyphRow(
+                    str(key),
+                    None,
+                    (
+                        item
+                        if isinstance(item, (int, float, str))
+                        else json.dumps(item, ensure_ascii=False),
+                    ),
+                )
+                for key, item in report.items()
+            ]
+        )
+        self.shell.set_status(
+            "Lesson completed on its verified owned copy. See the result and any export path below."
+        )
 
     def release_preview(self) -> None:
         if self.view is not None:
@@ -157,6 +220,7 @@ def show(provider: Any) -> AppShell:
         for spec in provider.specs():
             page = QtGui.QWidget(stack)
             stack.addWidget(page)
+
             def build(app: Any, spec: dict = spec, page: Any = page) -> Task:
                 panel = Task.__new__(Task)
                 shell.children.append(panel)
@@ -164,16 +228,23 @@ def show(provider: Any) -> AppShell:
                 shell.children.remove(panel)
                 shell.getgo_panels.append(panel)
                 return panel
-            shell.add_tab(TabSpec(spec['title'], build))
-        shell.connect(shell.tabs.currentChanged, lambda index: stack.setCurrentIndex(index)
-                      if index < value(stack, 'count') else None)
-        shell.set_about('GetGo teaching labs\nSource: https://github.com/fontlabcom/fontlab-python-examples\n'
-                        'Lesson code: Apache-2.0. Fonts retain their CC0, OFL or Apache notices.\n'
-                        'Original lesson routes, defaults and verified temporary-copy guards remain in effect.\n'
-                        'Geometry exports omit native hints, features, kerning, axes and other layers.\n'
-                        'Preview Changes shows the unchanged source fixture and proposed parameters; it does not simulate edits. '
-                        'Mutation lessons require a dedicated no-document session. Preview opens and closes '
-                        'a temporary fixture, retaining only detached data.')
+
+            shell.add_tab(TabSpec(spec["title"], build))
+        shell.connect(
+            shell.tabs.currentChanged,
+            lambda index: (
+                stack.setCurrentIndex(index) if index < value(stack, "count") else None
+            ),
+        )
+        shell.set_about(
+            "GetGo teaching labs\nSource: https://github.com/fontlabcom/fontlab-python-examples\n"
+            "Lesson code: Apache-2.0. Fonts retain their CC0, OFL or Apache notices.\n"
+            "Original lesson routes, defaults and verified temporary-copy guards remain in effect.\n"
+            "Geometry exports omit native hints, features, kerning, axes and other layers.\n"
+            "Preview Changes shows the unchanged source fixture and proposed parameters; it does not simulate edits. "
+            "Mutation lessons require a dedicated no-document session. Preview opens and closes "
+            "a temporary fixture, retaining only detached data."
+        )
         shell.show()
     except BaseException:
         shell.close()

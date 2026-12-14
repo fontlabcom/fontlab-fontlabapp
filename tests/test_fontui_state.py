@@ -203,4 +203,3 @@ def test_open_contours_are_separate_from_filled_paths():
         "Open contours must never receive a closing fill"
     )
     assert partition_paths(()) == ((), ()), "Empty glyphs must have no invented paths"
-

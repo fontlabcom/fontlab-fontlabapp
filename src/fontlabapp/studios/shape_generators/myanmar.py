@@ -188,10 +188,13 @@ def point_bounds(
 def template_contours(layer: Any) -> tuple[list[Any], float]:
     """Copy five contours, verify piece roles and stretch sides, measure enclosure."""
     from fontlabapp.fontui import outline_generators_backends
+
     contour_copy = outline_generators_backends().contour_copy
     from fontlabapp.fontui import outline_generators_backends
+
     glyph_copies = outline_generators_backends().glyph_copies
     from fontlabapp.fontui import outline_generators_backends
+
     qt = outline_generators_backends().qt
 
     problem = glyph_copies.source_problem(layer)
@@ -318,6 +321,7 @@ def survey(
 ) -> list[RaRow]:
     """Plan each target on every master. One failed master keeps the whole target."""
     from fontlabapp.fontui import outline_generators_backends
+
     glyph_creation = outline_generators_backends().glyph_creation
 
     glyph = package.findName(source)
@@ -420,6 +424,7 @@ def survey(
 def prepare(rows: list[RaRow]) -> list[Any]:
     """Prepare every master on detached contours before any Add Glyph command."""
     from fontlabapp.fontui import outline_generators_backends
+
     glyph_copies = outline_generators_backends().glyph_copies
 
     jobs = []
@@ -473,9 +478,11 @@ def preview_key(rows: list[RaRow]) -> tuple[Any, ...]:
 def panel_type() -> type:
     """Use the shared non-modal creation panel, with a complete multi-master preview."""
     from fontlabapp.fontui import outline_generators_backends
+
     glyph_copies = outline_generators_backends().glyph_copies
     import fontlabapp.core.history.glyphs as history
     from fontlabapp.fontui import outline_generators_backends
+
     ap = outline_generators_backends()
     qt = outline_generators_backends().qt
 
@@ -510,8 +517,11 @@ def panel_type() -> type:
             """Choose the explicit template or U+103C, then survey every master."""
             records = list(ap.fontlab.CurrentFont().glyphs)
             source = (
-                self.names[0] if len(self.names) == 1
-                else default_source(records) if not self.names else ""
+                self.names[0]
+                if len(self.names) == 1
+                else default_source(records)
+                if not self.names
+                else ""
             )
             if not source:
                 return [

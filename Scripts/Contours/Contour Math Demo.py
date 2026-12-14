@@ -26,7 +26,9 @@ def notify(title: str, text: str, details: str = "") -> None:
     from fly.ap.qt.dialogs import create_message_box, run_message_box
 
     qt = fly.qt
-    box = create_message_box(qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details)
+    box = create_message_box(
+        qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details
+    )
     box.setWindowTitle(title)
     run_message_box(box, qt.QtGui.QMessageBox.Ok)
 
@@ -45,21 +47,48 @@ def explanation_lines() -> list[str]:
         f"Rotating (1, 0) by 0.5 radians gives {tuple(round(v, 4) for v in affine.apply(affine.rotation(0.5), 1, 0))}; the identity leaves {affine.apply(affine.IDENTITY, 7, 9)}.",
         "",
     ]
-    contour = [((0, 0), extent.ON), ((0, 100), extent.CURVE), ((100, 100), extent.CURVE), ((100, 0), extent.ON)]
+    contour = [
+        ((0, 0), extent.ON),
+        ((0, 100), extent.CURVE),
+        ((100, 100), extent.CURVE),
+        ((100, 0), extent.ON),
+    ]
     peak = max(extent.contour_ys(contour, True))
-    lines += [f"A cubic with handles at y 100 only reaches y {peak:g} (extent.contour_ys); its turning point is {extent.cubic_extremes(*CUBIC)}.", ""]
-    elements = (reflect.Element("point", (10, 20)), reflect.Element("component", (60, 0), scale=(1.0, 1.0)), reflect.Element("anchor", (500, 700), selected=False))
+    lines += [
+        f"A cubic with handles at y 100 only reaches y {peak:g} (extent.contour_ys); its turning point is {extent.cubic_extremes(*CUBIC)}.",
+        "",
+    ]
+    elements = (
+        reflect.Element("point", (10, 20)),
+        reflect.Element("component", (60, 0), scale=(1.0, 1.0)),
+        reflect.Element("anchor", (500, 700), selected=False),
+    )
     plan = reflect.plan(elements, (0, 0, 100, 100), "horizontal")
     lines.append("Reflect horizontally in the box 0, 0, 100 x 100 (reflect.plan):")
-    lines += [f"  {old.kind}: {old.position} -> {new.position}" + (f", scale {new.scale}" if new.scale else "") + ("" if old.selected else " (not selected)") for old, new in zip(elements, plan.elements)]
-    lines += ["", "Distances between consecutive selected nodes (nodes.coordinates.measures):"]
-    lines += [f"  {label}: dx {coordinates.number(dx)}, dy {coordinates.number(dy)}, length {coordinates.number(length)}, angle {angle:.1f} degrees" for label, dx, dy, length, angle in coordinates.measures(NODES)]
+    lines += [
+        f"  {old.kind}: {old.position} -> {new.position}"
+        + (f", scale {new.scale}" if new.scale else "")
+        + ("" if old.selected else " (not selected)")
+        for old, new in zip(elements, plan.elements)
+    ]
+    lines += [
+        "",
+        "Distances between consecutive selected nodes (nodes.coordinates.measures):",
+    ]
+    lines += [
+        f"  {label}: dx {coordinates.number(dx)}, dy {coordinates.number(dy)}, length {coordinates.number(length)}, angle {angle:.1f} degrees"
+        for label, dx, dy, length, angle in coordinates.measures(NODES)
+    ]
     return lines
 
 
 def main() -> None:
     """Show the sample results; no font is needed."""
-    notify(TITLE, "Sample outline math. Nothing was read or written.", "\n".join(explanation_lines()))
+    notify(
+        TITLE,
+        "Sample outline math. Nothing was read or written.",
+        "\n".join(explanation_lines()),
+    )
 
 
 if __name__ == "__main__":

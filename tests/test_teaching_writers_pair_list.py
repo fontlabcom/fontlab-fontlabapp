@@ -37,20 +37,31 @@ def test_parse_pairs_when_qt_hostile_then_refused(mod, bad):
 
 
 def history_fake(refuse=None):
-    return NS(refusal=lambda facts, name, kind: (refuse or {}).get(name, ""), scan_auto_facts=lambda package: "facts")
+    return NS(
+        refusal=lambda facts, name, kind: (refuse or {}).get(name, ""),
+        scan_auto_facts=lambda package: "facts",
+    )
 
 
 def test_validate_row_when_error_group_or_refusal_then_raises(mod):
     seen = []
-    batch = NS(validate_pair=lambda package, master, pair, groups: seen.append((master, pair, groups)))
+    batch = NS(
+        validate_pair=lambda package, master, pair, groups: seen.append(
+            (master, pair, groups)
+        )
+    )
     snap = NS(groups={"R": {"A": (("A", "Aacute"), None)}})
     row = {"error": "", "left": "@A", "right": "V"}
     mod.validate_row("pkg", "R", row, snap, None, batch, history_fake())
     assert seen == [("R", ("@A", "V"), snap.groups["R"])]
     with pytest.raises(ValueError, match="Aacute: no"):
-        mod.validate_row("pkg", "R", row, snap, None, batch, history_fake({"Aacute": "no"}))
+        mod.validate_row(
+            "pkg", "R", row, snap, None, batch, history_fake({"Aacute": "no"})
+        )
     with pytest.raises(ValueError, match="boom"):
-        mod.validate_row("pkg", "R", {**row, "error": "boom"}, snap, None, batch, history_fake())
+        mod.validate_row(
+            "pkg", "R", {**row, "error": "boom"}, snap, None, batch, history_fake()
+        )
 
 
 class World:
@@ -70,7 +81,9 @@ class World:
         monkeypatch.setattr(history, "refusal", lambda facts, name, kind: "")
         monkeypatch.setattr(scripting, "current_package", lambda *a: self.current)
         monkeypatch.setattr(batch, "snapshot_kerning", lambda package: self.snapshot)
-        monkeypatch.setattr(batch, "ensure_snapshot", lambda package, snap: self.ensured.append(snap))
+        monkeypatch.setattr(
+            batch, "ensure_snapshot", lambda package, snap: self.ensured.append(snap)
+        )
 
         def validate(package, master, pair, groups):
             if pair in self.invalid:
@@ -96,7 +109,11 @@ def test_prepare_and_apply_pairs_happy_path(mod, world):
     assert [r["current"] for r in plan["rows"]] == [-10, None]
     assert mod.apply_pairs(plan, "A V -40\nT o 5\n") is True
     edits, title, expected = world.written[0]
-    assert edits == {"R": {("A", "V"): -40, ("T", "o"): 5}} and title == mod.TITLE and expected is world.snapshot
+    assert (
+        edits == {"R": {("A", "V"): -40, ("T", "o"): 5}}
+        and title == mod.TITLE
+        and expected is world.snapshot
+    )
 
 
 def test_prepare_pairs_when_invalid_row_then_error_recorded(mod, world):
@@ -105,10 +122,16 @@ def test_prepare_pairs_when_invalid_row_then_error_recorded(mod, world):
     assert plan["rows"][0]["error"] == "bad pair"
 
 
-def test_prepare_pairs_when_no_font_or_master_changes_then_refused(mod, world, monkeypatch):
+def test_prepare_pairs_when_no_font_or_master_changes_then_refused(
+    mod, world, monkeypatch
+):
     import fontlabapp.kerning.batch as batch
 
-    monkeypatch.setattr(batch, "ensure_snapshot", lambda package, snap: setattr(world.package, "master", "B"))
+    monkeypatch.setattr(
+        batch,
+        "ensure_snapshot",
+        lambda package, snap: setattr(world.package, "master", "B"),
+    )
     with pytest.raises(ValueError, match="master changed"):
         mod.prepare_pairs("A V 1\n")
     world.current = None
@@ -156,11 +179,18 @@ def test_panel_preview_apply_flow(panel_world):
     panel.input_field.setPlainText("A V -40\nT o 5\n")
     click(panel, qt, "Preview")
     table = panel.preview_table
-    assert table.rowCount() == 2 and table.item(0, 3).text() == "-10" and table.item(1, 3).text() == "Absent"
+    assert (
+        table.rowCount() == 2
+        and table.item(0, 3).text() == "-10"
+        and table.item(1, 3).text() == "Absent"
+    )
     assert table.item(1, 5).text() == "Ready" and panel.apply_button.isEnabled()
     assert panel.status_line.text() == "R: 2 rows. Ready to Apply."
     click(panel, qt, "Apply")
-    assert panel.status_line.text() == "Pairs applied and read back." and panel.plan_data is None
+    assert (
+        panel.status_line.text() == "Pairs applied and read back."
+        and panel.plan_data is None
+    )
     assert not panel.apply_button.isEnabled()
     click(panel, qt, "Preview")
     world.write_result = False
@@ -173,7 +203,10 @@ def test_panel_when_invalid_rows_or_edits_then_apply_blocked(panel_world):
     panel = module.show(qt, parent, embedded=True)
     panel.input_field.setPlainText("oops\n")
     click(panel, qt, "Preview")
-    assert "Correct invalid rows" in panel.status_line.text() and not panel.apply_button.isEnabled()
+    assert (
+        "Correct invalid rows" in panel.status_line.text()
+        and not panel.apply_button.isEnabled()
+    )
     panel.input_field.setPlainText("A V 1\n")
     click(panel, qt, "Preview")
     assert panel.apply_button.isEnabled()
@@ -205,7 +238,10 @@ def test_panel_close_destroy_and_show_failure(panel_world, monkeypatch):
     module, qt, parent, world = panel_world
     panel = module.show(qt, parent, embedded=True)
     event = NS(ignored=0, accepted=0)
-    event.ignore, event.accept = (lambda: setattr(event, "ignored", 1)), (lambda: setattr(event, "accepted", 1))
+    event.ignore, event.accept = (
+        (lambda: setattr(event, "ignored", 1)),
+        (lambda: setattr(event, "accepted", 1)),
+    )
     panel.scope.finish = lambda destroyed=False: False
     panel.closeEvent(event)
     assert event.ignored and panel in module._PANELS
@@ -216,7 +252,11 @@ def test_panel_close_destroy_and_show_failure(panel_world, monkeypatch):
     other.release_owner()
     other.release_owner()
     with monkeypatch.context() as local:
-        local.setattr(qt.QtGui.QWidget, "show", lambda self: (_ for _ in ()).throw(RuntimeError("no show")))
+        local.setattr(
+            qt.QtGui.QWidget,
+            "show",
+            lambda self: (_ for _ in ()).throw(RuntimeError("no show")),
+        )
         with pytest.raises(RuntimeError):
             module.show(qt, parent)
         assert module._PANELS == []
@@ -225,13 +265,24 @@ def test_panel_close_destroy_and_show_failure(panel_world, monkeypatch):
 def test_main_prints_error(panel_world, monkeypatch, capsys):
     module, qt, parent, world = panel_world
     monkeypatch.setitem(sys.modules, "fontlab", NS(MainWindow=lambda: parent))
-    monkeypatch.setattr(module, "show", lambda q, p: (_ for _ in ()).throw(ValueError("nope")))
+    monkeypatch.setattr(
+        module, "show", lambda q, p: (_ for _ in ()).throw(ValueError("nope"))
+    )
     module.main()
     assert capsys.readouterr().out == f"{module.TITLE}: nope\n"
 
 
-def test_parse_pairs_when_value_at_32767_boundary_then_accepted_and_just_above_refused(mod):
-    rows = {r["line"]: r for r in mod.parse_pairs("A V 32767\nA W -32767\nA X 32767.4\nA Y 32768\nA Z -32768\n")}
+def test_parse_pairs_when_value_at_32767_boundary_then_accepted_and_just_above_refused(
+    mod,
+):
+    rows = {
+        r["line"]: r
+        for r in mod.parse_pairs(
+            "A V 32767\nA W -32767\nA X 32767.4\nA Y 32768\nA Z -32768\n"
+        )
+    }
     assert rows[1]["error"] == "" and rows[1]["value"] == 32767
     assert rows[2]["error"] == "" and rows[2]["value"] == -32767
-    assert all("exceeds" in rows[line]["error"] for line in (3, 4, 5))  # the limit applies before rounding
+    assert all(
+        "exceeds" in rows[line]["error"] for line in (3, 4, 5)
+    )  # the limit applies before rounding

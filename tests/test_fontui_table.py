@@ -90,9 +90,7 @@ def test_table_when_layer_column_then_layer_is_second_cell_and_values_follow(stu
     )
     studio_qt.owned.append(table)
     table.set_rows([("A", "Bold", ("5 -> 7", "n")), ("B", None, ("1", ""))])
-    cells = [
-        [table.model.item(r, c).text() for c in range(4)] for r in range(2)
-    ]
+    cells = [[table.model.item(r, c).text() for c in range(4)] for r in range(2)]
     assert cells == [["A", "Bold", "5 -> 7", "n"], ["B", "", "1", ""]], (
         "Master column holds the layer; LSB and Note hold their own values"
     )

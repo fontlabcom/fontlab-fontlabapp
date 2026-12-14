@@ -75,12 +75,20 @@ def write_moves(layer: Any, edits: list, options: Mapping[str, Any]) -> None:
 
 
 def verify_moves(layer: Any, edits: list) -> list[str]:
-    wrong = [1 for moves in edits for node, x, y in moves if abs(node.x - x) > 0.01 or abs(node.y - y) > 0.01]
+    wrong = [
+        1
+        for moves in edits
+        for node, x, y in moves
+        if abs(node.x - x) > 0.01 or abs(node.y - y) > 0.01
+    ]
     return [f"{layer.name}: {plural(len(wrong), 'node')} off the plan"] if wrong else []
 
 
 def replaced(points: list, changes: Mapping[int, tuple[float, float]]) -> list:
-    return [(*changes[i], on) if i in changes else (x, y, on) for i, (x, y, on) in enumerate(points)]
+    return [
+        (*changes[i], on) if i in changes else (x, y, on)
+        for i, (x, y, on) in enumerate(points)
+    ]
 
 
 def dropped(points: list, indices: set[int]) -> list:
@@ -112,12 +120,21 @@ def same_cycle(a: list, b: list, tolerance: float) -> bool:
         return False
 
     def close(p: tuple, q: tuple) -> bool:
-        return p[2] == q[2] and abs(p[0] - q[0]) <= tolerance and abs(p[1] - q[1]) <= tolerance
+        return (
+            p[2] == q[2]
+            and abs(p[0] - q[0]) <= tolerance
+            and abs(p[1] - q[1]) <= tolerance
+        )
 
-    return any(all(close(p, q) for p, q in zip(a, b[s:] + b[:s], strict=True)) for s in range(len(b)))
+    return any(
+        all(close(p, q) for p, q in zip(a, b[s:] + b[:s], strict=True))
+        for s in range(len(b))
+    )
 
 
-def plan_duplicates(layer: Any, options: Mapping[str, Any], context: Context) -> list[Issue]:
+def plan_duplicates(
+    layer: Any, options: Mapping[str, Any], context: Context
+) -> list[Issue]:
     tolerance = float(options["tolerance"])
     notes, items = outline_shapes(layer)[1], []
     for _, position, index, shape, contour in contours(layer):
@@ -125,7 +142,15 @@ def plan_duplicates(layer: Any, options: Mapping[str, Any], context: Context) ->
             notes.append(OPEN_NOTE)
             continue
         dx, dy = translation(shape) or (0.0, 0.0)
-        items.append((position, index, shape, contour, [(x + dx, y + dy, on) for x, y, on in node_points(contour)]))
+        items.append(
+            (
+                position,
+                index,
+                shape,
+                contour,
+                [(x + dx, y + dy, on) for x, y, on in node_points(contour)],
+            )
+        )
     protected = {i for i, item in enumerate(items)
                  if any(i != j and same_cycle(item[4], other[4][::-1], tolerance) for j, other in enumerate(items))}  # fmt: skip
     rows, seen = [], []
@@ -134,7 +159,9 @@ def plan_duplicates(layer: Any, options: Mapping[str, Any], context: Context) ->
         if i in protected:
             rows.append(Issue(f"contour {number}", "", "reversed duplicate, kept"))
             continue
-        first = next((n for n, other in seen if same_cycle(other, points, tolerance)), None)
+        first = next(
+            (n for n, other in seen if same_cycle(other, points, tolerance)), None
+        )
         if first is None:
             seen.append((number, points))
         else:
@@ -192,7 +219,9 @@ def extreme_plan(points: list) -> list[tuple[int, int, list[float]]]:
         cuts, accepted = [], [cubic[0], cubic[3]]
         for t in reversed(extremes(*cubic)):
             point = bezier(cubic, t)
-            if any(abs(point[0] - p[0]) + abs(point[1] - p[1]) < CLOSE for p in accepted):
+            if any(
+                abs(point[0] - p[0]) + abs(point[1] - p[1]) < CLOSE for p in accepted
+            ):
                 continue
             cuts.append(t)
             accepted.append(point)
@@ -221,12 +250,19 @@ def split(cubic: tuple, ts: list[float]) -> list[tuple[float, float, bool]]:
 def with_extremes(points: list, plan: list) -> list:
     result = list(points)
     for _, at, ts in sorted(plan, key=lambda item: item[1], reverse=True):
-        cubic = (result[at][:2], result[at + 1][:2], result[at + 2][:2], result[(at + 3) % len(result)][:2])
+        cubic = (
+            result[at][:2],
+            result[at + 1][:2],
+            result[at + 2][:2],
+            result[(at + 3) % len(result)][:2],
+        )
         result[at + 1 : at + 3] = split(cubic, ts)
     return result
 
 
-def plan_extremes(layer: Any, options: Mapping[str, Any], context: Context) -> list[Issue]:
+def plan_extremes(
+    layer: Any, options: Mapping[str, Any], context: Context
+) -> list[Issue]:
     rows = []
     for number, position, index, shape, contour in contours(layer):
         if not contour.closed or contour.isTT:
@@ -254,7 +290,11 @@ def write_extremes(layer: Any, edits: list, options: Mapping[str, Any]) -> None:
 
 
 def verify_counts(layer: Any, edits: list) -> list[str]:
-    return [f"{layer.name}: {int(e[0].nodesCount)} of {e[-1]} nodes" for e in edits if int(e[0].nodesCount) != e[-1]]
+    return [
+        f"{layer.name}: {int(e[0].nodesCount)} of {e[-1]} nodes"
+        for e in edits
+        if int(e[0].nodesCount) != e[-1]
+    ]
 
 
 # Fix Zero Handles --------------------------------------------------------------
@@ -303,8 +343,13 @@ def plan_zero(layer: Any, options: Mapping[str, Any], context: Context) -> list[
         if not lines and not moves:
             rows.append(Issue(f"contour {number}", found, "single handles kept"))
             continue
-        done = [f"{len(lines)} to lines" if lines else "", f"{len(moves)} pulled" if moves else ""]
-        ghost = dropped(replaced(points, changed), {i for line in lines for i in line[1:3]})
+        done = [
+            f"{len(lines)} to lines" if lines else "",
+            f"{len(moves)} pulled" if moves else "",
+        ]
+        ghost = dropped(
+            replaced(points, changed), {i for line in lines for i in line[1:3]}
+        )
         rows.append(Issue(f"contour {number}", found, ", ".join(d for d in done if d),
                           (contour, [nodes[line[3]] for line in lines], moves, len(points) - 2 * len(lines)),
                           key=(number, tuple(line[0] for line in lines)) if lines else None,
@@ -318,12 +363,16 @@ def write_zero(layer: Any, edits: list, options: Mapping[str, Any]) -> None:
             node.x, node.y = x, y
         for node in ends:
             if node.convertToLine() is False:
-                raise RuntimeError(f"FontLab did not straighten a curve in {layer.name}.")
+                raise RuntimeError(
+                    f"FontLab did not straighten a curve in {layer.name}."
+                )
 
 
 def verify_zero(layer: Any, edits: list) -> list[str]:
     found = verify_counts(layer, edits)
-    if any(abs(n.x - x) > 0.01 or abs(n.y - y) > 0.01 for e in edits for n, x, y in e[2]):
+    if any(
+        abs(n.x - x) > 0.01 or abs(n.y - y) > 0.01 for e in edits for n, x, y in e[2]
+    ):
         found.append(f"{layer.name}: a handle did not move")
     return found
 
@@ -353,7 +402,9 @@ def plan_close(layer: Any, options: Mapping[str, Any], context: Context) -> list
                 notes.append(UNSUPPORTED_NOTE)
                 continue
             lengths = [arc_length([points[i][:2] for i in edge]) for edge in indexed]
-            picked = [n for n, length in enumerate(lengths) if length <= limit][: max(0, len(indexed) - 3)]
+            picked = [n for n, length in enumerate(lengths) if length <= limit][
+                : max(0, len(indexed) - 3)
+            ]
             if not picked:
                 continue
             doomed = {i for n in picked for i in indexed[n][1:]}
@@ -384,7 +435,9 @@ def write_close(layer: Any, edits: list, options: Mapping[str, Any]) -> None:
 def verify_close(layer: Any, edits: list) -> list[str]:
     for contour, _, kept in edits:
         nodes = list(contour.nodes())
-        if node_points(contour) != list(kept) or (nodes and not nodes[-1].isOn() and nodes[-1].smooth):
+        if node_points(contour) != list(kept) or (
+            nodes and not nodes[-1].isOn() and nodes[-1].smooth
+        ):
             return [str(layer.name)]
     return []
 
@@ -396,7 +449,9 @@ def chord_offset(point: tuple, a: tuple, b: tuple) -> tuple[float, float]:
     length = math.hypot(dx, dy)
     if length == 0:
         return math.hypot(px - ax, py - ay), 0.0
-    return abs((px - ax) * dy - (py - ay) * dx) / length, ((px - ax) * dx + (py - ay) * dy) / (length * length)
+    return abs((px - ax) * dy - (py - ay) * dx) / length, (
+        (px - ax) * dx + (py - ay) * dy
+    ) / (length * length)
 
 
 def plan_short(layer: Any, options: Mapping[str, Any], context: Context) -> list[Issue]:
@@ -449,19 +504,27 @@ def convert_plan(layer: Any, reference: Any, mode: str) -> list[Issue]:
         return [Issue("layer", "", "incompatible contour or node counts, kept")]
     chosen = [any(n.selected for n in o.nodes()) for o in originals]
     rows = []
-    for ci, ((position, index, shape, contour), original) in enumerate(zip(targets, originals, strict=True)):
+    for ci, ((position, index, shape, contour), original) in enumerate(
+        zip(targets, originals, strict=True)
+    ):
         if any(chosen) and not chosen[ci]:
             continue
         if contour.isTT or not contour.closed or original.isTT or not original.closed:
             rows.append(Issue(f"contour {ci + 1}", "", OPEN_TT_NOTE))
             continue
         if [n.isOn() for n in contour.nodes()] != [n.isOn() for n in original.nodes()]:
-            rows.append(Issue(f"contour {ci + 1}", "", "incompatible point types, kept"))
+            rows.append(
+                Issue(f"contour {ci + 1}", "", "incompatible point types, kept")
+            )
             continue
         nodes, points = list(contour.nodes()), node_points(contour)
         ends = [i for i, n in enumerate(nodes) if n.isOn()]
         wanted = 2 if mode == "curve" else 4
-        picked = [ends[(k + 1) % len(ends)] for k, span in enumerate(spans(original)) if len(span) == wanted]
+        picked = [
+            ends[(k + 1) % len(ends)]
+            for k, span in enumerate(spans(original))
+            if len(span) == wanted
+        ]
         if not picked:
             continue
         delta = 2 if mode == "curve" else -2
@@ -487,11 +550,15 @@ def converted(points: list, picked: list[int], mode: str) -> list:
     return result
 
 
-def plan_curve_all(layer: Any, options: Mapping[str, Any], context: Context) -> list[Issue]:
+def plan_curve_all(
+    layer: Any, options: Mapping[str, Any], context: Context
+) -> list[Issue]:
     return convert_plan(layer, context.reference, "curve")
 
 
-def plan_straighten_all(layer: Any, options: Mapping[str, Any], context: Context) -> list[Issue]:
+def plan_straighten_all(
+    layer: Any, options: Mapping[str, Any], context: Context
+) -> list[Issue]:
     return convert_plan(layer, context.reference, "line")
 
 
@@ -513,7 +580,9 @@ def verify_curves(layer: Any, edits: list) -> list[str]:
 
 
 # Retract Handles ---------------------------------------------------------------
-def retractions(contour: Any, selected_only: bool, selected: set[int] | None) -> list[tuple[Any, float, float]]:
+def retractions(
+    contour: Any, selected_only: bool, selected: set[int] | None
+) -> list[tuple[Any, float, float]]:
     if contour.isTT:
         return []
     nodes = list(contour.nodes())
@@ -526,28 +595,47 @@ def retractions(contour: Any, selected_only: bool, selected: set[int] | None) ->
         if stop - start != 3:
             continue
         for handle_index, base_index in ((start + 1, start), (stop - 1, stop)):
-            handle, base = nodes[handle_index % len(nodes)], nodes[base_index % len(nodes)]
-            if selected_only and not (base.selected if selected is None else base_index % len(nodes) in selected):
+            handle, base = (
+                nodes[handle_index % len(nodes)],
+                nodes[base_index % len(nodes)],
+            )
+            if selected_only and not (
+                base.selected
+                if selected is None
+                else base_index % len(nodes) in selected
+            ):
                 continue
             if (handle.x, handle.y) != (base.x, base.y):
                 result.append((handle, float(base.x), float(base.y)))
     return result
 
 
-def plan_retract(layer: Any, options: Mapping[str, Any], context: Context) -> list[Issue]:
+def plan_retract(
+    layer: Any, options: Mapping[str, Any], context: Context
+) -> list[Issue]:
     selected_only, reference = bool(options["selected"]), context.reference
     shapes, notes = outline_shapes(layer)
-    originals = [c for _, s in outline_shapes(reference)[0] for c in s.contours] if reference is not None else []
+    originals = (
+        [c for _, s in outline_shapes(reference)[0] for c in s.contours]
+        if reference is not None
+        else []
+    )
     rows, number = [], 0
     for position, shape in shapes:
         for index, contour in enumerate(shape.contours):
             indices = None
             if selected_only and reference is not None:
-                if number >= len(originals) or [n.isOn() for n in originals[number].nodes()] != [
-                    n.isOn() for n in contour.nodes()
-                ]:
-                    return [Issue("nodes", "", "", problem="Master node structures differ.")]
-                indices = {i for i, node in enumerate(originals[number].nodes()) if node.selected}
+                if number >= len(originals) or [
+                    n.isOn() for n in originals[number].nodes()
+                ] != [n.isOn() for n in contour.nodes()]:
+                    return [
+                        Issue("nodes", "", "", problem="Master node structures differ.")
+                    ]
+                indices = {
+                    i
+                    for i, node in enumerate(originals[number].nodes())
+                    if node.selected
+                }
             number += 1
             targets = retractions(contour, selected_only, indices)
             if targets:
@@ -573,14 +661,24 @@ def plan_round(layer: Any, options: Mapping[str, Any], context: Context) -> list
         names = [str(pin.name) for pin in layer.anchors]
         repeated = sorted({n for n in names if names.count(n) > 1})
         if repeated:
-            return [Issue("anchors", "", f"several anchors named {', '.join(repeated)}; layer kept")]
+            return [
+                Issue(
+                    "anchors",
+                    "",
+                    f"several anchors named {', '.join(repeated)}; layer kept",
+                )
+            ]
         for index, pin in enumerate(layer.anchors):
             old = (float(pin.point.x()), float(pin.point.y()))
             new = (snap(old[0], grid), snap(old[1], grid))
             if old == new:
                 continue
             if new == (0.0, 0.0):
-                return [Issue("anchors", "", "anchor would move to 0, 0; layer kept (fl#8527)")]
+                return [
+                    Issue(
+                        "anchors", "", "anchor would move to 0, 0; layer kept (fl#8527)"
+                    )
+                ]
             anchor_edits.append((index, str(pin.name), new))
     shapes, notes = outline_shapes(layer)
     moves, ghosts = [], ()
@@ -598,10 +696,20 @@ def plan_round(layer: Any, options: Mapping[str, Any], context: Context) -> list
                     moves.append((node, nx, ny))
                     changed[i] = (nx, ny)
             if changed:
-                ghosts += after(position, index, replaced(node_points(contour), changed), shape)
+                ghosts += after(
+                    position, index, replaced(node_points(contour), changed), shape
+                )
     rows = []
     if moves:
-        rows.append(Issue("nodes", f"{len(moves)} off grid", f"on grid {fmt(grid)}", ("nodes", moves), after=ghosts))
+        rows.append(
+            Issue(
+                "nodes",
+                f"{len(moves)} off grid",
+                f"on grid {fmt(grid)}",
+                ("nodes", moves),
+                after=ghosts,
+            )
+        )
     for shape in layer.shapes if options["offsets"] else ():
         if not shape.isComponent:
             continue
@@ -611,7 +719,14 @@ def plan_round(layer: Any, options: Mapping[str, Any], context: Context) -> list
             rows.append(Issue(str(shape.shapeData.componentGlyph), f"{fmt(old[0])}, {fmt(old[1])}",
                               f"{fmt(new[0])}, {fmt(new[1])}", ("offset", shape, new)))  # fmt: skip
     if anchor_edits:
-        rows.append(Issue("anchors", f"{len(anchor_edits)} off grid", f"on grid {fmt(grid)}", ("anchors", anchor_edits)))
+        rows.append(
+            Issue(
+                "anchors",
+                f"{len(anchor_edits)} off grid",
+                f"on grid {fmt(grid)}",
+                ("anchors", anchor_edits),
+            )
+        )
     return rows + note_rows(notes)
 
 
@@ -629,7 +744,9 @@ def write_round(layer: Any, edits: list, options: Mapping[str, Any]) -> None:
         else:
             shape, (dx, dy) = payload
             m = shape.transform
-            shape.transform = QtGui.QTransform(m.m11(), m.m12(), m.m21(), m.m22(), dx, dy)
+            shape.transform = QtGui.QTransform(
+                m.m11(), m.m12(), m.m21(), m.m22(), dx, dy
+            )
             shape.changed()
 
 
@@ -637,7 +754,11 @@ def verify_round(layer: Any, edits: list) -> list[str]:
     missed, pins = [], list(layer.anchors)
     for kind, *payload in edits:
         if kind == "nodes":
-            wrong = [1 for node, x, y in payload[0] if abs(node.x - x) > 0.01 or abs(node.y - y) > 0.01]
+            wrong = [
+                1
+                for node, x, y in payload[0]
+                if abs(node.x - x) > 0.01 or abs(node.y - y) > 0.01
+            ]
             if wrong:
                 missed.append(f"{layer.name}: {plural(len(wrong), 'node')}")
         elif kind == "anchors":
@@ -645,7 +766,10 @@ def verify_round(layer: Any, edits: list) -> list[str]:
                        if (float(pins[index].point.x()), float(pins[index].point.y())) != (x, y)]  # fmt: skip
         else:
             shape, (dx, dy) = payload
-            if abs(shape.transform.dx() - dx) > 0.01 or abs(shape.transform.dy() - dy) > 0.01:
+            if (
+                abs(shape.transform.dx() - dx) > 0.01
+                or abs(shape.transform.dy() - dy) > 0.01
+            ):
                 missed.append(f"{layer.name}: {shape.shapeData.componentGlyph} offset")
     return missed
 
@@ -660,7 +784,9 @@ def start_points(shape: Any) -> set[tuple[float, float]]:
     return found
 
 
-def plan_overlap(layer: Any, options: Mapping[str, Any], context: Context, *, fontgate: Any = None) -> list[Issue]:
+def plan_overlap(
+    layer: Any, options: Mapping[str, Any], context: Context, *, fontgate: Any = None
+) -> list[Issue]:
     shapes, notes = outline_shapes(layer)
     rows = []
     for index, (position, shape) in enumerate(shapes):

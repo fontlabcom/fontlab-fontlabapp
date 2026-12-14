@@ -21,7 +21,8 @@ def install(owner: Any, registry: Any) -> dict[str, int]:
             if name in tokens:
                 continue
             token = owner.add_action(
-                submenu, _label(cls.title),
+                submenu,
+                _label(cls.title),
                 lambda name=name: _toggle(owner, registry, tokens[name], name),
                 checkable=True,
             )

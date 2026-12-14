@@ -41,9 +41,9 @@ def host(monkeypatch):
         activeFontPanel=None,
         canvases=lambda: state.canvases,
         getActiveCanvas=lambda: state.active,
-        getActiveTextBlock=lambda: None
-        if state.active is None
-        else state.active.textBlocks()[0],
+        getActiveTextBlock=lambda: (
+            None if state.active is None else state.active.textBlocks()[0]
+        ),
     )
     workspace.setActiveCanvas = lambda c: setattr(state, "active", c)
 
@@ -67,17 +67,19 @@ def host(monkeypatch):
     monkeypatch.setattr(
         proof,
         "_native",
-        lambda name: native
-        if name == "fontlab"
-        else (NS(QtGui=object()) if name == "PythonQt" else NS(call=tool)),
+        lambda name: (
+            native
+            if name == "fontlab"
+            else (NS(QtGui=object()) if name == "PythonQt" else NS(call=tool))
+        ),
     )
     monkeypatch.setattr(proof, "fonts", lambda deadline, *, checkpoint=None: carriers)
     monkeypatch.setattr(
         proof,
         "current_package",
-        lambda expected=None: packages.get(state.current)
-        if expected in (None, state.current)
-        else None,
+        lambda expected=None: (
+            packages.get(state.current) if expected in (None, state.current) else None
+        ),
     )
 
     def fresh(native, workspace, identity, symbols, expected, previous, check, gui):

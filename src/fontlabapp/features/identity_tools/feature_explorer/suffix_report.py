@@ -190,5 +190,3 @@ class Dialog(FeaturesDialog):
 def main() -> Any:
     """Replace this tool through the shared owned-window registry."""
     return show_script_dialog(Dialog, KEY)
-
-

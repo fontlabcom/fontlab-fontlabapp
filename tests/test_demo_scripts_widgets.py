@@ -44,7 +44,9 @@ def use_temp(monkeypatch, tmp_path):
 # --- Toolkit Reference Demo ------------------------------------------------------
 
 
-def test_reference_when_main_then_reports_every_section_in_one_owned_box(monkeypatch) -> None:
+def test_reference_when_main_then_reports_every_section_in_one_owned_box(
+    monkeypatch,
+) -> None:
     qt = install_qt(monkeypatch)
     names = run_script(REFERENCE)
     box = qt.QtGui.QMessageBox.return_value
@@ -56,7 +58,10 @@ def test_reference_when_main_then_reports_every_section_in_one_owned_box(monkeyp
     text = box.setDetailedText.call_args[0][0]
     for dotted in names["UI_PACKAGES"]:
         assert f"{dotted}: " in text, f"{dotted} is missing from the report"
-    assert "fly.ap.ui.actions: Action, Actions, GlyphAction, GlyphActions, ActionDisabledError, live" in text
+    assert (
+        "fly.ap.ui.actions: Action, Actions, GlyphAction, GlyphActions, ActionDisabledError, live"
+        in text
+    )
     assert "fly.ap.ui.windows: GlyphWindow, Preview" in text
     assert "ui_graph version 1: 2 nodes, 1 connection, reload identical: True" in text
     assert "linear.solve: x=6, y=4" in text
@@ -70,10 +75,15 @@ def test_reference_when_main_then_reports_every_section_in_one_owned_box(monkeyp
     assert "layer filters ('active', 'inactive', 'all')" in text
     assert "views classes: Panel, Preview, GlyphWindow" in text
     assert "safe.MAIN_WINDOW_CLASS = 'MainWindow'" in text
-    assert qt.QtGui.QMessageBox.return_value.setInformativeText.call_args[0][0] == "5 sections reported."
+    assert (
+        qt.QtGui.QMessageBox.return_value.setInformativeText.call_args[0][0]
+        == "5 sections reported."
+    )
 
 
-def test_reference_when_a_second_report_shows_then_the_closed_first_box_is_released(monkeypatch) -> None:
+def test_reference_when_a_second_report_shows_then_the_closed_first_box_is_released(
+    monkeypatch,
+) -> None:
     boxes = []
 
     class MessageBox:
@@ -95,23 +105,39 @@ def test_reference_when_a_second_report_shows_then_the_closed_first_box_is_relea
 def test_reference_when_imported_then_nothing_runs(monkeypatch) -> None:
     qt = install_qt(monkeypatch)
     names = run_script(REFERENCE, "imported")
-    assert qt.QtGui.QMessageBox.call_count == 0 and names["_BOXES"] == [] and callable(names["main"])
+    assert (
+        qt.QtGui.QMessageBox.call_count == 0
+        and names["_BOXES"] == []
+        and callable(names["main"])
+    )
 
 
 # --- Table Filter Demo -----------------------------------------------------------
 
 
-def test_table_filter_when_main_then_shows_custom_panel_on_sample_rows(monkeypatch) -> None:
+def test_table_filter_when_main_then_shows_custom_panel_on_sample_rows(
+    monkeypatch,
+) -> None:
     show = Recorder()
     monkeypatch.setattr(filter_model, "show", show)
     names = run_script(TABLE)
     ((args, kwargs),) = show.calls
-    assert kwargs["title"] == "Table Filter Demo" and kwargs["key"] == "widgets-demo-table-filter"
+    assert (
+        kwargs["title"] == "Table Filter Demo"
+        and kwargs["key"] == "widgets-demo-table-filter"
+    )
     assert kwargs["custom"] is True and "official" not in kwargs
     table = args[0]()
     assert table is args[0](), "every refresh captures the same complete table"
-    assert table.headers == ("Glyph", "Description", "Modified") and len(table.rows) == 8 and table.epochs is None
-    assert kwargs["description"] == "Sample rows only. Filter the top table into the bottom one."
+    assert (
+        table.headers == ("Glyph", "Description", "Modified")
+        and len(table.rows) == 8
+        and table.epochs is None
+    )
+    assert (
+        kwargs["description"]
+        == "Sample rows only. Filter the top table into the bottom one."
+    )
     assert table.rows == (
         ("A", "Latin capital A <U+0041>", "2026-01-05 09:30"),
         ("B", "Latin capital B <U+0042>", "2026-01-12 14:05"),
@@ -124,15 +150,21 @@ def test_table_filter_when_main_then_shows_custom_panel_on_sample_rows(monkeypat
     )
 
 
-def test_table_filter_when_sample_rows_queried_then_text_and_date_limits_apply(monkeypatch) -> None:
+def test_table_filter_when_sample_rows_queried_then_text_and_date_limits_apply(
+    monkeypatch,
+) -> None:
     show = Recorder()
     monkeypatch.setattr(filter_model, "show", show)
     filter_model.show_demo()
     rows = show.calls[0][0][0]().rows
-    march = filter_model.Query("alpha", "fixed", False, False, "2026-03-01", "2026-03-31")
+    march = filter_model.Query(
+        "alpha", "fixed", False, False, "2026-03-01", "2026-03-31"
+    )
     assert [row[0] for row in rows if march.accepts(row)] == ["alpha", "Alpha"]
     exact = filter_model.Query("Alpha", "fixed", True, False)
-    assert [row[0] for row in rows if exact.accepts(row)] == ["Alpha"], "case-sensitive text differs"
+    assert [row[0] for row in rows if exact.accepts(row)] == ["Alpha"], (
+        "case-sensitive text differs"
+    )
     assert len({row[0] for row in rows}) == len(rows), "glyph names are distinct"
 
 
@@ -168,7 +200,9 @@ class Unsaving(Image):
     saves = False
 
 
-def test_image_viewer_when_main_then_saves_sample_in_demo_folder_and_loads_it(monkeypatch, tmp_path) -> None:
+def test_image_viewer_when_main_then_saves_sample_in_demo_folder_and_loads_it(
+    monkeypatch, tmp_path
+) -> None:
     use_temp(monkeypatch, tmp_path)
     install_qt(monkeypatch, QImage=Image)
     viewer = SimpleNamespace(load=Recorder(True))
@@ -182,18 +216,28 @@ def test_image_viewer_when_main_then_saves_sample_in_demo_folder_and_loads_it(mo
     assert [path.name for path in sample.parent.iterdir()] == ["sample.png"]
 
 
-def test_image_viewer_when_run_again_then_sample_is_replaced_in_the_same_folder(monkeypatch, tmp_path) -> None:
+def test_image_viewer_when_run_again_then_sample_is_replaced_in_the_same_folder(
+    monkeypatch, tmp_path
+) -> None:
     use_temp(monkeypatch, tmp_path)
     install_qt(monkeypatch, QImage=Image)
-    monkeypatch.setattr(viewer_model, "show", Recorder(SimpleNamespace(load=Recorder(True))))
+    monkeypatch.setattr(
+        viewer_model, "show", Recorder(SimpleNamespace(load=Recorder(True)))
+    )
     run_script(VIEWER)
-    (tmp_path / "fontlabapp-demos" / "image-viewer" / "sample.png").write_bytes(b"stale")
+    (tmp_path / "fontlabapp-demos" / "image-viewer" / "sample.png").write_bytes(
+        b"stale"
+    )
     run_script(VIEWER)
     folder = tmp_path / "fontlabapp-demos" / "image-viewer"
-    assert (folder / "sample.png").read_bytes() == b"png" and len(list(folder.iterdir())) == 1
+    assert (folder / "sample.png").read_bytes() == b"png" and len(
+        list(folder.iterdir())
+    ) == 1
 
 
-def test_image_viewer_when_qt_cannot_save_then_raises_before_opening_the_viewer(monkeypatch, tmp_path) -> None:
+def test_image_viewer_when_qt_cannot_save_then_raises_before_opening_the_viewer(
+    monkeypatch, tmp_path
+) -> None:
     use_temp(monkeypatch, tmp_path)
     install_qt(monkeypatch, QImage=Unsaving)
     show = Recorder()
@@ -215,26 +259,40 @@ def test_image_viewer_when_imported_then_nothing_runs(monkeypatch, tmp_path) -> 
 
 
 def fake_panel() -> SimpleNamespace:
-    return SimpleNamespace(directory=MagicMock(), pattern=MagicMock(), containing=MagicMock())
+    return SimpleNamespace(
+        directory=MagicMock(), pattern=MagicMock(), containing=MagicMock()
+    )
 
 
-def test_find_files_when_main_then_writes_samples_and_points_the_panel_at_them(monkeypatch, tmp_path) -> None:
+def test_find_files_when_main_then_writes_samples_and_points_the_panel_at_them(
+    monkeypatch, tmp_path
+) -> None:
     use_temp(monkeypatch, tmp_path)
     panel = fake_panel()
     show = Recorder(panel)
     monkeypatch.setattr(find_files_model, "show", show)
     run_script(FINDER)
     folder = tmp_path / "fontlabapp-demos" / "find-files"
-    assert sorted(path.name for path in folder.iterdir()) == ["alpha.txt", "beta.txt", "notes.txt"]
+    assert sorted(path.name for path in folder.iterdir()) == [
+        "alpha.txt",
+        "beta.txt",
+        "notes.txt",
+    ]
     assert show.calls == [((), {})]
-    assert [call[0] for call in panel.directory.method_calls] == ["clear", "addItem", "setEditText"]
+    assert [call[0] for call in panel.directory.method_calls] == [
+        "clear",
+        "addItem",
+        "setEditText",
+    ]
     panel.directory.addItem.assert_called_once_with(str(folder))
     panel.directory.setEditText.assert_called_once_with(str(folder))
     panel.pattern.setEditText.assert_called_once_with("*")
     panel.containing.setEditText.assert_called_once_with("glyph")
 
 
-def test_find_files_when_the_real_search_runs_on_the_samples_then_two_files_match(monkeypatch, tmp_path) -> None:
+def test_find_files_when_the_real_search_runs_on_the_samples_then_two_files_match(
+    monkeypatch, tmp_path
+) -> None:
     use_temp(monkeypatch, tmp_path)
     monkeypatch.setattr(find_files_model, "show", Recorder(fake_panel()))
     names = run_script(FINDER)
@@ -246,12 +304,17 @@ def test_find_files_when_the_real_search_runs_on_the_samples_then_two_files_matc
             break
         search.step()
     assert not search.active and search.error == ""
-    assert sorted(item.path.name for item in search.results) == ["alpha.txt", "beta.txt"]
+    assert sorted(item.path.name for item in search.results) == [
+        "alpha.txt",
+        "beta.txt",
+    ]
     after = {path.name: path.read_text(encoding="utf-8") for path in folder.iterdir()}
     assert after == before, "searching must not change the files"
 
 
-def test_find_files_when_run_again_then_samples_are_reset_and_other_files_stay(monkeypatch, tmp_path) -> None:
+def test_find_files_when_run_again_then_samples_are_reset_and_other_files_stay(
+    monkeypatch, tmp_path
+) -> None:
     use_temp(monkeypatch, tmp_path)
     monkeypatch.setattr(find_files_model, "show", Recorder(fake_panel()))
     run_script(FINDER)
@@ -271,14 +334,26 @@ def test_find_files_when_imported_then_nothing_runs(monkeypatch, tmp_path) -> No
     assert show.calls == [] and not (tmp_path / "fontlabapp-demos").exists()
 
 
-def test_table_filter_when_read_then_launcher_only_imports_and_calls_domain_main() -> None:
+def test_table_filter_when_read_then_launcher_only_imports_and_calls_domain_main() -> (
+    None
+):
     import ast
 
     tree = ast.parse(TABLE.read_text())
     main = next(node for node in tree.body if isinstance(node, ast.FunctionDef))
-    body = [node for node in main.body if not (isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str))]
+    body = [
+        node
+        for node in main.body
+        if not (
+            isinstance(node, ast.Expr)
+            and isinstance(node.value, ast.Constant)
+            and isinstance(node.value.value, str)
+        )
+    ]
     assert len(body) == 2 and isinstance(body[0], ast.ImportFrom)
     assert body[0].module == "fly.ap.qt.tables.filter.model"
-    assert [(alias.name, alias.asname) for alias in body[0].names] == [("show_demo", None)]
+    assert [(alias.name, alias.asname) for alias in body[0].names] == [
+        ("show_demo", None)
+    ]
     assert ast.unparse(body[1]) == "show_demo()"
     assert not any(isinstance(node, ast.Assign) for node in tree.body)

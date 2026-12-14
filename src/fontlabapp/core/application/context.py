@@ -49,8 +49,9 @@ class Application(object):
     @property
     def host(self) -> Any:
         """Live menus/actions/panels tree for this main window (``fontlabapp.core.host``)."""
-        if '_host' not in self.__dict__:
+        if "_host" not in self.__dict__:
             from fontlabapp.core.host import Host
+
             self._host = Host(self.main)
         return self._host
 
@@ -77,12 +78,13 @@ class Application(object):
     @property
     def control(self) -> Any:
         """Native controls sharing this exact application and user objects."""
-        if '_control' not in self.__dict__:
+        if "_control" not in self.__dict__:
             from fontlabapp.core.controls import FontLab
+
             self._control = FontLab(application=self)
         return self._control
 
-    def __init__(self, with_ui: Any=True, with_preflib: Any=True) -> None:
+    def __init__(self, with_ui: Any = True, with_preflib: Any = True) -> None:
         self.ws = fontlab.flWorkspace.instance()
         self.main = self.ws.mainWindow
         self.qmenus = self.main.menuBar()
@@ -101,7 +103,9 @@ class Application(object):
             self.ui = ApplicationUI(self)
 
     @staticmethod
-    def _format(msg: Any, md: Any, styled: Any, css: Any, plain_suffix: str = "\n") -> Any:
+    def _format(
+        msg: Any, md: Any, styled: Any, css: Any, plain_suffix: str = "\n"
+    ) -> Any:
         """HTML for Markdown/styled messages, else the text plus ``plain_suffix``."""
         if md or styled:
             return to_html(msg, md=bool(md), styled=styled, css=css)
@@ -110,38 +114,74 @@ class Application(object):
     def _box(self, kind: Any, title: str, msg: Any) -> None:
         QtGui.QMessageBox(kind, title, msg).exec()
 
-    def debug(self, msg: Any, md: Any=False, styled: Any=False, css: Any="") -> Any:
+    def debug(
+        self, msg: Any, md: Any = False, styled: Any = False, css: Any = ""
+    ) -> Any:
         self.main.doOutput(self._format(msg, md, styled, css), False)
 
-    def info(self, msg: Any, gui: Any=False, md: Any=False, styled: Any=False, css: Any="") -> Any:
+    def info(
+        self,
+        msg: Any,
+        gui: Any = False,
+        md: Any = False,
+        styled: Any = False,
+        css: Any = "",
+    ) -> Any:
         msg = self._format(msg, md, styled, css)
         if gui:
             self._box(QtGui.QMessageBox.Information, "Info", msg)
         else:
             self.main.doOutput(msg, True)
 
-    def warn(self, msg: Any, gui: Any=False, md: Any=False, styled: Any=False, css: Any="") -> Any:
+    def warn(
+        self,
+        msg: Any,
+        gui: Any = False,
+        md: Any = False,
+        styled: Any = False,
+        css: Any = "",
+    ) -> Any:
         msg = self._format(msg, md, styled, css)
         if gui:
             self._box(QtGui.QMessageBox.Warning, "Warning", msg)
         else:
             self.main.doWarning(msg)
 
-    def error(self, msg: Any, gui: Any=False, md: Any=False, styled: Any=False, css: Any="") -> Any:
+    def error(
+        self,
+        msg: Any,
+        gui: Any = False,
+        md: Any = False,
+        styled: Any = False,
+        css: Any = "",
+    ) -> Any:
         if gui:
-            self._box(QtGui.QMessageBox.Critical, "Error", self._format(msg, md, styled, css, ""))
+            self._box(
+                QtGui.QMessageBox.Critical,
+                "Error",
+                self._format(msg, md, styled, css, ""),
+            )
         elif md:
-            self.main.doWarning(self._format(f"""<small>[ERROR] </small>\n{msg}""", md, styled, f"""color:lightcoral;{css}"""))
+            self.main.doWarning(
+                self._format(
+                    f"""<small>[ERROR] </small>\n{msg}""",
+                    md,
+                    styled,
+                    f"""color:lightcoral;{css}""",
+                )
+            )
         elif styled:
-            self.main.doWarning(self._format(msg, md, styled, f"""color:lightcoral;{css}"""))
+            self.main.doWarning(
+                self._format(msg, md, styled, f"""color:lightcoral;{css}""")
+            )
         else:
             self.main.doWarning(f"[ERROR] {msg}\n")
 
     def print(self, msg: Any) -> Any:
         self.debug(to_pre(msg))
 
-    def print_md(self, msg: Any, styled: Any=False, css: Any="") -> Any:
+    def print_md(self, msg: Any, styled: Any = False, css: Any = "") -> Any:
         self.debug(to_html(msg, md=True, styled=styled, css=css))
 
-    def print_html(self, msg: Any, styled: Any=False, css: Any="") -> Any:
+    def print_html(self, msg: Any, styled: Any = False, css: Any = "") -> Any:
         self.debug(to_html(msg, md=False, styled=styled, css=css))

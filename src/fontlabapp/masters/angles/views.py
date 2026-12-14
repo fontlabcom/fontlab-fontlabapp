@@ -25,8 +25,7 @@ class Gauge(Chart):
         self.angles = angles
         metrics = QtGui.QFontMetrics(self.font)
         widths = [
-            metrics.width(f"{master}  {angle:g}°") + 24
-            for master, angle in angles
+            metrics.width(f"{master}  {angle:g}°") + 24 for master, angle in angles
         ]
         self.setMinimumWidth(len(angles) * max([150, *widths]))
         self.update()

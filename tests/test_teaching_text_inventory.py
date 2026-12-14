@@ -32,7 +32,9 @@ def test_glyph_rows_when_surrogate_then_refused(inv):
 
 
 @pytest.mark.parametrize("ticks", ([0.0, 3.0], [0.0, 0.0, 3.0]))
-def test_glyph_rows_when_deadline_passes_then_no_partial_result(inv, monkeypatch, ticks):
+def test_glyph_rows_when_deadline_passes_then_no_partial_result(
+    inv, monkeypatch, ticks
+):
     module, shown, table = inv
     clock = iter(ticks + [9.0] * 20)
     monkeypatch.setattr(module, "monotonic", lambda: next(clock))
@@ -61,13 +63,20 @@ def test_dialog_when_previewed_then_three_tabs_filled_and_refresh_hook_called(in
     assert dialog.tabs.count() == 3
 
 
-def test_dialog_when_capture_fails_then_outputs_cleared_and_reason_shown(inv, monkeypatch):
+def test_dialog_when_capture_fails_then_outputs_cleared_and_reason_shown(
+    inv, monkeypatch
+):
     module, shown, table = inv
     dialog = module.build(None)
     dialog.preview()
-    monkeypatch.setattr(module, "glyph_rows", lambda: (_ for _ in ()).throw(ValueError("No font")))
+    monkeypatch.setattr(
+        module, "glyph_rows", lambda: (_ for _ in ()).throw(ValueError("No font"))
+    )
     assert dialog.preview() is False
-    assert dialog.output.toPlainText() == "" and dialog.extra_outputs[1].toPlainText() == ""
+    assert (
+        dialog.output.toPlainText() == ""
+        and dialog.extra_outputs[1].toPlainText() == ""
+    )
     assert dialog.status.text() == "No font"
 
 

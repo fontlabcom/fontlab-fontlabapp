@@ -1,6 +1,7 @@
 # this_file: src/fontlabapp/fontui/source_comparison.py
 # SPDX-License-Identifier: Apache-2.0
 """Compare stored source layers without switching masters or editing a font."""
+
 from math import isfinite
 from time import monotonic
 from typing import Any
@@ -26,12 +27,19 @@ def summary(font: Any, left: str, right: str, name: str) -> str:
         if not isfinite(width):
             raise ValueError("Advance width must be finite")
         widths.append(f"{source}: advance {width:g}")
-        layers.append(Layer(source,
-            tuple(tuple(point.type or 'offcurve' for point in contour) for contour in glyph.contours),
-            frozenset(anchor.name for anchor in glyph.anchors if anchor.name),
-            frozenset(component.baseGlyph for component in glyph.components)))
+        layers.append(
+            Layer(
+                source,
+                tuple(
+                    tuple(point.type or "offcurve" for point in contour)
+                    for contour in glyph.contours
+                ),
+                frozenset(anchor.name for anchor in glyph.anchors if anchor.name),
+                frozenset(component.baseGlyph for component in glyph.components),
+            )
+        )
     font._check()
-    return '\n'.join(widths) + '\n\n' + render((GlyphLayers(name, tuple(layers)),))
+    return "\n".join(widths) + "\n\n" + render((GlyphLayers(name, tuple(layers)),))
 
 
 def show(font: Any, parent: Any = None) -> Any:
@@ -49,18 +57,27 @@ def show(font: Any, parent: Any = None) -> Any:
         def __init__(self, parent: Any) -> None:
             super().__init__(parent)
             self.font = font
-            self.widget.setWindowTitle('Designspace Source Comparison')
-            self.left, self.right, self.glyph = (QtGui.QComboBox(self.widget) for _ in range(3))
+            self.widget.setWindowTitle("Designspace Source Comparison")
+            self.left, self.right, self.glyph = (
+                QtGui.QComboBox(self.widget) for _ in range(3)
+            )
             self.report = QtGui.QPlainTextEdit(self.widget)
             self.report.setReadOnly(True)
-            self.refresh_button = QtGui.QPushButton('Refresh comparison', self.widget)
-            self.open_button = QtGui.QPushButton('Open designspace…', self.widget)
-            self.status = QtGui.QLabel('', self.widget)
+            self.refresh_button = QtGui.QPushButton("Refresh comparison", self.widget)
+            self.open_button = QtGui.QPushButton("Open designspace…", self.widget)
+            self.status = QtGui.QLabel("", self.widget)
             self.status.setWordWrap(True)
-            note = QtGui.QLabel('Compare captured-font layers, or open an external designspace. Structural compatibility checks path/node types and anchor/component name sets; it does not certify interpolation. Pending wrapper edits are excluded.', self.widget)
+            note = QtGui.QLabel(
+                "Compare captured-font layers, or open an external designspace. Structural compatibility checks path/node types and anchor/component name sets; it does not certify interpolation. Pending wrapper edits are excluded.",
+                self.widget,
+            )
             note.setWordWrap(True)
             self.layout.addWidget(note)
-            for control, label in ((self.left, 'Reference source layer'), (self.right, 'Comparison source layer'), (self.glyph, 'Glyph')):
+            for control, label in (
+                (self.left, "Reference source layer"),
+                (self.right, "Comparison source layer"),
+                (self.glyph, "Glyph"),
+            ):
                 control.setAccessibleName(label)
                 self.layout.addWidget(QtGui.QLabel(label, self.widget))
                 self.layout.addWidget(control)
@@ -70,13 +87,21 @@ def show(font: Any, parent: Any = None) -> Any:
             controls.addWidget(self.open_button)
             self.layout.addLayout(controls)
             self.layout.addWidget(self.status)
-            self.connect(self.open_button.clicked, lambda *args: self.open_designspace())
+            self.connect(
+                self.open_button.clicked, lambda *args: self.open_designspace()
+            )
             try:
                 font._check()
                 names = tuple(font._backend.layer_names())
                 self.left.addItems(list(names))
                 self.right.addItems(list(names))
-                glyphs = sorted({name for layer in names for name in font._backend.glyph_names(layer)})
+                glyphs = sorted(
+                    {
+                        name
+                        for layer in names
+                        for name in font._backend.glyph_names(layer)
+                    }
+                )
                 self.glyph.addItems(glyphs)
                 self.right.setCurrentIndex(1 if len(names) > 1 else 0)
             except Exception as error:  # noqa: BLE001 - borrowed model/Qt callback boundary
@@ -92,7 +117,11 @@ def show(font: Any, parent: Any = None) -> Any:
                 return
             try:
                 path = QtGui.QFileDialog.getOpenFileName(
-                    self.widget, 'Open designspace', '', 'Designspace files (*.designspace)')
+                    self.widget,
+                    "Open designspace",
+                    "",
+                    "Designspace files (*.designspace)",
+                )
                 path = path[0] if isinstance(path, tuple) else path
                 if self.closed or not path:
                     return
@@ -102,32 +131,37 @@ def show(font: Any, parent: Any = None) -> Any:
 
                 def check() -> None:
                     if self.closed:
-                        raise InterruptedError('Designspace comparison closed')
+                        raise InterruptedError("Designspace comparison closed")
                     # Blocking file reads cannot be preempted; check between reads.
                     if monotonic() >= deadline:
-                        raise TimeoutError('Designspace read exceeded its deadline')
+                        raise TimeoutError("Designspace read exceeded its deadline")
 
                 def publish(text: str) -> None:
                     check()
-                    self.report.setPlainText(f'External designspace: {path}\n\n{text}')
-                    self.status.setText(f'External designspace: {path}')
+                    self.report.setPlainText(f"External designspace: {path}\n\n{text}")
+                    self.status.setText(f"External designspace: {path}")
 
                 refresh(path, publish, check=check)
             except Exception as error:  # noqa: BLE001 - file/Qt callback boundary
                 if not self.closed:
-                    self.status.setText(f'Open designspace failed: {error}')
+                    self.status.setText(f"Open designspace failed: {error}")
 
         def refresh(self) -> None:
             if self.closed:
                 return
-            self.report.setPlainText('')
+            self.report.setPlainText("")
             try:
-                text = summary(self.font, self.left.currentText, self.right.currentText, self.glyph.currentText)
+                text = summary(
+                    self.font,
+                    self.left.currentText,
+                    self.right.currentText,
+                    self.glyph.currentText,
+                )
             except Exception as error:  # noqa: BLE001 - borrowed model/Qt callback boundary
                 text = str(error)
             if not self.closed:
                 self.report.setPlainText(text)
-                self.status.setText('Captured-font source layers')
+                self.status.setText("Captured-font source layers")
 
         def close(self) -> None:
             super().close()

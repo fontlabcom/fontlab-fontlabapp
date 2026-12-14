@@ -36,20 +36,34 @@ def sample_lines() -> list[str]:
 
     left = snapshot((record("a", 500), record("b", 520)))
     right = snapshot((record("a", 500), record("b", 540), record("c", 480)))
-    return [f"{d.glyph or '(font)'}: {', '.join(d.fields)}" for d in model.compare(left, right)]
+    return [
+        f"{d.glyph or '(font)'}: {', '.join(d.fields)}"
+        for d in model.compare(left, right)
+    ]
 
 
 def main() -> None:
     """Open the comparison panel when a font is open; otherwise show the sample comparison."""
     import fly
     from fly.ap.core.scripting import current_package, show_script_dialog
-    from fly.ap.qt.dialogs import create_message_box, run_message_box, run_standard_message_box
+    from fly.ap.qt.dialogs import (
+        create_message_box,
+        run_message_box,
+        run_standard_message_box,
+    )
 
     qt = fly.qt
     parent = fly.fl.MainWindow()
     kind = qt.QtGui.QMessageBox
     if current_package() is None:
-        box = create_message_box(qt.QtGui, TITLE, "Open a font first. Sample comparison of two made-up snapshots is in the details.", "Information", (parent,), detail="\n".join(sample_lines()))
+        box = create_message_box(
+            qt.QtGui,
+            TITLE,
+            "Open a font first. Sample comparison of two made-up snapshots is in the details.",
+            "Information",
+            (parent,),
+            detail="\n".join(sample_lines()),
+        )
         box.setWindowTitle(TITLE)
         run_message_box(box, kind.Ok)
         return
@@ -58,7 +72,9 @@ def main() -> None:
 
         show_script_dialog(RevisionCompareDialog, RevisionCompareDialog.KEY)
     except (ValueError, RuntimeError, TimeoutError) as error:
-        run_standard_message_box(qt, parent, TITLE, f"The panel did not open: {error}", "Warning", kind.Ok)
+        run_standard_message_box(
+            qt, parent, TITLE, f"The panel did not open: {error}", "Warning", kind.Ok
+        )
 
 
 if __name__ == "__main__":

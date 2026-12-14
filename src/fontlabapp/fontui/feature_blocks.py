@@ -52,7 +52,10 @@ def _terminated(blocks: dict) -> dict:
         code = code.rstrip(" \t")
         return code + "\n" if code and not code.endswith("\n") else code
 
-    return {**blocks, "features": [(tag, end(code)) for tag, code in blocks["features"]]}
+    return {
+        **blocks,
+        "features": [(tag, end(code)) for tag, code in blocks["features"]],
+    }
 
 
 def write_feature_blocks(

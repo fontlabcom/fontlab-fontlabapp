@@ -30,7 +30,9 @@ def open_current(mode: str, context: Context) -> None:
     package = current_package()
     if package is None:
         raise ValueError(NO_FONT)
-    proof_studio_backends().text_tab.open_text_tab(context.text(), expected_id=package.id)
+    proof_studio_backends().text_tab.open_text_tab(
+        context.text(), expected_id=package.id
+    )
 
 
 def open_tab(mode: str) -> None:
@@ -39,7 +41,9 @@ def open_tab(mode: str) -> None:
     if package is None:
         raise ValueError(NO_FONT)
     backends = proof_studio_backends()
-    backends.text_tab.open_text_tab(backends.random.generate(mode), expected_id=package.id)
+    backends.text_tab.open_text_tab(
+        backends.random.generate(mode), expected_id=package.id
+    )
 
 
 GENERATOR = Generator(

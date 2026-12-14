@@ -136,7 +136,9 @@ class Committed(NamedTuple):
 
     def __getitem__(self, key: int | slice | str) -> Any:
         """Support named result fields as well as the legacy tuple indexing."""
-        return getattr(self, key) if isinstance(key, str) else tuple.__getitem__(self, key)
+        return (
+            getattr(self, key) if isinstance(key, str) else tuple.__getitem__(self, key)
+        )
 
 
 class PartialWriteError(RuntimeError):
@@ -361,7 +363,9 @@ def commit(
     module = _native("fontlab") if native is None else native
     ids = edit_guards.pending_updates(module)
     if settled and ids:
-        raise ValueError("Native glyph updates are pending; finish the current edit first.")
+        raise ValueError(
+            "Native glyph updates are pending; finish the current edit first."
+        )
     if window is not None:
         edit_guards.require_selection_window(window)
         edit_guards.require_no_editors(action="writing to the font")

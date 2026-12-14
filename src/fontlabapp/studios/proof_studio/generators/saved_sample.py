@@ -31,14 +31,20 @@ def checked(text: str) -> str:
     if any(char in text for char in ("\0", " ", " ", " ")) or any(
         0xD800 <= ord(char) <= 0xDFFF for char in text
     ):
-        raise ValueError("Use text without NUL, NBSP, line separators or lone surrogates.")
+        raise ValueError(
+            "Use text without NUL, NBSP, line separators or lone surrogates."
+        )
     return text
 
 
 def coverage_report(sample: str, rows: tuple[tuple[str, str, str], ...]) -> str:
     """Compare literal proof scalars with all Unicode assignments; the original JSON."""
     needed = set(map(ord, checked(sample)))
-    encoded = {int(token.removeprefix("U+"), 16) for _, codes, _ in rows for token in codes.split()}
+    encoded = {
+        int(token.removeprefix("U+"), 16)
+        for _, codes, _ in rows
+        for token in codes.split()
+    }
     return json.dumps(
         {
             "sample": sample,
@@ -60,7 +66,9 @@ def persist(settings: Any, sample: str | None) -> None:
     settings.sync()
     status = settings.status()
     if getattr(status, "value", status) != 0:
-        raise RuntimeError("Settings write failed. The sample may not persist; retry Save.")
+        raise RuntimeError(
+            "Settings write failed. The sample may not persist; retry Save."
+        )
 
 
 def make(_choice: str, options: Options) -> Proof:
@@ -72,7 +80,10 @@ def load(settings: Any) -> Outcome:
     """The stored sample, or the default with the original notice when it is unusable."""
     stored = str(settings.value(KEY, DEFAULT))
     try:
-        sample, status = checked(stored), "Save a reusable proof, check the current font's Unicode coverage, or copy proof text."
+        sample, status = (
+            checked(stored),
+            "Save a reusable proof, check the current font's Unicode coverage, or copy proof text.",
+        )
     except ValueError:
         sample, status = DEFAULT, UNUSABLE
     if getattr(settings.status(), "value", settings.status()) != 0:
@@ -99,7 +110,9 @@ def check_coverage(context: Context, *, clock: Any = monotonic) -> Outcome:
     count = package.glyphsCount
     count = int(count() if callable(count) else count)
     budget = min(120.0, 10.0 + 0.02 * count)
-    rows = tuple(proof_studio_backends().catalog.capture(deadline=clock() + budget).rows)
+    rows = tuple(
+        proof_studio_backends().catalog.capture(deadline=clock() + budget).rows
+    )
     return Outcome(
         f"Scanned {count:,} glyphs (budget {budget:g} s). Coverage at the last check.",
         report=coverage_report(sample, rows),

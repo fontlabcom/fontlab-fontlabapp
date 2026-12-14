@@ -20,7 +20,9 @@ def mod():
 
 
 def layer(advance, box=None, shapes=1):
-    bounds = NS(isNull=box is None, isEmpty=False, **(box or dict(x=0, width=0, height=0)))
+    bounds = NS(
+        isNull=box is None, isEmpty=False, **(box or dict(x=0, width=0, height=0))
+    )
     return NS(advanceWidth=advance, shapesCount=shapes, boundingBox=bounds)
 
 
@@ -83,13 +85,17 @@ def test_capture_metrics_when_stable_then_rows_returned(mod, monkeypatch):
     assert [row[0] for row in mod.capture_metrics()] == ["A", "B"]
 
 
-def test_capture_metrics_when_selection_changes_then_refresh_requested(mod, monkeypatch):
+def test_capture_metrics_when_selection_changes_then_refresh_requested(
+    mod, monkeypatch
+):
     patch_capture(monkeypatch, [rows_of(A), rows_of(A), rows_of(B)])
     with pytest.raises(ValueError, match="changed; refresh again"):
         mod.capture_metrics()
 
 
-def test_capture_metrics_when_measurements_change_then_refresh_requested(mod, monkeypatch):
+def test_capture_metrics_when_measurements_change_then_refresh_requested(
+    mod, monkeypatch
+):
     other = item("A", "Regular", layer(601, dict(x=50, width=500, height=700)))
     same = rows_of(A)
     patch_capture(monkeypatch, [same, rows_of(other), same])
@@ -136,16 +142,25 @@ ROWS = (
 )
 
 
-def test_build_output_when_difference_blank_reference_then_first_row_used(mod, monkeypatch):
+def test_build_output_when_difference_blank_reference_then_first_row_used(
+    mod, monkeypatch
+):
     fake_rows(monkeypatch, mod, ROWS)
     out = mod.build_output(("Advance", "", "", "Difference"))
-    assert out.splitlines() == ["Glyph\tLayer\tValue\tCompared", "A\tRegular\t600\t0", "B\tRegular\t300\t-300"]
+    assert out.splitlines() == [
+        "Glyph\tLayer\tValue\tCompared",
+        "A\tRegular\t600\t0",
+        "B\tRegular\t300\t-300",
+    ]
 
 
 def test_build_output_when_percent_and_unavailable_then_marked(mod, monkeypatch):
     fake_rows(monkeypatch, mod, ROWS)
     out = mod.build_output(("Height", "A", "Regular", "Percent"))
-    assert out.splitlines()[1:] == ["A\tRegular\t700\t100", "B\tRegular\tUnavailable\tUnavailable"]
+    assert out.splitlines()[1:] == [
+        "A\tRegular\t700\t100",
+        "B\tRegular\tUnavailable\tUnavailable",
+    ]
 
 
 def test_build_output_when_percent_of_zero_reference_then_undefined(mod, monkeypatch):
@@ -165,7 +180,14 @@ def test_build_output_when_inputs_invalid_then_refused(mod, monkeypatch):
 
 
 def test_build_output_when_result_overflows_then_refused(mod, monkeypatch):
-    fake_rows(monkeypatch, mod, (("A", "R", 1e308, None, None, None, None), ("B", "R", -1e308, None, None, None, None)))
+    fake_rows(
+        monkeypatch,
+        mod,
+        (
+            ("A", "R", 1e308, None, None, None, None),
+            ("B", "R", -1e308, None, None, None, None),
+        ),
+    )
     with pytest.raises(ValueError, match="Compared measurement must be finite"):
         mod.build_output(("Advance", "", "", "Difference"))
 
@@ -180,15 +202,23 @@ def test_checked_when_plain_then_returned(mod):
     assert mod.checked("Åb") == "Åb"
 
 
-def test_panel_when_refreshed_and_copied_then_status_and_clipboard_follow(studio_qt, mod, monkeypatch):  # noqa: F811
+def test_panel_when_refreshed_and_copied_then_status_and_clipboard_follow(
+    studio_qt, mod, monkeypatch
+):  # noqa: F811
     qt = sys.modules["PythonQt"]
-    monkeypatch.setattr(mod, "build_output", lambda fields: "Glyph\tLayer\tValue\tCompared\n" + "|".join(fields))
+    monkeypatch.setattr(
+        mod,
+        "build_output",
+        lambda fields: "Glyph\tLayer\tValue\tCompared\n" + "|".join(fields),
+    )
     panel = mod.show(qt, None, embedded=True)
     assert panel in mod._PANELS and "Advance" in panel.output_box.toPlainText()
     assert panel.status_line.text().startswith("Result refreshed")
     panel.copy_output()
     assert panel.status_line.text() == "Fresh result copied."
-    monkeypatch.setattr(mod, "build_output", lambda fields: (_ for _ in ()).throw(ValueError("stale")))
+    monkeypatch.setattr(
+        mod, "build_output", lambda fields: (_ for _ in ()).throw(ValueError("stale"))
+    )
     panel.refresh_output()
     assert panel.status_line.text() == "stale" and panel.output_box.toPlainText() == ""
     panel.copy_output()
@@ -198,7 +228,9 @@ def test_panel_when_refreshed_and_copied_then_status_and_clipboard_follow(studio
     assert panel.status_line.text() == "No matching output to copy."
 
 
-def test_panel_when_close_cleanup_fails_then_retained_until_release(studio_qt, mod, monkeypatch):  # noqa: F811
+def test_panel_when_close_cleanup_fails_then_retained_until_release(
+    studio_qt, mod, monkeypatch
+):  # noqa: F811
     qt = sys.modules["PythonQt"]
     monkeypatch.setattr(mod, "build_output", lambda fields: "x")
     panel = mod.show(qt, None, embedded=True)
@@ -213,9 +245,16 @@ def test_panel_when_close_cleanup_fails_then_retained_until_release(studio_qt, m
     assert event.accepted and panel not in mod._PANELS
 
 
-def test_show_when_refresh_raises_then_scope_finished_and_reraised(studio_qt, mod, monkeypatch):  # noqa: F811
+def test_show_when_refresh_raises_then_scope_finished_and_reraised(
+    studio_qt, mod, monkeypatch
+):  # noqa: F811
     qt = sys.modules["PythonQt"]
-    monkeypatch.setattr(qt.QtGui.QWidget, "show", lambda self: (_ for _ in ()).throw(RuntimeError("no screen")), raising=False)
+    monkeypatch.setattr(
+        qt.QtGui.QWidget,
+        "show",
+        lambda self: (_ for _ in ()).throw(RuntimeError("no screen")),
+        raising=False,
+    )
     monkeypatch.setattr(mod, "build_output", lambda fields: "x")
     before = list(mod._PANELS)
     with pytest.raises(RuntimeError, match="no screen"):
@@ -226,6 +265,8 @@ def test_show_when_refresh_raises_then_scope_finished_and_reraised(studio_qt, mo
 def test_main_when_show_refuses_then_prints_title_and_reason(mod, monkeypatch, capsys):
     monkeypatch.setitem(sys.modules, "fontlab", NS(MainWindow=lambda: "w"))
     monkeypatch.setitem(sys.modules, "PythonQt", NS())
-    monkeypatch.setattr(mod, "show", lambda qt, parent: (_ for _ in ()).throw(ValueError("nope")))
+    monkeypatch.setattr(
+        mod, "show", lambda qt, parent: (_ for _ in ()).throw(ValueError("nope"))
+    )
     mod.main()
     assert capsys.readouterr().out == "Layer Metric Comparison: nope\n"

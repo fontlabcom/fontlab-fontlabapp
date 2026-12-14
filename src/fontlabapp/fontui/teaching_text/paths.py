@@ -102,6 +102,7 @@ class Scan:
             import fontlabapp.core.scripting as service
         if native is None:
             from fontlabapp import _native
+
             native = _native("fontlab")
         diagnose([], threshold)
         self.service, self.native, self.clock = service, native, clock
@@ -213,7 +214,11 @@ def show(qt: Any, parent: Any, *, embedded: bool = False) -> Any:
         """Keep the complete report and disconnect signals before deletion."""
 
         def __init__(self) -> None:
-            gui.QWidget.__init__(self, parent, core.Qt.WindowFlags(core.Qt.Tool | core.Qt.WindowStaysOnTopHint))
+            gui.QWidget.__init__(
+                self,
+                parent,
+                core.Qt.WindowFlags(core.Qt.Tool | core.Qt.WindowStaysOnTopHint),
+            )
             self.setWindowTitle(TITLE)
             self.setAttribute(core.Qt.WA_QuitOnClose, False)
             self.resize(700, 520)
@@ -369,6 +374,7 @@ def show(qt: Any, parent: Any, *, embedded: bool = False) -> Any:
 def main() -> None:
     """Use FontLab's existing application and main window."""
     from fontlabapp import _native
+
     fl = _native("fontlab")
     qt = _native("PythonQt")
 

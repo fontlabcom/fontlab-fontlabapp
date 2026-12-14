@@ -24,9 +24,13 @@ class MastersPanel(AnchorPanel):
 
     def build_controls(self, form: Any) -> None:
         refresh = self.contain(self.refresh)
-        self.source = row(self.widget, form, "From master", combo(self.widget, [], refresh))
+        self.source = row(
+            self.widget, form, "From master", combo(self.widget, [], refresh)
+        )
         self.scale = check(self.widget, form, transfer.SCALE_LABEL, True, refresh)
-        self.only_missing = check(self.widget, form, transfer.ONLY_MISSING, False, refresh)
+        self.only_missing = check(
+            self.widget, form, transfer.ONLY_MISSING, False, refresh
+        )
         self.targets = CheckTable(self.widget, form, ["To masters"], refresh)
         self.filled_for: tuple = ()
 
@@ -44,13 +48,19 @@ class MastersPanel(AnchorPanel):
         if tool.current in tool.masters:
             self.source.setCurrentIndex(tool.masters.index(tool.current))
         self.source.blockSignals(False)
-        self.targets.set_rows([(m,) for m in tool.masters], [m != tool.current for m in tool.masters])
+        self.targets.set_rows(
+            [(m,) for m in tool.masters], [m != tool.current for m in tool.masters]
+        )
 
     def source_master(self) -> str:
         return str(get(self.source.currentText))
 
     def masters(self) -> list[str]:
-        ticked = [self.tool.masters[n] for n in self.targets.ticked() if n < len(self.tool.masters)]
+        ticked = [
+            self.tool.masters[n]
+            for n in self.targets.ticked()
+            if n < len(self.tool.masters)
+        ]
         return transfer.mirror_targets(self.tool.masters, ticked, self.source_master())
 
     def plan(self) -> transfer.Dry | None:

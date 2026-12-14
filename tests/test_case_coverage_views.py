@@ -111,8 +111,13 @@ def test_fresh_when_new_tab_is_only_the_active_canvas_block_then_populates(monke
     def request(symbols, index):
         state.canvas_blocks[0].content = symbols
 
-    native = NS(flTextBlock=Block, MainWindow=lambda: object(),
-                flItems=lambda: NS(requestContent=request))
+    native = NS(
+        flTextBlock=Block,
+        MainWindow=lambda: object(),
+        flItems=lambda: NS(requestContent=request),
+    )
     symbols = [NS(name="A", layerName="Regular")]
-    views.fresh(native, workspace, 1, symbols, (("A", "Regular"),), {10}, lambda: None, object())
+    views.fresh(
+        native, workspace, 1, symbols, (("A", "Regular"),), {10}, lambda: None, object()
+    )
     assert state.canvas_blocks[0].content == symbols

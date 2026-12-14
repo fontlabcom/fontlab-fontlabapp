@@ -31,7 +31,11 @@ def auto_lines(facts) -> list[str]:
         for owner in owners[:SHOWN]
     ]
     rebuilt = [(base, facts.dependants(base)) for base in sorted(facts.users)]
-    lines += [f"Changing {base} rebuilds: {', '.join(found)}" for base, found in rebuilt if found][:SHOWN]
+    lines += [
+        f"Changing {base} rebuilds: {', '.join(found)}"
+        for base, found in rebuilt
+        if found
+    ][:SHOWN]
     return lines or ["No glyph owns an auto layer."]
 
 
@@ -50,7 +54,9 @@ def notify(text: str, details: str = "") -> None:
     from fly.ap.qt.dialogs import create_message_box, run_message_box
 
     qt = fly.qt
-    box = create_message_box(qt.QtGui, TITLE, text, "Information", (fly.fl.MainWindow(),), detail=details)
+    box = create_message_box(
+        qt.QtGui, TITLE, text, "Information", (fly.fl.MainWindow(),), detail=details
+    )
     box.setWindowTitle(TITLE)
     run_message_box(box, qt.QtGui.QMessageBox.Ok)
 

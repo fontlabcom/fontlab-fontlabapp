@@ -189,20 +189,22 @@ def test_editor_empty_symbol_refuses_selected_but_all_never_reads_active(monkeyp
 
 def test_full_dependencies_all_layers_and_exact_font_order(monkeypatch):
     package = NS(id=1, fgId=9)
-    component = NS(isComponent=True, shapeData=NS(componentGlyph='base'))
+    component = NS(isComponent=True, shapeData=NS(componentGlyph="base"))
     own = NS(isComponent=False)
-    layer = NS(id=4, name='Regular.aux', autoLayer=False, shapes=(component, own))
-    glyph = NS(id=2, name='A', isNull=False, layers=(layer,))
+    layer = NS(id=4, name="Regular.aux", autoLayer=False, shapes=(component, own))
+    glyph = NS(id=2, name="A", isNull=False, layers=(layer,))
     package.findFgId = lambda identity: glyph
-    font = NS(id=9, glyphs=(NS(id=3, name='A'),))
-    monkeypatch.setattr(capture, '_native', lambda name: NS(CurrentFont=lambda: font))
-    assert capture.dependencies(package, clock()) == ((2, 'A', ((4, 'Regular.aux', False, ('base',)),)),)
+    font = NS(id=9, glyphs=(NS(id=3, name="A"),))
+    monkeypatch.setattr(capture, "_native", lambda name: NS(CurrentFont=lambda: font))
+    assert capture.dependencies(package, clock()) == (
+        (2, "A", ((4, "Regular.aux", False, ("base",)),)),
+    )
     font.id = 8
-    with pytest.raises(ValueError, match='carrier'):
+    with pytest.raises(ValueError, match="carrier"):
         capture.dependencies(package, clock())
     font.id = 9
-    glyph.name = 'renamed'
-    with pytest.raises(ValueError, match='mapping'):
+    glyph.name = "renamed"
+    with pytest.raises(ValueError, match="mapping"):
         capture.dependencies(package, clock())
 
 
@@ -211,20 +213,24 @@ def test_selected_font_occurrences_and_editor_explicit_mapping(monkeypatch):
     layer = NS(isNull=False)
     glyph = NS(isNull=False, package=package, findLayer=lambda name: layer)
     package.findName = lambda name: glyph
-    document = NS(package=package, context=(1, 'Regular', 'font'))
-    monkeypatch.setattr(capture.selection, '_document', lambda deadline: document)
-    monkeypatch.setattr(capture.selection, 'names_font_window_selection', lambda **kw: ('A', 'A'))
+    document = NS(package=package, context=(1, "Regular", "font"))
+    monkeypatch.setattr(capture.selection, "_document", lambda deadline: document)
+    monkeypatch.setattr(
+        capture.selection, "names_font_window_selection", lambda **kw: ("A", "A")
+    )
     assert capture.selected(False, clock())[1] == ((glyph, layer), (glyph, layer))
-    info = NS(isSelected=True, glyph=glyph, symbol=NS(layerName='Regular.aux'))
-    document.context = (1, 'Regular', 'editor')
-    document.blocks = (NS(glyphsCount=lambda: 3, getGlyphAt=lambda i: info if i == 1 else None),)
+    info = NS(isSelected=True, glyph=glyph, symbol=NS(layerName="Regular.aux"))
+    document.context = (1, "Regular", "editor")
+    document.blocks = (
+        NS(glyphsCount=lambda: 3, getGlyphAt=lambda i: info if i == 1 else None),
+    )
     assert capture.selected(False, clock())[1] == ((glyph, layer),)
     layer.isNull = True
-    with pytest.raises(ValueError, match='disappeared'):
+    with pytest.raises(ValueError, match="disappeared"):
         capture.selected(False, clock())
     layer.isNull = False
     glyph.isNull = True
-    with pytest.raises(ValueError, match='owner'):
+    with pytest.raises(ValueError, match="owner"):
         capture.selected(False, clock())
 
 
@@ -232,17 +238,21 @@ def test_empty_first_parent_and_unreadable_mask_role_refuse(monkeypatch):
     package = NS(id=1, fgId=9)
     glyph = NS(isNull=False, package=package, layers=(NS(isMaskLayer=1),))
     package.findName = lambda name: glyph
-    document = NS(package=package, context=(1, 'Regular', 'font'))
-    monkeypatch.setattr(capture.selection, '_document', lambda deadline: document)
-    monkeypatch.setattr(capture.selection, 'names_font_window_selection', lambda **kw: ())
-    with pytest.raises(ValueError, match='Select a glyph'):
+    document = NS(package=package, context=(1, "Regular", "font"))
+    monkeypatch.setattr(capture.selection, "_document", lambda deadline: document)
+    monkeypatch.setattr(
+        capture.selection, "names_font_window_selection", lambda **kw: ()
+    )
+    with pytest.raises(ValueError, match="Select a glyph"):
         capture.selected(True, clock())
-    monkeypatch.setattr(capture.selection, 'names_font_window_selection', lambda **kw: ('A',))
-    with pytest.raises(ValueError, match='background role'):
+    monkeypatch.setattr(
+        capture.selection, "names_font_window_selection", lambda **kw: ("A",)
+    )
+    with pytest.raises(ValueError, match="background role"):
         capture.selected(True, clock())
 
 
 def test_unreadable_master_domain_is_not_current_master_fallback(monkeypatch):
-    monkeypatch.setattr(capture, '_native', lambda name: NS(call=lambda *a, **kw: None))
-    with pytest.raises(ValueError, match='master domain'):
-        capture.masters(NS(id=1, fgId=9, masters=('A',)), clock())
+    monkeypatch.setattr(capture, "_native", lambda name: NS(call=lambda *a, **kw: None))
+    with pytest.raises(ValueError, match="master domain"):
+        capture.masters(NS(id=1, fgId=9, masters=("A",)), clock())

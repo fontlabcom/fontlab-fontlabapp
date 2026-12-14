@@ -41,9 +41,22 @@ def __getattr__(name: str):
     if name == "__all__":
         collections = _import_module(__name__ + ".collections")
         text = _import_module(__name__ + ".text")
-        return list(dict.fromkeys(["collections", "text", "merge", *(
-            n for module in (collections, text) for n in vars(module)
-            if not n.startswith("_")), "deepmerge"]))
+        return list(
+            dict.fromkeys(
+                [
+                    "collections",
+                    "text",
+                    "merge",
+                    *(
+                        n
+                        for module in (collections, text)
+                        for n in vars(module)
+                        if not n.startswith("_")
+                    ),
+                    "deepmerge",
+                ]
+            )
+        )
     if name in _CHILDREN:
         return _import_module(__name__ + "." + name)
     if name.startswith("__"):

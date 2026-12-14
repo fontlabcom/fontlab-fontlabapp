@@ -23,7 +23,11 @@ class Host(Protocol):
         ...
 
     def subscribe(
-        self, owner: Any, callback: Callable, fonts: Callable, text_callback: Callable | None = None
+        self,
+        owner: Any,
+        callback: Callable,
+        fonts: Callable,
+        text_callback: Callable | None = None,
     ) -> None:
         """Attach notifications and polling to the window's owned lifetime.
 
@@ -108,12 +112,18 @@ class FontLabHost:
                 return False
             native.flItems().requestContent(symbols, 0)
         if self.read_text() != text:
-            raise RuntimeError("FontLab did not retain the requested Glyph-window text.")
+            raise RuntimeError(
+                "FontLab did not retain the requested Glyph-window text."
+            )
         native.UpdateActiveCanvas()
         return True
 
     def subscribe(
-        self, owner: Any, callback: Callable, fonts: Callable, text_callback: Callable | None = None
+        self,
+        owner: Any,
+        callback: Callable,
+        fonts: Callable,
+        text_callback: Callable | None = None,
     ) -> None:
         """Use existing font/history hooks; poll text because typing emits no history.
 

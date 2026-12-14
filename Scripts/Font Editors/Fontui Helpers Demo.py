@@ -48,16 +48,27 @@ def notify(title: str, text: str, details: str = "") -> None:
     from fly.ap.qt.dialogs import create_message_box, run_message_box
 
     qt = fly.qt
-    box = create_message_box(qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details)
+    box = create_message_box(
+        qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details
+    )
     box.setWindowTitle(title)
     run_message_box(box, qt.QtGui.QMessageBox.Ok)
 
 
 def model_lines() -> list[str]:
     """Labels, name filtering, the drawing viewport and the open-contour split."""
-    from fly.ap.fontui.model import BrowserState, FontListState, partition_paths, viewport
+    from fly.ap.fontui.model import (
+        BrowserState,
+        FontListState,
+        partition_paths,
+        viewport,
+    )
 
-    named = SimpleNamespace(info=SimpleNamespace(familyName="Demo Sans", styleName="Bold"), path="Demo-Bold.ufo", dirty=True)
+    named = SimpleNamespace(
+        info=SimpleNamespace(familyName="Demo Sans", styleName="Bold"),
+        path="Demo-Bold.ufo",
+        dirty=True,
+    )
     unnamed = SimpleNamespace(info=SimpleNamespace(familyName=None, styleName=None))
     fonts = FontListState([unnamed, named])
     before = fonts.labels
@@ -67,7 +78,14 @@ def model_lines() -> list[str]:
     filtered = browser.names
     browser.select(["Aacute", "missing"])
     scale, x, y = viewport((0, 0, 600, 700), 600, -200, 800, 400, 300)
-    recording = [("moveTo", ((0, 0),)), ("lineTo", ((9, 9),)), ("closePath", ()), ("moveTo", ((5, 5),)), ("lineTo", ((6, 6),)), ("endPath", ())]
+    recording = [
+        ("moveTo", ((0, 0),)),
+        ("lineTo", ((9, 9),)),
+        ("closePath", ()),
+        ("moveTo", ((5, 5),)),
+        ("lineTo", ((6, 6),)),
+        ("endPath", ()),
+    ]
     closed, opened = partition_paths(recording)
     return [
         f"FontListState labels: {list(before)}",
@@ -83,7 +101,10 @@ def wrap_lines() -> list[str]:
     from fly.ap.fontui.wrap import wrap
 
     run = [SimpleNamespace(x=400 * index, advance=400) for index in range(5)]
-    return [f"wrap(5 glyphs of advance 400, width 1000, 'ltr') -> {wrap(run, 1000, 'ltr')}", f"wrap(..., width None) -> {wrap(run, None, 'ltr')}"]
+    return [
+        f"wrap(5 glyphs of advance 400, width 1000, 'ltr') -> {wrap(run, 1000, 'ltr')}",
+        f"wrap(..., width None) -> {wrap(run, None, 'ltr')}",
+    ]
 
 
 def state_lines() -> list[str]:
@@ -111,7 +132,10 @@ def blocks_lines() -> list[str]:
     """Name the reader and writer; do not call them."""
     from fly.ap.fontui import feature_blocks
 
-    return [f"fontlabapp.fontui.feature_blocks exports {', '.join(feature_blocks.__all__)}.", "Both work on the active FontLab font through Fontport; the demo does not call them."]
+    return [
+        f"fontlabapp.fontui.feature_blocks exports {', '.join(feature_blocks.__all__)}.",
+        "Both work on the active FontLab font through Fontport; the demo does not call them.",
+    ]
 
 
 def lifecycle_lines() -> list[str]:
@@ -144,7 +168,11 @@ def report() -> list[str]:
 
 def main() -> None:
     """Show the sections; no font is needed."""
-    notify(TITLE, "Sample fontui helper results. Nothing was read or written.", "\n".join(report()).rstrip())
+    notify(
+        TITLE,
+        "Sample fontui helper results. Nothing was read or written.",
+        "\n".join(report()).rstrip(),
+    )
 
 
 if __name__ == "__main__":

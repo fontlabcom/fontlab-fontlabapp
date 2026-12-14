@@ -173,7 +173,15 @@ def show(qt: Any, parent: Any, *, embedded: bool = False) -> Any:
         """Own controls and retain failed Close cleanup for a retry."""
 
         def __init__(self) -> None:
-            gui.QWidget.__init__(self, parent, core.Qt.WindowFlags(core.Qt.Widget if embedded else core.Qt.Tool | core.Qt.WindowStaysOnTopHint))
+            gui.QWidget.__init__(
+                self,
+                parent,
+                core.Qt.WindowFlags(
+                    core.Qt.Widget
+                    if embedded
+                    else core.Qt.Tool | core.Qt.WindowStaysOnTopHint
+                ),
+            )
             self.setWindowTitle(TITLE)
             self.setAttribute(core.Qt.WA_QuitOnClose, False)
             self.resize(720, 540)
@@ -284,4 +292,3 @@ def main() -> None:
         show(qt, fl.MainWindow())
     except (ValueError, RuntimeError, TimeoutError) as error:
         print(f"{TITLE}: {error}")
-

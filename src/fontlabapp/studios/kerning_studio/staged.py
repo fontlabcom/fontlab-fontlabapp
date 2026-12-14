@@ -1,6 +1,7 @@
 # this_file: src/fontlabapp/studios/kerning_studio/staged.py
 # SPDX-License-Identifier: Apache-2.0
 """Retain the exact pair action planners while staging writes until Apply Changes."""
+
 from typing import Any
 
 import fontlabapp.fontui as fontui
@@ -22,7 +23,9 @@ class StagedStudio(Studio):
         for view in self.views:
             panel = view.__self__
             fields.append((id(panel), getattr(panel, "selected", None)))
-            widgets = list(vars(panel).items()) + list(getattr(panel, "grid", {}).items())
+            widgets = list(vars(panel).items()) + list(
+                getattr(panel, "grid", {}).items()
+            )
             for name, widget in widgets:
                 if isinstance(widget, QtGui.QLineEdit):
                     value = widget.text
@@ -41,10 +44,18 @@ class StagedStudio(Studio):
             if self.shell.package() is None or self.snapshot is None:
                 raise ValueError(NO_FONT)
             edits = {m: changes for m, changes in plan().items() if changes}
-            native = {m: {self.native_key(m, k): v for k, v in changes.items()} for m, changes in edits.items()}
+            native = {
+                m: {self.native_key(m, k): v for k, v in changes.items()}
+                for m, changes in edits.items()
+            }
             if not native:
                 raise ValueError("Nothing to apply.")
-            self.accepted = native, self.snapshot, f"{APP}: {action} {subject}", self.draft()
+            self.accepted = (
+                native,
+                self.snapshot,
+                f"{APP}: {action} {subject}",
+                self.draft(),
+            )
             self.preview_changes()
             return True
         except WRITE_ERRORS as error:
@@ -56,8 +67,11 @@ class StagedStudio(Studio):
             self.say("Choose a named Stage action first. No changes made.")
             return {}
         edits, _snapshot, label, _draft = self.accepted
-        rows = [f"{master}: {left} {right} → {'delete' if value is None else value}"
-                for master, pairs in edits.items() for (left, right), value in pairs.items()]
+        rows = [
+            f"{master}: {left} {right} → {'delete' if value is None else value}"
+            for master, pairs in edits.items()
+            for (left, right), value in pairs.items()
+        ]
         self.say(f"{label} — preview only. " + "; ".join(rows))
         return edits
 
@@ -73,12 +87,18 @@ class StagedStudio(Studio):
 
     def apply_changes(self) -> bool:
         if not self.ready():
-            self.say("Controls changed or no plan accepted; choose a Stage action again.")
+            self.say(
+                "Controls changed or no plan accepted; choose a Stage action again."
+            )
             return False
         edits, snapshot, label, _draft = self.accepted
         self.accepted = None
         try:
-            done = bool(fontui.write_kerning(self.shell.package(), edits, label, expected=snapshot))
+            done = bool(
+                fontui.write_kerning(
+                    self.shell.package(), edits, label, expected=snapshot
+                )
+            )
         except WRITE_ERRORS as error:
             self.say(f"{APP}: {error}")
             return False

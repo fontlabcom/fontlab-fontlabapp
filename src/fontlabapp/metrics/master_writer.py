@@ -61,7 +61,11 @@ def _value(master: str, field: str, value: object) -> float:
         raise ValueError(
             f"Unknown metric field {field!r} for master {master!r}; use one of {list(FIELDS)}."
         )
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not isfinite(value):
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, (int, float))
+        or not isfinite(value)
+    ):
         raise ValueError(f"{master} {field} must be a finite number, not {value!r}.")
     return float(value)
 

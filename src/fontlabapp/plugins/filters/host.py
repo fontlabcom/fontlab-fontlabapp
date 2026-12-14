@@ -94,7 +94,9 @@ class FilterHost:
 
         try:
             # PythonQt exposes the sizeHint Q_PROPERTY as a QSize value, not a method.
-            size = import_module("fontlabapp.qt.properties").value(dialog.widget, "sizeHint")
+            size = import_module("fontlabapp.qt.properties").value(
+                dialog.widget, "sizeHint"
+            )
             dialog.widget.resize(size)
             token, window = self.services.menus.tool_window(
                 dialog.widget, plugin.title, on_close=finished

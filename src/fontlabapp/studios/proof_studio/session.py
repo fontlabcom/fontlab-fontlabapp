@@ -44,7 +44,12 @@ def font_facts() -> Facts | None:
     if package is None:
         return None
     cmap, names = proof_api().font_maps()
-    return Facts(cmap, frozenset(names), tuple(str(m) for m in package.masters), str(package.master))
+    return Facts(
+        cmap,
+        frozenset(names),
+        tuple(str(m) for m in package.masters),
+        str(package.master),
+    )
 
 
 def paint_canvas(view: Any, package: Any, canvas: tuple[Any, ...]) -> str:
@@ -67,7 +72,9 @@ def paint_canvas(view: Any, package: Any, canvas: tuple[Any, ...]) -> str:
     for master in package.masters:
         run = api.glyph_run(package, names, master)
         rows.append((master, run, sum(advance for _, advance in run)))
-    view.set_content(rows, canvas[1], package.upm, (package.descender_value, package.ascender_value))
+    view.set_content(
+        rows, canvas[1], package.upm, (package.descender_value, package.ascender_value)
+    )
     widths = [width for _, _, width in rows]
     spread = f" · widths {min(widths):g}–{max(widths):g} units" if widths else ""
     return f"{len(rows)} rows{spread}" + (f" · {missing} missing" if missing else "")
@@ -113,7 +120,9 @@ class Studio:
         try:
             names = tuple(self.selection()) if generator.uses_selection else ()
             facts = self.facts() if generator.uses_font else None
-            proof = generator.make(choice, Options(names, seed, dict(values or {}), facts))
+            proof = generator.make(
+                choice, Options(names, seed, dict(values or {}), facts)
+            )
         except ERRORS as error:
             self._status(f"{generator.title}: {error}")
             return None
@@ -126,13 +135,17 @@ class Studio:
             source = "an unseeded draw" if seed is None else f"seed {seed}"
         else:
             source = "bundled text"
-        self._status(f"{generator.scripts[choice]}: {len(proof.parts)} tab(s) from {source}.")
+        self._status(
+            f"{generator.scripts[choice]}: {len(proof.parts)} tab(s) from {source}."
+        )
         return proof
 
     def show(self, proof: Proof | None, part: int = 0) -> str:
         """Preview ``part`` of ``proof`` in TMetrics with its size, layer and kerning; return the text."""
         text = proof.preview(part) if proof is not None else ""
-        size, layer, kerning = proof.view(part) if proof is not None else Proof(()).view(0)
+        size, layer, kerning = (
+            proof.view(part) if proof is not None else Proof(()).view(0)
+        )
         if self.preview is not None:
             set_view = getattr(self.preview, "set_view", None)
             if set_view is not None:
@@ -143,7 +156,9 @@ class Studio:
             self.preview.set_text(text)
         return text
 
-    def paint(self, generator: Generator, choice: str, view: Any, proof: Proof | None) -> str | None:
+    def paint(
+        self, generator: Generator, choice: str, view: Any, proof: Proof | None
+    ) -> str | None:
         """Draw ``proof.canvas`` in the absorbed panel's own stacked view; return the status.
 
         The status joins the proof note and the original panel's status line
@@ -164,16 +179,22 @@ class Studio:
         self._status(text)
         return text
 
-    def copy(self, proof: Proof | None, part: int, clipboard: Callable[[str], Any]) -> str | None:
+    def copy(
+        self, proof: Proof | None, part: int, clipboard: Callable[[str], Any]
+    ) -> str | None:
         """Put the exact text of ``part`` on ``clipboard``; return it (None when nothing to copy)."""
         if proof is None or not 0 <= part < len(proof.parts):
             self._status("Nothing to copy; preview a proof first.")
             return None
         clipboard(proof.parts[part])
-        self._status(f"Copied part {part + 1} of {len(proof.parts)} ({len(proof.parts[part])} characters).")
+        self._status(
+            f"Copied part {part + 1} of {len(proof.parts)} ({len(proof.parts[part])} characters)."
+        )
         return proof.parts[part]
 
-    def open(self, generator: Generator, choice: str, context: Context | None = None) -> bool:
+    def open(
+        self, generator: Generator, choice: str, context: Context | None = None
+    ) -> bool:
         """Open the new FontLab Glyph tab(s); True on success.
 
         With ``open_current`` and a ``context`` the shown proof is opened;
@@ -185,7 +206,9 @@ class Studio:
             return False
         try:
             if generator.open_current is not None and context is not None:
-                if context.proof is None or not 0 <= context.part < len(context.proof.parts):
+                if context.proof is None or not 0 <= context.part < len(
+                    context.proof.parts
+                ):
                     self._status("Nothing to open; preview a proof first.")
                     return False
                 message = generator.open_current(choice, context)
@@ -200,7 +223,9 @@ class Studio:
         self._status(message or f"{name}: opened in new FontLab Glyph tab(s).")
         return True
 
-    def run(self, generator: Generator, action: Action, context: Context) -> Outcome | None:
+    def run(
+        self, generator: Generator, action: Action, context: Context
+    ) -> Outcome | None:
         """Run a generator action; its status goes to the status line (None on failure)."""
         try:
             outcome = action.run(context)
@@ -221,7 +246,9 @@ class Studio:
             self._status(f"{generator.title}: saved settings were not loaded: {error}")
             return None
 
-    def save(self, generator: Generator, settings: Any, values: dict[str, Any], proof: Proof) -> bool:
+    def save(
+        self, generator: Generator, settings: Any, values: dict[str, Any], proof: Proof
+    ) -> bool:
         """Save the generator's values after a user edit; False (status) when the save fails."""
         if generator.save is None:
             return False
@@ -233,4 +260,12 @@ class Studio:
         return True
 
 
-__all__ = ["APP", "ERRORS", "SELECTION_SECONDS", "Studio", "font_facts", "paint_canvas", "selected_names"]
+__all__ = [
+    "APP",
+    "ERRORS",
+    "SELECTION_SECONDS",
+    "Studio",
+    "font_facts",
+    "paint_canvas",
+    "selected_names",
+]

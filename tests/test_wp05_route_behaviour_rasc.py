@@ -20,5 +20,3 @@ def test_menu_import_and_public_main_each_lazy_forward_once(monkeypatch):
     assert namespace["main"]() == "owned"
     runpy.run_path(str(MENU), run_name="__main__")
     assert calls == [True, True]
-
-

@@ -17,7 +17,14 @@ not called.
 """
 
 TITLE = "Kerning Cutoff Demo"
-SAMPLE = {"Regular": {("A", "V"): -300, ("T", "o"): -90, ("@O_left", "@O_right"): 140, ("L", "y"): 100}}
+SAMPLE = {
+    "Regular": {
+        ("A", "V"): -300,
+        ("T", "o"): -90,
+        ("@O_left", "@O_right"): 140,
+        ("L", "y"): 100,
+    }
+}
 
 
 def notify(title: str, text: str, details: str = "") -> None:
@@ -26,7 +33,9 @@ def notify(title: str, text: str, details: str = "") -> None:
     from fly.ap.qt.dialogs import create_message_box, run_message_box
 
     qt = fly.qt
-    box = create_message_box(qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details)
+    box = create_message_box(
+        qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details
+    )
     box.setWindowTitle(title)
     run_message_box(box, qt.QtGui.QMessageBox.Ok)
 
@@ -34,7 +43,10 @@ def notify(title: str, text: str, details: str = "") -> None:
 def count_lines(cutoff, pairs: dict) -> list[str]:
     """For each master, how many pairs the filter would clamp, from the real plan."""
     edits = cutoff.plan(pairs)
-    return [f"{master}: {len(changes)} of {len(pairs[master])} pairs would change" for master, changes in edits.items()]
+    return [
+        f"{master}: {len(changes)} of {len(pairs[master])} pairs would change"
+        for master, changes in edits.items()
+    ]
 
 
 def main() -> None:
@@ -42,8 +54,14 @@ def main() -> None:
     from fly.ap.core.scripting import current_package
     from fly.ap.kerning import cutoff
 
-    lines = [f"Limits: {cutoff.LOWER} to {cutoff.UPPER} (inclusive).", f"Sample pairs: {SAMPLE}"]
-    lines += ["Sample result: " + str(cutoff.plan(SAMPLE)), *count_lines(cutoff, SAMPLE)]
+    lines = [
+        f"Limits: {cutoff.LOWER} to {cutoff.UPPER} (inclusive).",
+        f"Sample pairs: {SAMPLE}",
+    ]
+    lines += [
+        "Sample result: " + str(cutoff.plan(SAMPLE)),
+        *count_lines(cutoff, SAMPLE),
+    ]
     summary = "Sample plan only. Open a font to count its pairs. Nothing was changed."
     package = current_package()
     if package is not None:

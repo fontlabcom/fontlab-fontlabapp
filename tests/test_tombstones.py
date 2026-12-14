@@ -37,7 +37,10 @@ def test_vanilla_when_from_import_form_then_import_error_names_session_home():
 
 def test_vanilla_when_attribute_form_then_import_error_names_session_home():
     with pytest.raises(ImportError, match=SESSION_HOME.replace(".", r"\.")):
-        exec("import fontlabapp.core.legacy.vanilla\nfontlabapp.vanilla.VanillaSession", {})  # noqa: S102 - the import form is the subject
+        exec(
+            "import fontlabapp.core.legacy.vanilla\nfontlabapp.vanilla.VanillaSession",
+            {},
+        )  # noqa: S102 - the import form is the subject
 
 
 def test_vanilla_when_source_parsed_then_it_imports_nothing():

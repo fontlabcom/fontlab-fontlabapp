@@ -71,7 +71,9 @@ def notify(title: str, text: str, details: str = "") -> None:
     from fly.ap.qt.dialogs import create_message_box, run_message_box
 
     qt = fly.qt
-    box = create_message_box(qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details)
+    box = create_message_box(
+        qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details
+    )
     box.setWindowTitle(title)
     run_message_box(box, qt.QtGui.QMessageBox.Ok)
 
@@ -80,7 +82,13 @@ class Demo:
     """One open window: the browser, its signal scope and the dialog that hosts it."""
 
     def __init__(self, qt, scope_type, fonts) -> None:
-        self.qt, self.fonts, self.editor, self.owned, self.status = qt, fonts, None, None, None
+        self.qt, self.fonts, self.editor, self.owned, self.status = (
+            qt,
+            fonts,
+            None,
+            None,
+            None,
+        )
         self.problems: list = []
         self.scope = scope_type(self.problems.append)
 
@@ -101,7 +109,9 @@ class Demo:
 
     def activated(self, glyph) -> None:
         """Name the activated glyph; it belongs to a sample font."""
-        self.status.setText(f"Activated glyph {glyph.name} of a sample font. Nothing was changed.")
+        self.status.setText(
+            f"Activated glyph {glyph.name} of a sample font. Nothing was changed."
+        )
 
     def on_finished(self, *args) -> None:
         """Release after Qt's dispatch returns, never from inside it."""
@@ -115,7 +125,11 @@ class Demo:
         from fly.ap.qt.widgets import release_owned
 
         if not release_owned(self.scope, self.owned, self.problems, (self.editor,)):
-            notify(TITLE, "Qt refused part of the release; the window is kept open.", "\n".join(map(str, self.problems)))
+            notify(
+                TITLE,
+                "Qt refused part of the release; the window is kept open.",
+                "\n".join(map(str, self.problems)),
+            )
         elif self in _HANDLES:
             _HANDLES.remove(self)
 
@@ -135,7 +149,11 @@ def main() -> None:
     except ImportError as error:
         # Only a missing ufoLib2 is the extra's fault; name any other failure as it is.
         absent = (error.name or "").partition(".")[0] == "ufoLib2"
-        notify(TITLE, MISSING if absent else "An App module could not be imported.", str(error))
+        notify(
+            TITLE,
+            MISSING if absent else "An App module could not be imported.",
+            str(error),
+        )
         return
     _HANDLES.append(demo)
     try:

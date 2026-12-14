@@ -8,7 +8,9 @@ import pytest
 
 @pytest.mark.parametrize("active", [None, 1, 2])
 @pytest.mark.parametrize("route", ["inspection", "__main__"])
-def test_demo_when_dispatched_then_one_real_capture_and_exact_owner(monkeypatch, active, route):
+def test_demo_when_dispatched_then_one_real_capture_and_exact_owner(
+    monkeypatch, active, route
+):
     from fontlab_fontport import application
     from fontlab_fontport.memory import UFOBackend
     from fontlab_fontport.live import RFont
@@ -37,12 +39,19 @@ def test_demo_when_dispatched_then_one_real_capture_and_exact_owner(monkeypatch,
 
     def show(font):
         calls.append("show")
-        assert font is None if active is None else isinstance(font, RFont) and font._backend is backends[active]
+        assert (
+            font is None
+            if active is None
+            else isinstance(font, RFont) and font._backend is backends[active]
+        )
         return result
 
     monkeypatch.setattr(application, "NativeApplication", Host)
     monkeypatch.setattr(kerning_proof, "show", show)
-    path = Path(__file__).resolve().parents[1] / "Scripts/Font Editors/Kerning Proof Workbench Demo.py"
+    path = (
+        Path(__file__).resolve().parents[1]
+        / "Scripts/Font Editors/Kerning Proof Workbench Demo.py"
+    )
     namespace = runpy.run_path(str(path), run_name=route)
     if route == "inspection":
         assert not calls

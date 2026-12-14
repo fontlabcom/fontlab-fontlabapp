@@ -89,7 +89,9 @@ class PairTab(Tab):
         row.addWidget(QtGui.QLabel("Preview master", self.widget))
         self.master_box = QtGui.QComboBox(self.widget)
         self.master_box.setAccessibleName("Preview master")
-        self.master_box.currentIndexChanged.connect(lambda *args: self._master_changed())
+        self.master_box.currentIndexChanged.connect(
+            lambda *args: self._master_changed()
+        )
         row.addWidget(self.master_box)
         self.write_note = QtGui.QLabel("", self.widget)
         row.addWidget(self.write_note, 1)
@@ -106,7 +108,12 @@ class PairTab(Tab):
         self.layout.addLayout(self.grid_row)
         steps = QtGui.QHBoxLayout()
         for step in NUDGES:
-            _button(self.widget, steps, f"Nudge {step:+d}", lambda step=step: self.nudge(step))
+            _button(
+                self.widget,
+                steps,
+                f"Nudge {step:+d}",
+                lambda step=step: self.nudge(step),
+            )
         _button(self.widget, steps, "Kern To Max", self.kern_to_max)
         _button(self.widget, steps, "Delete pair on all masters", self.delete)
         self.layout.addLayout(steps)
@@ -127,7 +134,11 @@ class PairTab(Tab):
         if studio.master in masters:
             self.master_box.setCurrentIndex(masters.index(studio.master))
         self.master_box.blockSignals(False)
-        self.write_note.setText(f"Writes go to the selected master: {studio.master}." if studio.master else NO_FONT)
+        self.write_note.setText(
+            f"Writes go to the selected master: {studio.master}."
+            if studio.master
+            else NO_FONT
+        )
         columns = (self.FIRST, *masters, "Record")
         if columns != self.columns:
             self._build_grid(masters)
@@ -143,8 +154,18 @@ class PairTab(Tab):
             for key in self.rows():
                 text = pair_text(*key)
                 values = [self.cell(master, key) for master in masters]
-                found = studio.value(studio.master, *key)[1] if studio.master in studio.masters else None
-                records.append((text, studio.master, (*values, pair_text(*found) if found else "none")))
+                found = (
+                    studio.value(studio.master, *key)[1]
+                    if studio.master in studio.masters
+                    else None
+                )
+                records.append(
+                    (
+                        text,
+                        studio.master,
+                        (*values, pair_text(*found) if found else "none"),
+                    )
+                )
                 self.pairs[text] = key
         except ValueError as error:
             studio.say(f"{APP}: {error}")
@@ -158,12 +179,18 @@ class PairTab(Tab):
 
     def _build_grid(self, masters: Sequence[str]) -> None:
         """One value field per master: the Pair Editor grid (blank deletes that master's record)."""
-        old, self.grid_widget = getattr(self, "grid_widget", None), QtGui.QWidget(self.widget)
+        old, self.grid_widget = (
+            getattr(self, "grid_widget", None),
+            QtGui.QWidget(self.widget),
+        )
         if old is not None:
             self.grid_box.removeWidget(old)
             old.deleteLater()
         cells = QtGui.QHBoxLayout(self.grid_widget)
-        self.grid = {master: _field(self.grid_widget, cells, master, "none") for master in masters}
+        self.grid = {
+            master: _field(self.grid_widget, cells, master, "none")
+            for master in masters
+        }
         self.grid_box.addWidget(self.grid_widget)
 
     def _fill_grid(self, pair: Pair) -> None:
@@ -177,7 +204,9 @@ class PairTab(Tab):
             return
         self.selected = pair
         if self.studio.master in self.studio.masters:
-            self.value_field.setText(f"{self.studio.value(self.studio.master, *pair)[0]:g}")
+            self.value_field.setText(
+                f"{self.studio.value(self.studio.master, *pair)[0]:g}"
+            )
         self._fill_grid(pair)
         preview = self.studio.preview
         if preview is not None and not any(model.is_group(side) for side in pair):
@@ -207,7 +236,11 @@ class PairTab(Tab):
 
     def set_value(self) -> bool:
         pair, value = self._pair(), self._value()
-        return pair is not None and value is not None and self.studio.set_pair(*pair, value)
+        return (
+            pair is not None
+            and value is not None
+            and self.studio.set_pair(*pair, value)
+        )
 
     def set_grid(self) -> bool:
         """Write each master's grid cell in one Undo step; a blank cell deletes that master's record."""
@@ -276,7 +309,9 @@ class TextPairsTab(PairTab):
             self.studio.say(f"{APP}: Type text with at least one pair first.")
             return False
         subject = ", ".join(pair_text(*pair) for pair in pairs)
-        return self.studio.set_pairs("kerning", subject, [(*pair, value) for pair in pairs])
+        return self.studio.set_pairs(
+            "kerning", subject, [(*pair, value) for pair in pairs]
+        )
 
 
 class GlyphPairsTab(PairTab):
@@ -323,7 +358,9 @@ class GroupsTab(Tab):
         self.glyph_field.returnPressed.connect(lambda *args: self.show_glyph())
         _button(self.widget, row, "Show kerning groups", self.show_glyph)
         self.layout.addLayout(row)
-        self.table = fontui.glyph_table(["Glyph", "Side", "Group", "Same-group glyphs"], self.widget)
+        self.table = fontui.glyph_table(
+            ["Glyph", "Side", "Group", "Same-group glyphs"], self.widget
+        )
         self.table.row_selected.connect(self.row_chosen)
         self.layout.addWidget(studio.shell.embed(self.table), 1)
         self.peers: dict[str, list[str]] = {}
@@ -359,7 +396,13 @@ class GroupsTab(Tab):
             if group and peers[side]:
                 key = f"{glyph} {side}"
                 self.peers[key] = [glyph, *peers[side]]
-                rows.append((key, self.studio.master, (side, display(group), " ".join(peers[side]))))
+                rows.append(
+                    (
+                        key,
+                        self.studio.master,
+                        (side, display(group), " ".join(peers[side])),
+                    )
+                )
         self.table.set_rows(rows)
         if not rows:
             self.message = "No Kerning Groups: The selected glyph has no other left or right kerning-group members."
@@ -378,7 +421,9 @@ class TightenTab(Tab):
     def __init__(self, studio: Studio) -> None:
         super().__init__(studio)
         row = QtGui.QHBoxLayout()
-        self.glyphs_field = _field(self.widget, row, "Glyphs", "Four glyphs: pair, then reference pair")
+        self.glyphs_field = _field(
+            self.widget, row, "Glyphs", "Four glyphs: pair, then reference pair"
+        )
         row.addWidget(QtGui.QLabel("Height", self.widget))
         self.height_box = QtGui.QDoubleSpinBox(self.widget)
         self.height_box.setRange(-10000, 10000)
@@ -396,7 +441,11 @@ class TightenTab(Tab):
         if self.height_set:
             return
         font = self.studio.font()
-        x_height = getattr(getattr(font, "info", None), "xHeight", None) if font is not None else None
+        x_height = (
+            getattr(getattr(font, "info", None), "xHeight", None)
+            if font is not None
+            else None
+        )
         if isinstance(x_height, (int, float)):
             self.height_box.setValue(x_height / 2)
             self.height_set = True
@@ -417,7 +466,9 @@ class TightenTab(Tab):
             self.studio.say(f"{APP}: {error}")
             return None
         self.preview_text("/" + "/".join(glyphs))
-        self.studio.say(f"Unkerned gaps: {gap1:g} and {gap2:g} units; matched kerning {value}.")
+        self.studio.say(
+            f"Unkerned gaps: {gap1:g} and {gap2:g} units; matched kerning {value}."
+        )
         return value, gap1, gap2
 
     def apply(self) -> bool:

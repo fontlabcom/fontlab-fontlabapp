@@ -51,7 +51,10 @@ def test_refresh_repaints_visible_coverage_without_geometry_change(part, failed)
         for _ in range(3):
             APP.processEvents()
         assert panel.isVisible() and observer.count > 0
-        geometry, reference_font = panel.grid.geometry(), GUI.QFont(panel.grid.display_font)
+        geometry, reference_font = (
+            panel.grid.geometry(),
+            GUI.QFont(panel.grid.display_font),
+        )
         observer.count = 0
         state.update(code=66, fail=failed)
         panel.refresh_button.click()

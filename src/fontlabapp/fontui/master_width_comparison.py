@@ -1,6 +1,7 @@
 # this_file: src/fontlabapp/fontui/master_width_comparison.py
 # SPDX-License-Identifier: Apache-2.0
 """Select a glyph occurrence and read widths from its registered native masters."""
+
 import math
 import time
 from typing import Any
@@ -41,7 +42,9 @@ class _Comparison:
         note = gui.QLabel(
             "Compare registered FontLab master widths. This reads stored native "
             "backend state, not unfinished edits held in another scripting wrapper. "
-            "Ordinary UFO fonts have no registered FontLab master identity.", content)
+            "Ordinary UFO fonts have no registered FontLab master identity.",
+            content,
+        )
         note.setWordWrap(True)
         layout.addWidget(note)
         self.diagnostic = gui.QLabel("", content)
@@ -51,8 +54,12 @@ class _Comparison:
         self.table.setEditTriggers(gui.QAbstractItemView.NoEditTriggers)
         layout.addWidget(self.table)
         try:
-            if not isinstance(self.font, RFont) or not isinstance(self.font._backend, NativeFontBackend):
-                raise ValueError("An open registered FontLab font is required; ordinary UFO fonts are unsupported")
+            if not isinstance(self.font, RFont) or not isinstance(
+                self.font._backend, NativeFontBackend
+            ):
+                raise ValueError(
+                    "An open registered FontLab font is required; ordinary UFO fonts are unsupported"
+                )
             self.backend = self.font._backend
             self.font_id = self.backend.font_id
             package = self._package()
@@ -75,7 +82,9 @@ class _Comparison:
             raise RuntimeError("The borrowed font backend changed")
         self.font._check()
         package = self.backend._package()
-        if package.fgId != self.font_id or (self.package_id is not None and package.id != self.package_id):
+        if package.fgId != self.font_id or (
+            self.package_id is not None and package.id != self.package_id
+        ):
             raise RuntimeError("The registered font identity changed")
         return package
 
@@ -84,10 +93,19 @@ class _Comparison:
 
         package = self._package()
         masters = master_order(package)
-        if not masters or any(not isinstance(m, str) or not m for m in masters) or len(set(masters)) != len(masters):
+        if (
+            not masters
+            or any(not isinstance(m, str) or not m for m in masters)
+            or len(set(masters)) != len(masters)
+        ):
             raise ValueError("Master identity is missing or ambiguous")
         glyph = package.findName(name)
-        if glyph is None or glyph.isNull or glyph.name != name or glyph.package.id != package.id:
+        if (
+            glyph is None
+            or glyph.isNull
+            or glyph.name != name
+            or glyph.package.id != package.id
+        ):
             raise ValueError("The selected glyph is missing or belongs to another font")
         found = master_layers(glyph, masters)
         identities = []
@@ -98,9 +116,15 @@ class _Comparison:
             if layer is None:
                 identities.append((master, None))
                 continue
-            if (layer.isNull or not layer.isValid or layer.glyph.id != glyph.id
-                    or layer.name != master or layer.isMasterLayer is not True
-                    or layer.isMaskLayer is not False or layer.isService is not False):
+            if (
+                layer.isNull
+                or not layer.isValid
+                or layer.glyph.id != glyph.id
+                or layer.name != master
+                or layer.isMasterLayer is not True
+                or layer.isMaskLayer is not False
+                or layer.isService is not False
+            ):
                 raise ValueError("Master layer identity or role is inconsistent")
             identities.append((master, int(layer.id)))
         ids = [identity for _, identity in identities if identity is not None]
@@ -132,7 +156,9 @@ class _Comparison:
             index = sequence.selected_index
             if index is None:
                 self.occurrence = self.target = None
-                self.diagnostic.setText("Select a glyph occurrence to compare master widths")
+                self.diagnostic.setText(
+                    "Select a glyph occurrence to compare master widths"
+                )
                 return
             run = sequence.run
             occurrence = run.glyphs[index]
@@ -142,24 +168,40 @@ class _Comparison:
             deadline = time.monotonic() + READ_SECONDS
             identity, values = self._snapshot(occurrence.name, deadline)
             if self.occurrence == key and self.target != identity:
-                raise RuntimeError("The selected glyph or master layer identity changed")
+                raise RuntimeError(
+                    "The selected glyph or master layer identity changed"
+                )
             if (identity, values) != self._snapshot(occurrence.name, deadline):
-                raise RuntimeError("Master identities or widths changed during the read")
-            if (self._closing or generation != self._generation or sequence.closed
-                    or sequence.run is not run or sequence.selected_index != index
-                    or time.monotonic() > deadline):
+                raise RuntimeError(
+                    "Master identities or widths changed during the read"
+                )
+            if (
+                self._closing
+                or generation != self._generation
+                or sequence.closed
+                or sequence.run is not run
+                or sequence.selected_index != index
+                or time.monotonic() > deadline
+            ):
                 raise RuntimeError("Master width read was interrupted")
             self.occurrence, self.target = key, identity
             self.table.setRowCount(len(values))
             for row, (master, width) in enumerate(values):
                 self.table.setItem(row, 0, self.qt.QtGui.QTableWidgetItem(master))
-                self.table.setItem(row, 1, self.qt.QtGui.QTableWidgetItem(
-                    "Missing layer" if width is None else str(width)))
+                self.table.setItem(
+                    row,
+                    1,
+                    self.qt.QtGui.QTableWidgetItem(
+                        "Missing layer" if width is None else str(width)
+                    ),
+                )
             if self._closing or generation != self._generation:
                 self.table.setRowCount(0)
                 return
             self.rows = values
-            self.diagnostic.setText(f"{occurrence.name} — occurrence {index + 1}; stored native widths")
+            self.diagnostic.setText(
+                f"{occurrence.name} — occurrence {index + 1}; stored native widths"
+            )
         except _SelectionNotice as error:
             self.occurrence = self.target = None
             self.rows = ()
@@ -220,7 +262,9 @@ class _Comparison:
         if self.sequence is not None and not self.sequence._close_complete:
             self.sequence.close()
             if not self.sequence._close_complete:
-                raise RuntimeError("Glyph sequence cleanup is incomplete; owner retained")
+                raise RuntimeError(
+                    "Glyph sequence cleanup is incomplete; owner retained"
+                )
 
     def _release_now(self) -> bool:
         from fontlabapp.qt.widgets import release_owned
@@ -272,10 +316,14 @@ def show(font: Any, parent: Any = None) -> _Comparison:
         owner._building = False
         try:
             if not owner._release_now():
-                error.add_note("Master width comparison cleanup incomplete; owner retained")
+                error.add_note(
+                    "Master width comparison cleanup incomplete; owner retained"
+                )
         except BaseException as cleanup:
             owner.problems.append(cleanup)
-            error.add_note("Master width comparison cleanup interrupted; owner retained")
+            error.add_note(
+                "Master width comparison cleanup interrupted; owner retained"
+            )
         raise
     finally:
         owner._building = False

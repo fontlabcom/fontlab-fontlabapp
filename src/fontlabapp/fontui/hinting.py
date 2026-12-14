@@ -81,7 +81,9 @@ def native_layer(package: Any, name: str, layer: str | None = None) -> Any:
     return None if target is None or target.isNull else target
 
 
-def hint_state_of(package: Any, name: str, layer: str | None = None) -> HintState | None:
+def hint_state_of(
+    package: Any, name: str, layer: str | None = None
+) -> HintState | None:
     """``layer_is_hinted`` of that live layer; None when the package, glyph or layer is absent."""
     target = native_layer(package, name, layer)
     return None if target is None else layer_is_hinted(target)
@@ -119,7 +121,9 @@ def recheck_text(state: HintState) -> str:
 def _default_commit(package: Any) -> Callable[..., Any]:
     import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - package __getattr__ is native
 
-    def commit(label: str, layers: list[Any], glyphs: list[Any], mutate: Any, read_back: Any) -> Any:
+    def commit(
+        label: str, layers: list[Any], glyphs: list[Any], mutate: Any, read_back: Any
+    ) -> Any:
         return history.commit(
             label, layers, glyphs, mutate,
             operation="geometry", facts=history.scan_auto_facts(package), read_back=read_back,
@@ -129,7 +133,12 @@ def _default_commit(package: Any) -> Callable[..., Any]:
 
 
 def remove_hints_with_recheck(
-    layer: Any, label: str, *, glyph: Any, package: Any = None, commit: Callable[..., Any] | None = None
+    layer: Any,
+    label: str,
+    *,
+    glyph: Any,
+    package: Any = None,
+    commit: Callable[..., Any] | None = None,
 ) -> HintState:
     """Remove the PostScript hints of ``layer`` as one Undo step named ``label``; re-check.
 
@@ -150,7 +159,9 @@ def remove_hints_with_recheck(
     def read_back() -> list[str]:
         horizontal, vertical = hint_counts(layer)
         if horizontal or vertical:
-            return [f"{glyph.name}: {horizontal} horizontal and {vertical} vertical hints remain"]
+            return [
+                f"{glyph.name}: {horizontal} horizontal and {vertical} vertical hints remain"
+            ]
         return []
 
     run = commit if commit is not None else _default_commit(package)

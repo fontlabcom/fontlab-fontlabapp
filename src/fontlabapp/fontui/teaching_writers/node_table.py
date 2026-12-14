@@ -264,7 +264,9 @@ def apply_edits(
         if str(error).startswith(history.NOT_STORED):
             raise RuntimeError(f"{error} {history.UNDO_HINT}") from error
         raise
-    return ApplyResult(len(edits), kept, current.facts, done["pending_updates"], done["pending_note"])
+    return ApplyResult(
+        len(edits), kept, current.facts, done["pending_updates"], done["pending_note"]
+    )
 
 
 def select_nodes(
@@ -359,7 +361,15 @@ def show(qt: Any, parent: Any, *, embedded: bool = False) -> Any:
         """Keep cell edits until Apply or Refresh; synchronize selection explicitly."""
 
         def __init__(self) -> None:
-            gui.QWidget.__init__(self, parent, core.Qt.WindowFlags(core.Qt.Widget if embedded else core.Qt.Tool | core.Qt.WindowStaysOnTopHint))
+            gui.QWidget.__init__(
+                self,
+                parent,
+                core.Qt.WindowFlags(
+                    core.Qt.Widget
+                    if embedded
+                    else core.Qt.Tool | core.Qt.WindowStaysOnTopHint
+                ),
+            )
             self.setWindowTitle(TITLE)
             self.setAttribute(core.Qt.WA_QuitOnClose, False)
             self.resize(800, 560)
@@ -383,7 +393,9 @@ def show(qt: Any, parent: Any, *, embedded: bool = False) -> Any:
             self.node_table.setSelectionMode(gui.QAbstractItemView.ExtendedSelection)
             if embedded:
                 self.node_table.setSortingEnabled(True)
-                self.node_table.horizontalHeader().setSectionResizeMode(gui.QHeaderView.Interactive)
+                self.node_table.horizontalHeader().setSectionResizeMode(
+                    gui.QHeaderView.Interactive
+                )
             self.stack_box.addWidget(self.node_table)
             actions = gui.QHBoxLayout()
             for text, action in (
@@ -447,7 +459,10 @@ def show(qt: Any, parent: Any, *, embedded: bool = False) -> Any:
                 return
             if fresh.context != old.context or (
                 len(fresh.rows) == len(old.rows)
-                and all(same_geometry(a, b) for a, b in zip(old.rows, fresh.rows, strict=True))
+                and all(
+                    same_geometry(a, b)
+                    for a, b in zip(old.rows, fresh.rows, strict=True)
+                )
             ):
                 return
             if self.staged_edits():
@@ -477,7 +492,10 @@ def show(qt: Any, parent: Any, *, embedded: bool = False) -> Any:
                     for column, text in enumerate(texts):
                         if embedded and column < 5 and text:
                             item = gui.QTableWidgetItem()
-                            item.setData(core.Qt.DisplayRole, float(text) if column > 2 else int(text))
+                            item.setData(
+                                core.Qt.DisplayRole,
+                                float(text) if column > 2 else int(text),
+                            )
                         else:
                             item = gui.QTableWidgetItem(text)
                         flags = core.Qt.ItemIsEnabled | core.Qt.ItemIsSelectable
@@ -499,8 +517,12 @@ def show(qt: Any, parent: Any, *, embedded: bool = False) -> Any:
                 return self.snapshot_data.rows
             by_key = {row.key: row for row in self.snapshot_data.rows}
             return tuple(
-                by_key[tuple(int(properties.value(self.node_table.item(index, col), "text"))
-                             for col in (0, 1, 2))]
+                by_key[
+                    tuple(
+                        int(properties.value(self.node_table.item(index, col), "text"))
+                        for col in (0, 1, 2)
+                    )
+                ]
                 for index in range(int(properties.value(self.node_table, "rowCount")))
             )
 
@@ -513,7 +535,14 @@ def show(qt: Any, parent: Any, *, embedded: bool = False) -> Any:
                     continue
                 for col, original in ((3, row.x), (4, row.y)):
                     try:
-                        if float(properties.value(self.node_table.item(index, col), "text")) != original:
+                        if (
+                            float(
+                                properties.value(
+                                    self.node_table.item(index, col), "text"
+                                )
+                            )
+                            != original
+                        ):
                             return True
                     except ValueError:
                         return True
@@ -571,7 +600,9 @@ def show(qt: Any, parent: Any, *, embedded: bool = False) -> Any:
                 self.snapshot_data = None
                 self.node_table.setRowCount(0)
                 message += f" Refresh failed: {error}"
-            self.status_line.setText(message + (" · " + result.pending_note if result.pending_note else ""))
+            self.status_line.setText(
+                message + (" · " + result.pending_note if result.pending_note else "")
+            )
 
         def write_selection(self) -> None:
             """Route table row selection to the active canvas."""
@@ -668,4 +699,3 @@ def main() -> None:
         show(qt, fl.MainWindow())
     except (ValueError, RuntimeError, TimeoutError) as error:
         print(f"{TITLE}: {error}")
-

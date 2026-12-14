@@ -62,22 +62,6 @@ def component(base: str, shape_id: int, *, affine: bool = True) -> NS:
     )
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 # ---- Retract Handles ---------------------------------------------------------------
 
 
@@ -91,7 +75,9 @@ class Node:
 
 
 class Contour:
-    def __init__(self, nodes: list[Node], closed: bool = True, tt: bool = False) -> None:
+    def __init__(
+        self, nodes: list[Node], closed: bool = True, tt: bool = False
+    ) -> None:
         self._nodes, self.closed, self.isTT = nodes, closed, tt
 
     def nodes(self) -> list[Node]:
@@ -100,13 +86,36 @@ class Contour:
 
 def cubic_loop(selected: tuple[int, ...] = ()) -> Contour:
     """Closed cubic contour: two on-curve nodes, each with two live handles."""
-    points = [(0, 0, True), (10, 0, False), (20, 50, False), (30, 50, True), (40, 50, False), (0, 10, False)]
-    return Contour([Node(x, y, on, i in selected) for i, (x, y, on) in enumerate(points)])
+    points = [
+        (0, 0, True),
+        (10, 0, False),
+        (20, 50, False),
+        (30, 50, True),
+        (40, 50, False),
+        (0, 10, False),
+    ]
+    return Contour(
+        [Node(x, y, on, i in selected) for i, (x, y, on) in enumerate(points)]
+    )
 
 
-def shape_of(*contours: Contour, refs: int = 1, moved: bool = True, component: bool = False) -> NS:
-    matrix = NS(m11=lambda: 1.0, m22=lambda: 1.0 if moved else 2.0, m12=lambda: 0.0, m21=lambda: 0.0, dx=lambda: 5, dy=lambda: 6)
-    return NS(isComponent=component, contours=list(contours), shapeData=NS(referenceCount=refs), transform=matrix)
+def shape_of(
+    *contours: Contour, refs: int = 1, moved: bool = True, component: bool = False
+) -> NS:
+    matrix = NS(
+        m11=lambda: 1.0,
+        m22=lambda: 1.0 if moved else 2.0,
+        m12=lambda: 0.0,
+        m21=lambda: 0.0,
+        dx=lambda: 5,
+        dy=lambda: 6,
+    )
+    return NS(
+        isComponent=component,
+        contours=list(contours),
+        shapeData=NS(referenceCount=refs),
+        transform=matrix,
+    )
 
 
 def retract_tool(host: Host, **scripting: Any) -> Any:
@@ -135,18 +144,29 @@ def test_moves_when_selected_only_then_only_handles_of_selected_bases(host):
     tool = retract_tool(host)
     contour = cubic_loop(selected=(0,))
     moved = [n for n, _, _ in tool.moves(contour, selected_only=True)]
-    assert moved == [contour.nodes()[1], contour.nodes()[5]], 'moves when selected only then only handles of selected bases: expected moved == [contour.nodes()[1], contour.nodes()[5]]'
+    assert moved == [contour.nodes()[1], contour.nodes()[5]], (
+        "moves when selected only then only handles of selected bases: expected moved == [contour.nodes()[1], contour.nodes()[5]]"
+    )
     explicit = tool.moves(contour, True, selected_indices={3})
-    assert [n for n, _, _ in explicit] == [contour.nodes()[2], contour.nodes()[4]], "Explicit indices win"
+    assert [n for n, _, _ in explicit] == [contour.nodes()[2], contour.nodes()[4]], (
+        "Explicit indices win"
+    )
 
 
 def test_moves_when_tt_open_or_degenerate_then_nothing_or_no_wrap(host):
     tool = retract_tool(host)
-    assert tool.moves(Contour(cubic_loop().nodes(), tt=True), False) == [], "Quadratic contours are kept"
+    assert tool.moves(Contour(cubic_loop().nodes(), tt=True), False) == [], (
+        "Quadratic contours are kept"
+    )
     open_contour = Contour(cubic_loop().nodes()[:4], closed=False)
     assert len(tool.moves(open_contour, False)) == 2, "An open contour does not wrap"
-    flat = Contour([Node(0, 0, True), Node(0, 0, False), Node(4, 5, False), Node(5, 5, True)], closed=False)
-    assert [(x, y) for _, x, y in tool.moves(flat, False)] == [(5.0, 5.0)], "Already-retracted handles are skipped"
+    flat = Contour(
+        [Node(0, 0, True), Node(0, 0, False), Node(4, 5, False), Node(5, 5, True)],
+        closed=False,
+    )
+    assert [(x, y) for _, x, y in tool.moves(flat, False)] == [(5.0, 5.0)], (
+        "Already-retracted handles are skipped"
+    )
     two_on = Contour([Node(0, 0, True), Node(9, 9, True)], closed=False)
     assert tool.moves(two_on, False) == [], "A line segment has no handles"
 
@@ -155,15 +175,30 @@ def test_changes_when_all_handles_then_one_row_with_count_and_targets(host):
     tool = retract_tool(host)
     layer = NS(shapes=[shape_of(cubic_loop())])
     rows = tool.changes(layer, selected_only=False)
-    assert len(rows) == 1 and (rows[0].name, rows[0].old, rows[0].new) == ("handles", "4", "retracted"), "changes when all handles then one row with count and targets: unexpected result"
+    assert len(rows) == 1 and (rows[0].name, rows[0].old, rows[0].new) == (
+        "handles",
+        "4",
+        "retracted",
+    ), "changes when all handles then one row with count and targets: unexpected result"
     assert len(rows[0].edit) == 4, "The row carries every planned move"
 
 
 def test_changes_when_shared_or_scaled_shape_then_note_rows_and_no_edit(host):
     tool = retract_tool(host)
-    layer = NS(shapes=[shape_of(cubic_loop(), refs=3), shape_of(cubic_loop(), moved=False), shape_of(cubic_loop(), component=True)])
+    layer = NS(
+        shapes=[
+            shape_of(cubic_loop(), refs=3),
+            shape_of(cubic_loop(), moved=False),
+            shape_of(cubic_loop(), component=True),
+        ]
+    )
     rows = tool.changes(layer, False)
-    assert [r.new for r in rows] == ["shared outline, kept", "scaled or rotated shape, kept"], "changes when shared or scaled shape then note rows and no edit: unexpected result"
+    assert [r.new for r in rows] == [
+        "shared outline, kept",
+        "scaled or rotated shape, kept",
+    ], (
+        "changes when shared or scaled shape then note rows and no edit: unexpected result"
+    )
     assert all(r.edit is None for r in rows), "Notes are display-only rows"
 
 
@@ -172,7 +207,9 @@ def test_changes_when_selected_only_then_selection_read_from_reference_master(ho
     target = NS(shapes=[shape_of(cubic_loop())])
     reference = NS(shapes=[shape_of(cubic_loop(selected=(3,)))])
     rows = tool.changes(target, True, reference)
-    assert len(rows) == 1 and rows[0].old == "2", "Only handles at the reference master's selected node"
+    assert len(rows) == 1 and rows[0].old == "2", (
+        "Only handles at the reference master's selected node"
+    )
     none_selected = tool.changes(target, True, NS(shapes=[shape_of(cubic_loop())]))
     assert none_selected == [], "No selected nodes means no changes"
 
@@ -182,14 +219,18 @@ def test_changes_when_reference_structure_differs_then_blocking_row(host):
     target = NS(shapes=[shape_of(cubic_loop())])
     fewer = NS(shapes=[])
     rows = tool.changes(target, True, fewer)
-    assert rows[0].problem == "Master node structures differ.", "changes when reference structure differs then blocking row: expected rows[0].problem == 'Master node structures differ.'"
+    assert rows[0].problem == "Master node structures differ.", (
+        "changes when reference structure differs then blocking row: expected rows[0].problem == 'Master node structures differ.'"
+    )
     shorter = Contour(cubic_loop().nodes()[:5])
     rows = tool.changes(target, True, NS(shapes=[shape_of(shorter)]))
     assert rows[0].problem == "Master node structures differ.", "Different node counts"
     retyped = cubic_loop()
     retyped.nodes()[1]._on = True
     rows = tool.changes(target, True, NS(shapes=[shape_of(retyped)]))
-    assert rows[0].problem == "Master node structures differ.", "Different on/off pattern"
+    assert rows[0].problem == "Master node structures differ.", (
+        "Different on/off pattern"
+    )
 
 
 def test_retract_editor_when_write_and_check_then_coordinates_set_and_verified(host):
@@ -199,44 +240,78 @@ def test_retract_editor_when_write_and_check_then_coordinates_set_and_verified(h
     editor = tool.RetractEditor()
     layer = NS(name="Regular")
     editor.write(layer, [targets])
-    assert (contour.nodes()[1].x, contour.nodes()[1].y) == (0.0, 0.0), 'retract editor when write and check then coordinates set and verified: expected (contour.nodes()[1].x, contour.nodes()[1].y) == (0.0, 0.0)'
+    assert (contour.nodes()[1].x, contour.nodes()[1].y) == (0.0, 0.0), (
+        "retract editor when write and check then coordinates set and verified: expected (contour.nodes()[1].x, contour.nodes()[1].y) == (0.0, 0.0)"
+    )
     assert editor.check([(layer, [targets])]) == [], "Written handles read back exactly"
     contour.nodes()[2].x = 99
-    assert editor.check([(layer, [targets])]) == ["Regular"], "A handle that did not hold is reported by layer name"
+    assert editor.check([(layer, [targets])]) == ["Regular"], (
+        "A handle that did not hold is reported by layer name"
+    )
 
 
 def test_retract_panel_when_built_then_filter_checkbox_added_and_watched(host):
     tool = retract_tool(host)
     panel = tool.RetractPanel()
     panel.build_controls()
-    assert panel.selected_filter.label == "Only at selected on-curve nodes", "retract panel when built then filter checkbox added and watched: expected panel.selected_filter.label == 'Only at selected on-curve nodes'"
-    assert panel.rows == [("", (panel.selected_filter,))], "retract panel when built then filter checkbox added and watched: expected panel.rows == [('', (panel.selected_filter,))]"
-    assert panel.watched == [panel.selected_filter.toggled], 'retract panel when built then filter checkbox added and watched: expected panel.watched == [panel.selected_filter.toggled]'
-    assert tool.RetractPanel.HEADERS == ("Glyph · master", "Item", "Handles", "After"), "retract panel when built then filter checkbox added and watched: unexpected result"
-    assert tool.RetractPanel.UNIT == "contour", "retract panel when built then filter checkbox added and watched: expected tool.RetractPanel.UNIT == 'contour'"
+    assert panel.selected_filter.label == "Only at selected on-curve nodes", (
+        "retract panel when built then filter checkbox added and watched: expected panel.selected_filter.label == 'Only at selected on-curve nodes'"
+    )
+    assert panel.rows == [("", (panel.selected_filter,))], (
+        "retract panel when built then filter checkbox added and watched: expected panel.rows == [('', (panel.selected_filter,))]"
+    )
+    assert panel.watched == [panel.selected_filter.toggled], (
+        "retract panel when built then filter checkbox added and watched: expected panel.watched == [panel.selected_filter.toggled]"
+    )
+    assert tool.RetractPanel.HEADERS == (
+        "Glyph · master",
+        "Item",
+        "Handles",
+        "After",
+    ), (
+        "retract panel when built then filter checkbox added and watched: unexpected result"
+    )
+    assert tool.RetractPanel.UNIT == "contour", (
+        "retract panel when built then filter checkbox added and watched: expected tool.RetractPanel.UNIT == 'contour'"
+    )
 
 
-def test_retract_panel_planner_when_filter_toggled_then_selection_read_from_current_master(host):
+def test_retract_panel_planner_when_filter_toggled_then_selection_read_from_current_master(
+    host,
+):
     tool = retract_tool(host)
     panel = tool.RetractPanel()
     panel.build_controls()
     calls: list[tuple] = []
-    tool.changes = lambda layer, selected, reference: calls.append((layer, selected, reference)) or ["r"]
+    tool.changes = lambda layer, selected, reference: (
+        calls.append((layer, selected, reference)) or ["r"]
+    )
     glyph = NS(findLayer=lambda master: f"layer-of-{master}")
     plan = panel.planner()
-    assert plan(glyph, "Bold", "L") == ["r"], "retract panel planner when filter toggled then selection read from current master: expected plan(glyph, 'Bold', 'L') == ['r']"
+    assert plan(glyph, "Bold", "L") == ["r"], (
+        "retract panel planner when filter toggled then selection read from current master: expected plan(glyph, 'Bold', 'L') == ['r']"
+    )
     panel.selected_filter.setChecked(True)
     plan = panel.planner()
     plan(glyph, "Bold", "L")
-    assert calls == [("L", False, "layer-of-Regular"), ("L", True, "layer-of-Regular")], "retract panel planner when filter toggled then selection read from current master: unexpected result"
+    assert calls == [
+        ("L", False, "layer-of-Regular"),
+        ("L", True, "layer-of-Regular"),
+    ], (
+        "retract panel planner when filter toggled then selection read from current master: unexpected result"
+    )
 
 
 def test_retract_panel_editor_when_requested_then_retract_editor(host):
     tool = retract_tool(host)
-    assert isinstance(tool.RetractPanel().editor(), tool.RetractEditor), 'retract panel editor when requested then retract editor: expected isinstance(tool.RetractPanel().editor(), tool.RetractEditor)'
+    assert isinstance(tool.RetractPanel().editor(), tool.RetractEditor), (
+        "retract panel editor when requested then retract editor: expected isinstance(tool.RetractPanel().editor(), tool.RetractEditor)"
+    )
 
 
-@pytest.mark.parametrize("error", [ValueError("bad"), RuntimeError("rt"), TimeoutError("slow")])
+@pytest.mark.parametrize(
+    "error", [ValueError("bad"), RuntimeError("rt"), TimeoutError("slow")]
+)
 def test_retract_main_when_dialog_refused_then_warning_box_and_none(host, error):
     def refuse(dialog_type: Any, key: str) -> None:
         raise error
@@ -244,16 +319,29 @@ def test_retract_main_when_dialog_refused_then_warning_box_and_none(host, error)
     tool = retract_tool(host, show_script_dialog=refuse)
     warned: list[tuple] = []
     host.qt.QtGui.QMessageBox = message_box_type(warning=lambda *a: warned.append(a))
-    assert tool.main() is None, 'retract main when dialog refused then warning box and none: expected tool.main() is None'
-    assert warned == [(host.main_window, "Retract Handles", str(error))], "retract main when dialog refused then warning box and none: expected warned == [(host.main_window, 'Retract Handles', str(error))]"
+    assert tool.main() is None, (
+        "retract main when dialog refused then warning box and none: expected tool.main() is None"
+    )
+    assert warned == [(host.main_window, "Retract Handles", str(error))], (
+        "retract main when dialog refused then warning box and none: expected warned == [(host.main_window, 'Retract Handles', str(error))]"
+    )
 
 
 def test_retract_main_when_dialog_opens_then_returned_and_script_guard_runs(host):
-    tool = retract_tool(host, show_script_dialog=lambda dialog_type, key: host.windows().setdefault(key, dialog_type))
-    assert tool.main() is tool.RetractPanel, 'retract main when dialog opens then returned and script guard runs: expected tool.main() is tool.RetractPanel'
+    tool = retract_tool(
+        host,
+        show_script_dialog=lambda dialog_type, key: host.windows().setdefault(
+            key, dialog_type
+        ),
+    )
+    assert tool.main() is tool.RetractPanel, (
+        "retract main when dialog opens then returned and script guard runs: expected tool.main() is tool.RetractPanel"
+    )
     host.windows().clear()
     runpy.run_path(str(route_path("Retract Handles")), run_name="__main__")
-    assert "contours_retract_handles" in host.windows(), "retract main when dialog opens then returned and script guard runs: expected 'contours_retract_handles' in host.windows()"
+    assert "contours_retract_handles" in host.windows(), (
+        "retract main when dialog opens then returned and script guard runs: expected 'contours_retract_handles' in host.windows()"
+    )
 
 
 # ---- Display Previous Layer --------------------------------------------------------
@@ -272,28 +360,28 @@ def layer_tool(host: Host, **ap_modules: Any) -> Any:
 def glyph_with(*layers: tuple[str, bool]) -> NS:
     """Glyph whose layers are (name, is_body); masks and services are flagged."""
     return NS(
-        layers=[NS(name=n, isMaskLayer=not body, isService=False) for n, body in layers],
+        layers=[
+            NS(name=n, isMaskLayer=not body, isService=False) for n, body in layers
+        ],
         activated=[],
     )
 
 
+def occurrence(
+    glyph: Any, layer_name: str = "Regular#b", index: int = 0, block_id: int = 7
+) -> NS:
+    return NS(
+        glyph=glyph,
+        layer_name=layer_name,
+        index=index,
+        block_id=block_id,
+        glyph_name="a",
+    )
 
 
-
-
-
-
-
-
-
-
-
-
-def occurrence(glyph: Any, layer_name: str = "Regular#b", index: int = 0, block_id: int = 7) -> NS:
-    return NS(glyph=glyph, layer_name=layer_name, index=index, block_id=block_id, glyph_name="a")
-
-
-def capture_with(occurrences: list, editor: bool = True, carriers: list | None = None) -> Any:
+def capture_with(
+    occurrences: list, editor: bool = True, carriers: list | None = None
+) -> Any:
     selection = NS(
         context=(None, None, "editor" if editor else "font"),
         occurrences=occurrences,
@@ -306,14 +394,6 @@ def plan_tool(host: Host, capture: Any, package: Any = "ok") -> Any:
     tool = layer_tool(host, layer_selection=dict(capture=capture))
     host.package = NS(id=1, masters=list(MASTERS)) if package == "ok" else package
     return tool
-
-
-
-
-
-
-
-
 
 
 class Symbol:
@@ -338,20 +418,6 @@ class Block:
 
 def show_tool(host: Host) -> Any:
     return layer_tool(host, qtsafe=dict(qt_list=lambda items: list(items)))
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 # ---- Auto Cursive Attachment Get Sample --------------------------------------------
@@ -383,33 +449,22 @@ class Polygon:
         return self._points[index]
 
 
-def closed_shape(*polygons: list[tuple[float, float]], composite: bool = False, affine: bool = True, open_empty: bool = True) -> NS:
+def closed_shape(
+    *polygons: list[tuple[float, float]],
+    composite: bool = False,
+    affine: bool = True,
+    open_empty: bool = True,
+) -> NS:
     return NS(
         isComposite=composite,
         transform=NS(isAffine=lambda: affine),
         openedPath=NS(isEmpty=lambda: open_empty),
-        closedPath=NS(toSubpathPolygons=lambda transform: [Polygon(point(*p) for p in poly) for poly in polygons]),
+        closedPath=NS(
+            toSubpathPolygons=lambda transform: [
+                Polygon(point(*p) for p in poly) for poly in polygons
+            ]
+        ),
     )
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 def pin(name: str, x: float, y: float) -> NS:
@@ -417,13 +472,13 @@ def pin(name: str, x: float, y: float) -> NS:
 
 
 def sample_layer(*pins: NS) -> NS:
-    return NS(shapes=[closed_shape(SQUARE)], anchors=list(pins), name="Regular", isMaskLayer=False, isService=False)
-
-
-
-
-
-
+    return NS(
+        shapes=[closed_shape(SQUARE)],
+        anchors=list(pins),
+        name="Regular",
+        isMaskLayer=False,
+        isService=False,
+    )
 
 
 class Dialogs:
@@ -436,11 +491,28 @@ class Dialogs:
         self.parents: list[tuple] = []
         self.flags: list[int] = []
 
-    def run_file_dialog(self, qt_gui: Any, configure: Any, title: str, start: str, parent_args: tuple = ()) -> list[str]:
+    def run_file_dialog(
+        self,
+        qt_gui: Any,
+        configure: Any,
+        title: str,
+        start: str,
+        parent_args: tuple = (),
+    ) -> list[str]:
         self.parents.append(parent_args)
         calls: list[tuple] = []
-        recorder = NS(**{n: (lambda *a, n=n: calls.append((n, *a))) for n in (
-            "setAcceptMode", "setOption", "setFileMode", "setNameFilter", "setDefaultSuffix")})
+        recorder = NS(
+            **{
+                n: (lambda *a, n=n: calls.append((n, *a)))
+                for n in (
+                    "setAcceptMode",
+                    "setOption",
+                    "setFileMode",
+                    "setNameFilter",
+                    "setDefaultSuffix",
+                )
+            }
+        )
         recorder.windowFlags = lambda: 0x1000
         recorder.setWindowFlags = self.flags.append
         kind = NS(AcceptSave=1, DontConfirmOverwrite=2, AnyFile=3)
@@ -448,9 +520,18 @@ class Dialogs:
         self.configured.append((title, start, calls))
         return self.paths
 
-    def create_message_box(self, qt_gui: Any, title: str, text: str, icon: str, parent_args: tuple = ()) -> NS:
+    def create_message_box(
+        self, qt_gui: Any, title: str, text: str, icon: str, parent_args: tuple = ()
+    ) -> NS:
         self.parents.append(parent_args)
-        box = NS(title=title, text=text, icon=icon, windowFlags=lambda: 0x1000, setWindowFlags=self.flags.append, setStandardButtons=lambda buttons: None)
+        box = NS(
+            title=title,
+            text=text,
+            icon=icon,
+            windowFlags=lambda: 0x1000,
+            setWindowFlags=self.flags.append,
+            setStandardButtons=lambda buttons: None,
+        )
         self.messages.append((title, text, icon))
         return box
 
@@ -460,34 +541,25 @@ class Dialogs:
         return read_result(box, 1)
 
 
-def sample_main(host: Host, paths: list[str], occurrences: list | None = None, layer: NS | None = None, package: Any = "ok") -> tuple[Any, Dialogs]:
+def sample_main(
+    host: Host,
+    paths: list[str],
+    occurrences: list | None = None,
+    layer: NS | None = None,
+    package: Any = "ok",
+) -> tuple[Any, Dialogs]:
     tool = host.load(SAMPLE_PATH, modules=("masters",))
     layer = layer or sample_layer(pin("entry", 50, 25))
     occ = [NS(layer=layer)] if occurrences is None else occurrences
     host.fake_ap("layer_selection", capture=lambda deadline: NS(occurrences=occ))
     host.fake_ap("anchor_writer", raw_point=lambda p: (p.x, p.y))
     dialogs = Dialogs(paths)
-    host.fake_ap("qt_dialogs", run_file_dialog=dialogs.run_file_dialog, create_message_box=dialogs.create_message_box, run_owned_dialog=dialogs.run_owned_dialog)
+    host.fake_ap(
+        "qt_dialogs",
+        run_file_dialog=dialogs.run_file_dialog,
+        create_message_box=dialogs.create_message_box,
+        run_owned_dialog=dialogs.run_owned_dialog,
+    )
     host.qt.QtGui.QMessageBox = NS(Ok=1)
     host.package = NS(id=1, masters=["Regular", "Bold"]) if package == "ok" else package
     return tool, dialogs
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

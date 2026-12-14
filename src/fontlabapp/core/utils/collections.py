@@ -36,6 +36,7 @@ from collections import defaultdict
 
 __version__ = "0.2.1"
 
+
 # - Objects ------------------------------------------
 class dictextractor:
     """A collection of dicionary value extractors"""
@@ -69,7 +70,7 @@ class dictextractor:
         return extract_helper(obj, search)
 
     @staticmethod
-    def find(obj: Any, search: Any, search_type: Any=None) -> Any:
+    def find(obj: Any, search: Any, search_type: Any = None) -> Any:
         """Pull all objects that contain keys of specified search.
 
         Attributes:
@@ -103,7 +104,7 @@ class dictextractor:
         return where_helper(obj, search)
 
     @staticmethod
-    def where(obj: Any, search_value: Any, search_key: Any=None) -> Any:
+    def where(obj: Any, search_value: Any, search_key: Any = None) -> Any:
         """Pull all objects that contain values of specified search.
 
         Attributes:
@@ -137,7 +138,7 @@ class dictextractor:
         return where_helper(obj, search_value)
 
     @staticmethod
-    def contains(obj: Any, search: Any, search_type: Any=None) -> Any:
+    def contains(obj: Any, search: Any, search_type: Any = None) -> Any:
         """Does the object contain ANY value or nested object with given name (search)
 
         Attributes:
@@ -255,7 +256,7 @@ class attribdict(defaultdict):
         """
         return dictextractor.extract(self, search)
 
-    def find(self, search: Any, search_type: Any=None) -> Any:
+    def find(self, search: Any, search_type: Any = None) -> Any:
         """Pull all objects that contain keys of specified search.
 
         Attributes:
@@ -266,7 +267,7 @@ class attribdict(defaultdict):
         """
         return dictextractor.find(self, search, search_type)
 
-    def where(self, search_value: Any, search_key: Any=None) -> Any:
+    def where(self, search_value: Any, search_key: Any = None) -> Any:
         """Pull all objects that contain values of specified search.
 
         Attributes:
@@ -277,7 +278,7 @@ class attribdict(defaultdict):
         """
         return dictextractor.where(self, search_value, search_key)
 
-    def contains(self, search: Any, search_type: Any=None) -> Any:
+    def contains(self, search: Any, search_type: Any = None) -> Any:
         """Does the object contain ANY value or nested object with given name (search)
 
         Attributes:

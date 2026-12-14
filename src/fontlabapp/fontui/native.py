@@ -106,7 +106,9 @@ class Browser(Owned):
         if scroll is not None:
             self.connect(scroll.valueChanged, self._schedule_icons)
         else:
-            LOG.warning("Glyph list has no vertical scroll bar; thumbnails update on resize only")
+            LOG.warning(
+                "Glyph list has no vertical scroll bar; thumbnails update on resize only"
+            )
         self.refresh()
         if follow:
             follow_changes(self, self._changed, lambda: [self.state.font])
@@ -161,7 +163,9 @@ class Browser(Owned):
         names = len(self.state.names)
         glyphs = self.glyph_list
         try:
-            height = int(qt_value(qt_value(qt_value(glyphs, "viewport"), "rect"), "height"))
+            height = int(
+                qt_value(qt_value(qt_value(glyphs, "viewport"), "rect"), "height")
+            )
             count = min(names, int(qt_value(glyphs, "count")))
 
             def edges(row):
@@ -187,10 +191,16 @@ class Browser(Owned):
         """Geometry failed: log once, then paint a window around the current or scrolled row."""
         if not getattr(self, "_geometry_logged", False):
             self._geometry_logged = True
-            LOG.warning("Glyph list geometry unavailable (%s: %s); painting rows near the current row",
-                        type(error).__name__, error)
+            LOG.warning(
+                "Glyph list geometry unavailable (%s: %s); painting rows near the current row",
+                type(error).__name__,
+                error,
+            )
         centre = 0
-        for read in (lambda: self.glyph_list.currentRow(), lambda: self.glyph_list.verticalScrollBar().value()):
+        for read in (
+            lambda: self.glyph_list.currentRow(),
+            lambda: self.glyph_list.verticalScrollBar().value(),
+        ):
             try:
                 row = read()
             except GEOMETRY_ERRORS:
@@ -224,7 +234,9 @@ class Browser(Owned):
         from fontTools.pens.recordingPen import replayRecording
 
         pixmap = QtGui.QPixmap(80, 80)
-        colors = _canvas_colors(self.glyph_list, {"background": "#ffffff", "glyph": "#303030"})
+        colors = _canvas_colors(
+            self.glyph_list, {"background": "#ffffff", "glyph": "#303030"}
+        )
         pixmap.fill(QtGui.QColor(colors["background"]))
         painter = QtGui.QPainter(pixmap)
         try:

@@ -25,7 +25,9 @@ from .session import NO_FONT, Row, Studio
 
 ANCHOR_COLUMNS = ("Glyph", "Master", "Anchor", "x", "y")
 PLAN_COLUMNS = ("Glyph", "Master", "Anchor", "Before", "After", "Note")
-ALLOW_BASES_LABEL = "Edit bases of auto glyphs anyway"  # same opt-in as Spacing Studio, off by default
+ALLOW_BASES_LABEL = (
+    "Edit bases of auto glyphs anyway"  # same opt-in as Spacing Studio, off by default
+)
 SCOPES = ("Glyph list", "Whole font")
 OFFSET_RANGE = (-1000, 1000)
 ANGLE_RANGE = (-45, 45)
@@ -45,7 +47,9 @@ def _button(owner: Any, layout: Any, text: str, slot: Callable[[], Any]) -> Any:
     return button
 
 
-def _field(owner: Any, layout: Any, label: str, placeholder: str = "", text: str = "") -> Any:
+def _field(
+    owner: Any, layout: Any, label: str, placeholder: str = "", text: str = ""
+) -> Any:
     layout.addWidget(QtGui.QLabel(label, owner))
     field = QtGui.QLineEdit(owner)
     field.setPlaceholderText(placeholder)
@@ -55,7 +59,9 @@ def _field(owner: Any, layout: Any, label: str, placeholder: str = "", text: str
     return field
 
 
-def _combo(owner: Any, layout: Any, label: str, items: Sequence[str], index: int = 0) -> Any:
+def _combo(
+    owner: Any, layout: Any, label: str, items: Sequence[str], index: int = 0
+) -> Any:
     layout.addWidget(QtGui.QLabel(label, owner))
     box = QtGui.QComboBox(owner)
     box.setAccessibleName(label)
@@ -65,7 +71,9 @@ def _combo(owner: Any, layout: Any, label: str, items: Sequence[str], index: int
     return box
 
 
-def _spin(owner: Any, layout: Any, label: str, bounds: tuple[int, int], value: int) -> Any:
+def _spin(
+    owner: Any, layout: Any, label: str, bounds: tuple[int, int], value: int
+) -> Any:
     layout.addWidget(QtGui.QLabel(label, owner))
     spin = QtGui.QSpinBox(owner)
     spin.setAccessibleName(label)
@@ -108,10 +116,22 @@ def records(rows: Sequence[Row]) -> list[tuple[str, str, tuple[str, ...]]]:
     out = []
     for row in rows:
         if not row.changes:
-            out.append((row.glyph, row.master, (row.master, "", "", "", row.note or "no change")))
+            out.append(
+                (
+                    row.glyph,
+                    row.master,
+                    (row.master, "", "", "", row.note or "no change"),
+                )
+            )
         for change in row.changes:
             note = change.problem or row.note
-            out.append((row.glyph, row.master, (row.master, change.name, change.old, change.new, note)))
+            out.append(
+                (
+                    row.glyph,
+                    row.master,
+                    (row.master, change.name, change.old, change.new, note),
+                )
+            )
     return out
 
 
@@ -134,7 +154,9 @@ class Tab:
         masters.addWidget(QtGui.QLabel("Preview master", self.widget))
         self.master_box = QtGui.QComboBox(self.widget)
         self.master_box.setAccessibleName("Preview master")
-        self.master_box.currentIndexChanged.connect(lambda *args: self._master_changed())
+        self.master_box.currentIndexChanged.connect(
+            lambda *args: self._master_changed()
+        )
         masters.addWidget(self.master_box)
         self.all_masters = _check(self.widget, masters, "All masters", False)
         self.all_masters.setVisible(self.WRITES)
@@ -187,7 +209,9 @@ class Tab:
         if not studio.master:
             self.write_note.setText(NO_FONT)
         elif self.WRITES:
-            self.write_note.setText(f"Writes go to {studio.master} unless All masters is on.")
+            self.write_note.setText(
+                f"Writes go to {studio.master} unless All masters is on."
+            )
         else:
             self.write_note.setText(f"Reads {studio.master}; nothing is written.")
         self.table.set_rows(self.records)
@@ -215,19 +239,31 @@ class Tab:
         """The glyphs an action reads or writes (tabs with a scope widen it)."""
         return self.names()
 
-    def preview(self, planner: model.Planner, *, masters: Sequence[str] | None = None) -> list[Row]:
+    def preview(
+        self, planner: model.Planner, *, masters: Sequence[str] | None = None
+    ) -> list[Row]:
         """Plan ``planner`` without writing; the table shows every change and skip."""
         names = self.chosen()
         self.studio.set_glyphs(names)
-        rows = self.studio.plan(planner, names, all_masters=self.every_master(), masters=masters)
+        rows = self.studio.plan(
+            planner, names, all_masters=self.every_master(), masters=masters
+        )
         self.show_rows(rows)
         changes = sum(len(row.edits) for row in rows)
-        self.studio.say(f"{APP}: {changes} change(s) planned on {len(rows)} layer(s); nothing written.")
+        self.studio.say(
+            f"{APP}: {changes} change(s) planned on {len(rows)} layer(s); nothing written."
+        )
         if names:
             self.studio.show_glyph(names[0])
         return rows
 
-    def run(self, action: str, planner: model.Planner, *, masters: Sequence[str] | None = None) -> bool:
+    def run(
+        self,
+        action: str,
+        planner: model.Planner,
+        *,
+        masters: Sequence[str] | None = None,
+    ) -> bool:
         """Write ``planner`` to the chosen glyphs as one labelled step; show the plan."""
         chosen = self.chosen()
         self.studio.set_glyphs(chosen)
@@ -280,7 +316,11 @@ class PlaceTab(Tab):
         self.layout.addLayout(line)
 
     def wanted(self) -> list[tuple[str, str, float]]:
-        return [(name, edge, float(_value(offset))) for name, edge, tick, offset in self.anchor_rows if _on(tick)]
+        return [
+            (name, edge, float(_value(offset)))
+            for name, edge, tick, offset in self.anchor_rows
+            if _on(tick)
+        ]
 
     def planner(self) -> model.Planner:
         return self.studio.bounds_planner(self.wanted())
@@ -291,8 +331,12 @@ class AlignTab(Tab):
 
     def controls(self) -> None:
         centre = QtGui.QHBoxLayout()
-        self.centre_names = _field(self.widget, centre, "Centre anchors", "top, bottom", CENTRE_DEFAULT)
-        self.reference = _combo(self.widget, centre, "Reference", [label for label, _ in model.REFERENCES])
+        self.centre_names = _field(
+            self.widget, centre, "Centre anchors", "top, bottom", CENTRE_DEFAULT
+        )
+        self.reference = _combo(
+            self.widget, centre, "Reference", [label for label, _ in model.REFERENCES]
+        )
         centre.addWidget(QtGui.QLabel("Position %", self.widget))
         self.fraction = QtGui.QSlider(self.widget)
         self.fraction.setOrientation(QtCore.Qt.Horizontal)
@@ -305,8 +349,16 @@ class AlignTab(Tab):
         self.pair(centre, "centring", self.centre_planner, "centre anchors")
         self.layout.addLayout(centre)
         snap = QtGui.QHBoxLayout()
-        self.snap_names = _field(self.widget, snap, "Snap anchors", "top", CLOUD_DEFAULT)
-        self.metric = _combo(self.widget, snap, "Metric", [label for label, _ in model.METRICS], SNAP_METRIC_DEFAULT)
+        self.snap_names = _field(
+            self.widget, snap, "Snap anchors", "top", CLOUD_DEFAULT
+        )
+        self.metric = _combo(
+            self.widget,
+            snap,
+            "Metric",
+            [label for label, _ in model.METRICS],
+            SNAP_METRIC_DEFAULT,
+        )
         self.snap_offset = _spin(self.widget, snap, "Snap offset", OFFSET_RANGE, 0)
         self.pair(snap, "snapping", self.snap_planner, "snap anchors")
         self.layout.addLayout(snap)
@@ -314,11 +366,18 @@ class AlignTab(Tab):
         self.step = _spin(self.widget, grid, "Grid step", STEP_RANGE, STEP_DEFAULT)
         self.do_x = _check(self.widget, grid, "Round x", True)
         self.do_y = _check(self.widget, grid, "Round y", True)
-        self.round_names = _field(self.widget, grid, "Round anchors", "blank rounds every anchor")
+        self.round_names = _field(
+            self.widget, grid, "Round anchors", "blank rounds every anchor"
+        )
         self.pair(grid, "rounding", self.round_planner, "round anchors")
         self.layout.addLayout(grid)
         optical = QtGui.QHBoxLayout()
-        optical.addWidget(QtGui.QLabel("Optical centre reads and writes the preview master only.", self.widget), 1)
+        optical.addWidget(
+            QtGui.QLabel(
+                "Optical centre reads and writes the preview master only.", self.widget
+            ),
+            1,
+        )
         self.pair(optical, "optical centre", self.studio.optical_planner, "align top optically",
                   masters=lambda: [self.studio.master] if self.studio.master else None)  # fmt: skip
         self.layout.addLayout(optical)
@@ -365,30 +424,47 @@ class RenameTab(Tab):
         self.layout.addLayout(delete)
 
     def chosen(self) -> list[str]:
-        return self.studio.font_glyphs() if _get(self.scope.currentIndex) == 1 else self.names()
+        return (
+            self.studio.font_glyphs()
+            if _get(self.scope.currentIndex) == 1
+            else self.names()
+        )
 
     def rename_planner(self) -> model.Planner:
-        return self.studio.rename_planner(_get(self.find.text), _get(self.replace.text), _on(self.regex))
+        return self.studio.rename_planner(
+            _get(self.find.text), _get(self.replace.text), _on(self.regex)
+        )
 
     def list_names(self) -> dict[str, list[int]]:
         """Read-only census: every anchor name with editable and auto layer counts."""
+
         def go() -> dict[str, list[int]]:
             counts = self.studio.census(self.chosen(), all_masters=self.every_master())
             self.census_list.clear()
             for name, (editable, auto) in counts.items():
-                item = QtGui.QListWidgetItem(f"{name}  ({editable} layers" + (f", {auto} auto" if auto else "") + ")")
+                item = QtGui.QListWidgetItem(
+                    f"{name}  ({editable} layers"
+                    + (f", {auto} auto" if auto else "")
+                    + ")"
+                )
                 item.setData(QtCore.Qt.UserRole, name)
                 item.setFlags(item.flags() | QtCore.Qt.ItemIsUserCheckable)
                 item.setCheckState(QtCore.Qt.Unchecked)
                 self.census_list.addItem(item)
-            self.studio.say(f"{APP}: {len(counts)} anchor name(s) found; nothing written.")
+            self.studio.say(
+                f"{APP}: {len(counts)} anchor name(s) found; nothing written."
+            )
             return counts
 
         return self.guard(go)
 
     def ticked(self) -> list[str]:
         items = [self.census_list.item(i) for i in range(_get(self.census_list.count))]
-        return [str(item.data(QtCore.Qt.UserRole)) for item in items if _get(item.checkState) == QtCore.Qt.Checked]
+        return [
+            str(item.data(QtCore.Qt.UserRole))
+            for item in items
+            if _get(item.checkState) == QtCore.Qt.Checked
+        ]
 
     def delete_planner(self) -> model.Planner:
         return self.studio.delete_planner(self.ticked())
@@ -400,7 +476,12 @@ class CleanupTab(Tab):
     def controls(self) -> None:
         duplicates = QtGui.QHBoxLayout()
         self.scope = _combo(self.widget, duplicates, "Duplicates scope", SCOPES)
-        self.coincident = _check(self.widget, duplicates, "Also remove coincident anchors of other names", False)
+        self.coincident = _check(
+            self.widget,
+            duplicates,
+            "Also remove coincident anchors of other names",
+            False,
+        )
         self.pair(duplicates, "duplicates", lambda: self.studio.duplicates_planner(_on(self.coincident)),
                   "remove duplicate anchors", masters=lambda: list(self.studio.masters) or None)  # fmt: skip
         self.layout.addLayout(duplicates)
@@ -413,7 +494,11 @@ class CleanupTab(Tab):
         self.layout.addLayout(extra)
 
     def chosen(self) -> list[str]:
-        return self.studio.font_glyphs() if _get(self.scope.currentIndex) == 1 else self.names()
+        return (
+            self.studio.font_glyphs()
+            if _get(self.scope.currentIndex) == 1
+            else self.names()
+        )
 
 
 class OverlaysTab(Tab):
@@ -427,7 +512,13 @@ class OverlaysTab(Tab):
         line = QtGui.QHBoxLayout()
         self.anchor = _field(self.widget, line, "Anchor name", "top", CLOUD_DEFAULT)
         _button(self.widget, line, "Show cloud", self.show_cloud)
-        self.size = _combo(self.widget, line, "Handle size", [str(size) for size in model.HANDLE_SIZES], 1)
+        self.size = _combo(
+            self.widget,
+            line,
+            "Handle size",
+            [str(size) for size in model.HANDLE_SIZES],
+            1,
+        )
         _button(self.widget, line, "Show rings", self.show_rings)
         _button(self.widget, line, "Clear overlay", self.clear)
         _button(self.widget, line, "List anchors", self.list_anchors)
@@ -464,7 +555,10 @@ class OverlaysTab(Tab):
             self.table.set_rows(self.records)
             spread = model.extremes([(x, y) for _, _, x, y in points])
             masters = len({master for _, master, _, _ in points})
-            self.summary.setText(f"{len(points)} {anchor} anchor(s) on {masters} master(s)" + (f": {spread}" if spread else ""))
+            self.summary.setText(
+                f"{len(points)} {anchor} anchor(s) on {masters} master(s)"
+                + (f": {spread}" if spread else "")
+            )
             return points
 
         return self.guard(go)
@@ -479,11 +573,15 @@ class OverlaysTab(Tab):
             self.clouds = {}
             if shown:
                 self.studio.show_glyph(shown)
-            self._overlay(overlay, sorted({pin.name for glyph, _, pin in found if glyph == shown}))
+            self._overlay(
+                overlay, sorted({pin.name for glyph, _, pin in found if glyph == shown})
+            )
             self.records = [(glyph, master, (master, pin.name, model.point_text(pin.x, pin.y), "", "stacked"))
                             for glyph, master, pin in found]  # fmt: skip
             self.table.set_rows(self.records)
-            self.summary.setText(f"{len(found)} stacked anchor(s) in {len({g for g, _, _ in found})} glyph(s)")
+            self.summary.setText(
+                f"{len(found)} stacked anchor(s) in {len({g for g, _, _ in found})} glyph(s)"
+            )
             return found
 
         return self.guard(go)
@@ -495,7 +593,12 @@ class OverlaysTab(Tab):
             names = self.names()
             self.studio.set_glyphs(names)
             rows = self.studio.anchor_rows(names)
-            self.anchor_table.set_rows([(glyph, master, (master, name, x, y)) for glyph, master, name, x, y in rows])
+            self.anchor_table.set_rows(
+                [
+                    (glyph, master, (master, name, x, y))
+                    for glyph, master, name, x, y in rows
+                ]
+            )
             self.summary.setText(f"{len(rows)} anchor(s) in {len(set(names))} glyph(s)")
             return rows
 
@@ -528,4 +631,13 @@ TAB_CLASSES = (
     ("Overlays", OverlaysTab),
 )
 
-__all__ = ["TAB_CLASSES", "AlignTab", "CleanupTab", "OverlaysTab", "PlaceTab", "RenameTab", "Tab", "records"]
+__all__ = [
+    "TAB_CLASSES",
+    "AlignTab",
+    "CleanupTab",
+    "OverlaysTab",
+    "PlaceTab",
+    "RenameTab",
+    "Tab",
+    "records",
+]

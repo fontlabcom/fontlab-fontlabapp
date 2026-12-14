@@ -7,21 +7,57 @@ from typing import Any
 
 
 PROFILES = {
-    "Text Editors Lab": ("tmetrics", (("Rich letter", "handoff"), ("Review notes", "review"), ("Feature draft", "feature"))),
-    "Scripting Workbench": (None, (("Snippet notebook", "notebook"), ("Scaffold", "scaffold"), ("Qt slots", "slots"), ("Icons", "icons"), ("Palette roles", "palette"))),
-    "Snapshot Lab": ("tglyph", (("Inventory tabs", "inventory"), ("XML model", "xml"), ("Console", "console"), ("Diff", "diff"))),
+    "Text Editors Lab": (
+        "tmetrics",
+        (
+            ("Rich letter", "handoff"),
+            ("Review notes", "review"),
+            ("Feature draft", "feature"),
+        ),
+    ),
+    "Scripting Workbench": (
+        None,
+        (
+            ("Snippet notebook", "notebook"),
+            ("Scaffold", "scaffold"),
+            ("Qt slots", "slots"),
+            ("Icons", "icons"),
+            ("Palette roles", "palette"),
+        ),
+    ),
+    "Snapshot Lab": (
+        "tglyph",
+        (
+            ("Inventory tabs", "inventory"),
+            ("XML model", "xml"),
+            ("Console", "console"),
+            ("Diff", "diff"),
+        ),
+    ),
     "Font Inspection Lab": ("tglyph", (("Paths", "paths"), ("Symbol tags", "tags"))),
 }
 REFRESH = {
-    "scaffold": "preview", "slots": "read_slots", "icons": "preview",
-    "palette": "preview", "inventory": "preview", "xml": "refresh",
-    "console": "capture_rows", "diff": "capture_latest",
-    "paths": "refresh_report", "tags": "refresh_output",
+    "scaffold": "preview",
+    "slots": "read_slots",
+    "icons": "preview",
+    "palette": "preview",
+    "inventory": "preview",
+    "xml": "refresh",
+    "console": "capture_rows",
+    "diff": "capture_latest",
+    "paths": "refresh_report",
+    "tags": "refresh_output",
 }
 
 
-def show(title: str, parent: Any = None, *, font: Any = None,
-         name: str | None = None, layer: str | None = None) -> Any:
+def show(
+    title: str,
+    parent: Any = None,
+    *,
+    font: Any = None,
+    name: str | None = None,
+    layer: str | None = None,
+) -> Any:
     """Embed complete teaching controls; keep drafts and close refusals per tab."""
     from fontlabapp.fontui.teaching import host
 
@@ -42,7 +78,8 @@ def show(title: str, parent: Any = None, *, font: Any = None,
                 host.bind_preview(shell, font, name=name, layer=layer)
         for module_name, owner, panel in owners:
             shell.set_actions(
-                owner, refresh=getattr(panel, REFRESH.get(module_name, ""), None),
+                owner,
+                refresh=getattr(panel, REFRESH.get(module_name, ""), None),
                 preview=(lambda: refresh_preview(shell)) if preview else None,
                 dirty=lambda panel=panel: bool(getattr(panel, "dirty", False)),
             )

@@ -137,9 +137,11 @@ def test_controller_replaces_only_owned_panel_fences_failures_and_cleans_show_ov
     monkeypatch.setattr(
         controller,
         "_native",
-        lambda name: NS(QtGui=GUI, QtCore=QtCore)
-        if name == "PythonQt"
-        else NS(MainWindow=lambda: None),
+        lambda name: (
+            NS(QtGui=GUI, QtCore=QtCore)
+            if name == "PythonQt"
+            else NS(MainWindow=lambda: None)
+        ),
     )
     a = controller.show(Mock())
     b = controller.show(Mock())
@@ -163,9 +165,11 @@ def test_controller_replaces_only_owned_panel_fences_failures_and_cleans_show_ov
     monkeypatch.setattr(
         controller,
         "_native",
-        lambda name: NS(QtGui=gui, QtCore=QtCore)
-        if name == "PythonQt"
-        else NS(MainWindow=lambda: None),
+        lambda name: (
+            NS(QtGui=gui, QtCore=QtCore)
+            if name == "PythonQt"
+            else NS(MainWindow=lambda: None)
+        ),
     )
     with pytest.raises(ExceptionGroup):
         controller.show(Mock())
@@ -198,9 +202,11 @@ def test_controller_preflight_owner_refusal_and_display_failure_cleanup(monkeypa
 
     capture = Mock(return_value=report())
     binding = Mock(
-        side_effect=lambda name: NS(QtGui=GUI, QtCore=QtCore)
-        if name == "PythonQt"
-        else NS(MainWindow=lambda: None)
+        side_effect=lambda name: (
+            NS(QtGui=GUI, QtCore=QtCore)
+            if name == "PythonQt"
+            else NS(MainWindow=lambda: None)
+        )
     )
     monkeypatch.setattr(controller, "capture", capture)
     monkeypatch.setattr(controller, "_native", binding)
@@ -238,9 +244,11 @@ def test_controller_preflight_owner_refusal_and_display_failure_cleanup(monkeypa
     monkeypatch.setattr(
         controller,
         "_native",
-        lambda name: NS(QtGui=gui, QtCore=QtCore)
-        if name == "PythonQt"
-        else NS(MainWindow=lambda: None),
+        lambda name: (
+            NS(QtGui=gui, QtCore=QtCore)
+            if name == "PythonQt"
+            else NS(MainWindow=lambda: None)
+        ),
     )
     with pytest.raises(RuntimeError, match="display failed"):
         controller.show(Mock())

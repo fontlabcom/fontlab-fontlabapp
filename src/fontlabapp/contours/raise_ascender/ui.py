@@ -91,7 +91,9 @@ def dialog_type(qt: Any = None) -> type:
             self.pending_disclosure = {"pending_updates": (), "pending_note": ""}
             try:
                 result = self.backend.execute(
-                    value(self.amount, "text"), all_layers, disclosure=self.pending_disclosure
+                    value(self.amount, "text"),
+                    all_layers,
+                    disclosure=self.pending_disclosure,
                 )
             finally:
                 self._busy = False
@@ -107,7 +109,9 @@ def dialog_type(qt: Any = None) -> type:
             """Keep partial-write/Undo diagnosis visible; never report failed success."""
             self.slot_error = repr(error)
             if not self._dead and not self._ui_retired:
-                self.status.setText(append_note("Error: " + str(error), self.pending_disclosure))
+                self.status.setText(
+                    append_note("Error: " + str(error), self.pending_disclosure)
+                )
 
         def destroyed_owned(self) -> None:
             """Make retained callbacks inert without touching dying Qt emitters."""

@@ -152,7 +152,9 @@ def test_launchers_when_called_then_lazy_shared_registry_and_native_route(monkey
     open_tab = Mock()
     cls = type("Dialog", (), {"KEY": "bracket_layers"})
     monkeypatch.setitem(
-        sys.modules, "fontlabapp.masters.layers.brackets.ui", NS(BracketLayersDialog=cls)
+        sys.modules,
+        "fontlabapp.masters.layers.brackets.ui",
+        NS(BracketLayersDialog=cls),
     )
     monkeypatch.setitem(
         sys.modules, "fontlabapp.masters.layers.brackets.native", NS(open_tab=open_tab)
@@ -182,6 +184,10 @@ assert api.analyse((api.Glyph('A', ('[100]',)),)).total == 1
 assert not any(name in sys.modules for name in ('fontlabapp.masters.layers.brackets._snapshot', 'fontlabapp.masters.layers.brackets.native', 'fontlabapp.masters.layers.brackets.ui'))
 """
     result = subprocess.run(
-        [sys.executable, "-c", code], capture_output=True, text=True, timeout=15, check=False
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        timeout=15,
+        check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr

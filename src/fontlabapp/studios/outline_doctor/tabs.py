@@ -14,7 +14,16 @@ Why: ``__init__`` builds these through ``TAB_CLASSES``.
 from collections.abc import Sequence
 from typing import Any
 
-from ..transform_studio.tabs import Tab, _button, _check, _combo, _dspin, _index, _number, _on
+from ..transform_studio.tabs import (
+    Tab,
+    _button,
+    _check,
+    _combo,
+    _dspin,
+    _index,
+    _number,
+    _on,
+)
 from .checks import TABS, in_tab
 from .model import Check
 from .session import Row
@@ -29,10 +38,22 @@ def records(rows: Sequence[Row]) -> list[tuple[str, str, tuple[str, ...]]]:
     out = []
     for row in rows:
         if not row.issues:
-            out.append((row.glyph, row.master, (row.master, "", "", "", row.note or "no change")))
+            out.append(
+                (
+                    row.glyph,
+                    row.master,
+                    (row.master, "", "", "", row.note or "no change"),
+                )
+            )
         for issue in row.issues:
             note = (issue.problem if issue.problem != "gap" else "") or row.note
-            out.append((row.glyph, row.master, (row.master, issue.name, issue.old, issue.new, note)))
+            out.append(
+                (
+                    row.glyph,
+                    row.master,
+                    (row.master, issue.name, issue.old, issue.new, note),
+                )
+            )
     return out
 
 
@@ -48,13 +69,17 @@ class CheckTab(Tab):
         self.inputs: dict[str, dict[str, Any]] = {}
         self.option_rows: dict[str, Any] = {}
         top = self.line()
-        self.check_box = _combo(self.widget, top, "Check", [c.title for c in self.checks])
+        self.check_box = _combo(
+            self.widget, top, "Check", [c.title for c in self.checks]
+        )
         self.check_box.currentIndexChanged.connect(lambda *args: self.check_changed())
         self.compatible = _check(self.widget, top, COMPATIBLE_LABEL, True)
         self.extra(top)
         for check in self.checks:
             row = self.line()
-            self.inputs[check.key] = {option.key: self.option(row, option) for option in check.options}
+            self.inputs[check.key] = {
+                option.key: self.option(row, option) for option in check.options
+            }
             self.option_rows[check.key] = row
         self.actions(self.line())
         self.check_changed()
@@ -138,7 +163,12 @@ class FixTab(CheckTab):
 
     def actions(self, layout: Any) -> None:
         _button(self.widget, layout, "Preview", lambda: self.guard(self.preview_fix))
-        _button(self.widget, layout, "Apply to chosen glyphs", lambda: self.guard(self.apply_fix))
+        _button(
+            self.widget,
+            layout,
+            "Apply to chosen glyphs",
+            lambda: self.guard(self.apply_fix),
+        )
 
     def _kwargs(self) -> dict[str, Any]:
         return {"all_masters": self.every_master(), "compatible": self.keep_compatible(),
@@ -152,7 +182,9 @@ class FixTab(CheckTab):
         rows = self.studio.plan(self.check(), self.options(), names, **kwargs)
         self.show_rows(rows)
         edits = sum(len(row.edits) for row in rows)
-        self.studio.say(f"{self.app}: {edits} change(s) planned on {len(rows)} layer(s); nothing written.")
+        self.studio.say(
+            f"{self.app}: {edits} change(s) planned on {len(rows)} layer(s); nothing written."
+        )
         if names:
             self.studio.show_glyph(names[0])
             self.studio.ghost(rows, names[0])
@@ -169,7 +201,9 @@ class FixTab(CheckTab):
 
 
 def _fix_tab(title: str) -> type:
-    return type(f"{title}Tab", (FixTab,), {"TAB": title, "__doc__": f"The {title} fixes."})
+    return type(
+        f"{title}Tab", (FixTab,), {"TAB": title, "__doc__": f"The {title} fixes."}
+    )
 
 
 TAB_CLASSES = [("Scan", ScanTab), *[(title, _fix_tab(title)) for title in TABS[1:]]]

@@ -159,13 +159,14 @@ class FontInfoEditor(Owned):
         if self.closed:
             return
         if self._staged():
-            self._say(
-                "Changed in FontLab; Revert reloads it (staged edits kept)."
-            )
+            self._say("Changed in FontLab; Revert reloads it (staged edits kept).")
         else:
             applied, before = self.diagnostic.text, dict(self.source_text)
             self.refresh()
-            if applied.startswith("Applied font information") and self.source_text == before:
+            if (
+                applied.startswith("Applied font information")
+                and self.source_text == before
+            ):
                 self._say(applied)  # our own Apply echoed back; keep its status
 
     def _info(self) -> Any:
@@ -261,9 +262,7 @@ class FontInfoEditor(Owned):
             self._unavailable(exc)
             return False
         if not callable(getattr(info, "apply", None)):
-            self._say(
-                "Font information is read-only: model has no batch info.apply."
-            )
+            self._say("Font information is read-only: model has no batch info.apply.")
             self.apply_button.setEnabled(False)
             return False
         try:

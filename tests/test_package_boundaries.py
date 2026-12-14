@@ -174,7 +174,13 @@ def test_pyproject_when_read_then_fontport_floor_includes_issue241_writeback() -
 
 #: What a studio module may import from this workspace: the public fontui and
 #: core/hints surfaces, its own package and the native host. Never a peer.
-STUDIO_ALLOWED = ("fontlabapp.fontui", "fontlabapp.core", "fontlabapp.hints", "fontlabapp.studios", "fontlab")
+STUDIO_ALLOWED = (
+    "fontlabapp.fontui",
+    "fontlabapp.core",
+    "fontlabapp.hints",
+    "fontlabapp.studios",
+    "fontlab",
+)
 STUDIO_PRIVATE_FONTUI = "fontlabapp.fontui."
 
 
@@ -188,7 +194,13 @@ def studio_imports(source: str) -> list[str]:
             found.append(node.module or "")
         elif isinstance(node, ast.Call) and _is_dynamic_import(node):
             found.append(node.args[0].value)
-    roots = PEERS | {"fontlabapp", "fontlab", "fontgate", "fontlab_glyport", "fontlab_fontport"}
+    roots = PEERS | {
+        "fontlabapp",
+        "fontlab",
+        "fontgate",
+        "fontlab_glyport",
+        "fontlab_fontport",
+    }
     return [name for name in found if name.split(".")[0] in roots]
 
 
@@ -196,12 +208,25 @@ def studio_offence(name: str) -> bool:
     """True when a studio may not import ``name`` (peers, private fontui modules, other App parts)."""
     if name.split(".")[0] in PEERS or name.startswith(STUDIO_PRIVATE_FONTUI):
         return True
-    return not any(name == allowed or name.startswith(allowed + ".") for allowed in STUDIO_ALLOWED)
+    return not any(
+        name == allowed or name.startswith(allowed + ".") for allowed in STUDIO_ALLOWED
+    )
 
 
 def test_studio_offence_when_names_given_then_only_public_surfaces_pass() -> None:
-    allowed = ["fontlabapp.fontui", "fontlabapp.core.history", "fontlabapp.hints.postscript", "fontlab", "fontlabapp.studios.kerning"]
-    refused = ["fontlab_fontport", "fontlabapp.fontui.kerning", "fontlabapp.scripting", "fontlab_glyport.ui"]
+    allowed = [
+        "fontlabapp.fontui",
+        "fontlabapp.core.history",
+        "fontlabapp.hints.postscript",
+        "fontlab",
+        "fontlabapp.studios.kerning",
+    ]
+    refused = [
+        "fontlab_fontport",
+        "fontlabapp.fontui.kerning",
+        "fontlabapp.scripting",
+        "fontlab_glyport.ui",
+    ]
     assert [n for n in allowed if studio_offence(n)] == []
     assert [n for n in refused if not studio_offence(n)] == []
 
@@ -212,14 +237,27 @@ def test_studio_sources_when_parsed_then_only_public_app_surfaces_imported() -> 
     offenders = {
         str(path.relative_to(ROOT)): bad
         for path in files
-        if (bad := [n for n in studio_imports(path.read_text(encoding="utf-8")) if studio_offence(n)])
+        if (
+            bad := [
+                n
+                for n in studio_imports(path.read_text(encoding="utf-8"))
+                if studio_offence(n)
+            ]
+        )
     }
-    assert not offenders, f"studio imports outside fontui/core/hints/fontlab: {offenders}"
+    assert not offenders, (
+        f"studio imports outside fontui/core/hints/fontlab: {offenders}"
+    )
 
 
 def test_pyproject_when_read_then_shaping_libraries_are_core_dependencies() -> None:
     data = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    core = {req.split(">")[0].split("=")[0].split("<")[0].strip().lower() for req in data["project"]["dependencies"]}
+    core = {
+        req.split(">")[0].split("=")[0].split("<")[0].strip().lower()
+        for req in data["project"]["dependencies"]
+    }
     assert {"fonttools", "uharfbuzz"} <= core, core
     extras = data["project"]["optional-dependencies"]
-    assert "fontui" in extras and "fontui-shaping" in extras, "old install lines keep resolving"
+    assert "fontui" in extras and "fontui-shaping" in extras, (
+        "old install lines keep resolving"
+    )

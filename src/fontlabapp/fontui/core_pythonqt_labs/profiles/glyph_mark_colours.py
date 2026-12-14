@@ -92,8 +92,12 @@ def capture_metadata() -> tuple[int, dict[str, tuple[int, int]]]:
 
 
 def apply_changes(
-    package_id: int, baseline: dict[str, tuple[int, int]], desired: dict[str, int]
-, *, disclosure: dict[str, Any] | None = None) -> tuple[str, ...]:
+    package_id: int,
+    baseline: dict[str, tuple[int, int]],
+    desired: dict[str, int],
+    *,
+    disclosure: dict[str, Any] | None = None,
+) -> tuple[str, ...]:
     """Commit changed rows once; refuse switched, replaced or externally edited glyphs."""
     import fly.ap.core.history.glyphs as history  # noqa: PLR0402 - use the lazy Fly module alias
     import fly.ap.glyphs.names.model as names_edit  # noqa: PLR0402 - use the lazy Fly module alias
@@ -140,6 +144,7 @@ def apply_changes(
         read_back=read_back,
     )
     import fly.ap.core.edit_guards as _guards
+
     _guards.disclose(_done, disclosure)
     return tuple(entry.name for entry, _value in todo)
 
@@ -166,12 +171,17 @@ def delegate_type(qt: Any) -> type:
             editor = gui.QComboBox(parent)
             for label, value in CHOICES:
                 editor.addItem(label, value)
-            self.active_editor, self.active_index = editor, table_sorting.editor_index(self.owner_panel, index, qt)
+            self.active_editor, self.active_index = (
+                editor,
+                table_sorting.editor_index(self.owner_panel, index, qt),
+            )
             return editor
 
         def setEditorData(self, editor: Any, index: Any) -> None:
             """Restore the row's value, including a non-preset native mark."""
-            current = self.owner_panel.cell_value(table_sorting.source_row(self.owner_panel, index))
+            current = self.owner_panel.cell_value(
+                table_sorting.source_row(self.owner_panel, index)
+            )
             found = editor.findData(current)
             if found < 0:
                 editor.addItem(f"Mark {current}", current)
@@ -182,12 +192,17 @@ def delegate_type(qt: Any) -> type:
             """Read the combo at explicit action boundaries; permit guarded refusal."""
             if not self.owner_panel.scope.closed:
                 number = int(properties.value(editor, "currentIndex"))
-                self.owner_panel.change_cell(table_sorting.source_row(self.owner_panel, index), editor.itemData(number))
+                self.owner_panel.change_cell(
+                    table_sorting.source_row(self.owner_panel, index),
+                    editor.itemData(number),
+                )
 
         def setModelData(self, editor: Any, model: Any, index: Any) -> None:
             """Contain a native delegate callback failure in the panel status."""
             try:
-                self.submit_editor(editor, self.active_index if self.active_editor is editor else index)
+                self.submit_editor(
+                    editor, self.active_index if self.active_editor is editor else index
+                )
             except Exception as error:  # noqa: BLE001 - native delegate boundary
                 self.owner_panel.status_line.setText(str(error))
 
@@ -215,7 +230,13 @@ def delegate_type(qt: Any) -> type:
     return ChoiceDelegate
 
 
-def show(qt: Any, parent: Any = None, capture: Callable[[], Any] | None = None, *, embedded: bool = False) -> Any:
+def show(
+    qt: Any,
+    parent: Any = None,
+    capture: Callable[[], Any] | None = None,
+    *,
+    embedded: bool = False,
+) -> Any:
     """Open through the existing host. Keep exact callback and model owners."""
     import fly.ap.core.signals.scope as signals
 
@@ -229,7 +250,11 @@ def show(qt: Any, parent: Any = None, capture: Callable[[], Any] | None = None, 
         """Own controls and stage captures before replacing visible results."""
 
         def __init__(self) -> None:
-            gui.QWidget.__init__(self, parent, core.Qt.WindowFlags(core.Qt.Tool | core.Qt.WindowStaysOnTopHint))
+            gui.QWidget.__init__(
+                self,
+                parent,
+                core.Qt.WindowFlags(core.Qt.Tool | core.Qt.WindowStaysOnTopHint),
+            )
             self.embedded = embedded
             self.snapshot: Rows = ()
             self.owned_model: Any = None
@@ -309,7 +334,10 @@ def show(qt: Any, parent: Any = None, capture: Callable[[], Any] | None = None, 
             else:
                 self.table_view.setModel(model)
             self.owned_model = model
-            if selection is not None and selection is not self.table_view.selectionModel():
+            if (
+                selection is not None
+                and selection is not self.table_view.selectionModel()
+            ):
                 selection.deleteLater()
             if old is not None:
                 old.deleteLater()
@@ -357,10 +385,13 @@ def show(qt: Any, parent: Any = None, capture: Callable[[], Any] | None = None, 
         def apply(self) -> None:
             """Write changed rows through one metadata history operation."""
             import fly.ap.core.edit_guards as result_guards
+
             disclosure = {"pending_updates": (), "pending_note": ""}
             self.editor_delegate.flush()
             try:
-                changed = apply_changes(self.package_id, self.baseline, self.changed, disclosure=disclosure)
+                changed = apply_changes(
+                    self.package_id, self.baseline, self.changed, disclosure=disclosure
+                )
             except ValueError as error:
                 raise ValueError(
                     f"Whole Apply refused; no glyphs were changed. {error}"
@@ -371,9 +402,12 @@ def show(qt: Any, parent: Any = None, capture: Callable[[], Any] | None = None, 
             self.dirty = False
             self.editor_delegate.reset_editor()
             self.status_line.setText(
-                result_guards.append_note(f"Applied {len(changed)} glyph mark changes in one Undo step."
-                if changed
-                else "No changed marks.", disclosure)
+                result_guards.append_note(
+                    f"Applied {len(changed)} glyph mark changes in one Undo step."
+                    if changed
+                    else "No changed marks.",
+                    disclosure,
+                )
             )
 
         def discard_changes(self) -> None:
@@ -446,8 +480,8 @@ def main() -> None:
     show(qt, fl.MainWindow())
 
 
-
 def build(parent: Any) -> Any:
     """Build this retained workflow inside its lab tab."""
     from fly import qt
+
     return show(qt, parent, embedded=True)

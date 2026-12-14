@@ -51,7 +51,9 @@ def test_shell_when_no_preview_then_pane_hidden_and_bad_kind_refused(studio_qt):
         studio_qt.modules.appshell.AppShell("Bad", preview="canvas")
 
 
-def test_shell_when_small_content_on_large_screen_then_compact_size_and_title(studio_qt, monkeypatch):  # noqa: F811
+def test_shell_when_small_content_on_large_screen_then_compact_size_and_title(
+    studio_qt, monkeypatch
+):  # noqa: F811
     module = studio_qt.modules.appshell
     area = studio_qt.QtCore.QRect(0, 0, 3840, 2160)
     monkeypatch.setattr(module, "available_geometry", lambda widget: area)
@@ -68,35 +70,61 @@ def test_available_geometry_when_qt5_desktop_then_used(studio_qt, monkeypatch): 
     module = studio_qt.modules.appshell
     rect = object()
     desktop = SimpleNamespace(availableGeometry=lambda widget: rect)
-    monkeypatch.setattr(module.QtGui, "QApplication", SimpleNamespace(desktop=lambda: desktop), raising=False)
+    monkeypatch.setattr(
+        module.QtGui,
+        "QApplication",
+        SimpleNamespace(desktop=lambda: desktop),
+        raising=False,
+    )
     assert module.available_geometry(SimpleNamespace()) is rect
 
 
 def test_available_geometry_when_screen_property_then_value_returned(studio_qt):  # noqa: F811
     rect = object()
     screen = SimpleNamespace(availableGeometry=rect)
-    assert studio_qt.modules.appshell.available_geometry(SimpleNamespace(screen=lambda: screen)) is rect
+    assert (
+        studio_qt.modules.appshell.available_geometry(
+            SimpleNamespace(screen=lambda: screen)
+        )
+        is rect
+    )
 
 
 def test_available_geometry_when_screen_method_then_called(studio_qt):  # noqa: F811
     rect = object()
     screen = SimpleNamespace(availableGeometry=lambda: rect)
-    assert studio_qt.modules.appshell.available_geometry(SimpleNamespace(screen=lambda: screen)) is rect
+    assert (
+        studio_qt.modules.appshell.available_geometry(
+            SimpleNamespace(screen=lambda: screen)
+        )
+        is rect
+    )
 
 
 def test_available_geometry_when_screen_none_then_desktop_used(studio_qt, monkeypatch):  # noqa: F811
     module = studio_qt.modules.appshell
     rect = object()
     desktop = SimpleNamespace(availableGeometry=lambda widget: rect)
-    monkeypatch.setattr(module.QtGui, "QApplication", SimpleNamespace(desktop=lambda: desktop), raising=False)
+    monkeypatch.setattr(
+        module.QtGui,
+        "QApplication",
+        SimpleNamespace(desktop=lambda: desktop),
+        raising=False,
+    )
     assert module.available_geometry(SimpleNamespace(screen=lambda: None)) is rect
 
 
 def test_shell_when_tabs_built_then_titled_and_closed_with_shell(studio_qt):  # noqa: F811
     spec, built = owned_tab(studio_qt, "Pairs")
-    plain = SimpleNamespace(title="Plain", build=lambda app: studio_qt.modules.appshell.QtGui.QWidget())
+    plain = SimpleNamespace(
+        title="Plain", build=lambda app: studio_qt.modules.appshell.QtGui.QWidget()
+    )
     app = shell(studio_qt, "Kerning Studio", preview="tglyph", tabs=[spec, plain])
-    assert [app.tabs.tabText(i) for i in range(app.tabs.count())] == ["Pairs", "Plain", "About"]
+    assert [app.tabs.tabText(i) for i in range(app.tabs.count())] == [
+        "Pairs",
+        "Plain",
+        "About",
+    ]
     preview = app.set_preview(studio_qt.modules.lifecycle.Owned(None))
     assert app.preview is preview
     app.close()
@@ -119,14 +147,21 @@ def test_current_layer_when_no_font_then_status_says_so(studio_qt, monkeypatch):
     assert app.status.text() == "Open a font first."
 
 
-def test_history_when_canvas_refuses_then_status_line_and_no_write(studio_qt, monkeypatch):  # noqa: F811
+def test_history_when_canvas_refuses_then_status_line_and_no_write(
+    studio_qt, monkeypatch
+):  # noqa: F811
     def refuse(glyphs, *, creates, native):
         raise ValueError(guards.CANVAS_TEXT)
 
     monkeypatch.setattr(guards, "require_history_scope", refuse)
-    monkeypatch.setattr(history, "commit", lambda *a, **k: pytest.fail("commit after refusal"))
+    monkeypatch.setattr(
+        history, "commit", lambda *a, **k: pytest.fail("commit after refusal")
+    )
     app = shell(studio_qt, "S", package=lambda: None)
-    assert app.history("S: width A", ["g"], lambda: pytest.fail("mutated"), layers=["l"]) is None
+    assert (
+        app.history("S: width A", ["g"], lambda: pytest.fail("mutated"), layers=["l"])
+        is None
+    )
     assert app.status.text() == guards.CANVAS_TEXT
 
 
@@ -143,9 +178,15 @@ def test_history_when_partial_write_then_status_line(studio_qt, monkeypatch):  #
     assert app.status.text().startswith("Partly applied")
 
 
-def test_history_when_allowed_then_one_named_commit_on_explicit_layers(studio_qt, monkeypatch):  # noqa: F811
+def test_history_when_allowed_then_one_named_commit_on_explicit_layers(
+    studio_qt, monkeypatch
+):  # noqa: F811
     seen = {}
-    monkeypatch.setattr(guards, "require_history_scope", lambda glyphs, **k: seen.update(scope=(glyphs, k)))
+    monkeypatch.setattr(
+        guards,
+        "require_history_scope",
+        lambda glyphs, **k: seen.update(scope=(glyphs, k)),
+    )
     monkeypatch.setattr(history, "scan_auto_facts", lambda package: ("facts", package))
 
     def commit(title, layers, glyphs, mutate, **kwargs):
@@ -156,21 +197,52 @@ def test_history_when_allowed_then_one_named_commit_on_explicit_layers(studio_qt
     monkeypatch.setattr(history, "commit", commit)
     app = shell(studio_qt, "Kerning Studio", package=lambda: "pkg")
     done = []
-    result = app.history("Kerning Studio: width A", ["g"], lambda: done.append(1), layers=["Bold"])
+    result = app.history(
+        "Kerning Studio: width A", ["g"], lambda: done.append(1), layers=["Bold"]
+    )
     assert result.pending_note == "Pending."
     assert done == [1]
     assert seen["scope"] == (["g"], {"creates": False, "native": None})
-    assert (seen["title"], seen["layers"], seen["glyphs"]) == ("Kerning Studio: width A", ["Bold"], ["g"])
-    assert seen["kwargs"]["operation"] == "geometry" and seen["kwargs"]["facts"] == ("facts", "pkg")
+    assert (seen["title"], seen["layers"], seen["glyphs"]) == (
+        "Kerning Studio: width A",
+        ["Bold"],
+        ["g"],
+    )
+    assert seen["kwargs"]["operation"] == "geometry" and seen["kwargs"]["facts"] == (
+        "facts",
+        "pkg",
+    )
     assert app.status.text() == "Kerning Studio: width A. Pending."
-    assert seen["kwargs"]["allow_bases"] is False  # default: bases of auto glyphs stay refused
-    app.history("Spacing Studio: add sidebearings n", ["g"], lambda: None, layers=["Regular"], allow_bases=True)
+    assert (
+        seen["kwargs"]["allow_bases"] is False
+    )  # default: bases of auto glyphs stay refused
+    app.history(
+        "Spacing Studio: add sidebearings n",
+        ["g"],
+        lambda: None,
+        layers=["Regular"],
+        allow_bases=True,
+    )
     assert seen["kwargs"]["allow_bases"] is True
     assert seen["kwargs"]["window"] is None  # default: no Font-window guards
-    app.history("Layer Manager: copy layers from font A", ["g"], lambda: None, layers=["Regular"], window=5)
+    app.history(
+        "Layer Manager: copy layers from font A",
+        ["g"],
+        lambda: None,
+        layers=["Regular"],
+        window=5,
+    )
     assert seen["kwargs"]["window"] == 5
-    assert seen["kwargs"]["retain"] == ()  # default: nothing retained, two-argument notification
-    app.history("Component Studio: decompose A", ["g"], lambda: None, layers=["Regular"], retain=["shape"])
+    assert (
+        seen["kwargs"]["retain"] == ()
+    )  # default: nothing retained, two-argument notification
+    app.history(
+        "Component Studio: decompose A",
+        ["g"],
+        lambda: None,
+        layers=["Regular"],
+        retain=["shape"],
+    )
     assert seen["kwargs"]["retain"] == ["shape"]
 
 
@@ -191,7 +263,9 @@ def test_fontui_factories_when_called_then_build_shell_table_and_hint_state(stud
 
 def test_hint_check_when_layer_hinted_then_reads_shell_package(studio_qt):  # noqa: F811
     hinted = SimpleNamespace(isNull=False, hasHints=True, hasTTData=False, hasTTH=False)
-    glyph = SimpleNamespace(isNull=False, findLayer=lambda name: hinted if name == "Bold" else None)
+    glyph = SimpleNamespace(
+        isNull=False, findLayer=lambda name: hinted if name == "Bold" else None
+    )
     package = SimpleNamespace(defaultMaster="Bold", findName=lambda name: glyph)
     app = shell(studio_qt, "S", package=lambda: package)
     assert app.hint_check("A").ps_hints and app.hint_check("A", "Bold").ps_hints
@@ -200,9 +274,16 @@ def test_hint_check_when_layer_hinted_then_reads_shell_package(studio_qt):  # no
 
 @pytest.mark.parametrize(
     "error",
-    [TimeoutError("Glyph window scan exceeded its deadline."), RuntimeError("native refused"), KeyError("Z"), TypeError("bad")],
+    [
+        TimeoutError("Glyph window scan exceeded its deadline."),
+        RuntimeError("native refused"),
+        KeyError("Z"),
+        TypeError("bad"),
+    ],
 )
-def test_history_when_other_write_errors_then_status_line_and_none(studio_qt, monkeypatch, error):  # noqa: F811
+def test_history_when_other_write_errors_then_status_line_and_none(
+    studio_qt, monkeypatch, error
+):  # noqa: F811
     def scope(glyphs, **k):
         raise error
 
@@ -225,9 +306,14 @@ def test_shell_when_actions_then_staged_refresh_and_unaccepted_apply_refused(stu
     app = shell(studio_qt, "S", tabs=[spec])
     seen = []
     state = {"dirty": True, "ready": False}
-    app.set_actions(built[0], refresh=lambda: seen.append("refresh"),
-                    preview=lambda: seen.append("preview"), apply=lambda: seen.append("apply"),
-                    dirty=lambda: state["dirty"], ready=lambda: state["ready"])
+    app.set_actions(
+        built[0],
+        refresh=lambda: seen.append("refresh"),
+        preview=lambda: seen.append("preview"),
+        apply=lambda: seen.append("apply"),
+        dirty=lambda: state["dirty"],
+        ready=lambda: state["ready"],
+    )
     app.refresh_button.click()
     assert seen == [] and "staged" in app.status.text()
     app.preview_button.click()
@@ -247,7 +333,9 @@ def test_shell_when_actions_then_staged_refresh_and_unaccepted_apply_refused(stu
     assert state == {"dirty": False, "ready": True}
 
 
-def test_shell_when_child_close_unacknowledged_then_retained_for_retry(studio_qt, monkeypatch):  # noqa: F811 - imported fixture
+def test_shell_when_child_close_unacknowledged_then_retained_for_retry(
+    studio_qt, monkeypatch
+):  # noqa: F811 - imported fixture
     app = shell(studio_qt, "S")
     child = studio_qt.modules.lifecycle.Owned(None)
     app.embed(child)
@@ -262,10 +350,14 @@ def test_shell_when_child_close_unacknowledged_then_retained_for_retry(studio_qt
 
 
 @pytest.mark.parametrize("area", [(0, 0, 300, 240), (-1600, 50, 1200, 900)])
-def test_shell_when_saved_geometry_outside_display_then_clamped(studio_qt, monkeypatch, area):  # noqa: F811 - imported fixture
+def test_shell_when_saved_geometry_outside_display_then_clamped(
+    studio_qt, monkeypatch, area
+):  # noqa: F811 - imported fixture
     app = shell(studio_qt, "S", preview="tglyph")
     rect = studio_qt.QtCore.QRect(*area)
-    monkeypatch.setattr(studio_qt.modules.appshell, "available_geometry", lambda widget: rect)
+    monkeypatch.setattr(
+        studio_qt.modules.appshell, "available_geometry", lambda widget: rect
+    )
     app.show()
     assert app.widget.width() <= rect.width() and app.widget.height() <= rect.height()
     app.widget.resize(4000, 3000)
@@ -306,8 +398,10 @@ def test_shell_when_task_help_supplied_then_about_replaced(studio_qt):  # noqa: 
 def test_shell_when_action_raises_then_status_and_window_retained(studio_qt):  # noqa: F811 - imported fixture
     spec, built = owned_tab(studio_qt)
     app = shell(studio_qt, "S", tabs=[spec])
+
     def fail():
         raise ValueError("stale target")
+
     app.set_actions(built[0], preview=fail)
     app.preview_button.click()
     assert app.status.text() == "Error: stale target"
@@ -349,7 +443,9 @@ def test_shell_when_tab_count_is_int_property_then_first_task_selected(studio_qt
     assert app.tabs.currentWidget() is built[0].widget
 
 
-def test_shell_when_child_reenters_close_then_retained_and_retry_completes(studio_qt, monkeypatch):  # noqa: F811 - imported fixture
+def test_shell_when_child_reenters_close_then_retained_and_retry_completes(
+    studio_qt, monkeypatch
+):  # noqa: F811 - imported fixture
     app = shell(studio_qt, "S")
     child = studio_qt.modules.lifecycle.Owned(None)
     app.embed(child)
@@ -364,12 +460,16 @@ def test_shell_when_child_reenters_close_then_retained_and_retry_completes(studi
 
 
 @pytest.mark.parametrize("before_close", [False, True])
-def test_shell_when_disconnect_refused_then_close_button_can_retry(studio_qt, before_close):  # noqa: F811
+def test_shell_when_disconnect_refused_then_close_button_can_retry(
+    studio_qt, before_close
+):  # noqa: F811
     app = shell(studio_qt, "S")
     state = {"refuse": True}
+
     def disconnect(slot):
         if state["refuse"]:
             raise RuntimeError("disconnect refused")
+
     signal = SimpleNamespace(connect=lambda slot: None, disconnect=disconnect)
     app.connect(signal, lambda: None)
     if before_close:
@@ -384,17 +484,22 @@ def test_shell_when_disconnect_refused_then_close_button_can_retry(studio_qt, be
 def test_shell_when_legacy_close_adapter_then_return_acknowledges_cleanup(studio_qt):  # noqa: F811
     app = shell(studio_qt, "S")
     calls = []
+
     class Adapter(studio_qt.modules.lifecycle.Owned):
         def __init__(self):
             pass
+
         def close(self):
             calls.append("closed")
+
     app.children.append(Adapter())
     app.close()
     assert calls == ["closed"] and app._close_complete
 
 
-def test_factory_when_tab_build_fails_then_partial_shell_releases_owned_resources(studio_qt):  # noqa: F811
+def test_factory_when_tab_build_fails_then_partial_shell_releases_owned_resources(
+    studio_qt,
+):  # noqa: F811
     from fontlabapp import fontui
 
     made = []
@@ -408,7 +513,9 @@ def test_factory_when_tab_build_fails_then_partial_shell_releases_owned_resource
         raise failure
 
     with pytest.raises(ValueError) as caught:
-        fontui.app_shell("Broken task", tabs=[SimpleNamespace(title="Task", build=build)])
+        fontui.app_shell(
+            "Broken task", tabs=[SimpleNamespace(title="Task", build=build)]
+        )
     assert caught.value is failure
     assert all(owner._close_complete and not owner.connections for owner in made)
     assert made[0].children == []
@@ -440,7 +547,9 @@ def test_shell_when_apply_task_status_empty_then_status_unchanged(studio_qt):  #
 
 
 @pytest.mark.parametrize("kind", [None, "tglyph", "tmetrics"])
-def test_shell_when_controls_have_minima_then_fit_initial_window(studio_qt, monkeypatch, kind):
+def test_shell_when_controls_have_minima_then_fit_initial_window(
+    studio_qt, monkeypatch, kind
+):
     module = studio_qt.modules.appshell
     area = studio_qt.QtCore.QRect(0, 0, 3840, 2160)
     monkeypatch.setattr(module, "available_geometry", lambda widget: area)
@@ -465,9 +574,15 @@ def test_shell_when_controls_have_minima_then_fit_initial_window(studio_qt, monk
         assert not isinstance(app.preview_box, module.QtGui.QFrame)
 
 
-def test_shell_when_shown_again_then_user_window_and_splitter_sizes_retained(studio_qt, monkeypatch):
+def test_shell_when_shown_again_then_user_window_and_splitter_sizes_retained(
+    studio_qt, monkeypatch
+):
     module = studio_qt.modules.appshell
-    monkeypatch.setattr(module, "available_geometry", lambda widget: studio_qt.QtCore.QRect(0, 0, 3840, 2160))
+    monkeypatch.setattr(
+        module,
+        "available_geometry",
+        lambda widget: studio_qt.QtCore.QRect(0, 0, 3840, 2160),
+    )
     app = shell(studio_qt, "Resize", preview="tglyph")
     app.show()
     app.widget.resize(900, 600)
@@ -475,7 +590,11 @@ def test_shell_when_shown_again_then_user_window_and_splitter_sizes_retained(stu
     before = app.widget.size(), app.splitter.sizes()
     app.show()
     assert (app.widget.size(), app.splitter.sizes()) == before
-def test_shell_when_plan_readiness_changes_then_apply_enabled_follows_actions(studio_qt):  # noqa: F811
+
+
+def test_shell_when_plan_readiness_changes_then_apply_enabled_follows_actions(
+    studio_qt,
+):  # noqa: F811
     spec, built = owned_tab(studio_qt)
     app = shell(studio_qt, "S", tabs=[spec])
     state = {"ready": False, "writes": 0}
@@ -487,8 +606,9 @@ def test_shell_when_plan_readiness_changes_then_apply_enabled_follows_actions(st
         state["writes"] += 1
         state["ready"] = False
 
-    app.set_actions(built[0], preview=preview, apply=apply,
-                    ready=lambda: state["ready"])
+    app.set_actions(
+        built[0], preview=preview, apply=apply, ready=lambda: state["ready"]
+    )
     assert not app.apply_button.isEnabled()
     app.apply_button.click()
     assert state["writes"] == 0
@@ -504,14 +624,18 @@ def test_shell_when_plan_readiness_changes_then_apply_enabled_follows_actions(st
     assert not app.apply_button.isEnabled()
 
 
-def test_shell_when_ready_check_raises_then_apply_disabled_and_error_contained(studio_qt):  # noqa: F811
+def test_shell_when_ready_check_raises_then_apply_disabled_and_error_contained(
+    studio_qt,
+):  # noqa: F811
     spec, built = owned_tab(studio_qt)
     app = shell(studio_qt, "S", tabs=[spec])
 
     def ready():
         raise ValueError("Original font closed")
 
-    app.set_actions(built[0], apply=lambda: pytest.fail("Applied invalid target"), ready=ready)
+    app.set_actions(
+        built[0], apply=lambda: pytest.fail("Applied invalid target"), ready=ready
+    )
     assert not app.apply_button.isEnabled()
     assert "Original font closed" in app.status.text()
     app.apply_button.click()

@@ -23,7 +23,9 @@ COMBINING = (0x0300, 0x036F)
 
 def classify(name: str, codes: list[str]) -> tuple[str | None, str | None]:
     """The policy: (category, subcategory) with Mark for combining marks, else Base."""
-    if name.endswith("comb") or any(COMBINING[0] <= int(code, 16) <= COMBINING[1] for code in codes):
+    if name.endswith("comb") or any(
+        COMBINING[0] <= int(code, 16) <= COMBINING[1] for code in codes
+    ):
         return "Mark", None
     return "Base", None
 
@@ -39,12 +41,21 @@ def main() -> None:
     parent = fly.fl.MainWindow()
     kind = qt.QtGui.QMessageBox
     if current_package() is None:
-        run_standard_message_box(qt, parent, TITLE, "Open a font first. The panel lists its glyph categories.", "Information", kind.Ok)
+        run_standard_message_box(
+            qt,
+            parent,
+            TITLE,
+            "Open a font first. The panel lists its glyph categories.",
+            "Information",
+            kind.Ok,
+        )
         return
     try:
         model.show(classify)
     except (ValueError, RuntimeError, TimeoutError) as error:
-        run_standard_message_box(qt, parent, TITLE, f"The panel did not open: {error}", "Warning", kind.Ok)
+        run_standard_message_box(
+            qt, parent, TITLE, f"The panel did not open: {error}", "Warning", kind.Ok
+        )
 
 
 if __name__ == "__main__":

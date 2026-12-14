@@ -23,33 +23,56 @@ ABOUT = (
 
 def routes() -> tuple:
     """Build the route table lazily so importing stays free of native modules."""
-    from fontlabapp.contours.dangerous_offcurves import model as offcurves_model, native as offcurves_native
+    from fontlabapp.contours.dangerous_offcurves import (
+        model as offcurves_model,
+        native as offcurves_native,
+    )
     from fontlabapp.contours.near_miss import model as near_model, native as near_native
     from fontlabapp.contours.point_counts import native as counts
     from fontlabapp.contours.svg_path import model as svg_model, native as svg_native
-    from fontlabapp.masters.point_counts import model as master_model, native as master_native
+    from fontlabapp.masters.point_counts import (
+        model as master_model,
+        native as master_native,
+    )
 
     return (
-        ("Close But No Cigar",
-         "All selected glyph occurrences, strict near-angle, stem-length and node-position checks.",
-         near_native.capture, near_model.render,
-         lambda rows: f"{len(rows)} selected glyph occurrences. No font changes."),
-        ("Dangerous Offcurves",
-         "Full-font scan; opens an exact-layer proof tab for the findings.",
-         lambda: offcurves_native.run(), offcurves_model.render,
-         lambda report: "Dangerous Offcurves refreshed."),
-        ("Dump to Svg Path Commands",
-         "First selected layer, own paths only. Not a complete SVG document.",
-         svg_native.capture, svg_model.render,
-         lambda rows: f"{len(rows)} own paths. No font or file changes."),
-        ("Point Counter (Master Layers)",
-         "Point counts of every master layer for the selected glyphs.",
-         master_native.capture, master_model.render,
-         lambda rows: f"Snapshot: {len(rows)} master layers. Refresh after changes."),
-        ("Point Counter",
-         "Own contour nodes in every foreground layer of each selected glyph occurrence.",
-         counts.capture, counts.render,
-         lambda rows: f"Snapshot: {len(rows)} selected occurrences. Refresh after changes."),
+        (
+            "Close But No Cigar",
+            "All selected glyph occurrences, strict near-angle, stem-length and node-position checks.",
+            near_native.capture,
+            near_model.render,
+            lambda rows: f"{len(rows)} selected glyph occurrences. No font changes.",
+        ),
+        (
+            "Dangerous Offcurves",
+            "Full-font scan; opens an exact-layer proof tab for the findings.",
+            lambda: offcurves_native.run(),
+            offcurves_model.render,
+            lambda report: "Dangerous Offcurves refreshed.",
+        ),
+        (
+            "Dump to Svg Path Commands",
+            "First selected layer, own paths only. Not a complete SVG document.",
+            svg_native.capture,
+            svg_model.render,
+            lambda rows: f"{len(rows)} own paths. No font or file changes.",
+        ),
+        (
+            "Point Counter (Master Layers)",
+            "Point counts of every master layer for the selected glyphs.",
+            master_native.capture,
+            master_model.render,
+            lambda rows: f"Snapshot: {len(rows)} master layers. Refresh after changes.",
+        ),
+        (
+            "Point Counter",
+            "Own contour nodes in every foreground layer of each selected glyph occurrence.",
+            counts.capture,
+            counts.render,
+            lambda rows: (
+                f"Snapshot: {len(rows)} selected occurrences. Refresh after changes."
+            ),
+        ),
     )
 
 

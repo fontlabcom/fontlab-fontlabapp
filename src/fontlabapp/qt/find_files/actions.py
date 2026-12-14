@@ -23,9 +23,7 @@ def begin(w: Any) -> None:
     w.table.setRowCount(0)
     w._paths.clear()
     w._history_added = False
-    w._query = tuple(
-        query(w._qt, c) for c in (w.pattern, w.containing, w.directory)
-    )
+    w._query = tuple(query(w._qt, c) for c in (w.pattern, w.containing, w.directory))
     pattern, needle, directory = w._query
     w._search = Search(Path(directory), pattern, needle, w._profile)
     w.status.setText("Searching…")
@@ -95,9 +93,7 @@ def browse(w: Any) -> None:
 
         connect_guarded(w, browser.accepted, accepted)
     directory = (
-        w._initial_directory
-        if w._profile == "text"
-        else query(w._qt, w.directory)
+        w._initial_directory if w._profile == "text" else query(w._qt, w.directory)
     )
     w._browser.setDirectory(directory)
     w._browser.setWindowFlags(

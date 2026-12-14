@@ -59,7 +59,9 @@ class Shape(NamedTuple):
     box: tuple[float, float, float, float] | None = (
         None  # local x0, y0, x1, y1 (components)
     )
-    linked: bool = False  # raw element sharing (component users too): bake and ownership rule
+    linked: bool = (
+        False  # raw element sharing (component users too): bake and ownership rule
+    )
 
 
 class Layer(NamedTuple):
@@ -295,7 +297,9 @@ def transform_changes(
             continue
         if not shape.contours:
             continue
-        bake = not (shape.shared or shape.linked) and is_translation(shape.matrix)  # raw count: baking rewrites shared element data
+        bake = not (shape.shared or shape.linked) and is_translation(
+            shape.matrix
+        )  # raw count: baking rewrites shared element data
         steps.append(("shape", index, concat(shape.matrix, matrix), bake))
         nodes += sum(len(c.nodes) for c in shape.contours)
     rows: list[Change] = []

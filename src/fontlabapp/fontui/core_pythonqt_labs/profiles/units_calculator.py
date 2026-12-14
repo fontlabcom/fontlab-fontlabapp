@@ -53,6 +53,7 @@ def build(parent: Any = None) -> Any:
     import fontlabapp.qt.properties as properties
     import fontlabapp.core.scripting as scripting  # noqa: PLR0402 - Fly requires module imports
     from fontlabapp import _native
+
     qt = _native("PythonQt")
 
     g = qt.QtGui
@@ -155,4 +156,4 @@ def main() -> Any:
     """Open the retained standalone profile using its original owner key."""
     from fontlabapp.core.scripting import show_script_dialog
 
-    return show_script_dialog(build, 'widgets_font_units_calculator')
+    return show_script_dialog(build, "widgets_font_units_calculator")

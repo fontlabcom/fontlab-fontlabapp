@@ -23,7 +23,9 @@ def notify(title: str, text: str, details: str = "") -> None:
     from fly.ap.qt.dialogs import create_message_box, run_message_box
 
     qt = fly.qt
-    box = create_message_box(qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details)
+    box = create_message_box(
+        qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details
+    )
     box.setWindowTitle(title)
     run_message_box(box, qt.QtGui.QMessageBox.Ok)
 
@@ -62,9 +64,14 @@ def point_counter() -> str:
 def main() -> None:
     """Show the sample reports; no font is needed."""
     lines = []
-    for heading, build in (("Master Node Report", node_report), ("Master Point Counter", point_counter)):
+    for heading, build in (
+        ("Master Node Report", node_report),
+        ("Master Point Counter", point_counter),
+    ):
         lines += [heading + ":", build().rstrip(), ""]
-    notify(TITLE, "Sample master reports. Nothing was read or written.", "\n".join(lines))
+    notify(
+        TITLE, "Sample master reports. Nothing was read or written.", "\n".join(lines)
+    )
 
 
 if __name__ == "__main__":

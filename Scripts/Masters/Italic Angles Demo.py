@@ -21,8 +21,16 @@ read or written.
 """
 
 _HANDLES: list = []  # each open demo stays referenced until its window closes
-MASTERS = (("Light", 1 / 3), ("Regular", 2 / 3), ("Bold", 1.0))  # name, share of the slider angle
-BLUE_SCALES = (0.039625, 0.04, 0.03333333333)  # the FontLab default, a round value and a long one
+MASTERS = (
+    ("Light", 1 / 3),
+    ("Regular", 2 / 3),
+    ("Bold", 1.0),
+)  # name, share of the slider angle
+BLUE_SCALES = (
+    0.039625,
+    0.04,
+    0.03333333333,
+)  # the FontLab default, a round value and a long one
 
 
 def angles(value: float) -> list[tuple[str, float]]:
@@ -32,7 +40,10 @@ def angles(value: float) -> list[tuple[str, float]]:
 
 def blue_scale_lines(check) -> list[str]:
     """One line per sample blueScale: does FontLab's Undo history keep it exactly?"""
-    return [f"blueScale {value}: Undo keeps it exactly: {check(value)}" for value in BLUE_SCALES]
+    return [
+        f"blueScale {value}: Undo keeps it exactly: {check(value)}"
+        for value in BLUE_SCALES
+    ]
 
 
 class Demo:
@@ -47,7 +58,9 @@ class Demo:
         gui, model = self.kit.gui, self.kit.model
         gauge = self.kit.Gauge(content)
         label = gui.QLabel("", content)
-        notes = gui.QLabel("\n".join(blue_scale_lines(model.history_preserves_blue_scale)), content)
+        notes = gui.QLabel(
+            "\n".join(blue_scale_lines(model.history_preserves_blue_scale)), content
+        )
         slider = gui.QSlider(self.kit.horizontal, content)
         slider.setRange(int(model.MIN_ANGLE), int(model.MAX_ANGLE))
         slider.setValue(-12)
@@ -56,7 +69,10 @@ class Demo:
             shown = angles(value)
             gauge.masters = [name for name, _ in shown]
             gauge.set_angles(shown)
-            label.setText("Italic angle: " + ", ".join(f"{name} {angle:g}°" for name, angle in shown))
+            label.setText(
+                "Italic angle: "
+                + ", ".join(f"{name} {angle:g}°" for name, angle in shown)
+            )
 
         layout = gui.QVBoxLayout(content)
         for widget in (label, gauge, slider, notes):
@@ -99,7 +115,9 @@ def main() -> None:
     demo = Demo(kit)
     _HANDLES.append(demo)
     try:
-        demo.owned = create_dialog(main_window(fly.fl, qt), "Italic Angles Demo", demo.build)
+        demo.owned = create_dialog(
+            main_window(fly.fl, qt), "Italic Angles Demo", demo.build
+        )
     except BaseException:
         demo.release()
         raise

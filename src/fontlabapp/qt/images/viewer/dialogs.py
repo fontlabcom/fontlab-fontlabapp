@@ -1,6 +1,7 @@
 # this_file: src/fontlabapp/qt/images/viewer/dialogs.py
 # SPDX-License-Identifier: Apache-2.0
 """Asynchronous owned file, printer and help dialogs; no application event loop."""
+
 from typing import Any
 from fontlabapp.qt.images.viewer.io import render
 from fontlabapp.core.signals.scope import Scope
@@ -15,7 +16,9 @@ def retain(panel: Any, dialog: Any, callback: Any = None, *, modal: bool = True)
     panel._dialogs.append(dialog)
     dialog.setWindowFlags(dialog.windowFlags() | core.Qt.WindowStaysOnTopHint)
     if callback is not None:
-        panel.scope.connect(dialog.accepted, lambda *args: callback() if not panel.closing else None)
+        panel.scope.connect(
+            dialog.accepted, lambda *args: callback() if not panel.closing else None
+        )
     dialog.open() if modal else dialog.show()
     return dialog
 
@@ -46,16 +49,20 @@ def print_dialog(panel: Any) -> Any:
         # terminal lease until its QObject destruction, including parent death.
         lease = Scope(panel.failure)
         panel._leases.append(lease)
+
         def released(*args: Any) -> None:
             panel._devices[:] = [item for item in panel._devices if item is not printer]
             panel._leases.remove(lease)
             lease.finish(destroyed=True)
+
         try:
             lease.connect(dialog.destroyed, released, closing=True)
         except Exception:
             panel._leases.remove(lease)
             dialog.deleteLater()
-            panel._core.QCoreApplication.sendPostedEvents(dialog, panel._core.QEvent.DeferredDelete)
+            panel._core.QCoreApplication.sendPostedEvents(
+                dialog, panel._core.QEvent.DeferredDelete
+            )
             raise
     else:
         dialog = gui.QPrintDialog(panel)
@@ -68,7 +75,9 @@ def print_dialog(panel: Any) -> Any:
             try:
                 panel.workspace.destination(value(printer, "outputFileName"))
                 if value(printer, "outputFormat") != gui.QPrinter.PdfFormat:
-                    raise ValueError("Choose PDF output inside this viewer's temporary directory.")
+                    raise ValueError(
+                        "Choose PDF output inside this viewer's temporary directory."
+                    )
             except ValueError as error:
                 panel.failure(error)
                 panel.message("Print path refused", str(error))

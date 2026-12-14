@@ -46,20 +46,32 @@ def world(studio_qt, monkeypatch):  # noqa: F811
     qt.QtSvg = QtSvg
     qt.QtCore.QIODevice.OpenMode = qt.QtCore.QIODevice.OpenModeFlag
     with_properties(qt.QtGui)
-    state = types.SimpleNamespace(package=Pkg(), shown=[], glyph="default", source=("src",))
+    state = types.SimpleNamespace(
+        package=Pkg(), shown=[], glyph="default", source=("src",)
+    )
     path = qt.QtGui.QPainterPath()
     path.addRect(10, 20, 500, 700)
     state.path = path
-    natives = {"fontlab": types.SimpleNamespace(MainWindow=lambda: None), "PythonQt": qt}
-    monkeypatch.setattr(fontlabapp, "_native", lambda name: natives[name], raising=False)
+    natives = {
+        "fontlab": types.SimpleNamespace(MainWindow=lambda: None),
+        "PythonQt": qt,
+    }
+    monkeypatch.setattr(
+        fontlabapp, "_native", lambda name: natives[name], raising=False
+    )
     monkeypatch.setattr(scripting, "current_package", lambda *ident: state.package)
     monkeypatch.setattr(scripting, "names_dialog_type", lambda: dialog_base(qt.QtGui))
     monkeypatch.setattr(
-        scripting, "show_script_dialog", lambda cls, key: state.shown.append(key) or cls(None)
+        scripting,
+        "show_script_dialog",
+        lambda cls, key: state.shown.append(key) or cls(None),
     )
     monkeypatch.setattr(
-        coordinates, "current_glyph",
-        lambda package: state.package.glyph if state.glyph == "default" else state.glyph,
+        coordinates,
+        "current_glyph",
+        lambda package: (
+            state.package.glyph if state.glyph == "default" else state.glyph
+        ),
     )
     monkeypatch.setattr(inspectors, "outline", lambda layer: state.path)
     monkeypatch.setattr(inspectors, "outline_source", lambda layer: state.source)
@@ -75,16 +87,31 @@ def test_capture_outline_when_ready_then_label_path_and_metrics(world):
 @pytest.mark.parametrize(
     ("edit", "message"),
     [
-        (lambda w: setattr(w, "package", None), "Open a font and a glyph before Capture."),
+        (
+            lambda w: setattr(w, "package", None),
+            "Open a font and a glyph before Capture.",
+        ),
         (lambda w: setattr(w, "glyph", None), "Open a glyph before Capture."),
-        (lambda w: setattr(w.package.glyph.layer, "isNull", True), "The glyph has no current-master layer."),
-        (lambda w: setattr(w.package.glyph, "package", types.SimpleNamespace(id=99)),
-         "The current glyph belongs to another font."),
-        (lambda w: setattr(w, "path", w.path.__class__()), "The current glyph has no drawable outline."),
-        (lambda w: setattr(w.package.glyph, "name", "A\x01"),
-         "The glyph or master name cannot be transferred exactly."),
-        (lambda w: setattr(w.package.glyph, "name", "A "),
-         "The glyph or master name cannot be transferred exactly."),
+        (
+            lambda w: setattr(w.package.glyph.layer, "isNull", True),
+            "The glyph has no current-master layer.",
+        ),
+        (
+            lambda w: setattr(w.package.glyph, "package", types.SimpleNamespace(id=99)),
+            "The current glyph belongs to another font.",
+        ),
+        (
+            lambda w: setattr(w, "path", w.path.__class__()),
+            "The current glyph has no drawable outline.",
+        ),
+        (
+            lambda w: setattr(w.package.glyph, "name", "A\x01"),
+            "The glyph or master name cannot be transferred exactly.",
+        ),
+        (
+            lambda w: setattr(w.package.glyph, "name", "A "),
+            "The glyph or master name cannot be transferred exactly.",
+        ),
     ],
 )
 def test_capture_outline_when_context_invalid_then_refused(world, edit, message):
@@ -98,8 +125,12 @@ def test_capture_outline_when_source_changes_then_refused(world, monkeypatch):
     import fontlabapp.proof.inspectors.model as inspectors
 
     calls = []
-    monkeypatch.setattr(inspectors, "outline_source", lambda layer: calls.append(1) or (len(calls),))
-    with pytest.raises(ValueError, match="Font, glyph, master or outline changed; Capture again."):
+    monkeypatch.setattr(
+        inspectors, "outline_source", lambda layer: calls.append(1) or (len(calls),)
+    )
+    with pytest.raises(
+        ValueError, match="Font, glyph, master or outline changed; Capture again."
+    ):
         mod.capture_outline()
 
 
@@ -110,7 +141,9 @@ def test_capture_outline_when_deadline_passes_then_timeout(world, monkeypatch):
         mod.capture_outline()
 
 
-def test_capture_outline_when_deadline_passes_after_reads_then_timeout(world, monkeypatch):
+def test_capture_outline_when_deadline_passes_after_reads_then_timeout(
+    world, monkeypatch
+):
     ticks = iter([0.0, 0.1, 0.2, 5.0])
     monkeypatch.setattr(mod, "monotonic", lambda: next(ticks))
     with pytest.raises(TimeoutError, match="Outline capture expired; capture again."):
@@ -126,7 +159,9 @@ def test_font_frame_when_overhang_then_rounded_outward(world):
     assert mod.font_frame(world.path, (600.0, -200.0, 800.0)) == (-6, -301, 1001, 1201)
 
 
-@pytest.mark.parametrize("metrics", [(600.0, 800.0, -200.0), (float("nan"), -200.0, 800.0)])
+@pytest.mark.parametrize(
+    "metrics", [(600.0, 800.0, -200.0), (float("nan"), -200.0, 800.0)]
+)
 def test_font_frame_when_metrics_bad_then_refused(world, metrics):
     with pytest.raises(ValueError, match="Use finite outline bounds and ordered font"):
         mod.font_frame(world.path, metrics)
@@ -137,9 +172,13 @@ def test_font_frame_when_too_large_then_refused(world):
         mod.font_frame(world.path, (0.0, -3e9, 3e9))
 
 
-def test_suggested_svg_path_when_label_has_symbols_then_safe_desktop_name(monkeypatch, tmp_path):
+def test_suggested_svg_path_when_label_has_symbols_then_safe_desktop_name(
+    monkeypatch, tmp_path
+):
     monkeypatch.setattr(mod.Path, "home", lambda: tmp_path)
-    assert mod.suggested_svg_path("A / Regular") == str(tmp_path / "Desktop" / "A_Regular.svg")
+    assert mod.suggested_svg_path("A / Regular") == str(
+        tmp_path / "Desktop" / "A_Regular.svg"
+    )
     assert mod.suggested_svg_path("///") == str(tmp_path / "Desktop" / "glyph.svg")
 
 
@@ -152,7 +191,9 @@ def test_svg_text_when_path_then_flipped_filled_svg(world):
 
 
 def test_svg_text_when_no_generator_then_refused(world):
-    qt = types.SimpleNamespace(QtGui=sys.modules["PythonQt"].QtGui, QtCore=sys.modules["PythonQt"].QtCore)
+    qt = types.SimpleNamespace(
+        QtGui=sys.modules["PythonQt"].QtGui, QtCore=sys.modules["PythonQt"].QtCore
+    )
     with pytest.raises(ValueError, match="does not expose QSvgGenerator"):
         mod.svg_text(qt, world.path, "A", (0, 0, 1, 1))
 
@@ -167,7 +208,9 @@ def test_svg_text_when_buffer_will_not_open_then_runtime_error(world, monkeypatc
 def test_svg_text_when_painter_will_not_begin_then_runtime_error(world, monkeypatch):
     qt = sys.modules["PythonQt"]
     monkeypatch.setattr(qt.QtGui.QPainter, "begin", lambda self, device: False)
-    with pytest.raises(RuntimeError, match="SVG drawing failed: Cannot start the SVG painter."):
+    with pytest.raises(
+        RuntimeError, match="SVG drawing failed: Cannot start the SVG painter."
+    ):
         mod.svg_text(qt, world.path, "A", (0, 0, 1, 1))
 
 
@@ -184,13 +227,17 @@ def test_save_svg_when_new_path_then_written_once(tmp_path):
     target = tmp_path / "a.svg"
     mod.save_svg(str(target), "<svg></svg>")
     assert target.read_text() == "<svg></svg>"
-    with pytest.raises(ValueError, match="The output file already exists; choose a new path."):
+    with pytest.raises(
+        ValueError, match="The output file already exists; choose a new path."
+    ):
         mod.save_svg(str(target), "<svg></svg>")
 
 
 @pytest.mark.parametrize("name", ["rel.svg", "/tmp/x.txt"])
 def test_save_svg_when_path_bad_then_refused(name):
-    with pytest.raises(ValueError, match="Enter an absolute .svg path and Capture a result first."):
+    with pytest.raises(
+        ValueError, match="Enter an absolute .svg path and Capture a result first."
+    ):
         mod.save_svg(name, "<svg/>")
 
 
@@ -230,7 +277,11 @@ def test_panel_when_update_before_capture_then_asks_for_capture(panel):
 
 def test_panel_when_captured_then_svg_shown_and_name_suggested(panel, tmp_path):
     click(panel, "Capture")
-    assert panel.caption == "A / Regular" and "<svg" in panel.result and "</svg>" in panel.result
+    assert (
+        panel.caption == "A / Regular"
+        and "<svg" in panel.result
+        and "</svg>" in panel.result
+    )
     assert panel.output_box.toPlainText() == panel.result
     assert panel.file_entry.text == str(tmp_path / "Desktop" / "A_Regular.svg")
     assert panel.message.text().startswith("A / Regular — snapshot.")
@@ -253,11 +304,15 @@ def test_panel_when_name_edited_then_recapture_keeps_it(panel, tmp_path):
 def test_panel_when_odd_even_chosen_then_proof_uses_fill_rule(panel):
     click(panel, "Capture")
     panel.fill_choice.setCurrentIndex(1)
-    assert panel.proof_path().fillRule() == sys.modules["PythonQt"].QtCore.Qt.OddEvenFill
+    assert (
+        panel.proof_path().fillRule() == sys.modules["PythonQt"].QtCore.Qt.OddEvenFill
+    )
     click(panel, "Update Proof")
     assert 'fill-rule="evenodd"' in panel.result
     panel.fill_choice.setCurrentIndex(0)
-    assert panel.proof_path().fillRule() == sys.modules["PythonQt"].QtCore.Qt.WindingFill
+    assert (
+        panel.proof_path().fillRule() == sys.modules["PythonQt"].QtCore.Qt.WindingFill
+    )
 
 
 def test_panel_when_text_changed_by_qt_then_export_disabled(panel, monkeypatch):
@@ -280,13 +335,19 @@ def test_panel_when_copy_then_clipboard_holds_svg(panel):
 
 def test_panel_when_save_then_file_written_and_second_save_refused(panel, tmp_path):
     click(panel, "Save SVG")
-    assert panel.message.text() == "Enter an absolute .svg path and Capture a result first."
+    assert (
+        panel.message.text()
+        == "Enter an absolute .svg path and Capture a result first."
+    )
     click(panel, "Capture")
     target = tmp_path / "out.svg"
     panel.file_entry.setText(str(target))
     click(panel, "Save SVG")
     assert target.read_text() == panel.result
-    assert panel.message.text() == "SVG saved for an external vector editor; font metadata is not included."
+    assert (
+        panel.message.text()
+        == "SVG saved for an external vector editor; font metadata is not included."
+    )
     click(panel, "Save SVG")
     assert panel.message.text() == "The output file already exists; choose a new path."
 
@@ -352,20 +413,30 @@ def test_main_when_show_fails_then_warning_box(world, monkeypatch):
     import fontlabapp.qt.dialogs as dialogs
 
     seen = []
-    monkeypatch.setattr(scripting, "show_script_dialog", lambda cls, key: (_ for _ in ()).throw(ValueError("nope")))
-    monkeypatch.setattr(dialogs, "run_standard_message_box", lambda *a: seen.append(a[2:5]))
+    monkeypatch.setattr(
+        scripting,
+        "show_script_dialog",
+        lambda cls, key: (_ for _ in ()).throw(ValueError("nope")),
+    )
+    monkeypatch.setattr(
+        dialogs, "run_standard_message_box", lambda *a: seen.append(a[2:5])
+    )
     assert mod.main() is None
     assert seen == [("Glyph Outline SVG", "nope", "Warning")]
 
 
-def test_capture_outline_when_clock_reaches_deadline_exactly_at_first_read_then_timeout(world, monkeypatch):
+def test_capture_outline_when_clock_reaches_deadline_exactly_at_first_read_then_timeout(
+    world, monkeypatch
+):
     ticks = iter([0.0, 2.0])  # `>=` at the context check refuses; `>` would accept
     monkeypatch.setattr(mod, "monotonic", lambda: next(ticks))
     with pytest.raises(TimeoutError, match="Outline capture expired; capture again."):
         mod.capture_outline()
 
 
-def test_capture_outline_when_clock_reaches_deadline_exactly_after_reads_then_timeout(world, monkeypatch):
+def test_capture_outline_when_clock_reaches_deadline_exactly_after_reads_then_timeout(
+    world, monkeypatch
+):
     ticks = iter([0.0, 0.1, 0.2, 2.0])  # final check: `>=` refuses, `>` would accept
     monkeypatch.setattr(mod, "monotonic", lambda: next(ticks))
     with pytest.raises(TimeoutError, match="Outline capture expired; capture again."):

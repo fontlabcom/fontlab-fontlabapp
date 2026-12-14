@@ -61,6 +61,7 @@ from fontlabapp.studios.hint_tools.removal import (
     KEY as KEY,
 )
 
+
 def panel_type() -> type:
     """Build the panel class once Qt is available (inside FontLab)."""
     import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - fontlabapp.__getattr__ is native

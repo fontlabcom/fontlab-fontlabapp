@@ -37,17 +37,25 @@ def routes() -> tuple:
         return lambda snapshot: function(snapshot, deadline=state.get("deadline"))
 
     return (
-        ("Report Composite Differences",
-         "Current font against the first other open font: composite base differences on the selected master.",
-         lambda: capture(True), render(model.composite_text),
-         lambda snapshot: "Current font \u2192 first other open font."),
-        ("Report Glyph Set Differences",
-         "Current font against every other open font: glyphs present in one but not the other.",
-         lambda: capture(False), render(model.glyph_sets_text),
-         lambda snapshot: "Current font \u2192 every other open font."),
+        (
+            "Report Composite Differences",
+            "Current font against the first other open font: composite base differences on the selected master.",
+            lambda: capture(True),
+            render(model.composite_text),
+            lambda snapshot: "Current font \u2192 first other open font.",
+        ),
+        (
+            "Report Glyph Set Differences",
+            "Current font against every other open font: glyphs present in one but not the other.",
+            lambda: capture(False),
+            render(model.glyph_sets_text),
+            lambda snapshot: "Current font \u2192 every other open font.",
+        ),
     )
 
 
 def show(*, only: str | None = None, parent: Any = None) -> Any:
     """Open Font Revision Comparison, or only the named report's tab."""
-    return show_snapshots("Font Revision Comparison", routes(), ABOUT, parent=parent, only=only)
+    return show_snapshots(
+        "Font Revision Comparison", routes(), ABOUT, parent=parent, only=only
+    )

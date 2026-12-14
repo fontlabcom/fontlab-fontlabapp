@@ -30,8 +30,11 @@ TITLE = "Kerning Cutoff"
 def clamp_rows(snapshot: Any, edits: dict) -> list[tuple]:
     """Table rows ``(pair, master, (master, value, new value))`` for each clamped pair."""
     return [
-        (pair_text(side_name(pair[0]), side_name(pair[1])), master,
-         (master, snapshot.pairs[master][pair], value))
+        (
+            pair_text(side_name(pair[0]), side_name(pair[1])),
+            master,
+            (master, snapshot.pairs[master][pair], value),
+        )
         for master, changes in edits.items()
         for pair, value in changes.items()
     ]

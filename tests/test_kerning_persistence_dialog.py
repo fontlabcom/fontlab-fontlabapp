@@ -75,7 +75,9 @@ def panel(monkeypatch):
 
     monkeypatch.setattr(mod.api, "current_package", current)
     monkeypatch.setattr(
-        importlib.import_module("fontlabapp.proof.inspect.ui"), "current_package", current
+        importlib.import_module("fontlabapp.proof.inspect.ui"),
+        "current_package",
+        current,
     )
     dialog = mod.KerningPersistenceDialog()
     yield dialog, state, mod, Table

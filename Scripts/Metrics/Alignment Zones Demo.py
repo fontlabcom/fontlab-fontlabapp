@@ -24,7 +24,10 @@ def zone_lines(label: str, zones: tuple) -> list[str]:
     """One line per zone, or a note that the list is empty."""
     if not zones:
         return [f"{label}: none"]
-    return [f"{label}: {zone.name!r} at {zone.position:g}, width {zone.width:g}" for zone in zones]
+    return [
+        f"{label}: {zone.name!r} at {zone.position:g}, width {zone.width:g}"
+        for zone in zones
+    ]
 
 
 def notify(title: str, text: str, details: str = "") -> None:
@@ -33,7 +36,9 @@ def notify(title: str, text: str, details: str = "") -> None:
     from fly.ap.qt.dialogs import create_message_box, run_message_box
 
     qt = fly.qt
-    box = create_message_box(qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details)
+    box = create_message_box(
+        qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details
+    )
     box.setWindowTitle(title)
     run_message_box(box, qt.QtGui.QMessageBox.Ok)
 
@@ -50,12 +55,23 @@ def main() -> None:
     if package is not None:
         try:
             zones = read_zones(package)
-            lines += [f"Master {package.master}", *zone_lines("Top", zones.top), *zone_lines("Bottom", zones.bottom), ""]
+            lines += [
+                f"Master {package.master}",
+                *zone_lines("Top", zones.top),
+                *zone_lines("Bottom", zones.bottom),
+                "",
+            ]
             summary = f"Zones of master {package.master}. Nothing was changed."
         except (ValueError, RuntimeError) as error:
             summary = f"The zones could not be read: {error}"
-    suggestion = suggest(SAMPLE["x_height"], SAMPLE["caps_height"], SAMPLE["lower"], SAMPLE["upper"])
-    lines += [f"Sample suggestion for {SAMPLE} (not applied):", *zone_lines("Top", suggestion.top), *zone_lines("Bottom", suggestion.bottom)]
+    suggestion = suggest(
+        SAMPLE["x_height"], SAMPLE["caps_height"], SAMPLE["lower"], SAMPLE["upper"]
+    )
+    lines += [
+        f"Sample suggestion for {SAMPLE} (not applied):",
+        *zone_lines("Top", suggestion.top),
+        *zone_lines("Bottom", suggestion.bottom),
+    ]
     notify(TITLE, summary, "\n".join(lines))
 
 

@@ -19,7 +19,14 @@ import fontlabapp.core.sharing as sharing
 import fontlabapp.fontui as fontui
 
 from ..transform_studio.geometry import Overlay, OverlayContour, OverlayPoint, subject
-from ..transform_studio.session import AUTO_NOTE, ERRORS, HINT_NOTE, MISSING_NOTE, ROUNDING_NOTE, Studio
+from ..transform_studio.session import (
+    AUTO_NOTE,
+    ERRORS,
+    HINT_NOTE,
+    MISSING_NOTE,
+    ROUNDING_NOTE,
+    Studio,
+)
 from . import APP
 from . import model as m
 
@@ -105,29 +112,58 @@ class Doctor(Studio):
             sigs, ok, problems = m.check(glyph, self.masters)
             if not ok:
                 failing.append(name)
-            records.append((name, None, ("", "", "", "", "", "✓" if ok else "✗ " + ", ".join(problems))))
-            values = {master: m.summary(sig) for master, sig in sigs.items() if sig is not None}
+            records.append(
+                (
+                    name,
+                    None,
+                    ("", "", "", "", "", "✓" if ok else "✗ " + ", ".join(problems)),
+                )
+            )
+            values = {
+                master: m.summary(sig)
+                for master, sig in sigs.items()
+                if sig is not None
+            }
             for master, sig in sigs.items():
                 if sig is None:
-                    records.append((name, master, (master, "auto layer · not compared", "", "", "", "")))
+                    records.append(
+                        (
+                            name,
+                            master,
+                            (master, "auto layer · not compared", "", "", "", ""),
+                        )
+                    )
                     continue
                 cells = []
                 for column, value in enumerate(m.summary(sig)):
-                    others = [v[column] for other, v in values.items() if other != master]
+                    others = [
+                        v[column] for other, v in values.items() if other != master
+                    ]
                     odd = bool(others) and value != m.most_common(others)
                     cells.append(f"{value}{ODD if odd else ''}")
                 records.append((name, master, (master, *cells, "")))
                 marks[(name, master)] = first_mismatch(sigs, master)
-        return Found(records, failing, f"{len(failing)} of {len(glyphs)} glyphs incompatible", marks)
+        return Found(
+            records,
+            failing,
+            f"{len(failing)} of {len(glyphs)} glyphs incompatible",
+            marks,
+        )
 
     def _anchors(self, glyphs: Sequence[Any], only_bad: bool) -> Found:
-        rows = [(str(g.name), sets) for g in glyphs if (sets := m.anchor_sets(g, self.masters)) is not None]
+        rows = [
+            (str(g.name), sets)
+            for g in glyphs
+            if (sets := m.anchor_sets(g, self.masters)) is not None
+        ]
         bad = [name for name, sets in rows if m.anchors_differ(sets)]
         records = []
         for name, sets in sorted(rows, key=lambda row: row[0] not in bad):
             if only_bad and name not in bad:
                 continue
-            records.append((name, None, ("", "", "", "", "", "✗" if name in bad else "✓")))
+            records.append(
+                (name, None, ("", "", "", "", "", "✗" if name in bad else "✓"))
+            )
             every = sorted({a for names in sets.values() if names for a in names})
             for master in self.masters:
                 here = sets.get(master, [])
@@ -136,20 +172,32 @@ class Doctor(Studio):
                     continue
                 missing = [a for a in every if a not in here]
                 note = "missing: " + ", ".join(missing) if missing else ""
-                records.append((name, master, (master, "", "", f"{len(here)}: " + ", ".join(here), "", note)))
+                records.append(
+                    (
+                        name,
+                        master,
+                        (master, "", "", f"{len(here)}: " + ", ".join(here), "", note),
+                    )
+                )
         status = (f"{len(bad)} glyph{_plural(len(bad))} with different anchors across masters" if bad
                   else "All masters carry the same anchor names")  # fmt: skip
         return Found(records, bad, status)
 
     def _components(self, glyphs: Sequence[Any], only_bad: bool) -> Found:
-        rows = [(str(g.name), lists) for g in glyphs if (lists := m.component_lists(g, self.masters)) is not None]
+        rows = [
+            (str(g.name), lists)
+            for g in glyphs
+            if (lists := m.component_lists(g, self.masters)) is not None
+        ]
         bad = [name for name, lists in rows if m.odd_masters(lists, self.masters)]
         records = []
         for name, lists in sorted(rows, key=lambda row: row[0] not in bad):
             if only_bad and name not in bad:
                 continue
             odd = set(m.odd_masters(lists, self.masters))
-            records.append((name, None, ("", "", "", "", "", "✗" if name in bad else "✓")))
+            records.append(
+                (name, None, ("", "", "", "", "", "✗" if name in bad else "✓"))
+            )
             for master in self.masters:
                 text = " + ".join(lists.get(master, [])) or "–"
                 records.append((name, master, (master, "", "", "", text, "differs from the first master"
@@ -173,7 +221,13 @@ class Doctor(Studio):
             odd = set(m.odd_cells(cells))
             for master in self.masters:
                 text = m.cell_text(cells.get(master)) + (ODD if master in odd else "")
-                records.append((name, master, (master, text, "✗ differ" if name in flagged else "✓")))
+                records.append(
+                    (
+                        name,
+                        master,
+                        (master, text, "✗ differ" if name in flagged else "✓"),
+                    )
+                )
         status = f"{len(flagged)} of {len(data)} glyphs have masters that differ"
         self.say(f"{self.APP}: {status}")
         return Found(records, flagged, status)
@@ -202,11 +256,21 @@ class Doctor(Studio):
         if not names:
             raise ValueError(f"No {what} glyphs to select.")
         selected = self._select_names(self.package(), list(names))
-        self.say(f"{self.APP}: Selected {len(selected)} {what} glyphs in the Font window")
+        self.say(
+            f"{self.APP}: Selected {len(selected)} {what} glyphs in the Font window"
+        )
         return selected
 
     # Preview -------------------------------------------------------------------
-    def blend(self, name: str, first: str, second: str, percent: int, *, ghost_second: bool = False) -> Overlay | None:
+    def blend(
+        self,
+        name: str,
+        first: str,
+        second: str,
+        percent: int,
+        *,
+        ghost_second: bool = False,
+    ) -> Overlay | None:
         """Load ``first`` in TGlyph and draw the blend (or the second master) over it; read-only.
 
         The write master (``self.master``) is left alone: previewing never retargets the Fix tab.
@@ -222,7 +286,9 @@ class Doctor(Studio):
             drawn = b if ghost_second else m.blend(a, b, percent / 100.0)
             closed = _closed(b_layer if ghost_second else a_layer)
             overlay = to_overlay(drawn, closed)
-            self.say(f"{name}: {percent} % from {first} to {second} · {sum(len(c) for c in a)} nodes")
+            self.say(
+                f"{name}: {percent} % from {first} to {second} · {sum(len(c) for c in a)} nodes"
+            )
         else:
             self.say(f"{name} cannot interpolate between these masters: {why}")
         if self.preview is not None:
@@ -254,7 +320,9 @@ class Doctor(Studio):
                     fixes.append(Fix(name, master, None, (), AUTO_NOTE))
                     continue
                 try:
-                    changes = tuple(m.glyph_changes(master, layers, self.masters, m.shape_notes))
+                    changes = tuple(
+                        m.glyph_changes(master, layers, self.masters, m.shape_notes)
+                    )
                 except ERRORS as error:
                     fixes.append(Fix(name, master, layer, (), f"skipped: {error}"))
                     continue
@@ -271,18 +339,27 @@ class Doctor(Studio):
         """Promote lines to cubics on the planned layers as one Undo step; False when refused."""
         app = self.APP
         try:
-            fixes = self.plan_compatible(names, all_masters=all_masters, allow_hinted=allow_hinted)
+            fixes = self.plan_compatible(
+                names, all_masters=all_masters, allow_hinted=allow_hinted
+            )
         except ERRORS as error:
             self.say(f"{app}: {error}")
             return False
         pending = [fix for fix in fixes if fix.edits and not fix.note]
-        skipped = sorted({f"{fix.glyph} ({fix.master}): {fix.note}" for fix in fixes if fix.note})
+        skipped = sorted(
+            {f"{fix.glyph} ({fix.master}): {fix.note}" for fix in fixes if fix.note}
+        )
         if not pending:
-            self.say(f"{app}: no change." + (" Skipped: " + "; ".join(skipped) if skipped else ""))
+            self.say(
+                f"{app}: no change."
+                + (" Skipped: " + "; ".join(skipped) if skipped else "")
+            )
             return False
         label = f"{app}: {ACTION} {subject([fix.glyph for fix in pending])}"
         layers = [fix.layer for fix in pending]
-        glyphs = list({fix.glyph: self.native_glyph(fix.glyph) for fix in pending}.values())
+        glyphs = list(
+            {fix.glyph: self.native_glyph(fix.glyph) for fix in pending}.values()
+        )
 
         def mutate() -> None:
             for fix in pending:
@@ -305,7 +382,9 @@ class Doctor(Studio):
             self.say(f"Partly applied: {label}. " + "; ".join(mismatches)
                      + f". Native changes may remain; use Edit > Undo. {ROUNDING_NOTE}")  # fmt: skip
         else:
-            self.say(f"{label}." + (" Skipped: " + "; ".join(skipped) if skipped else ""))
+            self.say(
+                f"{label}." + (" Skipped: " + "; ".join(skipped) if skipped else "")
+            )
         if self.preview is not None:
             self.preview.set_overlay(None)
             self.preview.refresh()
@@ -316,7 +395,9 @@ class Doctor(Studio):
 def first_mismatch(sigs: dict[str, tuple | None], master: str) -> tuple:
     """TGlyph ``(contour, index)`` keys of the first contour of ``master`` that differs from the others."""
     mine = sigs.get(master)
-    others = [sig[0] for other, sig in sigs.items() if other != master and sig is not None]
+    others = [
+        sig[0] for other, sig in sigs.items() if other != master and sig is not None
+    ]
     if mine is None or not others:
         return ()
     common = m.most_common(others)
@@ -327,9 +408,13 @@ def first_mismatch(sigs: dict[str, tuple | None], master: str) -> tuple:
 
 
 def _closed(layer: Any) -> list[bool]:
-    if layer is None:  # no layer on the drawn master: nothing to draw, as in the original
+    if (
+        layer is None
+    ):  # no layer on the drawn master: nothing to draw, as in the original
         return []
-    return [bool(contour.closed) for shape in layer.shapes for contour in shape.contours]
+    return [
+        bool(contour.closed) for shape in layer.shapes for contour in shape.contours
+    ]
 
 
 def to_overlay(contours: m.Outline, closed: Sequence[bool]) -> Overlay:

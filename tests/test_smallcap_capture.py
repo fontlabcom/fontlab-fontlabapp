@@ -135,10 +135,12 @@ def test_capture_when_missing_current_font_or_bad_export_policy_then_refuses(
 
 def test_capture_when_master_changes_then_rejects_snapshot(monkeypatch):
     package, _, calls = host(monkeypatch)
+
     def current(*args):
         if calls:
             package.master = "Bold"
         return package
+
     monkeypatch.setattr(capture.scripting, "current_package", current)
     with pytest.raises(ValueError, match="changed"):
         capture.current_report()
@@ -146,9 +148,15 @@ def test_capture_when_master_changes_then_rejects_snapshot(monkeypatch):
 
 @pytest.mark.parametrize("code", [-1, 0xFFFFFFFF, 0xD800, 0x110000])
 def test_character_when_unknown_or_invalid_then_no_character(code):
-    assert capture._character(code) is None, "Invalid Unicode values must remain unknown"
+    assert capture._character(code) is None, (
+        "Invalid Unicode values must remain unknown"
+    )
 
 
 def test_capture_when_uncased_unicode_then_not_classified_as_a_letter(monkeypatch):
     host(monkeypatch, names=("1",))
-    assert capture.current_report()["counts"] == {"smallcap": 0, "lower": 0, "upper": 0}, "Digits have no letter case"
+    assert capture.current_report()["counts"] == {
+        "smallcap": 0,
+        "lower": 0,
+        "upper": 0,
+    }, "Digits have no letter case"

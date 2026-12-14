@@ -29,7 +29,9 @@ def test_refresh_when_glyph_repeats_then_each_outline_built_once(tm_mod, monkeyp
     assert all(count == 1 for count in builds.values()), builds
 
 
-def test_outline_of_when_outside_scope_then_each_read_builds_afresh(tm_mod, monkeypatch):  # noqa: F811
+def test_outline_of_when_outside_scope_then_each_read_builds_afresh(
+    tm_mod, monkeypatch
+):  # noqa: F811
     window = tm_mod.TMetrics(EditableFont(), None, None, "A")
     builds = spy_builds(monkeypatch, tm_mod.model_module)
     window.model.outline_of(window.font, "A")

@@ -35,6 +35,7 @@ from pathlib import PosixPath, WindowsPath
 from json import *
 import json.decoder as decoder
 
+
 # Add any serializing functions here
 def stringify(obj: Any) -> Any:
 
@@ -58,7 +59,7 @@ def stringify(obj: Any) -> Any:
         return obj.__str__()
 
     # Handle hashes
-    if hasattr(obj, 'hexdigest'):
+    if hasattr(obj, "hexdigest"):
         return obj.hexdigest()
 
 

@@ -46,7 +46,9 @@ def named(host, monkeypatch):
                     host.state.block = NS(id=99, package=NS(id=8))
                 if host.state.mode == "none":
                     host.state.block = None
-                if host.state.mode == "canvas":  # native: a fresh tab is only the canvas's block
+                if (
+                    host.state.mode == "canvas"
+                ):  # native: a fresh tab is only the canvas's block
                     host.state.block = None
                     host.state.canvas = NS(
                         textBlocks=lambda: [NS(id=99, package=host.package)]
@@ -68,7 +70,9 @@ def named(host, monkeypatch):
 def test_named_tab_when_fresh_tab_is_only_canvas_block_then_populates(named):
     named.state.mode = "canvas"
     api.open_named_tab((("A",),), expected_id=7, master="Regular")
-    assert len(named.state.populations) == 1, "FontLab gives a fresh tab no active block"
+    assert len(named.state.populations) == 1, (
+        "FontLab gives a fresh tab no active block"
+    )
 
 
 def test_named_symbols_preserve_unencoded_repeats_and_final_blank_rows(named):

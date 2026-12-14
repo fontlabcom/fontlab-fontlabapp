@@ -389,7 +389,12 @@ def apply_work(work: Work, title: str, facts: history.AutoFacts) -> dict[str, An
     )
     if done.mismatches:
         raise history.unstored_error(done.mismatches, "Check Preferences > Rounding.")
-    return {"pending_note": done.pending_note, "anchors": sum(len(steps) for _, steps in prepared), "layers": len(work), "pending_updates": done.pending_updates}
+    return {
+        "pending_note": done.pending_note,
+        "anchors": sum(len(steps) for _, steps in prepared),
+        "layers": len(work),
+        "pending_updates": done.pending_updates,
+    }
 
 
 __all__ = [

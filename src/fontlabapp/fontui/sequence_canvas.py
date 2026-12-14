@@ -16,7 +16,12 @@ from fontlabapp.fontui.model import partition_paths
 from fontlabapp.fontui.wrap import wrap
 
 # Light-theme values; _canvas_colors swaps them for dark or palette colours.
-_LIGHT = {"background": "white", "glyph": "#303030", "outline": "#303030", "missing": "#b04040"}
+_LIGHT = {
+    "background": "white",
+    "glyph": "#303030",
+    "outline": "#303030",
+    "missing": "#b04040",
+}
 
 
 def create_canvas(owner: Any, parent: Any) -> Any:
@@ -43,7 +48,10 @@ def create_canvas(owner: Any, parent: Any) -> Any:
             event.accept()
 
         keyPressEvent = key_press_handler(
-            QtGui.QWidget, lambda widget, event: (owner := owner_ref()) is not None and owner.select_key(event.key())
+            QtGui.QWidget,
+            lambda widget, event: (
+                (owner := owner_ref()) is not None and owner.select_key(event.key())
+            ),
         )
 
     canvas = Canvas(parent)
@@ -95,7 +103,9 @@ def prepare(owner: Any) -> None:
     )
 
 
-def _draw_glyph(owner: Any, painter: Any, occurrence: Any, colors: dict[str, str]) -> None:
+def _draw_glyph(
+    owner: Any, painter: Any, occurrence: Any, colors: dict[str, str]
+) -> None:
     painter.save()
     try:
         painter.translate(*place(owner, occurrence))

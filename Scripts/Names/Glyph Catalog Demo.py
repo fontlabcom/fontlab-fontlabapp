@@ -22,7 +22,9 @@ def notify(title: str, text: str) -> None:
     from fly.ap.qt.dialogs import create_message_box, run_message_box
 
     qt = fly.qt
-    box = create_message_box(qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),))
+    box = create_message_box(
+        qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),)
+    )
     box.setWindowTitle(title)
     run_message_box(box, qt.QtGui.QMessageBox.Ok)
 
@@ -36,7 +38,10 @@ def main() -> None:
         notify(TITLE, "Open a font first. These panels read the current font.")
         return
     failures = []
-    for label, opener in (("show_custom", show_custom), ("show_official_custom", show_official_custom)):
+    for label, opener in (
+        ("show_custom", show_custom),
+        ("show_official_custom", show_official_custom),
+    ):
         try:
             opener()
         except (RuntimeError, ValueError, TimeoutError) as error:

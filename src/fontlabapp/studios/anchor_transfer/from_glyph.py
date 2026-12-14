@@ -26,9 +26,15 @@ class FromGlyphPanel(AnchorPanel):
 
     def build_controls(self, form: Any) -> None:
         refresh = self.contain(self.refresh)
-        self.source = row(self.widget, form, "Source glyph",
-                          line_edit(self.widget, "", "source glyph name, e.g. n", refresh))
-        self.mode = row(self.widget, form, "Mode", combo(self.widget, list(transfer.MODES), refresh))
+        self.source = row(
+            self.widget,
+            form,
+            "Source glyph",
+            line_edit(self.widget, "", "source glyph name, e.g. n", refresh),
+        )
+        self.mode = row(
+            self.widget, form, "Mode", combo(self.widget, list(transfer.MODES), refresh)
+        )
         self.scale = check(self.widget, form, transfer.SCALE_LABEL, True, refresh)
         self.scope = self.scope_box(form)
 
@@ -37,7 +43,11 @@ class FromGlyphPanel(AnchorPanel):
 
     def source_glyph(self) -> Any:
         name = self.source_name()
-        return self.tool.package.findName(name) if self.tool.package is not None and name else None
+        return (
+            self.tool.package.findName(name)
+            if self.tool.package is not None and name
+            else None
+        )
 
     def masters(self) -> list[str]:
         return self.tool.scope(get(self.scope.currentIndex) == 1)
@@ -55,7 +65,9 @@ class FromGlyphPanel(AnchorPanel):
             raise ValueError("Type the source glyph name")
         if source is None:
             raise ValueError(f"No glyph named “{self.source_name()}”")
-        return transfer.copy_planner(source, bool(get(self.scale.isChecked)), get(self.mode.currentIndex) == 1)
+        return transfer.copy_planner(
+            source, bool(get(self.scale.isChecked)), get(self.mode.currentIndex) == 1
+        )
 
     def intro(self) -> str:
         count = len(self.glyphs)

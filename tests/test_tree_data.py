@@ -136,7 +136,14 @@ sys.meta_path.insert(0,OnlyStdlib());sys.path.insert(0,sys.argv[1])
 import fontlabapp.glyphs.tree.model,fontlabapp.qt.trees.data,fontlabapp.qt.trees.readonly
 """
     result = subprocess.run(
-        [sys.executable, "-I", "-S", "-c", script, str((Path(__file__).resolve().parents[1] / "src"))],
+        [
+            sys.executable,
+            "-I",
+            "-S",
+            "-c",
+            script,
+            str((Path(__file__).resolve().parents[1] / "src")),
+        ],
         capture_output=True,
         check=False,
         text=True,

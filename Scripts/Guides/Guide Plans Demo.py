@@ -33,7 +33,9 @@ def notify(title: str, text: str, details: str = "") -> None:
     from fly.ap.qt.dialogs import create_message_box, run_message_box
 
     qt = fly.qt
-    box = create_message_box(qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details)
+    box = create_message_box(
+        qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details
+    )
     box.setWindowTitle(title)
     run_message_box(box, qt.QtGui.QMessageBox.Ok)
 
@@ -45,27 +47,56 @@ def explanation_lines() -> list[str]:
     from fly.ap.guides.perpendicular import model as perpendicular
 
     grid = guide_model.grid(0, 0, 250, 2)
-    lines = ["Grid of 2 steps of 250 units (inspect.model.grid), as (x, y, angle, name):", *(f"  {record}" for record in grid), ""]
-    lines.append("Filter 'Horizontal' with name text '2' keeps: " + str([record[3] for record in grid if records.matches(record, "Horizontal", "2")]))
-    lines.append("Filter 'Vertical' keeps: " + str([record[3] for record in grid if records.matches(record, "Vertical", "")]))
+    lines = [
+        "Grid of 2 steps of 250 units (inspect.model.grid), as (x, y, angle, name):",
+        *(f"  {record}" for record in grid),
+        "",
+    ]
+    lines.append(
+        "Filter 'Horizontal' with name text '2' keeps: "
+        + str(
+            [record[3] for record in grid if records.matches(record, "Horizontal", "2")]
+        )
+    )
+    lines.append(
+        "Filter 'Vertical' keeps: "
+        + str([record[3] for record in grid if records.matches(record, "Vertical", "")])
+    )
     tilted = (50.0, 0.0, 45.0, "Slant")
-    lines.append(f"Scaling to a glyph 1.2 times as wide (records.scaled): {records.scaled(grid[3], 1.2)} and {records.scaled(tilted, 1.2)} ({records.direction_of(tilted)})")
-    lines.append("Table row parsed (180 degrees becomes 0 and x is zeroed): " + str(records.parse_row(["Regular", "12", "7", "180", " top "], 0)))
+    lines.append(
+        f"Scaling to a glyph 1.2 times as wide (records.scaled): {records.scaled(grid[3], 1.2)} and {records.scaled(tilted, 1.2)} ({records.direction_of(tilted)})"
+    )
+    lines.append(
+        "Table row parsed (180 degrees becomes 0 and x is zeroed): "
+        + str(records.parse_row(["Regular", "12", "7", "180", " top "], 0))
+    )
     try:
         records.parse_row(["Regular", "x", "7", "0", ""], 2)
     except ValueError as error:
         lines.append(f"A bad row is refused before any write: {error}")
     additions, messages = perpendicular.plan(NODES, COMPONENTS)
-    lines += ["", "Perpendicular Guides for 3 nodes and 1 component (perpendicular.model.plan):"]
-    lines += [f"  guide through ({x:g}, {y:g}) at {math.degrees(angle) % 180:.1f} degrees" for x, y, angle in additions]
-    lines.append(f"  messages: {list(messages) or 'none'}; with one node only: {perpendicular.plan(NODES[:1], ())[1]}")
+    lines += [
+        "",
+        "Perpendicular Guides for 3 nodes and 1 component (perpendicular.model.plan):",
+    ]
+    lines += [
+        f"  guide through ({x:g}, {y:g}) at {math.degrees(angle) % 180:.1f} degrees"
+        for x, y, angle in additions
+    ]
+    lines.append(
+        f"  messages: {list(messages) or 'none'}; with one node only: {perpendicular.plan(NODES[:1], ())[1]}"
+    )
     lines += ["", "Write side, needs FontLab so not run here: " + ", ".join(MODULES)]
     return lines
 
 
 def main() -> None:
     """Show the sample plans; no font is needed and nothing is written."""
-    notify(TITLE, "Sample guide plans. Nothing was written.", "\n".join(explanation_lines()))
+    notify(
+        TITLE,
+        "Sample guide plans. Nothing was written.",
+        "\n".join(explanation_lines()),
+    )
 
 
 if __name__ == "__main__":

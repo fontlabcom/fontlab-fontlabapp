@@ -1,6 +1,7 @@
 # this_file: src/fontlabapp/fontui/teaching/files.py
 # SPDX-License-Identifier: Apache-2.0
 """File Search and Image Viewer labs retain both original teaching profiles."""
+
 from typing import Any
 
 from PythonQt import QtCore, QtGui
@@ -30,7 +31,9 @@ def search_panel(profile: str, parent: Any) -> Any:
             try:
                 super().tick()
                 for row in range(start, len(self._paths)):
-                    self.table.item(row, 0).setData(QtCore.Qt.UserRole, str(self._paths[row]))
+                    self.table.item(row, 0).setData(
+                        QtCore.Qt.UserRole, str(self._paths[row])
+                    )
                     old = self.table.item(row, 1)
                     item = SizeItem(str(value(old, "text")))
                     item.setFlags(old.flags())
@@ -46,9 +49,13 @@ def search_panel(profile: str, parent: Any) -> Any:
                 if item is not None:
                     path = item.data(QtCore.Qt.UserRole)
                     try:
-                        if not self._gui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(path)):
+                        if not self._gui.QDesktopServices.openUrl(
+                            QtCore.QUrl.fromLocalFile(path)
+                        ):
                             self.status.setText("Could not open the selected file.")
-                    except Exception as error:  # Qt callbacks must retain the error in this panel.
+                    except (
+                        Exception
+                    ) as error:  # Qt callbacks must retain the error in this panel.
                         self.status.setText(str(error))
                 return
             super()._action(callback, *args)

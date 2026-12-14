@@ -112,7 +112,9 @@ def test_fontui_when_general_factories_imported_then_host_and_peers_stay_unloade
     assert done.returncode == 0, done.stderr
 
 
-def test_app_shell_when_closed_then_embedded_widgets_stop_following(studio_qt, monkeypatch):
+def test_app_shell_when_closed_then_embedded_widgets_stop_following(
+    studio_qt, monkeypatch
+):
     """M2: closing the shell closes embedded widgets, which drop follow_history and owned signals."""
     qt = studio_qt
     actions = {
@@ -120,7 +122,9 @@ def test_app_shell_when_closed_then_embedded_widgets_stop_following(studio_qt, m
         "actionRedo": SimpleNamespace(triggered=Signal()),
     }
     window = SimpleNamespace(findChild=lambda _type, name: actions.get(name))
-    monkeypatch.setitem(sys.modules, "fontlab", SimpleNamespace(MainWindow=lambda: window))
+    monkeypatch.setitem(
+        sys.modules, "fontlab", SimpleNamespace(MainWindow=lambda: window)
+    )
     shell = qt.modules.appshell.AppShell("Kerning Studio", preview="tmetrics")
     child = qt.modules.lifecycle.Owned(None)
     changed, calls = Signal(), []
@@ -137,16 +141,19 @@ def test_app_shell_when_closed_then_embedded_widgets_stop_following(studio_qt, m
     assert not actions["actionUndo"].triggered.slots and not changed.slots
 
 
-
 def _lifecycle_origin_bytes(path):
     """Read an exact regular origin without following any symlink component."""
     import os
     import stat
     from pathlib import Path
 
-    assert path.is_absolute() and path == Path(os.path.abspath(path)), "lifecycle-origin: noncanonical path"
+    assert path.is_absolute() and path == Path(os.path.abspath(path)), (
+        "lifecycle-origin: noncanonical path"
+    )
     for parent in path.parents:
-        assert stat.S_ISDIR(parent.lstat().st_mode), "lifecycle-origin: linked or missing parent"
+        assert stat.S_ISDIR(parent.lstat().st_mode), (
+            "lifecycle-origin: linked or missing parent"
+        )
     assert stat.S_ISREG(path.lstat().st_mode), "lifecycle-origin: nonregular file"
     return path.read_bytes()
 
@@ -165,30 +172,71 @@ def _assert_lifecycle_origin(module):
         assert record_hash is None, "lifecycle-origin: record hash without record"
         root = Path(os.path.abspath(__file__)).parents[1] / "src" / "fontlabapp"
     else:
-        assert record_path and record_hash, "lifecycle-origin: controller record/hash required"
+        assert record_path and record_hash, (
+            "lifecycle-origin: controller record/hash required"
+        )
         raw = _lifecycle_origin_bytes(Path(record_path))
-        assert hashlib.sha256(raw).hexdigest() == record_hash, "lifecycle-origin: unapproved record"
+        assert hashlib.sha256(raw).hexdigest() == record_hash, (
+            "lifecycle-origin: unapproved record"
+        )
         record = json.loads(raw)
         assert type(record) is dict and set(record) == {
-            "prefix", "package_root", "worker_file", "worker_sha256"
+            "prefix",
+            "package_root",
+            "worker_file",
+            "worker_sha256",
         }, "lifecycle-origin: reader record fields differ"
-        assert all(type(value) is str and value for value in record.values()), "lifecycle-origin: reader record values"
+        assert all(type(value) is str and value for value in record.values()), (
+            "lifecycle-origin: reader record values"
+        )
         prefix, root = Path(record["prefix"]), Path(record["package_root"])
-        assert prefix.is_absolute() and str(prefix) == sys.prefix, "lifecycle-origin: interpreter prefix differs"
-        assert root == prefix / "lib" / f"python{sys.version_info.major}.{sys.version_info.minor}" / "site-packages" / "fontlabapp", "lifecycle-origin: package root differs"
+        assert prefix.is_absolute() and str(prefix) == sys.prefix, (
+            "lifecycle-origin: interpreter prefix differs"
+        )
+        assert (
+            root
+            == prefix
+            / "lib"
+            / f"python{sys.version_info.major}.{sys.version_info.minor}"
+            / "site-packages"
+            / "fontlabapp"
+        ), "lifecycle-origin: package root differs"
         worker = root / "fontui" / "batch_worker.py"
-        assert record["worker_file"] == str(worker), "lifecycle-origin: worker path differs"
-        assert record["worker_sha256"] == "55eee9192350e076d80c45f86633e733672674802cd0df3c902925c0536d654e", "lifecycle-origin: worker hash differs"
-        assert hashlib.sha256(_lifecycle_origin_bytes(worker)).hexdigest() == record["worker_sha256"], "lifecycle-origin: worker bytes differ"
+        assert record["worker_file"] == str(worker), (
+            "lifecycle-origin: worker path differs"
+        )
+        assert (
+            record["worker_sha256"]
+            == "55eee9192350e076d80c45f86633e733672674802cd0df3c902925c0536d654e"
+        ), "lifecycle-origin: worker hash differs"
+        assert (
+            hashlib.sha256(_lifecycle_origin_bytes(worker)).hexdigest()
+            == record["worker_sha256"]
+        ), "lifecycle-origin: worker bytes differ"
     expected = root / "fontui" / "lifecycle.py"
-    assert hashlib.sha256(_lifecycle_origin_bytes(expected)).hexdigest() == approved_hash, "lifecycle-origin: lifecycle bytes differ"
-    assert module.__name__ == LIFECYCLE and module.__package__ == "fontlabapp.fontui", "lifecycle-origin: module name/package differs"
+    assert (
+        hashlib.sha256(_lifecycle_origin_bytes(expected)).hexdigest() == approved_hash
+    ), "lifecycle-origin: lifecycle bytes differ"
+    assert module.__name__ == LIFECYCLE and module.__package__ == "fontlabapp.fontui", (
+        "lifecycle-origin: module name/package differs"
+    )
     assert module.__spec__ is not None, "lifecycle-origin: missing spec"
-    assert module.__spec__.name == LIFECYCLE and module.__spec__.parent == module.__package__, "lifecycle-origin: spec name/package differs"
-    assert module.__spec__.origin == module.__file__ == str(expected), "lifecycle-origin: spec/file differs"
-    assert list(sys.modules["fontlabapp"].__path__) == [str(root)], "lifecycle-origin: package path differs"
-    assert list(sys.modules["fontlabapp.fontui"].__path__) == [str(root / "fontui")], "lifecycle-origin: fontui path differs"
-    assert module.Owned.close.__code__.co_filename == str(expected), "lifecycle-origin: close code differs"
+    assert (
+        module.__spec__.name == LIFECYCLE
+        and module.__spec__.parent == module.__package__
+    ), "lifecycle-origin: spec name/package differs"
+    assert module.__spec__.origin == module.__file__ == str(expected), (
+        "lifecycle-origin: spec/file differs"
+    )
+    assert list(sys.modules["fontlabapp"].__path__) == [str(root)], (
+        "lifecycle-origin: package path differs"
+    )
+    assert list(sys.modules["fontlabapp.fontui"].__path__) == [str(root / "fontui")], (
+        "lifecycle-origin: fontui path differs"
+    )
+    assert module.Owned.close.__code__.co_filename == str(expected), (
+        "lifecycle-origin: close code differs"
+    )
 
 
 def test_owned_when_partial_disconnect_fails_then_successes_stay_drained(monkeypatch):
@@ -204,8 +252,8 @@ def test_owned_when_partial_disconnect_fails_then_successes_stay_drained(monkeyp
         signal_a, signal_b = fq.Signal(), fq.Signal()
         owner.connect(signal_a, lambda: None)
         owner.connect(signal_b, lambda: None)
-        pair_a, = (pair for pair in owner.connections if pair[0] is signal_a)
-        pair_b, = (pair for pair in owner.connections if pair[0] is signal_b)
+        (pair_a,) = (pair for pair in owner.connections if pair[0] is signal_a)
+        (pair_b,) = (pair for pair in owner.connections if pair[0] is signal_b)
         normal_disconnect_a = signal_a.disconnect
         failure = RuntimeError("controlled disconnect A failure before acknowledgement")
         failing = True
@@ -257,13 +305,19 @@ def test_owned_when_partial_disconnect_fails_then_successes_stay_drained(monkeyp
         fq.release()
 
 
-
 @pytest.mark.parametrize(
     "operation,kind",
-    [("hide", "error"), ("hide", "false"), ("deleteLater", "error"), ("deleteLater", "false")],
+    [
+        ("hide", "error"),
+        ("hide", "false"),
+        ("deleteLater", "error"),
+        ("deleteLater", "false"),
+    ],
     ids=["hide-error", "hide-false", "delete-error", "delete-false"],
 )
-def test_owned_when_widget_stage_fails_then_retry_finishes(monkeypatch, operation, kind):
+def test_owned_when_widget_stage_fails_then_retry_finishes(
+    monkeypatch, operation, kind
+):
     import _cov_qt as fq
 
     handle = fq.install(monkeypatch)
@@ -273,7 +327,7 @@ def test_owned_when_widget_stage_fails_then_retry_finishes(monkeypatch, operatio
         observers = tuple(owner.connections)
         work = fq.Signal()
         owner.connect(work, lambda: None)
-        work_pair, = (pair for pair in owner.connections if pair[0] is work)
+        (work_pair,) = (pair for pair in owner.connections if pair[0] is work)
         initial = (owner.widget.shown, owner.widget.deleted, tuple(owner.connections))
         normal_hide, normal_delete = owner.widget.hide, owner.widget.deleteLater
         error = RuntimeError("controlled widget stage failure")
@@ -291,47 +345,72 @@ def test_owned_when_widget_stage_fails_then_retry_finishes(monkeypatch, operatio
                 if answer is not False:
                     acknowledgements.append((name, answer))
                 return answer
+
             return call
 
         monkeypatch.setattr(owner.widget, "hide", stage("hide", normal_hide))
-        monkeypatch.setattr(owner.widget, "deleteLater", stage("deleteLater", normal_delete))
+        monkeypatch.setattr(
+            owner.widget, "deleteLater", stage("deleteLater", normal_delete)
+        )
         captured = None
         try:
             owner.close()
         except BaseException as caught:
             captured = caught
         failure_state = (
-            owner.closed, owner.widget.shown, owner.widget.deleted,
-            tuple(owner.connections), tuple(attempts), tuple(acknowledgements),
+            owner.closed,
+            owner.widget.shown,
+            owner.widget.deleted,
+            tuple(owner.connections),
+            tuple(attempts),
+            tuple(acknowledgements),
         )
         if kind == "error":
             assert captured is error, "retain the exact widget-stage exception"
         else:
-            assert isinstance(captured, RuntimeError), "singletonFalse widget result must refuse"
+            assert isinstance(captured, RuntimeError), (
+                "singletonFalse widget result must refuse"
+            )
         assert owner.closed, "the actual failed close fences work"
         assert initial[0] is True and initial[1] is False
         assert not any(pair is work_pair for pair in failure_state[3])
-        assert work.slots == [], "ordinary work was actually disconnected before widget stages"
+        assert work.slots == [], (
+            "ordinary work was actually disconnected before widget stages"
+        )
 
         fault = False
         owner.close()
         restored_state = (owner.widget.shown, owner.widget.deleted)
-        assert restored_state == (False, True), "retry must complete the unfinished widget stage"
-        assert {id(pair) for pair in failure_state[3]} == {id(pair) for pair in observers}
+        assert restored_state == (False, True), (
+            "retry must complete the unfinished widget stage"
+        )
+        assert {id(pair) for pair in failure_state[3]} == {
+            id(pair) for pair in observers
+        }
         assert owner.connections == []
         assert acknowledgements == [("hide", None), ("deleteLater", None)]
-        expected = ["hide", "hide", "deleteLater"] if operation == "hide" else ["hide", "deleteLater", "deleteLater"]
-        assert attempts == expected, "retry only unfinished stages, without replaying successful hide"
+        expected = (
+            ["hide", "hide", "deleteLater"]
+            if operation == "hide"
+            else ["hide", "deleteLater", "deleteLater"]
+        )
+        assert attempts == expected, (
+            "retry only unfinished stages, without replaying successful hide"
+        )
         owner.close()
-        assert attempts == expected and acknowledgements == [("hide", None), ("deleteLater", None)]
+        assert attempts == expected and acknowledgements == [
+            ("hide", None),
+            ("deleteLater", None),
+        ]
         assert (owner.widget.shown, owner.widget.deleted) == restored_state
     finally:
         fq.release()
 
 
-
 @pytest.mark.parametrize("_case", [None], ids=["singleton-false"])
-def test_owned_when_connect_returns_false_then_refused_without_record(monkeypatch, _case):
+def test_owned_when_connect_returns_false_then_refused_without_record(
+    monkeypatch, _case
+):
     import _cov_qt as fq
 
     handle = fq.install(monkeypatch)
@@ -351,9 +430,13 @@ def test_owned_when_connect_returns_false_then_refused_without_record(monkeypatc
             owner.connect(signal, lambda: None)
         except BaseException as caught:
             captured = caught
-        assert isinstance(captured, RuntimeError), "singletonFalse sender connection must refuse"
+        assert isinstance(captured, RuntimeError), (
+            "singletonFalse sender connection must refuse"
+        )
         assert len(entries) == 1 and signal.slots == []
-        assert [id(pair) for pair in owner.connections] == [id(pair) for pair in original_records]
+        assert [id(pair) for pair in owner.connections] == [
+            id(pair) for pair in original_records
+        ]
     finally:
         fq.release()
 
@@ -382,15 +465,21 @@ def test_owned_when_closed_then_connect_refused_before_sender_entry(monkeypatch,
             owner.connect(signal, lambda: None)
         except BaseException as caught:
             captured = caught
-        assert isinstance(captured, RuntimeError), "actual closed owner must reject ordinary connect"
+        assert isinstance(captured, RuntimeError), (
+            "actual closed owner must reject ordinary connect"
+        )
         assert entries == [] and signal.slots == [], "refuse before entering the sender"
-        assert [id(pair) for pair in owner.connections] == [id(pair) for pair in original_records]
+        assert [id(pair) for pair in owner.connections] == [
+            id(pair) for pair in original_records
+        ]
     finally:
         fq.release()
 
 
 @pytest.mark.parametrize("_case", [None], ids=["failed-disconnect-late-work"])
-def test_owned_when_close_fails_then_late_connected_and_saved_work_stays_fenced(monkeypatch, _case):
+def test_owned_when_close_fails_then_late_connected_and_saved_work_stays_fenced(
+    monkeypatch, _case
+):
     import _cov_qt as fq
 
     handle = fq.install(monkeypatch)
@@ -403,7 +492,7 @@ def test_owned_when_close_fails_then_late_connected_and_saved_work_stays_fenced(
             seen.append((value, marker))
 
         owner.connect(signal, callback)
-        pair, = (pair for pair in owner.connections if pair[0] is signal)
+        (pair,) = (pair for pair in owner.connections if pair[0] is signal)
         saved = pair[1]
         assert signal.slots[0] is saved
         token, marker = object(), object()
@@ -421,11 +510,15 @@ def test_owned_when_close_fails_then_late_connected_and_saved_work_stays_fenced(
             owner.close()
         except BaseException as caught:
             captured = caught
-        assert captured is error and owner.closed, "actual close failure establishes the work fence"
+        assert captured is error and owner.closed, (
+            "actual close failure establishes the work fence"
+        )
         before = list(seen)
         signal.emit(token)
         saved(token, marker=marker)
-        assert seen == before, "connected and saved ordinary work must stay fenced after failed close"
+        assert seen == before, (
+            "connected and saved ordinary work must stay fenced after failed close"
+        )
         assert signal.slots[0] is saved
         assert any(record is pair for record in owner.connections)
     finally:
@@ -433,7 +526,9 @@ def test_owned_when_close_fails_then_late_connected_and_saved_work_stays_fenced(
 
 
 @pytest.mark.parametrize("_case", [None], ids=["direct-reentry"])
-def test_owned_when_disconnect_reenters_close_then_nested_call_refuses(monkeypatch, _case):
+def test_owned_when_disconnect_reenters_close_then_nested_call_refuses(
+    monkeypatch, _case
+):
     import _cov_qt as fq
 
     handle = fq.install(monkeypatch)
@@ -442,7 +537,7 @@ def test_owned_when_disconnect_reenters_close_then_nested_call_refuses(monkeypat
         owner = module.Owned(handle.qt.QtGui.QWidget())
         signal = fq.Signal()
         owner.connect(signal, lambda: None)
-        pair, = (record for record in owner.connections if record[0] is signal)
+        (pair,) = (record for record in owner.connections if record[0] is signal)
         normal_disconnect = signal.disconnect
         nested, attempts, acknowledgements, snapshots = [], [], [], []
 
@@ -455,7 +550,9 @@ def test_owned_when_disconnect_reenters_close_then_nested_call_refuses(monkeypat
             except BaseException as caught:
                 inner_error = caught
             nested.append((inner_error, inner_result))
-            snapshots.append((before, tuple(id(record) for record in owner.connections)))
+            snapshots.append(
+                (before, tuple(id(record) for record in owner.connections))
+            )
             answer = normal_disconnect(registered)
             acknowledgements.append((registered, answer))
             return answer
@@ -466,9 +563,13 @@ def test_owned_when_disconnect_reenters_close_then_nested_call_refuses(monkeypat
             owner.close()
         except BaseException as caught:
             outer_error = caught
-        assert outer_error is None, "handled inner refusal must not become an outer cleanup error"
+        assert outer_error is None, (
+            "handled inner refusal must not become an outer cleanup error"
+        )
         inner_error, inner_result = nested[0]
-        assert isinstance(inner_error, RuntimeError), "direct in-progress close reentry must refuse"
+        assert isinstance(inner_error, RuntimeError), (
+            "direct in-progress close reentry must refuse"
+        )
         assert len(nested) == 1 and inner_result is None
         assert len(attempts) == 1 and attempts[0] is pair[1]
         assert len(acknowledgements) == 1 and acknowledgements[0][0] is pair[1]
@@ -480,7 +581,9 @@ def test_owned_when_disconnect_reenters_close_then_nested_call_refuses(monkeypat
 
 
 @pytest.mark.parametrize("_case", [None], ids=["none-and-argument-identities"])
-def test_owned_when_connect_acknowledges_none_then_registered_slot_preserves_arguments(monkeypatch, _case):
+def test_owned_when_connect_acknowledges_none_then_registered_slot_preserves_arguments(
+    monkeypatch, _case
+):
     import _cov_qt as fq
 
     handle = fq.install(monkeypatch)
@@ -500,25 +603,30 @@ def test_owned_when_connect_acknowledges_none_then_registered_slot_preserves_arg
 
         monkeypatch.setattr(signal, "connect", connect)
         owner.connect(signal, callback)
-        pair, = (record for record in owner.connections if record[0] is signal)
+        (pair,) = (record for record in owner.connections if record[0] is signal)
         saved = pair[1]
         assert answers == [None] and len(signal.slots) == 1
-        assert signal.slots[0] is saved, "retain the actual registered callable, including any wrapper"
+        assert signal.slots[0] is saved, (
+            "retain the actual registered callable, including any wrapper"
+        )
         token, marker = object(), object()
         signal.emit(token)
         saved(token, marker=marker)
         assert len(seen) == 2 and all(value is token for value, _ in seen)
         assert seen[0][1] is None and seen[1][1] is marker
         owner.close()
-        assert signal.slots == [] and not any(record is pair for record in owner.connections)
+        assert signal.slots == [] and not any(
+            record is pair for record in owner.connections
+        )
         assert owner.closed and not owner.widget.shown and owner.widget.deleted
     finally:
         fq.release()
 
 
-
 @pytest.mark.parametrize("entry", ["close-event", "own-destroyed", "parent-destroyed"])
-def test_owned_when_qt_entry_disconnect_fails_then_contains_exact_error(monkeypatch, entry):
+def test_owned_when_qt_entry_disconnect_fails_then_contains_exact_error(
+    monkeypatch, entry
+):
     import _cov_qt as fq
 
     handle = fq.install(monkeypatch)
@@ -528,14 +636,19 @@ def test_owned_when_qt_entry_disconnect_fails_then_contains_exact_error(monkeypa
         owner = module.Owned(parent)
         root = owner.widget
         close_event = root.closeEvent
-        own_pair, = (pair for pair in owner.connections if pair[0] is root.destroyed)
-        parent_pair, = (pair for pair in owner.connections if pair[0] is parent.destroyed)
+        (own_pair,) = (pair for pair in owner.connections if pair[0] is root.destroyed)
+        (parent_pair,) = (
+            pair for pair in owner.connections if pair[0] is parent.destroyed
+        )
         foreign = fq.Signal()
         owner.connect(foreign, lambda: None)
-        foreign_pair, = (pair for pair in owner.connections if pair[0] is foreign)
+        (foreign_pair,) = (pair for pair in owner.connections if pair[0] is foreign)
         error = RuntimeError("controlled ordinary disconnect at Qt entry")
         actions = []
-        event = SimpleNamespace(accept=lambda: actions.append("accept"), ignore=lambda: actions.append("ignore"))
+        event = SimpleNamespace(
+            accept=lambda: actions.append("accept"),
+            ignore=lambda: actions.append("ignore"),
+        )
 
         def fail_disconnect(callback):
             assert callback is foreign_pair[1]
@@ -552,16 +665,22 @@ def test_owned_when_qt_entry_disconnect_fails_then_contains_exact_error(monkeypa
             captured = caught
         assert captured is None, "Qt entry must contain the actual teardown error"
         if entry == "close-event":
-            assert actions == ["ignore"], "failed close event is ignored, never accepted"
+            assert actions == ["ignore"], (
+                "failed close event is ignored, never accepted"
+            )
         assert owner.closed
         assert any(pair is foreign_pair for pair in owner.connections)
-        assert owner._close_error is error, "retain the exact failure after containment is proved"
+        assert owner._close_error is error, (
+            "retain the exact failure after containment is proved"
+        )
     finally:
         fq.release()
 
 
 @pytest.mark.parametrize("which", ["own", "parent"])
-def test_owned_when_destroyed_during_disconnect_then_observer_does_not_reenter(monkeypatch, which):
+def test_owned_when_destroyed_during_disconnect_then_observer_does_not_reenter(
+    monkeypatch, which
+):
     import _cov_qt as fq
 
     handle = fq.install(monkeypatch)
@@ -578,10 +697,10 @@ def test_owned_when_destroyed_during_disconnect_then_observer_does_not_reenter(m
         parent = handle.qt.QtGui.QWidget()
         owner = EntryOwned(parent)
         sender = owner.widget.destroyed if which == "own" else parent.destroyed
-        observer, = (pair for pair in owner.connections if pair[0] is sender)
+        (observer,) = (pair for pair in owner.connections if pair[0] is sender)
         ordinary = fq.Signal()
         owner.connect(ordinary, lambda: None)
-        ordinary_pair, = (pair for pair in owner.connections if pair[0] is ordinary)
+        (ordinary_pair,) = (pair for pair in owner.connections if pair[0] is ordinary)
         normal_disconnect = ordinary.disconnect
         observer_errors, frames, acknowledgements = [], [], []
 
@@ -609,16 +728,23 @@ def test_owned_when_destroyed_during_disconnect_then_observer_does_not_reenter(m
         except BaseException as caught:
             outer_error = caught
         assert outer_error is None and observer_errors == [None]
-        assert entries == ["outer"], "active destruction observer must not dispatch a nested close override"
+        assert entries == ["outer"], (
+            "active destruction observer must not dispatch a nested close override"
+        )
         assert len(frames) == 1 and frames[0][0] == frames[0][1]
-        assert len(acknowledgements) == 1 and acknowledgements[0] == (ordinary_pair[1], None)
+        assert len(acknowledgements) == 1 and acknowledgements[0] == (
+            ordinary_pair[1],
+            None,
+        )
         assert owner.closed and owner.connections == []
     finally:
         fq.release()
 
 
 @pytest.mark.parametrize("which", ["own", "parent"])
-def test_owned_when_destroyed_then_only_own_witness_waives_root_widget_stages(monkeypatch, which):
+def test_owned_when_destroyed_then_only_own_witness_waives_root_widget_stages(
+    monkeypatch, which
+):
     import _cov_qt as fq
 
     handle = fq.install(monkeypatch)
@@ -628,18 +754,21 @@ def test_owned_when_destroyed_then_only_own_witness_waives_root_widget_stages(mo
         owner = module.Owned(parent)
         root = owner.widget
         sender = root.destroyed if which == "own" else parent.destroyed
-        observer, = (pair for pair in owner.connections if pair[0] is sender)
+        (observer,) = (pair for pair in owner.connections if pair[0] is sender)
         methods = [("hide", root.hide), ("deleteLater", root.deleteLater)]
         attempts, acknowledgements = [], []
 
         def delegate(name, normal):
             def call():
                 attempts.append(name)
-                assert which != "own", "no widget stage call after supported own destruction witness"
+                assert which != "own", (
+                    "no widget stage call after supported own destruction witness"
+                )
                 answer = normal()
                 if answer is not False:
                     acknowledgements.append((name, answer))
                 return answer
+
             return call
 
         for name, normal in methods:
@@ -660,7 +789,9 @@ def test_owned_when_destroyed_then_only_own_witness_waives_root_widget_stages(mo
 
 
 @pytest.mark.parametrize("which", ["own", "parent"])
-def test_owned_when_external_disconnect_fails_then_death_observer_retains_unknown_pair(monkeypatch, which):
+def test_owned_when_external_disconnect_fails_then_death_observer_retains_unknown_pair(
+    monkeypatch, which
+):
     import _cov_qt as fq
 
     handle = fq.install(monkeypatch)
@@ -669,10 +800,10 @@ def test_owned_when_external_disconnect_fails_then_death_observer_retains_unknow
         parent = handle.qt.QtGui.QWidget()
         owner = module.Owned(parent)
         sender = owner.widget.destroyed if which == "own" else parent.destroyed
-        observer, = (pair for pair in owner.connections if pair[0] is sender)
+        (observer,) = (pair for pair in owner.connections if pair[0] is sender)
         external = fq.Signal()
         owner.connect(external, lambda: None)
-        external_pair, = (pair for pair in owner.connections if pair[0] is external)
+        (external_pair,) = (pair for pair in owner.connections if pair[0] is external)
         error = RuntimeError("external sender refused before acknowledgement")
 
         def refuse(callback):
@@ -696,15 +827,19 @@ def test_owned_when_external_disconnect_fails_then_death_observer_retains_unknow
         assert tuple(id(pair) for pair in owner.connections) == before
         assert any(pair is external_pair for pair in owner.connections)
         assert external.slots[0] is external_pair[1]
-        assert captured is error, "RuntimeError is retained as data, never interpreted as sender death"
+        assert captured is error, (
+            "RuntimeError is retained as data, never interpreted as sender death"
+        )
     finally:
         fq.release()
 
 
-
-@pytest.mark.parametrize("case", ['false-then-none'])
-def test_owned_when_disconnect_returns_false_then_record_retained_until_actual_ack(monkeypatch, case):
+@pytest.mark.parametrize("case", ["false-then-none"])
+def test_owned_when_disconnect_returns_false_then_record_retained_until_actual_ack(
+    monkeypatch, case
+):
     import _cov_qt as fq
+
     handle = fq.install(monkeypatch)
     try:
         module = handle.load(LIFECYCLE)
@@ -712,11 +847,12 @@ def test_owned_when_disconnect_returns_false_then_record_retained_until_actual_a
         bad, good = fq.Signal(), fq.Signal()
         owner.connect(bad, lambda: None)
         owner.connect(good, lambda: None)
-        bad_pair, = (p for p in owner.connections if p[0] is bad)
-        good_pair, = (p for p in owner.connections if p[0] is good)
+        (bad_pair,) = (p for p in owner.connections if p[0] is bad)
+        (good_pair,) = (p for p in owner.connections if p[0] is good)
         real_bad, real_good = bad.disconnect, good.disconnect
         refused = [True]
         bad_attempts, good_acks, bad_acks = [], [], []
+
         def disconnect_bad(slot):
             bad_attempts.append(slot)
             if refused[0]:
@@ -724,10 +860,12 @@ def test_owned_when_disconnect_returns_false_then_record_retained_until_actual_a
             answer = real_bad(slot)
             bad_acks.append((slot, answer))
             return answer
+
         def disconnect_good(slot):
             answer = real_good(slot)
             good_acks.append((slot, answer))
             return answer
+
         monkeypatch.setattr(bad, "disconnect", disconnect_bad)
         monkeypatch.setattr(good, "disconnect", disconnect_good)
         captured = None
@@ -743,17 +881,35 @@ def test_owned_when_disconnect_returns_false_then_record_retained_until_actual_a
         refused[0] = False
         owner.close()
         owner.close()
-        assert owner._close_complete and owner.connections == [] and owner._close_error is None
+        assert (
+            owner._close_complete
+            and owner.connections == []
+            and owner._close_error is None
+        )
         assert bad_attempts == [bad_pair[1], bad_pair[1]]
         assert bad_acks == [(bad_pair[1], None)] and good_acks == [(good_pair[1], None)]
     finally:
         fq.release()
 
 
-
-@pytest.mark.parametrize("case", ['own-hide-pre-ack', 'own-hide-post-ack', 'own-deleteLater-pre-ack', 'own-deleteLater-post-ack', 'parent-hide-pre-ack', 'parent-hide-post-ack', 'parent-deleteLater-pre-ack', 'parent-deleteLater-post-ack'])
-def test_owned_when_death_during_widget_stage_then_exact_witness_controls_remaining_work(monkeypatch, case):
+@pytest.mark.parametrize(
+    "case",
+    [
+        "own-hide-pre-ack",
+        "own-hide-post-ack",
+        "own-deleteLater-pre-ack",
+        "own-deleteLater-post-ack",
+        "parent-hide-pre-ack",
+        "parent-hide-post-ack",
+        "parent-deleteLater-pre-ack",
+        "parent-deleteLater-post-ack",
+    ],
+)
+def test_owned_when_death_during_widget_stage_then_exact_witness_controls_remaining_work(
+    monkeypatch, case
+):
     import _cov_qt as fq
+
     which, selected, timing = case.split("-", 2)
     handle = fq.install(monkeypatch)
     try:
@@ -761,18 +917,26 @@ def test_owned_when_death_during_widget_stage_then_exact_witness_controls_remain
         parent = handle.qt.QtGui.QWidget()
         owner = module.Owned(parent)
         root = owner.widget
-        observer, = (p for p in owner.connections if p[0] is (root.destroyed if which == "own" else parent.destroyed))
+        (observer,) = (
+            p
+            for p in owner.connections
+            if p[0] is (root.destroyed if which == "own" else parent.destroyed)
+        )
         methods = [("hide", root.hide), ("deleteLater", root.deleteLater)]
         delivered = [False]
         attempts, acknowledgements, frames = [], [], []
+
         def observe():
             before = tuple(id(p) for p in owner.connections)
             observer[1]()
             delivered[0] = True
             frames.append((before, tuple(id(p) for p in owner.connections)))
+
         def delegate(name, normal):
             def call():
-                assert not (which == "own" and delivered[0]), "no following Root call after own witness"
+                assert not (which == "own" and delivered[0]), (
+                    "no following Root call after own witness"
+                )
                 attempts.append(name)
                 if name == selected and timing == "pre-ack":
                     observe()
@@ -786,15 +950,25 @@ def test_owned_when_death_during_widget_stage_then_exact_witness_controls_remain
                 if name == selected and timing == "post-ack":
                     observe()
                 return answer
+
             return call
+
         for name, normal in methods:
             monkeypatch.setattr(root, name, delegate(name, normal))
         owner.close()
         assert delivered[0] and len(frames) == 1 and frames[0][0] == frames[0][1]
         assert owner._close_complete and owner.connections == []
-        assert owner.destroying is (which == "own") and owner._parent_dead is (which == "parent")
-        expected = ["hide"] if which == "own" and selected == "hide" else ["hide", "deleteLater"]
-        assert attempts == expected and acknowledgements == [(n, None) for n in expected]
+        assert owner.destroying is (which == "own") and owner._parent_dead is (
+            which == "parent"
+        )
+        expected = (
+            ["hide"]
+            if which == "own" and selected == "hide"
+            else ["hide", "deleteLater"]
+        )
+        assert attempts == expected and acknowledgements == [
+            (n, None) for n in expected
+        ]
         assert owner._hidden and owner._delete_scheduled is (len(expected) == 2)
         owner.close()
         assert attempts == expected
@@ -802,10 +976,12 @@ def test_owned_when_death_during_widget_stage_then_exact_witness_controls_remain
         fq.release()
 
 
-
-@pytest.mark.parametrize("case", ['own', 'parent'])
-def test_owned_when_dead_observer_is_retired_then_native_disconnect_is_not_replayed(monkeypatch, case):
+@pytest.mark.parametrize("case", ["own", "parent"])
+def test_owned_when_dead_observer_is_retired_then_native_disconnect_is_not_replayed(
+    monkeypatch, case
+):
     import _cov_qt as fq
+
     handle = fq.install(monkeypatch)
     try:
         module = handle.load(LIFECYCLE)
@@ -813,12 +989,14 @@ def test_owned_when_dead_observer_is_retired_then_native_disconnect_is_not_repla
         owner = module.Owned(parent)
         root = owner.widget
         dead_signal = root.destroyed if case == "own" else parent.destroyed
-        dead_pair, = (p for p in owner.connections if p[0] is dead_signal)
-        live_pair, = (p for p in owner.connections if p is not dead_pair)
+        (dead_pair,) = (p for p in owner.connections if p[0] is dead_signal)
+        (live_pair,) = (p for p in owner.connections if p is not dead_pair)
         real_hide, real_live = root.hide, live_pair[0].disconnect
         error = RuntimeError("pause widget cleanup before observer retirement")
+
         def pause():
             raise error
+
         monkeypatch.setattr(root, "hide", pause)
         captured = None
         try:
@@ -830,13 +1008,16 @@ def test_owned_when_dead_observer_is_retired_then_native_disconnect_is_not_repla
         dead_pair[1]()
         assert tuple(id(p) for p in owner.connections) == before
         dead_calls, live_acks = [], []
+
         def forbidden(slot):
             dead_calls.append(slot)
             raise AssertionError("no native disconnect of witnessed-dead observer")
+
         def disconnect_live(slot):
             answer = real_live(slot)
             live_acks.append((slot, answer))
             return answer
+
         monkeypatch.setattr(dead_signal, "disconnect", forbidden)
         monkeypatch.setattr(live_pair[0], "disconnect", disconnect_live)
         monkeypatch.setattr(root, "hide", real_hide)
@@ -848,10 +1029,14 @@ def test_owned_when_dead_observer_is_retired_then_native_disconnect_is_not_repla
         fq.release()
 
 
-
-@pytest.mark.parametrize("case", ['own-error', 'own-false', 'parent-error', 'parent-false'])
-def test_owned_when_observer_dies_during_disconnect_then_exact_failure_waits_for_safe_retry(monkeypatch, case):
+@pytest.mark.parametrize(
+    "case", ["own-error", "own-false", "parent-error", "parent-false"]
+)
+def test_owned_when_observer_dies_during_disconnect_then_exact_failure_waits_for_safe_retry(
+    monkeypatch, case
+):
     import _cov_qt as fq
+
     which, kind = case.split("-", 1)
     handle = fq.install(monkeypatch)
     try:
@@ -860,11 +1045,12 @@ def test_owned_when_observer_dies_during_disconnect_then_exact_failure_waits_for
         owner = module.Owned(parent)
         root = owner.widget
         signal = root.destroyed if which == "own" else parent.destroyed
-        pair, = (p for p in owner.connections if p[0] is signal)
-        other, = (p for p in owner.connections if p is not pair)
+        (pair,) = (p for p in owner.connections if p[0] is signal)
+        (other,) = (p for p in owner.connections if p is not pair)
         real_other = other[0].disconnect
         attempts, other_acks, frames = [], [], []
         error = RuntimeError("observer died during refused disconnect")
+
         def disconnect(slot):
             attempts.append(slot)
             before = tuple(id(p) for p in owner.connections)
@@ -873,10 +1059,12 @@ def test_owned_when_observer_dies_during_disconnect_then_exact_failure_waits_for
             if kind == "error":
                 raise error
             return False
+
         def disconnect_other(slot):
             answer = real_other(slot)
             other_acks.append((slot, answer))
             return answer
+
         monkeypatch.setattr(signal, "disconnect", disconnect)
         monkeypatch.setattr(other[0], "disconnect", disconnect_other)
         captured = None
@@ -888,20 +1076,26 @@ def test_owned_when_observer_dies_during_disconnect_then_exact_failure_waits_for
         if kind == "error":
             assert captured is error
         assert owner._close_error is captured and not owner._close_complete
-        assert any(p is pair for p in owner.connections) and frames[0][0] == frames[0][1]
+        assert (
+            any(p is pair for p in owner.connections) and frames[0][0] == frames[0][1]
+        )
         owner.close()
         owner.close()
-        assert attempts == [pair[1]], "retry retires only the known dead observer without native replay"
+        assert attempts == [pair[1]], (
+            "retry retires only the known dead observer without native replay"
+        )
         assert other_acks == [(other[1], None)]
         assert owner._close_complete and owner.connections == []
     finally:
         fq.release()
 
 
-
-@pytest.mark.parametrize("case", ['false', 'error'])
-def test_owned_when_live_external_refuses_after_own_death_then_pair_stays_pending(monkeypatch, case):
+@pytest.mark.parametrize("case", ["false", "error"])
+def test_owned_when_live_external_refuses_after_own_death_then_pair_stays_pending(
+    monkeypatch, case
+):
     import _cov_qt as fq
+
     handle = fq.install(monkeypatch)
     try:
         module = handle.load(LIFECYCLE)
@@ -909,11 +1103,12 @@ def test_owned_when_live_external_refuses_after_own_death_then_pair_stays_pendin
         own_pair = owner._own_observer
         external = fq.Signal()
         owner.connect(external, lambda: None)
-        pair, = (p for p in owner.connections if p[0] is external)
+        (pair,) = (p for p in owner.connections if p[0] is external)
         normal = external.disconnect
         refused = [True]
         error = RuntimeError("live external refusal remains live")
         attempts, acknowledgements = [], []
+
         def disconnect(slot):
             attempts.append(slot)
             if refused[0]:
@@ -923,6 +1118,7 @@ def test_owned_when_live_external_refuses_after_own_death_then_pair_stays_pendin
             answer = normal(slot)
             acknowledgements.append((slot, answer))
             return answer
+
         monkeypatch.setattr(external, "disconnect", disconnect)
         for attempt in range(2):
             captured = None
@@ -933,7 +1129,9 @@ def test_owned_when_live_external_refuses_after_own_death_then_pair_stays_pendin
             assert isinstance(captured, RuntimeError) and owner._close_error is captured
             if case == "error":
                 assert captured is error
-            assert not owner._close_complete and any(p is pair for p in owner.connections)
+            assert not owner._close_complete and any(
+                p is pair for p in owner.connections
+            )
             if attempt == 0:
                 before = tuple(id(p) for p in owner.connections)
                 own_pair[1]()

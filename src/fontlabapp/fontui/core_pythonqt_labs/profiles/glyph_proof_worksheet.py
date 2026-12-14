@@ -82,7 +82,13 @@ def report(rows: Rows, drafts: dict[str, str]) -> str:
     return "\n".join(row[2] for row in build_rows(rows, drafts))
 
 
-def show(qt: Any, parent: Any = None, capture: Callable[[], Any] | None = None, *, embedded: bool = False) -> Any:
+def show(
+    qt: Any,
+    parent: Any = None,
+    capture: Callable[[], Any] | None = None,
+    *,
+    embedded: bool = False,
+) -> Any:
     """Open one owned modeless panel. Inject detached capture in offline tests."""
     import fly.ap.core.signals.scope as signals
     import fly.ap.qt.properties as properties
@@ -99,7 +105,11 @@ def show(qt: Any, parent: Any = None, capture: Callable[[], Any] | None = None, 
         """Keep Python state on a subclass and never shadow a native member."""
 
         def __init__(self) -> None:
-            gui.QWidget.__init__(self, parent, core.Qt.WindowFlags(core.Qt.Tool | core.Qt.WindowStaysOnTopHint))
+            gui.QWidget.__init__(
+                self,
+                parent,
+                core.Qt.WindowFlags(core.Qt.Tool | core.Qt.WindowStaysOnTopHint),
+            )
             self.embedded = embedded
             self.snapshot: Rows = ()
             self.drafts: dict[str, str] = {}
@@ -154,7 +164,9 @@ def show(qt: Any, parent: Any = None, capture: Callable[[], Any] | None = None, 
             )
             self.scope.connect(
                 self.table_view.clicked,
-                lambda index: self.row_number.setValue(table_sorting.source_row(self, index) + 1),
+                lambda index: self.row_number.setValue(
+                    table_sorting.source_row(self, index) + 1
+                ),
             )
             self.button("Apply Draft", self.apply_draft)
             self.export_field = gui.QLineEdit(self)
@@ -203,7 +215,10 @@ def show(qt: Any, parent: Any = None, capture: Callable[[], Any] | None = None, 
             else:
                 self.table_view.setModel(model)
             self.owned_model = model
-            if old_selection is not None and old_selection is not self.table_view.selectionModel():
+            if (
+                old_selection is not None
+                and old_selection is not self.table_view.selectionModel()
+            ):
                 old_selection.deleteLater()
             if old is not None:
                 old.deleteLater()
@@ -366,8 +381,8 @@ def main() -> None:
     show(qt, fl.MainWindow())
 
 
-
 def build(parent: Any) -> Any:
     """Build this retained workflow inside its lab tab."""
     from fly import qt
+
     return show(qt, parent, embedded=True)

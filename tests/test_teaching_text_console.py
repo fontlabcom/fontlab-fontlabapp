@@ -25,12 +25,17 @@ def untraced():
     assert sys.gettrace() is before
 
 
-NAMESPACE = {"glyphs": [{"name": "A"}, {"name": "B"}], "__builtins__": {"len": len, "print": print}}
+NAMESPACE = {
+    "glyphs": [{"name": "A"}, {"name": "B"}],
+    "__builtins__": {"len": len, "print": print},
+}
 
 
 def test_snapshot_namespace_when_rows_then_dicts_and_shared_builtins(mod):
     ns = mod.snapshot_namespace((("A", "U+0041", "2026-01-01 00:00:00"),))
-    assert ns["glyphs"] == [{"name": "A", "unicode": "U+0041", "modified": "2026-01-01 00:00:00"}]
+    assert ns["glyphs"] == [
+        {"name": "A", "unicode": "U+0041", "modified": "2026-01-01 00:00:00"}
+    ]
     assert ns["__builtins__"] is mod.BUILTINS and mod.BUILTINS["len"] is len
 
 
@@ -47,9 +52,15 @@ def test_evaluate_when_seconds_out_of_range_then_refused(mod):
             mod.evaluate("1", {}, bad)
 
 
-def test_evaluate_when_loop_runs_past_deadline_then_timeout_and_trace_restored(mod, untraced):
+def test_evaluate_when_loop_runs_past_deadline_then_timeout_and_trace_restored(
+    mod, untraced
+):
     with pytest.raises(TimeoutError, match="exceeded 0.05 seconds"):
-        mod.evaluate("[0 for _ in iter(int, 1)]", {"__builtins__": {"iter": iter, "int": int}}, 0.05)
+        mod.evaluate(
+            "[0 for _ in iter(int, 1)]",
+            {"__builtins__": {"iter": iter, "int": int}},
+            0.05,
+        )
     with pytest.raises(TimeoutError):
         mod.evaluate("while True:\n    pass", {"__builtins__": {}}, 0.05)
 
@@ -74,7 +85,9 @@ def test_evaluate_when_clock_equals_deadline_then_times_out(mod, untraced, monke
         mod.evaluate("1", dict(NAMESPACE), 5.0)
 
 
-def test_evaluate_when_slow_code_returns_then_final_check_raises(mod, untraced, monkeypatch):
+def test_evaluate_when_slow_code_returns_then_final_check_raises(
+    mod, untraced, monkeypatch
+):
     ticks = iter([0.0, 0.0, 0.0, 0.0, 99.0, 99.0, 99.0])
     monkeypatch.setattr(mod, "monotonic", lambda: next(ticks, 99.0))
     with pytest.raises(TimeoutError):
@@ -103,7 +116,9 @@ def test_evaluate_when_host_trace_opaque_then_refused(mod, monkeypatch):
         mod.evaluate("1", {})
 
 
-def test_capture_current_when_no_package_then_refused_else_budget_scaled(mod, monkeypatch):
+def test_capture_current_when_no_package_then_refused_else_budget_scaled(
+    mod, monkeypatch
+):
     import fontlabapp.core.scripting as scripting
     import fontlabapp.glyphs.catalog.model as catalog
 
@@ -113,7 +128,9 @@ def test_capture_current_when_no_package_then_refused_else_budget_scaled(mod, mo
     monkeypatch.setattr(scripting, "current_package", lambda: None)
     with pytest.raises(ValueError, match="Open a font"):
         mod.capture_current(status)
-    monkeypatch.setattr(scripting, "current_package", lambda: NS(glyphsCount=lambda: 1000))
+    monkeypatch.setattr(
+        scripting, "current_package", lambda: NS(glyphsCount=lambda: 1000)
+    )
     clock = [100.0]
     monkeypatch.setattr(mod, "monotonic", lambda: clock[0])
     monkeypatch.setattr(catalog, "capture", lambda deadline: NS(deadline=deadline))
@@ -136,30 +153,50 @@ def clicker(panel, qt, text):
     [b for b in panel.findChildren(qt.QtGui.QPushButton) if b.text() == text][0].click()
 
 
-def test_panel_when_captured_run_and_cleared_then_each_state_shown(console, monkeypatch, untraced):
+def test_panel_when_captured_run_and_cleared_then_each_state_shown(
+    console, monkeypatch, untraced
+):
     module, qt, parent = console
     panel = module.show(qt, parent, embedded=True)
     clicker(panel, qt, "Run Trusted Python")
     assert panel.output_box.toPlainText() == "ValueError: Capture before Run."
-    monkeypatch.setattr(module, "capture_current", lambda status: NS(rows=(("A", "U+0041", ""), ("B", "", ""))))
+    monkeypatch.setattr(
+        module,
+        "capture_current",
+        lambda status: NS(rows=(("A", "U+0041", ""), ("B", "", ""))),
+    )
     hooks = []
     panel.lab_refresh_preview = lambda: hooks.append(1)
     clicker(panel, qt, "Capture / Reset Namespace")
-    assert panel.status_line.text() == "Ready: 2 glyphs. Capture resets variables." and hooks == [1]
+    assert (
+        panel.status_line.text() == "Ready: 2 glyphs. Capture resets variables."
+        and hooks == [1]
+    )
     clicker(panel, qt, "Run Trusted Python")
-    assert panel.output_box.toPlainText() == "2" and panel.status_line.text().startswith("Result from")
+    assert (
+        panel.output_box.toPlainText() == "2"
+        and panel.status_line.text().startswith("Result from")
+    )
     panel.query_entry.setText("1/0")
     panel.query_entry.returnPressed.emit()
-    assert panel.output_box.toPlainText().startswith("ZeroDivisionError") and "Query failed" in panel.status_line.text()
+    assert (
+        panel.output_box.toPlainText().startswith("ZeroDivisionError")
+        and "Query failed" in panel.status_line.text()
+    )
     clicker(panel, qt, "Clear Snapshot")
-    assert panel.query_namespace is None and panel.status_line.text().startswith("Snapshot cleared")
+    assert panel.query_namespace is None and panel.status_line.text().startswith(
+        "Snapshot cleared"
+    )
 
 
 def test_panel_when_closed_then_scope_finished_or_retained(console):
     module, qt, parent = console
     panel = module.show(qt, parent, embedded=True)
     event = NS(ignored=False, accepted=False)
-    event.ignore, event.accept = (lambda: setattr(event, "ignored", True)), (lambda: setattr(event, "accepted", True))
+    event.ignore, event.accept = (
+        (lambda: setattr(event, "ignored", True)),
+        (lambda: setattr(event, "accepted", True)),
+    )
     panel.scope.finish = lambda destroyed=False: False
     panel.closeEvent(event)
     assert event.ignored and panel in module._PANELS
@@ -171,7 +208,11 @@ def test_panel_when_closed_then_scope_finished_or_retained(console):
 
 def test_show_when_window_show_fails_then_released_or_kept(console, monkeypatch):
     module, qt, parent = console
-    monkeypatch.setattr(qt.QtGui.QWidget, "show", lambda self: (_ for _ in ()).throw(RuntimeError("no screen")))
+    monkeypatch.setattr(
+        qt.QtGui.QWidget,
+        "show",
+        lambda self: (_ for _ in ()).throw(RuntimeError("no screen")),
+    )
     with pytest.raises(RuntimeError, match="no screen"):
         module.show(qt, parent)
     assert module._PANELS == []
@@ -191,15 +232,21 @@ def test_main_and_build(console, monkeypatch, capsys):
     monkeypatch.setattr(module, "show", lambda q, p: seen.append(p))
     module.main()
     assert seen == [parent]
-    monkeypatch.setattr(module, "show", lambda q, p: (_ for _ in ()).throw(ValueError("nope")))
+    monkeypatch.setattr(
+        module, "show", lambda q, p: (_ for _ in ()).throw(ValueError("nope"))
+    )
     module.main()
     assert capsys.readouterr().out == f"{module.TITLE}: nope\n"
 
 
-def test_evaluate_when_host_tracer_reinstalls_itself_then_deadline_still_fires_and_tracer_restored(mod):
+def test_evaluate_when_host_tracer_reinstalls_itself_then_deadline_still_fires_and_tracer_restored(
+    mod,
+):
     saved = sys.gettrace()
 
-    def host(frame, event, arg):  # like coverage's C tracer: re-takes the global hook on every call
+    def host(
+        frame, event, arg
+    ):  # like coverage's C tracer: re-takes the global hook on every call
         sys.settrace(host)
         return host
 
@@ -208,14 +255,20 @@ def test_evaluate_when_host_tracer_reinstalls_itself_then_deadline_still_fires_a
 
     import signal
 
-    old_handler = signal.signal(signal.SIGALRM, hung)  # fail instead of hanging if the guard is lost
+    old_handler = signal.signal(
+        signal.SIGALRM, hung
+    )  # fail instead of hanging if the guard is lost
     signal.setitimer(signal.ITIMER_REAL, 5)
     sys.settrace(host)
     try:
         with pytest.raises(TimeoutError, match="exceeded 0.05 seconds"):
             mod.evaluate("while True:\n    pass", {"__builtins__": {}}, 0.05)
         with pytest.raises(TimeoutError):
-            mod.evaluate("[0 for _ in iter(int, 1)]", {"__builtins__": {"iter": iter, "int": int}}, 0.05)
+            mod.evaluate(
+                "[0 for _ in iter(int, 1)]",
+                {"__builtins__": {"iter": iter, "int": int}},
+                0.05,
+            )
         assert sys.gettrace() is host
     finally:
         sys.settrace(saved)

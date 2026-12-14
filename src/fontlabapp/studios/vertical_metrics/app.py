@@ -22,21 +22,52 @@ def show(
     (tests inject them); by default the live package, Fontport font and an
     embedded control-less read-only TMetrics are used.
     """
-    return configure(_kerning_app.show(
-        APP, register_tabs, parent=parent, package=package, font=font, preview=preview
-    ))
+    return configure(
+        _kerning_app.show(
+            APP,
+            register_tabs,
+            parent=parent,
+            package=package,
+            font=font,
+            preview=preview,
+        )
+    )
 
 
-def show_font_metrics(parent: Any = None, *, package: Any = None, font: Any = None, preview: Any = None) -> Any:
+def show_font_metrics(
+    parent: Any = None, *, package: Any = None, font: Any = None, preview: Any = None
+) -> Any:
     """Open the Font Info metrics table and whole-font calculation routes."""
-    return configure(_kerning_app.show(APP, register_tabs, parent=parent, package=package, font=font,
-                             preview=preview, title="Font Metrics", tab_titles=("Metrics table", "Calculate")))
+    return configure(
+        _kerning_app.show(
+            APP,
+            register_tabs,
+            parent=parent,
+            package=package,
+            font=font,
+            preview=preview,
+            title="Font Metrics",
+            tab_titles=("Metrics table", "Calculate"),
+        )
+    )
 
 
-def show_vertical_metrics(parent: Any = None, *, package: Any = None, font: Any = None, preview: Any = None) -> Any:
+def show_vertical_metrics(
+    parent: Any = None, *, package: Any = None, font: Any = None, preview: Any = None
+) -> Any:
     """Open alignment zones and the vertical-metrics diagram."""
-    return configure(_kerning_app.show(APP, register_tabs, parent=parent, package=package, font=font,
-                             preview=preview, title="Vertical Metrics", tab_titles=("Zones", "Diagram")))
+    return configure(
+        _kerning_app.show(
+            APP,
+            register_tabs,
+            parent=parent,
+            package=package,
+            font=font,
+            preview=preview,
+            title="Vertical Metrics",
+            tab_titles=("Zones", "Diagram"),
+        )
+    )
 
 
 def configure(shell: Any) -> Any:
@@ -55,15 +86,23 @@ def configure(shell: Any) -> Any:
         preview = panel.edited if hasattr(panel, "values") else panel.refresh
         if hasattr(panel, "show_plan") and not hasattr(panel, "values"):
             preview = panel.show_plan
-        shell.set_actions(panel.widget, refresh=panel.refresh, preview=preview,
-                          apply=lambda panel=panel: apply_current(panel),
-                          ready=lambda panel=panel: bool(get(panel.apply_button.isEnabled)),
-                          dirty=lambda panel=panel: dirty(panel))
+        shell.set_actions(
+            panel.widget,
+            refresh=panel.refresh,
+            preview=preview,
+            apply=lambda panel=panel: apply_current(panel),
+            ready=lambda panel=panel: bool(get(panel.apply_button.isEnabled)),
+            dirty=lambda panel=panel: dirty(panel),
+        )
         for field in vars(panel).values():
             if isinstance(field, MasterTable):
-                shell.connect(field.view.itemChanged, lambda *args: shell._update_actions())
+                shell.connect(
+                    field.view.itemChanged, lambda *args: shell._update_actions()
+                )
             elif isinstance(field, QtGui.QComboBox):
-                shell.connect(field.currentIndexChanged, lambda *args: shell._update_actions())
+                shell.connect(
+                    field.currentIndexChanged, lambda *args: shell._update_actions()
+                )
             elif isinstance(field, QtGui.QSpinBox):
                 shell.connect(field.valueChanged, lambda *args: shell._update_actions())
             elif isinstance(field, QtGui.QCheckBox):
@@ -71,14 +110,20 @@ def configure(shell: Any) -> Any:
         for button in buttons(panel.layout):
             if button is panel.apply_button:
                 button.clicked.disconnect()
-                shell.connect(button.clicked, lambda *args, panel=panel: apply_current(panel))
+                shell.connect(
+                    button.clicked, lambda *args, panel=panel: apply_current(panel)
+                )
             elif get(button.text) == "Refresh":
                 button.clicked.disconnect()
-                shell.connect(button.clicked, lambda *args: shell._run_action("refresh"))
+                shell.connect(
+                    button.clicked, lambda *args: shell._run_action("refresh")
+                )
             shell.connect(button.clicked, lambda *args: shell._update_actions())
         discard = QtGui.QPushButton("Discard preview", panel.widget)
         panel.layout.addWidget(discard)
-        shell.connect(discard.clicked, lambda *args, panel=panel: panel.run(panel.refresh))
+        shell.connect(
+            discard.clicked, lambda *args, panel=panel: panel.run(panel.refresh)
+        )
     return shell
 
 
@@ -86,6 +131,7 @@ def apply_current(panel: Any) -> Any:
     def apply() -> Any:
         panel.tool.shell.package()
         return panel.apply()
+
     return panel.run(apply)
 
 
@@ -94,8 +140,11 @@ def dirty(panel: Any) -> bool:
     from .._kerning_ui import get
 
     if hasattr(panel, "values"):
-        return any(panel.grid.cell(row, col + 1) != f"{number:g}"
-                   for row, (_, values) in enumerate(panel.values) for col, number in enumerate(values))
+        return any(
+            panel.grid.cell(row, col + 1) != f"{number:g}"
+            for row, (_, values) in enumerate(panel.values)
+            for col, number in enumerate(values)
+        )
     return bool(get(panel.apply_button.isEnabled))
 
 

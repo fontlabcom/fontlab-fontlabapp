@@ -28,9 +28,13 @@ import importlib
 
 TITLE = "FontParts Kerning Editor Demo"
 MODULES = ("fly.ap.fontui.kerning", "fly.ap.fontui.kerning_view")
-CAPTION = "Edits go to a sample font in memory. Built from " + " and ".join(MODULES) + "."
+CAPTION = (
+    "Edits go to a sample font in memory. Built from " + " and ".join(MODULES) + "."
+)
 IDLE = "Nothing applied yet."
-MISSING = "This demo needs the fontport extra: pip install 'fontlab-fontlabapp[fontport]'."
+MISSING = (
+    "This demo needs the fontport extra: pip install 'fontlab-fontlabapp[fontport]'."
+)
 _HANDLES: list = []  # each open demo stays referenced until its window closes
 SHAPES = (  # name, Unicode, width, closed contours (outer clockwise, holes counter-clockwise)
     ("A", 65, 600, [[(0, 0), (300, 700), (600, 0)]]),
@@ -96,7 +100,9 @@ def notify(title: str, text: str, details: str = "") -> None:
     from fly.ap.qt.dialogs import create_message_box, run_message_box
 
     qt = fly.qt
-    box = create_message_box(qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details)
+    box = create_message_box(
+        qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details
+    )
     box.setWindowTitle(title)
     run_message_box(box, qt.QtGui.QMessageBox.Ok)
 
@@ -105,7 +111,13 @@ class Demo:
     """One open window: the editor, its signal scope and the dialog that hosts it."""
 
     def __init__(self, qt, scope_type, font) -> None:
-        self.qt, self.font, self.editor, self.owned, self.status = qt, font, None, None, None
+        self.qt, self.font, self.editor, self.owned, self.status = (
+            qt,
+            font,
+            None,
+            None,
+            None,
+        )
         self.problems: list = []
         self.scope = scope_type(self.problems.append)
 
@@ -126,7 +138,9 @@ class Demo:
 
     def applied(self, font, pairs) -> None:
         """Show the result of an Apply or Delete on the sample font."""
-        self.status.setText(f"Applied to the sample font in memory: {len(pairs)} explicit pairs.")
+        self.status.setText(
+            f"Applied to the sample font in memory: {len(pairs)} explicit pairs."
+        )
 
     def on_finished(self, *args) -> None:
         """Release after Qt's dispatch returns, never from inside it."""
@@ -140,7 +154,11 @@ class Demo:
         from fly.ap.qt.widgets import release_owned
 
         if not release_owned(self.scope, self.owned, self.problems, (self.editor,)):
-            notify(TITLE, "Qt refused part of the release; the window is kept open.", "\n".join(map(str, self.problems)))
+            notify(
+                TITLE,
+                "Qt refused part of the release; the window is kept open.",
+                "\n".join(map(str, self.problems)),
+            )
         elif self in _HANDLES:
             _HANDLES.remove(self)
 
@@ -154,14 +172,20 @@ def main() -> None:
 
     qt = fly.qt
     try:
-        for module in MODULES:  # the first one names the fontport extra when it is missing
+        for (
+            module
+        ) in MODULES:  # the first one names the fontport extra when it is missing
             importlib.import_module(module)
         demo = Demo(qt, Scope, SampleFont(sample_ufo()))
     except ImportError as error:
         # Only a missing extra package is the extra's fault; name any other failure as it is.
         culprit = error.name or getattr(error.__cause__, "name", None) or ""
         absent = culprit.partition(".")[0] in ("fontlab_fontport", "ufoLib2")
-        notify(TITLE, MISSING if absent else "An App module could not be imported.", str(error))
+        notify(
+            TITLE,
+            MISSING if absent else "An App module could not be imported.",
+            str(error),
+        )
         return
     _HANDLES.append(demo)
     try:

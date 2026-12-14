@@ -141,8 +141,7 @@ def _coordinate_safe(layer: Any, outlines: Any) -> bool:
     return all(
         shape in outlines.outline_shapes(layer)[0]
         and tuple(
-            getattr(shape.transform, key)()
-            for key in ("m11", "m12", "m21", "m22")
+            getattr(shape.transform, key)() for key in ("m11", "m12", "m21", "m22")
         )
         == (1, 0, 0, 1)
         and all(isfinite(getattr(shape.transform, key)()) for key in ("dx", "dy"))
@@ -159,11 +158,13 @@ def _local_coordinates(after: tuple, state: tuple) -> tuple:
         nodes = []
         for node in contour.nodes:
             x, y = node.x - dx, node.y - dy
-            if (
-                not all(isfinite(v) for v in (x, y))
-                or (x + dx, y + dy) != (node.x, node.y)
+            if not all(isfinite(v) for v in (x, y)) or (x + dx, y + dy) != (
+                node.x,
+                node.y,
             ):
-                raise ValueError("Filter coordinates cannot be represented in this shape")
+                raise ValueError(
+                    "Filter coordinates cannot be represented in this shape"
+                )
             nodes.append(replace(node, x=x, y=y))
         local.append(replace(contour, nodes=tuple(nodes)))
     return tuple(local)
@@ -186,9 +187,9 @@ def _targets_safe(layer: Any, removed: tuple[int, ...], outlines: Any) -> bool:
 def _unsafe_rows(layer: Any, outlines: Any) -> list[Any]:
     """Say why coordinate edits were refused, so the status is never a bare name."""
     notes = outlines.outline_shapes(layer)[1]
-    reasons = dict.fromkeys(
-        note.removesuffix(", kept") for note in notes
-    ) or {"shared or transformed outline": None}
+    reasons = dict.fromkeys(note.removesuffix(", kept") for note in notes) or {
+        "shared or transformed outline": None
+    }
     return [outlines.Change("coordinates", "", f"{why}, skipped") for why in reasons]
 
 
@@ -344,7 +345,9 @@ class LayerEditEditor:
                 raise ValueError("Filter source coordinates changed")
             return change
         if len(edits) != 1 or not isinstance(edits[0], _Deletion):
-            raise ValueError("Filter deletion requires an original contour identity fence")
+            raise ValueError(
+                "Filter deletion requires an original contour identity fence"
+            )
         change = edits[0]
         if _native_state(layer) != change.state:
             raise ValueError("Filter deletion plan is stale")
@@ -363,10 +366,13 @@ class LayerEditEditor:
             for index in indices
         ):
             raise ValueError("Filter cannot edit a shared or transformed outline")
-        return replace(change, targets=tuple(
-            (*rows[index], int(rows[index][1].id))
-            for index in sorted(indices, reverse=True)
-        ))
+        return replace(
+            change,
+            targets=tuple(
+                (*rows[index], int(rows[index][1].id))
+                for index in sorted(indices, reverse=True)
+            ),
+        )
 
     def write(self, layer: Any, steps: Any) -> None:
         """Write coordinates in place or remove contours from their owning shapes."""
@@ -408,9 +414,9 @@ class LayerEditEditor:
                         steps.state, steps.local
                     )
                 )
-                if not _drift_free(actual, steps.after, _split_contours) or not _drift_free(
-                    state, expected, _split_state
-                ):
+                if not _drift_free(
+                    actual, steps.after, _split_contours
+                ) or not _drift_free(state, expected, _split_state):
                     errors.append(
                         "coordinates or native node state changed after Filter write"
                     )

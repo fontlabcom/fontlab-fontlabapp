@@ -19,7 +19,6 @@ Idea from the Qt/PyQt examples (Riverbank Computing, Nokia, 2010-2013).
 Independent rewrite. Apache-2.0.
 """
 
-
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -99,7 +98,11 @@ def show(qt: Any, parent: Any, *, embedded: bool = False) -> Any:
 
         def __init__(self) -> None:
             """Initialize the owned controls and the local draft state."""
-            gui.QWidget.__init__(self, parent, core.Qt.WindowFlags(core.Qt.Tool | core.Qt.WindowStaysOnTopHint))
+            gui.QWidget.__init__(
+                self,
+                parent,
+                core.Qt.WindowFlags(core.Qt.Tool | core.Qt.WindowStaysOnTopHint),
+            )
             self.connections: list[tuple[Any, Callable[..., Any]]] = []
             self.dirty = False
             self.closed = False
@@ -243,6 +246,7 @@ def handoff_letter(
 def current_font_label() -> str:
     """Read the current font's family and numeric version for the project field."""
     from fontlabapp import _native
+
     fl = _native("fontlab")
 
     font = fl.CurrentFont()
@@ -324,6 +328,7 @@ def _populate(panel: Any, qt: Any) -> None:
 def main() -> None:
     """Open through Fly. Never create an application or run a global event loop."""
     from fontlabapp import _native
+
     fl = _native("fontlab")
     qt = _native("PythonQt")
 

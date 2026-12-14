@@ -29,7 +29,9 @@ def notify(title: str, text: str, details: str = "") -> None:
     from fly.ap.qt.dialogs import create_message_box, run_message_box
 
     qt = fly.qt
-    box = create_message_box(qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details)
+    box = create_message_box(
+        qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details
+    )
     box.setWindowTitle(title)
     run_message_box(box, qt.QtGui.QMessageBox.Ok)
 
@@ -46,7 +48,9 @@ def count_lines(package, glyphs: list) -> list[str]:
                 continue
             try:
                 horizontal, vertical = hint_counts(layer)
-                lines.append(f"{glyph.name} / {master}: {horizontal} horizontal, {vertical} vertical")
+                lines.append(
+                    f"{glyph.name} / {master}: {horizontal} horizontal, {vertical} vertical"
+                )
             except (ValueError, RuntimeError) as error:
                 lines.append(f"{glyph.name} / {master}: unreadable ({error})")
     return lines
@@ -59,7 +63,9 @@ def main() -> None:
 
     package = current_package()
     if package is None:
-        notify(TITLE, "Open a font and select glyphs first. This demo reads their hints.")
+        notify(
+            TITLE, "Open a font and select glyphs first. This demo reads their hints."
+        )
         return
     try:
         glyphs = selected_glyphs(package)
@@ -67,9 +73,15 @@ def main() -> None:
         notify(TITLE, f"The selection could not be read: {error}")
         return
     if not glyphs:
-        notify(TITLE, "Select glyphs in a Font window first. This demo reads their hints.")
+        notify(
+            TITLE, "Select glyphs in a Font window first. This demo reads their hints."
+        )
         return
-    notify(TITLE, f"Hint counts of {min(len(glyphs), MAX_GLYPHS)} glyphs. Nothing was changed.", "\n".join(count_lines(package, glyphs)))
+    notify(
+        TITLE,
+        f"Hint counts of {min(len(glyphs), MAX_GLYPHS)} glyphs. Nothing was changed.",
+        "\n".join(count_lines(package, glyphs)),
+    )
 
 
 if __name__ == "__main__":

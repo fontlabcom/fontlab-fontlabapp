@@ -56,7 +56,9 @@ def _workspace(monkeypatch, source, package):
     monkeypatch.setattr(api, "_native", lambda name: natives[name])
 
 
-def test_legacy_font_without_id_when_saved_path_matches_then_selection_read(source, monkeypatch):
+def test_legacy_font_without_id_when_saved_path_matches_then_selection_read(
+    source, monkeypatch
+):
     source.font = LegacyFont("/fonts/A.vfj")
     _workspace(monkeypatch, source, NS(isNull=False, fgId=700, path="/fonts/A.vfj"))
     assert api.names_font_window_selection(expected_fg_id=700) == ["A", "C"]
@@ -67,11 +69,16 @@ def test_legacy_font_without_id_when_saved_path_matches_then_selection_read(sour
     [
         ("/fonts/A.vfj", NS(isNull=False, fgId=700, path="/fonts/B.vfj")),  # other file
         ("", NS(isNull=False, fgId=700, path="")),  # unsaved: no identity
-        ("/fonts/A.vfj", NS(isNull=False, fgId=701, path="/fonts/A.vfj")),  # other package
+        (
+            "/fonts/A.vfj",
+            NS(isNull=False, fgId=701, path="/fonts/A.vfj"),
+        ),  # other package
         ("/fonts/A.vfj", None),  # no current package
     ],
 )
-def test_legacy_font_without_id_when_identity_unproven_then_refused(source, monkeypatch, path, package):
+def test_legacy_font_without_id_when_identity_unproven_then_refused(
+    source, monkeypatch, path, package
+):
     source.font = LegacyFont(path)
     _workspace(monkeypatch, source, package)
     with pytest.raises(ValueError, match="carrier"):

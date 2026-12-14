@@ -100,7 +100,9 @@ def check_moves(layer: Any, moves: Iterable[Move]) -> None:
             or abs(node.y - y) > 0.5
             or (smooth is not None and bool(node.smooth) != smooth)
         ):
-            raise RuntimeError(f"{layer.name}: a node differs from the plan. {UNDO_HINT}")
+            raise RuntimeError(
+                f"{layer.name}: a node differs from the plan. {UNDO_HINT}"
+            )
 
 
 def chosen_masters(
@@ -119,7 +121,9 @@ def chosen_masters(
     pairs: set[tuple[str, str]] = set()
     for owner, glyph, layer in occurrences:
         if package_id is not None and owner != package_id:
-            raise ValueError("Selected layers belong to another font; reload selection.")
+            raise ValueError(
+                "Selected layers belong to another font; reload selection."
+            )
         pairs.add((glyph, layer))
     return list(dict.fromkeys(layer for _, layer in sorted(pairs))), pairs
 
@@ -173,7 +177,9 @@ def selection_changes(layer: Any, value: float, linear: Linear) -> list[Change]:
                    f"centre {centre[0]:g}, {centre[1]:g}", (moves, placed))]  # fmt: skip
 
 
-def write_selection(steps: Iterable[tuple[list[Move], list[tuple[Any, Affine]]]]) -> None:
+def write_selection(
+    steps: Iterable[tuple[list[Move], list[tuple[Any, Affine]]]],
+) -> None:
     """``SelectionEditor.write``: node moves, then whole component matrices."""
     from PythonQt import QtGui
 
@@ -184,7 +190,9 @@ def write_selection(steps: Iterable[tuple[list[Move], list[tuple[Any, Affine]]]]
             shape.changed()
 
 
-def check_selection(layer: Any, steps: Iterable[tuple[list[Move], list[tuple[Any, Affine]]]]) -> None:
+def check_selection(
+    layer: Any, steps: Iterable[tuple[list[Move], list[tuple[Any, Affine]]]]
+) -> None:
     """``SelectionEditor.check``: read every moved node and component matrix back."""
     for moves, placed in steps:
         check_moves(layer, moves)

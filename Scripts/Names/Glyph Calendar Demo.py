@@ -21,7 +21,9 @@ def notify(title: str, text: str) -> None:
     from fly.ap.qt.dialogs import create_message_box, run_message_box
 
     qt = fly.qt
-    box = create_message_box(qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),))
+    box = create_message_box(
+        qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),)
+    )
     box.setWindowTitle(title)
     run_message_box(box, qt.QtGui.QMessageBox.Ok)
 

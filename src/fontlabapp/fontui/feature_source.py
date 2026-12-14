@@ -98,7 +98,9 @@ def create_source_input(
                 self._report("Unobserved replacement document: persistence refused.")
             if value(self.document(), "revision") != self.revision:
                 self.quarantined = True
-            if self.quarantined or document_raw_text(qt, self.document()) != raw(self.accepted):
+            if self.quarantined or document_raw_text(qt, self.document()) != raw(
+                self.accepted
+            ):
                 return None
             return self.accepted
 

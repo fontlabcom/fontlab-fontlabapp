@@ -48,7 +48,10 @@ def object_choices(gui: Any, owner: Any) -> list[tuple[str, Any]]:
     """Capture direct targets with GC paused during native-list conversion only."""
     if owner is None:
         raise ValueError("FontLab's main window is required.")
-    targets = [("Main window", owner), ("Focused widget at panel open", gui.QApplication.focusWidget())]
+    targets = [
+        ("Main window", owner),
+        ("Focused widget at panel open", gui.QApplication.focusWidget()),
+    ]
     was_enabled = gc.isenabled()
     gc.disable()
     try:
@@ -65,9 +68,17 @@ def object_choices(gui: Any, owner: Any) -> list[tuple[str, Any]]:
 def slot_report(owner: Any, method_kinds: Any) -> str:
     """Read only declared signals/slots; give a usable fallback on older bindings."""
     if owner is None:
-        raise ValueError("The selected widget is absent or destroyed. Run the tool again.")
-    result = {"class": "", "signals": [], "slots": [], "invoked": False,
-              "availability": "available", "PythonQt rules": PYTHONQT_RULES}
+        raise ValueError(
+            "The selected widget is absent or destroyed. Run the tool again."
+        )
+    result = {
+        "class": "",
+        "signals": [],
+        "slots": [],
+        "invoked": False,
+        "availability": "available",
+        "PythonQt rules": PYTHONQT_RULES,
+    }
     try:
         meta = owner.metaObject()
         result["class"] = str(meta.className())
@@ -77,20 +88,30 @@ def slot_report(owner: Any, method_kinds: Any) -> str:
             group = groups.get(method.methodType())
             if group is not None:
                 payload = method.methodSignature().data()
-                signature = payload.decode("utf-8") if isinstance(payload, bytes) else str(payload)
+                signature = (
+                    payload.decode("utf-8")
+                    if isinstance(payload, bytes)
+                    else str(payload)
+                )
                 result[group].append(signature)
         for group in ("signals", "slots"):
             result[group] = sorted(set(result[group]))
     except (AttributeError, TypeError, RuntimeError, ValueError) as error:
-        result.update(signals=[], slots=[], availability="not available on this build",
-                      detail=f"{type(error).__name__}: {error}")
+        result.update(
+            signals=[],
+            slots=[],
+            availability="not available on this build",
+            detail=f"{type(error).__name__}: {error}",
+        )
     return json.dumps(result, ensure_ascii=True, indent=2)
 
 
 _PANELS: list[Any] = []
 
 
-def show(qt: Any, parent: Any, *, embedded: bool = False, target_owner: Any = None) -> Any:
+def show(
+    qt: Any, parent: Any, *, embedded: bool = False, target_owner: Any = None
+) -> Any:
     """Open an owned tool window; use App to fence and disconnect callbacks."""
     import fontlabapp.core.signals.scope as signals
 
@@ -100,7 +121,11 @@ def show(qt: Any, parent: Any, *, embedded: bool = False, target_owner: Any = No
         """Keep controls and callback references until native cleanup succeeds."""
 
         def __init__(self) -> None:
-            gui.QWidget.__init__(self, parent, core.Qt.WindowFlags(core.Qt.Tool | core.Qt.WindowStaysOnTopHint))
+            gui.QWidget.__init__(
+                self,
+                parent,
+                core.Qt.WindowFlags(core.Qt.Tool | core.Qt.WindowStaysOnTopHint),
+            )
             self.setWindowTitle(TITLE)
             self.setAttribute(core.Qt.WA_QuitOnClose, False)
             self.resize(700, 500)
@@ -110,7 +135,9 @@ def show(qt: Any, parent: Any, *, embedded: bool = False, target_owner: Any = No
             self.status_line = gui.QLabel(HELP, self)
             self.status_line.setWordWrap(True)
             self.box.addWidget(self.status_line)
-            self.scope = signals.Scope(lambda error: self.status_line.setText(str(error)))
+            self.scope = signals.Scope(
+                lambda error: self.status_line.setText(str(error))
+            )
             self.scope.connect(self.destroyed, lambda *args: self.release_owner())
             # One scope per target: a destroyed native emitter cannot be disconnected.
             self.target_scopes: list[Any] = []
@@ -158,11 +185,15 @@ def show(qt: Any, parent: Any, *, embedded: bool = False, target_owner: Any = No
             """Read the selected target; missing metadata leaves the rules visible."""
             import fontlabapp.qt.properties as properties
 
-            self.output_box.setPlainText(json.dumps({"PythonQt rules": PYTHONQT_RULES}, indent=2))
+            self.output_box.setPlainText(
+                json.dumps({"PythonQt rules": PYTHONQT_RULES}, indent=2)
+            )
             index = int(properties.value(self.target_picker, "currentIndex"))
             if not 0 <= index < len(self.targets):
                 raise ValueError("Choose an available widget.")
-            report = slot_report(self.targets[index], getattr(core, "QMetaMethod", None))
+            report = slot_report(
+                self.targets[index], getattr(core, "QMetaMethod", None)
+            )
             self.output_box.setPlainText(report)
             self.status_line.setText(json.loads(report)["availability"])
 
@@ -174,16 +205,22 @@ def show(qt: Any, parent: Any, *, embedded: bool = False, target_owner: Any = No
         panel.target_picker = gui.QComboBox(panel)
         for index, (label, target) in enumerate(choices):
             panel.target_picker.addItem(label)
-            panel.target_scopes.append(signals.Scope(lambda error: panel.status_line.setText(str(error))))
+            panel.target_scopes.append(
+                signals.Scope(lambda error: panel.status_line.setText(str(error)))
+            )
             if target is not None:
                 panel.target_scopes[index].connect(
-                    target.destroyed, lambda *args, index=index: panel.forget_target(index))
+                    target.destroyed,
+                    lambda *args, index=index: panel.forget_target(index),
+                )
         panel.box.addWidget(panel.target_picker)
         panel.output_box = gui.QPlainTextEdit(panel)
         panel.output_box.setReadOnly(True)
         panel.box.addWidget(panel.output_box)
         panel.add_button("Read Reference", panel.read_slots)
-        panel.output_box.setPlainText(json.dumps({"PythonQt rules": PYTHONQT_RULES}, indent=2))
+        panel.output_box.setPlainText(
+            json.dumps({"PythonQt rules": PYTHONQT_RULES}, indent=2)
+        )
         if not embedded:
             panel.show()
     except Exception:
@@ -200,6 +237,7 @@ def show(qt: Any, parent: Any, *, embedded: bool = False, target_owner: Any = No
 def main() -> None:
     """Resolve the running FontLab window lazily; never create an application."""
     from fontlabapp import _native
+
     fl = _native("fontlab")
     qt = _native("PythonQt")
 
@@ -213,7 +251,12 @@ def build(parent: Any = None) -> Any:
     """Build the original controls as a hidden child for an owned lab tab."""
     from fontlabapp import _native
 
-    return show(_native("PythonQt"), parent, embedded=True, target_owner=_native("fontlab").MainWindow())
+    return show(
+        _native("PythonQt"),
+        parent,
+        embedded=True,
+        target_owner=_native("fontlab").MainWindow(),
+    )
 
 
 if __name__ == "__main__":

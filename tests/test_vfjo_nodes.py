@@ -41,7 +41,9 @@ def test_parse_when_unknown_flags_then_kept_in_order():
 
 
 def test_format_when_flags_built_then_canonical_order():
-    n = Node(points=((1, 2),), close=True, g2=True, offcurve=True, smooth=True, flags=("x",))
+    n = Node(
+        points=((1, 2),), close=True, g2=True, offcurve=True, smooth=True, flags=("x",)
+    )
     assert n.format() == "1 2 s o g2 c x"
 
 
@@ -100,7 +102,14 @@ def test_mapped_when_fn_then_point_count_kept():
 
 @pytest.mark.parametrize(
     ("value", "text"),
-    [(583, "583"), (-16, "-16"), (722.507, "722.507"), (1.0004, "1"), (2.5, "2.5"), (-0.0, "0")],
+    [
+        (583, "583"),
+        (-16, "-16"),
+        (722.507, "722.507"),
+        (1.0004, "1"),
+        (2.5, "2.5"),
+        (-0.0, "0"),
+    ],
 )
 def test_format_number(value, text):
     assert format_number(value) == text

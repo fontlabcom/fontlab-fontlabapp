@@ -540,12 +540,15 @@ class Dialog(FontInfoDialog):
 
 def panel_type() -> type:
     """Add studio sorting and keyboard access without changing the retained action API."""
+
     class StudioDialog(Dialog):
         def rows(self, headings: Any, rows: Any) -> None:
             """Refill before sorting; retain numeric indices and keyboard row access."""
             self.table.setSortingEnabled(False)
             super().rows(headings, rows)
-            self.table.horizontalHeader().setSectionResizeMode(QtGui.QHeaderView.Interactive)
+            self.table.horizontalHeader().setSectionResizeMode(
+                QtGui.QHeaderView.Interactive
+            )
             self.table.setSelectionBehavior(QtGui.QAbstractItemView.SelectRows)
             self.table.setSelectionMode(QtGui.QAbstractItemView.SingleSelection)
             self.table.setFocusPolicy(QtCore.Qt.StrongFocus)

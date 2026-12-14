@@ -147,7 +147,14 @@ def autohint(rows: Sequence[Row], facts: Any, allow_bases: bool) -> dict[str, An
 
     todo = [r for r in rows if not r.note]
     if not todo:
-        return {"pending_updates": (), "pending_note": "", "layers": 0, "glyphs": 0, "after": {}, "mismatches": []}
+        return {
+            "pending_updates": (),
+            "pending_note": "",
+            "layers": 0,
+            "glyphs": 0,
+            "after": {},
+            "mismatches": [],
+        }
     glyphs = list({str(r.glyph.name): r.glyph for r in todo}.values())
 
     def mutate() -> None:
@@ -165,7 +172,8 @@ def autohint(rows: Sequence[Row], facts: Any, allow_bases: bool) -> dict[str, An
         TITLE, [r.layer for r in todo], glyphs, mutate,
         operation="geometry", facts=facts, allow_bases=allow_bases, read_back=read_back,
     )  # fmt: skip
-    return {"pending_note": done.pending_note, 
+    return {
+        "pending_note": done.pending_note,
         "pending_updates": done.pending_updates,
         "layers": len(todo),
         "glyphs": len(glyphs),
@@ -174,4 +182,3 @@ def autohint(rows: Sequence[Row], facts: Any, allow_bases: bool) -> dict[str, An
         },
         "mismatches": list(done.mismatches),
     }
-

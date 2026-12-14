@@ -144,8 +144,12 @@ class Dialog(FeaturesDialog):
 
     def proof_text(self) -> str:
         """Compare valid component sequences and their ligature glyphs."""
-        return "".join("/" + name for glyph, inputs, state in self.rows
-                       if state == "Ready" for name in [*inputs.split(), glyph])
+        return "".join(
+            "/" + name
+            for glyph, inputs, state in self.rows
+            if state == "Ready"
+            for name in [*inputs.split(), glyph]
+        )
 
     def apply(self) -> None:
         """Perform the selected original tool action on its valid preview."""
@@ -157,5 +161,3 @@ class Dialog(FeaturesDialog):
 def main() -> Any:
     """Replace this tool through the shared owned-window registry."""
     return show_script_dialog(Dialog, KEY)
-
-

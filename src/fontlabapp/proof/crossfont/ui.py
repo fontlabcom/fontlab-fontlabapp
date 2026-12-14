@@ -1,6 +1,7 @@
 # this_file: src/fontlabapp/proof/crossfont/ui.py
 # SPDX-License-Identifier: Apache-2.0
 """Own two lazy, literal, selectable snapshot reports without changing user Output."""
+
 from typing import Any
 from time import monotonic
 from fontlabapp import _native
@@ -9,6 +10,7 @@ import fontlabapp.proof.crossfont.native as native
 from fontlabapp.core.completion import install
 from fontlabapp.core.scripting import close_script_dialog, show_script_dialog
 from fontlabapp.proof.text_holder.editor import editor_type, literal_text
+
 
 def dialog_type(composites: bool, qt: Any = None) -> type:
     """Bind the complete original output to injected Qt or the actual PythonQt host."""
@@ -19,11 +21,13 @@ def dialog_type(composites: bool, qt: Any = None) -> type:
 
     class Output(editor_type(qt)):
         """Native read-only interaction plus literal selection MIME export."""
+
         def inputMethodEvent(self, event: Any) -> None:
             event.ignore()
 
     class Dialog(gui.QDialog):
         """Snapshot the source-defined font domain on each explicit Refresh."""
+
         def __init__(self, parent: Any = None) -> None:
             gui.QDialog.__init__(self, parent)
             self._connections = []
@@ -32,8 +36,18 @@ def dialog_type(composites: bool, qt: Any = None) -> type:
             self._completion_lifetime = install(self, key)
             self._completion_lifetime.on_destroyed.append(self.retire)
             try:
-                self.setWindowTitle("Report Composite Differences" if composites else "Report Glyph Set Differences")
-                self.setWindowFlags(core.Qt.Window | core.Qt.WindowTitleHint | core.Qt.WindowSystemMenuHint | core.Qt.WindowCloseButtonHint | core.Qt.WindowMinimizeButtonHint)
+                self.setWindowTitle(
+                    "Report Composite Differences"
+                    if composites
+                    else "Report Glyph Set Differences"
+                )
+                self.setWindowFlags(
+                    core.Qt.Window
+                    | core.Qt.WindowTitleHint
+                    | core.Qt.WindowSystemMenuHint
+                    | core.Qt.WindowCloseButtonHint
+                    | core.Qt.WindowMinimizeButtonHint
+                )
                 self.setModal(False)
                 self.resize(720, 480)
                 root = gui.QVBoxLayout(self)
@@ -48,7 +62,13 @@ def dialog_type(composites: bool, qt: Any = None) -> type:
                 for widget in (self.status, self.refresh_button, self.close_button):
                     footer.addWidget(widget)
                 root.addLayout(footer)
-                for signal, slot in ((self.refresh_button.clicked, lambda *args: self.refresh()), (self.close_button.clicked, lambda *args: None if self._closed else self.close())):
+                for signal, slot in (
+                    (self.refresh_button.clicked, lambda *args: self.refresh()),
+                    (
+                        self.close_button.clicked,
+                        lambda *args: None if self._closed else self.close(),
+                    ),
+                ):
                     signal.connect(slot)
                     self._connections.append((signal, slot))
                 self.refresh()
@@ -79,8 +99,14 @@ def dialog_type(composites: bool, qt: Any = None) -> type:
                     return
                 self.output.setPlainText(text)
                 if literal_text(self.output) != text:
-                    raise ValueError("The host cannot preserve the complete report text")
-                self.status.setText("Current font → first other open font." if composites else "Current font → every other open font.")
+                    raise ValueError(
+                        "The host cannot preserve the complete report text"
+                    )
+                self.status.setText(
+                    "Current font → first other open font."
+                    if composites
+                    else "Current font → every other open font."
+                )
             except Exception as error:
                 if not self._closed:
                     self.output.clear()
@@ -105,7 +131,9 @@ def dialog_type(composites: bool, qt: Any = None) -> type:
                 self._closed = True
             finally:
                 self._closing = False
+
     return Dialog
+
 
 def open_report(*, composites: bool = False) -> Any:
     """Replace only the same owned report, keeping the other report independent."""

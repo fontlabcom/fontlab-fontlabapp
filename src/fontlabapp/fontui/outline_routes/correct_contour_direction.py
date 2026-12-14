@@ -105,4 +105,10 @@ def main() -> Any:
 if __name__ == "__main__":
     main()
 
-__all__ = ['ReverseEditor', 'direction_changes', 'final_smooth_points', 'main', 'wrong_contours']
+__all__ = [
+    "ReverseEditor",
+    "direction_changes",
+    "final_smooth_points",
+    "main",
+    "wrong_contours",
+]

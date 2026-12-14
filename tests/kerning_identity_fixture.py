@@ -1,5 +1,6 @@
 # this_file: tests/kerning_identity_fixture.py
 """Owned explicit native pair and history model; no @notation encoding."""
+
 from copy import deepcopy
 from types import SimpleNamespace as NS
 
@@ -72,5 +73,3 @@ def owned_font(monkeypatch, reverse=False):
     monkeypatch.setattr(scripting, "_native", lambda _: native)
     monkeypatch.setattr(batch, "_native", lambda _: native)
     return font, kerns, history
-
-

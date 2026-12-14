@@ -8,7 +8,11 @@ from types import SimpleNamespace as NS
 import pytest
 
 from fontlabapp.plugins import snapshot
-from fontlabapp.plugins.backend import EditorBackend, NativeCanvasBackend, select_backend
+from fontlabapp.plugins.backend import (
+    EditorBackend,
+    NativeCanvasBackend,
+    select_backend,
+)
 from fontlabapp.plugins.reporter import Reporter
 from paint_safety import Spy, assert_paint_safe, recorder
 
@@ -1161,7 +1165,9 @@ def test_painter_when_successful_append_reenters_then_every_handle_remains_owned
     qt, fontlab = runtime(active)
     errors, crossings = [], []
     backend = NativeCanvasBackend(
-        qt, fontlab, lambda error, source: errors.append(error),
+        qt,
+        fontlab,
+        lambda error, source: errors.append(error),
         items=lambda get: list(get()),
     )
     token = backend.register(Example(), qt, None)
@@ -1193,7 +1199,9 @@ def test_painter_when_successful_append_reenters_then_every_handle_remains_owned
     assert len(candidate.appended) == 1, "the in-flight native append succeeds"
     if transition == "reuse":
         backend._timer.timeout.slots[0]()
-        assert len(replacement.appended) == 1, "current polling does not duplicate painters"
+        assert len(replacement.appended) == 1, (
+            "current polling does not duplicate painters"
+        )
     backend.close()
     assert candidate.removed == [row[0] for row in candidate.appended], (
         "a successful append must be removed even when its reporter disappeared in flight"
@@ -1347,7 +1355,9 @@ def test_late_painter_cleanup_when_native_refuses_then_replacement_stays_owned(
     backend._timer.timeout.slots[0]()
     assert len(current.appended) == 1
     old.appended[0][1](object(), object())
-    assert errors == [failure], "failed-cleanup painter is inert and not automatically retried"
+    assert errors == [failure], (
+        "failed-cleanup painter is inert and not automatically retried"
+    )
     backend.close()
     assert current.removed == [current.appended[0][0]]
     assert replacement.removed == [row[0] for row in replacement.appended]
@@ -1407,7 +1417,6 @@ def test_late_painter_cleanup_when_canvas_is_null_then_native_remove_is_skipped(
     assert errors == []
 
 
-
 def test_late_painter_cleanup_when_native_remove_returns_false_then_no_retry(
     monkeypatch,
 ):
@@ -1458,7 +1467,9 @@ def test_order_when_getter_reenters_then_only_current_registration_is_attached(
     failure = RuntimeError("order refused")
 
     def order_getter(instance):
-        monkeypatch.setattr(Ordered if boundary == "layer" else Candidate, boundary, value)
+        monkeypatch.setattr(
+            Ordered if boundary == "layer" else Candidate, boundary, value
+        )
         crossings.append(transition)
         if transition == "remove":
             backend.remove(token)
@@ -1484,7 +1495,9 @@ def test_order_when_getter_reenters_then_only_current_registration_is_attached(
         {1: str(failure)} if transition == "current" and refuses else {}
     )
     if transition == "reuse":
-        assert len(replacement.appended) == 1 and backend.canvases[1].canvas is replacement
+        assert (
+            len(replacement.appended) == 1 and backend.canvases[1].canvas is replacement
+        )
         backend._timer.timeout.slots[0]()
         assert len(replacement.appended) == 1
     elif transition == "current":
@@ -1492,7 +1505,9 @@ def test_order_when_getter_reenters_then_only_current_registration_is_attached(
         assert len(candidate.appended) == int(not refuses)
         assert errors == ([failure] if refuses else [])
     else:
-        assert backend._timer is None and not backend._reporters and not backend.canvases
+        assert (
+            backend._timer is None and not backend._reporters and not backend.canvases
+        )
     backend.close()
     assert candidate.removed == [row[0] for row in candidate.appended]
     assert replacement.removed == [row[0] for row in replacement.appended]
@@ -1505,7 +1520,9 @@ def test_native_selection_when_constructed_then_no_native_resource_is_started():
     fontlab.flWorkspace.instance = lambda: calls.append("workspace")
     backend = select_backend(qt, fontlab, lambda e, source: calls.append(e), items=list)
     assert isinstance(backend, NativeCanvasBackend)
-    assert backend._timer is None and backend._watch is None and backend._repaint is None
+    assert (
+        backend._timer is None and backend._watch is None and backend._repaint is None
+    )
     assert not backend._reporters and not backend.canvases and calls == []
     backend.close()
     assert calls == []

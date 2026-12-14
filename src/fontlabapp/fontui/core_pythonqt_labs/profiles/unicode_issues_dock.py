@@ -309,7 +309,9 @@ def show(
             self.close_in_progress = True
             try:
                 if self.owned.close() is False:
-                    raise RuntimeError("The owned dock refused Close; retry when ready.")
+                    raise RuntimeError(
+                        "The owned dock refused Close; retry when ready."
+                    )
             except (ValueError, RuntimeError, TimeoutError) as error:
                 # A helper cleanup failure must not drop the surviving dock owner.
                 self.status_line.setText("Dock cleanup paused: " + str(error))
@@ -376,7 +378,6 @@ def main() -> Any:
             qt, parent, TITLE, str(error), "Warning", qt.QtGui.QMessageBox.Ok
         )
         return None
-
 
 
 def build(parent: Any) -> Any:

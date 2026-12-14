@@ -43,7 +43,11 @@ def matches(name: str, members: list[str], text: str) -> bool:
 class ClassesPanel(Panel):
     def __init__(self, tool: Tool) -> None:
         super().__init__(tool)
-        self.filter = line_edit(self.widget, placeholder="Filter by class name or member glyph", slot=self.contain(self.show_list))
+        self.filter = line_edit(
+            self.widget,
+            placeholder="Filter by class name or member glyph",
+            slot=self.contain(self.show_list),
+        )
         self.layout.addWidget(self.filter)
         self.list = QtGui.QListWidget(self.widget)
         self.list.setAccessibleName("Classes")
@@ -53,15 +57,25 @@ class ClassesPanel(Panel):
         self.members = label(self.widget, self.layout)
         self.pairs = QtGui.QTableWidget(0, 1, self.widget)
         self.pairs.setAccessibleName("Pairs")
-        self.pairs.horizontalHeader().setSectionResizeMode(QtGui.QHeaderView.Interactive)
+        self.pairs.horizontalHeader().setSectionResizeMode(
+            QtGui.QHeaderView.Interactive
+        )
         self.pairs.horizontalHeader().setSortIndicator(0, QtCore.Qt.AscendingOrder)
         self.pairs.setEditTriggers(QtGui.QAbstractItemView.NoEditTriggers)
-        self.pairs.currentCellChanged.connect(self.contain(lambda r, *args: self.pair_chosen(self.pairs.item(r, 0).data(QtCore.Qt.UserRole) if r >= 0 else -1)))
+        self.pairs.currentCellChanged.connect(
+            self.contain(
+                lambda r, *args: self.pair_chosen(
+                    self.pairs.item(r, 0).data(QtCore.Qt.UserRole) if r >= 0 else -1
+                )
+            )
+        )
         self.layout.addWidget(self.pairs, 1)
         buttons = QtGui.QHBoxLayout()
         self.layout.addLayout(buttons)
         button(self.widget, buttons, "Refresh", tool.reload)
-        self.select_button = button(self.widget, buttons, "Select members", lambda: self.run_selection())
+        self.select_button = button(
+            self.widget, buttons, "Select members", lambda: self.run_selection()
+        )
         self.classes: dict = {}
         self.names: list[str] = []
         self.selected: str | None = None
@@ -69,16 +83,25 @@ class ClassesPanel(Panel):
 
     def refresh(self) -> None:
         tool = self.tool
-        self.classes = kerning_classes(tool.package, tool.current) if tool.package is not None else {}
+        self.classes = (
+            kerning_classes(tool.package, tool.current)
+            if tool.package is not None
+            else {}
+        )
         self.show_list()
 
     def show_list(self) -> None:
         tool, text = self.tool, get(self.filter.text)
-        self.names = sorted(n for n, (members, _) in self.classes.items() if matches(n, members, text))
+        self.names = sorted(
+            n for n, (members, _) in self.classes.items() if matches(n, members, text)
+        )
         if tool.package is None:
             self.subtitle.setText("Open a font first.")
         else:
-            counts = {s: sum(1 for _, side in self.classes.values() if side == s) for s in ("left", "right", "both")}
+            counts = {
+                s: sum(1 for _, side in self.classes.values() if side == s)
+                for s in ("left", "right", "both")
+            }
             self.subtitle.setText(
                 f"{len(self.classes)} classes: {counts['left']} left, {counts['right']} right, "
                 f"{counts['both']} both sides. Values are shown for all {len(tool.masters)} masters."
@@ -124,7 +147,9 @@ class ClassesPanel(Panel):
             self.pairs.setItem(r, 0, item)
             for column, master in enumerate(tool.masters, 1):
                 value = rows[pair].get(master)
-                self.pairs.setItem(r, column, SortItem("–" if value is None else f"{value:g}"))
+                self.pairs.setItem(
+                    r, column, SortItem("–" if value is None else f"{value:g}")
+                )
         self.pairs.setSortingEnabled(True)
         self.select_button.setEnabled(True)
         tool.say(f"@{name}: {len(members)} members, used in {len(rows)} pairs")
@@ -157,7 +182,9 @@ class ClassesPanel(Panel):
             return
         members = self.classes[self.selected][0]
         self.tool.select(members)
-        self.tool.say(f"Selected {len(members)} glyphs of @{self.selected} in the Font window")
+        self.tool.say(
+            f"Selected {len(members)} glyphs of @{self.selected} in the Font window"
+        )
 
 
 __all__ = ["SIDES", "TITLE", "ClassesPanel", "matches", "pairs_using"]

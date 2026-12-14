@@ -52,13 +52,18 @@ def test_component_when_nested_then_matrices_compose():
 
 def test_component_when_cycle_or_missing_base_then_error_not_raise():
     font = layered_font()
-    assert "cycle" in m.read_glyph(cyclic_font(), "loop", "public.default").components[0].error
+    assert (
+        "cycle"
+        in m.read_glyph(cyclic_font(), "loop", "public.default").components[0].error
+    )
     assert "missing" in m.read_glyph(font, "hole", "public.default").components[0].error
 
 
 def test_layer_names_when_no_layer_order_then_default_only():
     assert m.layer_names(SimpleNamespace()) == ["public.default"]
-    assert m.layer_names(SimpleNamespace(defaultLayerName="foreground")) == ["foreground"]
+    assert m.layer_names(SimpleNamespace(defaultLayerName="foreground")) == [
+        "foreground"
+    ]
     assert m.layer_names(layered_font()) == ["public.default", "Bold"]
 
 
@@ -74,7 +79,9 @@ def test_view_when_round_trip_then_identity():
     for x, y in ((0, 0), (123.5, -77.0), (1000, 750)):
         sx, sy = view.to_screen(x, y)
         assert view.to_font(sx, sy) == pytest.approx((x, y))
-    assert view.to_screen(0, 100)[1] < view.to_screen(0, 0)[1], "font y up is screen y down"
+    assert view.to_screen(0, 100)[1] < view.to_screen(0, 0)[1], (
+        "font y up is screen y down"
+    )
 
 
 def test_view_when_zoom_about_point_then_point_stays_fixed():
@@ -106,7 +113,9 @@ def test_view_when_fit_then_box_centred_inside_margin():
     right, bottom = view.to_screen(500.0, -250.0)
     assert left >= m.FIT_MARGIN - 1e-9 and right <= 400 - m.FIT_MARGIN + 1e-9
     assert top >= m.FIT_MARGIN - 1e-9 and bottom <= 600 - m.FIT_MARGIN + 1e-9
-    assert (left + right) / 2 == pytest.approx(200.0) and (top + bottom) / 2 == pytest.approx(300.0)
+    assert (left + right) / 2 == pytest.approx(200.0) and (
+        top + bottom
+    ) / 2 == pytest.approx(300.0)
 
 
 def test_view_when_fit_degenerate_box_then_finite():
@@ -137,7 +146,9 @@ def test_hit_point_when_zoomed_then_tolerance_stays_in_pixels():
     assert m.hit_point(data, view, sx + 5.0, sy) == (0, 1), "5 px is 0.5 units at 10x"
     view = m.View(scale=0.1)
     sx, sy = view.to_screen(100.0, 0.0)
-    assert m.hit_point(data, view, sx, sy + 7.0) is None, "7 px below the baseline misses"
+    assert m.hit_point(data, view, sx, sy + 7.0) is None, (
+        "7 px below the baseline misses"
+    )
 
 
 def test_signature_when_points_move_then_equal_and_when_structure_changes_then_differs():
@@ -156,14 +167,27 @@ def test_fingerprint_when_coordinates_change_then_differs():
     first = m.fingerprint(data, m.read_metrics(font))
     assert m.fingerprint(data, m.read_metrics(font)) == first
     font["a"].moveBy((1, 0))
-    assert m.fingerprint(m.read_glyph(font, "a", "public.default"), m.read_metrics(font)) != first
+    assert (
+        m.fingerprint(m.read_glyph(font, "a", "public.default"), m.read_metrics(font))
+        != first
+    )
     assert m.fingerprint(None, None, "KeyError") != m.fingerprint(None)
 
 
 def test_bounds_when_outline_and_components_then_union():
     font = layered_font()
-    assert m.bounds(m.read_glyph(font, "a", "public.default")) == (0.0, 0.0, 250.0, 300.0)
-    assert m.bounds(m.read_glyph(font, "b", "public.default")) == (10.0, 20.0, 260.0, 320.0)
+    assert m.bounds(m.read_glyph(font, "a", "public.default")) == (
+        0.0,
+        0.0,
+        250.0,
+        300.0,
+    )
+    assert m.bounds(m.read_glyph(font, "b", "public.default")) == (
+        10.0,
+        20.0,
+        260.0,
+        320.0,
+    )
     assert m.bounds(m.read_glyph(font, "space", "public.default")) is None
     assert m.bounds(None) is None
 
@@ -178,7 +202,10 @@ def test_neighbour_when_stepping_then_wraps():
 
 def test_model_when_loaded_then_default_layer_and_order():
     model = m.TGlyphModel(layered_font())
-    assert model.layer == "public.default" and model.layers() == ["public.default", "Bold"]
+    assert model.layer == "public.default" and model.layers() == [
+        "public.default",
+        "Bold",
+    ]
     assert model.glyph_order() == ["a", "b", "hole", "space"]
     model.load(None)
     assert model.data is None and model.status == "Type a glyph name."
@@ -211,13 +238,22 @@ def test_model_when_refresh_with_same_structure_then_selection_kept():
     view = (model.view.scale, model.view.dx, model.view.dy)
     font["a"].moveBy((5, 0))
     assert model.refresh() is False
-    assert model.selection == {(0, 1)} and (model.view.scale, model.view.dx, model.view.dy) == view
+    assert (
+        model.selection == {(0, 1)}
+        and (model.view.scale, model.view.dx, model.view.dy) == view
+    )
     font["a"].contours[1].appendPoint((95, 310), "line")
     assert model.refresh() is True and model.selection == set()
 
 
-@pytest.mark.parametrize("selection", [{(0, 0)}, {(2, 4)}, {(0, 0), (0, 4), (2, 4)}], ids=["first", "last", "multiple"])
-def test_model_refresh_when_only_smooth_changes_then_selection_and_view_survive(selection):
+@pytest.mark.parametrize(
+    "selection",
+    [{(0, 0)}, {(2, 4)}, {(0, 0), (0, 4), (2, 4)}],
+    ids=["first", "last", "multiple"],
+)
+def test_model_refresh_when_only_smooth_changes_then_selection_and_view_survive(
+    selection,
+):
     font = layered_font()
     model = m.TGlyphModel(font)
     model.load("a")
@@ -236,7 +272,9 @@ def test_model_refresh_when_only_smooth_changes_then_selection_and_view_survive(
 
 
 @pytest.mark.parametrize("change", ["width", "metrics", "anchor"])
-def test_model_refresh_when_only_nonstructural_values_change_then_selection_survives(change):
+def test_model_refresh_when_only_nonstructural_values_change_then_selection_survives(
+    change,
+):
     font = layered_font()
     model = m.TGlyphModel(font)
     model.load("a")
@@ -253,7 +291,18 @@ def test_model_refresh_when_only_nonstructural_values_change_then_selection_surv
     assert model.selection == {(0, 0), (2, 4)}
 
 
-@pytest.mark.parametrize("change", ["point-count", "point-type", "open-closed", "contour-order", "component-order", "missing-glyph", "missing-layer"])
+@pytest.mark.parametrize(
+    "change",
+    [
+        "point-count",
+        "point-type",
+        "open-closed",
+        "contour-order",
+        "component-order",
+        "missing-glyph",
+        "missing-layer",
+    ],
+)
 def test_model_refresh_when_structure_changes_then_selection_clears(change):
     font = layered_font()
     glyph = font["a"]
@@ -286,7 +335,15 @@ def test_model_refresh_when_structure_changes_then_selection_clears(change):
     assert m.signature(model.data) != before and model.selection == set()
 
 
-@pytest.mark.parametrize("name,layer", [("b", "public.default"), ("a", "Bold"), ("missing", "public.default"), (None, "public.default")])
+@pytest.mark.parametrize(
+    "name,layer",
+    [
+        ("b", "public.default"),
+        ("a", "Bold"),
+        ("missing", "public.default"),
+        (None, "public.default"),
+    ],
+)
 def test_model_load_when_target_changes_then_selection_clears(name, layer):
     model = m.TGlyphModel(layered_font())
     model.load("a")
@@ -307,7 +364,9 @@ def test_model_select_at_when_extend_then_toggles_and_miss_clears():
     assert model.selection == {(0, 0), (0, 1)}
     model.select_at(*second, extend=True)
     assert model.selection == {(0, 0)}
-    assert model.select_at(-500, -500, extend=True) is None and model.selection == {(0, 0)}
+    assert model.select_at(-500, -500, extend=True) is None and model.selection == {
+        (0, 0)
+    }
     model.select_at(-500, -500)
     assert model.selection == set()
 
@@ -330,20 +389,35 @@ def test_model_fingerprint_when_read_fails_then_error_digest():
 def test_read_when_component_base_unsupported_then_own_contours_drawn():
     model = m.TGlyphModel(unsupported_layer(), "own")
     model.read()
-    assert model.data is not None and len(model.data.contours) == 1, "own contours still draw"
+    assert model.data is not None and len(model.data.contours) == 1, (
+        "own contours still draw"
+    )
     assert model.data.components[0].error.startswith("components.unresolvedBase")
-    assert model.status.startswith("Component unavailable: knot (components.unresolvedBase")
+    assert model.status.startswith(
+        "Component unavailable: knot (components.unresolvedBase"
+    )
 
 
 def test_read_when_owner_components_unsupported_then_own_contours_via_edit_glyph_peek():
     layer = unsupported_layer(owner_raises=True)
     model = m.TGlyphModel(layer, "own")
     model.read()
-    assert model.data is not None and len(model.data.contours) == 1, "own contours drawn from the staged copy"
-    assert [c.base for c in model.data.components] == ["knot"] and model.data.components[0].contours == ()
-    assert model.status == "Component unavailable: components.unresolvedBase: Cyclic component dependency: own"
-    assert layer.edits == [], "the peek aborts the edit_glyph block, so nothing is written"
-    assert model.fingerprint() == m.fingerprint(model.data, model.metrics), "fingerprint uses the same fallback"
+    assert model.data is not None and len(model.data.contours) == 1, (
+        "own contours drawn from the staged copy"
+    )
+    assert [c.base for c in model.data.components] == [
+        "knot"
+    ] and model.data.components[0].contours == ()
+    assert (
+        model.status
+        == "Component unavailable: components.unresolvedBase: Cyclic component dependency: own"
+    )
+    assert layer.edits == [], (
+        "the peek aborts the edit_glyph block, so nothing is written"
+    )
+    assert model.fingerprint() == m.fingerprint(model.data, model.metrics), (
+        "fingerprint uses the same fallback"
+    )
 
 
 def test_own_glyph_when_owner_unsupported_then_each_component_gets_its_own_reason():
@@ -363,13 +437,19 @@ def test_own_glyph_when_owner_unsupported_then_each_component_gets_its_own_reaso
     model.read()
     knot, healthy, ghost = model.data.components
     assert knot.error == "components.unresolvedBase: Cyclic component dependency: knot"
-    assert not healthy.error and len(healthy.contours) == 1, "a healthy base still decomposes"
+    assert not healthy.error and len(healthy.contours) == 1, (
+        "a healthy base still decomposes"
+    )
     assert ghost.error == "base glyph ghost is not on this layer"
     assert model.status.startswith("Component unavailable: components.unresolvedBase")
 
 
-@pytest.mark.parametrize("failure", [ValueError("No layer with the name own"), RuntimeError("backend broke")])
-def test_own_glyph_when_layer_cannot_be_resolved_then_peeked_data_keeps_owner_reason(failure):
+@pytest.mark.parametrize(
+    "failure", [ValueError("No layer with the name own"), RuntimeError("backend broke")]
+)
+def test_own_glyph_when_layer_cannot_be_resolved_then_peeked_data_keeps_owner_reason(
+    failure,
+):
     layer = unsupported_layer(owner_raises=True)
 
     def get_layer(name):

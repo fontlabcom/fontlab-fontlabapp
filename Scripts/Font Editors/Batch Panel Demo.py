@@ -20,7 +20,9 @@ file is touched. Without the fontport extra the demo only says so.
 """
 
 TITLE = "Batch Panel Demo"
-MISSING = "This demo needs the fontport extra: pip install 'fontlab-fontlabapp[fontport]'."
+MISSING = (
+    "This demo needs the fontport extra: pip install 'fontlab-fontlabapp[fontport]'."
+)
 
 
 def notify(title: str, text: str, details: str = "") -> None:
@@ -29,7 +31,9 @@ def notify(title: str, text: str, details: str = "") -> None:
     from fly.ap.qt.dialogs import create_message_box, run_message_box
 
     qt = fly.qt
-    box = create_message_box(qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details)
+    box = create_message_box(
+        qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details
+    )
     box.setWindowTitle(title)
     run_message_box(box, qt.QtGui.QMessageBox.Ok)
 
@@ -50,7 +54,9 @@ def lines() -> list[str]:
         "Cancel stops before the next font. Close cancels and returns at once.",
         f"fontlabapp.fontui.batch_worker.supervise then terminates the child after {panel.GRACE_SECONDS:g} s and kills it {batch_worker.KILL_SECONDS:g} s later.",
         "Outputs are named <stem>-transformed.ufo in the destination folder and never replace a file.",
-        "The child gets only these environment variables: " + ", ".join(batch_worker.ENV_KEYS) + ".",
+        "The child gets only these environment variables: "
+        + ", ".join(batch_worker.ENV_KEYS)
+        + ".",
         "",
         "This demo does not open the panel: Start would launch a Python process and write UFO folders.",
     ]
@@ -64,9 +70,15 @@ def main() -> None:
         # Only a missing extra package is the extra's fault; name any other failure as it is.
         culprit = error.name or getattr(error.__cause__, "name", None) or ""
         absent = culprit.partition(".")[0] in ("fontlab_fontport", "ufoLib2")
-        notify(TITLE, MISSING if absent else "An App module could not be imported.", str(error))
+        notify(
+            TITLE,
+            MISSING if absent else "An App module could not be imported.",
+            str(error),
+        )
         return
-    notify(TITLE, "Batch panel reference. Nothing was started, read or written.", details)
+    notify(
+        TITLE, "Batch panel reference. Nothing was started, read or written.", details
+    )
 
 
 if __name__ == "__main__":

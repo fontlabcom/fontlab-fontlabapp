@@ -34,12 +34,16 @@ def test_view_build_when_constructed_then_five_actions_and_lists_exist(groups_mo
         "remove_members",
     }, "every explicit group action needs its own button"
     names = [name for name, _ in editor.group_list.calls if name == "setAccessibleName"]
-    assert names == ["setAccessibleName"], "the group list is labelled for screen readers"
+    assert names == ["setAccessibleName"], (
+        "the group list is labelled for screen readers"
+    )
     assert [i.text() for i in editor.group_list.items] == ["one", "two"], (
         "groups are listed sorted"
     )
     assert editor.diagnostic.text.startswith("Select a group"), editor.diagnostic.text
-    assert editor.buttons["add"].enabled, "Add is available before any group is selected"
+    assert editor.buttons["add"].enabled, (
+        "Add is available before any group is selected"
+    )
     assert not editor.buttons["rename"].enabled, "Rename needs a selected group"
 
 
@@ -64,7 +68,9 @@ def test_select_when_row_chosen_then_members_and_name_show(groups_mod):
         "member list shows the group's glyphs"
     )
     assert editor.buttons["rename"].enabled, "a selection enables rename"
-    assert editor.preview.__class__.__name__ == "Preview", "a preview widget is attached"
+    assert editor.preview.__class__.__name__ == "Preview", (
+        "a preview widget is attached"
+    )
 
 
 def test_preview_member_when_item_selected_then_preview_follows(groups_mod):
@@ -99,7 +105,9 @@ def test_edit_when_rename_then_group_moves_and_callback_gets_copy(groups_mod):
     assert "one" not in model.groups, "the old name is gone"
     assert seen[0][0] is model, "the callback receives the font"
     assert seen[0][1] == dict(model.groups), seen
-    assert model.groups.undo_names == ["Edit font groups"], "one named undo step is made"
+    assert model.groups.undo_names == ["Edit font groups"], (
+        "one named undo step is made"
+    )
 
 
 def test_edit_when_add_members_then_members_appended(groups_mod):
@@ -114,7 +122,9 @@ def test_edit_when_remove_members_then_selected_items_removed(groups_mod):
     editor, model = make(groups_mod)
     editor.group_list.setCurrentRow(1)
     editor.member_list.selected = [editor.member_list.items[1]]
-    assert editor.edit("remove_members") is True, "removing the selected member is applied"
+    assert editor.edit("remove_members") is True, (
+        "removing the selected member is applied"
+    )
     assert tuple(model.groups["two"]) == ("A",), model.groups
 
 
@@ -171,7 +181,9 @@ def test_edit_when_callback_raises_then_status_mentions_it(groups_mod):
     editor, _ = make(groups_mod, on_apply=boom)
     editor.group_list.setCurrentRow(0)
     editor.members_control.setText("V")
-    assert editor.edit("add_members") is True, "the edit still applies when the callback fails"
+    assert editor.edit("add_members") is True, (
+        "the edit still applies when the callback fails"
+    )
     assert "refresh callback failed: consumer bug" in editor.diagnostic.text, (
         "the callback failure is surfaced"
     )
@@ -207,7 +219,9 @@ def test_reload_when_typed_text_present_then_cleared(groups_mod):
     editor.members_control.setText("V")
     editor.reload_button.clicked.emit()
     assert editor.members_control.text == "", "reload clears the typed members"
-    assert editor.name_control.text == "one", "reload restores the selected group's name"
+    assert editor.name_control.text == "one", (
+        "reload restores the selected group's name"
+    )
 
 
 def test_changed_when_nothing_staged_then_lists_refresh(groups_mod):
@@ -239,7 +253,9 @@ def test_changed_when_model_closed_then_typed_text_left_alone(groups_mod):
     editor.members_control.setText("V")
     editor.font = None
     editor._changed()
-    assert editor.members_control.text == "V", "typed text is not wiped when the font is gone"
+    assert editor.members_control.text == "V", (
+        "typed text is not wiped when the font is gone"
+    )
     assert editor.diagnostic.text == "No font supplied", "the missing font is reported"
 
 
@@ -252,14 +268,22 @@ def test_close_when_called_twice_then_preview_closed_and_callback_dropped(groups
     assert editor.widget.deleted, "the root widget is scheduled for deletion"
 
 
-
-def test_close_when_actual_preview_hide_fails_then_parent_work_is_fenced(groups_mod, monkeypatch):
+def test_close_when_actual_preview_hide_fails_then_parent_work_is_fenced(
+    groups_mod, monkeypatch
+):
     from fontlabapp.fontui.preview import Preview
 
     editor, model = make(groups_mod, on_apply=lambda *args: None)
     child = editor.preview
     assert isinstance(child, Preview), "use the actual Groups Preview"
-    borrowed = (model.ufo, tuple(model.keys()), dict(model.groups), dict(model.kerning), tuple(model.groups.undo_names), tuple(model.kerning.undo_names))
+    borrowed = (
+        model.ufo,
+        tuple(model.keys()),
+        dict(model.groups),
+        dict(model.kerning),
+        tuple(model.groups.undo_names),
+        tuple(model.kerning.undo_names),
+    )
     before = (editor.closed, child.closed, child.widget.shown, child.widget.deleted)
     error = RuntimeError("controlled actual Preview hide failure")
 
@@ -275,16 +299,27 @@ def test_close_when_actual_preview_hide_fails_then_parent_work_is_fenced(groups_
     after = (editor.closed, child.closed, child.widget.shown, child.widget.deleted)
     assert captured is error
     assert editor.on_apply is None
-    assert editor.closed, "parent work must be fenced before actual Preview cleanup can fail"
+    assert editor.closed, (
+        "parent work must be fenced before actual Preview cleanup can fail"
+    )
     assert editor.preview is child and editor.font is model and child.font is model
     assert before == (False, False, True, False)
     assert after == (True, True, True, False)
-    assert borrowed == (model.ufo, tuple(model.keys()), dict(model.groups), dict(model.kerning), tuple(model.groups.undo_names), tuple(model.kerning.undo_names))
+    assert borrowed == (
+        model.ufo,
+        tuple(model.keys()),
+        dict(model.groups),
+        dict(model.kerning),
+        tuple(model.groups.undo_names),
+        tuple(model.kerning.undo_names),
+    )
 
 
 def test_window_when_created_then_compact_panel_metrics(groups_mod):
     window = make(groups_mod)[0]
-    assert [a for c, a in window.layout.calls if c == "setContentsMargins"] == [(6, 6, 6, 6)]
+    assert [a for c, a in window.layout.calls if c == "setContentsMargins"] == [
+        (6, 6, 6, 6)
+    ]
     assert [a for c, a in window.layout.calls if c == "setSpacing"] == [(4,)]
 
 
@@ -320,4 +355,6 @@ def test_select_and_edit_when_run_then_groups_are_read_in_one_pass(groups_mod):
     editor.members_control.setText("V")
     editor.name_control.setText("one")
     editor.edit("add_members")
-    assert model.groups.getitems == 0, "no per-key __getitem__ reads of the borrowed groups"
+    assert model.groups.getitems == 0, (
+        "no per-key __getitem__ reads of the borrowed groups"
+    )

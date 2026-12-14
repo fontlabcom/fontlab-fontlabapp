@@ -17,7 +17,14 @@ import tempfile
 from types import SimpleNamespace
 
 import pytest
-from _demo_support import FakeSignal, Recorder, qt_namespace, run_script, script_path, stub_module
+from _demo_support import (
+    FakeSignal,
+    Recorder,
+    qt_namespace,
+    run_script,
+    script_path,
+    stub_module,
+)
 
 PACKAGE = SimpleNamespace(isNull=False, id=3, master="Regular")
 OK, YES, NO = 1, 2, 4
@@ -42,7 +49,11 @@ def install_host(monkeypatch, answers=(), package=PACKAGE):
     import fontlabapp.qt.dialogs as dialogs
 
     qt = qt_namespace()
-    qt.QtGui.QMessageBox.Ok, qt.QtGui.QMessageBox.Yes, qt.QtGui.QMessageBox.No = OK, YES, NO
+    qt.QtGui.QMessageBox.Ok, qt.QtGui.QMessageBox.Yes, qt.QtGui.QMessageBox.No = (
+        OK,
+        YES,
+        NO,
+    )
     stub_module(monkeypatch, "PythonQt", QtGui=qt.QtGui, QtCore=qt.QtCore)
     stub_module(monkeypatch, "fontlab", MainWindow=lambda: "main-window")
     asked, replies = [], iter(answers)
@@ -59,7 +70,9 @@ def install_host(monkeypatch, answers=(), package=PACKAGE):
 def shown(gui) -> tuple[str, str, str]:
     """(title, text, details) of the one modal message box the demo ran."""
     assert gui.QMessageBox.call_count == 1, "exactly one message box expected"
-    assert gui.QMessageBox.call_args[0] == ("main-window",), "box parents to the main window"
+    assert gui.QMessageBox.call_args[0] == ("main-window",), (
+        "box parents to the main window"
+    )
     box = gui.QMessageBox.return_value
     box.exec.assert_called_once_with()
     details = box.setDetailedText.call_args[0][0] if box.setDetailedText.called else ""
@@ -114,7 +127,9 @@ def holder_show(monkeypatch, error=None):
     return recorder
 
 
-def test_text_holder_when_main_then_opens_pad_on_seeded_sample_file(monkeypatch, tmp_path) -> None:
+def test_text_holder_when_main_then_opens_pad_on_seeded_sample_file(
+    monkeypatch, tmp_path
+) -> None:
     gui, asked = install_host(monkeypatch)
     redirect_temp(monkeypatch, tmp_path)
     open_windows(monkeypatch)
@@ -126,7 +141,9 @@ def test_text_holder_when_main_then_opens_pad_on_seeded_sample_file(monkeypatch,
     assert asked == [] and gui.QMessageBox.call_count == 0
 
 
-def test_text_holder_when_run_again_then_reuses_one_folder_and_restores_sample(monkeypatch, tmp_path) -> None:
+def test_text_holder_when_run_again_then_reuses_one_folder_and_restores_sample(
+    monkeypatch, tmp_path
+) -> None:
     install_host(monkeypatch)
     redirect_temp(monkeypatch, tmp_path)
     open_windows(monkeypatch)
@@ -136,20 +153,30 @@ def test_text_holder_when_run_again_then_reuses_one_folder_and_restores_sample(m
     (folder / "Text holder.txt").write_text("my edit", encoding="utf-8")
     names = run_script(HOLDER)
     assert (folder / "Text holder.txt").read_text(encoding="utf-8") == names["SAMPLE"]
-    assert [p.name for p in tmp_path.iterdir()] == ["fontlabapp-demos"], "no second folder appears"
+    assert [p.name for p in tmp_path.iterdir()] == ["fontlabapp-demos"], (
+        "no second folder appears"
+    )
 
 
-def test_text_holder_when_window_already_open_then_says_so_and_does_not_open(monkeypatch, tmp_path) -> None:
+def test_text_holder_when_window_already_open_then_says_so_and_does_not_open(
+    monkeypatch, tmp_path
+) -> None:
     _, asked = install_host(monkeypatch)
     redirect_temp(monkeypatch, tmp_path)
     open_windows(monkeypatch, **{"text-holder": LiveWindow()})
     opened = holder_show(monkeypatch)
     run_script(HOLDER)
     assert opened.calls == [] and not (tmp_path / "fontlabapp-demos").exists()
-    assert len(asked) == 1 and "already open" in asked[0][2] and asked[0][3] == "Information"
+    assert (
+        len(asked) == 1
+        and "already open" in asked[0][2]
+        and asked[0][3] == "Information"
+    )
 
 
-def test_text_holder_when_stored_window_is_destroyed_then_drops_it_and_opens(monkeypatch, tmp_path) -> None:
+def test_text_holder_when_stored_window_is_destroyed_then_drops_it_and_opens(
+    monkeypatch, tmp_path
+) -> None:
     _, asked = install_host(monkeypatch)
     redirect_temp(monkeypatch, tmp_path)
     open_windows(monkeypatch, **{"text-holder": DestroyedWindow()})
@@ -159,17 +186,23 @@ def test_text_holder_when_stored_window_is_destroyed_then_drops_it_and_opens(mon
     assert "text-holder" not in sys._fontlab_samples, "the dead entry is dropped"
 
 
-def test_text_holder_when_stored_window_raises_other_value_error_then_keeps_it_and_does_not_open(monkeypatch, tmp_path) -> None:
+def test_text_holder_when_stored_window_raises_other_value_error_then_keeps_it_and_does_not_open(
+    monkeypatch, tmp_path
+) -> None:
     _, asked = install_host(monkeypatch)
     redirect_temp(monkeypatch, tmp_path)
     open_windows(monkeypatch, **{"text-holder": UnreadableWindow()})
     opened = holder_show(monkeypatch)
     run_script(HOLDER)
-    assert opened.calls == [] and "text-holder" in sys._fontlab_samples, "only a destroyed widget is dropped"
+    assert opened.calls == [] and "text-holder" in sys._fontlab_samples, (
+        "only a destroyed widget is dropped"
+    )
     assert len(asked) == 1 and "already open" in asked[0][2]
 
 
-def test_text_holder_when_pad_fails_then_message_names_the_error(monkeypatch, tmp_path) -> None:
+def test_text_holder_when_pad_fails_then_message_names_the_error(
+    monkeypatch, tmp_path
+) -> None:
     _, asked = install_host(monkeypatch)
     redirect_temp(monkeypatch, tmp_path)
     open_windows(monkeypatch)
@@ -243,7 +276,9 @@ def filter_host(monkeypatch, tmp_path, dialog_error=None):
     return gui, opened, panels
 
 
-def test_text_filter_when_main_then_shows_results_and_opens_panel_on_own_settings(monkeypatch, tmp_path) -> None:
+def test_text_filter_when_main_then_shows_results_and_opens_panel_on_own_settings(
+    monkeypatch, tmp_path
+) -> None:
     gui, opened, panels = filter_host(monkeypatch, tmp_path)
     run_script(FILTER)
     title, text, details = shown(gui)
@@ -251,31 +286,49 @@ def test_text_filter_when_main_then_shows_results_and_opens_panel_on_own_setting
     lines = details.splitlines()
     assert lines[0].startswith("[a-zA-Z] -> 'Hamburgefonstivnavecafmega'")
     assert lines[1] == "[0-9] -> '2026'"
-    assert lines[3].startswith("[z-a] -> re.error:"), "a malformed class reports re.error"
+    assert lines[3].startswith("[z-a] -> re.error:"), (
+        "a malformed class reports re.error"
+    )
     (store,) = FakeSettings.created
-    assert store.path == str(tmp_path / "fontlabapp-demos" / "text-filter" / "Text Simplifier.ini")
+    assert store.path == str(
+        tmp_path / "fontlabapp-demos" / "text-filter" / "Text Simplifier.ini"
+    )
     assert store.form == FakeSettings.IniFormat
-    assert store.values["input"].startswith("Hamburgefonstiv"), "sample input was seeded"
-    (dialog, key), = opened
+    assert store.values["input"].startswith("Hamburgefonstiv"), (
+        "sample input was seeded"
+    )
+    ((dialog, key),) = opened
     assert key == "text_filter" and dialog == "panel"
     assert panels.calls == [(("parent",), {"settings": store})]
 
 
-def test_text_filter_when_run_again_then_reuses_one_folder_and_resets_input(monkeypatch, tmp_path) -> None:
+def test_text_filter_when_run_again_then_reuses_one_folder_and_resets_input(
+    monkeypatch, tmp_path
+) -> None:
     gui, opened, _ = filter_host(monkeypatch, tmp_path)
     run_script(FILTER)
     run_script(FILTER)
-    assert [p.name for p in tmp_path.iterdir()] == ["fontlabapp-demos"], "no second folder appears"
-    assert {s.path for s in FakeSettings.created} == {str(tmp_path / "fontlabapp-demos" / "text-filter" / "Text Simplifier.ini")}
-    assert all(s.values["input"].startswith("Hamburgefonstiv") for s in FakeSettings.created)
+    assert [p.name for p in tmp_path.iterdir()] == ["fontlabapp-demos"], (
+        "no second folder appears"
+    )
+    assert {s.path for s in FakeSettings.created} == {
+        str(tmp_path / "fontlabapp-demos" / "text-filter" / "Text Simplifier.ini")
+    }
+    assert all(
+        s.values["input"].startswith("Hamburgefonstiv") for s in FakeSettings.created
+    )
     assert len(opened) == 2
 
 
-def test_text_filter_when_panel_already_open_then_one_message_and_no_panel(monkeypatch, tmp_path) -> None:
+def test_text_filter_when_panel_already_open_then_one_message_and_no_panel(
+    monkeypatch, tmp_path
+) -> None:
     _, asked = install_host(monkeypatch)
     redirect_temp(monkeypatch, tmp_path)
     open_windows(monkeypatch, text_filter=LiveWindow())
-    stub_module(monkeypatch, "fontlabapp.proof.text_filter.ui", TextFilterDialog=Recorder())
+    stub_module(
+        monkeypatch, "fontlabapp.proof.text_filter.ui", TextFilterDialog=Recorder()
+    )
     sys.modules["PythonQt"].QtCore.QSettings = FakeSettings
     FakeSettings.created = []
     run_script(FILTER)
@@ -283,28 +336,45 @@ def test_text_filter_when_panel_already_open_then_one_message_and_no_panel(monke
     gui = sys.modules["PythonQt"].QtGui
     box = gui.QMessageBox.return_value
     assert "already open" in box.setInformativeText.call_args[0][0]
-    assert not box.setDetailedText.called, "no sample results when the panel is not opened"
+    assert not box.setDetailedText.called, (
+        "no sample results when the panel is not opened"
+    )
 
 
-def test_text_filter_when_stored_panel_is_destroyed_then_drops_it_and_opens(monkeypatch, tmp_path) -> None:
+def test_text_filter_when_stored_panel_is_destroyed_then_drops_it_and_opens(
+    monkeypatch, tmp_path
+) -> None:
     gui, opened, _ = filter_host(monkeypatch, tmp_path)
     open_windows(monkeypatch, text_filter=DestroyedWindow())
     run_script(FILTER)
     assert len(opened) == 1, "the panel opens"
-    assert "already open" not in str(gui.QMessageBox.return_value.setInformativeText.call_args)
+    assert "already open" not in str(
+        gui.QMessageBox.return_value.setInformativeText.call_args
+    )
     assert "text_filter" not in sys._fontlab_samples, "the dead entry is dropped"
 
 
-def test_text_filter_when_stored_panel_raises_other_value_error_then_keeps_it_and_does_not_open(monkeypatch, tmp_path) -> None:
+def test_text_filter_when_stored_panel_raises_other_value_error_then_keeps_it_and_does_not_open(
+    monkeypatch, tmp_path
+) -> None:
     gui, opened, _ = filter_host(monkeypatch, tmp_path)
     open_windows(monkeypatch, text_filter=UnreadableWindow())
     run_script(FILTER)
-    assert opened == [] and "text_filter" in sys._fontlab_samples, "only a destroyed widget is dropped"
-    assert "already open" in gui.QMessageBox.return_value.setInformativeText.call_args[0][0]
+    assert opened == [] and "text_filter" in sys._fontlab_samples, (
+        "only a destroyed widget is dropped"
+    )
+    assert (
+        "already open"
+        in gui.QMessageBox.return_value.setInformativeText.call_args[0][0]
+    )
 
 
-def test_text_filter_when_panel_fails_then_second_message_names_error(monkeypatch, tmp_path) -> None:
-    gui, opened, _ = filter_host(monkeypatch, tmp_path, dialog_error=RuntimeError("no parent"))
+def test_text_filter_when_panel_fails_then_second_message_names_error(
+    monkeypatch, tmp_path
+) -> None:
+    gui, opened, _ = filter_host(
+        monkeypatch, tmp_path, dialog_error=RuntimeError("no parent")
+    )
     run_script(FILTER)
     assert opened == [] and gui.QMessageBox.call_count == 2
     box = gui.QMessageBox.return_value
@@ -314,7 +384,9 @@ def test_text_filter_when_panel_fails_then_second_message_names_error(monkeypatc
 def test_text_filter_when_imported_then_nothing_runs(monkeypatch, tmp_path) -> None:
     gui, opened, _ = filter_host(monkeypatch, tmp_path)
     run_script(FILTER, "imported")
-    assert opened == [] and gui.QMessageBox.call_count == 0 and FakeSettings.created == []
+    assert (
+        opened == [] and gui.QMessageBox.call_count == 0 and FakeSettings.created == []
+    )
 
 
 # --- Proof Painters Demo -------------------------------------------------------
@@ -369,20 +441,35 @@ def painters_host(monkeypatch, shots, failing_dialog=False):
         raise RuntimeError("no dialog")
 
     gui.QDialog = broken if failing_dialog else Dialog
-    sys.modules["PythonQt"].QtCore.QTimer.singleShot = lambda delay, call: shots.append((delay, call))
-    stub_module(monkeypatch, "fontlabapp.proof.inspect.views", Grid=Grid, MasterRows=MasterRows, WaterfallView=WaterfallView)
+    sys.modules["PythonQt"].QtCore.QTimer.singleShot = lambda delay, call: shots.append(
+        (delay, call)
+    )
+    stub_module(
+        monkeypatch,
+        "fontlabapp.proof.inspect.views",
+        Grid=Grid,
+        MasterRows=MasterRows,
+        WaterfallView=WaterfallView,
+    )
     stub_module(
         monkeypatch,
         "fontlabapp.proof.inspectors.views",
         OrderView=OrderView,
-        outline_path=lambda contours: ("path", tuple(tuple(points) for points in contours)),
+        outline_path=lambda contours: (
+            "path",
+            tuple(tuple(points) for points in contours),
+        ),
     )
     for module, name in (
         ("proof.inspect", "ProofDialog"),
         ("proof.inspectors", "InspectorsDialog"),
         ("proof.review", "ReviewDialog"),
     ):
-        stub_module(monkeypatch, f"fontlabapp.{module}.ui", **{name: type(name, (), {"__module__": f"fontlabapp.{module}.ui"})})
+        stub_module(
+            monkeypatch,
+            f"fontlabapp.{module}.ui",
+            **{name: type(name, (), {"__module__": f"fontlabapp.{module}.ui"})},
+        )
     return gui
 
 
@@ -391,7 +478,9 @@ def by_type(kind):
     return found
 
 
-def test_painters_demo_when_main_then_feeds_sample_outlines_to_every_painter(monkeypatch) -> None:
+def test_painters_demo_when_main_then_feeds_sample_outlines_to_every_painter(
+    monkeypatch,
+) -> None:
     gui = painters_host(monkeypatch, [])
     (demo,) = run_script(PAINTERS)["_HANDLES"]
     assert demo.owned.widget.parent == "main-window"
@@ -399,14 +488,31 @@ def test_painters_demo_when_main_then_feeds_sample_outlines_to_every_painter(mon
     assert [advance for _, advance in run] == [700, 700, 500, 700] and run[2][0] is None
     assert (sizes, upm, ascender) == ((16, 32, 64), 1000, 800)
     rows, size, upm, frame = by_type(MasterRows).content
-    assert [(name, width) for name, _, width in rows] == [("Light", 1280), ("Regular", 1400), ("Bold", 1560)]
-    assert all(run[2] == (None, 500) for _, run, _ in rows) and (size, upm, frame) == (40, 1000, (-200, 800))
+    assert [(name, width) for name, _, width in rows] == [
+        ("Light", 1280),
+        ("Regular", 1400),
+        ("Bold", 1560),
+    ]
+    assert all(run[2] == (None, 500) for _, run, _ in rows) and (size, upm, frame) == (
+        40,
+        1000,
+        (-200, 800),
+    )
     cells, masters, frame, cell = by_type(Grid).content
-    assert [name for name, _ in cells] == ["box", "round", "missing"] and masters == ["Light", "Regular", "Bold"]
-    assert [path for _, path, _ in cells[2][1]] == [None, None, None] and (frame, cell) == ((-200, 800), 120)
+    assert [name for name, _ in cells] == ["box", "round", "missing"] and masters == [
+        "Light",
+        "Regular",
+        "Bold",
+    ]
+    assert [path for _, path, _ in cells[2][1]] == [None, None, None] and (
+        frame,
+        cell,
+    ) == ((-200, 800), 120)
     columns = by_type(OrderView).columns
     assert [master for master, _ in columns] == masters
-    assert [[direction for *_, direction in info] for _, info in columns] == [["ccw", "cw"]] * 3
+    assert [[direction for *_, direction in info] for _, info in columns] == [
+        ["ccw", "cw"]
+    ] * 3
     info_label = gui.QLabel.call_args_list[0][0][0]
     assert info_label == (
         "Box width by master: [640, 700, 780] (rising).\n"
@@ -416,7 +522,9 @@ def test_painters_demo_when_main_then_feeds_sample_outlines_to_every_painter(mon
     )
 
 
-def test_painters_demo_when_window_finishes_then_releases_on_next_turn(monkeypatch) -> None:
+def test_painters_demo_when_window_finishes_then_releases_on_next_turn(
+    monkeypatch,
+) -> None:
     shots = []
     painters_host(monkeypatch, shots)
     handles = run_script(PAINTERS)["_HANDLES"]
@@ -424,13 +532,17 @@ def test_painters_demo_when_window_finishes_then_releases_on_next_turn(monkeypat
     dialog = demo.owned.widget
     assert len(dialog.finished.slots) == 1
     dialog.finished.emit(0)
-    assert [delay for delay, _ in shots] == [0] and handles == [demo], "release waits for Qt dispatch to return"
+    assert [delay for delay, _ in shots] == [0] and handles == [demo], (
+        "release waits for Qt dispatch to return"
+    )
     shots[0][1]()
     assert handles == [] and dialog.finished.slots == [] and demo.owned.closed
     demo.release()  # a second release is harmless
 
 
-def test_painters_demo_when_disconnect_fails_then_handle_still_leaves(monkeypatch) -> None:
+def test_painters_demo_when_disconnect_fails_then_handle_still_leaves(
+    monkeypatch,
+) -> None:
     painters_host(monkeypatch, [])
     handles = run_script(PAINTERS)["_HANDLES"]
     (demo,) = handles
@@ -444,7 +556,9 @@ def test_painters_demo_when_disconnect_fails_then_handle_still_leaves(monkeypatc
     assert handles == [] and demo.slot is None
 
 
-def test_painters_demo_when_window_creation_fails_then_releases_and_reraises(monkeypatch) -> None:
+def test_painters_demo_when_window_creation_fails_then_releases_and_reraises(
+    monkeypatch,
+) -> None:
     painters_host(monkeypatch, [], failing_dialog=True)
     names = run_script(PAINTERS, "imported")
     with pytest.raises(RuntimeError, match="no dialog"):
@@ -483,19 +597,33 @@ def seeded_text() -> str:
     return generate("lowercase-words", rng=random.Random(208))
 
 
-def test_tabs_demo_when_both_confirmed_then_opens_text_and_named_tabs(monkeypatch) -> None:
+def test_tabs_demo_when_both_confirmed_then_opens_text_and_named_tabs(
+    monkeypatch,
+) -> None:
     from fontlabapp.proof.context import proof_lines
 
     gui, asked, text, named = tabs_host(monkeypatch, [YES, YES])
     run_script(TABS)
     title, summary, details = shown(gui)
     assert summary == "Sample proofs are ready."
-    assert details.startswith("random lowercase-words: ") and "context HHOHH for n, o: 1 rows" in details
-    assert "context lining for H: 3 rows" in details, "a between-mode proof is the line, a blank row and a final blank row"
-    assert [(a[1], a[3], a[4], a[5]) for a in asked] == [("Proof Tabs Demo", "Question", YES | NO, NO)] * 2
-    assert "seeded random words" in asked[0][2] and "context rows for n and o" in asked[1][2]
+    assert (
+        details.startswith("random lowercase-words: ")
+        and "context HHOHH for n, o: 1 rows" in details
+    )
+    assert "context lining for H: 3 rows" in details, (
+        "a between-mode proof is the line, a blank row and a final blank row"
+    )
+    assert [(a[1], a[3], a[4], a[5]) for a in asked] == [
+        ("Proof Tabs Demo", "Question", YES | NO, NO)
+    ] * 2
+    assert (
+        "seeded random words" in asked[0][2]
+        and "context rows for n and o" in asked[1][2]
+    )
     assert text.calls == [((seeded_text(),), {"expected_id": 3})]
-    assert named.calls == [((proof_lines("HHOHH", ("n", "o")),), {"expected_id": 3, "master": "Regular"})]
+    assert named.calls == [
+        ((proof_lines("HHOHH", ("n", "o")),), {"expected_id": 3, "master": "Regular"})
+    ]
 
 
 def test_tabs_demo_when_declined_then_no_tab_opens(monkeypatch) -> None:
@@ -504,13 +632,17 @@ def test_tabs_demo_when_declined_then_no_tab_opens(monkeypatch) -> None:
     assert len(asked) == 2 and text.calls == [] and named.calls == []
 
 
-def test_tabs_demo_when_only_second_confirmed_then_only_named_tab_opens(monkeypatch) -> None:
+def test_tabs_demo_when_only_second_confirmed_then_only_named_tab_opens(
+    monkeypatch,
+) -> None:
     _, _, text, named = tabs_host(monkeypatch, [NO, YES])
     run_script(TABS)
     assert text.calls == [] and len(named.calls) == 1
 
 
-def test_tabs_demo_when_no_font_then_shows_samples_and_asks_nothing(monkeypatch) -> None:
+def test_tabs_demo_when_no_font_then_shows_samples_and_asks_nothing(
+    monkeypatch,
+) -> None:
     gui, asked, text, named = tabs_host(monkeypatch, [], package=None)
     run_script(TABS)
     _, summary, details = shown(gui)
@@ -518,8 +650,18 @@ def test_tabs_demo_when_no_font_then_shows_samples_and_asks_nothing(monkeypatch)
     assert asked == [] and text.calls == [] and named.calls == []
 
 
-@pytest.mark.parametrize("error", [ValueError("font closed"), RuntimeError("no window"), TimeoutError("slow"), ExceptionGroup("restore", [ValueError("x")])])
-def test_tabs_demo_when_opener_fails_then_warning_and_other_tab_still_offered(monkeypatch, error) -> None:
+@pytest.mark.parametrize(
+    "error",
+    [
+        ValueError("font closed"),
+        RuntimeError("no window"),
+        TimeoutError("slow"),
+        ExceptionGroup("restore", [ValueError("x")]),
+    ],
+)
+def test_tabs_demo_when_opener_fails_then_warning_and_other_tab_still_offered(
+    monkeypatch, error
+) -> None:
     # answers in call order: question 1, the warning box (OK), question 2
     _, asked, _, named = tabs_host(monkeypatch, [YES, OK, YES], text_error=error)
     run_script(TABS)
@@ -531,7 +673,12 @@ def test_tabs_demo_when_opener_fails_then_warning_and_other_tab_still_offered(mo
 def test_tabs_demo_when_imported_then_nothing_runs(monkeypatch) -> None:
     gui, asked, text, named = tabs_host(monkeypatch, [YES, YES])
     run_script(TABS, "imported")
-    assert asked == [] and gui.QMessageBox.call_count == 0 and text.calls == [] and named.calls == []
+    assert (
+        asked == []
+        and gui.QMessageBox.call_count == 0
+        and text.calls == []
+        and named.calls == []
+    )
 
 
 # --- Extrema Proof Demo --------------------------------------------------------
@@ -563,14 +710,24 @@ def test_extrema_demo_when_declined_then_nothing_opens(monkeypatch) -> None:
     assert calls == [] and len(asked) == 1
 
 
-def test_extrema_demo_when_no_font_then_says_so_without_asking_to_scan(monkeypatch) -> None:
+def test_extrema_demo_when_no_font_then_says_so_without_asking_to_scan(
+    monkeypatch,
+) -> None:
     asked, calls = extrema_host(monkeypatch, [YES], package=None)
     run_script(EXTREMA)
-    assert calls == [] and [a[3] for a in asked] == ["Information"] and "Open a font" in asked[0][2]
+    assert (
+        calls == []
+        and [a[3] for a in asked] == ["Information"]
+        and "Open a font" in asked[0][2]
+    )
 
 
-@pytest.mark.parametrize("error", [ValueError("changed"), RuntimeError("no tab"), TimeoutError("slow")])
-def test_extrema_demo_when_scan_fails_then_warning_names_error(monkeypatch, error) -> None:
+@pytest.mark.parametrize(
+    "error", [ValueError("changed"), RuntimeError("no tab"), TimeoutError("slow")]
+)
+def test_extrema_demo_when_scan_fails_then_warning_names_error(
+    monkeypatch, error
+) -> None:
     asked, calls = extrema_host(monkeypatch, [YES], error=error)
     run_script(EXTREMA)
     assert calls == [1] and asked[-1][3] == "Warning" and str(error) in asked[-1][2]
@@ -606,7 +763,9 @@ def numeric_host(monkeypatch, shown_error=None, detailed_error=None, package=PAC
     return asked, calls
 
 
-def test_numeric_demo_when_main_then_opens_both_worksheets_silently(monkeypatch) -> None:
+def test_numeric_demo_when_main_then_opens_both_worksheets_silently(
+    monkeypatch,
+) -> None:
     asked, calls = numeric_host(monkeypatch)
     run_script(NUMERIC)
     assert calls == ["show", "show_detailed"] and asked == []
@@ -616,18 +775,33 @@ def test_numeric_demo_when_no_font_then_says_so_and_opens_no_panel(monkeypatch) 
     asked, calls = numeric_host(monkeypatch, package=None)
     run_script(NUMERIC)
     assert calls == [], "no panel may open without a font"
-    assert len(asked) == 1 and asked[0][3] == "Information" and "Open a font first" in asked[0][2]
+    assert (
+        len(asked) == 1
+        and asked[0][3] == "Information"
+        and "Open a font first" in asked[0][2]
+    )
 
 
-def test_numeric_demo_when_first_fails_then_second_still_opens_and_message_lists_failure(monkeypatch) -> None:
-    asked, calls = numeric_host(monkeypatch, shown_error=RuntimeError("main thread only"))
+def test_numeric_demo_when_first_fails_then_second_still_opens_and_message_lists_failure(
+    monkeypatch,
+) -> None:
+    asked, calls = numeric_host(
+        monkeypatch, shown_error=RuntimeError("main thread only")
+    )
     run_script(NUMERIC)
     assert calls == ["show", "show_detailed"]
-    assert len(asked) == 1 and asked[0][2] == "The worksheet did not open: main thread only"
+    assert (
+        len(asked) == 1
+        and asked[0][2] == "The worksheet did not open: main thread only"
+    )
 
 
 def test_numeric_demo_when_both_fail_then_one_message_lists_both(monkeypatch) -> None:
-    asked, _ = numeric_host(monkeypatch, shown_error=RuntimeError("thread"), detailed_error=TimeoutError("slow"))
+    asked, _ = numeric_host(
+        monkeypatch,
+        shown_error=RuntimeError("thread"),
+        detailed_error=TimeoutError("slow"),
+    )
     run_script(NUMERIC)
     assert asked[0][2].splitlines() == [
         "The worksheet did not open: thread",
@@ -644,7 +818,9 @@ def test_numeric_demo_when_imported_then_nothing_runs(monkeypatch) -> None:
 # --- JSON Report Demo ----------------------------------------------------------
 
 
-def test_json_report_demo_when_main_then_shows_detached_snapshot_and_refusals(monkeypatch) -> None:
+def test_json_report_demo_when_main_then_shows_detached_snapshot_and_refusals(
+    monkeypatch,
+) -> None:
     gui, _ = install_host(monkeypatch)
     window = Recorder("window")
     stub_module(monkeypatch, "fontlabapp.proof.reports.ui", show=window)
@@ -654,10 +830,14 @@ def test_json_report_demo_when_main_then_shows_detached_snapshot_and_refusals(mo
     title, summary, details = shown(gui)
     assert summary == "The snapshot window is open."
     lines = details.splitlines()
-    assert lines[0].startswith("NaN value: ValueError:") and lines[1].startswith("deadline already passed: TimeoutError:")
+    assert lines[0].startswith("NaN value: ValueError:") and lines[1].startswith(
+        "deadline already passed: TimeoutError:"
+    )
 
 
-def test_json_report_demo_when_report_formats_then_refusal_line_says_formatted() -> None:
+def test_json_report_demo_when_report_formats_then_refusal_line_says_formatted() -> (
+    None
+):
     names = run_script(JSON_REPORT, "imported")
     assert names["refusal_lines"](lambda report, **options: "ok") == [
         "NaN value: formatted",
@@ -711,7 +891,9 @@ def reports_host(monkeypatch, package=PACKAGE, crossfont_error=None, dialog_erro
     return asked, opened
 
 
-def test_font_reports_demo_when_font_open_then_opens_all_four_reports(monkeypatch) -> None:
+def test_font_reports_demo_when_font_open_then_opens_all_four_reports(
+    monkeypatch,
+) -> None:
     asked, opened = reports_host(monkeypatch)
     run_script(FONT_REPORTS)
     assert opened == [
@@ -723,15 +905,26 @@ def test_font_reports_demo_when_font_open_then_opens_all_four_reports(monkeypatc
     assert asked == []
 
 
-def test_font_reports_demo_when_one_fails_then_others_open_and_message_lists_it(monkeypatch) -> None:
-    asked, opened = reports_host(monkeypatch, crossfont_error=ValueError("fonts changed"), dialog_errors=("SvgPathCommandsDialog",))
+def test_font_reports_demo_when_one_fails_then_others_open_and_message_lists_it(
+    monkeypatch,
+) -> None:
+    asked, opened = reports_host(
+        monkeypatch,
+        crossfont_error=ValueError("fonts changed"),
+        dialog_errors=("SvgPathCommandsDialog",),
+    )
     run_script(FONT_REPORTS)
     assert len(opened) == 4, "a failing report must not stop the rest"
     assert len(asked) == 1 and asked[0][3] == "Warning"
-    assert asked[0][2].splitlines()[1:] == ["glyph set differences: fonts changed", "SVG path commands: no selection"]
+    assert asked[0][2].splitlines()[1:] == [
+        "glyph set differences: fonts changed",
+        "SVG path commands: no selection",
+    ]
 
 
-def test_font_reports_demo_when_no_font_then_says_so_and_opens_nothing(monkeypatch) -> None:
+def test_font_reports_demo_when_no_font_then_says_so_and_opens_nothing(
+    monkeypatch,
+) -> None:
     asked, opened = reports_host(monkeypatch, package=None)
     run_script(FONT_REPORTS)
     assert opened == [] and len(asked) == 1 and "Open a font" in asked[0][2]

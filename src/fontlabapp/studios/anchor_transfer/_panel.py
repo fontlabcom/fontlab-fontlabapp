@@ -49,7 +49,9 @@ class AnchorPanel(Panel):
         self.build_controls(form)
         self.grid = self.table(list(COLUMNS), self.row_chosen)
         self.count = label(self.widget, self.layout)
-        self.allow = check(self.widget, self.layout, transfer.ALLOW_AUTO_LABEL, False, self.sync)
+        self.allow = check(
+            self.widget, self.layout, transfer.ALLOW_AUTO_LABEL, False, self.sync
+        )
         buttons = QtGui.QHBoxLayout()
         self.layout.addLayout(buttons)
         button(self.widget, buttons, "Refresh", tool.reload)
@@ -70,7 +72,9 @@ class AnchorPanel(Panel):
     def masters(self) -> list[str]:  # pragma: no cover - overridden
         raise NotImplementedError
 
-    def planner(self, glyphs: list[Any], masters: list[str]) -> Callable[..., list[Any]]:  # pragma: no cover
+    def planner(
+        self, glyphs: list[Any], masters: list[str]
+    ) -> Callable[..., list[Any]]:  # pragma: no cover
         raise NotImplementedError
 
     def empty_message(self) -> str:
@@ -101,11 +105,15 @@ class AnchorPanel(Panel):
         masters = self.masters()
         planner = self.planner(glyphs, masters)
         self.glyphs = glyphs
-        return transfer.dry_run(glyphs, masters, planner, transfer.auto_facts(tool.package))
+        return transfer.dry_run(
+            glyphs, masters, planner, transfer.auto_facts(tool.package)
+        )
 
     def intro(self) -> str:
         count = len(self.glyphs)
-        names = ", ".join(g.name for g in self.glyphs[:SHOWN_NAMES]) + (" …" if count > SHOWN_NAMES else "")
+        names = ", ".join(g.name for g in self.glyphs[:SHOWN_NAMES]) + (
+            " …" if count > SHOWN_NAMES else ""
+        )
         return f"{count} glyph{'s' if count != 1 else ''}: {names}"
 
     def refresh(self) -> None:
@@ -155,7 +163,9 @@ class AnchorPanel(Panel):
         allow = bool(get(self.allow.isChecked)) and self.override_for == dry.bases
 
         def write() -> bool:
-            done = transfer.apply(self.tool, self.UNDO, dry, self.plan, allow_bases=allow)
+            done = transfer.apply(
+                self.tool, self.UNDO, dry, self.plan, allow_bases=allow
+            )
             # A refusal is in the shell status line; keep it (or the result) after the re-read.
             status = self.tool.status if done else get(self.tool.shell.status.text)
             self.tool.reload()

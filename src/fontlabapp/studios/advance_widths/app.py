@@ -13,22 +13,30 @@ def tool_for(shell: Any) -> Any:
     return _kerning_app.tool_for(shell, APP)
 
 
-def show(parent: Any = None, *, package: Any = None, font: Any = None, preview: Any = None) -> Any:
+def show(
+    parent: Any = None, *, package: Any = None, font: Any = None, preview: Any = None
+) -> Any:
     """Open Advance Widths for the current font; return the shell.
 
     ``package``/``font`` are getters and ``preview`` a factory ``(shell, tool)``
     (tests inject them); by default the live package, Fontport font and an
     embedded control-less read-only TMetrics are used.
     """
-    shell = _kerning_app.show(APP, register_tabs, parent=parent, package=package, font=font, preview=preview)
+    shell = _kerning_app.show(
+        APP, register_tabs, parent=parent, package=package, font=font, preview=preview
+    )
     from .._kerning_ui import get
 
     for view in shell.kerning_tool.views:
         panel = view.__self__
         if hasattr(panel, "apply_button"):
-            shell.set_actions(panel.widget, refresh=panel.refresh, preview=panel.refresh,
-                              apply=panel.apply,
-                              ready=lambda panel=panel: bool(get(panel.apply_button.isEnabled)))
+            shell.set_actions(
+                panel.widget,
+                refresh=panel.refresh,
+                preview=panel.refresh,
+                apply=panel.apply,
+                ready=lambda panel=panel: bool(get(panel.apply_button.isEnabled)),
+            )
     return shell
 
 

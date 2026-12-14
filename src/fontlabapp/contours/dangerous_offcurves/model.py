@@ -118,18 +118,13 @@ def axis_hits(
     if all(point[fixed] == control[fixed] for point in curve):
         return ()  # The backend represents coincident projections by no discrete roots.
     result = [
-        (hit.t1, tuple(hit.pt))
-        for hit in values
-        if 0 < hit.t1 < 1 and 0 <= hit.t2 <= 1
+        (hit.t1, tuple(hit.pt)) for hit in values if 0 < hit.t1 < 1 and 0 <= hit.t2 <= 1
     ]
     # Discard numerical endpoint hits: alignment can round outside points onto
     # the finite line. Restore only exact endpoint/control coordinate equalities
     # within the source bounds; do not clamp roots or widen thresholds.
     for t, point in ((0, curve[0]), (1, curve[-1])):
-        if (
-            point[fixed] == control[fixed]
-            and -PROBE <= point[axis] <= PROBE
-        ):
+        if point[fixed] == control[fixed] and -PROBE <= point[axis] <= PROBE:
             result.append((t, point))
     return tuple(sorted(result, key=lambda hit: hit[0]))
 

@@ -10,7 +10,12 @@ import pytest
 from test_teaching_writers_stem import make_contour
 
 MOD = "fontlabapp.fontui.teaching_writers.scale_with_stem_compensation"
-POINTS = [(0.0, 0.0, True), (100.0, 0.0, True), (100.0, 100.0, True), (0.0, 100.0, True)]
+POINTS = [
+    (0.0, 0.0, True),
+    (100.0, 0.0, True),
+    (100.0, 100.0, True),
+    (0.0, 100.0, True),
+]
 
 
 def mod():
@@ -19,8 +24,20 @@ def mod():
 
 def layer(name, shift=0.0, **extra):
     points = [(x + shift, y, on) for x, y, on in POINTS]
-    shape = NS(isComponent=False, transform=NS(isIdentity=lambda: True), contours=[make_contour(points, name="c")])
-    return NS(name=name, shapes=[shape], isNull=False, autoLayer=False, isLocked=False, advanceWidth=500.0, **extra)
+    shape = NS(
+        isComponent=False,
+        transform=NS(isIdentity=lambda: True),
+        contours=[make_contour(points, name="c")],
+    )
+    return NS(
+        name=name,
+        shapes=[shape],
+        isNull=False,
+        autoLayer=False,
+        isLocked=False,
+        advanceWidth=500.0,
+        **extra,
+    )
 
 
 class Glyph:
@@ -50,7 +67,15 @@ class Package:
 
 
 def config(**kw):
-    base = {"master": "Light", "first": "Light", "second": "Bold", "stems": (10.0, 20.0, 30.0, 40.0), "target": (15.0, 35.0), "scales": (1.0, 1.0), "angle": 0.0}
+    base = {
+        "master": "Light",
+        "first": "Light",
+        "second": "Bold",
+        "stems": (10.0, 20.0, 30.0, 40.0),
+        "target": (15.0, 35.0),
+        "scales": (1.0, 1.0),
+        "angle": 0.0,
+    }
     base.update(kw)
     return base
 
@@ -59,7 +84,11 @@ def config(**kw):
 def history(monkeypatch):
     import fontlabapp.core.history.glyphs as glyphs
 
-    monkeypatch.setattr(glyphs, "refusal", lambda facts, name, operation: "dependant" if name == "B" else "")
+    monkeypatch.setattr(
+        glyphs,
+        "refusal",
+        lambda facts, name, operation: "dependant" if name == "B" else "",
+    )
     monkeypatch.setattr(glyphs, "scan_auto_facts", lambda package: "facts")
     return glyphs
 
@@ -72,7 +101,9 @@ def history(monkeypatch):
         (["A"], [config(), config()], {}, "each target master once"),
     ],
 )
-def test_survey_when_selection_invalid_then_value_error(history, names, configs, kw, text):
+def test_survey_when_selection_invalid_then_value_error(
+    history, names, configs, kw, text
+):
     with pytest.raises(ValueError, match=text):
         mod().survey(Package(), names, configs, ".s", "facts")
 
@@ -88,7 +119,9 @@ def test_survey_when_selection_invalid_then_value_error(history, names, configs,
         ({"stems": (10.0, 10.0, 30.0, 40.0)}, "A", "differ"),
     ],
 )
-def test_survey_when_row_refused_then_note_kept_and_row_retained(history, kw, name, note):
+def test_survey_when_row_refused_then_note_kept_and_row_retained(
+    history, kw, name, note
+):
     package = Package()
     package.glyph.isNull = False
     rows = mod().survey(package, [name], [config(**kw)], ".s", "facts")
@@ -98,7 +131,13 @@ def test_survey_when_row_refused_then_note_kept_and_row_retained(history, kw, na
 
 
 def test_survey_when_ready_then_advance_scaled_and_sources_kept(history):
-    rows = mod().survey(Package(), ["A"], [config(scales=(2.0, 1.0), target=(30.0, 35.0))], ".s", "facts")
+    rows = mod().survey(
+        Package(),
+        ["A"],
+        [config(scales=(2.0, 1.0), target=(30.0, 35.0))],
+        ".s",
+        "facts",
+    )
     assert rows[0]["advance"] == 1000.0 and len(rows[0]["sources"][0]) == 1
 
 
@@ -135,7 +174,11 @@ def test_make_plan_when_font_current_then_rows_recorded(history, monkeypatch):
     package = Package()
     monkeypatch.setattr(scripting, "current_package", lambda: package)
     plan = mod().make_plan(11, ["A"], [config()], ".s")
-    assert plan["identity"] == 11 and plan["suffix"] == ".s" and plan["rows"][0]["note"] == ""
+    assert (
+        plan["identity"] == 11
+        and plan["suffix"] == ".s"
+        and plan["rows"][0]["note"] == ""
+    )
 
 
 class FlShape:
@@ -166,7 +209,9 @@ def native(history, monkeypatch):
     package = Package()
     monkeypatch.setattr(scripting, "current_package", lambda: package)
     monkeypatch.setitem(sys.modules, "fontlab", NS(flShape=FlShape, flLayer=FlLayer))
-    monkeypatch.setitem(sys.modules, "PythonQt", NS(QtGui=NS(QTransform=lambda: object())))
+    monkeypatch.setitem(
+        sys.modules, "PythonQt", NS(QtGui=NS(QTransform=lambda: object()))
+    )
     copied = []
 
     def copy_contours(source, transform):
@@ -213,10 +258,15 @@ def test_apply_plan_when_ready_then_layer_added_in_one_commit_and_read_back(nati
     result = mod().apply_plan(plan, True)
     assert result["changed"] == 1, result
     assert len(native.commit.calls) == 1
-    assert native.commit.calls[0][1]["window"] == 7 and native.package.glyph.added[0].name == "Light.s"
+    assert (
+        native.commit.calls[0][1]["window"] == 7
+        and native.package.glyph.added[0].name == "Light.s"
+    )
 
 
-def test_apply_plan_when_layer_stores_blended_outline_then_counts_changed(native, monkeypatch):
+def test_apply_plan_when_layer_stores_blended_outline_then_counts_changed(
+    native, monkeypatch
+):
     plan = mod().make_plan(11, ["A"], [config()], ".s")
     glyph = native.package.glyph
     original = glyph.addLayer
@@ -229,7 +279,11 @@ def test_apply_plan_when_layer_stores_blended_outline_then_counts_changed(native
 
     glyph.addLayer = add
     result = mod().apply_plan(plan, True)
-    assert result["changed"] == 1 and result["kept"] == 0 and result["pending_note"] == "note"
+    assert (
+        result["changed"] == 1
+        and result["kept"] == 0
+        and result["pending_note"] == "note"
+    )
 
 
 def test_apply_plan_when_attach_fails_then_runtime_error_names_cause(native):
@@ -257,19 +311,38 @@ def panel(history, monkeypatch):
     monkeypatch.setitem(sys.modules, "PythonQt", NS(QtGui=gui()))
     monkeypatch.setattr(scripting, "current_package", lambda: package)
     monkeypatch.setattr(scripting, "names_font_window_selection", lambda **kw: ["A"])
-    monkeypatch.setattr(scripting, "connect_guarded", lambda owner, signal, slot: signal.slots.append(slot))
-    monkeypatch.setattr(scripting, "show_script_dialog", lambda cls, key: shown.append((cls, key)))
-    monkeypatch.setattr(scripting, "close_script_dialog", lambda owner, event, key: shown.append(("closed", key)))
+    monkeypatch.setattr(
+        scripting,
+        "connect_guarded",
+        lambda owner, signal, slot: signal.slots.append(slot),
+    )
+    monkeypatch.setattr(
+        scripting, "show_script_dialog", lambda cls, key: shown.append((cls, key))
+    )
+    monkeypatch.setattr(
+        scripting,
+        "close_script_dialog",
+        lambda owner, event, key: shown.append(("closed", key)),
+    )
     monkeypatch.setattr(guards, "require_selection_window", lambda pid: None)
-    monkeypatch.setattr(angles, "capture", lambda pkg: NS(angles={"Light": 0.0, "Bold": 10.0}))
+    monkeypatch.setattr(
+        angles, "capture", lambda pkg: NS(angles={"Light": 0.0, "Bold": 10.0})
+    )
     return NS(package=package, shown=shown, cls=mod().panel_type())
 
 
 def buttons(widget):
-    return {b.args[0]: b for b in widget.stack_box.children if b.args and b.args[0] in ("Use Selection / Reload Masters", "Preview", "Create Layers")}
+    return {
+        b.args[0]: b
+        for b in widget.stack_box.children
+        if b.args
+        and b.args[0] in ("Use Selection / Reload Masters", "Preview", "Create Layers")
+    }
 
 
-def test_panel_when_opened_then_one_row_per_master_with_negated_angle_and_selection_status(panel):
+def test_panel_when_opened_then_one_row_per_master_with_negated_angle_and_selection_status(
+    panel,
+):
     widget = panel.cls()
     table = widget.master_table
     assert table.rowCount == 2
@@ -302,33 +375,67 @@ def test_panel_when_cell_not_number_then_configuration_carries_error(panel):
     assert config["master"] == "Light" and "enter numbers" in config["error"]
     widget.master_table.item(0, 4).setText("50")
     [config] = widget.configurations()
-    assert config["stems"] == (50.0, 100.0, 50.0, 100.0) and config["scales"] == (1.0, 1.0) and config["angle"] == 0.0
+    assert (
+        config["stems"] == (50.0, 100.0, 50.0, 100.0)
+        and config["scales"] == (1.0, 1.0)
+        and config["angle"] == 0.0
+    )
 
 
-def test_panel_when_preview_then_create_layers_with_confirmation_and_invalidated_by_edit(panel, monkeypatch):
+def test_panel_when_preview_then_create_layers_with_confirmation_and_invalidated_by_edit(
+    panel, monkeypatch
+):
     widget = panel.cls()
     m = mod()
-    plan = {"rows": [{"name": "A", "master": "Light", "target": "Light.scaled", "note": "", "advance": 500.0},
-                     {"name": "B", "master": "Light", "target": "Light.scaled", "note": "dependant", "advance": None}]}
+    plan = {
+        "rows": [
+            {
+                "name": "A",
+                "master": "Light",
+                "target": "Light.scaled",
+                "note": "",
+                "advance": 500.0,
+            },
+            {
+                "name": "B",
+                "master": "Light",
+                "target": "Light.scaled",
+                "note": "dependant",
+                "advance": None,
+            },
+        ]
+    }
     seen = []
     monkeypatch.setattr(m, "make_plan", lambda *args: seen.append(args) or plan)
-    monkeypatch.setattr(m, "apply_plan", lambda data, confirmed: {"changed": 1, "kept": 1, "pending_note": "n"} if confirmed else None)
+    monkeypatch.setattr(
+        m,
+        "apply_plan",
+        lambda data, confirmed: (
+            {"changed": 1, "kept": 1, "pending_note": "n"} if confirmed else None
+        ),
+    )
     with pytest.raises(ValueError, match="Preview first"):
         widget.create_layers()
     widget.preview_scale()
     assert seen[0][0] == 11 and seen[0][3] == ".scaled"
-    assert "A / Light -> Light.scaled: Create; advance 500" in widget.preview_field.plain
+    assert (
+        "A / Light -> Light.scaled: Create; advance 500" in widget.preview_field.plain
+    )
     assert "Kept: dependant" in widget.preview_field.plain
     widget.confirm_box.setChecked(True)
     widget.create_layers()
-    assert "Created 1 layers; kept 1" in widget.status.text and "n" in widget.status.text
+    assert (
+        "Created 1 layers; kept 1" in widget.status.text and "n" in widget.status.text
+    )
     assert widget.plan_data is None and not widget.confirm_box.isChecked()
     widget.preview_scale()
     widget.suffix_field.textChanged.emit("x")
     assert widget.plan_data is None and widget.preview_field.plain == ""
 
 
-def test_panel_when_create_refused_then_plan_and_confirmation_cleared(panel, monkeypatch):
+def test_panel_when_create_refused_then_plan_and_confirmation_cleared(
+    panel, monkeypatch
+):
     widget = panel.cls()
     m = mod()
     monkeypatch.setattr(m, "make_plan", lambda *args: {"rows": []})
@@ -348,7 +455,9 @@ def test_panel_when_closed_then_script_dialog_closed_with_key(panel):
     assert panel.shown == [("closed", "scale_with_stem_compensation")]
 
 
-def test_main_when_started_then_dialog_shown_and_startup_errors_printed(panel, monkeypatch, capsys):
+def test_main_when_started_then_dialog_shown_and_startup_errors_printed(
+    panel, monkeypatch, capsys
+):
     import fontlabapp.core.scripting as scripting
 
     mod().main()

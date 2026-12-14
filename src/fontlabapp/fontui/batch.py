@@ -120,7 +120,12 @@ class BatchPanel(Owned):
     def _idle(self, message: str) -> None:
         """Stop polling, re-enable Start/Add, disable Cancel, show ``message``."""
         protocol = self._protocol
-        if protocol is not None and protocol["process"] is self.process and protocol["timer"] is self.timer and protocol["pending"]:
+        if (
+            protocol is not None
+            and protocol["process"] is self.process
+            and protocol["timer"] is self.timer
+            and protocol["pending"]
+        ):
             if not protocol["stop"]["ack"]:
                 _ack(self.timer.stop(), "protocol timer stop")
                 protocol["stop"].update(ack=True, first_error=None, current_error=None)
@@ -204,7 +209,11 @@ class BatchPanel(Owned):
         if self.closed or not self.running:
             return
         process = self.process
-        if self._protocol is not None and self._protocol["process"] is process and self._protocol["pending"]:
+        if (
+            self._protocol is not None
+            and self._protocol["process"] is process
+            and self._protocol["pending"]
+        ):
             return
         try:
             for row in process.read():
@@ -213,9 +222,22 @@ class BatchPanel(Owned):
                 return
             process.check_tail()
         except ProtocolError as exc:
-            protocol = dict(process=process, timer=self.timer, pending=True,
-                            stop={"ack": False, "retired": None, "first_error": None, "current_error": None}, transfer=False,
-                            protocol_error=exc, first_error=None, current_error=None, stage="stop")
+            protocol = dict(
+                process=process,
+                timer=self.timer,
+                pending=True,
+                stop={
+                    "ack": False,
+                    "retired": None,
+                    "first_error": None,
+                    "current_error": None,
+                },
+                transfer=False,
+                protocol_error=exc,
+                first_error=None,
+                current_error=None,
+                stage="stop",
+            )
             self._protocol = protocol
             try:
                 _ack(self.timer.stop(), "protocol timer stop")
@@ -236,7 +258,9 @@ class BatchPanel(Owned):
                 try:
                     self.status.setText(f"Batch cleanup failed: {type(error).__name__}")
                 except BaseException as reporting:
-                    group = BaseExceptionGroup("Batch cleanup and reporting failed", [error, reporting])
+                    group = BaseExceptionGroup(
+                        "Batch cleanup and reporting failed", [error, reporting]
+                    )
                     group.owner = self
                     self._close_error = group
             return
@@ -264,7 +288,9 @@ class BatchPanel(Owned):
             try:
                 self.on_finish(list(self.results))
             except Exception as exc:  # noqa: BLE001 - consumer callback boundary
-                self.status.setText(f"{qt_value(self.status, 'text')} Callback failed: {exc}")
+                self.status.setText(
+                    f"{qt_value(self.status, 'text')} Callback failed: {exc}"
+                )
 
     def close(self) -> None:
         """Resume exact panel cleanup; transfer a live run only after its ACK."""
@@ -280,16 +306,37 @@ class BatchPanel(Owned):
             raise RuntimeError("Batch base construction is incomplete")
         if self._batch_close is None:
             protocol = self._protocol
-            if protocol is not None and (protocol["process"] is not self.process or protocol["timer"] is not self.timer):
+            if protocol is not None and (
+                protocol["process"] is not self.process
+                or protocol["timer"] is not self.timer
+            ):
                 protocol = None
-            self._batch_close = dict(process=self.process, widget=self.widget,
-                                     timer=self.timer, active=self.running, protocol=protocol,
-                                     stop=protocol["stop"] if protocol is not None else {"ack": False, "retired": None, "first_error": None, "current_error": None},
-                                     detached=False, cancel_ack=False,
-                                     transfer=protocol["transfer"] if protocol is not None else False,
-                                     handoff_started=protocol is not None, handoff_widget=None,
-                                     complete=False, retired_pairs=[], first_error=None,
-                                     current_error=None, fault_stage=None, stage="stop")
+            self._batch_close = dict(
+                process=self.process,
+                widget=self.widget,
+                timer=self.timer,
+                active=self.running,
+                protocol=protocol,
+                stop=protocol["stop"]
+                if protocol is not None
+                else {
+                    "ack": False,
+                    "retired": None,
+                    "first_error": None,
+                    "current_error": None,
+                },
+                detached=False,
+                cancel_ack=False,
+                transfer=protocol["transfer"] if protocol is not None else False,
+                handoff_started=protocol is not None,
+                handoff_widget=None,
+                complete=False,
+                retired_pairs=[],
+                first_error=None,
+                current_error=None,
+                fault_stage=None,
+                stage="stop",
+            )
         record = self._batch_close
         process, widget = record["process"], record["widget"]
         self.jobs = None
@@ -299,7 +346,9 @@ class BatchPanel(Owned):
             record["stage"] = "stop"
             if not stop["ack"] and stop["retired"] is None:
                 if self.destroying or record["timer"] is None:
-                    stop["retired"] = "owner-destroyed" if self.destroying else "not-created"
+                    stop["retired"] = (
+                        "owner-destroyed" if self.destroying else "not-created"
+                    )
                 else:
                     _ack(record["timer"].stop(), "panel timer stop")
                     stop.update(ack=True, first_error=None, current_error=None)
@@ -308,12 +357,21 @@ class BatchPanel(Owned):
                 if any(pair is observer for observer in observers):
                     continue
                 record["stage"] = ("disconnect", id(pair))
-                if self.destroying and any(pair is owned and owner is widget for owned, owner in self._batch_owned):
+                if self.destroying and any(
+                    pair is owned and owner is widget
+                    for owned, owner in self._batch_owned
+                ):
                     record["retired_pairs"].append((pair, "owner-destroyed"))
                 else:
                     _ack(pair[0].disconnect(pair[1]), "ordinary disconnect")
-                self.connections[:] = [pending for pending in self.connections if pending is not pair]
-                self._batch_owned[:] = [(owned, owner) for owned, owner in self._batch_owned if owned is not pair]
+                self.connections[:] = [
+                    pending for pending in self.connections if pending is not pair
+                ]
+                self._batch_owned[:] = [
+                    (owned, owner)
+                    for owned, owner in self._batch_owned
+                    if owned is not pair
+                ]
             record["stage"] = "detach"
             if not self.destroying and not record["detached"]:
                 _ack(widget.setParent(None), "detach")
@@ -335,25 +393,42 @@ class BatchPanel(Owned):
                     if not _bridge_dead_widget(process, widget):
                         record["handoff_widget"] = None
                 try:
-                    grace = 0.0 if record["protocol"] is not None else self.GRACE_SECONDS
-                    _ack(supervise(process, record["handoff_widget"], grace, self.POLL_MS), "transfer")
+                    grace = (
+                        0.0 if record["protocol"] is not None else self.GRACE_SECONDS
+                    )
+                    _ack(
+                        supervise(
+                            process, record["handoff_widget"], grace, self.POLL_MS
+                        ),
+                        "transfer",
+                    )
                     record["transfer"] = True
                 finally:
                     if self.destroying and record["handoff_widget"] is not None:
                         _bridge_dead_widget(process, widget)
             record["stage"] = "delete"
-            if (not record["active"] or record["protocol"] is not None) and not self.destroying and not self._delete_scheduled:
+            if (
+                (not record["active"] or record["protocol"] is not None)
+                and not self.destroying
+                and not self._delete_scheduled
+            ):
                 _ack(widget.deleteLater(), "delete")
                 self._delete_scheduled = True
             for pair in reversed(tuple(self.connections)):
                 record["stage"] = ("observer disconnect", id(pair))
-                dead = (pair is self._own_observer and self.destroying) or (pair is self._parent_observer and self._parent_dead)
+                dead = (pair is self._own_observer and self.destroying) or (
+                    pair is self._parent_observer and self._parent_dead
+                )
                 if dead:
                     record["retired_pairs"].append((pair, "sender-destroyed"))
                 else:
                     _ack(pair[0].disconnect(pair[1]), "observer disconnect")
-                self.connections[:] = [pending for pending in self.connections if pending is not pair]
-            record.update(complete=True, first_error=None, current_error=None, fault_stage=None)
+                self.connections[:] = [
+                    pending for pending in self.connections if pending is not pair
+                ]
+            record.update(
+                complete=True, first_error=None, current_error=None, fault_stage=None
+            )
             self._close_error = None
         except BaseException as error:
             if record["stage"] == "stop":

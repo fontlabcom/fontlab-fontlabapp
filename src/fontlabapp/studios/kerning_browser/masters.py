@@ -51,19 +51,33 @@ class MastersPanel(Panel):
         super().__init__(tool)
         controls = QtGui.QHBoxLayout()
         self.layout.addLayout(controls)
-        self.search = line_edit(self.widget, placeholder="Filter pairs, e.g. A or @L_", slot=self.contain(self.fill))
+        self.search = line_edit(
+            self.widget,
+            placeholder="Filter pairs, e.g. A or @L_",
+            slot=self.contain(self.fill),
+        )
         controls.addWidget(self.search, 1)
         label(self.widget, controls, "Jump above")
-        self.threshold = spin(self.widget, 0, 1000, 40, suffix=" units", slot=self.contain(self.fill))
+        self.threshold = spin(
+            self.widget, 0, 1000, 40, suffix=" units", slot=self.contain(self.fill)
+        )
         self.threshold.setAccessibleName("Jump above")
         controls.addWidget(self.threshold)
-        self.only_flagged = check(self.widget, controls, "Only flagged", False, self.contain(self.fill))
+        self.only_flagged = check(
+            self.widget, controls, "Only flagged", False, self.contain(self.fill)
+        )
         self.grid = QtGui.QTableWidget(0, 2, self.widget)
         self.grid.setAccessibleName("Pairs")
         self.grid.horizontalHeader().setSectionResizeMode(QtGui.QHeaderView.Interactive)
         self.grid.horizontalHeader().setSortIndicator(0, QtCore.Qt.AscendingOrder)
         self.grid.setEditTriggers(QtGui.QAbstractItemView.NoEditTriggers)
-        self.grid.currentCellChanged.connect(self.contain(lambda r, *args: self.pair_chosen(self.grid.item(r, 0).data(QtCore.Qt.UserRole) if r >= 0 else -1)))
+        self.grid.currentCellChanged.connect(
+            self.contain(
+                lambda r, *args: self.pair_chosen(
+                    self.grid.item(r, 0).data(QtCore.Qt.UserRole) if r >= 0 else -1
+                )
+            )
+        )
         self.layout.addWidget(self.grid, 1)
         buttons = QtGui.QHBoxLayout()
         self.layout.addLayout(buttons)
@@ -106,12 +120,16 @@ class MastersPanel(Panel):
             item.setData(QtCore.Qt.UserRole, number)
             self.grid.setItem(number, 0, item)
             for column, value in enumerate(values, 1):
-                self.grid.setItem(number, column, SortItem("–" if value is None else f"{value:g}"))
+                self.grid.setItem(
+                    number, column, SortItem("–" if value is None else f"{value:g}")
+                )
             self.grid.setItem(number, len(values) + 1, SortItem(", ".join(reasons)))
         self.grid.setSortingEnabled(True)
         flagged = sum(1 for values in self.rows.values() if flags(values, threshold))
         if self.tool.package is not None:
-            self.tool.say(f"{len(self.shown)} rows shown · {flagged} of {len(self.rows)} pairs flagged")
+            self.tool.say(
+                f"{len(self.shown)} rows shown · {flagged} of {len(self.rows)} pairs flagged"
+            )
 
     def clear(self) -> None:
         self.rows, self.shown = {}, []

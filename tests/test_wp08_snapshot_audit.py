@@ -8,8 +8,11 @@ import pytest
 
 from _studio_qt import studio_qt  # noqa: F401
 
-NAMES = ("fontlabapp.fontui.snapshot_audit", "fontlabapp.fontui.geometry_audit",
-         "fontlabapp.fontui.master_structure_audit")
+NAMES = (
+    "fontlabapp.fontui.snapshot_audit",
+    "fontlabapp.fontui.geometry_audit",
+    "fontlabapp.fontui.master_structure_audit",
+)
 
 
 @pytest.fixture
@@ -30,8 +33,15 @@ def routes(log, fail=False):
         if fail:
             raise ValueError("native changed")
         return ("a", "b")
+
     return (
-        ("One", "first", capture, lambda rows: "|".join(rows), lambda rows: f"{len(rows)} rows"),
+        (
+            "One",
+            "first",
+            capture,
+            lambda rows: "|".join(rows),
+            lambda rows: f"{len(rows)} rows",
+        ),
         ("Two", "second", lambda: ("z",), lambda rows: rows[0], lambda rows: "1 row"),
     )
 
@@ -52,7 +62,7 @@ def test_refresh_when_capture_fails_then_text_cleared_and_reason_shown(audit):
     module, env = audit
     log = []
     shell = module.show_snapshots("Audit", routes(log, fail=True), "about", only="One")
-    tab, = shell.snapshot_tabs
+    (tab,) = shell.snapshot_tabs
     assert tab.output.toPlainText() == "" and tab.report is None
     assert "native changed" in shell.status.text()
     assert log == ["capture"]
@@ -75,22 +85,35 @@ def test_show_when_off_main_thread_then_refused(audit, monkeypatch):
 
 def test_show_when_tab_build_fails_then_shell_closed_and_released(audit):
     module, env = audit
-    bad = (("Bad", "d", lambda: 1, lambda r: (_ for _ in ()).throw(ValueError("render")), str),)
+    bad = (
+        (
+            "Bad",
+            "d",
+            lambda: 1,
+            lambda r: (_ for _ in ()).throw(ValueError("render")),
+            str,
+        ),
+    )
     shell = module.show_snapshots("Audit", bad, "about")
     assert "render" in shell.status.text()
     shell.close()
     assert module._HANDLES == []
 
 
-def test_show_when_construction_fails_then_cleanup_failure_noted_and_owner_retained(audit, monkeypatch):
+def test_show_when_construction_fails_then_cleanup_failure_noted_and_owner_retained(
+    audit, monkeypatch
+):
     module, env = audit
 
     def boom(self, spec):
         raise ValueError("tab build")
 
     monkeypatch.setattr(module.AppShell, "add_tab", boom)
-    monkeypatch.setattr(module.SnapshotShell, "close",
-                        lambda self: (_ for _ in ()).throw(RuntimeError("stuck")))
+    monkeypatch.setattr(
+        module.SnapshotShell,
+        "close",
+        lambda self: (_ for _ in ()).throw(RuntimeError("stuck")),
+    )
     with pytest.raises(ValueError, match="tab build") as raised:
         module.show_snapshots("Audit", routes([]), "about")
     assert any("stuck" in note for note in raised.value.__notes__)
@@ -99,17 +122,33 @@ def test_show_when_construction_fails_then_cleanup_failure_noted_and_owner_retai
     module._HANDLES[0].close()
 
 
-@pytest.mark.parametrize("mod,titles", [
-    ("geometry_audit", ["Close But No Cigar", "Dangerous Offcurves", "Dump to Svg Path Commands",
-                        "Point Counter (Master Layers)", "Point Counter"]),
-    ("master_structure_audit", ["Master Node Compatibility Report", "Why You Not Compatible"]),
-])
+@pytest.mark.parametrize(
+    "mod,titles",
+    [
+        (
+            "geometry_audit",
+            [
+                "Close But No Cigar",
+                "Dangerous Offcurves",
+                "Dump to Svg Path Commands",
+                "Point Counter (Master Layers)",
+                "Point Counter",
+            ],
+        ),
+        (
+            "master_structure_audit",
+            ["Master Node Compatibility Report", "Why You Not Compatible"],
+        ),
+    ],
+)
 def test_routes_when_built_then_original_titles_and_callables(audit, mod, titles):
     module, env = audit
     owner = importlib.import_module(f"fontlabapp.fontui.{mod}")
     table = owner.routes()
     assert [r[0] for r in table] == titles
-    assert all(callable(r[2]) and callable(r[3]) and callable(r[4]) and r[1] for r in table)
+    assert all(
+        callable(r[2]) and callable(r[3]) and callable(r[4]) and r[1] for r in table
+    )
     assert table[0][4]([1, 2]).startswith(("2 ", "Snapshot"))
 
 
@@ -118,10 +157,14 @@ def test_show_when_called_then_passes_title_routes_and_only(audit, monkeypatch, 
     module, env = audit
     owner = importlib.import_module(f"fontlabapp.fontui.{mod}")
     calls = []
-    monkeypatch.setattr(owner, "show_snapshots", lambda *a, **k: calls.append((a, k)) or "shell")
+    monkeypatch.setattr(
+        owner, "show_snapshots", lambda *a, **k: calls.append((a, k)) or "shell"
+    )
     assert owner.show(only="X") == "shell"
     (title, table, about), kwargs = calls[0]
-    assert title in ("Geometry Audit", "Master Structure Audit") and kwargs == dict(parent=None, only="X")
+    assert title in ("Geometry Audit", "Master Structure Audit") and kwargs == dict(
+        parent=None, only="X"
+    )
     assert "github.com/fontlabcom" in about
 
 
@@ -130,35 +173,79 @@ def _pairs():
     from fontlabapp.contours.near_miss import model as near_model, native as near_native
     from fontlabapp.contours.point_counts import native as counts
     from fontlabapp.contours.svg_path import model as svg_model, native as svg_native
-    from fontlabapp.masters.layers.compatibility import model as layers_model, native as layers_native
-    from fontlabapp.masters.node_report import model as node_model, native as node_native
-    from fontlabapp.masters.point_counts import model as master_model, native as master_native
+    from fontlabapp.masters.layers.compatibility import (
+        model as layers_model,
+        native as layers_native,
+    )
+    from fontlabapp.masters.node_report import (
+        model as node_model,
+        native as node_native,
+    )
+    from fontlabapp.masters.point_counts import (
+        model as master_model,
+        native as master_native,
+    )
 
     return {
-        "Close But No Cigar": (near_native.capture, near_model.render, "2 selected glyph occurrences. No font changes."),
-        "Dangerous Offcurves": (None, off_model.render, "Dangerous Offcurves refreshed."),
-        "Dump to Svg Path Commands": (svg_native.capture, svg_model.render, "2 own paths. No font or file changes."),
-        "Point Counter (Master Layers)": (master_native.capture, master_model.render, "Snapshot: 2 master layers. Refresh after changes."),
-        "Point Counter": (counts.capture, counts.render, "Snapshot: 2 selected occurrences. Refresh after changes."),
-        "Master Node Compatibility Report": (node_native.capture, node_model.render, "2 unique selected glyphs. No font changes."),
-        "Why You Not Compatible": (layers_native.capture, layers_model.render, "Snapshot: 2 selected occurrences. Refresh after changes."),
+        "Close But No Cigar": (
+            near_native.capture,
+            near_model.render,
+            "2 selected glyph occurrences. No font changes.",
+        ),
+        "Dangerous Offcurves": (
+            None,
+            off_model.render,
+            "Dangerous Offcurves refreshed.",
+        ),
+        "Dump to Svg Path Commands": (
+            svg_native.capture,
+            svg_model.render,
+            "2 own paths. No font or file changes.",
+        ),
+        "Point Counter (Master Layers)": (
+            master_native.capture,
+            master_model.render,
+            "Snapshot: 2 master layers. Refresh after changes.",
+        ),
+        "Point Counter": (
+            counts.capture,
+            counts.render,
+            "Snapshot: 2 selected occurrences. Refresh after changes.",
+        ),
+        "Master Node Compatibility Report": (
+            node_native.capture,
+            node_model.render,
+            "2 unique selected glyphs. No font changes.",
+        ),
+        "Why You Not Compatible": (
+            layers_native.capture,
+            layers_model.render,
+            "Snapshot: 2 selected occurrences. Refresh after changes.",
+        ),
     }
 
 
 @pytest.mark.parametrize("mod", ["geometry_audit", "master_structure_audit"])
-def test_routes_when_built_then_each_tab_binds_its_own_capture_render_pair_and_status(audit, mod):
+def test_routes_when_built_then_each_tab_binds_its_own_capture_render_pair_and_status(
+    audit, mod
+):
     pairs = _pairs()
     owner = importlib.import_module(f"fontlabapp.fontui.{mod}")
     for title, _description, capture, render, status in owner.routes():
         want_capture, want_render, want_status = pairs[title]
         assert render is want_render, title
-        if want_capture is not None:  # Dangerous Offcurves wraps native.run() in a lambda
+        if (
+            want_capture is not None
+        ):  # Dangerous Offcurves wraps native.run() in a lambda
             assert capture is want_capture, title
         assert status([1, 2]) == want_status, title
 
 
-def test_routes_when_dangerous_offcurves_captured_then_native_run_is_called(audit, monkeypatch):
+def test_routes_when_dangerous_offcurves_captured_then_native_run_is_called(
+    audit, monkeypatch
+):
     from fontlabapp.contours.dangerous_offcurves import native
+
     owner = importlib.import_module("fontlabapp.fontui.geometry_audit")
     monkeypatch.setattr(native, "run", lambda: "ran")
     capture = dict((r[0], r[2]) for r in owner.routes())["Dangerous Offcurves"]

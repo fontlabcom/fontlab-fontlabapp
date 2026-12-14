@@ -77,7 +77,9 @@ def fixture(monkeypatch):
         assert name == "fontpr"
 
         def call(tool, **args):
-            assert tool == "get_font_info" and args == {"font_id": 11}, "fontpr finds fonts by fgId"
+            assert tool == "get_font_info" and args == {"font_id": 11}, (
+                "fontpr finds fonts by fgId"
+            )
             calls.append(tool)
             return data
 

@@ -29,7 +29,9 @@ def notify(title: str, text: str, details: str = "") -> None:
     from fly.ap.qt.dialogs import create_message_box, run_message_box
 
     qt = fly.qt
-    box = create_message_box(qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details)
+    box = create_message_box(
+        qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details
+    )
     box.setWindowTitle(title)
     run_message_box(box, qt.QtGui.QMessageBox.Ok)
 
@@ -41,31 +43,57 @@ def sections(package, names: list[str]) -> list[tuple[str, list[str]]]:
     masters, master = list(package.masters), package.master
 
     def common() -> list[str]:
-        glyphs = [glyph for glyph in (package.findName(name) for name in names) if glyph is not None]
+        glyphs = [
+            glyph
+            for glyph in (package.findName(name) for name in names)
+            if glyph is not None
+        ]
         found = model.anchor_names(glyphs, masters)
-        return [", ".join(found[:SHOWN]) + (" ..." if len(found) > SHOWN else "") or "No anchors"]
+        return [
+            ", ".join(found[:SHOWN]) + (" ..." if len(found) > SHOWN else "")
+            or "No anchors"
+        ]
 
     def classes() -> list[str]:
         bases, marks = model.classify(package, names, master)
         return [f"{len(bases)} base glyphs, {len(marks)} mark glyphs on {master}"]
 
     def mismatches() -> list[str]:
-        odd = [name for name, sets in model.anchor_sets(package, names, masters) if model.is_mismatch(sets)]
-        return [f"{len(odd)} glyphs differ between masters: " + (", ".join(odd[:SHOWN]) or "none")]
+        odd = [
+            name
+            for name, sets in model.anchor_sets(package, names, masters)
+            if model.is_mismatch(sets)
+        ]
+        return [
+            f"{len(odd)} glyphs differ between masters: "
+            + (", ".join(odd[:SHOWN]) or "none")
+        ]
 
     def attachment() -> list[str]:
         bases, marks = model.classify(package, names, master)
         if not bases or not marks:
             return ["Needs a glyph with plain anchors and a glyph with _anchors."]
         base, mark = bases[0], marks[0]
-        shared = model.families(model.attachment_layer_of(package, base, master), model.attachment_layer_of(package, mark, master))
+        shared = model.families(
+            model.attachment_layer_of(package, base, master),
+            model.attachment_layer_of(package, mark, master),
+        )
         if not shared:
             return [f"{mark} shares no anchor family with {base}."]
-        dx, dy = model.attachment(model.attachment_layer_of(package, base, master), model.attachment_layer_of(package, mark, master), shared[0])
+        dx, dy = model.attachment(
+            model.attachment_layer_of(package, base, master),
+            model.attachment_layer_of(package, mark, master),
+            shared[0],
+        )
         return [f"{mark} attaches to {base} through '{shared[0]}' by moving {dx}, {dy}"]
 
     result = []
-    for heading, build in (("Common anchor names", common), ("Bases and marks", classes), ("Master differences", mismatches), ("First attachment", attachment)):
+    for heading, build in (
+        ("Common anchor names", common),
+        ("Bases and marks", classes),
+        ("Master differences", mismatches),
+        ("First attachment", attachment),
+    ):
         try:
             result.append((heading, build()))
         except (ValueError, RuntimeError) as error:
@@ -87,8 +115,13 @@ def main() -> None:
     lines = [f"{len(names)} glyphs read, masters: {', '.join(package.masters)}"]
     for heading, body in report:
         lines += ["", heading + ":", *("  " + line for line in body)]
-    lines += ["", "Panel and painters behind the Fly menu scripts: " + ", ".join(PAINTERS)]
-    notify(TITLE, "Anchor summary of the open font. Nothing was changed.", "\n".join(lines))
+    lines += [
+        "",
+        "Panel and painters behind the Fly menu scripts: " + ", ".join(PAINTERS),
+    ]
+    notify(
+        TITLE, "Anchor summary of the open font. Nothing was changed.", "\n".join(lines)
+    )
 
 
 if __name__ == "__main__":

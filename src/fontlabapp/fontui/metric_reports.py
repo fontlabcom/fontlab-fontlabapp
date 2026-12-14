@@ -24,10 +24,15 @@ def routes() -> tuple:
     from fontlabapp.metrics.vertical import model, native
 
     return (
-        ("Vertical Metrics Reporter",
-         "Eight stored vertical metric values for every master in every open font.",
-         native.capture, model.render,
-         lambda report: f"Snapshot: {report.fonts} fonts, {len(report.rows)} masters. Refresh after changes."),
+        (
+            "Vertical Metrics Reporter",
+            "Eight stored vertical metric values for every master in every open font.",
+            native.capture,
+            model.render,
+            lambda report: (
+                f"Snapshot: {report.fonts} fonts, {len(report.rows)} masters. Refresh after changes."
+            ),
+        ),
     )
 
 

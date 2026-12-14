@@ -21,8 +21,15 @@ def icons(lab):  # noqa: F811
     module, shown = lab("icons")
     qt = sys.modules["PythonQt"]
     real = qt.QtGui.QStyle
-    fake = type("QStyle", (), {"SP_DirIcon": real.StandardPixmap.SP_DirIcon,
-                                "SP_FileIcon": real.StandardPixmap.SP_FileIcon, "SP_CustomBase": 0})
+    fake = type(
+        "QStyle",
+        (),
+        {
+            "SP_DirIcon": real.StandardPixmap.SP_DirIcon,
+            "SP_FileIcon": real.StandardPixmap.SP_FileIcon,
+            "SP_CustomBase": 0,
+        },
+    )
     qt.QtGui.QStyle = fake
     yield module, shown
     qt.QtGui.QStyle = real
@@ -58,7 +65,9 @@ def test_dialog_when_result_not_exact_in_qt_then_refused(icons):
         dialog.publish("a\rb")
     dialog.enum_names = ("SP_A ",)
     dialog.select_icon(0)
-    assert "cannot preserve" in dialog.status.text() and dialog.output.toPlainText() == ""
+    assert (
+        "cannot preserve" in dialog.status.text() and dialog.output.toPlainText() == ""
+    )
     dialog.output.toPlainText = lambda: "changed"
     with pytest.raises(ValueError, match="Qt changed"):
         dialog.publish("ok")
@@ -67,9 +76,15 @@ def test_dialog_when_result_not_exact_in_qt_then_refused(icons):
 def test_dialog_when_build_fails_then_status_shows_error(icons, monkeypatch):
     module, shown = icons
     dialog = module.build(None)
-    monkeypatch.setattr(module, "icon_names", lambda *a: (_ for _ in ()).throw(RuntimeError("no style")))
+    monkeypatch.setattr(
+        module, "icon_names", lambda *a: (_ for _ in ()).throw(RuntimeError("no style"))
+    )
     dialog.preview()
-    assert dialog.status.text() == "no style" and dialog.enum_names == () and dialog.icons.count() == 0
+    assert (
+        dialog.status.text() == "no style"
+        and dialog.enum_names == ()
+        and dialog.icons.count() == 0
+    )
 
 
 def test_close_button_when_lab_close_set_then_called_else_closes(icons):

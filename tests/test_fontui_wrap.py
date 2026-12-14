@@ -57,4 +57,3 @@ def test_wrap_when_width_not_positive_finite_then_no_wrap(width):
 
 def test_wrap_when_empty_then_empty():
     assert wrap([], 500, "ltr") == []
-

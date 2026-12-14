@@ -1,6 +1,7 @@
 # this_file: src/fontlabapp/glyphs/identity_tools/glyph_labels/controls.py
 # SPDX-License-Identifier: Apache-2.0
 """Stage palette and tag choices before the shared shell's explicit Apply."""
+
 from typing import Any
 
 
@@ -17,7 +18,14 @@ def tags(parent: Any) -> Any:
     from .glyph_tags import _dialog_type
 
     panel = _dialog_type()(parent)
-    disconnect(panel, (panel.tag.returnPressed, panel.add_button.clicked, panel.remove_button.clicked))
+    disconnect(
+        panel,
+        (
+            panel.tag.returnPressed,
+            panel.add_button.clicked,
+            panel.remove_button.clicked,
+        ),
+    )
     panel.operation = QtGui.QComboBox(panel)
     panel.operation.addItems(["Add typed tag", "Remove checked tags"])
     panel.root.insertWidget(0, panel.operation)
@@ -38,13 +46,17 @@ def marks(parent: Any) -> Any:
 
     panel = _dialog_type()(parent)
     panel.mark_choice = QtGui.QComboBox(panel)
-    panel.mark_choice.addItems(["Choose a mark"] + [str(mark) for mark in panel.swatches])
+    panel.mark_choice.addItems(
+        ["Choose a mark"] + [str(mark) for mark in panel.swatches]
+    )
     panel.root.insertWidget(0, panel.mark_choice)
     disconnect(panel, tuple(button.clicked for button in panel.swatches.values()))
 
     def stage(value):
         panel.mark_choice.setCurrentIndex(list(panel.swatches).index(value) + 1)
-        panel.status.setText(f"Mark {value} staged. Preview Changes, then Apply Changes.")
+        panel.status.setText(
+            f"Mark {value} staged. Preview Changes, then Apply Changes."
+        )
 
     for value, button in panel.swatches.items():
         panel._connect(button.clicked, lambda *args, value=value: stage(value))

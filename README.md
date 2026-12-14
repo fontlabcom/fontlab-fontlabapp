@@ -38,15 +38,11 @@ reports actual scripting-model notifications and cache states. Representation re
 populate caches; external native synchronization remains unverified. Both tools
 have paired demonstrations under **Font Editors** and Scriptmix **Font UI Lab**.
 
-
 Batch UFO Recipe Workbench is available through `fontlabapp.fontui.batch_recipes.show(parent=None, python=None)`. Use the real affine recipe controls without opening a font or geometry preview, then explicitly select UFO sources, an output directory and Python 3.11+ with Fontport. Start writes new outputs; existing files and destinations inside any input UFO are refused. The actual panel shows per-file results, progress and failures. Cancel stops between files and retains completed outputs. Closing transfers an active run to supervision; terminal cleanup and independently reopened outputs are separate observations. Source review, ordinary artifacts and native qualification remain distinct.
 
 Detached Transform Preview is available through `fontlabapp.fontui.detached_transform.show(font, parent=None)`. Run **Font Editors > Detached Transform Preview Demo**. Choose an explicit layer and glyph, then Capture to compare the backend-stored snapshot with an affine result. Refresh reads the same captured font; borrowed caches and pending edits remain untouched. Settings Save creates only a chosen new JSON file, and Show script displays text without executing it. No font Apply/save/export is provided. This workflow is independently source-qualified. Combined-main review, matching ordinary installation and native behavior remain pending.
 
-
 Feature Source and Proof is available through `fontlabapp.fontui.feature_proof.show(font, parent=None)`. It keeps the ordinary code view, refuses unsupported input before selection loss, and quarantines opaque document changes until explicit Revert. Accepted source Apply refreshes the independent Unicode/kerning sequence once; it does not compile or shape OpenType features. The window captures one borrowed font. External changes retain dirty drafts with a warning; explicit Apply can overwrite newer source. Refresh proof retries only the view. Original paragraph separators are inspect-only. Focused checks confirm exact UFO source preservation through the backend and editor for CR, CRLF, mixed endings and absent final newlines, including untouched siblings; duplicate feature tags are inspect-only. This workflow is source-qualified through independent review and complete controlled Fontport/App/Scriptmix suites. Ordinary artifact and native history/reopen qualification remain pending. Native PythonQt/FontLab, full literal paragraph-separator editing and broader clipboard routes remain unqualified.
-
-
 
 ## Development status — 2026-11-05
 
@@ -173,13 +169,13 @@ Editable installation into FontLab is owner-managed. Do not install or uninstall
 
 Optional extras:
 
-| Extra | Purpose |
-| --- | --- |
-| `markdown` | Python-Markdown and PyMdown conversion |
-| `hotkeys` | macOS Quartz hooks; needs existing Accessibility permission |
-| `unicode` | Extended Unicode data through unicodedata2 |
-| `fontui` | Kept for existing install lines; fontTools is now a core dependency |
-| `fontport` | `fontlab-fontport` and its fontParts/UFO stack, which the six FontParts editors and feature helpers in `fontlabapp.fontui` need |
+| Extra            | Purpose                                                                                                                                                                                                           |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `markdown`       | Python-Markdown and PyMdown conversion                                                                                                                                                                            |
+| `hotkeys`        | macOS Quartz hooks; needs existing Accessibility permission                                                                                                                                                       |
+| `unicode`        | Extended Unicode data through unicodedata2                                                                                                                                                                        |
+| `fontui`         | Kept for existing install lines; fontTools is now a core dependency                                                                                                                                               |
+| `fontport`       | `fontlab-fontport` and its fontParts/UFO stack, which the six FontParts editors and feature helpers in `fontlabapp.fontui` need                                                                                   |
 | `fontui-shaping` | Kept for existing install lines; fontTools and uharfbuzz are now core dependencies. TMetrics shapes with them; if the import fails on an odd platform it maps characters one to one and says the text is unshaped |
 
 Windows global hotkeys are not implemented. macOS global capture remains unverified. No feature compiler is supplied.
@@ -320,25 +316,25 @@ open these windows. Known limits:
 
 The implementation is grouped by domain under `fontlabapp`:
 
-| Package | Responsibility |
-| --- | --- |
-| `core` | Application context, host access, guards, histories, signals, completion, utilities and hotkeys |
-| `qt` | Owned widgets, painting, events, layouts, tables, trees, calendars, images, search and completion |
-| `glyphs` | Creation, copies, names, catalog, trees, Unicode, coverage and selection |
-| `proof` | Reports, inspectors, proof tabs, numeric worksheets and text tools |
-| `fonts` | Font information, style names and revision comparison |
-| `masters` | Inspection, angles, switching, interpolation, layers, backgrounds and text comparison |
-| `components` | Inspection, creation, writers, recipes and graph views |
-| `anchors` | Inspection, writers, copying, coordinates, duplicate and cross-font tools |
-| `contours` | Geometry, transforms, nodes, selection, diagnostics, SVG commands and point counts |
-| `metrics` | Advance editing, sidebearings, worksheets, offsets, vertical metrics and alignment zones |
-| `kerning` | Identity, batch editing, groups, symmetry, persistence and proof text |
-| `guides` | Inspection, records, rewriting, perpendicular guides and editing |
-| `features` | Feature code, class cleanup and category XML |
-| `hints` | PostScript hint helpers |
-| `fontui` | Browsers, editors, feature staging, designspace display and sequence canvas, including the editors moved here from Fontport in 1.2.0 |
-| `plugins` | Core contracts, discovery and host lifecycle for reporter, filter, palette, tool and General Extensions |
-| `objects`, `ui`, `menus`, `shortcuts`, `signals`, `qtsafe_api` | Additive lazy facades over the domain modules (see the [API map](src_docs/md/guides/api-map.md)) |
+| Package                                                        | Responsibility                                                                                                                       |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `core`                                                         | Application context, host access, guards, histories, signals, completion, utilities and hotkeys                                      |
+| `qt`                                                           | Owned widgets, painting, events, layouts, tables, trees, calendars, images, search and completion                                    |
+| `glyphs`                                                       | Creation, copies, names, catalog, trees, Unicode, coverage and selection                                                             |
+| `proof`                                                        | Reports, inspectors, proof tabs, numeric worksheets and text tools                                                                   |
+| `fonts`                                                        | Font information, style names and revision comparison                                                                                |
+| `masters`                                                      | Inspection, angles, switching, interpolation, layers, backgrounds and text comparison                                                |
+| `components`                                                   | Inspection, creation, writers, recipes and graph views                                                                               |
+| `anchors`                                                      | Inspection, writers, copying, coordinates, duplicate and cross-font tools                                                            |
+| `contours`                                                     | Geometry, transforms, nodes, selection, diagnostics, SVG commands and point counts                                                   |
+| `metrics`                                                      | Advance editing, sidebearings, worksheets, offsets, vertical metrics and alignment zones                                             |
+| `kerning`                                                      | Identity, batch editing, groups, symmetry, persistence and proof text                                                                |
+| `guides`                                                       | Inspection, records, rewriting, perpendicular guides and editing                                                                     |
+| `features`                                                     | Feature code, class cleanup and category XML                                                                                         |
+| `hints`                                                        | PostScript hint helpers                                                                                                              |
+| `fontui`                                                       | Browsers, editors, feature staging, designspace display and sequence canvas, including the editors moved here from Fontport in 1.2.0 |
+| `plugins`                                                      | Core contracts, discovery and host lifecycle for reporter, filter, palette, tool and General Extensions                              |
+| `objects`, `ui`, `menus`, `shortcuts`, `signals`, `qtsafe_api` | Additive lazy facades over the domain modules (see the [API map](src_docs/md/guides/api-map.md))                                     |
 
 Feature packages keep host-free entry points in `model.py`; native dialogs and
 views live beside them in `ui.py`, `views.py`, or other role-specific modules.
@@ -393,7 +389,6 @@ in its event context and painter. `ToolContext(services)` and its no-argument
 inspection clients to clear stale overlays without reading native state in
 `marks()`. Native behavior of the new inspection Tools remains unqualified.
 
-
 `fontlabapp.plugins` supplies the FontLab 9 plugin core. The companion Plugmix
 Extensions pack supplies reporter overlays, a filter, a palette, a tool and a
 General command; no concrete examples are bundled in App.
@@ -444,12 +439,12 @@ plugins default enabled; reporters and palettes start hidden unless saved.
 Installing the core itself does not edit font data; explicit filter and palette
 actions can make the edits described below.
 
-| Kind | Plugin | Behaviour |
-| --- | --- | --- |
-| Filter | Delete Small Paths | Deletes closed contours whose flattened path or bounds area is below the threshold (default 400 units²) in selected glyphs of the current master, in one geometry Undo step. Skips shared or transformed outlines and automatic layers. |
-| Palette | Step and Repeat | Duplicates selected contours of the active glyph `count` more times, each shifted by another (dx, dy), in one geometry Undo step. Refuses shared or transformed outlines and two zero offsets. |
-| Tool | Smart Select | Drag a rectangle to select whole contours touched by any node; Shift toggles. Selection only; it never changes outlines. |
-| General | Zoom to Selection | Fits the active glyph's selected nodes in the canvas with a margin. |
+| Kind    | Plugin             | Behaviour                                                                                                                                                                                                                               |
+| ------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Filter  | Delete Small Paths | Deletes closed contours whose flattened path or bounds area is below the threshold (default 400 units²) in selected glyphs of the current master, in one geometry Undo step. Skips shared or transformed outlines and automatic layers. |
+| Palette | Step and Repeat    | Duplicates selected contours of the active glyph `count` more times, each shifted by another (dx, dy), in one geometry Undo step. Refuses shared or transformed outlines and two zero offsets.                                          |
+| Tool    | Smart Select       | Drag a rectangle to select whole contours touched by any node; Shift toggles. Selection only; it never changes outlines.                                                                                                                |
+| General | Zoom to Selection  | Fits the active glyph's selected nodes in the canvas with a margin.                                                                                                                                                                     |
 
 Native Tool activation, drag mapping, overlay lifetime, General actions and
 font events were verified in FontLab 9. Shortcut handling and keyboard cursor
@@ -458,47 +453,47 @@ recheck. The palette refresh key reads the glyph modification timestamp and
 node selection; confirm that edits outside Plugmix advance that timestamp in
 your build.
 
-| Reporter | Overlay |
-| --- | --- |
-| Duplicate Anchor Rings | Red/yellow rings for every anchor pair less than one unit apart |
-| Node Indexes | Contour index beside every node |
-| Selected Node Coordinates | Coordinates beside selected nodes |
-| Two Point Distance | Segment, length and angle for exactly two selected nodes |
-| Off-curve Handles Outside Bounds | Handles beyond the on-curve bounding rectangle |
-| Center Lines | Advance/2, x-height/2 and cap-height/2 lines |
-| Vertical Metrics | Labelled ascender, descender, x-height, cap-height and baseline |
-| Angled Handles | Rings on handles off the horizontal, vertical and italic axes |
-| Crosshair | Long guides through selected nodes; no mouse tracking |
-| Tops and Bottoms | Rings and y labels at the highest and lowest on-curves |
-| Segment Length | Straight and flattened curve lengths |
-| Glyph Focus | Shade outside the advance box between descender and ascender |
-| Emphasise Selected Handles | Accent lines and rings for handles next to selected nodes |
-| Anchor Cloud | Names and positions of the current glyph's anchors (local anchors only) |
-| RSB Line | Advance boundary with RSB and LSB labels |
-| Unitizer | Vertical grid at UPM / 18 |
-| Nodes Close to Zones | Rings on on-curves near zone edges or metric heights |
-| Imprecise Italic Angle | Straight segments within 2° of the slant but not on it |
-| Smooth Node Angles | Handle-angle mismatch and length ratio at smooth nodes |
-| Node Count | Total on- and off-curve nodes; components excluded |
-| All Angles | Angle of each straight segment from vertical, mod 180°; components excluded |
-| Smart Plumblines | Centre lines through each contour's and the selection's extents; components excluded |
-| Show Stems | Rings and span widths along a scan line at half x-height; components excluded |
-| Speed Punk | Colour-ramped curvature comb; components excluded |
-| Show Rotated | Outline turned 180° about its bounds centre; components excluded |
-| Blindfold | Opaque blocks hide the strip from 70 units under the descender up to the baseline, and everything from x-height up to 70 units over the ascender (`band = "cap_height"` for cap height); the band between baseline and that height stays visible |
-| Show Label Color | Bar in the glyph's mark colour under the descender (`placement` baseline or body), slanted by the italic angle; layer marks are not distinguished |
-| Show Glyphs In Label Color | Glyph and component outlines filled in the mark colour, counters open |
-| Show Character | The glyph's first Unicode as 100 px text above the glyph; hidden below 20% zoom; no base-name lookup |
-| Rekha Viewer | Head-line bar for Devanagari, Bengali and Gurmukhi letters, moved by `rekha` and `rekha_stop` anchors; suffixed or interrupted anchors are not supported |
-| Show Export Status | Red cross over the body of a glyph that is set not to export |
-| Show Background | Outlines of the glyph's background layer filled in pale blue (alpha 0.3), counters open; background components are not shown |
-| Color Toner | Each component filled in translucent black (`darken = 0.15`, wrapped into 0..1) so composed parts stand out from drawn outlines |
-| Show Global Glyph | Contours of a helper glyph named `_global` behind every other glyph: closed paths orange outline with faint fill, open paths blue outline with faint fill; its components are not shown and it is not drawn on itself |
-| Show Siblings | Look-alike Latin letters (c/e/o, b/p, d/q/u, h/l/n/r/a) filled in green behind the glyph, fainter in larger groups; Latin groups only |
-| Show Kerning Group Reference | Members of the glyph's left kerning class drawn on top of each other as small (0.2) teal silhouettes 150 units left of the glyph, and of its right class 150 units right of it, baseline at half x-height; opacity is 0.8 divided by the class size (floor 0.04), so crowded classes read denser. Left-to-right text only. Very large classes are truncated: at most 32 glyphs are requested, alternating left and right |
-| Kern Indicator | Displayed kerning of the pairs touching the glyph, above each junction (orange positive, blue negative); shown only between 3% and 90% zoom |
-| Show Interpolation | For each other compatible master, the glyph blended halfway (`factor = 0.5`) node by node between the shown layer and that master, filled in dark magenta (alpha 0.25), counters open; components are not drawn (neither the shown layer's nor the masters'); no instances, anchors or recentering, and masters with the same coordinates are skipped |
-| Stem Thickness | Wherever the mouse is (no proximity limit), a line across the outline from the outline point nearest it, perpendicular to it, to the nearer crossing more than 1 unit away, labelled with its rounded length; nothing at a corner where the ray runs along the outline; own contours only, no guide command or modifier key |
+| Reporter                         | Overlay                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Duplicate Anchor Rings           | Red/yellow rings for every anchor pair less than one unit apart                                                                                                                                                                                                                                                                                                                                                          |
+| Node Indexes                     | Contour index beside every node                                                                                                                                                                                                                                                                                                                                                                                          |
+| Selected Node Coordinates        | Coordinates beside selected nodes                                                                                                                                                                                                                                                                                                                                                                                        |
+| Two Point Distance               | Segment, length and angle for exactly two selected nodes                                                                                                                                                                                                                                                                                                                                                                 |
+| Off-curve Handles Outside Bounds | Handles beyond the on-curve bounding rectangle                                                                                                                                                                                                                                                                                                                                                                           |
+| Center Lines                     | Advance/2, x-height/2 and cap-height/2 lines                                                                                                                                                                                                                                                                                                                                                                             |
+| Vertical Metrics                 | Labelled ascender, descender, x-height, cap-height and baseline                                                                                                                                                                                                                                                                                                                                                          |
+| Angled Handles                   | Rings on handles off the horizontal, vertical and italic axes                                                                                                                                                                                                                                                                                                                                                            |
+| Crosshair                        | Long guides through selected nodes; no mouse tracking                                                                                                                                                                                                                                                                                                                                                                    |
+| Tops and Bottoms                 | Rings and y labels at the highest and lowest on-curves                                                                                                                                                                                                                                                                                                                                                                   |
+| Segment Length                   | Straight and flattened curve lengths                                                                                                                                                                                                                                                                                                                                                                                     |
+| Glyph Focus                      | Shade outside the advance box between descender and ascender                                                                                                                                                                                                                                                                                                                                                             |
+| Emphasise Selected Handles       | Accent lines and rings for handles next to selected nodes                                                                                                                                                                                                                                                                                                                                                                |
+| Anchor Cloud                     | Names and positions of the current glyph's anchors (local anchors only)                                                                                                                                                                                                                                                                                                                                                  |
+| RSB Line                         | Advance boundary with RSB and LSB labels                                                                                                                                                                                                                                                                                                                                                                                 |
+| Unitizer                         | Vertical grid at UPM / 18                                                                                                                                                                                                                                                                                                                                                                                                |
+| Nodes Close to Zones             | Rings on on-curves near zone edges or metric heights                                                                                                                                                                                                                                                                                                                                                                     |
+| Imprecise Italic Angle           | Straight segments within 2° of the slant but not on it                                                                                                                                                                                                                                                                                                                                                                   |
+| Smooth Node Angles               | Handle-angle mismatch and length ratio at smooth nodes                                                                                                                                                                                                                                                                                                                                                                   |
+| Node Count                       | Total on- and off-curve nodes; components excluded                                                                                                                                                                                                                                                                                                                                                                       |
+| All Angles                       | Angle of each straight segment from vertical, mod 180°; components excluded                                                                                                                                                                                                                                                                                                                                              |
+| Smart Plumblines                 | Centre lines through each contour's and the selection's extents; components excluded                                                                                                                                                                                                                                                                                                                                     |
+| Show Stems                       | Rings and span widths along a scan line at half x-height; components excluded                                                                                                                                                                                                                                                                                                                                            |
+| Speed Punk                       | Colour-ramped curvature comb; components excluded                                                                                                                                                                                                                                                                                                                                                                        |
+| Show Rotated                     | Outline turned 180° about its bounds centre; components excluded                                                                                                                                                                                                                                                                                                                                                         |
+| Blindfold                        | Opaque blocks hide the strip from 70 units under the descender up to the baseline, and everything from x-height up to 70 units over the ascender (`band = "cap_height"` for cap height); the band between baseline and that height stays visible                                                                                                                                                                         |
+| Show Label Color                 | Bar in the glyph's mark colour under the descender (`placement` baseline or body), slanted by the italic angle; layer marks are not distinguished                                                                                                                                                                                                                                                                        |
+| Show Glyphs In Label Color       | Glyph and component outlines filled in the mark colour, counters open                                                                                                                                                                                                                                                                                                                                                    |
+| Show Character                   | The glyph's first Unicode as 100 px text above the glyph; hidden below 20% zoom; no base-name lookup                                                                                                                                                                                                                                                                                                                     |
+| Rekha Viewer                     | Head-line bar for Devanagari, Bengali and Gurmukhi letters, moved by `rekha` and `rekha_stop` anchors; suffixed or interrupted anchors are not supported                                                                                                                                                                                                                                                                 |
+| Show Export Status               | Red cross over the body of a glyph that is set not to export                                                                                                                                                                                                                                                                                                                                                             |
+| Show Background                  | Outlines of the glyph's background layer filled in pale blue (alpha 0.3), counters open; background components are not shown                                                                                                                                                                                                                                                                                             |
+| Color Toner                      | Each component filled in translucent black (`darken = 0.15`, wrapped into 0..1) so composed parts stand out from drawn outlines                                                                                                                                                                                                                                                                                          |
+| Show Global Glyph                | Contours of a helper glyph named `_global` behind every other glyph: closed paths orange outline with faint fill, open paths blue outline with faint fill; its components are not shown and it is not drawn on itself                                                                                                                                                                                                    |
+| Show Siblings                    | Look-alike Latin letters (c/e/o, b/p, d/q/u, h/l/n/r/a) filled in green behind the glyph, fainter in larger groups; Latin groups only                                                                                                                                                                                                                                                                                    |
+| Show Kerning Group Reference     | Members of the glyph's left kerning class drawn on top of each other as small (0.2) teal silhouettes 150 units left of the glyph, and of its right class 150 units right of it, baseline at half x-height; opacity is 0.8 divided by the class size (floor 0.04), so crowded classes read denser. Left-to-right text only. Very large classes are truncated: at most 32 glyphs are requested, alternating left and right |
+| Kern Indicator                   | Displayed kerning of the pairs touching the glyph, above each junction (orange positive, blue negative); shown only between 3% and 90% zoom                                                                                                                                                                                                                                                                              |
+| Show Interpolation               | For each other compatible master, the glyph blended halfway (`factor = 0.5`) node by node between the shown layer and that master, filled in dark magenta (alpha 0.25), counters open; components are not drawn (neither the shown layer's nor the masters'); no instances, anchors or recentering, and masters with the same coordinates are skipped                                                                    |
+| Stem Thickness                   | Wherever the mouse is (no proximity limit), a line across the outline from the outline point nearest it, perpendicular to it, to the nearer crossing more than 1 unit away, labelled with its rounded length; nothing at a corner where the ray runs along the outline; own contours only, no guide command or modifier key                                                                                              |
 
 Center Lines, Vertical Metrics, Crosshair, Tops and Bottoms, RSB Line,
 Unitizer, Node Count, Smart Plumblines, Show Stems, Speed Punk, Show Rotated,
@@ -608,28 +603,28 @@ DesignSpace/UFO/fontParts and its FontLab backend. Install
 `fontlab-fontlabapp[fontport]` for these editors; native operations still need
 FontLab's PythonQt and existing event loop.
 
-| Old | Current home | Compatibility |
-| --- | --- | --- |
-| `fontlabapp.vanilla.VanillaSession` / `fontlabapp.core.legacy.vanilla.VanillaSession` | `fontlab_glyport.ui.session.VanillaSession` | Session access/from-import raises `ImportError`; module imports remain available |
-| `fontlab_fontport.ui` factories/modules | `fontlabapp.fontui` matching names | Old access raises `ImportError` with the new home |
-| `fontlab_fontport.feature_blocks` | `fontlabapp.fontui.feature_blocks` | Deprecated lazy forwarder; Fontport's `fontlab` extra supplies App |
-| `fontlabapp.core.scripting.read_feature_blocks`, `fontlabapp.core.scripting.write_feature_blocks` | `fontlabapp.fontui.feature_blocks` | Restored lazy function wrappers |
-| extras `[fontedit]`, `[fontsequence]` | `[fontport]` | Install the current extra |
-| `fontlabapp._qtsafe` | `fontlabapp.qt.safe` | Old import raises `ModuleNotFoundError` |
-| text match on "main window not found" | `fontlabapp.qt.safe.MainWindowNotFound` | Same text and `RuntimeError` base |
+| Old                                                                                               | Current home                                | Compatibility                                                                    |
+| ------------------------------------------------------------------------------------------------- | ------------------------------------------- | -------------------------------------------------------------------------------- |
+| `fontlabapp.vanilla.VanillaSession` / `fontlabapp.core.legacy.vanilla.VanillaSession`             | `fontlab_glyport.ui.session.VanillaSession` | Session access/from-import raises `ImportError`; module imports remain available |
+| `fontlab_fontport.ui` factories/modules                                                           | `fontlabapp.fontui` matching names          | Old access raises `ImportError` with the new home                                |
+| `fontlab_fontport.feature_blocks`                                                                 | `fontlabapp.fontui.feature_blocks`          | Deprecated lazy forwarder; Fontport's `fontlab` extra supplies App               |
+| `fontlabapp.core.scripting.read_feature_blocks`, `fontlabapp.core.scripting.write_feature_blocks` | `fontlabapp.fontui.feature_blocks`          | Restored lazy function wrappers                                                  |
+| extras `[fontedit]`, `[fontsequence]`                                                             | `[fontport]`                                | Install the current extra                                                        |
+| `fontlabapp._qtsafe`                                                                              | `fontlabapp.qt.safe`                        | Old import raises `ModuleNotFoundError`                                          |
+| text match on "main window not found"                                                             | `fontlabapp.qt.safe.MainWindowNotFound`     | Same text and `RuntimeError` base                                                |
 
 Example: `from fontlab_fontport.ui import kerning_editor` becomes `from fly.ap.fontui import kerning_editor`; `import fontlab_fontport.ui.kerning` becomes `import fly.ap.fontui.kerning`.
 
 The lazy factories on `fontlabapp.fontui` preserve their signatures:
 
-| Factory | Purpose |
-| --- | --- |
-| `font_info_editor(font, parent=None, on_apply=None)` | Stage font information |
-| `groups_editor(font, parent=None, on_apply=None)` | Edit groups |
-| `kerning_editor(font, parent=None, on_apply=None)` | Inspect/edit kerning |
-| `transform_editor(font, name=None, parent=None, on_change=None, on_invalidate=None)` | Preview affine glyph transforms |
-| `batch_panel(recipe, parent=None, on_finish=None, python=None)` | Run a UFO recipe in a child interpreter |
-| `glyph_sequence(font, parent=None, on_select=None)` | Preview placed glyph sequences |
+| Factory                                                                              | Purpose                                 |
+| ------------------------------------------------------------------------------------ | --------------------------------------- |
+| `font_info_editor(font, parent=None, on_apply=None)`                                 | Stage font information                  |
+| `groups_editor(font, parent=None, on_apply=None)`                                    | Edit groups                             |
+| `kerning_editor(font, parent=None, on_apply=None)`                                   | Inspect/edit kerning                    |
+| `transform_editor(font, name=None, parent=None, on_change=None, on_invalidate=None)` | Preview affine glyph transforms         |
+| `batch_panel(recipe, parent=None, on_finish=None, python=None)`                      | Run a UFO recipe in a child interpreter |
+| `glyph_sequence(font, parent=None, on_select=None)`                                  | Preview placed glyph sequences          |
 
 Importing the facade loads neither Qt nor Fontport. Call a factory inside
 FontLab, retain the handle, and call `close()` when finished. Batch requires an
@@ -796,7 +791,6 @@ current font once. These controls write kerning; closing the window leaves the
 font open. Fractional detached values remain supported; native fractional
 history can refuse a change. Native Undo/Redo and saved/reopened acceptance are
 separate from ordinary source tests.
-
 
 ## Kerning Group Explorer
 

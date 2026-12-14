@@ -365,7 +365,9 @@ def test_reporter_when_backend_closes_then_same_error_reports_again(backend_kind
     else:
         backend = NativeCanvasBackend(NS(), NS(), lambda e, s: None, items=lambda f: [])
     for _ in range(2):
-        plugin.paint(context, qt, lambda e, p: errors.append(e), capture=lambda l: plain())
+        plugin.paint(
+            context, qt, lambda e, p: errors.append(e), capture=lambda l: plain()
+        )
     assert len(errors) == 1
     backend.close()
     plugin.paint(context, qt, lambda e, p: errors.append(e), capture=lambda l: plain())
@@ -411,7 +413,12 @@ def test_reporter_when_source_names_differ_then_independent_retained_keys(source
 def test_reporter_when_exception_classes_differ_then_first_of_each_class():
     qt, context = scene()
     plugin, errors = Recorder(), []
-    failures = [RuntimeError("first"), RuntimeError("second"), ValueError("a"), ValueError("b")]
+    failures = [
+        RuntimeError("first"),
+        RuntimeError("second"),
+        ValueError("a"),
+        ValueError("b"),
+    ]
     pending = iter(failures)
 
     def fail(data):
@@ -419,7 +426,9 @@ def test_reporter_when_exception_classes_differ_then_first_of_each_class():
 
     plugin.compute = fail
     for _ in failures:
-        plugin.paint(context, qt, lambda e, p: errors.append(e), capture=lambda l: plain())
+        plugin.paint(
+            context, qt, lambda e, p: errors.append(e), capture=lambda l: plain()
+        )
     assert errors == [failures[0], failures[2]]
 
 
@@ -436,7 +445,9 @@ def test_reporter_when_exception_class_names_match_then_actual_classes_stay_dist
 
     plugin.compute = fail
     for _ in range(4):
-        plugin.paint(context, qt, lambda e, p: errors.append(e), capture=lambda l: plain())
+        plugin.paint(
+            context, qt, lambda e, p: errors.append(e), capture=lambda l: plain()
+        )
     assert errors == [first, second]
     assert type(errors[0]) is first_type and type(errors[1]) is second_type
 

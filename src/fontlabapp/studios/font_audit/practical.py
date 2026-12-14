@@ -39,9 +39,11 @@ def report_tab(shell: Any, route: str) -> Any:
 
 def guarded(studio: Any, action: Any) -> Any:
     """Fence report actions which use native current-font backends."""
+
     def run() -> Any:
         studio.package()
         return action()
+
     return run
 
 
@@ -70,8 +72,12 @@ def show(*, classify: Any = None, **kwargs: Any) -> Any:
     kwargs["package"]()
     kwargs["font"] = lambda: font
     specs = tuple(
-        TabSpec(title, (lambda shell: category_report(shell, classify)) if route is None
-                else (lambda shell, selected=route: report_tab(shell, selected)))
+        TabSpec(
+            title,
+            (lambda shell: category_report(shell, classify))
+            if route is None
+            else (lambda shell, selected=route: report_tab(shell, selected)),
+        )
         for title, route in ROUTES
     )
     shell = show_audit(task_specs=specs, **kwargs)

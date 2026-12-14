@@ -5,27 +5,47 @@ this_file: CHANGELOG.md
 ## Unreleased
 
 - Documentation now uses fly-january 0.4.0 or later (remote theme assets).
+
 - Documentation builds require fly-january 0.3.0 or later.
 
 - Site now uses the fly-january 0.2.1 theme (chrome: fontlab).
+
 - Owner action on PyPI: configure or confirm the trusted publisher for `fontlab-fontlabapp` with repository `fontlabcom/fontlab-fontlabapp`, workflow `release.yml` and environment `pypi`. The local release script already hands the tag to GitHub Actions (`115ff61`, `2b1f388`).
+
 - Reporters panel screen lookup handles PythonQt value and method bindings and a missing screen (`f3fc3d0`, `a916417`; `test_available_geometry_when_widget_has_no_screen_then_reads_any_primary_screen_binding`).
+
 - TMetrics follow timing supersedes the 1.1 s baseline: installed v1.2.32 measured 0.22 s on i2-lato and 0.35–0.37 s on KinneyMM (`5c31c89`, `891841f`).
+
 - TMetrics read the active master’s kerning on Lato through Hairline → Black → Hairline in FontLab 9.1.9813 (v1.2.40 receipt, `07e56be`).
+
 - Issue 271’s Instamix 1.0.18 stub passed exact-template and four installer/archive checks (`db3c804`). Merge `8c48230` retained those installer bytes and passed the arm64 source suite (17,153 passed, 22 skipped).
+
 - Node Editing Lab’s table followed Apply, Undo and Redo in FontLab (node coordinate 43 → 53 → 43 → 53, `0450641`).
+
 - App’s lowercase plugin bundles reached v1.2.31 (`624a07f`); all five kinds loaded from source and a scratch installation, with 139 focused checks passing.
+
 - Perpendicular Guides now tests the saved-path fence with a legacy font lacking an ID (`81159c3`, `test_font_when_legacy_font_has_no_id_then_saved_path_fences_carrier`).
+
 - Batch UFO Workbench P2 passed source review and exact-commit CI on main; all 525 rendered files matched (2026-11-10 P2 and public-literal receipts).
+
 - Native subset-font kerning preserved the edited pair and all 63 stale classes through Undo/Redo and save/reopen (`621033e`, `r14k_*.json`).
+
 - The Pens editable setup and the App-owned menu seam shipped (2026-11-12 closure entries, `test.sh`, `1c41ec4`); Glyport removed its fallback at `e3364e0` after raising its App floor (CI 43251445671).
+
 - WP08c S60–S64 source work is present: the geometry and master audits, revision and metric reports, and reference image viewer (2026-11-11 WP08c entries; ten audit tests and six viewer tests).
+
 - Apply Unicode Map passed refusal, Apply, Undo/Redo and save/reopen without an active Glyph editor (A2 report 17, row U1).
+
 - All six E06 handles passed Qt drag-distance checks in FontLab (A2 report 17, `e8879d4`); physical drags remain open.
+
 - Glyph Review star clicks, Delete and Backspace passed with Qt events in FontLab (`r15e_stars.json`); physical input remains open.
+
 - Issue 253-B’s renderer passed independent review and the sibling-cohort gate (15,160 passed, 22 skipped; 36 documentation tests passed).
+
 - Built components reopened unlocked in every master with exact Undo/Redo (D26-1, App `be468da`, A2 report 30).
+
 - S65/S66 have table-based Open Contours and Nodes Near Zones views (`test_wp08_open_contours.py`, `test_wp08_nodes_near_zones.py`); installed and native checks remain open.
+
 - WP05’s rebuilt API map contains all 1,030 source module names in the generated HTML (merge `8c48230`, source-to-HTML comparison).
 
 ## 2026-11-18 — v1.2.40: TMetrics kerning follows the active master
@@ -143,7 +163,6 @@ The corrected owned-peer environment passes 17,011 tests with 47 existing skips 
 
 App accepts canonical lowercase and established title-case bundle suffixes for all five kinds. Metadata, parent, import, inheritance, duplicate and symlink constraints remain. Focused bundle/filter/route checks: 139 passed; F821 lint passed. Actual Instamix draft output loads for all five kinds before and after scratch copy installation, preserving source bytes. Full prepared arm64 suite: 16,981 passed, 47 skipped, 30 failed in table embedding/Fly routing; delivery remains unqualified pending triage. Native, installed and release checks remain open.
 
-
 ## 2026-11-16 — vfjo: Box-based object JSON (Task 2)
 
 - Fix: `vfjo.scale` scaled ghost hints. FontLab 9.1 JSON writes a top ghost as `thickness: -20` and a bottom ghost as `21`; after `scale(2, 0.5, origin=(100, 200))` on Lato `W` and `A` they became -10 and 10.5, which FontLab read as real stem hints. Ghost thickness now stays as it is while the hint point still maps; a real stem hint of exactly -20 or 21 units is also left unscaled. `move` never touched thickness. Offline tests in `tests/test_vfjo.py`; live re-check is in TODO.
@@ -225,10 +244,15 @@ App accepts canonical lowercase and established title-case bundle suffixes for a
 - Docs: the API map now counts 1023 modules. The frozen guide test pins the reviewed `core.sharing`, writer re-export and `fontui.native` additions, so the Documentation workflow passes again.
 
 - Reporters panel: size the dock from the same cell arithmetic its reflow uses, so it reaches 3 columns; on Qt 5 hosts without `QWidget.screen` fall back to `QApplication.desktop()`; tolerate missing geometry attributes without recording an error.
+
 - Glyph Browser: build thumbnails lazily for rows near the viewport (geometry bisection, cached), instead of all glyphs at once. This removes the 30-second-plus hang when Node Counts or Glyph Browser opens a 3,055-glyph font.
+
 - Filters, Outline Doctor, Interpolation Doctor, studio contour selection, Align & Nudge and Transform Studio point moves no longer refuse a component base glyph (for example `a` in Lato) as a "shared outline". New `fontlabapp.core.sharing.element_shared` subtracts the counted component shapes from `referenceCount` (measured live in Lato: count = 1 + component shapes); a truly shared or uncountable element is still refused. Bake and ownership decisions keep the raw count.
+
 - Filters: Slant and Scale no longer fail post-write verification on float drift. FontLab round-trips node positions through its own float math (1 ULP on non-integer results), so the read-back now accepts x/y within the private `_COORDINATE_TOLERANCE = 1e-6`; ids, node flags, smooth, transform and counts stay exact.
+
 - Owner local history 71332cd (v1.2.14 line) is merged into main so the owner checkout can fast-forward.
+
 - Pre-push gate: 16,839 App tests and 869 Pens tests pass, 31 skipped; all 23 changed modules at or above 80% coverage. Final whole-branch review approves. Nothing here is verified live in FontLab yet.
 
 ## 2026-11-15 — Node Table compact actions in focused source
@@ -597,6 +621,7 @@ refusal display and all five filters' automatic-layer/base protection. Native
 screenshot diagnosis and installed/history/reopen acceptance remain separate.
 The review correction retains every skipped/refused name when only some targets
 have explanatory rows; reason labels are appended without parsing display names.
+
 ## 2026-11-12 — compact Reporters and glyph inspectors (Issue 253, source/offscreen)
 
 - Reporters reflows the same owned checkbox controls into one to three measured
@@ -646,6 +671,7 @@ do not prove native FontLab behavior.
   named refusal fails 2.
 - Evidence: full `./test.sh` 15445 passed, 22 skipped on the merged head. Scriptmix half follows separately.
   Native FontLab checks stay open.
+
 ## 2026-11-12 — UFO roundtrip report ignores empty-note noise (Issue 250, TODO:14)
 
 - `fontui.ufo_roundtrip_editor._snapshot` now compares glyph notes as GLIF stores them (`_glif_note`: lines stripped, blanks dropped, empty is None). The 615 `''` to `None` rows in report 18 came from fontTools `glifLib._writeNote`, which writes no `<note>` for an empty note, so the writer cannot preserve it and the UFO format has no empty note; Fontport is unchanged. Test `test_snapshot_when_empty_or_padded_glyph_note_then_equals_what_glif_stores` fails without the change and also pins that a real note edit still reports one row. Analysis: `issue250/reports/app-14-notes.md`.
@@ -835,7 +861,7 @@ and orchestrator integration remain open. No commits, pushes or branch changes.
 ## 2026-11-12 — Scriptmix defence in depth for S67-F closed by test (Issue 250)
 
 - Audit: every feature-code write by the suffix-builder scripts goes through `write_feature_blocks` (Build Suffix Substitution, Generate Random Alternates Feature, Nastaliq Connection Editor); `feature_text` in `src/fontlabapp/features/code.py` returns no trailing newline and `_terminated` in `src/fontlabapp/fontui/feature_blocks.py` normalises it before any write. Suffix Report, Alternate Preview, Ligature Finder and Suffix Tool write no feature text. Generate Random Alternates `generate()` and the Nastaliq default already end with a newline; the preview pane is cosmetic.
-- Scriptmix `0c30804f` (row-225 tests in `tests/test_features.py`, no script bytes or pins changed) pins that stored feature code ends with "\n" for an empty and an existing feature through the real `write_feature_blocks`. Mutant: making App `_terminated` the identity fails three tests. This closes the defence-in-depth row without changing the Scripts.
+- Scriptmix `0c30804f` (row-225 tests in `tests/test_features.py`, no script bytes or pins changed) pins that stored feature code ends with "\\n" for an empty and an existing feature through the real `write_feature_blocks`. Mutant: making App `_terminated` the identity fails three tests. This closes the defence-in-depth row without changing the Scripts.
 - A2 report 45: the Zero-Width Marks "Apply stays disabled after Undo until Use selection" gap is recorded as its own open low-priority TODO row beside F34-2 (same staleness class).
 
 ## 2026-11-12 — Fractional kerning refusal names the pair (Issue 250)
@@ -1106,7 +1132,7 @@ Merge with origin/main 3d3077b (teaching_writers, Font Info capabilities): API-m
 ## 2026-11-11 — Live evidence from A2 live report 14 (FontLab 9.0.9809) (Issue 250)
 
 - Lab shell: after Apply the shell shows the task panel's status text (`AppShell.set_actions(status=...)`; E07-E09 bindings pass the panel status label), so a refusal such as `require_no_editors` no longer leaves "Ready.". Tests in `tests/test_fontui_appshell.py` and `tests/test_core_pythonqt_profile_actions.py`; the E08 native re-run should also check the shell status line.
-- Stale-class-member kerning verified in a real subset font (section 3, `r14k_*.json`, App main 621033e): `fontui.write_kerning` o/o=17 gave one Undo row; the stale-class pair V/@_R_o was refused with `ValueError: Unknown glyph: cacute on Regular` and changed nothing; Undo and Redo were exact; save and reopen preserved the 63 stale classes and o/o 17.
+- Stale-class-member kerning verified in a real subset font (section 3, `r14k_*.json`, App main 621033e): `fontui.write_kerning` o/o=17 gave one Undo row; the stale-class pair V/@\_R_o was refused with `ValueError: Unknown glyph: cacute on Regular` and changed nothing; Undo and Redo were exact; save and reopen preserved the 63 stale classes and o/o 17.
 - Master capHeight write through `vertical_metrics.table.write_changes` (section 4, `r14m_*.json`): +7 on all masters gave one row (688 to 695 x3), +3 on Bold gave 698; Undo x2 and Redo x2 exact; the saved VFJ kept capHeight 695/695/698; the document was clean after Undo. The composite-base path and the Metrics panel UI route were not tested.
 - WP09 labs E01-E09 on main (results row 5, `r14s_*`): 9 of 9 tabs open Ready, refresh and preview write nothing, font signature and history unchanged. E09 Mark Colours and E09 Review Form each wrote one row and Undo restored (results row 6). E08 Apply Unicode Map was correctly refused by `require_no_editors` because a Glyph window was open (section 7).
 
@@ -1115,7 +1141,7 @@ Merge with origin/main 3d3077b (teaching_writers, Font Info capabilities): API-m
 - Added `fontlabapp.fontui.teaching_writers.stem_blend` and `scale_with_stem_compensation` with behaviour tests (97.6% and 93.5% line coverage). Their read-back accepts FontLab's integer-grid storage (`_stored`: a half-unit value stored as the nearest integer passes, a real mismatch fails).
 - `core.edit_guards.require_no_editors` takes `action` (default "removing Unicode assignments"); `history.commit` passes "writing to the font", so the refusal no longer says "Unicode" for geometry writes. Tests pin the forwarding and the `_stored` bounds.
 - The rest of the Codex WP10 teaching snapshot is held; see TODO.
- batch keeps its pre-mutation notify (Issue 250, live round 11)
+  batch keeps its pre-mutation notify (Issue 250, live round 11)
 
 ## 2026-11-11 — Font Info blank-metric note in plain words (Issue 250)
 
@@ -1456,8 +1482,7 @@ Added Font Info and Vertical Metrics and Designspace Source Comparison compositi
 ## 2026-11-11 — TMetrics fractional kerning row closed with live evidence (Issue 250)
 
 Live FontLab 9 on a font copy through Fontport's `NativeFontBackend.set_kerning`:
--12.4, -12.5, -12.6 and 7.25 are refused with `UnsupportedCapability:
-kerning.fractionalHistory: Native kerning history rounds fractional values`
+-12.4, -12.5, -12.6 and 7.25 are refused with `UnsupportedCapability: kerning.fractionalHistory: Native kerning history rounds fractional values`
 before any write; integer 3 writes and reads back exactly. The readback-differs
 error is therefore not reachable for fractions (the probe called `set_kerning` directly; the panel reaches it through `apply_kerning`), so neither rounding nor
 rewording is needed. `test_commit_when_backend_refuses_fractional_kerning_then_capability_message_shown`
@@ -2136,7 +2161,7 @@ reserved master implementation, native watcher or second Qt binding is added.
   folder; the link target is never written. A directory where a script file
   belongs is still refused.
 - Required packages are installed on every run. Packages that no package
-  index carries (the fontlab-* packages, pythonqtside) are installed from
+  index carries (the fontlab-\* packages, pythonqtside) are installed from
   checkouts beside this one through their own `install.vfpy`, once per run
   and safe against cycles. uv receives every other requirement, so version
   ranges, markers and extras are enforced. Without uv, sibling checkouts are
@@ -2198,9 +2223,9 @@ reserved master implementation, native watcher or second Qt binding is added.
   wrapper lifetime, complete-font/history, saved reopen and owner installation
   remain unqualified. Offline adapter cases do not establish those outcomes.
 
----
-this_file: CHANGELOG.md
----
+______________________________________________________________________
+
+## this_file: CHANGELOG.md
 
 ## 2026-11-09 — Retain ownership across canvas attachment calls
 
@@ -2222,9 +2247,9 @@ this_file: CHANGELOG.md
   native PythonQt/history/saved-reopen qualification remain separate. These
   cases do not qualify constructor/order-getter reentry or every native ID read.
 
----
-this_file: CHANGELOG.md
----
+______________________________________________________________________
+
+## this_file: CHANGELOG.md
 
 ## 2026-11-09 — Stop obsolete in-flight canvas continuations
 
@@ -2243,9 +2268,9 @@ this_file: CHANGELOG.md
   helper-internal painter/filter installation reentry and later native ID reads
   remain unqualified; no owner installation was performed.
 
----
-this_file: CHANGELOG.md
----
+______________________________________________________________________
+
+## this_file: CHANGELOG.md
 
 ## 2026-11-09 — Retained canvas timer callbacks stay inert after reuse
 
@@ -2263,9 +2288,9 @@ this_file: CHANGELOG.md
   Ruff F821 passes. Source review, ordinary artifacts, delivery, owner installation
   and native FontLab/history/saved-reopen acceptance remain separate.
 
----
-this_file: CHANGELOG.md
----
+______________________________________________________________________
+
+## this_file: CHANGELOG.md
 
 ## 2026-11-09 — Native canvas lifetime regression qualification
 
@@ -2282,9 +2307,9 @@ this_file: CHANGELOG.md
   no native, ordinary artifact, owner-installation or delivery qualification.
   Retained timers after backend reuse remain unqualified.
 
----
-this_file: CHANGELOG.md
----
+______________________________________________________________________
+
+## this_file: CHANGELOG.md
 
 ## 2026-11-09 — TGlyph smooth-only selection retention
 
@@ -2512,9 +2537,9 @@ These are dated results at the stated source/version and acceptance surface. The
 
 Issue205 ten-batch import/resource/provenance relocation and No commits are historical actions, not live commands. WORK314–390 binds the passing migration/ownership receipt. Preserve lazy domain/model identities and current App/Fontport ownership. Existing route-A zone source supersedes the old serializer-first implementation instruction; serializer ABI acceptance stays separate. The04eb3bc source/native/coverage closure does not close release/R053. Historical passing results retain their dated source and acceptance scope in the entries above and original history below. This documentation change creates no new runtime acceptance.
 
----
-this_file: CHANGELOG.md
----
+______________________________________________________________________
+
+## this_file: CHANGELOG.md
 
 ## 1.2.28 (2026-11-16)
 
@@ -2585,6 +2610,7 @@ this_file: CHANGELOG.md
   lazily, never `fly.ap`, and checks for an open font first when it needs one.
   `install.vfpy` copies them into the Scripts menu; the `Demo.py` suffix keeps
   them apart from Scriptmix scripts when both are installed.
+
 - Safety model: demos write nothing by themselves (no font, selection, history,
   preference, Output or clipboard). The only writes are user-started: Copy
   buttons of Glyph Map and Common Glyphs write the clipboard; Proof Tabs,
@@ -2593,22 +2619,29 @@ this_file: CHANGELOG.md
   Image Viewer's Print may write a PDF where the user chooses; Text Holder,
   Text Filter and Image Viewer keep files in fixed
   `fontlabapp-demos/<demo>` folders under the system temp directory.
+
 - Tests: `tests/test_demo_scripts.py` is a structural gate (layout, header,
   imports, `fontlabapp` names by `ast`) over every demo; ten area modules
   `tests/test_demo_scripts_*.py` run the demos offline under stubbed natives
   (`tests/_demo_support.py`, `tests/_widget_qt.py`).
+
 - Packaging and lint: the sdist `only-include` now contains `Scripts`; the Ruff
   F821 command covers `Scripts` too. README gains a "Demo scripts" section.
+
 - Native FontLab acceptance of the demos is pending.
+
 - Glyph demos in `Scripts/Names` now keep going when one panel refuses to open
   and report which one failed; the sample V contour is clockwise like the A.
+
 - Add `tests/test_demo_scripts_coverage.py`: every `fontlabapp.<domain>.<feature>`
   module or package on disk must be named by some `Scripts/` demo, found by `ast` in
   an import or string literal. Only `_legacy` and `__pycache__`
   are excluded by name; the feature exclusion dict is empty and checked against the disk.
+
 - Core Utilities Demo now also names and summarises `fontlabapp.core.legacy` and
   `shimgen`, and spells out every `fontlabapp.core.*` module it imports (`history`,
   `completion`, `native_tabs` were the other uncovered features).
+
 - README lists the 90 demos by category; AGENTS.md says Scriptmix and Fly callers use
   `fly.ap` while App's own demos import `fontlabapp` directly.
 
@@ -2623,9 +2656,11 @@ this_file: CHANGELOG.md
   `fontlabapp.ui` factories and installs `core.completion` on a demo-owned
   dialog; it adds one panel to the main window (it may float) and removes it. Tests
   are in `tests/test_demo_scripts_core_demos.py`.
+
 - The stale-window probe of Text Holder and Text Filter Demos treats a
   `ValueError` as a destroyed widget only when its text says "destroyed", like
   `show_script_dialog`; any other `ValueError` keeps the window registered.
+
 - Demo review fixes. Glyph Names Report keeps its other sections when the
   scan fails. Font Browser, and now the other six Font Editors demos that
   import Fontport or ufoLib2 (Batch Panel, Font Info Editor, FontParts Kerning
@@ -2638,17 +2673,21 @@ this_file: CHANGELOG.md
   only the active one)". History Preflight warns that a large font makes the
   scan slow. A `src/` docstring in `glyphs/common/ui.py` now says the
   clipboard is written only by the literal-copy action.
+
 - Test gates. `tests/test_demo_scripts.py` resolves every `fontlabapp.<name>`
   path spelled in a non-docstring string of a demo (whole values, f-strings and
   prose), as it already did for imports; Core Utilities spells its root shims
   as full dotted names. `defined_names` ignores comprehension targets.
+
 - README: a "Named but not run, and why" paragraph explains why the writer
   panels, `core.hotkey`, `core.legacy` and the `fontlabapp.ui.*` subpackages
   are only named or summarised.
+
 - `fontlabapp.qt.dialogs.create_message_box` takes a keyword-only `detail`. A
   non-empty value becomes the Show Details text; if setting it fails, the box is
   deleted and the error re-raised. The 56 demos that set detail text by hand
   now pass `detail=`; `notify` signatures and demo behaviour are unchanged.
+
 - Add `fontlabapp.qt.widgets.release_owned(scope, owned, problems, closers=())`.
   It finishes a signal scope, closes the closers and then the owned window,
   and stops at the first refusal. It records Qt's `RuntimeError`s and returns
@@ -2770,18 +2809,22 @@ this_file: CHANGELOG.md
   The restructure tool now emits the same idiomatic imports. Source/test E702
   findings are zero; import-line E501 findings are zero. AST/token checks verify
   all 453 formatted files; full suite: 7861 passed, 100 warnings.
+
 - Import moved models as normal modules with canonical names and metadata.
   The six colliding domain packages lazily forward model reads, writes and
   deletions, preserving monkeypatch/mock undo, child packages, pickle and reload.
+
 - Resolve real root subpackages before native API fallback, including host-free
   `from fontlabapp import core`. Updated examples and migration guidance.
 
 - Added 90 tests using existing owned FontLab doubles and offscreen PySide6
   adapters. Assertions cover native calls, history, widget state, emitted
   values, complete source snapshots, painted geometry and stale-action refusals.
+
 - All 41 executable modules in the coverage failure list now exceed 80%
   combined statement/branch coverage. All 410 executable modules in the supplied
   changed-file inventory pass; final suite: 7849 passed, 100 warnings.
+
 - The workspace coverage gate scores code-free files at 100%; coverage passes
   without added exclusions or reduced thresholds. Per-domain results are in WORK.md.
 
@@ -2841,6 +2884,7 @@ this_file: CHANGELOG.md
 ## 2026-11-03 — install.vfpy fixes from runs inside FontLab 9
 
 Verified by installing all nine packages inside FontLab 9 (Python 3.11.6, arm64).
+
 - Dependencies with console scripts (glyphsLib, fontTools) failed: uv writes them to
   `site-packages/../../../bin`, which resolves through the venv link to the FontLab
   folder. `bin`, `share` and `include` there now link back into `.venv`.
@@ -2899,6 +2943,7 @@ no runtime source, installation, native session, branch/ref, release or site was
 changed by this documentation maintenance. Source/archive/ordinary/native and
 promotion acceptance remain separate claims. Detailed workspace evidence is
 recorded in the root CHANGELOG and retained verification reports.
+
 <!-- /workspace-handoff -->
 
 ## Dialog priority and retryable cleanup candidate — 2026-11-03
@@ -2973,9 +3018,11 @@ acceptance. D30live access/safety and all four-font/history/reopen gates remain.
   character strings, family order, exact trailing spaces, slash proof text and
   complete alternative encodings. Caller-provided production metadata distinguishes
   verified mappings from unknown fallback; App imports no Glyphs/UFO peer.
+
 - Expose the original optional charcoal action unchecked and unavailable, with a
   visible FontLab issue 8564 explanation. No font writer is implemented. Full
   original workflow and native report/action acceptance remain open.
+
 - Focused source/Qt/boundary verification and retained failed attempts are in WORK.
 
 ## 2026-10-22 — Master Text Comparison review fix1
@@ -2987,6 +3034,7 @@ acceptance. D30live access/safety and all four-font/history/reopen gates remain.
 ## 2026-10-22 — Master Text Comparison workflow repair
 
 - Restore original blank custom/Side-by-side defaults, automatic optional local presets/four attributed fallback lists, Run/double-click precedence, full sanitation diagnostics and every final space/newline.
+
 - Share bounded opening-font capture, exact named-symbol staging/readback and retained sender/shape cleanup; persist only owned source controls after proof and geometry on Close. Native model binding, special text/IME, rendering and complete preservation remain pending (FontLab #8576).
 
 - Carry one absolute opening deadline through capture, panel construction and cleanup, with a reserved half second; never restart the capture budget in the constructor.
@@ -3104,16 +3152,20 @@ acceptance. D30live access/safety and all four-font/history/reopen gates remain.
 - Backup naming accepts a user or timestamp suffix and resolves overlapping master names safely. Shape clone repair supports source view state and contour subsets. Metrics plans skip transitive composite users, and copy previews retain their write-time facts.
 
 - Reuse selection-panel auto facts between control changes; skip manual composites when a base moves in the metrics plan. Read each prototype glyph VFJ once and support an Apply-local prototype cache.
+
 - Add shared backup layer naming, detached shape repair, and read-only menu state properties. Remove process labels from source prose, document moved/new-code licences, shorten README without removing content, and record the pending-update native probe.
 
 - Added shared affine math, guarded widget discovery, editor painters, owned
   menus and dialogs (`84243bb`–`8a8a617`); added the missing-window exception,
   ordered teardown and public-surface contracts (`0aa84ed`, `baa9bbf`).
+
 - Moved VanillaSession to Glyport and FontParts editors/feature-block I/O to
   Fontport (`4574c06`, `4e035b0`). Old App names give import-free migration errors.
+
 - Added shared edit guards, history, writer plans and panels, glyph/component
   creation, contour copying, hint counts and exact layer-row tabs
   (`312e308`–`2937e3a`). Native qualification remains separate from source tests.
+
 - The full test suite needs Fly installed with its target packages. A test-extra
   environment without Fly produced 6240 passes and three missing-Fly failures.
   Fly source on PYTHONPATH alone also failed collection through native fallback.
@@ -3187,8 +3239,7 @@ acceptance. D30live access/safety and all four-font/history/reopen gates remain.
 ## shared glyph creation, contour copy, hint counts and selection panel
 
 - New `glyph_creation`: `create_glyphs` makes each new glyph through the
-  fontpr tool `set_glyph(create=True, glyph_data={name, layers: [{name:
-  master, advanceWidth}], unicodes})` with `font_id=package.fgId`, which runs
+  fontpr tool `set_glyph(create=True, glyph_data={name, layers: [{name: master, advanceWidth}], unicodes})` with `font_id=package.fgId`, which runs
   FontLab's undoable Add Glyph command; then an optional `fill` writes the
   new layers in ONE `history.commit(operation="geometry")` that declares the
   new layers and glyphs. It never calls `flPackage.addGlyph` and never writes
@@ -3262,8 +3313,7 @@ acceptance. D30live access/safety and all four-font/history/reopen gates remain.
   that Decompose and Nested Finder copied byte for byte, moved unchanged:
   `collect`/`Plan`/`Change` (auto layers listed, never edited),
   `require_safe` (queued native updates, fl#8537; glyphs the geometry policy
-  refuses), `apply_work` through ONE `history.commit(operation="geometry",
-  retain=..., read_back=...)`, and the eject block: `refreshed`, `eject`,
+  refuses), `apply_work` through ONE `history.commit(operation="geometry", retain=..., read_back=...)`, and the eject block: `refreshed`, `eject`,
   `keep_raw_state` (raw Smooth bits fl#8516, element note fl#8538, element
   name), `copy_problem` (plain base layer, affine only, no non-component
   composite, loop, nesting deeper than `MAX_DEPTH` 64, outer perspective),
@@ -3299,8 +3349,7 @@ acceptance. D30live access/safety and all four-font/history/reopen gates remain.
   Redo it, fl#8527), a "set" edit of a name that several pins carry, and
   glyphs that the geometry policy refuses; `prepare` builds every pin before
   history and gives new pins the name-derived `anchor_copy.APPEARANCE`;
-  `apply_work` writes through `history.commit(operation="geometry",
-  read_back=...)` and raises "FontLab did not store ..." for a value FontLab
+  `apply_work` writes through `history.commit(operation="geometry", read_back=...)` and raises "FontLab did not store ..." for a value FontLab
   did not keep. `layer_of` reuses `anchor_copy.layer_of`.
 - New `anchor_panel` (`ink`, `muted` from `metrics_panel`, `readable_palette`,
   `ERROR_COLOR`, `MAX_ROWS`, `panel_type()`) and `_anchor_panel.AnchorPanel`
@@ -3580,27 +3629,34 @@ accepted runtime plus these two independently qualified tools.
 - Add complete Center Horizontally, Round to Grid and Snap to Metrics panels
   with original controls, preview rows, methods and statuses on the guarded
   Masters lifecycle. Construct Close before reading native font state.
+
 - Bind all raw points, pin attributes, bounds, widths, master/active-layer ids,
   metrics, selection, membership, options and affected dependencies. Cache a
   preconstructed operation only after a complete stable preview; keep expected
   refusals visible without discarding the preview.
+
 - Retain original direct master-layer rebuild names as information. Use the
   reviewed transitive point core for writes. Keep canonical Font-window selection
   and contourless current-glyph safety fixes when adding the two lazy facades.
 
 - Add Center, Round and Snap preview arithmetic and preconstructed point moves,
   preserving native pin identity, style, expressions and untouched raw axes.
+
 - Validate the full batch, bind raw snapshots, refuse origin-Redo moves and
   unsupported dependency graphs, then enroll transitive component users before
   one final UTC-stamped notification. Automatic layers are initialized only.
+
 - Keep inactive master recipes frozen without vetoing another master's edit;
   explicit recipes on edited or notification-active dependency layers still
   refuse. Bind the actual active-layer identity used by native notification.
+
 - Apply active-layer preflight and history enrollment to targets as well as
   dependants. Preserve attempted-write ownership when post-write reads fail,
   retaining the first error and attempting conservative history/refresh cleanup.
+
 - Native acceptance, complete original workflows, UI and release remain pending;
   the released 68 tools and their runtime files remain unchanged.
+
 ## v0.2.23 — 2026-10-18 — foreground reporters and exact glyph dates
 
 Add Sidebearing Direction Marker and Duplicate Anchor Rings with owned foreground
@@ -3626,13 +3682,17 @@ forced date-boundary cases. Downloaded-tag verification follows this release.
 
 - Add immutable source/occurrence snapshots and original strict duplicate-pair
   ring geometry, including all three pair markers for coincident triples.
+
 - Preserve original handle sizes, scale exponents and red/yellow stroke widths;
   restore the borrowed painter on failure and bound native reads/pair searches.
+
 - Add modeless Enabled, explicit5/8/12handle choices(default8),bound status and
   Close on the reviewed RSB activation/cleanup lifecycle. Compare two complete
   snapshots; contain paint faults until safe reactivation, including empty errors.
+
 - Seed reviewed RSB lifecycle/Drawing/registry dependencies unchanged, preserving
   canonical selection guards. Add lazy ring API/UI facades and Apache NOTICE.
+
 - Label the foreground adaptation visibly. Geometry, pixels, lifecycle,
   preservation and both actual menus pass native acceptance; the full prior68
   regression passes after the separately measured glyph-date correction.
@@ -3701,11 +3761,13 @@ preserve complete font/workspace/history. No new sample-tool count.
 - Fix original native feature iteration: use fgOTLayout.keys tags, not its
   sequence code values; eliminate392false candidates and retain exact395Rafi
   list/selection. New native-shaped tests and unchanged original oracle pass.
+
 - Accept combined59native:483workflow/143preservation/407safety/294error plus
   22selection/layout andClose59; retain all originals and the full130scope.
 
 - Add complete Select Unreferenced Glyphs and Interpolation Preview source tools.
   Preserve candidate/reference rules, all controls and full interpolation painting.
+
 - Reuse guarded lifecycle, source snapshots and safe painters; retain previous57
   menus/rows exactly. Source/artifact/native/prior57 pass; release/ pending.
 
@@ -3738,6 +3800,7 @@ preserve complete font/workspace/history. No new sample-tool count.
 
 - Fix: Compatibility's selected scope keeps empty selection;
   CountBadges alone retains its original current-glyph fallback.
+
 - Fix: reuse ProofView painter activation/finalization containment,
   exact None success and explicit owned fallback cleanup/Close release. Source-only
   regression proof: App505, Scriptmix618/1skip, Git-free617/2skips; native/artifact
@@ -3745,10 +3808,13 @@ preserve complete font/workspace/history. No new sample-tool count.
 
 - Add five complete component inspectors, preserving original UI, ordering,
   selection, simulation, pure CSV oracle and complete native badge drawings.
+
 - Share lazy calculations and existing owned Proof/Names lifecycle; guard exact
   font/master/membership/source drift, opening/paint errors and Close cleanup.
+
 - Append five mappings (54 total) and immutable Git-free prior49 provenance/menu
   byte checks; preserve the prior45 invariant and all original sources.
+
 - Source tests only; independent review, artifacts, native preservation/painting/
   safety/Close and prior49 regression remain pending. No release is claimed.
 
@@ -3824,8 +3890,10 @@ Full archive cleanup and held7Names editors remain separate.
 
 - Preserve complete Batch Rename, Duplicate Unicodes, Glyph Notes, Glyph Tags,
   Mark Color Palette, Suffix Tool and Unicode From Names controls and actions.
+
 - Share lazy App0.2.11 plans/reads/batch writes, complete snapshots, safe opening
   reads, whole-batch preflight, no-op skips and honest partial/post-write errors.
+
 - Retain auto-layer rename refusals, plain component updates, original warnings
   and explicit Reload/Rescan rebinding. Source-only tests; native/artifact gates
   remain pending. Previous41menus/rows and archived originals stay unchanged.
@@ -3845,7 +3913,7 @@ All41hash mappings and60Appsource bytes pass. Full archive migration staysactive
   original controls/keys/scenario globals. Copy has host-free coverage; native
   clipboard remains excluded. Installed native/artifact acceptance passes.
 
-###  fix1 — contain all opening font reads
+### fix1 — contain all opening font reads
 
 - Build empty controls/status/Close before binding/id/selection/maps/characters/
   master reads; diagnose early failures in a closable invalid panel.
@@ -4014,17 +4082,20 @@ Clean-room FontLab application/UI layer : font UI controls (live and detached mo
   Validation stays in FontLab before any spawn or write; Cancel creates a
   sentinel file checked before each font; close terminates a child that
   ignores it after GRACE_SECONDS; pending reapers are capped (16) and logged.
+
 - Review fix round 3 : BatchPanel.close cancels and returns
   at once; it detaches the panel from its parent, hides it and leaves deletion
   to a Python-owned reaper timer that lends the worker GIL slices and deletes
   the widget after the worker exits (also on parent destruction). The worker
   sees only a threading.Event and plain data (batch_worker.py). Measured
   Python timer gaps over four native runs: 43-50 ms median, 151-1,069 ms worst.
+
 - Review fix round 2 : BatchPanel.close (and parent
   destruction) cancels and joins the worker in 30 ms GIL slices before widget
   cleanup. Docs state the measured batch latency (48 ms median, 232 ms worst
   timer gap) instead of a bound, and the FontLab feature-code reopen limit
   fontlab/fl#8510.
+
 - Review fix round 1 : batch work runs on a worker thread
   with GUI-thread polling, validates before any work and cancels before the
   next font; settings keep full matrix/intensity precision (exact text
@@ -4095,6 +4166,7 @@ Clean-room FontLab application/UI layer : font UI controls (live and detached mo
   shim generation; updatePanels/message fixes; documentation and native checks.
   Scoped review approved after three rounds. These legacy source modules remain
   unchanged by the later UI additions; their completed checklist is archived.
+
 - Original borrowed-model controls throughb6decb0: source118tests,
   independent installed wheel/sdist native checks, selection/keyboard/scroll
   fixes and scoped reviews approved. Final artifacts pass35checks each;
@@ -4122,8 +4194,10 @@ Clean-room FontLab application/UI layer : font UI controls (live and detached mo
   from a read-only capture (`generated/echopy/fontlabapp_shim/`). Verified natively:
   788 shim names resolve live; disabled-action error, checked state, path trigger
   and panel visibility round-trip in a no-document session.
+
 - Fix `ApplicationUI.updatePanels`: Brush show was overwritten by its toggle; Panels
   List show/toggle pointed at Preview/Selections.
+
 - `Application.debug/info/warn/error` share one formatter (behaviour unchanged, tested).
 
 - Document native UI composition from external Python, including actual TypeRig
@@ -4131,24 +4205,36 @@ Clean-room FontLab application/UI layer : font UI controls (live and detached mo
 
 - Let the drawing example select an available Glyph view without requiring it
   to be active or activating/closing user views.
+
 - Add lazy native FontLab/Application.control with named font/glyph/action and
   full Output access, preserving raw native objects and legacy ApplicationUI.
+
 - Add explicit native panel visibility, real Preview setters and Glyph-window
   canvas/pixel mapping, pan and zoom helpers.
+
 - Draw removable transparent overlays on actual Preview/Glyph content with
   QPainter callbacks, pixel/canvas coordinates and safe lifecycle/error cleanup.
+
 - Add owned registered docks, modeless dialogs and visible widget compositions.
+
 - Verify installed native SVG/bitmap primitives, actual canvas mapping, native
   UI visibility, font/glyph/view/zoom restoration and temporary UI removal.
 
 - Preserve all source functionality and license notices with migration hashes.
+
 - Add hatch-vcs wheel/sdist packaging, lazy imports and source annotations.
+
 - Keep pure utilities host-free and load native application context on demand.
+
 - Fix optional Markdown extension typo and reset each parser conversion.
+
 - Preserve malformed preference files and reject non-object preference roots.
+
 - Support suffixed/long native version strings, correct UI child lookup and
   allow empty bytes through the existing JSON encoder.
+
 - Verify source regressions and installed native hidden-widget capture.
+
 - Make macOS hotkey stop safe before start and on repeated calls; clean up via
   documented Quartz functions and reject denied event-tap creation clearly.
 
@@ -4283,7 +4369,7 @@ existing Fontport NativeFontBackend and its complete native history checks.
 Preserve no-ops and current master, notify no glyphs, and report possible partial
 changes on native failures. Native acceptance remains with the native verification.
 
- review fixes: share host-free suffix/FEA calculations, document concrete
+review fixes: share host-free suffix/FEA calculations, document concrete
 row contracts, and load the Feature Code Viewer from exact ordered VFJ source
 instead of native index iteration/synthesized prefix. Native rerun pending.
 
@@ -4442,7 +4528,7 @@ Native calls remain non-preemptible; checkpoints diagnose overruns on return.
 
 ## 2026-10-19 — test results detached reports candidate
 
-Add host-free reports.format_report/show_report and lazy _report_dialog on the
+Add host-free reports.format_report/show_report and lazy \_report_dialog on the
 existing NamesDialog owned lifecycle. Strict Unicode JSON snapshots use a
 read-only nonmodal editor; Close, replacement and parent destruction release
 callbacks. No active-font/Output access. Unreleased API; native acceptance pending.
@@ -4624,7 +4710,7 @@ Actual native topology/order/read/cache/font/history/reopen acceptance is pendin
 
 ## shared key routing
 
- shares the complete handled-key acceptance/unhandled explicit-native-base mechanism through host-free App.key_events. All five existing consumers remain: App glyph browser and sequence canvas, Glyport Cocoa stepping field, Vanilla list and Vanilla window. Each keeps its original key/owner/callback/error/cleanup policy. No super protected-slot lookup or new widget inheritance layer.28newApp/12newGlyport tests pass; complete source suites2033App and2996Glyport/4existing skips. All6whole changed production modules exceed80%statements/branches,zero exclusions. Five real offscreen Qt6 controls pass; this does not prove compiled PythonQt/native-font/history/reopen acceptance.
+shares the complete handled-key acceptance/unhandled explicit-native-base mechanism through host-free App.key_events. All five existing consumers remain: App glyph browser and sequence canvas, Glyport Cocoa stepping field, Vanilla list and Vanilla window. Each keeps its original key/owner/callback/error/cleanup policy. No super protected-slot lookup or new widget inheritance layer.28newApp/12newGlyport tests pass; complete source suites2033App and2996Glyport/4existing skips. All6whole changed production modules exceed80%statements/branches,zero exclusions. Five real offscreen Qt6 controls pass; this does not prove compiled PythonQt/native-font/history/reopen acceptance.
 
 ## bracket-layer report and proof candidates
 
@@ -4689,7 +4775,7 @@ installed together. No live install or original/corpus execution. Full native
 PythonQt ownership/modal/teardown and font/history/persistence regression,
 integration/released dependency and all original goal gates remain pending.
 
- rendered Qt5 control exposed a narrow accessory field: the old fixed two-column span clips controls in QMessageBox layouts with more columns. Shared execution now spans the full native grid; a tests-first measured-width regression and retained before/after render cover the correction. Native PythonQt qualification remains pending.
+rendered Qt5 control exposed a narrow accessory field: the old fixed two-column span clips controls in QMessageBox layouts with more columns. Shared execution now spans the full native grid; a tests-first measured-width regression and retained before/after render cover the correction. Native PythonQt qualification remains pending.
 
 ## complete read-only Simple Tree Model pair
 
@@ -4764,7 +4850,7 @@ behavior and complete font/cache/history/dirty/save/reopen preservation remain
 pending, as do every original integration/distribution/publication
 gate. Source and artifact checks do not constitute native acceptance.
 
- visual acceptance caught the preserved part2 one-pixel completion popup. A tests-first content-width repair now applies the existing Qt popup-size calculation to both variants; key/focus/insertion policies stay distinct. Retain the initial candidate/renders and repeat final full/source/ordinary-install/Qt5 gates with artifact v2. Native qualification remains pending.
+visual acceptance caught the preserved part2 one-pixel completion popup. A tests-first content-width repair now applies the existing Qt popup-size calculation to both variants; key/focus/insertion policies stay distinct. Retain the initial candidate/renders and repeat final full/source/ordinary-install/Qt5 gates with artifact v2. Native qualification remains pending.
 
 ## 1.2.28 (2026-11-16)
 
@@ -4804,6 +4890,7 @@ Share the existing explicit Qt property-or-method read through host-free App qt_
 ## 2026-10-20 — contour selection candidate (native pending)
 
 Independent Pedro Arilla adaptations add Select Contours, Select Small Contours and Select Partial Contours through shared App immutable plans and lazy selection-only transport. Preserve original path/node order, offcurve inclusion, cross-contour toggles and strict unsigned analytic area. Owned input UI diagnoses invalid/nonfinite/stale sources without clearing selection. Full original/native acceptance, including mixed selection transport outside a single displayed glyph, remains open. Apache attribution and complete terms retained.
+
 ## Glyph Spacing Worksheet pair (unreleased)
 
 Independently implement both complete spinboxdelegate profiles through lazy Fly/App entrypoints. Preserve all four rows/eight cells, profile-specific storage/headers/frame/sizing and native delegate events. Add complete selected-layer baseline/candidate reports, atomic Refresh Selection, exact Reset Factors and owned Close/error/destruction handling. No font writer or original body/helper execution. Native FontLab/PythonQt, complete getter/cache/history/save/reopen acceptance and publication remain pending.
@@ -4815,6 +4902,7 @@ Original identities/resources and other menus remain preserved.
 Retain the complete clean-room Pattern Matching Inspector as a useful modeless glyph-name rule authoring tool: editable native histories, four QRegExp syntaxes, case/minimal matching, escaped literals, UTF-16 positions/lengths and all captures. Add complete captured glyph names and ordered batch capture inspection through existing owned capture mechanics. Share only injected native Qt evaluation, controls and owned lifetime in App. Drafts remain local; no font/selection/history/preferences/file/Output writer or live install is added. Source/artifact/standalone checks are distinct from native PythonQt/getter/cache/history/dirty/save/reopen acceptance, which remains pending.
 
 ## 1.2.28 (2026-11-16)
+
 Add first-master node compatibility counts/first differences and own-path SVG
 commands with shared Refresh/Close panels. Fix original false-compatible cases;
 retain unconditional Z policy and refuse unsupported whole reports. Native pending.
@@ -4827,7 +4915,7 @@ Repair visible Small Contours closing through the native QDialog rejection path 
 
 Implement the complete first-selected-glyph left/right peer proof, independent class maps, font order, explicit named peers, literal labels and original empty/singleton diagnosis. Native acceptance pending.
 
- repair round1 (.82): preserve first selected parent only, without layer or later slot/block-ID reads. Peer-side resolution is conditional on current groups; no-group diagnosis skips the peer inventory. Prior failures retained; 53 focused controls pass. Whole ordinary artifact/native qualification receipts: test results. Native acceptance remains pending.
+repair round1 (.82): preserve first selected parent only, without layer or later slot/block-ID reads. Peer-side resolution is conditional on current groups; no-group diagnosis skips the peer inventory. Prior failures retained; 53 focused controls pass. Whole ordinary artifact/native qualification receipts: test results. Native acceptance remains pending.
 
 ## both elastic-node component dependency graphs (.83 candidate)
 
@@ -4845,7 +4933,7 @@ in test results. Existing source
 bytes and both original hashes remain preserved. Native FontLab acceptance is
 pending; no canonical write, live install, push, tag, release or publication.
 
- source-fidelity repair: retain part2's zoom-out branch for zero-y wheel
+source-fidelity repair: retain part2's zoom-out branch for zero-y wheel
 events and part3's unselectable nodes. Cover actual native viewport wheel
 dispatch and selection behavior; prior candidate evidence remains retained.
 
@@ -4917,13 +5005,13 @@ spans use the same literal inserter within one native Undo step and preserve
 native preedit handling, event fields and Redo caret behavior. No font/user-store
 migration or separator normalization is performed. Native qualification pending.
 
- Text Holder candidate (.91): full editable/resizable floating window; literal
+Text Holder candidate (.91): full editable/resizable floating window; literal
 Find first/highlight; UTF16-correct selected-or-whole replacement; Save stays
 open, Save & Close, Ignore & Close; owned-path UTF8 persistence and window size.
 Source/licence disposition retained; no original body is copied or executed.
 No native calls or user-store validation. Native acceptance remains pending.
 
- geometry repair: preserve initial content500×400 separately from source
+geometry repair: preserve initial content500×400 separately from source
 NS frame min500×400/max1200×800. Persist decorated frame sizes, restore client
 sizes by measured chrome and map literal Cocoa origin(0,500) through complete
 primary logical screen geometry/current frame height after first show; no
@@ -4932,7 +5020,7 @@ are retained in attempt2; no immutable final .91 freeze existed before repair.
 27 focused actualQt5 controls pass; independent geometry controls pass bothQt5
 andQt6. Native qualification remains pending on root final combined .92.
 
- final source fidelity: use normal Qt.Window with stays-on-top and explicit
+final source fidelity: use normal Qt.Window with stays-on-top and explicit
 title/system/close/minmax hints, matching original Vanilla Window/NSWindow
 role rather than Tool/NSPanel hide-on-deactivation behavior. Preserve literal
 button ampersands, full frame constraints, Cocoa origin and saved frame sizes.
@@ -4940,7 +5028,7 @@ Producer28 actualQt5 controls and independent32controls perQt5/Qt6 pass;
 ordinary final .91 artifacts and full declared147/42 gates are bound separately.
 Native acceptance remains pending on root combined .92, never claimed for .91.
 
- literal-Unicode repair revision4: frozen8433...candidate retained as failed
+literal-Unicode repair revision4: frozen8433...candidate retained as failed
 source attempt after independent NBSP/LS/PS Find/Save counterexamples. Added
 text_holder_editor with undo-aware native block separator provenance; literal
 block.text reads preserve NBSP/LS and distinguish PS/LF. Controlled text ingress,
@@ -4951,7 +5039,7 @@ sample denominator changes. Qt5/Qt6 focused51controls each pass at this stage.
 Native acceptance remains pending on root combined.96 onto.94; .92 prep is
 historical and .91 remains a private source candidate, never native acceptance.
 
- ownership repair revision5: independent pinned PythonQt virtual-return source
+ownership repair revision5: independent pinned PythonQt virtual-return source
 identified an ownerless Python-QMimeData lifetime seam (host binary equivalence
 unproven). The copy factory now returns the explicit nativebase Qt-owned object;
 its lazy source fragment is materialized before clear/setText, preventing a
@@ -5001,11 +5089,11 @@ test results. No native/canonical/push.
 
 Import complete Reza master-layer report on reviewed .106, preserving its prior workflows.
 Reuse unchanged Text Holder literal editor read-only; preserve NBSP/LS/PS and UTF16 selections.
- RED, complete artifacts/consumer/coverage results are recorded after verification. Native pending.
+RED, complete artifacts/consumer/coverage results are recorded after verification. Native pending.
 
 Added complete Dangerous Offcurves full-font probe action and exact-layer proof tab; explicit fontTools analytic ordering adaptation.
 
- finite-probe numerical repair (.120): exact control-hull exclusion prevents
+finite-probe numerical repair (.120): exact control-hull exclusion prevents
 rounded solver hits for curves strictly beyond either finite probe endpoint.
 Exact endpoint coordinates replace rounded backend endpoint hits only when
 source fixed-coordinate equality and finite bounds prove the hit. All four
@@ -5013,11 +5101,11 @@ probes, strict0.05 predicate, traversal, owned result and real-layer tab workflo
 remain. Ascending curve-time ordering stays an explicit adaptation; Glyphs
 engine equivalence and complete FontLab native acceptance remain pending.
 
- retained first .120 artifacts as a failed attempt: an outside exact endpoint
+retained first .120 artifacts as a failed attempt: an outside exact endpoint
 can round onto a finite probe even with overlapping hulls. Drop numerical t0/t1
 hits before restoring only valid exact source endpoints; interior roots survive.
 
- combined source candidate: The combined reviewed-source candidate uses App0.2.122.dev0 and Glyport1.0.8.dev37. Complete deferred, table-selection and editable-choice mechanics retain their separate foreign-policy owners. Point Counter (Master Layers) retains the complete reviewed read-only report and literal-text postcondition. Dangerous Offcurves retains its complete all-font finite-probe and exact-layer proof workflow; ascending fontTools curve-time order is an explicit adaptation of the opaque Glyphs engine, whose equivalence remains unproved. Literal NUL publication is refused on lossy bindings; full native PythonQt/NUL and complete font/UI/history/reopen acceptance remain held.
+combined source candidate: The combined reviewed-source candidate uses App0.2.122.dev0 and Glyport1.0.8.dev37. Complete deferred, table-selection and editable-choice mechanics retain their separate foreign-policy owners. Point Counter (Master Layers) retains the complete reviewed read-only report and literal-text postcondition. Dangerous Offcurves retains its complete all-font finite-probe and exact-layer proof workflow; ascending fontTools curve-time order is an explicit adaptation of the opaque Glyphs engine, whose equivalence remains unproved. Literal NUL publication is refused on lossy bindings; full native PythonQt/NUL and complete font/UI/history/reopen acceptance remain held.
 
 ## Duplicate Unicodes .121 candidate
 
@@ -5047,7 +5135,7 @@ Combines the complete Duplicate Unicodes and paired Find Files tools with the re
 
 : integrate the complete reviewed proportional Qt numeric extraction with all .126 workflows, retaining every prior runtime/menu byte except the four declared Glyport adapters.
 
- private source candidate: complete all-master Kerning Cutoff action retains inclusive[-250,100], explicit pair kinds and per-master counts; repairs earlier-master-only notification with the qualified batch writer. Native qualification pending.
+private source candidate: complete all-master Kerning Cutoff action retains inclusive[-250,100], explicit pair kinds and per-master counts; repairs earlier-master-only notification with the qualified batch writer. Native qualification pending.
 
 ## 1.2.28 (2026-11-16)
 
@@ -5089,7 +5177,7 @@ Add Hoefler Lowercase, Hoefler Uppercase, KernKing and KernSym through shared Ap
 - Prepare survivor identities in checked per-glyph passes before history, and fence final staged sources/queue.
 - No native acceptance or reconstructed background rollback.
 
- complete .153 union retains reviewed .148 and all four .149 proof workflows/five licensed texts, both complete .151 background cleaners and final admitted .152 Character Map contrast. Preserve full original workflow/coverage denominators and all prior menus. Active/locked backgrounds remain UNACCEPTED; all native font/history/reopen gates stay open. No canonical/native/live installation/push.
+complete .153 union retains reviewed .148 and all four .149 proof workflows/five licensed texts, both complete .151 background cleaners and final admitted .152 Character Map contrast. Preserve full original workflow/coverage denominators and all prior menus. Active/locked backgrounds remain UNACCEPTED; all native font/history/reopen gates stay open. No canonical/native/live installation/push.
 
 ## 1.2.28 (2026-11-16)
 
@@ -5274,6 +5362,7 @@ layer background. Scale excludes components; Shift includes their positions.
 Existing mask metadata is retained; staged copies restore raw node flags,
 shape notes and names. Original source/provenance stays read-only. Native
 full-font cache/history/Undo/Redo/reopen and widget lifecycle remain pending.
+
 ## Raise Ascender queue disclosure — 2026-11-01
 
 Raise Ascender now follows the ordinary-writer pending-update policy. It reads
@@ -5356,9 +5445,10 @@ all attempts retained externally. Final focused95pass. Whole gate6891pass,
 76warnings; changed native module99.07% and panel95.10% combined coverage.
 Independent bounded source review: no blockers. No native calls.
 Exact commands (candidate cwd unless noted):
+
 - `rtk proxy env PYTHONDONTWRITEBYTECODE=1 PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 QT_QPA_PLATFORM=offscreen PYTHONPATH=src $FONTLAB_TEST_SCRATCH/issue123/writer-menu-integration-20261101/env/bin/python -B -m pytest -q -p no:cacheprovider tests/test_background_clear*.py`: exit0.
 - Workspace cwd: `rtk proxy env PATH=/opt/homebrew/bin:$HOME/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin sh .metaswarm/quality.sh coverage $FONTLAB_TEST_SCRATCH/issue123/background-queue-20261101/fontlab-fontlabapp fontlab-fontlabapp`: exit0.
-Evidence: external issue123/background-queue-20261101, gate7CHd2T.
+  Evidence: external issue123/background-queue-20261101, gate7CHd2T.
 
 ## 2026-11-01 — background clearing interruption finalization
 
@@ -5377,10 +5467,11 @@ review: no blockers. Native deadlines, preservation and Undo/Redo/reopen remain
 open. No canonical installation, publication or promotion.
 
 Commands (candidate cwd unless noted):
+
 - `rtk proxy env PYTHONDONTWRITEBYTECODE=1 PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 QT_QPA_PLATFORM=offscreen PYTHONPATH=src $FONTLAB_TEST_SCRATCH/issue123/writer-menu-integration-20261101/env/bin/python -B -m pytest -q -p no:cacheprovider tests/test_background_clear*.py`: exit0.
 - Workspace cwd: `rtk proxy env PATH=/opt/homebrew/bin:$HOME/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin sh .metaswarm/quality.sh coverage $FONTLAB_TEST_SCRATCH/issue123/background-interruption-20261101/fontlab-fontlabapp fontlab-fontlabapp`: exit0.
-Evidence: external issue123/background-interruption-20261101; gatexqauIa.
-Python3.11 add_note contract checked against https://docs.python.org/3.11/library/exceptions.html#BaseException.add_note .
+  Evidence: external issue123/background-interruption-20261101; gatexqauIa.
+  Python3.11 add_note contract checked against https://docs.python.org/3.11/library/exceptions.html#BaseException.add_note .
 
 ## Additive selection — 2026-11-01
 
@@ -5451,7 +5542,7 @@ Preserved the incoming TMetrics/TGlyph implementation and complete documentation
 
 ## 2026-11-09 — Suppress changing Reporter errors by stable source and type
 
-Reporter._once now keys the existing bounded shared history by stable reporter name and actual exception class, without message text. Preserve first-error identity and sink containment; distinguish actual classes sharing a name. README describes cache eviction and backend-reset limits. Existing backend/cache behavior is unchanged. Five old-production failures reproduce the policy mismatch; stable-source and both close/reset controls already pass. All 26 focused cases and the complete 9,917-test suite pass (100 warnings), with complete reporter.py combined coverage 152/155 = 98.0645% and zero exclusions. Native lifecycle and final combined delivery/install gates remain separate; this source candidate does not establish them.
+Reporter.\_once now keys the existing bounded shared history by stable reporter name and actual exception class, without message text. Preserve first-error identity and sink containment; distinguish actual classes sharing a name. README describes cache eviction and backend-reset limits. Existing backend/cache behavior is unchanged. Five old-production failures reproduce the policy mismatch; stable-source and both close/reset controls already pass. All 26 focused cases and the complete 9,917-test suite pass (100 warnings), with complete reporter.py combined coverage 152/155 = 98.0645% and zero exclusions. Native lifecycle and final combined delivery/install gates remain separate; this source candidate does not establish them.
 
 ## 2026-11-09 — Issue 242 shared-pens main candidate
 
@@ -5536,7 +5627,6 @@ cover sources, glyphs, rendering and publication with the GUI deadline/closed
 checks; blocking I/O remains non-preemptible. Native PythonQt, themes, actual
 installation and latency remain unverified; controller review/full gates and
 delivery are separate.
-
 
 ## 2026-11-18 — Issue 271 installer source
 

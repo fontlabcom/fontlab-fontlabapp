@@ -1,6 +1,7 @@
 ---
 this_file: examples/qt_literal_text.md
 ---
+
 # Literal Qt values
 
 `fontlabapp.qt.literal_text` supports owned Qt text without routing embedded NUL through PythonQt's no-length Python-string conversion. It imports no Qt binding and receives the existing binding namespace. It creates no application and accesses no clipboard, settings or fonts.

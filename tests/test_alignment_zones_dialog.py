@@ -634,7 +634,9 @@ def test_apply_when_refused_without_font_change_then_panel_stays_usable(panel, k
     def refuse(snapshot, changes):
         if kind == "row":
             raise row_refusal("Zone names repeat in Top of 'Regular'.")
-        raise rolled("Alignment Zones", ValueError("FontLab did not store master Regular"))
+        raise rolled(
+            "Alignment Zones", ValueError("FontLab did not store master Regular")
+        )
 
     widget.add_bottom.click()
     staged = widget.editor
@@ -642,9 +644,13 @@ def test_apply_when_refused_without_font_change_then_panel_stays_usable(panel, k
     widget.apply_button.click()
     assert not widget._invalid, "a refusal that changed nothing must not lock the panel"
     assert widget.editor is staged, "the staged rows must stay"
-    assert widget.table.isEnabled() and widget.apply_button.isEnabled(), "controls must be enabled again"
+    assert widget.table.isEnabled() and widget.apply_button.isEnabled(), (
+        "controls must be enabled again"
+    )
     expected = "repeat" if kind == "row" else "refused"
-    assert expected in widget.status.text(), f"the refusal text must be shown: {widget.status.text()!r}"
+    assert expected in widget.status.text(), (
+        f"the refusal text must be shown: {widget.status.text()!r}"
+    )
 
 
 @pytest.mark.parametrize("text", ["WINDOW_TEXT", "THREAD_TEXT"])
@@ -653,25 +659,39 @@ def test_apply_when_window_or_thread_guard_refuses_then_panel_stays_usable(panel
     message = getattr(importlib.import_module("fontlabapp.core.history.masters"), text)
 
     def refuse(snapshot, changes):
-        raise ValueError(message)  # as require_font_window raises, before any master switch
+        raise ValueError(
+            message
+        )  # as require_font_window raises, before any master switch
 
     widget.add_bottom.click()
     staged = widget.editor
     backend.apply = refuse
     widget.apply_button.click()
-    assert not widget._invalid, f"{text}: a guard refusal before any write must not lock the panel"
+    assert not widget._invalid, (
+        f"{text}: a guard refusal before any write must not lock the panel"
+    )
     assert widget.editor is staged, f"{text}: the staged rows must stay"
-    assert widget.table.isEnabled() and widget.apply_button.isEnabled(), f"{text}: controls must be enabled again"
-    assert widget.status.text() == message, f"{text}: the refusal text must be shown: {widget.status.text()!r}"
+    assert widget.table.isEnabled() and widget.apply_button.isEnabled(), (
+        f"{text}: controls must be enabled again"
+    )
+    assert widget.status.text() == message, (
+        f"{text}: the refusal text must be shown: {widget.status.text()!r}"
+    )
 
 
 def test_apply_when_writer_result_differs_then_check_result_locks(panel):
     widget, _, backend = panel
     widget.add_bottom.click()
-    backend.apply = lambda snapshot, changes: snapshot  # a result without the planned rows
+    backend.apply = lambda snapshot, changes: (
+        snapshot
+    )  # a result without the planned rows
     widget.apply_button.click()
-    assert widget._invalid and not widget.table.isEnabled(), "a foreign result (ValueError) must lock the panel"
-    assert "differs from the complete plan" in widget.status.text(), f"the result text must be shown: {widget.status.text()!r}"
+    assert widget._invalid and not widget.table.isEnabled(), (
+        "a foreign result (ValueError) must lock the panel"
+    )
+    assert "differs from the complete plan" in widget.status.text(), (
+        f"the result text must be shown: {widget.status.text()!r}"
+    )
 
 
 @pytest.mark.parametrize("kind", ["stale", "unrestored", "not-stored"])
@@ -682,7 +702,9 @@ def test_apply_when_font_may_have_changed_then_panel_locks(panel, kind):
 
     def fail(snapshot, changes):
         if kind == "stale":
-            raise ValueError("The font, its masters or its zones changed; reopen Alignment Zones.")
+            raise ValueError(
+                "The font, its masters or its zones changed; reopen Alignment Zones."
+            )
         if kind == "unrestored":
             raise font_history.UnrestoredError("Alignment Zones", [OSError("restore")])
         raise history.unstored_error(["zones of master Regular"])
@@ -690,5 +712,7 @@ def test_apply_when_font_may_have_changed_then_panel_locks(panel, kind):
     widget.add_bottom.click()
     backend.apply = fail
     widget.apply_button.click()
-    assert widget._invalid and not widget.table.isEnabled(), f"{kind} must lock the panel"
+    assert widget._invalid and not widget.table.isEnabled(), (
+        f"{kind} must lock the panel"
+    )
     assert widget.close_button.isEnabled(), "Close must stay usable"

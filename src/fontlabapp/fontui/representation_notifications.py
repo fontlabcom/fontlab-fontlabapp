@@ -30,18 +30,26 @@ def _panel_type():
             self.widget.setWindowTitle("Representation and Notification Explorer")
             self.status = QtGui.QLabel(self.widget)
             self.table = QtGui.QTreeWidget(self.widget)
-            self.table.setHeaderLabels(["Representation", "Value", "Cache before", "Cache after"])
+            self.table.setHeaderLabels(
+                ["Representation", "Value", "Cache before", "Cache after"]
+            )
             note = QtGui.QLabel(
                 "Reads cached area and fresh decomposed bounds and outlines. "
                 "Representation reads populate caches. Observes scripting Glyph.Changed "
                 "events only; external native changes are not verified or invalidated. "
-                "Refresh rereads this borrowed view; it never discards pending edits.", self.widget)
+                "Refresh rereads this borrowed view; it never discards pending edits.",
+                self.widget,
+            )
             note.setWordWrap(True)
-            self.refresh_button = QtGui.QPushButton("Refresh representations", self.widget)
+            self.refresh_button = QtGui.QPushButton(
+                "Refresh representations", self.widget
+            )
             for widget in (note, self.table, self.status, self.refresh_button):
                 self.layout.addWidget(widget)
             self.connect(self.refresh_button.clicked, lambda *args: self.refresh())
-            self.browser = _construct(Browser, font, self.widget, None, False, False, self.selected)
+            self.browser = _construct(
+                Browser, font, self.widget, None, False, False, self.selected
+            )
             self.layout.addWidget(self.browser.widget)
 
         def _detach(self):
@@ -61,15 +69,31 @@ def _panel_type():
                 self.notifications = 0
                 if names:
                     glyph = font[names[0]]
-                    model = glyph.naked() if callable(getattr(glyph, "naked", None)) else glyph
-                    if all(callable(getattr(model, method, None)) for method in
-                           ("addObserver", "removeObserver", "hasObserver", "getRepresentation", "hasCachedRepresentation")):
+                    model = (
+                        glyph.naked()
+                        if callable(getattr(glyph, "naked", None))
+                        else glyph
+                    )
+                    if all(
+                        callable(getattr(model, method, None))
+                        for method in (
+                            "addObserver",
+                            "removeObserver",
+                            "hasObserver",
+                            "getRepresentation",
+                            "hasCachedRepresentation",
+                        )
+                    ):
                         # Retain before registering so partial registration can be cleaned up.
                         self.observed = model
                         model.addObserver(self, "changed", "Glyph.Changed")
-                        self._registered = bool(model.hasObserver(self, "Glyph.Changed"))
+                        self._registered = bool(
+                            model.hasObserver(self, "Glyph.Changed")
+                        )
                         if not self._registered:
-                            raise RuntimeError("Observer registration was not acknowledged")
+                            raise RuntimeError(
+                                "Observer registration was not acknowledged"
+                            )
                 self.refresh()
             except Exception as error:  # noqa: BLE001 - contain backend errors at UI callbacks
                 self.rows = ()
@@ -90,13 +114,17 @@ def _panel_type():
             self.table.clear()
             try:
                 if not self.names:
-                    self.status.setText("No font supplied" if self.font is None else "Select a glyph")
+                    self.status.setText(
+                        "No font supplied" if self.font is None else "Select a glyph"
+                    )
                     return
                 if self.observed is not None and not self._registered:
                     raise RuntimeError("Observer registration is not verified")
                 name = self.names[0]
                 glyph = self.font[name]
-                model = glyph.naked() if callable(getattr(glyph, "naked", None)) else glyph
+                model = (
+                    glyph.naked() if callable(getattr(glyph, "naked", None)) else glyph
+                )
                 if self.observed is not None and model is not self.observed:
                     raise ValueError("Selected glyph identity changed; select it again")
                 rows = []
@@ -111,16 +139,40 @@ def _panel_type():
                 drawing = outline(self.font, name)
                 if self.closed:
                     return
-                rows.extend((("Decomposed bounds", str(drawing.bounds), "uncached", "fresh read"),
-                             ("Decomposed outline", repr(drawing.recording), "uncached", "fresh read")))
+                rows.extend(
+                    (
+                        (
+                            "Decomposed bounds",
+                            str(drawing.bounds),
+                            "uncached",
+                            "fresh read",
+                        ),
+                        (
+                            "Decomposed outline",
+                            repr(drawing.recording),
+                            "uncached",
+                            "fresh read",
+                        ),
+                    )
+                )
                 self.rows = tuple(rows)
                 for row in rows:
                     self.table.addTopLevelItem(QtGui.QTreeWidgetItem(list(row)))
                 if self.browser is not None:
                     self.browser.preview.set_glyph(name)
-                status = (f"{self.notifications} Glyph.Changed notifications observed; "
-                          if self.observed is not None else "Notifications/cache API unavailable; ")
-                self.status.setText(status + ("notification refresh completed" if notification else "explicit read completed"))
+                status = (
+                    f"{self.notifications} Glyph.Changed notifications observed; "
+                    if self.observed is not None
+                    else "Notifications/cache API unavailable; "
+                )
+                self.status.setText(
+                    status
+                    + (
+                        "notification refresh completed"
+                        if notification
+                        else "explicit read completed"
+                    )
+                )
             except Exception as error:  # noqa: BLE001 - contain backend errors at UI callbacks
                 self.status.setText(f"Refresh failed: {error}")
             finally:

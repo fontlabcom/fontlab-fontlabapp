@@ -165,7 +165,8 @@ class Sequence(Owned):
         if self.run is not None:
             self._pending_selection = (
                 self.run.glyphs[self.selected_index]
-                if self.selected_index is not None else None
+                if self.selected_index is not None
+                else None
             )
         self.run, self.outlines, self.selected_index = None, {}, None
 

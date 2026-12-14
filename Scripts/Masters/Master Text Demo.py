@@ -19,7 +19,13 @@ touched.
 """
 
 TITLE = "Master Text Demo"
-FACTS = (("H", (72,)), ("a", (97,)), ("a.alt", (97,)), ("space", (32,)), ("Aacute", (193,)))
+FACTS = (
+    ("H", (72,)),
+    ("a", (97,)),
+    ("a.alt", (97,)),
+    ("space", (32,)),
+    ("Aacute", (193,)),
+)
 MASTERS = ("Light", "Bold")
 
 
@@ -29,7 +35,9 @@ def notify(title: str, text: str, details: str = "") -> None:
     from fly.ap.qt.dialogs import create_message_box, run_message_box
 
     qt = fly.qt
-    box = create_message_box(qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details)
+    box = create_message_box(
+        qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details
+    )
     box.setWindowTitle(title)
     run_message_box(box, qt.QtGui.QMessageBox.Ok)
 
@@ -39,8 +47,14 @@ def lines() -> list[str]:
     from fly.ap.masters.text import model, settings
 
     cmap, names, aliases = model.font_maps(FACTS)
-    result = [f"Unicode aliases: {[(f'U+{code:04X}', kept, ignored) for code, kept, ignored in aliases]}"]
-    for text, layout, mode in (("Ha,Hz,xyz", 1, "characters"), ("Ha,Hz,xyz", 0, "characters"), ("/Aacute /a.alt,/nope", 1, "names")):
+    result = [
+        f"Unicode aliases: {[(f'U+{code:04X}', kept, ignored) for code, kept, ignored in aliases]}"
+    ]
+    for text, layout, mode in (
+        ("Ha,Hz,xyz", 1, "characters"),
+        ("Ha,Hz,xyz", 0, "characters"),
+        ("/Aacute /a.alt,/nope", 1, "names"),
+    ):
         found = model.analyze(text, cmap, names, MASTERS, layout, mode=mode)
         result += [
             f"analyze({text!r}, {'side by side' if layout else 'stacked'}, {mode}): {len(found.words)} words, {sum(len(row) for row in found.rows)} slots",
@@ -62,7 +76,11 @@ def lines() -> list[str]:
 
 def main() -> None:
     """Show the sample results; no font is needed."""
-    notify(TITLE, "Sample master text comparison. Nothing was read or written.", "\n".join(lines()))
+    notify(
+        TITLE,
+        "Sample master text comparison. Nothing was read or written.",
+        "\n".join(lines()),
+    )
 
 
 if __name__ == "__main__":

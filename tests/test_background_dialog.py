@@ -87,7 +87,9 @@ def owned(monkeypatch):
         QPushButton=Widget,
     )
     lookup = lambda name: (
-        NS(QtGui=gui, QtCore=NS(Qt=NS(WindowStaysOnTopHint=1))) if name == "PythonQt" else NS(MainWindow=lambda: None)
+        NS(QtGui=gui, QtCore=NS(Qt=NS(WindowStaysOnTopHint=1)))
+        if name == "PythonQt"
+        else NS(MainWindow=lambda: None)
     )
     monkeypatch.setattr(ui, "_native", lookup)
     monkeypatch.setattr(scripting, "_native", lookup)

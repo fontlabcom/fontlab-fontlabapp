@@ -20,7 +20,9 @@ def tmod(monkeypatch):
     fq.release()
 
 
-def make(tmod: Any, name: str | None = "V", font: Any = "default", on_change: Any = None):
+def make(
+    tmod: Any, name: str | None = "V", font: Any = "default", on_change: Any = None
+):
     ufo = fq.ufo_font() if font == "default" else font
     return tmod.editor.TransformEditor(ufo, name, None, on_change), ufo
 
@@ -29,7 +31,9 @@ def test_exact_text_when_integral_or_fractional_then_round_trips(tmod):
     assert tmod.view.exact_text(2.0) == "2", "whole floats lose the decimal tail"
     assert tmod.view.exact_text(0.1) == "0.1", "short fractions stay short"
     assert tmod.view.exact_text(1e300) == repr(1e300), "huge floats keep repr form"
-    assert float(tmod.view.exact_text(1 / 3)) == 1 / 3, "long fractions round-trip exactly"
+    assert float(tmod.view.exact_text(1 / 3)) == 1 / 3, (
+        "long fractions round-trip exactly"
+    )
 
 
 def test_record_when_glyph_has_contour_then_outline_has_bounds_and_width(tmod):
@@ -47,9 +51,10 @@ def test_init_when_name_given_then_glyph_selected_and_identity_preview_shown(tmo
         "the glyph chooser lists the font's glyphs"
     )
     assert editor.glyph_control.currentText == "V", "the requested glyph is selected"
-    assert editor.diagnostic.text == "V: affine preview at 100%; the source font is unchanged.", (
-        "the status describes the identity preview"
-    )
+    assert (
+        editor.diagnostic.text
+        == "V: affine preview at 100%; the source font is unchanged."
+    ), "the status describes the identity preview"
     assert seen, "on_change follows the first preview"
     assert seen[0][0].intensity == 100, "the first preview is at full intensity"
     assert editor.matrix["xx"].text == "1", "xx starts at identity"
@@ -60,7 +65,9 @@ def test_init_when_name_given_then_glyph_selected_and_identity_preview_shown(tmo
 
 def test_init_when_name_unknown_then_first_glyph_used(tmod):
     editor, _ = make(tmod, "nope")
-    assert editor.glyph_control.currentText == "A", "an unknown name falls back to the first glyph"
+    assert editor.glyph_control.currentText == "A", (
+        "an unknown name falls back to the first glyph"
+    )
 
 
 def test_update_when_font_none_then_error_shown_and_result_cleared(tmod):
@@ -74,7 +81,9 @@ def test_update_when_font_has_no_glyphs_then_error_shown(tmod):
     from ufoLib2 import Font
 
     editor, _ = make(tmod, font=Font())
-    assert editor.diagnostic.text == "The font has no glyphs", "an empty font is reported"
+    assert editor.diagnostic.text == "The font has no glyphs", (
+        "an empty font is reported"
+    )
 
 
 def test_update_when_field_edited_then_preview_follows_and_callback_runs(tmod):
@@ -147,8 +156,12 @@ def test_glyph_change_when_other_glyph_chosen_then_name_in_status(tmod):
 def test_slider_when_moved_then_field_gets_whole_percent(tmod):
     editor, _ = make(tmod)
     editor.intensity_slider.setValue(30)
-    assert editor.intensity_field.text == "30", "the field mirrors the slider as a whole percent"
-    assert "affine preview at 30%" in editor.diagnostic.text, "the preview follows the slider"
+    assert editor.intensity_field.text == "30", (
+        "the field mirrors the slider as a whole percent"
+    )
+    assert "affine preview at 30%" in editor.diagnostic.text, (
+        "the preview follows the slider"
+    )
 
 
 def test_field_when_fractional_then_slider_rounds_and_recipe_stays_exact(tmod):
@@ -172,7 +185,9 @@ def test_field_when_nan_or_inf_then_slider_ignores_it(tmod):
     editor, _ = make(tmod)
     editor.intensity_slider.setValue(20)
     editor.intensity_field.setText("inf")
-    assert editor.intensity_slider.value == 20, "OverflowError from round() is swallowed"
+    assert editor.intensity_slider.value == 20, (
+        "OverflowError from round() is swallowed"
+    )
 
 
 def test_compare_toggle_when_changed_then_canvas_repaints(tmod):
@@ -188,7 +203,9 @@ def test_reset_button_when_clicked_then_identity_restored(tmod):
     editor.matrix["xx"].setText("3")
     editor.buttons["reset"].clicked.emit()
     assert editor.matrix["xx"].text == "1", "the matrix field returns to identity"
-    assert editor.recipe().matrix == (1, 0, 0, 1, 0, 0), "the recipe is the identity matrix"
+    assert editor.recipe().matrix == (1, 0, 0, 1, 0, 0), (
+        "the recipe is the identity matrix"
+    )
 
 
 def test_zoom_when_button_pressed_then_scale_grows_and_view_resets(tmod):
@@ -221,7 +238,9 @@ def test_view_when_outlines_present_then_scale_positive(tmod):
     scale, x, y = editor.view(400, 300)
     assert scale > 0, (scale, x, y)
     editor.zoom = 2.0
-    assert editor.view(400, 300)[0] == pytest.approx(scale * 2), "zoom multiplies the scale"
+    assert editor.view(400, 300)[0] == pytest.approx(scale * 2), (
+        "zoom multiplies the scale"
+    )
 
 
 def test_view_when_glyph_empty_and_metrics_missing_then_defaults_used(tmod):
@@ -234,7 +253,9 @@ def test_view_when_glyph_empty_and_metrics_missing_then_defaults_used(tmod):
     assert scale > 0, "default metrics still give a positive scale"
 
 
-def test_save_settings_when_path_given_then_json_written_and_status_shown(tmod, tmp_path):
+def test_save_settings_when_path_given_then_json_written_and_status_shown(
+    tmod, tmp_path
+):
     editor, _ = make(tmod)
     editor.matrix["dy"].setText("7")
     path = tmp_path / "recipe.json"
@@ -251,10 +272,14 @@ def test_load_settings_when_file_valid_then_controls_show_it(tmod, tmp_path):
     editor.reset_transform()
     editor.load_settings(str(path))
     assert editor.matrix["dx"].text == "9", "the loaded recipe fills the matrix field"
-    assert "affine preview" in editor.diagnostic.text, "the preview is refreshed after loading"
+    assert "affine preview" in editor.diagnostic.text, (
+        "the preview is refreshed after loading"
+    )
 
 
-def test_dialog_buttons_when_path_chosen_then_save_and_load_run(tmod, tmp_path, monkeypatch):
+def test_dialog_buttons_when_path_chosen_then_save_and_load_run(
+    tmod, tmp_path, monkeypatch
+):
     editor, _ = make(tmod)
     path = tmp_path / "chosen.json"
     monkeypatch.setattr(fq.FakeFileDialog, "path", str(path))
@@ -271,7 +296,9 @@ def test_dialog_when_cancelled_then_nothing_happens(tmod, tmp_path, monkeypatch)
     monkeypatch.setattr(fq.FakeFileDialog, "path", "")
     before = editor.diagnostic.text
     editor.buttons["save"].clicked.emit()
-    assert editor.diagnostic.text == before, "cancelling the dialog leaves the status alone"
+    assert editor.diagnostic.text == before, (
+        "cancelling the dialog leaves the status alone"
+    )
 
 
 def test_dialog_when_file_unreadable_then_error_shown(tmod, tmp_path, monkeypatch):
@@ -338,8 +365,12 @@ def test_paint_when_drawing_raises_then_error_in_status_and_painter_ended(
 
     monkeypatch.setattr(editor, "view", explode)
     editor.canvas.paintEvent(None)
-    assert editor.diagnostic.text == "paint failure", "the paint error is shown in the status"
-    assert Painter.made[0].calls[-1][0] == "end", "an exception must not leave it active"
+    assert editor.diagnostic.text == "paint failure", (
+        "the paint error is shown in the status"
+    )
+    assert Painter.made[0].calls[-1][0] == "end", (
+        "an exception must not leave it active"
+    )
 
 
 def test_draw_when_open_path_present_then_outline_only(tmod, monkeypatch):
@@ -366,5 +397,7 @@ def test_close_when_called_then_callback_dropped_and_widget_deleted(tmod):
 
 def test_window_when_created_then_compact_panel_metrics(tmod):
     window = make(tmod)[0]
-    assert [a for c, a in window.layout.calls if c == "setContentsMargins"] == [(6, 6, 6, 6)]
+    assert [a for c, a in window.layout.calls if c == "setContentsMargins"] == [
+        (6, 6, 6, 6)
+    ]
     assert [a for c, a in window.layout.calls if c == "setSpacing"] == [(4,)]

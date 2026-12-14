@@ -1117,7 +1117,11 @@ def test_demo_when_run_then_opens_or_says_why(monkeypatch):
 
     monkeypatch.setattr(studio, "show", broken)
     fake = NS(QtGui=NS(QMessageBox=NS(Ok=1)))
-    stub_natives(monkeypatch, fontlabapp, lambda name: fake if name == 'PythonQt' else NS(MainWindow=lambda: None))
+    stub_natives(
+        monkeypatch,
+        fontlabapp,
+        lambda name: fake if name == "PythonQt" else NS(MainWindow=lambda: None),
+    )
     monkeypatch.setattr(
         dialogs, "run_standard_message_box", lambda *args: seen.append(args[3])
     )

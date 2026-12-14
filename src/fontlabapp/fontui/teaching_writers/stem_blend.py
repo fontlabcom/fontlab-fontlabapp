@@ -53,7 +53,6 @@ Contours = list[Contour]
 _PANELS: list[Any] = []
 
 
-
 # Measured in FontLab 9 (live reports 16 and 17): coordinates drift 1.2e-5..1.6e-5 after
 # Redo and up to 5e-4 after save and reopen. The same tolerance deliberately also
 # covers the advance read-back, which sees the same drift.
@@ -63,7 +62,8 @@ COORDINATE_TOLERANCE = 1e-3
 def _stored(actual: float, wanted: float) -> bool:
     """FontLab 9 stores new-layer nodes on the integer grid (5.5 -> 6, 207.5 -> 208)."""
     return abs(actual - wanted) <= COORDINATE_TOLERANCE or (
-        float(actual).is_integer() and abs(actual - wanted) <= 0.5 + COORDINATE_TOLERANCE
+        float(actual).is_integer()
+        and abs(actual - wanted) <= 0.5 + COORDINATE_TOLERANCE
     )
 
 
@@ -348,7 +348,9 @@ def prepare_blend(
     }
 
 
-def create_layer(plan: dict[str, Any], *, disclosure: dict[str, Any] | None = None) -> str:
+def create_layer(
+    plan: dict[str, Any], *, disclosure: dict[str, Any] | None = None
+) -> str:
     """Create one layer through App history and settle; reject stale or unsafe previews."""
     import fontlabapp.core.history.glyphs as history  # noqa: PLR0402
     import fontlabapp.masters.layers.writer as writer
@@ -431,13 +433,17 @@ def create_layer(plan: dict[str, Any], *, disclosure: dict[str, Any] | None = No
         read_back=read_back,
     )
     import fontlabapp.core.edit_guards as _guards
+
     _guards.disclose(result, disclosure)
     if result.mismatches:
         raise RuntimeError(
             "Native changes may remain; use Edit > Undo. "
             + str(history.unstored_error(result.mismatches))
         )
-    return _guards.append_note(f"{glyph.name}: '{plan['name']}' is recorded as one Undo step. The new layer becomes the active layer.", result)
+    return _guards.append_note(
+        f"{glyph.name}: '{plan['name']}' is recorded as one Undo step. The new layer becomes the active layer.",
+        result,
+    )
 
 
 def show(qt: Any, parent: Any, *, embedded: bool = False) -> Any:
@@ -451,7 +457,15 @@ def show(qt: Any, parent: Any, *, embedded: bool = False) -> Any:
         """Own source controls, output and signal cleanup."""
 
         def __init__(self) -> None:
-            gui.QWidget.__init__(self, parent, core.Qt.WindowFlags(core.Qt.Widget if embedded else core.Qt.Tool | core.Qt.WindowStaysOnTopHint))
+            gui.QWidget.__init__(
+                self,
+                parent,
+                core.Qt.WindowFlags(
+                    core.Qt.Widget
+                    if embedded
+                    else core.Qt.Tool | core.Qt.WindowStaysOnTopHint
+                ),
+            )
             self.setWindowTitle(TITLE)
             self.setAttribute(core.Qt.WA_QuitOnClose, False)
             self.resize(680, 640)
@@ -561,15 +575,22 @@ def show(qt: Any, parent: Any, *, embedded: bool = False) -> Any:
         def apply_result(self) -> None:
             """Write only the displayed plan; require a new Build after every attempt."""
             import fontlabapp.core.edit_guards as result_guards
+
             disclosure = {"pending_updates": (), "pending_note": ""}
             try:
                 if hasattr(self, "lab_check_target"):
                     self.lab_check_target()
                 if self.plan_data is None:
                     raise ValueError("Build the blend first.")
-                self.status_line.setText(result_guards.append_note(create_layer(self.plan_data, disclosure=disclosure), disclosure))
+                self.status_line.setText(
+                    result_guards.append_note(
+                        create_layer(self.plan_data, disclosure=disclosure), disclosure
+                    )
+                )
             except (ValueError, RuntimeError, TimeoutError) as error:
-                self.status_line.setText(result_guards.append_note(str(error), disclosure))
+                self.status_line.setText(
+                    result_guards.append_note(str(error), disclosure)
+                )
             finally:
                 self.plan_data = None
 
@@ -633,4 +654,3 @@ def main() -> None:
         show(qt, fl.MainWindow())
     except (ValueError, RuntimeError, TimeoutError) as error:
         print(f"{TITLE}: {error}")
-

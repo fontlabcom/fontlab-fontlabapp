@@ -167,7 +167,9 @@ class FontLab:
         """
         from fontlabapp.qt.widgets import create_panel
 
-        return self._own(create_panel(self.application.main, title, build, area, compact=compact))
+        return self._own(
+            create_panel(self.application.main, title, build, area, compact=compact)
+        )
 
     def create_dialog(
         self, title: str, build: Callable | None = None, *, compact: bool = True
@@ -178,7 +180,9 @@ class FontLab:
         """
         from fontlabapp.qt.widgets import create_dialog
 
-        return self._own(create_dialog(self.application.main, title, build, compact=compact))
+        return self._own(
+            create_dialog(self.application.main, title, build, compact=compact)
+        )
 
     def create_widget(
         self,

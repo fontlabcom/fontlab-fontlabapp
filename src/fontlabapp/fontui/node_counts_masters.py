@@ -32,8 +32,12 @@ def counts(font: Any, name: str, masters: tuple[str, ...]) -> tuple:
         if tuple(package.masters) != masters:
             raise ValueError("Masters changed; reopen the browser")
         glyph = package.findName(name)
-        if (glyph is None or glyph.isNull or glyph.name != name
-                or glyph.package.id != package.id):
+        if (
+            glyph is None
+            or glyph.isNull
+            or glyph.name != name
+            or glyph.package.id != package.id
+        ):
             raise ValueError("Selected glyph is unavailable")
         rows = []
         for master in masters:
@@ -42,9 +46,15 @@ def counts(font: Any, name: str, masters: tuple[str, ...]) -> tuple:
             if layer is None or layer.isNull:
                 rows.append((master, None, None, None))
                 continue
-            if (not layer.isValid or layer.isMasterLayer is not True
-                    or layer.isMaskLayer or layer.isService or layer.autoLayer
-                    or layer.glyph.id != glyph.id or layer.name != master):
+            if (
+                not layer.isValid
+                or layer.isMasterLayer is not True
+                or layer.isMaskLayer
+                or layer.isService
+                or layer.autoLayer
+                or layer.glyph.id != glyph.id
+                or layer.name != master
+            ):
                 raise ValueError("Master layer role or identity is unsupported")
             count, shapes = _layer(layer, deadline)
             rows.append((master, int(layer.id), count, shapes))
@@ -74,7 +84,9 @@ class NodeCounts(MetricsInspector):
         self.status.setWordWrap(True)
         self.table = gui.QTreeWidget(details)
         self.table.setRootIsDecorated(False)
-        self.table.setHeaderLabels(["Master", "Points", "Handles", "Nodes", "Paths", "Δ"])
+        self.table.setHeaderLabels(
+            ["Master", "Points", "Handles", "Nodes", "Paths", "Δ"]
+        )
         self.chooser = gui.QComboBox(content)
         self.chooser.setAccessibleName("Reference master")
         self.masters = ()
@@ -83,8 +95,11 @@ class NodeCounts(MetricsInspector):
         self._generation = 0
         try:
             self.masters = tuple(_package(self.font).masters)
-            if (not self.masters or any(not isinstance(m, str) or not m for m in self.masters)
-                    or len(set(self.masters)) != len(self.masters)):
+            if (
+                not self.masters
+                or any(not isinstance(m, str) or not m for m in self.masters)
+                or len(set(self.masters)) != len(self.masters)
+            ):
                 raise ValueError("Master names are missing or ambiguous")
             self.reference = self.masters[0]
             self.chooser.addItems(list(self.masters))
@@ -98,7 +113,9 @@ class NodeCounts(MetricsInspector):
         detail_layout.addWidget(self.table)
         self._wire(content)
         self.scope.connect(self.chooser.currentIndexChanged, self.choose_master)
-        self.browser = _construct(Browser, self.font, content, None, False, False, self.selected)
+        self.browser = _construct(
+            Browser, self.font, content, None, False, False, self.selected
+        )
         self.browser.selection_layout.addWidget(details, 2)
         self.browser.layout.addWidget(self.status)
         layout.addWidget(self.browser.widget)
@@ -129,7 +146,9 @@ class NodeCounts(MetricsInspector):
             if not self.masters:
                 return
             if not names:
-                self.status.setText("Select a glyph to compare stored own-contour points")
+                self.status.setText(
+                    "Select a glyph to compare stored own-contour points"
+                )
                 return
             if self.reference is None:
                 raise ValueError("Select a reference master")
@@ -139,22 +158,36 @@ class NodeCounts(MetricsInspector):
                 raise ValueError("The reference master layer is missing")
             text = render(tuple(row for _, row in rows if row is not None))
             deltas = "\n".join(
-                f"{master}: Missing layer" if row is None else
-                f"{master}: {row.counts.points - reference.counts.points:+d} points"
+                f"{master}: Missing layer"
+                if row is None
+                else f"{master}: {row.counts.points - reference.counts.points:+d} points"
                 for master, row in rows
             )
             if not self._closing and generation == self._generation:
                 self.rows = rows
-                self._fill(self.table, tuple(
-                    (master, "Missing layer", "—", "—", "—", "—") if row is None else
-                    (master, row.counts.points, row.counts.handles,
-                     row.counts.lines + row.counts.curves, row.counts.paths,
-                     f"{row.counts.points - reference.counts.points:+d}")
-                    for master, row in rows
-                ))
+                self._fill(
+                    self.table,
+                    tuple(
+                        (master, "Missing layer", "—", "—", "—", "—")
+                        if row is None
+                        else (
+                            master,
+                            row.counts.points,
+                            row.counts.handles,
+                            row.counts.lines + row.counts.curves,
+                            row.counts.paths,
+                            f"{row.counts.points - reference.counts.points:+d}",
+                        )
+                        for master, row in rows
+                    ),
+                )
                 self.comparison.setText("Differences from " + self.reference)
-                self.comparison.setToolTip(text + "\nDifferences from " + self.reference + "\n" + deltas)
-                self.status.setText(f"{names[0]} — own contours only; components are not decomposed")
+                self.comparison.setToolTip(
+                    text + "\nDifferences from " + self.reference + "\n" + deltas
+                )
+                self.status.setText(
+                    f"{names[0]} — own contours only; components are not decomposed"
+                )
         except Exception as error:
             if not self._closing and generation == self._generation:
                 self._clear_preview()

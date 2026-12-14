@@ -167,7 +167,9 @@ def apply_suffix(
     suffix: str,
     replacement: str = "",
     clear_unicode: bool = False,
- *, disclosure: dict[str, Any] | None = None) -> list[tuple[str, str]]:
+    *,
+    disclosure: dict[str, Any] | None = None,
+) -> list[tuple[str, str]]:
     """Rename NAMES by suffix. One Undo step. Return [(old, new)] renamed.
 
     Rescan first, so a stale preview cannot rename the wrong glyph. When
@@ -213,6 +215,7 @@ def apply_suffix(
         stamp=qtcore.QDateTime.currentDateTimeUtc(),
     )
     import fontlabapp.core.edit_guards as _guards
+
     _guards.disclose(_done, disclosure)
     return renamed
 
@@ -224,6 +227,7 @@ def _dialog_type() -> type:
     from fontlabapp.core.scripting import names_dialog_type, names_selected_names
 
     import fontlab as native
+
     QtCore, QtGui = qt.QtCore, qt.QtGui
 
     def text_of(combo: Any) -> str:
@@ -392,12 +396,15 @@ def _dialog_type() -> type:
                     parts.append(f"{count - len(self.plan)} not affected")
                 self.status.setText(" · ".join(parts))
             finally:
-                self.table.horizontalHeader().setSectionResizeMode(QtGui.QHeaderView.Interactive)
+                self.table.horizontalHeader().setSectionResizeMode(
+                    QtGui.QHeaderView.Interactive
+                )
                 self.table.setSortingEnabled(True)
 
         def apply(self) -> None:
             """Rename the passing rows. One Undo step."""
             import fontlabapp.core.edit_guards as result_guards
+
             disclosure = {"pending_updates": (), "pending_note": ""}
             clear = self.clear_unicode.isChecked() and self.mode_key() != "remove"
             renamed = apply_suffix(
@@ -409,12 +416,16 @@ def _dialog_type() -> type:
                 text_of(self.suffix),
                 text_of(self.replacement),
                 clear,
-            disclosure=disclosure)
+                disclosure=disclosure,
+            )
             self.last_result = {"renamed": renamed, "cleared_unicode": clear}
             self.last_result.update(disclosure)
             self.reload()
             self.status.setText(
-                result_guards.append_note((f"Renamed {len(renamed)} glyph{'s' if len(renamed) != 1 else ''}"), disclosure)
+                result_guards.append_note(
+                    (f"Renamed {len(renamed)} glyph{'s' if len(renamed) != 1 else ''}"),
+                    disclosure,
+                )
             )
 
     return SuffixTool

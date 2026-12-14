@@ -81,7 +81,9 @@ class AppShell(Owned):
         self.preview: Any = None
         self._shown = False
         self._actions: dict[Any, dict[str, Any]] = {}
-        orientation = QtCore.Qt.Vertical if preview == "tmetrics" else QtCore.Qt.Horizontal
+        orientation = (
+            QtCore.Qt.Vertical if preview == "tmetrics" else QtCore.Qt.Horizontal
+        )
         self.splitter = QtGui.QSplitter(orientation, self.widget)
         self.splitter.setChildrenCollapsible(False)
         self.tabs = QtGui.QTabWidget(self.splitter)
@@ -101,20 +103,32 @@ class AppShell(Owned):
             "FontLab App — shared studio tools\n"
             "Source: https://github.com/fontlabcom/fontlab-fontlabapp\n"
             "Credits: FontLab App contributors. Shared shell: Apache-2.0.\nSee package NOTICE for component licences.\n"
-            "Choose a task tab for its controls and help.", self.tabs
+            "Choose a task tab for its controls and help.",
+            self.tabs,
         )
         self.about.setWordWrap(True)
         self.tabs.addTab(self.about, "About")
         row = QtGui.QHBoxLayout()
-        for name, label in (("refresh", "Refresh"), ("preview", "Preview Changes"),
-                            ("apply", "Apply Changes"), ("close", "Close")):
+        for name, label in (
+            ("refresh", "Refresh"),
+            ("preview", "Preview Changes"),
+            ("apply", "Apply Changes"),
+            ("close", "Close"),
+        ):
             button = QtGui.QPushButton(label, self.widget)
             setattr(self, name + "_button", button)
             row.addWidget(button)
-        self.connect(self.close_button.clicked, lambda *args: self._run_action("close"), closing=True)
+        self.connect(
+            self.close_button.clicked,
+            lambda *args: self._run_action("close"),
+            closing=True,
+        )
         self._close_connection = self.connections[-1]
         for name in ("refresh", "preview", "apply"):
-            self.connect(getattr(self, name + "_button").clicked, lambda *args, action=name: self._run_action(action))
+            self.connect(
+                getattr(self, name + "_button").clicked,
+                lambda *args, action=name: self._run_action(action),
+            )
         self.layout.addLayout(row)
         self.connect(self.tabs.currentChanged, lambda *args: self._update_actions())
         for spec in tabs:
@@ -134,7 +148,9 @@ class AppShell(Owned):
         """Build ``spec`` into a new tab and return what ``spec.build`` returned."""
         built = spec.build(self)
         _tab_page(built)  # built inside the shell widget, so only now is it a tab page
-        self.tabs.insertTab(self.tabs.indexOf(self.about), self.embed(built), spec.title)
+        self.tabs.insertTab(
+            self.tabs.indexOf(self.about), self.embed(built), spec.title
+        )
         if value(self.tabs, "count") == 2:
             self.tabs.setCurrentIndex(0)
         return built
@@ -143,9 +159,18 @@ class AppShell(Owned):
         """Set task help, source links and credits without changing task-tab state."""
         self.about.setText(text)
 
-    def set_actions(self, tab: Any, *, refresh: Any = None, preview: Any = None,
-                    apply: Any = None, dirty: Any = None, ready: Any = None,
-                    apply_label: str = "Apply Changes", status: Any = None) -> None:
+    def set_actions(
+        self,
+        tab: Any,
+        *,
+        refresh: Any = None,
+        preview: Any = None,
+        apply: Any = None,
+        dirty: Any = None,
+        ready: Any = None,
+        apply_label: str = "Apply Changes",
+        status: Any = None,
+    ) -> None:
         """Bind explicit task actions; ``ready`` must validate the accepted plan and target.
 
         ``status`` returns the task's own status text; it is shown after Apply so a
@@ -154,9 +179,15 @@ class AppShell(Owned):
         must expose its own explicit discard/revert action. Tab switches keep state.
         """
         widget = tab.widget if isinstance(tab, Owned) else tab
-        self._actions[widget] = {"refresh": refresh, "preview": preview, "apply": apply,
-                                 "dirty": dirty, "ready": ready, "apply_label": apply_label,
-                                 "status": status}
+        self._actions[widget] = {
+            "refresh": refresh,
+            "preview": preview,
+            "apply": apply,
+            "dirty": dirty,
+            "ready": ready,
+            "apply_label": apply_label,
+            "status": status,
+        }
         self._update_actions()
 
     def _update_actions(self) -> None:
@@ -167,7 +198,9 @@ class AppShell(Owned):
         self.apply_button.setText(actions.get("apply_label", "Apply Changes"))
         ready = actions.get("ready")
         try:
-            self.apply_button.setEnabled(callable(actions.get("apply")) and callable(ready) and bool(ready()))
+            self.apply_button.setEnabled(
+                callable(actions.get("apply")) and callable(ready) and bool(ready())
+            )
         except Exception as error:  # noqa: BLE001 - a stale native target must disable Apply
             self.apply_button.setEnabled(False)
             self.status.setText(f"Error: {error}")
@@ -187,10 +220,16 @@ class AppShell(Owned):
             return
         try:
             if action == "refresh" and actions.get("dirty") and actions["dirty"]():
-                self.set_status("Refresh would discard staged edits. Revert or apply them in this task first.")
+                self.set_status(
+                    "Refresh would discard staged edits. Revert or apply them in this task first."
+                )
                 return
-            if action == "apply" and (not actions.get("ready") or not actions["ready"]()):
-                self.set_status("Apply requires an accepted plan and a valid, unchanged target.")
+            if action == "apply" and (
+                not actions.get("ready") or not actions["ready"]()
+            ):
+                self.set_status(
+                    "Apply requires an accepted plan and a valid, unchanged target."
+                )
                 return
             callback()
             if action == "apply" and callable(actions.get("status")):
@@ -303,17 +342,31 @@ class AppShell(Owned):
         area = available_geometry(self.widget)
         self.widget.setWindowTitle(self.title)
         if not self._shown:
-            size = value(self.widget, "sizeHint").expandedTo(value(self.widget, "minimumSizeHint"))
+            size = value(self.widget, "sizeHint").expandedTo(
+                value(self.widget, "minimumSizeHint")
+            )
             if self.preview_kind is not None:
-                panes = [value(pane, "sizeHint").expandedTo(value(pane, "minimumSizeHint"))
-                         for pane in (self.tabs, self.preview_box)]
+                panes = [
+                    value(pane, "sizeHint").expandedTo(value(pane, "minimumSizeHint"))
+                    for pane in (self.tabs, self.preview_box)
+                ]
                 splitter_hint = value(self.splitter, "sizeHint")
                 handle = value(self.splitter, "handleWidth")
                 # Both halves must fit the larger pane without squeezing its controls.
                 if self.preview_kind == "tmetrics":
-                    size.setHeight(size.height() - splitter_hint.height() + 2 * max(p.height() for p in panes) + handle)
+                    size.setHeight(
+                        size.height()
+                        - splitter_hint.height()
+                        + 2 * max(p.height() for p in panes)
+                        + handle
+                    )
                 else:
-                    size.setWidth(size.width() - splitter_hint.width() + 2 * max(p.width() for p in panes) + handle)
+                    size.setWidth(
+                        size.width()
+                        - splitter_hint.width()
+                        + 2 * max(p.width() for p in panes)
+                        + handle
+                    )
             self.widget.resize(size)
         self.widget.show()
         geometry = self.widget.geometry
@@ -321,14 +374,25 @@ class AppShell(Owned):
         frame = self.widget.frameGeometry
         frame = frame() if callable(frame) else frame
         left, top = geometry.x() - frame.x(), geometry.y() - frame.y()
-        extra_width, extra_height = frame.width() - geometry.width(), frame.height() - geometry.height()
+        extra_width, extra_height = (
+            frame.width() - geometry.width(),
+            frame.height() - geometry.height(),
+        )
         width = min(geometry.width(), max(1, area.width() - extra_width))
         height = min(geometry.height(), max(1, area.height() - extra_height))
-        x = min(max(geometry.x(), area.x() + left), area.x() + area.width() - width - extra_width + left)
-        y = min(max(geometry.y(), area.y() + top), area.y() + area.height() - height - extra_height + top)
+        x = min(
+            max(geometry.x(), area.x() + left),
+            area.x() + area.width() - width - extra_width + left,
+        )
+        y = min(
+            max(geometry.y(), area.y() + top),
+            area.y() + area.height() - height - extra_height + top,
+        )
         self.widget.setGeometry(x, y, width, height)
         if not self._shown and self.preview_kind is not None:
-            extent = value(self.splitter, "height" if self.preview_kind == "tmetrics" else "width")
+            extent = value(
+                self.splitter, "height" if self.preview_kind == "tmetrics" else "width"
+            )
             self.splitter.setSizes([extent // 2, extent // 2])
         self._shown = True
 
@@ -353,7 +417,11 @@ class AppShell(Owned):
             super().close()
         except BaseException:
             if self._close_connection not in self.connections and not self.destroying:
-                self.connect(self.close_button.clicked, lambda *args: self._run_action("close"), closing=True)
+                self.connect(
+                    self.close_button.clicked,
+                    lambda *args: self._run_action("close"),
+                    closing=True,
+                )
                 self._close_connection = self.connections[-1]
             raise
 

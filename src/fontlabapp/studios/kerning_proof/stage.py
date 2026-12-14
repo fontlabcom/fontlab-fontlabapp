@@ -18,7 +18,9 @@ def deadline_check() -> Callable[[], None]:
 
     def check() -> None:
         if monotonic() >= end:
-            raise TimeoutError("Kerning symmetry deadline reached before writing; preview again.")
+            raise TimeoutError(
+                "Kerning symmetry deadline reached before writing; preview again."
+            )
 
     return check
 
@@ -43,12 +45,16 @@ class SymmetryStage:
         check = deadline_check()
         package = self.target()
         before = native.capture(package, check)
-        result = model.plan(before.kerning, tuple(name for _, _, name in before.bindings), check=check)
+        result = model.plan(
+            before.kerning, tuple(name for _, _, name in before.bindings), check=check
+        )
         if native.capture(package, check) != before:
-            raise ValueError("Font targets, kerning or class order changed; preview again.")
+            raise ValueError(
+                "Font targets, kerning or class order changed; preview again."
+            )
         self.before, self.result = before, result
         report = native.describe(result, False)
-        report['result'] = 'Preview only; no kerning written.'
+        report["result"] = "Preview only; no kerning written."
         return report
 
     def ready(self) -> bool:
@@ -63,7 +69,11 @@ class SymmetryStage:
         check = deadline_check()
         package = self.target()
         if native.capture(package, check) != before:
-            raise ValueError("Font targets, kerning or class order changed; preview again.")
+            raise ValueError(
+                "Font targets, kerning or class order changed; preview again."
+            )
         check()
-        applied = native.write_kerning(package, result.edits, model.TITLE, expected=before.kerning)
+        applied = native.write_kerning(
+            package, result.edits, model.TITLE, expected=before.kerning
+        )
         return native.describe(result, applied)

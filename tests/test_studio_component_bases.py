@@ -22,7 +22,11 @@ def _transform():
 
 
 def _component(base="a"):
-    return NS(isComponent=True, contours=[], shapeData=NS(referenceCount=1, componentGlyph=base, componentLayer="Regular"))
+    return NS(
+        isComponent=True,
+        contours=[],
+        shapeData=NS(referenceCount=1, componentGlyph=base, componentLayer="Regular"),
+    )
 
 
 def font(refs=34, composites=((1,),) * 33):
@@ -37,14 +41,23 @@ def font(refs=34, composites=((1,),) * 33):
         includesList=[],
         contentLocked=False,
     )
-    layer = NS(name="Regular", shapes=[shape], isLocked=False, anchors=[], advanceWidth=500.0)
+    layer = NS(
+        name="Regular", shapes=[shape], isLocked=False, anchors=[], advanceWidth=500.0
+    )
     glyphs = {"a": NS(name="a", layers=[layer])}
     layer.glyph = glyphs["a"]
     for i, (count,) in enumerate(composites):
-        glyphs[f"a{i}"] = NS(name=f"a{i}", layers=[NS(name="Regular", shapes=[_component() for _ in range(count)])])
+        glyphs[f"a{i}"] = NS(
+            name=f"a{i}",
+            layers=[NS(name="Regular", shapes=[_component() for _ in range(count)])],
+        )
     for glyph in glyphs.values():
-        glyph.findLayer = lambda name, g=glyph: next((x for x in g.layers if x.name == name), None)
-    package = NS(id=7, fgPackage=NS(glyphs=[NS(name=n) for n in glyphs]), findName=glyphs.get)
+        glyph.findLayer = lambda name, g=glyph: next(
+            (x for x in g.layers if x.name == name), None
+        )
+    package = NS(
+        id=7, fgPackage=NS(glyphs=[NS(name=n) for n in glyphs]), findName=glyphs.get
+    )
     glyphs["a"].package = package
     return shape, layer, package
 
@@ -58,7 +71,10 @@ def test_component_base_is_scanned_and_fixed_by_the_doctors():
     shape, layer, _ = font()
     assert outline.outline_shapes(layer) == ([(0, shape)], [])
     assert interpolation.shape_notes(layer) == []
-    assert interpolation.editable_contours(layer, interpolation.shape_notes) == shape.contours
+    assert (
+        interpolation.editable_contours(layer, interpolation.shape_notes)
+        == shape.contours
+    )
     assert [found[0] for found in _contours.selected_contours(layer)] == [shape]
 
 
@@ -79,11 +95,16 @@ def test_included_element_stays_refused_by_selected_contours():
 
 def test_uncountable_users_keep_the_refusal_and_log(caplog):
     _, layer, _ = font()
-    layer.glyph = NS(name="a", package=NS(id=7))  # no fgPackage: users cannot be counted
+    layer.glyph = NS(
+        name="a", package=NS(id=7)
+    )  # no fgPackage: users cannot be counted
     with caplog.at_level(logging.DEBUG, logger=sharing.__name__):
         assert outline.outline_shapes(layer) == ([], ["shared outline, kept"])
         assert interpolation.shape_notes(layer) == ["shared outline, kept"]
-    assert any("fgPackage" in record.getMessage() or record.exc_info for record in caplog.records)
+    assert any(
+        "fgPackage" in record.getMessage() or record.exc_info
+        for record in caplog.records
+    )
 
 
 def test_each_component_shape_counts_one_reference():
@@ -127,7 +148,9 @@ def test_align_nudge_and_transform_refuse_shared_outline_points():
     snap = native.snapshot(layer)
     assert snap.shapes[0].shared
     assert nudge.outline_shapes(snap) == ([], ["shared outline, kept"])
-    assert _refused(transform.selection_changes(snap, ROTATE)) == ["Selected outline data is shared; unlink it first."]
+    assert _refused(transform.selection_changes(snap, ROTATE)) == [
+        "Selected outline data is shared; unlink it first."
+    ]
 
 
 def test_uncountable_users_keep_point_moves_refused():
@@ -140,6 +163,15 @@ def test_bake_rule_keeps_the_raw_count_for_component_bases():
     _, layer, _ = font()
     snap = native.snapshot(layer)
     assert snap.shapes[0].linked
-    steps = [s for row in geometry.transform_changes(snap, geometry.translate(5, 0), False, "move") for s in (row.edit or ())]
+    steps = [
+        s
+        for row in geometry.transform_changes(
+            snap, geometry.translate(5, 0), False, "move"
+        )
+        for s in (row.edit or ())
+    ]
     assert ("shape", 0, geometry.translate(5, 0), False) in steps  # composed, not baked
-    assert transform.smart_changes(snap, 10.0, True, False) == "component, locked or linked outline, kept"
+    assert (
+        transform.smart_changes(snap, 10.0, True, False)
+        == "component, locked or linked outline, kept"
+    )

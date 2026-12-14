@@ -60,7 +60,9 @@ class FilterTableDialog(NamesDialog):
                     row_height = int(value(value(view, "fontMetrics"), "height")) + 2
                 header_hint = value(value(view, "header"), "sizeHint")
                 height += (
-                    row_height + int(value(header_hint, "height")) + 2 * view.frameWidth()
+                    row_height
+                    + int(value(header_hint, "height"))
+                    + 2 * view.frameWidth()
                     - int(value(value(view, "sizeHint"), "height"))
                 )
             self.resize(max(640, int(value(hint, "width"))), max(460, height))
@@ -129,8 +131,12 @@ class FilterTableDialog(NamesDialog):
             ("regular", "wildcard", "fixed")[int(value(self.syntax, "currentIndex"))],
             bool(self.filter_case.isChecked()),
             bool(self.sort_case.isChecked()),
-            str(value(self.date_from, "date").toString("yyyy-MM-dd")) if limited else None,
-            str(value(self.date_to, "date").toString("yyyy-MM-dd")) if limited else None,
+            str(value(self.date_from, "date").toString("yyyy-MM-dd"))
+            if limited
+            else None,
+            str(value(self.date_to, "date").toString("yyyy-MM-dd"))
+            if limited
+            else None,
         )
 
     def update_filter(self) -> None:

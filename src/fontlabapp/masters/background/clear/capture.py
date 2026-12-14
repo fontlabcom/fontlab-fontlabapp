@@ -31,7 +31,9 @@ def flag(obj: Any, name: str) -> bool:
 def read(package: Any, font: Any, deadline: float, stamp: Any) -> tuple:
     """Keep font/layer order, complete dependency links and original identities."""
     masters = tuple(package.masters)
-    if any(not isinstance(name, str) for name in masters) or len(set(masters)) != len(masters):
+    if any(not isinstance(name, str) for name in masters) or len(set(masters)) != len(
+        masters
+    ):
         raise ValueError("Declared master names are unreadable or repeated.")
     layers, dependencies, glyphs = [], [], []
     seen_glyphs, seen_names, seen_layers = set(), set(), set()
@@ -66,15 +68,33 @@ def read(package: Any, font: Any, deadline: float, stamp: Any) -> tuple:
                 raise ValueError("Layer identity, name or ownership is ambiguous.")
             seen_layers.add(layer_id)
             layer_ids.append(layer_id)
-            mask, service, auto = (flag(layer, field) for field in ("isMaskLayer", "isService", "autoLayer"))
+            mask, service, auto = (
+                flag(layer, field)
+                for field in ("isMaskLayer", "isService", "autoLayer")
+            )
             background_id = None
             if not mask:
                 background = layer.getMaskLayer(False)
-                if background is not None and not background.isNull and background.isValid:
+                if (
+                    background is not None
+                    and not background.isNull
+                    and background.isValid
+                ):
                     background_id = int(background.id)
-            layers.append(Layer(identity, name, layer_id, label,
-                                label in masters and not mask and not service,
-                                service, mask, auto, background_id, flag(layer, "isLocked")))
+            layers.append(
+                Layer(
+                    identity,
+                    name,
+                    layer_id,
+                    label,
+                    label in masters and not mask and not service,
+                    service,
+                    mask,
+                    auto,
+                    background_id,
+                    flag(layer, "isLocked"),
+                )
+            )
             bases = []
             for shape in layer.shapes:
                 check(deadline)
@@ -87,11 +107,19 @@ def read(package: Any, font: Any, deadline: float, stamp: Any) -> tuple:
         active_id = None
         if active is None or flag(active, "isNull"):
             if layer_ids:
-                raise ValueError("Native active resolver is missing for nonempty layers.")
+                raise ValueError(
+                    "Native active resolver is missing for nonempty layers."
+                )
         else:
-            if not flag(active, "isValid") or int(active.id) not in layer_ids or int(active.glyph.id) != identity:
+            if (
+                not flag(active, "isValid")
+                or int(active.id) not in layer_ids
+                or int(active.glyph.id) != identity
+            ):
                 raise ValueError("Native active resolver ownership is unreadable.")
             active_id = int(active.id)
-        glyphs.append((int(record.id), identity, name, stamp(glyph), tuple(layer_ids), active_id))
+        glyphs.append(
+            (int(record.id), identity, name, stamp(glyph), tuple(layer_ids), active_id)
+        )
     check(deadline)
     return tuple(layers), tuple(dependencies), tuple(glyphs)

@@ -100,13 +100,17 @@ def test_initial_complete_capture_and_original_variant_menus(panel):
 
 def test_panel_state_never_shadows_qwidget_native_action_slot(panel):
     w, _, _ = panel
-    assert callable(w.actions), "PythonQt forbids overwriting QWidget.actions with panel state"
+    assert callable(w.actions), (
+        "PythonQt forbids overwriting QWidget.actions with panel state"
+    )
     assert isinstance(w.menu_actions, dict) and w.menu_actions
 
 
 def test_owned_dialog_cannot_quit_application_when_last_window_closes(panel):
     w, _, _ = panel
-    assert not w.testAttribute(QtCore.Qt.WA_QuitOnClose), "Retain the original owned-window quit guard"
+    assert not w.testAttribute(QtCore.Qt.WA_QuitOnClose), (
+        "Retain the original owned-window quit guard"
+    )
 
 
 def test_refresh_failure_and_empty_keep_draft_but_discard_all_old_names(panel):
@@ -296,14 +300,18 @@ def test_setup_failure_disposes_created_editor(panel, monkeypatch):
     assert len(controls) == 1 and controls[0]._closed
 
 
-def test_setup_failure_with_failed_cleanup_retains_visible_owner_for_retry(panel, monkeypatch):
+def test_setup_failure_with_failed_cleanup_retains_visible_owner_for_retry(
+    panel, monkeypatch
+):
     _, _, module = panel
     created = []
     signal = NS(disconnect=lambda *args: False)
+
     def fail_setup(owner, gui):
         created.append(owner)
         owner._connections.append((signal, lambda: None))
         raise ValueError("setup failed with an owned connection")
+
     monkeypatch.setattr(module, "build_controls", fail_setup)
     with pytest.raises(ValueError, match="setup failed"):
         module.GlyphCompletionDialog(None, lambda **kw: None)
@@ -358,7 +366,9 @@ def test_other_signal_failure_also_refuses_deletion_until_window_close_retry(pan
     assert w.close() is True and not w._connections
 
 
-def test_constructor_retained_priority_before_show_preserves_exception(panel, monkeypatch):
+def test_constructor_retained_priority_before_show_preserves_exception(
+    panel, monkeypatch
+):
     original, _state, module = panel
     kind = module.GlyphCompletionDialog
     original_close = kind.close
@@ -382,9 +392,15 @@ def test_constructor_retained_priority_before_show_preserves_exception(panel, mo
         assert caught.value is error, "Preserve original setup failure"
         owner = owners[0]
         assert sys._fontlab_samples[owner.KEY] is owner, "Retain exact refusal owner"
-        assert shown and shown[0] & QtCore.Qt.WindowStaysOnTopHint, "Set priority before retained error show"
-        assert shown[0] == original.windowFlags(), "Retain all normal dialog chrome flags"
-        assert shown[0] & QtCore.Qt.WindowType_Mask == QtCore.Qt.Dialog, "Preserve dialog type"
+        assert shown and shown[0] & QtCore.Qt.WindowStaysOnTopHint, (
+            "Set priority before retained error show"
+        )
+        assert shown[0] == original.windowFlags(), (
+            "Retain all normal dialog chrome flags"
+        )
+        assert shown[0] & QtCore.Qt.WindowType_Mask == QtCore.Qt.Dialog, (
+            "Preserve dialog type"
+        )
     finally:
         monkeypatch.setattr(kind, "close", original_close)
         for owner in owners:

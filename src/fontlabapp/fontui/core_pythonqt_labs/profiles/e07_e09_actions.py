@@ -1,22 +1,33 @@
 # this_file: src/fontlabapp/fontui/core_pythonqt_labs/profiles/e07_e09_actions.py
 # SPDX-License-Identifier: Apache-2.0
 """Explicit shared-shell actions for proof, Unicode and review lesson controls."""
+
 import json
 from typing import Any
 
 from fontlabapp.qt.properties import value
 
 REFRESH = {
-    "Glyph Batch Recipe Settings": "preview", "Glyph Proof Batch Wizard": "preview",
-    "Glyph Proof Groups": "preview", "Glyph Proof Worksheet": "refresh",
-    "Pair Proof Generator": "refresh_output", "Saved Proof Sample": "check_coverage",
-    "Glyph Proof Layout": "refresh", "Glyph Proof Pad": "refresh",
-    "Glyph Coverage Grid": "refresh", "Glyph Encoding Chart": "refresh",
-    "Glyph Character Map": "refresh", "Glyph Character Map - Styles": "refresh",
-    "Proof Text Coverage Dialog": "preview", "Unicode Issues Dock": "refresh_issues",
-    "Apply Unicode Map": "refresh", "Glyph Mark Colours": "refresh",
-    "Glyph Review Form": "refresh", "Glyph Review Priorities": "refresh",
-    "Glyph Mark Colour Board": "refresh", "Glyph Review Cards": "refresh",
+    "Glyph Batch Recipe Settings": "preview",
+    "Glyph Proof Batch Wizard": "preview",
+    "Glyph Proof Groups": "preview",
+    "Glyph Proof Worksheet": "refresh",
+    "Pair Proof Generator": "refresh_output",
+    "Saved Proof Sample": "check_coverage",
+    "Glyph Proof Layout": "refresh",
+    "Glyph Proof Pad": "refresh",
+    "Glyph Coverage Grid": "refresh",
+    "Glyph Encoding Chart": "refresh",
+    "Glyph Character Map": "refresh",
+    "Glyph Character Map - Styles": "refresh",
+    "Proof Text Coverage Dialog": "preview",
+    "Unicode Issues Dock": "refresh_issues",
+    "Apply Unicode Map": "refresh",
+    "Glyph Mark Colours": "refresh",
+    "Glyph Review Form": "refresh",
+    "Glyph Review Priorities": "refresh",
+    "Glyph Mark Colour Board": "refresh",
+    "Glyph Review Cards": "refresh",
 }
 
 
@@ -32,6 +43,7 @@ def proof_text(child: Any, title: str) -> str | tuple[str, ...]:
         return child.sample_text()
     if title == "Glyph Proof Worksheet":
         from .glyph_proof_worksheet import report
+
         if child.pending:
             raise ValueError("Apply Draft before previewing the proof.")
         return report(child.snapshot, child.drafts)
@@ -47,6 +59,7 @@ def proof_text(child: Any, title: str) -> str | tuple[str, ...]:
         return (child.snapshot[child.current_row - 1][0],) if child.snapshot else ()
     if title in ("Glyph Mark Colours", "Glyph Review Priorities"):
         from .table_sorting import source_row
+
         index = value(child.table_view, "currentIndex")
         if value(index, "isValid"):
             return (child.snapshot[source_row(child, index)][0],)
@@ -72,7 +85,12 @@ def bindings(child: Any, title: str, publish: Any) -> dict[str, Any]:
         return any(flag for flag in flags if not callable(flag))
 
     def preview() -> None:
-        if title in ("Glyph Batch Recipe Settings", "Glyph Proof Batch Wizard", "Glyph Proof Groups", "Pair Proof Generator"):
+        if title in (
+            "Glyph Batch Recipe Settings",
+            "Glyph Proof Batch Wizard",
+            "Glyph Proof Groups",
+            "Pair Proof Generator",
+        ):
             refresh()
         publish(proof_text(panel, title))
 
@@ -82,5 +100,9 @@ def bindings(child: Any, title: str, publish: Any) -> dict[str, Any]:
     if title in ("Glyph Mark Colours", "Glyph Review Form"):
         result.update(apply=panel.apply, ready=lambda: bool(panel.snapshot) and dirty())
     elif title == "Apply Unicode Map":
-        result.update(apply=panel.apply, ready=lambda: any(panel.is_ready(row) for row in panel.rows), apply_label="Apply Map")
+        result.update(
+            apply=panel.apply,
+            ready=lambda: any(panel.is_ready(row) for row in panel.rows),
+            apply_label="Apply Map",
+        )
     return result

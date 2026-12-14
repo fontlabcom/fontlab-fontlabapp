@@ -70,8 +70,6 @@ def test_complete_anchor_menu_exists(title, klass):
     assert (ROOT / "Scripts/Anchors" / (title + ".py")).is_file(), title
 
 
-
-
 def test_compatibility_columns_show_every_bound_master_after_late_binding(anchors):
     """Do not hide comparisons when controls precede native font capture."""
     anchors.font()

@@ -22,7 +22,9 @@ def rows_text(rows: tuple[tuple[str, ...], ...]) -> str:
 
 def make(mode: str, options: Options) -> Proof:
     """The one-tab proof for ``mode`` over ``options.names`` (order and repeats kept)."""
-    return Proof((rows_text(context_proof_api().proof_lines(mode, tuple(options.names))),))
+    return Proof(
+        (rows_text(context_proof_api().proof_lines(mode, tuple(options.names))),)
+    )
 
 
 def open_tab(mode: str) -> None:

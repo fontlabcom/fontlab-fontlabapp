@@ -457,7 +457,13 @@ def make_qt() -> ModuleType:
     core = NS(
         QPointF=Point,
         QDateTime=NS(currentDateTimeUtc=lambda: "UTC stamp"),
-        Qt=NS(WindowStaysOnTopHint=0x40000, AlignRight=2, ScrollBarAlwaysOff=3, DashLine=4, NoPen=0),
+        Qt=NS(
+            WindowStaysOnTopHint=0x40000,
+            AlignRight=2,
+            ScrollBarAlwaysOff=3,
+            DashLine=4,
+            NoPen=0,
+        ),
     )
     gui = NS(
         QDialog=Dialog,
@@ -793,8 +799,10 @@ def native_world(monkeypatch: pytest.MonkeyPatch) -> World:
     fontlab.flGlyph = NS(updatedFgGlyphs=lambda: tuple(w.pending))
     fontlab.FontMetrics = lambda package, master: NS(xHeight=w.x_height)
     fontgate = ModuleType("fontgate")
+
     def names():
         return list(w.glyphs)
+
     fl = NS(Selected=lambda index: names()[index] in w.selected)
 
     class FLFont:
@@ -847,14 +855,15 @@ def square(x: float, y: float, size: float, clockwise: bool = False) -> Spec:
     return ccw[:1] + ccw[1:][::-1] if clockwise else ccw
 
 
-
-
-
-
 def load(title: str) -> dict[str, Any]:
     if title == "Node Duplicator":
-        return runpy.run_path(str(ROOT / "src/fontlabapp/fontui/node_editor/duplicate.py"), run_name="inspection")
-    return runpy.run_module("fontlabapp.fontui.outline_routes.smart_slant", run_name="inspection")
+        return runpy.run_path(
+            str(ROOT / "src/fontlabapp/fontui/node_editor/duplicate.py"),
+            run_name="inspection",
+        )
+    return runpy.run_module(
+        "fontlabapp.fontui.outline_routes.smart_slant", run_name="inspection"
+    )
 
 
 @pytest.fixture
@@ -933,8 +942,6 @@ def panel(title: str) -> Any:
     return load(title)["main"]()
 
 
-
-
 @pytest.mark.parametrize("title", TITLES)
 def test_panel_applies_one_shared_geometry_history_step(world: Any, title: str) -> None:
     glyph = drawing(world, title)
@@ -1003,8 +1010,6 @@ def test_ignored_native_write_is_detected(world: Any, title: str) -> None:
     world.ignore_writes = True
     ui.apply_button.clicked.emit()
     assert "Error" in ui.status.text, ui.status.text
-
-
 
 
 def test_duplicate_selected_indices_and_handle_types(world: Any) -> None:
@@ -1226,8 +1231,6 @@ def test_capture_is_once_per_plan_and_shared_between_scope_and_planner(
     world.captures.clear()
     ui.apply()
     assert len(world.captures) == 2, "one Apply plan, one post-write refresh plan"
-
-
 
 
 @pytest.mark.parametrize(

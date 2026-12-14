@@ -517,5 +517,3 @@ def main() -> Any:
     import fontlabapp.core.scripting as scripting  # noqa: PLR0402
 
     return scripting.show_script_dialog(panel_type(), KEY)
-
-

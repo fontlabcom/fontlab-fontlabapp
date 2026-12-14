@@ -41,6 +41,7 @@ from fontlabapp.core.scripting import (
 )
 
 import fontlab
+
 QtCore, QtGui = qt.QtCore, qt.QtGui
 
 TITLE = "Charset Compare"

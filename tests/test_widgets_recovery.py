@@ -852,7 +852,9 @@ def test_enable_floating_updates_when_pythonqt_property_then_only_disabled_windo
     # PythonQt exposes updatesEnabled as a plain value, not a method.
     calls = []
     dock = NS(
-        isWindow=lambda: is_window, updatesEnabled=enabled, setUpdatesEnabled=calls.append
+        isWindow=lambda: is_window,
+        updatesEnabled=enabled,
+        setUpdatesEnabled=calls.append,
     )
     widgets._enable_floating_updates(dock)
     assert calls == expected, "only a floating dock with updates disabled is re-enabled"

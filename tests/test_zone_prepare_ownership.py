@@ -81,7 +81,9 @@ def test_graph_capture_failures_restore_or_report_exact_master(host, fault):
 
 
 @pytest.mark.parametrize("field", ["width", "x"])
-def test_native_constraint_refuses_unrepresentable_requested_row(host, monkeypatch, field):
+def test_native_constraint_refuses_unrepresentable_requested_row(
+    host, monkeypatch, field
+):
     _, _, before, _ = host
     original = api.guide_ops.set_visible
 

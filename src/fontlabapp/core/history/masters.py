@@ -114,7 +114,9 @@ class MastersCommitted(NamedTuple):
 
     def __getitem__(self, key: int | slice | str) -> Any:
         """Support named result fields as well as tuple indexing."""
-        return getattr(self, key) if isinstance(key, str) else tuple.__getitem__(self, key)
+        return (
+            getattr(self, key) if isinstance(key, str) else tuple.__getitem__(self, key)
+        )
 
 
 class RolledBackError(ValueError):
@@ -123,7 +125,9 @@ class RolledBackError(ValueError):
     ``errors``: the first failure. The font holds no change and no Undo step.
     """
 
-    def __init__(self, title: str, error: Exception, restored: str = RESTORED_TEXT) -> None:
+    def __init__(
+        self, title: str, error: Exception, restored: str = RESTORED_TEXT
+    ) -> None:
         """Keep ``error``; build the text from ``title`` and ``restored``."""
         self.errors: tuple[Exception, ...] = (error,)
         super().__init__(f"{title} refused: {_text(error)}. {restored}")
@@ -139,7 +143,9 @@ class UnrestoredError(PartialWriteError):
         """Keep ``errors``; the text gives ``UNRESTORED_HINT``, not Undo."""
         self.errors = tuple(errors)
         shown = "; ".join(_text(error) for error in self.errors)
-        RuntimeError.__init__(self, f"{title} did not finish: {shown}. {UNRESTORED_HINT}")
+        RuntimeError.__init__(
+            self, f"{title} did not finish: {shown}. {UNRESTORED_HINT}"
+        )
 
 
 def _text(error: Exception) -> str:
@@ -172,7 +178,9 @@ def require_font_window(package: Any, native: Any = None) -> None:
         raise ValueError(WINDOW_TEXT)
 
 
-def _order(package: Any, title: str, edits: Mapping[str, MasterEdit]) -> tuple[str, ...]:
+def _order(
+    package: Any, title: str, edits: Mapping[str, MasterEdit]
+) -> tuple[str, ...]:
     """Return the requested masters in font order, or raise ``ValueError``."""
     if not isinstance(title, str) or not title.strip():
         raise ValueError("A history title is required.")
@@ -195,7 +203,11 @@ def _select(package: Any, name: str) -> None:
 
 
 def _write(
-    package: Any, order: Sequence[str], edits: Mapping[str, MasterEdit], touched: dict, values: dict
+    package: Any,
+    order: Sequence[str],
+    edits: Mapping[str, MasterEdit],
+    touched: dict,
+    values: dict,
 ) -> None:
     """Write and verify every master; keep restore data in ``touched``."""
     for name in order:

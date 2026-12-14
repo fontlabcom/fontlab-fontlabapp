@@ -331,7 +331,6 @@ def check_glyph(
     return (sigs, not problems, problems)
 
 
-
 #: Timestamp used in the backup suffix field. Pass a local datetime to default_suffix.
 STAMP_FORMAT = "%H:%M:%S, %d/%m/%y"
 
@@ -357,7 +356,11 @@ def backup_master(name: str, masters: Sequence[str]) -> str | None:
     Bold Italic itself is never a backup. Use this rule for display, cleanup
     and restore tools.
     """
-    if "#" in name or "|temp|" in name or name.casefold() in {m.casefold() for m in masters}:
+    if (
+        "#" in name
+        or "|temp|" in name
+        or name.casefold() in {m.casefold() for m in masters}
+    ):
         return None
     if "@" in name:
         prefix = name.split("@", 1)[0]
@@ -377,7 +380,9 @@ def is_backup_layer(name: str, master: str, masters: Sequence[str]) -> bool:
     return backup_master(name, masters) == master
 
 
-def backup_layer_name(base: str, taken: Iterable[str], suffix: str, masters: Sequence[str]) -> str:
+def backup_layer_name(
+    base: str, taken: Iterable[str], suffix: str, masters: Sequence[str]
+) -> str:
     """Return a unique ``<base> backup <suffix>`` name, or raise ValueError.
 
     Strip the suffix and refuse an empty value. Append (2), (3) and so on
@@ -398,8 +403,12 @@ def backup_layer_name(base: str, taken: Iterable[str], suffix: str, masters: Seq
         name = f"{candidate} ({number})"
         number += 1
     if name.casefold() in {master.casefold() for master in masters}:
-        raise ValueError(f"Backup '{name}' is a font master name; choose another suffix.")
+        raise ValueError(
+            f"Backup '{name}' is a font master name; choose another suffix."
+        )
     resolved = backup_master(name, masters)
     if resolved != base:
-        raise ValueError(f"Backup '{name}' would read as master {resolved!r}, not {base!r}; choose another suffix.")
+        raise ValueError(
+            f"Backup '{name}' would read as master {resolved!r}, not {base!r}; choose another suffix."
+        )
     return name

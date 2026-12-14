@@ -13,16 +13,32 @@ from types import SimpleNamespace as NS
 
 from fontlabapp.metrics.zones.native_rules import is_top
 
-METRICS = ("ascender_value", "descender_value", "xHeight_value", "capsHeight_value", "lineGap_value")
+METRICS = (
+    "ascender_value",
+    "descender_value",
+    "xHeight_value",
+    "capsHeight_value",
+    "lineGap_value",
+)
 
 
 class FakeZone:
     """flZone double: flZone() and the flZone(flZone) copy constructor."""
 
     def __init__(self, other: "FakeZone | None" = None) -> None:
-        self.position, self.width, self.name, self.tags, self.locked = 0.0, 0.0, "", "", False
+        self.position, self.width, self.name, self.tags, self.locked = (
+            0.0,
+            0.0,
+            "",
+            "",
+            False,
+        )
         if other is not None:
-            self.position, self.width, self.name = other.position, other.width, other.name
+            self.position, self.width, self.name = (
+                other.position,
+                other.width,
+                other.name,
+            )
             self.tags, self.locked = other.tags, other.locked
 
 
@@ -47,18 +63,29 @@ class FakePackage:
         object.__setattr__(self, "fail", {})
         object.__setattr__(self, "next_id", 100)
         data = masters or {
-            "Regular": dict(guides=[(500.0, 15.0, "x", "", False), (0.0, -15.0, "base", "t1", True)]),
-            "Bold": dict(guides=[(510.0, 15.0, "x", "", False), (700.0, 12.0, "caps", "", False)]),
+            "Regular": dict(
+                guides=[(500.0, 15.0, "x", "", False), (0.0, -15.0, "base", "t1", True)]
+            ),
+            "Bold": dict(
+                guides=[(510.0, 15.0, "x", "", False), (700.0, 12.0, "caps", "", False)]
+            ),
         }
         for index, values in enumerate(data.values()):
             for offset, field in enumerate(METRICS):
                 values.setdefault(field, float(750 - 250 * offset + index))
             zones = values.pop("guides", [])
-            metric = [(index * 10 + 1, False, 750.0, 0.0, "ascender", "", False), (index * 10 + 2, False, 0.0, 0.0, "baseline", "", False)]
-            values["guides"] = metric + [(index * 10 + 3 + i, True, *z) for i, z in enumerate(zones)]
+            metric = [
+                (index * 10 + 1, False, 750.0, 0.0, "ascender", "", False),
+                (index * 10 + 2, False, 0.0, 0.0, "baseline", "", False),
+            ]
+            values["guides"] = metric + [
+                (index * 10 + 3 + i, True, *z) for i, z in enumerate(zones)
+            ]
             values["cache"] = None
         object.__setattr__(self, "data", data)
-        object.__setattr__(self, "container", NS(checkInitHistoryState=self._init_container))
+        object.__setattr__(
+            self, "container", NS(checkInitHistoryState=self._init_container)
+        )
         for name in data:
             self._master = name
             self.updateZonesFromGuidelines()
@@ -131,7 +158,9 @@ class FakePackage:
     def updateZonesFromGuidelines(self) -> None:
         self.log.append("update-zones")
         top, bottom = [], []
-        for _id, is_zone, position, ext, name, tags, locked in self.data[self._master]["guides"]:
+        for _id, is_zone, position, ext, name, tags, locked in self.data[self._master][
+            "guides"
+        ]:
             if not is_zone:
                 continue
             zone = FakeZone()
@@ -157,7 +186,11 @@ def _layer(box):
     y, height = box
     corners = [(0.0, y), (100.0, y), (100.0, y + height), (0.0, y + height)]
     nodes = [NS(x=x, y=v, isOn=lambda: True) for x, v in corners]
-    identity = {f"m{i}{j}": (lambda value=float(i == j): value) for i in (1, 2, 3) for j in (1, 2, 3)}
+    identity = {
+        f"m{i}{j}": (lambda value=float(i == j): value)
+        for i in (1, 2, 3)
+        for j in (1, 2, 3)
+    }
     contour = NS(nodes=lambda: nodes, closed=True, isTT=False)
     shape = NS(contours=[contour], transform=NS(**identity))
     # No boundingBox: the cached box is stale after node moves (fl#8575) and must not be read.

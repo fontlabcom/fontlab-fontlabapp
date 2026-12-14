@@ -38,7 +38,15 @@ class IPackage(OPackage):
         for master in masters or self.masters:
             made = build(self.log, master)
             shapes, anchors = made if isinstance(made, tuple) else (made, ())
-            layers[master] = OLayer(name, master, shapes, anchors, self.log, hinted=hinted, auto=master in auto)
+            layers[master] = OLayer(
+                name,
+                master,
+                shapes,
+                anchors,
+                self.log,
+                hinted=hinted,
+                auto=master in auto,
+            )
         self.by_name[name] = IGlyph(name, layers, self.log)
         return self.by_name[name]
 
@@ -46,7 +54,11 @@ class IPackage(OPackage):
 def extra_layer(glyph, name, shapes=(), *, master=False, mask=False, service=False):
     """Append a stored layer that is not one of the font masters."""
     layer = OLayer(glyph.name, name, shapes)
-    for key, value in (("isMasterLayer", master), ("isMaskLayer", mask), ("isService", service)):
+    for key, value in (
+        ("isMasterLayer", master),
+        ("isMaskLayer", mask),
+        ("isService", service),
+    ):
         object.__setattr__(layer, key, value)
     glyph.extra.append(layer)
     return layer

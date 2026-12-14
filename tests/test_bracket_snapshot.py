@@ -220,7 +220,10 @@ def test_capture_when_expired_or_wrong_thread_then_no_sdk_access(native, monkeyp
     with pytest.raises(TimeoutError):
         api.capture(deadline=api.monotonic() - 1)
     api._native.assert_not_called()
-    with ThreadPoolExecutor(max_workers=1) as pool, pytest.raises(RuntimeError, match="thread"):
+    with (
+        ThreadPoolExecutor(max_workers=1) as pool,
+        pytest.raises(RuntimeError, match="thread"),
+    ):
         pool.submit(api.capture).result()
     api._native.assert_not_called()
 

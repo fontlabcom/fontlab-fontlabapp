@@ -10,7 +10,7 @@ import pytest
 import fontlabapp.contours.raise_ascender._capture as capture
 import fontlabapp.contours.raise_ascender.native as api
 
-if os.environ.get('FONTLABAPP_TEST_QT5') == '1':
+if os.environ.get("FONTLABAPP_TEST_QT5") == "1":
     from PyQt5 import QtCore as C
 else:
     from PySide6 import QtCore as C
@@ -61,7 +61,13 @@ def setup(monkeypatch, repeated=True, auto=False, queue=()):
 def test_complete_repeated_negative_action_single_changed_scope_then_noop(monkeypatch):
     backend, layer, events, _doc = setup(monkeypatch)
     result = backend.execute("-20", False)
-    assert result == {"occurrences": 2, "undo_steps": 1, "nodes": 1, "pending_updates": (), "pending_note": ""}
+    assert result == {
+        "occurrences": 2,
+        "undo_steps": 1,
+        "nodes": 1,
+        "pending_updates": (),
+        "pending_note": "",
+    }
     assert layer.shapes[0].contours[0].nodes()[1].position.y() == 500
     assert events.count("notify") == 1 and events.count("layer:history") == 1
 
@@ -69,7 +75,13 @@ def test_complete_repeated_negative_action_single_changed_scope_then_noop(monkey
 def test_repeated_positive_action_keeps_two_distinct_history_notifications(monkeypatch):
     backend, layer, events, _doc = setup(monkeypatch)
     result = backend.execute("10", False)
-    assert result == {"occurrences": 2, "undo_steps": 2, "nodes": 2, "pending_updates": (), "pending_note": ""}
+    assert result == {
+        "occurrences": 2,
+        "undo_steps": 2,
+        "nodes": 2,
+        "pending_updates": (),
+        "pending_note": "",
+    }
     assert events.count("notify") == 2
     assert layer.shapes[0].contours[0].nodes()[1].position.y() == 540
 
@@ -141,12 +153,12 @@ def test_named_metric_serialization_does_not_fallback_to_current_master(monkeypa
 
 def test_owner_main_thread_and_late_source_validation_refuse(monkeypatch):
     backend, layer, events, _doc = setup(monkeypatch)
-    monkeypatch.setattr(api, 'current_thread', lambda: object())
-    with pytest.raises(RuntimeError, match='main UI'):
+    monkeypatch.setattr(api, "current_thread", lambda: object())
+    with pytest.raises(RuntimeError, match="main UI"):
         backend.capture(False, monotonic() + 10)
-    monkeypatch.setattr(api, 'current_thread', api.main_thread)
+    monkeypatch.setattr(api, "current_thread", api.main_thread)
     layer.glyph = NS(id=-1)
-    with pytest.raises(ValueError, match='owner'):
+    with pytest.raises(ValueError, match="owner"):
         backend.capture(False, monotonic() + 10)
     assert not events
 
@@ -154,55 +166,68 @@ def test_owner_main_thread_and_late_source_validation_refuse(monkeypatch):
 def test_source_drift_after_detached_staging_prevents_first_history(monkeypatch):
     backend, layer, events, _doc = setup(monkeypatch)
     prepare = api.prepare
+
     def moving(*args):
         result = prepare(*args)
-        layer.note = 'intervening authored edit'
+        layer.note = "intervening authored edit"
         return result
-    monkeypatch.setattr(api, 'prepare', moving)
-    with pytest.raises(ValueError, match='before history'):
-        backend.execute('10', False)
+
+    monkeypatch.setattr(api, "prepare", moving)
+    with pytest.raises(ValueError, match="before history"):
+        backend.execute("10", False)
     assert not events and layer.shapes[0].id == 31
 
 
-def test_transitive_dependant_identity_is_enrolled_and_changed_owner_refuses(monkeypatch):
+def test_transitive_dependant_identity_is_enrolled_and_changed_owner_refuses(
+    monkeypatch,
+):
     backend, layer, _events, _doc = setup(monkeypatch)
     facts = backend.capture(False, monotonic() + 10)
     dependent = NS(id=40)
     layer.glyph.package.findName = lambda name: dependent
-    deps = (*facts.dependencies, (40, 'B', ((21, 'Regular', False, ('A',)),)))
+    deps = (*facts.dependencies, (40, "B", ((21, "Regular", False, ("A",)),)))
     assert backend._dependants(facts.rows[0], deps, monotonic() + 10) == (dependent,)
     dependent.id = -1
-    with pytest.raises(ValueError, match='dependant identity'):
+    with pytest.raises(ValueError, match="dependant identity"):
         backend._dependants(facts.rows[0], deps, monotonic() + 10)
 
 
 def test_post_notification_callback_drift_stops_second_occurrence(monkeypatch):
     backend, layer, events, _doc = setup(monkeypatch)
-    native = api._native('fontlab')
+    native = api._native("fontlab")
+
     def notify(*args):
-        events.append('notify')
-        layer.note = 'plugin edit during notification'
+        events.append("notify")
+        layer.note = "plugin edit during notification"
+
     native.flItems = lambda: NS(notifyChangesApplied=notify)
-    with pytest.raises(RuntimeError, match='1 completed'):
-        backend.execute('10', False)
-    assert events.count('notify') == 1
+    with pytest.raises(RuntimeError, match="1 completed"):
+        backend.execute("10", False)
+    assert events.count("notify") == 1
 
 
 @pytest.mark.parametrize("all_layers", [False, True])
-def test_pending_queue_is_read_once_and_disclosed_without_blocking(monkeypatch, all_layers):
+def test_pending_queue_is_read_once_and_disclosed_without_blocking(
+    monkeypatch, all_layers
+):
     backend, layer, events, _ = setup(monkeypatch, queue=(99, 100))
     native = api._native("fontlab")
     calls = []
+
     def queue():
         calls.append("read")
         assert len(calls) == 1, "Do not reread or clear the native queue"
         return (99, 100)
+
     native.flGlyph.updatedFgGlyphs = queue
     disclosure = {}
     result = backend.execute("10", all_layers, disclosure=disclosure)
     assert result["nodes"] == 2 and events.count("notify") == 2
     assert result["pending_updates"] == (99, 100)
-    assert disclosure == {"pending_updates": (99, 100), "pending_note": result["pending_note"]}
+    assert disclosure == {
+        "pending_updates": (99, 100),
+        "pending_note": result["pending_note"],
+    }
     assert "8537" in result["pending_note"] and calls == ["read"]
 
 
@@ -210,10 +235,12 @@ def test_queue_change_during_staging_is_disclosed_not_source_drift(monkeypatch):
     backend, layer, events, _ = setup(monkeypatch)
     native = api._native("fontlab")
     prepare = api.prepare
+
     def staging(*args):
         result = prepare(*args)
         native.flGlyph.updatedFgGlyphs = lambda: (123,)
         return result
+
     monkeypatch.setattr(api, "prepare", staging)
     assert backend.execute("10", False)["pending_updates"] == (123,)
     assert events.count("notify") == 2
@@ -222,14 +249,18 @@ def test_queue_change_during_staging_is_disclosed_not_source_drift(monkeypatch):
 def test_partial_failure_keeps_disclosure_and_next_noop_resets_it(monkeypatch, capsys):
     backend, layer, events, _ = setup(monkeypatch, queue=(99,))
     native = api._native("fontlab")
+
     def notify(*args):
         events.append("notify")
         layer.note = "callback mutation"
+
     native.flItems = lambda: NS(notifyChangesApplied=notify)
     disclosure = {}
     with pytest.raises(RuntimeError, match="1 completed"):
         backend.execute("10", False, disclosure=disclosure)
-    assert disclosure["pending_updates"] == (99,) and "8537" in disclosure["pending_note"]
+    assert (
+        disclosure["pending_updates"] == (99,) and "8537" in disclosure["pending_note"]
+    )
     assert backend.execute("0", False, disclosure=disclosure)["pending_note"] == ""
     assert disclosure == {"pending_updates": (), "pending_note": ""}
     backend, _, _, _ = setup(monkeypatch, queue=(99,))
@@ -246,12 +277,16 @@ def test_early_failure_resets_disclosure_before_any_history(monkeypatch):
     assert not events
 
 
-def test_cli_partial_failure_prints_queue_warning_before_undo_diagnosis(monkeypatch, capsys):
+def test_cli_partial_failure_prints_queue_warning_before_undo_diagnosis(
+    monkeypatch, capsys
+):
     backend, layer, events, _ = setup(monkeypatch, queue=(99,))
     native = api._native("fontlab")
+
     def notify(*args):
         events.append("notify")
         layer.note = "callback mutation"
+
     native.flItems = lambda: NS(notifyChangesApplied=notify)
     with pytest.raises(RuntimeError, match="1 completed"):
         backend.execute("10", False)

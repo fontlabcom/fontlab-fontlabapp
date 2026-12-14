@@ -78,19 +78,27 @@ def handles(contour: Contour, index: int) -> list[int]:
 
 
 def _with_handles(data: GlyphData, selection: set[Key]) -> set[Key]:
-    keys = {(c, p) for c, p in selection if c < len(data.contours) and p < len(data.contours[c].points)}
+    keys = {
+        (c, p)
+        for c, p in selection
+        if c < len(data.contours) and p < len(data.contours[c].points)
+    }
     for c, p in list(keys):
         keys.update((c, h) for h in handles(data.contours[c], p))
     return keys
 
 
-def move_points(data: GlyphData, selection: set[Key], dx: float, dy: float) -> GlyphData:
+def move_points(
+    data: GlyphData, selection: set[Key], dx: float, dy: float
+) -> GlyphData:
     """``data`` with the selected points (and their handles) shifted by ``(dx, dy)``."""
     moved = _with_handles(data, selection)
     contours = tuple(
         Contour(
             tuple(
-                replace(point, x=float(point.x + dx), y=float(point.y + dy)) if (c, p) in moved else point
+                replace(point, x=float(point.x + dx), y=float(point.y + dy))
+                if (c, p) in moved
+                else point
                 for p, point in enumerate(contour.points)
             )
         )
@@ -152,7 +160,9 @@ def delete_points(data: GlyphData, selection: set[Key]) -> GlyphData:
         if not any(key[0] == c for key in removed):
             contours.append(contour)
             continue
-        kept = tuple(point for p, point in enumerate(contour.points) if (c, p) not in removed)
+        kept = tuple(
+            point for p, point in enumerate(contour.points) if (c, p) not in removed
+        )
         points = normalise(kept, contour.closed)
         if points is not None:
             contours.append(Contour(points))
@@ -173,7 +183,9 @@ def toggle_points(data: GlyphData, selection: set[Key]) -> GlyphData:
         if not contour.closed and chosen & {0, len(contour.points) - 1}:
             raise ValueError("An open contour endpoint must stay on-curve")
         points = [
-            replace(point, type=None if point.on_curve else "line", smooth=False) if p in chosen else point
+            replace(point, type=None if point.on_curve else "line", smooth=False)
+            if p in chosen
+            else point
             for p, point in enumerate(contour.points)
         ]
         on_curves = [p for p, point in enumerate(points) if point.on_curve]
@@ -192,7 +204,9 @@ def toggle_points(data: GlyphData, selection: set[Key]) -> GlyphData:
     return replace(data, contours=tuple(contours))
 
 
-def points_in_rect(data: GlyphData | None, view: View, rect: tuple[float, float, float, float]) -> set[Key]:
+def points_in_rect(
+    data: GlyphData | None, view: View, rect: tuple[float, float, float, float]
+) -> set[Key]:
     """(contour, point) keys of own points inside the screen rectangle ``(x0, y0, x1, y1)``."""
     if data is None:
         return set()
@@ -212,11 +226,15 @@ def draw_contours(contours: tuple[Contour, ...], pen: Any) -> None:
     for contour in contours:
         pen.beginPath()
         for point in contour.points:
-            pen.addPoint((point.x, point.y), segmentType=point.type, smooth=point.smooth)
+            pen.addPoint(
+                (point.x, point.y), segmentType=point.type, smooth=point.smooth
+            )
         pen.endPath()
 
 
-def write_contours(font: Any, name: str, layer: str, contours: tuple[Contour, ...], undo_name: str) -> None:
+def write_contours(
+    font: Any, name: str, layer: str, contours: tuple[Contour, ...], undo_name: str
+) -> None:
     """Replace ``name``'s own contours on ``layer`` in one ``edit_glyph`` write."""
     edit = getattr(font, "edit_glyph", None)
     if not callable(edit):
@@ -245,7 +263,13 @@ class Editor:
     it was when the current gesture started.
     """
 
-    def __init__(self, model: TGlyphModel, label_prefix: str = "TGlyph", *, read_only: bool = False) -> None:
+    def __init__(
+        self,
+        model: TGlyphModel,
+        label_prefix: str = "TGlyph",
+        *,
+        read_only: bool = False,
+    ) -> None:
         self.label_prefix = label_prefix
         self.read_only = read_only
         self.model = model
@@ -314,7 +338,9 @@ class Editor:
         model = self.model
         if self.band is not None:
             self.band = (self.band[0], self.band[1], sx, sy)
-            model.selection = self.base | points_in_rect(model.data, model.view, self.band)
+            model.selection = self.base | points_in_rect(
+                model.data, model.view, self.band
+            )
         elif self.drag is not None and self.before is not None:
             dx, dy = self._delta(sx, sy)
             model.data = move_points(self.before, model.selection, dx, dy)
@@ -342,7 +368,13 @@ class Editor:
     def nudge(self, dx: float, dy: float) -> Edit | None:
         """Shift the selection by ``(dx, dy)`` font units; None without a selection."""
         data = self.model.data
-        if self.read_only or data is None or not self.model.selection or (dx == 0 and dy == 0) or self.busy:
+        if (
+            self.read_only
+            or data is None
+            or not self.model.selection
+            or (dx == 0 and dy == 0)
+            or self.busy
+        ):
             return None
         selection = frozenset(self.model.selection)
         return Edit("Nudge", move_points(data, set(selection), dx, dy), selection)
@@ -361,7 +393,11 @@ class Editor:
         if self.read_only or data is None or not self.model.selection or self.busy:
             return None
         self.pen = self.pending = None
-        return Edit("Toggle on/off-curve", toggle_points(data, self.model.selection), frozenset(self.model.selection))
+        return Edit(
+            "Toggle on/off-curve",
+            toggle_points(data, self.model.selection),
+            frozenset(self.model.selection),
+        )
 
     # --- pen tool ------------------------------------------------------------------
     def pen_click(self, sx: float, sy: float) -> Edit | None:
@@ -379,7 +415,9 @@ class Editor:
         if self.read_only:
             return None
         contours = list(data.contours)
-        if self.pen is not None and not (0 <= self.pen < len(contours) and not contours[self.pen].closed):
+        if self.pen is not None and not (
+            0 <= self.pen < len(contours) and not contours[self.pen].closed
+        ):
             self.pen = None
         if self.pen is not None:
             points = contours[self.pen].points
@@ -391,7 +429,11 @@ class Editor:
                 closed = (replace(first, type="line"), *points[1:])
                 contours[self.pen] = Contour(closed)
                 index, self.pen = self.pen, None
-                return Edit("Close contour", replace(data, contours=tuple(contours)), frozenset({(index, 0)}))
+                return Edit(
+                    "Close contour",
+                    replace(data, contours=tuple(contours)),
+                    frozenset({(index, 0)}),
+                )
         x, y = model.view.to_font(sx, sy)
         point = Point(float(round(x)), float(round(y)), "line")
         if self.pen is None:
@@ -406,7 +448,9 @@ class Editor:
         else:
             contours[self.pen] = Contour((*contours[self.pen].points, point))
         key = (self.pen, len(contours[self.pen].points) - 1)
-        return Edit("Add point", replace(data, contours=tuple(contours)), frozenset({key}))
+        return Edit(
+            "Add point", replace(data, contours=tuple(contours)), frozenset({key})
+        )
 
     # --- write ---------------------------------------------------------------------
     def commit(self, edit: Edit) -> str:
@@ -420,7 +464,13 @@ class Editor:
         model = self.model
         before = model.data
         try:
-            write_contours(model.font, model.name, model.layer, edit.data.contours, f"{self.label_prefix}: {edit.action} {model.name}")
+            write_contours(
+                model.font,
+                model.name,
+                model.layer,
+                edit.data.contours,
+                f"{self.label_prefix}: {edit.action} {model.name}",
+            )
         except Exception:
             model.data = before
             self.pen = self.pending = None

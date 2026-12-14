@@ -47,7 +47,9 @@ from .twindow_host import FontLabHost, Host
 __all__ = ["TGlyph", "create_canvas", "current_glyph_name", "paint", "show_tglyph"]
 
 TITLE = "TGlyph"
-NO_FONT_MESSAGE = "Open a font in FontLab first; TGlyph shows a glyph of the current font."
+NO_FONT_MESSAGE = (
+    "Open a font in FontLab first; TGlyph shows a glyph of the current font."
+)
 FOLLOW_LABEL = "Follow FontLab current glyph"
 FOLLOW_POLL_MS = 250
 HELP_TEXT = (
@@ -59,7 +61,12 @@ HELP_TEXT = (
     "later clicks add points, clicking the first point closes, Escape ends); V: select tool."
 )
 TOOL_KEYS = {"Key_P": "pen", "Key_V": "select"}
-NUDGE_KEYS = {"Key_Left": (-1.0, 0.0), "Key_Right": (1.0, 0.0), "Key_Up": (0.0, 1.0), "Key_Down": (0.0, -1.0)}
+NUDGE_KEYS = {
+    "Key_Left": (-1.0, 0.0),
+    "Key_Right": (1.0, 0.0),
+    "Key_Up": (0.0, 1.0),
+    "Key_Down": (0.0, -1.0),
+}
 NUDGE_SHIFT = 10.0
 DELETE_KEYS = ("Key_Delete", "Key_Backspace")
 POINT_SIZE = 7.0  # on-curve marker, screen pixels
@@ -120,14 +127,21 @@ class TGlyph(Owned):
         self.label_prefix = label_prefix
         self.hint_check = hint_check
         self.overlay: Any = None
-        self.highlights: dict[str, frozenset] = {kind: frozenset() for kind in HIGHLIGHT_KINDS}
+        self.highlights: dict[str, frozenset] = {
+            kind: frozenset() for kind in HIGHLIGHT_KINDS
+        }
         self.editor = Editor(self.model, label_prefix, read_only=read_only)
         self.panning: tuple[float, float] | None = None
         self.space = False
         self._controls()
         self.control_widgets = [
-            self.layer_control, self.name_control, self.prev_control,
-            self.next_control, self.fit_control, self.follow_control, self.help,
+            self.layer_control,
+            self.name_control,
+            self.prev_control,
+            self.next_control,
+            self.fit_control,
+            self.follow_control,
+            self.help,
         ]
         if not controls:
             self.layout.setContentsMargins(0, 0, 0, 0)
@@ -163,19 +177,28 @@ class TGlyph(Owned):
         self.diagnostic = QtGui.QLabel("", self.widget)
         self.diagnostic.setWordWrap(True)
         self.readout = QtGui.QLabel("", self.widget)
-        help_text = HELP_TEXT.split("Drag selected points")[0] if self.editor.read_only else HELP_TEXT
+        help_text = (
+            HELP_TEXT.split("Drag selected points")[0]
+            if self.editor.read_only
+            else HELP_TEXT
+        )
         self.help = QtGui.QLabel(help_text, self.widget)
         self.help.setWordWrap(True)
         for label in (self.diagnostic, self.readout, self.help):
             self.layout.addWidget(label)
         self._fill_layers()
         self._fill_completer()
-        self.connect(self.layer_control.currentIndexChanged, lambda *args: self.choose_layer())
+        self.connect(
+            self.layer_control.currentIndexChanged, lambda *args: self.choose_layer()
+        )
         self.connect(self.name_control.returnPressed, lambda *args: self.choose_name())
         self.connect(self.prev_control.clicked, lambda *args: self.step(-1))
         self.connect(self.next_control.clicked, lambda *args: self.step(1))
         self.connect(self.fit_control.clicked, lambda *args: self.fit())
-        self.connect(self.follow_control.toggled, lambda *args: self.set_follow(bool(self.follow_control.checked)))
+        self.connect(
+            self.follow_control.toggled,
+            lambda *args: self.set_follow(bool(self.follow_control.checked)),
+        )
 
     def _fill_layers(self) -> None:
         names = self.model.layers()
@@ -208,7 +231,11 @@ class TGlyph(Owned):
         """The hint state of the shown glyph on its layer (None without a checker or glyph)."""
         if self.model.name is None:
             return None
-        check = self.hint_check if self.hint_check is not None else font_hint_check(self.font)
+        check = (
+            self.hint_check
+            if self.hint_check is not None
+            else font_hint_check(self.font)
+        )
         return check(self.model.name, self.model.layer)
 
     def set_overlay(self, data: Any) -> None:
@@ -218,7 +245,9 @@ class TGlyph(Owned):
         self.overlay = data
         self.canvas.update()
 
-    def highlight(self, *, points: Any = (), segments: Any = (), anchors: Any = ()) -> None:
+    def highlight(
+        self, *, points: Any = (), segments: Any = (), anchors: Any = ()
+    ) -> None:
         """Mark ``points``/``segments`` (``(contour, index)`` keys) and ``anchors`` (names)."""
         if self.closed:
             return
@@ -288,7 +317,10 @@ class TGlyph(Owned):
         try:
             fresh = self.model.fingerprint()
             shown = self.editor.before or self.model.data
-            if self.editor.busy and fresh in (self.echo.token, fingerprint(shown, self.model.metrics)):
+            if self.editor.busy and fresh in (
+                self.echo.token,
+                fingerprint(shown, self.model.metrics),
+            ):
                 return  # mid-gesture and nothing external changed: keep the drag and its preview
             if self.echo.stale(fresh):
                 self.refresh()
@@ -364,13 +396,17 @@ class TGlyph(Owned):
             self.fail(error)
 
     # --- canvas input ----------------------------------------------------------------
-    def zoom(self, factor: float, x: float | None = None, y: float | None = None) -> None:
+    def zoom(
+        self, factor: float, x: float | None = None, y: float | None = None
+    ) -> None:
         """Zoom by ``factor`` about canvas pixel ``(x, y)`` (default: the centre)."""
         if self.closed:
             return
         try:
             width, height = self._size()
-            self.model.view.zoom(factor, width / 2 if x is None else x, height / 2 if y is None else y)
+            self.model.view.zoom(
+                factor, width / 2 if x is None else x, height / 2 if y is None else y
+            )
             self.canvas.update()
         except Exception as error:
             self.fail(error)
@@ -385,7 +421,9 @@ class TGlyph(Owned):
         if self.closed:
             return
         try:
-            if button == QtCore.Qt.MiddleButton or (self.space and button == QtCore.Qt.LeftButton):
+            if button == QtCore.Qt.MiddleButton or (
+                self.space and button == QtCore.Qt.LeftButton
+            ):
                 self.panning = (x, y)
                 return
             if button != QtCore.Qt.LeftButton:
@@ -468,19 +506,34 @@ class TGlyph(Owned):
         except Exception as error:
             self.fail(error)
 
-    def key_press(self, key: Any, modifiers: Any = 0, auto_repeat: bool = False) -> bool:
+    def key_press(
+        self, key: Any, modifiers: Any = 0, auto_repeat: bool = False
+    ) -> bool:
         """Canvas keys: ``+``/``-`` zoom, ``0`` fits, space arms panning; never raise."""
         if self.closed:
             return False
         try:
             if self.editor.read_only and (
-                key in [getattr(QtCore.Qt, name, None) for name in (*TOOL_KEYS, *NUDGE_KEYS, *DELETE_KEYS, "Key_O")]
-                or (any(_has(modifiers, name) for name in ("ControlModifier", "MetaModifier"))
-                    and key in [getattr(QtCore.Qt, name, None) for name in ("Key_X", "Key_V")])
+                key
+                in [
+                    getattr(QtCore.Qt, name, None)
+                    for name in (*TOOL_KEYS, *NUDGE_KEYS, *DELETE_KEYS, "Key_O")
+                ]
+                or (
+                    any(
+                        _has(modifiers, name)
+                        for name in ("ControlModifier", "MetaModifier")
+                    )
+                    and key
+                    in [getattr(QtCore.Qt, name, None) for name in ("Key_X", "Key_V")]
+                )
             ):
                 return True
             if key == getattr(QtCore.Qt, "Key_O", None):
-                if auto_repeat or any(_has(modifiers, name) for name in ("ControlModifier", "MetaModifier", "AltModifier")):
+                if auto_repeat or any(
+                    _has(modifiers, name)
+                    for name in ("ControlModifier", "MetaModifier", "AltModifier")
+                ):
                     return False
                 self.commit(self.editor.toggle())
                 return True
@@ -616,7 +669,9 @@ def create_canvas(owner: TGlyph, parent: Any) -> Any:
 
         keyPressEvent = key_press_handler(
             QtGui.QWidget,
-            lambda widget, event: owner.key_press(event.key(), event.modifiers(), event.isAutoRepeat()),
+            lambda widget, event: owner.key_press(
+                event.key(), event.modifiers(), event.isAutoRepeat()
+            ),
         )
 
         def keyReleaseEvent(self, event: Any) -> None:
@@ -657,13 +712,25 @@ def paint(owner: TGlyph, canvas: Any) -> None:
         data = model.data
         if data is None:
             painter.setPen(_pen(colors["missing"]))
-            painter.drawText(canvas.rect, QtCore.Qt.AlignCenter, model.status or "No glyph")
+            painter.drawText(
+                canvas.rect, QtCore.Qt.AlignCenter, model.status or "No glyph"
+            )
             return
         if owner.overlay is not None:
-            _paint_contours(painter, model.view, owner.overlay.contours, None, colors["overlay"])
+            _paint_contours(
+                painter, model.view, owner.overlay.contours, None, colors["overlay"]
+            )
         for component in data.components:
-            _paint_contours(painter, model.view, component.contours, colors["component"], colors["component"])
-        _paint_contours(painter, model.view, data.contours, colors["fill"], colors["outline"])
+            _paint_contours(
+                painter,
+                model.view,
+                component.contours,
+                colors["component"],
+                colors["component"],
+            )
+        _paint_contours(
+            painter, model.view, data.contours, colors["fill"], colors["outline"]
+        )
         _paint_points(painter, model, colors)
         _paint_anchors(painter, model, colors)
         _paint_highlights(painter, model, owner.highlights, colors)
@@ -676,7 +743,9 @@ def paint(owner: TGlyph, canvas: Any) -> None:
             painter.end()
 
 
-def _paint_metrics(painter: Any, model: TGlyphModel, width: float, colors: dict[str, str]) -> None:
+def _paint_metrics(
+    painter: Any, model: TGlyphModel, width: float, colors: dict[str, str]
+) -> None:
     view, metrics = model.view, model.metrics
     advance = model.data.width if model.data is not None else 0.0
     left, top = view.to_screen(0.0, metrics.top)
@@ -740,13 +809,17 @@ def _segment(path: Any, view: Any, offs: list[Any], end: Any) -> None:
         for i in range(len(offs)):
             if i + 1 < len(offs):
                 nxt = offs[i + 1]
-                mid = QtCore.QPointF(*view.to_screen((offs[i].x + nxt.x) / 2, (offs[i].y + nxt.y) / 2))
+                mid = QtCore.QPointF(
+                    *view.to_screen((offs[i].x + nxt.x) / 2, (offs[i].y + nxt.y) / 2)
+                )
                 path.quadTo(screen[i], mid)
             else:
                 path.quadTo(screen[i], target)
 
 
-def _paint_contours(painter: Any, view: Any, contours: Any, fill: str, line: str) -> None:
+def _paint_contours(
+    painter: Any, view: Any, contours: Any, fill: str, line: str
+) -> None:
     if not contours:
         return
     closed = [c for c in contours if c.closed]
@@ -774,19 +847,32 @@ def _paint_points(painter: Any, model: TGlyphModel, colors: dict[str, str]) -> N
                     continue
                 other = points[j]
                 if other.on_curve:
-                    painter.drawLine(QtCore.QLineF(*view.to_screen(point.x, point.y), *view.to_screen(other.x, other.y)))
+                    painter.drawLine(
+                        QtCore.QLineF(
+                            *view.to_screen(point.x, point.y),
+                            *view.to_screen(other.x, other.y),
+                        )
+                    )
         for i, point in enumerate(points):
             x, y = view.to_screen(point.x, point.y)
             selected = (c, i) in model.selection
-            color = colors["selected"] if selected else colors["on_curve" if point.on_curve else "off_curve"]
+            color = (
+                colors["selected"]
+                if selected
+                else colors["on_curve" if point.on_curve else "off_curve"]
+            )
             painter.setPen(_pen(color))
             painter.setBrush(_brush(color))
             if not point.on_curve:
                 size = HANDLE_SIZE
-                painter.drawEllipse(QtCore.QRectF(x - size / 2, y - size / 2, size, size))
+                painter.drawEllipse(
+                    QtCore.QRectF(x - size / 2, y - size / 2, size, size)
+                )
             elif point.smooth:
                 size = POINT_SIZE
-                painter.drawEllipse(QtCore.QRectF(x - size / 2, y - size / 2, size, size))
+                painter.drawEllipse(
+                    QtCore.QRectF(x - size / 2, y - size / 2, size, size)
+                )
             else:
                 size = POINT_SIZE
                 painter.drawRect(QtCore.QRectF(x - size / 2, y - size / 2, size, size))
@@ -795,7 +881,11 @@ def _paint_points(painter: Any, model: TGlyphModel, colors: dict[str, str]) -> N
             x, y = view.to_screen(start.x, start.y)
             painter.setPen(_pen(colors["start"], 2.0))
             painter.setBrush(_brush(None))
-            painter.drawEllipse(QtCore.QRectF(x - START_SIZE / 2, y - START_SIZE / 2, START_SIZE, START_SIZE))
+            painter.drawEllipse(
+                QtCore.QRectF(
+                    x - START_SIZE / 2, y - START_SIZE / 2, START_SIZE, START_SIZE
+                )
+            )
 
 
 def _paint_anchors(painter: Any, model: TGlyphModel, colors: dict[str, str]) -> None:
@@ -810,7 +900,12 @@ def _paint_anchors(painter: Any, model: TGlyphModel, colors: dict[str, str]) -> 
         painter.drawText(QtCore.QPointF(x + size, y - size), anchor.name)
 
 
-def _paint_highlights(painter: Any, model: TGlyphModel, marks: dict[str, frozenset], colors: dict[str, str]) -> None:
+def _paint_highlights(
+    painter: Any,
+    model: TGlyphModel,
+    marks: dict[str, frozenset],
+    colors: dict[str, str],
+) -> None:
     view, data = model.view, model.data
     painter.setPen(_pen(colors["highlight"], 2.0))
     painter.setBrush(_brush(None))
@@ -824,14 +919,18 @@ def _paint_highlights(painter: Any, model: TGlyphModel, marks: dict[str, frozens
         if c < len(data.contours) and i < len(data.contours[c].points):
             points = data.contours[c].points
             a, b = points[i], points[(i + 1) % len(points)]
-            painter.drawLine(QtCore.QLineF(*view.to_screen(a.x, a.y), *view.to_screen(b.x, b.y)))
+            painter.drawLine(
+                QtCore.QLineF(*view.to_screen(a.x, a.y), *view.to_screen(b.x, b.y))
+            )
     for anchor in data.anchors:
         if anchor.name in marks["anchors"]:
             x, y = view.to_screen(anchor.x, anchor.y)
             painter.drawEllipse(QtCore.QRectF(x - size / 2, y - size / 2, size, size))
 
 
-def _paint_band(painter: Any, band: tuple[float, float, float, float] | None, colors: dict[str, str]) -> None:
+def _paint_band(
+    painter: Any, band: tuple[float, float, float, float] | None, colors: dict[str, str]
+) -> None:
     if band is None:
         return
     x0, x1 = sorted((band[0], band[2]))
@@ -848,7 +947,9 @@ def _paint_pending(painter: Any, view: Any, point: Any, colors: dict[str, str]) 
     x, y = view.to_screen(point.x, point.y)
     painter.setPen(_pen(colors["start"], 2.0))
     painter.setBrush(_brush(None))
-    painter.drawEllipse(QtCore.QRectF(x - START_SIZE / 2, y - START_SIZE / 2, START_SIZE, START_SIZE))
+    painter.drawEllipse(
+        QtCore.QRectF(x - START_SIZE / 2, y - START_SIZE / 2, START_SIZE, START_SIZE)
+    )
 
 
 def _pending_note() -> str:
@@ -872,13 +973,21 @@ def _notify(text: str) -> None:
 
         from fontlabapp.qt.dialogs import create_message_box, run_message_box
 
-        box = create_message_box(QtGui, TITLE, text, "Information", (fontlab.MainWindow(),))
+        box = create_message_box(
+            QtGui, TITLE, text, "Information", (fontlab.MainWindow(),)
+        )
         run_message_box(box, QtGui.QMessageBox.Ok)
     except Exception:
         print(f"{TITLE}: {text}")
 
 
-def show_tglyph(font: Any = None, name: str | None = None, layer: str | None = None, *, parent: Any = None) -> TGlyph | None:
+def show_tglyph(
+    font: Any = None,
+    name: str | None = None,
+    layer: str | None = None,
+    *,
+    parent: Any = None,
+) -> TGlyph | None:
     """Open TGlyph over ``font``'s ``name`` on ``layer`` and return it.
 
     Defaults: FontLab's current font, its current glyph (else the first glyph)

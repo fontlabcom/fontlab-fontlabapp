@@ -107,8 +107,14 @@ def mark_counts(
 
 
 def apply_mark(
-    native: Any, qtcore: Any, package_id: int, names: list[str], mark: int
-, *, disclosure: dict[str, Any] | None = None) -> list[str]:
+    native: Any,
+    qtcore: Any,
+    package_id: int,
+    names: list[str],
+    mark: int,
+    *,
+    disclosure: dict[str, Any] | None = None,
+) -> list[str]:
     """Set MARK on NAMES. One Undo step. Return the names whose mark changed.
 
     Refused glyphs are skipped. Glyphs that already carry MARK are untouched.
@@ -147,6 +153,7 @@ def apply_mark(
         stamp=qtcore.QDateTime.currentDateTimeUtc(),
     )
     import fontlabapp.core.edit_guards as _guards
+
     _guards.disclose(_done, disclosure)
     return [entry.name for entry in todo]
 
@@ -305,6 +312,7 @@ def _dialog_type() -> type:
         def apply(self, mark: int) -> None:
             """Write MARK to the selected glyphs. One Undo step."""
             import fontlabapp.core.edit_guards as result_guards
+
             disclosure = {"pending_updates": (), "pending_note": ""}
             changed = apply_mark(
                 native,
@@ -312,12 +320,17 @@ def _dialog_type() -> type:
                 self.facts.package_id if self.facts else -1,
                 self.targets,
                 mark,
-            disclosure=disclosure)
+                disclosure=disclosure,
+            )
             self.last_result = {"mark": mark, "changed": changed}
             self.last_result.update(disclosure)
             label = {m: name for name, m in PRESETS}.get(mark, str(mark))
             noun = "glyph" if len(changed) == 1 else "glyphs"
-            self.reload(result_guards.append_note(f"{label}: changed {len(changed)} {noun}", disclosure))
+            self.reload(
+                result_guards.append_note(
+                    f"{label}: changed {len(changed)} {noun}", disclosure
+                )
+            )
 
     return MarkPalette
 

@@ -18,7 +18,9 @@ import fontlabapp.core.edit_guards as guards
 import fontlabapp.glyphs.catalog.model as catalog
 
 
-def test_require_selection_window_when_called_then_private_guard_gets_package_id(monkeypatch):
+def test_require_selection_window_when_called_then_private_guard_gets_package_id(
+    monkeypatch,
+):
     seen = []
     scripting = importlib.import_module("fontlabapp.core.scripting")
     monkeypatch.setattr(scripting, "_require_selection_window", seen.append)
@@ -37,30 +39,42 @@ def test_require_selection_window_when_no_font_window_then_value_error(monkeypat
         guards.require_selection_window(41)
 
 
-def test_require_no_editors_when_defaults_then_pythonqt_and_two_second_deadline(monkeypatch):
+def test_require_no_editors_when_defaults_then_pythonqt_and_two_second_deadline(
+    monkeypatch,
+):
     capture = importlib.import_module("fontlabapp.glyphs.unicode.duplicates.capture")
     seen = []
     qt = NS(QtGui=NS())
     monkeypatch.setitem(sys.modules, "PythonQt", qt)
-    monkeypatch.setattr(capture, "require_no_editors", lambda q, d, action: seen.append((q, d, action)))
+    monkeypatch.setattr(
+        capture, "require_no_editors", lambda q, d, action: seen.append((q, d, action))
+    )
     monkeypatch.setattr(guards, "monotonic", lambda: 100.0)
     guards.require_no_editors()
     assert seen == [(qt, 102.0, "removing Unicode assignments")], seen
 
 
-def test_require_no_editors_when_qt_and_deadline_given_then_passed_unchanged(monkeypatch):
+def test_require_no_editors_when_qt_and_deadline_given_then_passed_unchanged(
+    monkeypatch,
+):
     capture = importlib.import_module("fontlabapp.glyphs.unicode.duplicates.capture")
     seen = []
-    monkeypatch.setattr(capture, "require_no_editors", lambda q, d, action: seen.append((q, d, action)))
+    monkeypatch.setattr(
+        capture, "require_no_editors", lambda q, d, action: seen.append((q, d, action))
+    )
     qt = object()
     guards.require_no_editors(qt=qt, deadline=5.5)
     assert seen == [(qt, 5.5, "removing Unicode assignments")], seen
 
 
-def test_require_no_editors_when_action_given_then_forwarded_to_implementation(monkeypatch):
+def test_require_no_editors_when_action_given_then_forwarded_to_implementation(
+    monkeypatch,
+):
     capture = importlib.import_module("fontlabapp.glyphs.unicode.duplicates.capture")
     seen = []
-    monkeypatch.setattr(capture, "require_no_editors", lambda q, d, action: seen.append(action))
+    monkeypatch.setattr(
+        capture, "require_no_editors", lambda q, d, action: seen.append(action)
+    )
     guards.require_no_editors(qt=object(), deadline=1.0, action="writing to the font")
     assert seen == ["writing to the font"], seen
 
@@ -91,7 +105,9 @@ def test_require_settled_when_queue_empty_then_returns_none():
 
 
 def test_require_settled_when_no_native_given_then_fontlab_module_read(monkeypatch):
-    monkeypatch.setitem(sys.modules, "fontlab", NS(flGlyph=NS(updatedFgGlyphs=lambda: (1,))))
+    monkeypatch.setitem(
+        sys.modules, "fontlab", NS(flGlyph=NS(updatedFgGlyphs=lambda: (1,)))
+    )
     with pytest.raises(ValueError, match="pending"):
         guards.require_settled()
 
@@ -99,7 +115,9 @@ def test_require_settled_when_no_native_given_then_fontlab_module_read(monkeypat
 def test_capture_when_called_then_private_capture_runs_with_deadline(monkeypatch):
     native = importlib.import_module("fontlabapp.glyphs.catalog.native")
     seen = []
-    monkeypatch.setattr(native, "capture", lambda *, deadline=None: seen.append(deadline) or "T")
+    monkeypatch.setattr(
+        native, "capture", lambda *, deadline=None: seen.append(deadline) or "T"
+    )
     assert catalog.capture() == "T"
     assert catalog.capture(deadline=9.0) == "T"
     assert seen == [None, 9.0], seen
@@ -115,7 +133,9 @@ def test_capture_when_no_font_then_private_refusal_text(monkeypatch):
         catalog.capture(deadline=float("inf"))
 
 
-@pytest.mark.parametrize("module", ["fontlabapp.core.edit_guards", "fontlabapp.glyphs.catalog.model"])
+@pytest.mark.parametrize(
+    "module", ["fontlabapp.core.edit_guards", "fontlabapp.glyphs.catalog.model"]
+)
 def test_module_when_cold_imported_then_only_stdlib_and_no_private_capture(module):
     import fontlabapp
 
@@ -139,16 +159,21 @@ assert not lazy & set(sys.modules), lazy & set(sys.modules)
 """
     result = subprocess.run(
         [sys.executable, "-I", "-S", "-c", script, package_root],
-        capture_output=True, text=True, timeout=20, check=False,
+        capture_output=True,
+        text=True,
+        timeout=20,
+        check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
 
 
 def test_pending_updates_when_queued_then_one_read_and_no_clear():
     queue, reads = [4, 9], []
+
     def read():
         reads.append(True)
         return queue
+
     assert guards.pending_updates(NS(flGlyph=NS(updatedFgGlyphs=read))) == (4, 9)
     assert reads == [True] and queue == [4, 9]
     assert guards.pending_note(()) == ""
@@ -166,4 +191,7 @@ def test_append_note_uses_stored_note_once_and_has_no_empty_separator(capsys):
     guards.disclose(result, target)
     assert target == result and capsys.readouterr().out == ""
     guards.disclose(result)
-    assert capsys.readouterr().out.strip() == "Queued glyph ids: (4,) · " + result["pending_note"]
+    assert (
+        capsys.readouterr().out.strip()
+        == "Queued glyph ids: (4,) · " + result["pending_note"]
+    )

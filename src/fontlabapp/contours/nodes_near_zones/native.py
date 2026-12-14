@@ -24,13 +24,24 @@ def capture(tolerance: int, whole_font: bool = False) -> NodesNearZonesReport:
     if package is None:
         raise ValueError("Open a font first.")
     fontlab = _native("fontlab")
-    names = ([] if whole_font else selected_names()) or [glyph.name for glyph in fontlab.CurrentFont().glyphs]
-    rows = scan(package, names, tolerance, lambda master: fontlab.FontMetrics(package, master),
-                _native("PythonQt").QtCore.QPointF)
-    return NodesNearZonesReport(package.id, len(names), len(package.masters), tolerance, rows)
+    names = ([] if whole_font else selected_names()) or [
+        glyph.name for glyph in fontlab.CurrentFont().glyphs
+    ]
+    rows = scan(
+        package,
+        names,
+        tolerance,
+        lambda master: fontlab.FontMetrics(package, master),
+        _native("PythonQt").QtCore.QPointF,
+    )
+    return NodesNearZonesReport(
+        package.id, len(names), len(package.masters), tolerance, rows
+    )
 
 
 def select(report: NodesNearZonesReport, names: list | None = None) -> list:
     """Select ``names`` (default every report glyph), once each, in the font it was scanned from."""
-    names = list(dict.fromkeys(row[0] for row in report.rows if names is None or row[0] in names))
+    names = list(
+        dict.fromkeys(row[0] for row in report.rows if names is None or row[0] in names)
+    )
     return scripting.select_glyphs(names, package_id=report.package_id)

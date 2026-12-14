@@ -275,7 +275,9 @@ class PaletteHost:
             self._close_failed(name, RuntimeError(f"Palette {name} close refused"))
             return False
         self.panels.pop(name, None)
-        self._close_failures = {item for item in self._close_failures if item[0] != name}
+        self._close_failures = {
+            item for item in self._close_failures if item[0] != name
+        }
         widget = panel.owned.widget
         if widget is not None and panel.visibility is not None:
             guarded(

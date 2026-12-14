@@ -31,7 +31,11 @@ class KerningProof:
         layout = gui.QVBoxLayout(content)
         self.target = gui.QLabel(content)
         try:
-            label = "No font supplied" if self.font is None else FontListState.label(self.font)
+            label = (
+                "No font supplied"
+                if self.font is None
+                else FontListState.label(self.font)
+            )
         except Exception as error:
             label = f"Target unavailable: {error}"
         self.target.setText(label)
@@ -94,7 +98,9 @@ class KerningProof:
             return False
         try:
             complete = release_owned(
-                self.scope, self.owned, self.problems,
+                self.scope,
+                self.owned,
+                self.problems,
                 (SimpleNamespace(close=self._close_children),),
             )
         except Exception as error:
@@ -147,7 +153,9 @@ def show(font: Any, parent: Any = None) -> KerningProof:
             error.add_note("Kerning proof cleanup was interrupted; controller retained")
         else:
             if not complete:
-                error.add_note("Kerning proof cleanup is incomplete; controller retained")
+                error.add_note(
+                    "Kerning proof cleanup is incomplete; controller retained"
+                )
         raise
     finally:
         owner._busy = 0

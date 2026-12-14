@@ -43,7 +43,9 @@ class NodesNearZonesTab(GlyphTableTab):
         self.layout.addWidget(self.scope)
         self.layout.addWidget(self.tolerance)
         self._capture = lambda: native.capture(
-            properties.value(self.tolerance, "value"), properties.value(self.scope, "currentIndex") == 1)
+            properties.value(self.tolerance, "value"),
+            properties.value(self.scope, "currentIndex") == 1,
+        )
         self.connect(self.scope.currentIndexChanged, lambda *a: self.refresh())
         self.connect(self.tolerance.valueChanged, lambda *a: self.refresh())
 
@@ -52,7 +54,15 @@ class NodesNearZonesTab(GlyphTableTab):
     RIGHT_COLUMNS = (3, 4, 5, 6)
 
     def cells(self, row: tuple) -> list[str]:
-        return [str(row[0]), str(row[1]), str(row[2]), f"{row[3]:g}", f"{row[4]:g}", f"{row[5]:g}", f"{row[5] - row[3]:+g}"]
+        return [
+            str(row[0]),
+            str(row[1]),
+            str(row[2]),
+            f"{row[3]:g}",
+            f"{row[4]:g}",
+            f"{row[5]:g}",
+            f"{row[5] - row[3]:+g}",
+        ]
 
     def pick(self, report: Any, names: list[str] | None) -> list:
         return native.select(report) if names is None else native.select(report, names)
@@ -60,11 +70,19 @@ class NodesNearZonesTab(GlyphTableTab):
 
 def routes() -> tuple:
     """The single report route; capture is rebound per tab to read its tolerance."""
-    return (("Nodes Near Zones",
-             "On-curve nodes of the selected glyphs, or all glyphs, within a few units of a vertical metric.",
-             lambda: native.capture(model.DEFAULT_TOLERANCE), model.render, model.summary),)
+    return (
+        (
+            "Nodes Near Zones",
+            "On-curve nodes of the selected glyphs, or all glyphs, within a few units of a vertical metric.",
+            lambda: native.capture(model.DEFAULT_TOLERANCE),
+            model.render,
+            model.summary,
+        ),
+    )
 
 
 def show(*, parent: Any = None) -> Any:
     """Open Nodes Near Zones."""
-    return show_snapshots("Nodes Near Zones", routes(), ABOUT, parent=parent, tab_type=NodesNearZonesTab)
+    return show_snapshots(
+        "Nodes Near Zones", routes(), ABOUT, parent=parent, tab_type=NodesNearZonesTab
+    )

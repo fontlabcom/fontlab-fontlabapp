@@ -27,7 +27,9 @@ class NativePlan:
         if package is None:
             raise ValueError("The captured font changed or closed; reopen Node Editor.")
         if package.master != self.layer:
-            raise ValueError("The captured layer changed; restore it or reopen Node Editor.")
+            raise ValueError(
+                "The captured layer changed; restore it or reopen Node Editor."
+            )
         return package
 
     def discard(self):
@@ -71,7 +73,9 @@ class PerGlyphPlan(NativePlan):
         plan = writer.collect(glyphs, masters, self.panel.planner(), facts, **options)
         if plan.problems:
             raise ValueError(plan.problems[0])
-        relevant = {(glyph.name, layer.name): (glyph, layer) for glyph, layer, _ in plan.work}
+        relevant = {
+            (glyph.name, layer.name): (glyph, layer) for glyph, layer, _ in plan.work
+        }
         names = set(masters)
         if options.get("compatible"):
             names.update(options["all_masters"])
@@ -84,9 +88,13 @@ class PerGlyphPlan(NativePlan):
         for row in self.panel._selected_occurrences:
             if row.glyph.name in edited:
                 relevant[(row.glyph.name, row.layer.name)] = (row.glyph, row.layer)
-        records = tuple(native.read_layer(layer, glyph, deadline)[:2]
-                        for glyph, layer in relevant.values())
-        rows = tuple((label, c.name, c.old, c.new, c.problem, c.key) for label, c in plan.rows)
+        records = tuple(
+            native.read_layer(layer, glyph, deadline)[:2]
+            for glyph, layer in relevant.values()
+        )
+        rows = tuple(
+            (label, c.name, c.old, c.new, c.problem, c.key) for label, c in plan.rows
+        )
         native.check(deadline)
         stamp = (records, rows, facts, options, self.panel._selection_snapshot)
         return plan, facts, options, stamp
@@ -108,8 +116,13 @@ class PerGlyphPlan(NativePlan):
             self.discard()
             raise ValueError("Node preview changed; preview again.")
         self.discard()
-        result = writer.apply_work(plan.work, "Node Editor: Duplicate", facts,
-                                   self.panel.editor(), allow_bases=options["allow_bases"])
+        result = writer.apply_work(
+            plan.work,
+            "Node Editor: Duplicate",
+            facts,
+            self.panel.editor(),
+            allow_bases=options["allow_bases"],
+        )
         result["skipped"] = len(plan.refused) + len(plan.skipped)
         self.panel.last_result = result
         self.panel.refresh()

@@ -4,7 +4,7 @@
 
 from typing import Any
 
-__all__ = ['show']
+__all__ = ["show"]
 _HANDLES = []
 
 
@@ -15,14 +15,14 @@ def show(font: Any, parent: Any = None) -> Any:
     from fontlabapp.fontui.ufo_roundtrip_editor import RoundtripEditor
     from fontlabapp.qt.safe import main_window
 
-    qt = _native('PythonQt')
-    host = parent if parent is not None else main_window(_native('fontlab'), qt)
+    qt = _native("PythonQt")
+    host = parent if parent is not None else main_window(_native("fontlab"), qt)
     owner = _construct(RoundtripEditor, font, host)
     _HANDLES.append(owner)
     owner.on_closed = lambda item: _HANDLES.remove(item)
     try:
         owner.widget.setWindowFlags(qt.QtCore.Qt.Window)
-        owner.widget.setWindowTitle('UFO Roundtrip Inspector')
+        owner.widget.setWindowTitle("UFO Roundtrip Inspector")
         owner.widget.resize(800, 600)
         owner.widget.show()
     except BaseException:

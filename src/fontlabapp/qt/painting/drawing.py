@@ -70,9 +70,7 @@ class Drawing:
 
     def _transform(self):
         qt = _native("PythonQt")
-        return qt.QtGui.QTransform(
-            *viewport_transform(self._canvas, qt.QtCore.QPointF)
-        )
+        return qt.QtGui.QTransform(*viewport_transform(self._canvas, qt.QtCore.QPointF))
 
     def _paint(self):
         if self._closed:

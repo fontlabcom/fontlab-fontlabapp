@@ -23,7 +23,12 @@ class Part:
 
 def parts(scope=True, closer=None, owned=True):
     log = []
-    return log, Part(log, "scope", scope), Part(log, "closer", closer), Part(log, "owned", owned)
+    return (
+        log,
+        Part(log, "scope", scope),
+        Part(log, "closer", closer),
+        Part(log, "owned", owned),
+    )
 
 
 def test_release_when_everything_closes_then_true_in_order():

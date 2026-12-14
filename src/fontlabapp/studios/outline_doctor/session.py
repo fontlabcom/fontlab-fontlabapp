@@ -20,9 +20,22 @@ import fontlabapp.core.outline as outline
 import fontlabapp.core.sharing as sharing
 import fontlabapp.fontui as fontui
 
-from ..transform_studio.geometry import Overlay, OverlayContour, OverlayPoint, apply, subject
+from ..transform_studio.geometry import (
+    Overlay,
+    OverlayContour,
+    OverlayPoint,
+    apply,
+    subject,
+)
 from ..transform_studio.native import matrix_of
-from ..transform_studio.session import AUTO_NOTE, ERRORS, HINT_NOTE, MISSING_NOTE, ROUNDING_NOTE, Studio
+from ..transform_studio.session import (
+    AUTO_NOTE,
+    ERRORS,
+    HINT_NOTE,
+    MISSING_NOTE,
+    ROUNDING_NOTE,
+    Studio,
+)
 from . import APP
 from .model import Check, Context, Issue, held_back
 
@@ -66,11 +79,15 @@ class Doctor(Studio):
              all_masters: bool = False, whole_font: bool = False) -> list[Row]:  # fmt: skip
         """Run ``check`` as a read-only report: no history step, no writes."""
         chosen = self.font_glyphs() if whole_font else self._names(names)
-        rows = self._rows(check, options, chosen, self.targets(all_masters), allow_hinted=True)
+        rows = self._rows(
+            check, options, chosen, self.targets(all_masters), allow_hinted=True
+        )
         self.rows = rows
         found = sum(len(row.issues) for row in rows)
         where = ALL_GLYPHS_NOTE if whole_font else subject(chosen)
-        self.say(f"{self.APP}: {check.title} found {found} item(s) in {where}; nothing written.")
+        self.say(
+            f"{self.APP}: {check.title} found {found} item(s) in {where}; nothing written."
+        )
         return rows
 
     def plan(self, check: Check, options: Mapping[str, Any] | None = None, names: Sequence[str] | None = None, *,
@@ -78,7 +95,13 @@ class Doctor(Studio):
         """Plan ``check`` (read-only). Structural fixes with ``compatible`` plan every master."""
         chosen, targets = self._names(names), self.targets(all_masters)
         guard = check.structural and compatible
-        rows = self._rows(check, options, chosen, list(self.masters) if guard else targets, allow_hinted=allow_hinted)
+        rows = self._rows(
+            check,
+            options,
+            chosen,
+            list(self.masters) if guard else targets,
+            allow_hinted=allow_hinted,
+        )
         if guard:
             rows = self._guard(rows, targets)
         self.rows = [row for row in rows if row.master in targets]
@@ -102,7 +125,11 @@ class Doctor(Studio):
                     rows.append(Row(name, master, None, (), AUTO_NOTE))
                     continue
                 try:
-                    issues = tuple(check.plan(layer, values, Context(name, master, reference, measures)))
+                    issues = tuple(
+                        check.plan(
+                            layer, values, Context(name, master, reference, measures)
+                        )
+                    )
                 except ERRORS as error:
                     rows.append(Row(name, master, layer, (), f"skipped: {error}"))
                     continue
@@ -119,7 +146,10 @@ class Doctor(Studio):
         result = []
         for name in dict.fromkeys(row.glyph for row in rows):
             mine = [row for row in rows if row.glyph == name]
-            reason = held_back({row.master: list(row.issues) for row in mine if row.layer is not None}, targets)
+            reason = held_back(
+                {row.master: list(row.issues) for row in mine if row.layer is not None},
+                targets,
+            )
             for row in mine:
                 if reason:
                     row = row._replace(issues=tuple(i._replace(new=reason, edit=None, after=())
@@ -128,11 +158,15 @@ class Doctor(Studio):
         return result
 
     # Preview -------------------------------------------------------------------
-    def ghost(self, rows: Sequence[Row], glyph: str | None = None, master: str | None = None) -> Overlay | None:
+    def ghost(
+        self, rows: Sequence[Row], glyph: str | None = None, master: str | None = None
+    ) -> Overlay | None:
         """Draw the planned after-outline of one row over the preview and highlight its points."""
         wanted = [r for r in rows if r.layer is not None and (glyph is None or r.glyph == glyph)
                   and r.master == (master or self.master)]  # fmt: skip
-        row = next((r for r in wanted if any(i.after or i.marks for i in r.issues)), None)
+        row = next(
+            (r for r in wanted if any(i.after or i.marks for i in r.issues)), None
+        )
         if row is None or self.preview is None:
             return None
         changes = dict(entry for issue in row.issues for entry in issue.after)
@@ -164,19 +198,28 @@ class Doctor(Studio):
             return False
         blocked = next((row for row in rows if row.problem), None)
         if blocked is not None:
-            self.say(f"{app}: refused. {blocked.glyph} ({blocked.master}): {blocked.problem}")
+            self.say(
+                f"{app}: refused. {blocked.glyph} ({blocked.master}): {blocked.problem}"
+            )
             return False
         pending = [row for row in rows if row.edits and not row.note]
-        skipped = sorted({f"{row.glyph} ({row.master}): {row.note}" for row in rows if row.note})
+        skipped = sorted(
+            {f"{row.glyph} ({row.master}): {row.note}" for row in rows if row.note}
+        )
         if not pending:
-            self.say(f"{app}: no change." + (" Skipped: " + "; ".join(skipped) if skipped else ""))
+            self.say(
+                f"{app}: no change."
+                + (" Skipped: " + "; ".join(skipped) if skipped else "")
+            )
             return False
         values = {**check.defaults(), **(options or {})}
         write, verify = check.write, check.verify
         assert write is not None and verify is not None  # fixes always register both
         label = f"{app}: {check.action} {subject([row.glyph for row in pending])}"
         layers = [row.layer for row in pending]
-        glyphs = list({row.glyph: self.native_glyph(row.glyph) for row in pending}.values())
+        glyphs = list(
+            {row.glyph: self.native_glyph(row.glyph) for row in pending}.values()
+        )
 
         @sharing.sharing_operation()  # one component-user count per apply pass
         def mutate() -> None:
@@ -223,7 +266,10 @@ def after_overlay(layer: Any, changes: Mapping[tuple[int, int], Any]) -> Overlay
                 if points is None:
                     continue
             else:
-                points = [(*apply(matrix, float(n.x), float(n.y)), bool(n.isOn())) for n in contour.nodes()]
+                points = [
+                    (*apply(matrix, float(n.x), float(n.y)), bool(n.isOn()))
+                    for n in contour.nodes()
+                ]
             drawn.append(OverlayContour(tuple(OverlayPoint(x, y, "line" if on else None, False)
                                               for x, y, on in points), bool(contour.closed)))  # fmt: skip
     return Overlay(tuple(drawn))

@@ -1,5 +1,6 @@
 # this_file: tests/test_fontui_constructor_recovery.py
 """Constructor failures preserve every incomplete owner and borrowed font."""
+
 import importlib
 import sys
 from copy import deepcopy
@@ -19,8 +20,11 @@ def test_public_factory_postinit_error_retains_ancestor_with_unfinished_child(
     env = composition_env
     ui = importlib.import_module("fontlabapp.fontui")
     monkeypatch.delitem(sys.modules, "fontlabapp.fontui.fonts", raising=False)
-    cls = (env.native.Browser if factory_name == "glyph_browser" else
-           importlib.import_module("fontlabapp.fontui.fonts").FontBrowser)
+    cls = (
+        env.native.Browser
+        if factory_name == "glyph_browser"
+        else importlib.import_module("fontlabapp.fontui.fonts").FontBrowser
+    )
     original_init = cls.__init__
     parents, children, normal_closes, font_closes, close_calls = [], [], [], [], []
     font = owned_font()
@@ -34,9 +38,11 @@ def test_public_factory_postinit_error_retains_ancestor_with_unfinished_child(
         child = self.preview if factory_name == "glyph_browser" else self.browser
         children.append(child)
         normal_closes.append(child.close)
+
         def refuse_without_ack():
             close_calls.append("refused without completion")
             return unacknowledged_return
+
         monkeypatch.setattr(child, "close", refuse_without_ack)
         raise original_error
 
@@ -80,7 +86,9 @@ def test_public_factory_postinit_error_retains_ancestor_with_unfinished_child(
     )
     try:
         assert consumer_owner is None and font == before and not font_closes
-        assert initial["error_owner_is_parent"] and not initial["parent_complete"], initial
+        assert initial["error_owner_is_parent"] and not initial["parent_complete"], (
+            initial
+        )
         assert parent._close_complete and child._close_complete, initial
     finally:
         child.close()
@@ -105,23 +113,30 @@ def test_existing_composition_nested_preview_failure_keeps_recoverable_owner(
     before = deepcopy(font)
     close_calls, children, controllers, dialogs = [], [], [], []
     monkeypatch.setattr(type(font), "close", lambda self: close_calls.append(self))
-    cls = [module.MetricsInspector if index == 0 else None,
-           module.AnchorComponentInspector if index == 1 else None,
-           module.UnicodeOrderExplorer if index == 2 else None][index]
+    cls = [
+        module.MetricsInspector if index == 0 else None,
+        module.AnchorComponentInspector if index == 1 else None,
+        module.UnicodeOrderExplorer if index == 2 else None,
+    ][index]
     original_controller = cls.__init__
+
     def capture_controller(self, *args, **kwargs):
         original_controller(self, *args, **kwargs)
         controllers.append(self)
+
     monkeypatch.setattr(cls, "__init__", capture_controller)
     widgets = importlib.import_module("fontlabapp.qt.widgets")
     original_dialog = widgets.OwnedWidget.__init__
+
     def capture_dialog(self, *args, **kwargs):
         original_dialog(self, *args, **kwargs)
         dialogs.append(self)
+
     monkeypatch.setattr(widgets.OwnedWidget, "__init__", capture_dialog)
     original_preview = env.native.Preview.__init__
     first = ValueError("preview allocated then construction failed")
     original_closes = []
+
     def broken(self, *args, **kwargs):
         original_preview(self, *args, **kwargs)
         children.append(self)
@@ -129,12 +144,14 @@ def test_existing_composition_nested_preview_failure_keeps_recoverable_owner(
         if refuse:
             monkeypatch.setattr(self, "close", lambda: False)
         raise first
+
     monkeypatch.setattr(env.native.Preview, "__init__", broken)
     with pytest.raises(BaseException) as caught:
         module.show(font, env.parent)
     child, controller, outer = children[0], controllers[0], dialogs[0]
     initial = {
-        "composition": module.__name__, "refuse": refuse,
+        "composition": module.__name__,
+        "refuse": refuse,
         "primary_preserved": contains(caught.value, first),
         "error_has_owner": hasattr(caught.value, "owner"),
         "error_owner_is_nested": getattr(caught.value, "owner", None) is child,
@@ -154,9 +171,13 @@ def test_existing_composition_nested_preview_failure_keeps_recoverable_owner(
         initial["after_destroy_complete"] = child._close_complete
         monkeypatch.setattr(child, "close", original_closes[0])
     retried = controller.release()
-    initial.update(retry_result=retried, retry_child_complete=child._close_complete,
-                   retry_outer_closed=outer.closed, source_preserved=font == before,
-                   borrowed_close_calls=len(close_calls))
+    initial.update(
+        retry_result=retried,
+        retry_child_complete=child._close_complete,
+        retry_outer_closed=outer.closed,
+        source_preserved=font == before,
+        borrowed_close_calls=len(close_calls),
+    )
     try:
         assert contains(caught.value, first)
         assert font == before and not close_calls
@@ -175,50 +196,66 @@ def test_existing_composition_browser_failure_separates_outer_and_nested_close_p
     font, children, controllers, dialogs, close_calls = owned_font(), [], [], [], []
     before = deepcopy(font)
     monkeypatch.setattr(type(font), "close", lambda self: close_calls.append(self))
-    cls = [module.MetricsInspector if index == 0 else None,
-           module.AnchorComponentInspector if index == 1 else None,
-           module.UnicodeOrderExplorer if index == 2 else None][index]
+    cls = [
+        module.MetricsInspector if index == 0 else None,
+        module.AnchorComponentInspector if index == 1 else None,
+        module.UnicodeOrderExplorer if index == 2 else None,
+    ][index]
     original_controller = cls.__init__
+
     def capture_controller(self, *args, **kwargs):
         original_controller(self, *args, **kwargs)
         controllers.append(self)
+
     monkeypatch.setattr(cls, "__init__", capture_controller)
     widgets = importlib.import_module("fontlabapp.qt.widgets")
     original_dialog = widgets.OwnedWidget.__init__
+
     def capture_dialog(self, *args, **kwargs):
         original_dialog(self, *args, **kwargs)
         dialogs.append(self)
+
     monkeypatch.setattr(widgets.OwnedWidget, "__init__", capture_dialog)
     original_browser = env.native.Browser.__init__
     first = ValueError("browser allocated then construction failed")
     original_closes = []
+
     def broken(self, *args, **kwargs):
         original_browser(self, *args, **kwargs)
         children.append(self)
         original_closes.append(self.close)
         monkeypatch.setattr(self, "close", lambda: False)
         raise first
+
     monkeypatch.setattr(env.native.Browser, "__init__", broken)
     with pytest.raises(BaseExceptionGroup) as caught:
         module.show(font, env.parent)
     child, controller, outer = children[0], controllers[0], dialogs[0]
     initial = {
-        "composition": module.__name__, "failure": "Browser.close returns False",
+        "composition": module.__name__,
+        "failure": "Browser.close returns False",
         "primary_preserved": contains(caught.value, first),
         "error_owner_is_browser": caught.value.owner is child,
         "controller_owns_nested_as_outer": controller.owned is child,
         "controller_retained": controller in module._HANDLES,
-        "outer_closed": outer.closed, "child_complete": child._close_complete,
+        "outer_closed": outer.closed,
+        "child_complete": child._close_complete,
         "child_connections": len(child.connections),
     }
     monkeypatch.setattr(child, "close", original_closes[0])
     retried = controller.release()
-    initial.update(retry_result=retried, retry_child_complete=child._close_complete,
-                   retry_preview_complete=child.preview._close_complete,
-                   retry_retained=controller in module._HANDLES,
-                   source_preserved=font == before, borrowed_close_calls=len(close_calls))
+    initial.update(
+        retry_result=retried,
+        retry_child_complete=child._close_complete,
+        retry_preview_complete=child.preview._close_complete,
+        retry_retained=controller in module._HANDLES,
+        source_preserved=font == before,
+        borrowed_close_calls=len(close_calls),
+    )
     assert contains(caught.value, first) and font == before and not close_calls
-    assert retried and controller._released and child._close_complete and outer.closed, initial
+    assert (
+        retried and controller._released and child._close_complete and outer.closed
+    ), initial
 
 
 @pytest.mark.parametrize("index", [0, 1, 2, 3])
@@ -233,35 +270,49 @@ def test_composition_constructor_error_retains_nested_and_outer_until_both_ack(
     monkeypatch.delitem(sys.modules, "fontlabapp.fontui.fonts", raising=False)
     audit = importlib.import_module("fontlabapp.fontui.tabular_audit")
     module = [*env.modules, audit][index]
-    cls = [env.modules[0].MetricsInspector, env.modules[1].AnchorComponentInspector,
-           env.modules[2].UnicodeOrderExplorer, audit.TabularAudit][index]
+    cls = [
+        env.modules[0].MetricsInspector,
+        env.modules[1].AnchorComponentInspector,
+        env.modules[2].UnicodeOrderExplorer,
+        audit.TabularAudit,
+    ][index]
     font = owned_font()
     before = deepcopy(font)
     borrowed_closes, controllers, children, dialogs = [], [], [], []
     monkeypatch.setattr(type(font), "close", lambda self: borrowed_closes.append(self))
     original_controller = cls.__init__
+
     def capture(self, *args, **kwargs):
         original_controller(self, *args, **kwargs)
         controllers.append(self)
+
     monkeypatch.setattr(cls, "__init__", capture)
     widgets = importlib.import_module("fontlabapp.qt.widgets")
     original_outer_init = widgets.OwnedWidget.__init__
+
     def capture_outer(self, *args, **kwargs):
         original_outer_init(self, *args, **kwargs)
         dialogs.append(self)
+
     monkeypatch.setattr(widgets.OwnedWidget, "__init__", capture_outer)
     original_outer_close = widgets.OwnedWidget.close
     monkeypatch.setattr(widgets.OwnedWidget, "close", lambda self: False)
     child_class = getattr(env.native, child_kind)
     original_init = child_class.__init__
-    first = KeyboardInterrupt("original construction interrupt") if interrupt else ValueError("original construction failure")
+    first = (
+        KeyboardInterrupt("original construction interrupt")
+        if interrupt
+        else ValueError("original construction failure")
+    )
     child_closes = []
+
     def fail_after_init(self, *args, **kwargs):
         original_init(self, *args, **kwargs)
         children.append(self)
         child_closes.append(self.close)
         monkeypatch.setattr(self, "close", lambda: False)
         raise first
+
     monkeypatch.setattr(child_class, "__init__", fail_after_init)
     with pytest.raises(BaseExceptionGroup) as caught:
         module.show(World(font) if index == 3 else font, env.parent)
@@ -305,12 +356,14 @@ def test_audit_font_browser_postinit_failure_keeps_entire_nested_tree(
     font = owned_font()
     before = deepcopy(font)
     first = ValueError("font chooser fully initialized before failure")
+
     def broken(self, *args, **kwargs):
         original_init(self, *args, **kwargs)
         children.append(self)
         original_closes.append(self.close)
         monkeypatch.setattr(self, "close", lambda: False)
         raise first
+
     monkeypatch.setattr(fonts.FontBrowser, "__init__", broken)
     with pytest.raises(BaseExceptionGroup) as caught:
         module.show(World(font), env.parent)

@@ -424,8 +424,6 @@ def test_actual_original_chart_draws_lines_bars_and_contains_failures(
             assert masters.painter.calls[-1][0] == "end"
 
 
-
-
 def test_external_original_defaults_and_signals_when_requested_then_match(request):
     import ast
     import json

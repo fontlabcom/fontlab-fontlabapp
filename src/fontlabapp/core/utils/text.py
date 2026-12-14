@@ -30,6 +30,7 @@
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 from typing import Any
+
 try:
     from unicodedata2 import normalize  # optional extra "unicode": newer Unicode data
 except ImportError:
@@ -110,7 +111,7 @@ def to_pre(msg: Any) -> Any:
     return f"""<pre>{escape(msg)}\n</pre>"""
 
 
-def to_html(msg: Any, md: Any=False, styled: Any=False, css: Any="") -> Any:
+def to_html(msg: Any, md: Any = False, styled: Any = False, css: Any = "") -> Any:
     if md:
         msg = _markdown_to_html(msg)
     if styled:
@@ -118,7 +119,7 @@ def to_html(msg: Any, md: Any=False, styled: Any=False, css: Any="") -> Any:
     return msg.strip() + "\n"
 
 
-def style_html(html: Any, styled: Any=True, css: Any="") -> Any:
+def style_html(html: Any, styled: Any = True, css: Any = "") -> Any:
     if styled:
         body_css = """body {font-family:'.AppleSystemUIFont','MS Shell Dlg 2';} p, li { white-space: pre-wrap; } p {margin-top:8px; margin-bottom:8px; margin-left:0px; margin-right:0px; -qt-block-indent:0; text-indent:0px; } a:link{text-decoration:none;} a:visited{text-decoration:none;} a:hover{text-decoration:underline;} a:active{text-decoration:underline;}"""
         html = f"""<html><head><meta name="qrichtext" content="1" /><style type="text/css">{body_css}</style></head><body style="{css}">{html}</body></html>"""
@@ -146,7 +147,9 @@ def _markdown_to_html(markdown: Any) -> Any:
             from PythonQt.QtGui import QTextEdit
         except ModuleNotFoundError as error:
             if error.name in {"PythonQt", "PythonQt.QtGui"}:
-                raise RuntimeError("Markdown conversion requires fontlab-fontlabapp[markdown] or FontLab Qt") from error
+                raise RuntimeError(
+                    "Markdown conversion requires fontlab-fontlabapp[markdown] or FontLab Qt"
+                ) from error
             raise
         qtmd = QTextEdit()
     html = ""
@@ -154,18 +157,17 @@ def _markdown_to_html(markdown: Any) -> Any:
         html = _py_markdown_to_html(markdown, pymd).replace("\n", "")
     elif qtmd:
         html = _qt_markdown_to_html(markdown, qtmd).replace("\n", "")
-    paragraphs = parse_html("<root>" + html + "</root>").getElementsByTagName("p") if html else []
+    paragraphs = (
+        parse_html("<root>" + html + "</root>").getElementsByTagName("p")
+        if html
+        else []
+    )
     if html and "\n" not in markdown and len(paragraphs) == 1:
-        html = "".join(
-            [
-                t.toxml()
-                for t in paragraphs[0].childNodes
-            ]
-        )
+        html = "".join([t.toxml() for t in paragraphs[0].childNodes])
     return html.strip()
 
 
-def slugify(text: Any, delim: Any="_") -> Any:
+def slugify(text: Any, delim: Any = "_") -> Any:
     """
     Generate an ASCII-only slug.
     """

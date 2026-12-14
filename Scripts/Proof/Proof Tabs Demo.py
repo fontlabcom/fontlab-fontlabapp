@@ -52,21 +52,39 @@ def main() -> None:
     from fly.ap.proof.random import generate
     from fly.ap.proof.tabs.named import open_named_tab
     from fly.ap.proof.tabs.text import open_text_tab
-    from fly.ap.qt.dialogs import create_message_box, run_message_box, run_standard_message_box
+    from fly.ap.qt.dialogs import (
+        create_message_box,
+        run_message_box,
+        run_standard_message_box,
+    )
 
     qt = fly.qt
     parent = fly.fl.MainWindow()
     kind = qt.QtGui.QMessageBox
     text = generate(MODE, rng=random.Random(SEED))
     package = current_package()
-    summary = "Open a font to open sample tabs." if package is None else "Sample proofs are ready."
-    box = create_message_box(qt.QtGui, TITLE, summary, "Information", (parent,), detail="\n".join(sample_lines(generate, proof_lines)))
+    summary = (
+        "Open a font to open sample tabs."
+        if package is None
+        else "Sample proofs are ready."
+    )
+    box = create_message_box(
+        qt.QtGui,
+        TITLE,
+        summary,
+        "Information",
+        (parent,),
+        detail="\n".join(sample_lines(generate, proof_lines)),
+    )
     box.setWindowTitle(TITLE)
     run_message_box(box, kind.Ok)
     if package is None:
         return
     choices = (
-        ("the seeded random words", lambda: open_text_tab(text, expected_id=package.id)),
+        (
+            "the seeded random words",
+            lambda: open_text_tab(text, expected_id=package.id),
+        ),
         (
             "the context rows for n and o",
             lambda: open_named_tab(
@@ -79,12 +97,25 @@ def main() -> None:
             f"Open {label} in a new text tab on {package.master}? "
             "It snapshots and restores every shape's active flag."
         )
-        if run_standard_message_box(qt, parent, TITLE, question, "Question", kind.Yes | kind.No, kind.No) != kind.Yes:
+        if (
+            run_standard_message_box(
+                qt, parent, TITLE, question, "Question", kind.Yes | kind.No, kind.No
+            )
+            != kind.Yes
+        ):
             continue
         try:
             opener()
-        except (ValueError, RuntimeError, TimeoutError, TypeError, ExceptionGroup) as error:
-            run_standard_message_box(qt, parent, TITLE, f"No tab for {label}: {error}", "Warning", kind.Ok)
+        except (
+            ValueError,
+            RuntimeError,
+            TimeoutError,
+            TypeError,
+            ExceptionGroup,
+        ) as error:
+            run_standard_message_box(
+                qt, parent, TITLE, f"No tab for {label}: {error}", "Warning", kind.Ok
+            )
 
 
 if __name__ == "__main__":

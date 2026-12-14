@@ -5,13 +5,14 @@
 Original inspiration: Alex Slobzheninov, https://github.com/slobzheninov/Glyphs-Scripts.
 Preserves selected OR active slot capture and exact typed native writer semantics.
 """
+
 from itertools import pairwise
 from time import monotonic
 from typing import Any
 from fontlabapp.core import scripting
 from fontlabapp.studios._kerning_ui import Panel, button
 
-TITLE = 'Delete Kerning Pair From All Masters'
+TITLE = "Delete Kerning Pair From All Masters"
 selection = scripting.layer_selection_api()
 kerning = scripting.kerning_tool_backends().batch
 
@@ -83,21 +84,37 @@ def plan() -> dict:
     removed = sum(len(values) for values in edits.values())
     return {
         "removed": removed,
-        "package": package, "pairs": pairs, "edits": edits, "before": before,
+        "package": package,
+        "pairs": pairs,
+        "edits": edits,
+        "before": before,
         "overrides": list(dict.fromkeys(overrides)),
     }
 
 
 def identity(package: Any, pairs: list) -> tuple:
     """Capture immutable selected positions and shown layer identities."""
-    return (package.id, tuple((row.block_id, row.index, row.glyph_name,
-                              str(row.layer.name), bool(row.layer.isMasterLayer),
-                              getattr(row, "glyph_id", None), getattr(row, "layer_id", None))
-                             for pair in pairs for row in pair))
+    return (
+        package.id,
+        tuple(
+            (
+                row.block_id,
+                row.index,
+                row.glyph_name,
+                str(row.layer.name),
+                bool(row.layer.isMasterLayer),
+                getattr(row, "glyph_id", None),
+                getattr(row, "layer_id", None),
+            )
+            for pair in pairs
+            for row in pair
+        ),
+    )
 
 
 class DeleteStage:
     """Keep all-master deletes separate from preview and recapture before writing."""
+
     def __init__(self, package: Any = scripting.current_package) -> None:
         self.package = package
         self.accepted: dict | None = None
@@ -109,22 +126,32 @@ class DeleteStage:
         self.accepted = None
         result = plan()
         source = self.package()
-        if source is None or source.id != result['package'].id:
-            raise ValueError('The original font changed; reopen this tool.')
-        result['identity'] = identity(result['package'], result['pairs'])
+        if source is None or source.id != result["package"].id:
+            raise ValueError("The original font changed; reopen this tool.")
+        result["identity"] = identity(result["package"], result["pairs"])
         self.accepted = result
         return result
 
     def apply(self) -> dict:
         data, self.accepted = self.accepted, None
         if data is None:
-            raise ValueError('Preview Changes before deleting selected pairs.')
+            raise ValueError("Preview Changes before deleting selected pairs.")
         package, pairs = selected_pairs()
         source = self.package()
-        if source is None or source.id != package.id or identity(package, pairs) != data['identity']:
-            raise ValueError('Selected pairs changed; Preview Changes again.')
-        changed = kerning.write_kerning(package, data['edits'], TITLE, expected=data['before'])
-        return {'removed': data['removed'], 'changed': changed, 'overrides': data['overrides']}
+        if (
+            source is None
+            or source.id != package.id
+            or identity(package, pairs) != data["identity"]
+        ):
+            raise ValueError("Selected pairs changed; Preview Changes again.")
+        changed = kerning.write_kerning(
+            package, data["edits"], TITLE, expected=data["before"]
+        )
+        return {
+            "removed": data["removed"],
+            "changed": changed,
+            "overrides": data["overrides"],
+        }
 
 
 def run() -> dict:
@@ -136,15 +163,24 @@ def run() -> dict:
 
 class DeletePanel(Panel):
     """Display every affected pair/master and retain overriding exceptions."""
+
     def __init__(self, tool: Any) -> None:
         super().__init__(tool)
         self.stage = DeleteStage(tool.shell.package)
-        self.grid = self.table(['Pair', 'Master', 'Action'])
-        self.subtitle.setText('Select at least two consecutive Glyph-window slots. Delete their class or glyph records on every master; exceptions remain.')
-        button(self.widget, self.layout, 'Discard deletion preview', self.refresh)
-        tool.shell.set_actions(self.widget, refresh=self.refresh, preview=self.preview,
-                               apply=self.apply, ready=self.stage.ready, dirty=self.stage.ready,
-                               apply_label='Delete selected pairs on all masters')
+        self.grid = self.table(["Pair", "Master", "Action"])
+        self.subtitle.setText(
+            "Select at least two consecutive Glyph-window slots. Delete their class or glyph records on every master; exceptions remain."
+        )
+        button(self.widget, self.layout, "Discard deletion preview", self.refresh)
+        tool.shell.set_actions(
+            self.widget,
+            refresh=self.refresh,
+            preview=self.preview,
+            apply=self.apply,
+            ready=self.stage.ready,
+            dirty=self.stage.ready,
+            apply_label="Delete selected pairs on all masters",
+        )
 
     def refresh(self) -> None:
         self.stage.accepted = None
@@ -153,14 +189,25 @@ class DeletePanel(Panel):
     def preview(self) -> None:
         self.refresh()
         data = self.stage.preview()
-        self.grid.set_rows([(' · '.join(name for name, mode in pair), master, (master, 'Delete'))
-                            for master, values in data['edits'].items() for pair in values])
-        left, right = data['pairs'][0]
+        self.grid.set_rows(
+            [
+                (" · ".join(name for name, mode in pair), master, (master, "Delete"))
+                for master, values in data["edits"].items()
+                for pair in values
+            ]
+        )
+        left, right = data["pairs"][0]
         self.tool.show_pair(left.glyph_name, right.glyph_name, str(left.layer.name))
-        self.tool.say(f"{data['removed']} records to remove. " + '; '.join(data['overrides']))
+        self.tool.say(
+            f"{data['removed']} records to remove. " + "; ".join(data["overrides"])
+        )
 
     def apply(self) -> None:
         result = self.stage.apply()
-        self.tool.say(f"Removed {result['removed']} pair/master records." if result['changed'] else 'No kerning to delete for the selected pairs.')
+        self.tool.say(
+            f"Removed {result['removed']} pair/master records."
+            if result["changed"]
+            else "No kerning to delete for the selected pairs."
+        )
         if self.tool.preview is not None:
             self.tool.preview.refresh()

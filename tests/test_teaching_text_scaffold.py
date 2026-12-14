@@ -11,13 +11,17 @@ from _text_lab import button, lab  # noqa: F401
 
 def test_scaffold_when_valid_then_parseable_source_with_title_as_data(lab):  # noqa: F811
     module, shown = lab("scaffold")
-    source = module.scaffold("AuditWidths", "It's \"odd\"\nline")
+    source = module.scaffold("AuditWidths", 'It\'s "odd"\nline')
     tree = ast.parse(source)
-    assert any(isinstance(n, ast.ClassDef) and n.name == "AuditWidths" for n in tree.body)
-    assert "TITLE: str = " + repr("It's \"odd\"\nline") in source
+    assert any(
+        isinstance(n, ast.ClassDef) and n.name == "AuditWidths" for n in tree.body
+    )
+    assert "TITLE: str = " + repr('It\'s "odd"\nline') in source
 
 
-@pytest.mark.parametrize("name", ["", "1x", "class", "fl", "main", "bad name", "TITLE", "print"])
+@pytest.mark.parametrize(
+    "name", ["", "1x", "class", "fl", "main", "bad name", "TITLE", "print"]
+)
 def test_scaffold_when_not_a_class_identifier_then_refused(lab, name):  # noqa: F811
     module, shown = lab("scaffold")
     with pytest.raises(ValueError, match="class identifier"):
@@ -29,7 +33,10 @@ def test_dialog_when_next_then_preview_page_shows_source(lab):  # noqa: F811
     dialog = module.build(None)
     assert dialog.pages.currentIndex == 0
     button(dialog, "Next: Review Python").click()
-    assert dialog.pages.currentIndex == 1 and "class MyFontTool" in dialog.output.toPlainText()
+    assert (
+        dialog.pages.currentIndex == 1
+        and "class MyFontTool" in dialog.output.toPlainText()
+    )
     button(dialog, "Back").click()
     assert dialog.pages.currentIndex == 0
     assert dialog.status.text().startswith("Python ready")

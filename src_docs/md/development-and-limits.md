@@ -47,7 +47,6 @@ Glyph creation uses `fontpr.set_glyph(create=True)` and checks the created resul
 
 Earlier releases have bounded native receipts in CHANGELOG. Those receipts do not qualify later shared writers or the full migration. Zone serializer ABI/payload preservation remains open; the route-A zone and metrics writers have no native receipt yet. Current text, NUL/IME, printer/OS, cache/history, font preservation and UI lifecycle holds are listed in [TODO](https://github.com/fontlabcom/fontlab-fontlabapp/blob/a5a8732e4cdf2cd5a5bfb75f51f33708868cdec3/TODO.md). Native proof requires installed artifacts in owned FontLab fixtures, exact source hashes, complete state comparison, real controls, Undo/Redo and saved reopening for writers. Source and standalone Qt checks do not qualify native behavior.
 
-
 ## Documentation builds
 
 Use a separate Python 3.13 environment with the exact hash-locked `src_docs/requirements.txt`; run `sh src_docs/build.sh` and `python -m unittest discover -s tests_docs -v`. ProperDocs builds the site with fly-january 0.4.0 or later (remote theme assets), FontLab chrome and local search. The every-main workflow builds source X and independently qualifies generated child Y using X’s epoch and source identity; unexpected tracked, ignored or untracked output and concurrent changes refuse publication. This is a generated-docs commit pipeline only. Private Pages configuration, requests and deployment remain owner-held.

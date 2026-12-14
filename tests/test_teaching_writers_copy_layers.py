@@ -17,7 +17,14 @@ def mod():
 
 class Node:
     def __init__(self, x=0, y=0, on=True, props=None):
-        self.x, self.y, self.nodeState, self.name, self._on, self._props = x, y, 0x21, "", on, props or {}
+        self.x, self.y, self.nodeState, self.name, self._on, self._props = (
+            x,
+            y,
+            0x21,
+            "",
+            on,
+            props or {},
+        )
 
     def isOn(self):
         return self._on
@@ -31,7 +38,13 @@ class Node:
 
 class Contour:
     def __init__(self, nodes=None, props=None):
-        self._nodes, self.closed, self.isTT, self.name, self._props = nodes or [Node(), Node(1, 1)], True, False, "c", props or {}
+        self._nodes, self.closed, self.isTT, self.name, self._props = (
+            nodes or [Node(), Node(1, 1)],
+            True,
+            False,
+            "c",
+            props or {},
+        )
 
     def nodes(self):
         return list(self._nodes)
@@ -51,7 +64,11 @@ class Shape:
     def __init__(self, contours=None, component=False):
         self.isComponent, self.name, self.transform = component, "s", Tx()
         self.shapeData = NS(name="d", note="n")
-        self.contours, self.selected, self.active = contours if contours is not None else [Contour()], True, True
+        self.contours, self.selected, self.active = (
+            contours if contours is not None else [Contour()],
+            True,
+            True,
+        )
 
     def clone(self):
         return Shape([Contour() for _ in self.contours])
@@ -59,9 +76,21 @@ class Shape:
 
 class Layer:
     def __init__(self, name="Regular", shapes=None, anchors=(), width=500.0, **flags):
-        self.name, self.shapes, self.anchors, self.advanceWidth = name, shapes if shapes is not None else [Shape()], list(anchors), width
-        self.isNull = self.autoLayer = self.isLocked = self.isService = self.hasHints = self.hasTTH = self.isMasterLayer = False
-        self.guidelines, self.metricsLeft, self.metricsRight, self.metricsWidth = [], "", "", ""
+        self.name, self.shapes, self.anchors, self.advanceWidth = (
+            name,
+            shapes if shapes is not None else [Shape()],
+            list(anchors),
+            width,
+        )
+        self.isNull = self.autoLayer = self.isLocked = self.isService = (
+            self.hasHints
+        ) = self.hasTTH = self.isMasterLayer = False
+        self.guidelines, self.metricsLeft, self.metricsRight, self.metricsWidth = (
+            [],
+            "",
+            "",
+            "",
+        )
         self.mask = None
         self.__dict__.update(flags)
 
@@ -106,7 +135,18 @@ class Font:
 
 def test_checked_name_when_reserved_or_blank_then_refused_else_returned(mod):
     assert mod.checked_name("Bold") == "Bold"
-    for bad in ("", " ", "a@b", "a#b", "|temp|x", "Mask1", "img.x", "BW.x", "a\x01", "a b"):
+    for bad in (
+        "",
+        " ",
+        "a@b",
+        "a#b",
+        "|temp|x",
+        "Mask1",
+        "img.x",
+        "BW.x",
+        "a\x01",
+        "a b",
+    ):
         with pytest.raises(ValueError, match="nonempty layer name"):
             mod.checked_name(bad)
 
@@ -122,14 +162,21 @@ def test_collision_when_each_mode_then_names_and_backup(mod):
         mod.collision("L", "", "Incoming + suffix", True)
 
 
-def test_registered_fonts_and_resolve_when_states_then_pairs_or_refused(mod, monkeypatch):
+def test_registered_fonts_and_resolve_when_states_then_pairs_or_refused(
+    mod, monkeypatch
+):
     import fontlabapp.core.scripting as scripting
 
     fonts = {1: Font(1, {}), 2: Font(2, {}), 3: Font(3, {}, upm=2048)}
     fl = NS(
         flPackage=lambda item: item,
         flWorkspace=NS(instance=lambda: NS(packages=lambda: list(fonts.values()))),
-        AllFonts=lambda: [NS(id=1, path="/a"), NS(id=2, path=""), NS(id=3, path="/c"), NS(id=9, path="/z")],
+        AllFonts=lambda: [
+            NS(id=1, path="/a"),
+            NS(id=2, path=""),
+            NS(id=3, path="/c"),
+            NS(id=9, path="/z"),
+        ],
     )
     monkeypatch.setitem(sys.modules, "fontlab", fl)
     reg = mod.registered_fonts()
@@ -148,8 +195,13 @@ def test_registered_fonts_and_resolve_when_states_then_pairs_or_refused(mod, mon
 
 
 def test_layer_data_when_normal_then_snapshot_and_when_bad_then_errors(mod):
-    data = mod.layer_data(Layer(anchors=[anchor("top", 5, 6), anchor("a", 1, 2)]), float("inf"))
-    assert data["width"] == 500.0 and data["anchors"] == (("a", 1.0, 2.0), ("top", 5.0, 6.0))
+    data = mod.layer_data(
+        Layer(anchors=[anchor("top", 5, 6), anchor("a", 1, 2)]), float("inf")
+    )
+    assert data["width"] == 500.0 and data["anchors"] == (
+        ("a", 1.0, 2.0),
+        ("top", 5.0, 6.0),
+    )
     assert data["shapes"][0][4][0][3][0] == (0.0, 0.0, True, 1, "")
     with pytest.raises(TimeoutError, match="expired"):
         mod.layer_data(Layer(), 0.0)
@@ -172,7 +224,11 @@ def test_layer_data_when_normal_then_snapshot_and_when_bad_then_errors(mod):
         (Layer(shapes=[Shape(component=True)]), True, "components"),
         (Layer(shapes=[Shape([Contour(props={"k": 1})])]), True, "custom"),
         (Layer(shapes=[Shape([Contour([Node(props={"k": 1})])])]), True, "custom"),
-        (Layer(shapes=[Shape([Contour([Node(props={"corner_smooth": 0})])])]), True, "custom"),
+        (
+            Layer(shapes=[Shape([Contour([Node(props={"corner_smooth": 0})])])]),
+            True,
+            "custom",
+        ),
         (Layer(anchors=[anchor("a", 0, 0), anchor("a", 1, 1)]), False, "repeated"),
     ],
 )
@@ -192,18 +248,48 @@ def world(monkeypatch):
     import fontlabapp.core.history.glyphs as history
 
     calls = NS(commit=None, refusal=None)
-    monkeypatch.setattr(history, "refusal", lambda facts, name, op: calls.refusal if name == "Locked" else "")
+    monkeypatch.setattr(
+        history,
+        "refusal",
+        lambda facts, name, op: calls.refusal if name == "Locked" else "",
+    )
     monkeypatch.setattr(history, "scan_auto_facts", lambda font: "facts")
     monkeypatch.setattr(history, "component_history", lambda shape: ["h"])
-    monkeypatch.setattr(anchors, "anchor_points", lambda layer: {a.name: (a.point.x(), a.point.y()) for a in layer.anchors})
+    monkeypatch.setattr(
+        anchors,
+        "anchor_points",
+        lambda layer: {a.name: (a.point.x(), a.point.y()) for a in layer.anchors},
+    )
     monkeypatch.setattr(anchors, "require_safe", lambda items, facts: None)
-    monkeypatch.setattr(anchors, "prepare", lambda stage, edits: [(a, n, p) for a, n, p in edits])
-    monkeypatch.setattr(anchors, "write", lambda target, steps: setattr(target, "anchors", [anchor(n, *p) for a, n, p in steps if a == "set"]))
+    monkeypatch.setattr(
+        anchors, "prepare", lambda stage, edits: [(a, n, p) for a, n, p in edits]
+    )
+    monkeypatch.setattr(
+        anchors,
+        "write",
+        lambda target, steps: setattr(
+            target, "anchors", [anchor(n, *p) for a, n, p in steps if a == "set"]
+        ),
+    )
     import fontlabapp.masters.layers.writer as lw
 
     monkeypatch.setattr(lw, "settle", lambda layer: None)
-    src = Font(1, {"A": Glyph(Layer("Light", anchors=[anchor("top", 5, 6)]), Layer("Bad", hasHints=True))})
-    dst = Font(2, {"A": Glyph(Layer("Regular", anchors=[anchor("top", 0, 0)]), Layer("Extra")), "Locked": Glyph(Layer("Regular"))})
+    src = Font(
+        1,
+        {
+            "A": Glyph(
+                Layer("Light", anchors=[anchor("top", 5, 6)]),
+                Layer("Bad", hasHints=True),
+            )
+        },
+    )
+    dst = Font(
+        2,
+        {
+            "A": Glyph(Layer("Regular", anchors=[anchor("top", 0, 0)]), Layer("Extra")),
+            "Locked": Glyph(Layer("Regular")),
+        },
+    )
     src._glyphs["Locked"] = Glyph(Layer("Light"))
     return NS(src=src, dst=dst, calls=calls)
 
@@ -213,7 +299,9 @@ def note(rows, i=0):
 
 
 def run(mod, world, mappings, mode="Overwrite", suffix=".c", names=("A",)):
-    return mod.survey(world.src, world.dst, list(names), mappings, mode, suffix, "facts")
+    return mod.survey(
+        world.src, world.dst, list(names), mappings, mode, suffix, "facts"
+    )
 
 
 def test_survey_when_inputs_missing_or_duplicate_then_refused(mod, world):
@@ -227,15 +315,23 @@ def test_survey_when_inputs_missing_or_duplicate_then_refused(mod, world):
 
 def test_survey_when_overwrite_then_row_has_data_and_before(mod, world):
     row = run(mod, world, [("Light", "Regular")])[0]
-    assert row["note"] == "" and row["target"] == "Regular" and row["data"]["width"] == 500.0
+    assert (
+        row["note"] == ""
+        and row["target"] == "Regular"
+        and row["data"]["width"] == 500.0
+    )
     assert row["before"]["anchors"] == (("top", 0.0, 0.0),)
 
 
 def test_survey_when_row_unusable_then_kept_with_reason(mod, world):
     assert "enter a source" in note(run(mod, world, [(" ", "Regular")]))
-    assert "glyph missing" in note(run(mod, world, [("Light", "Regular")], names=("Z",)))
+    assert "glyph missing" in note(
+        run(mod, world, [("Light", "Regular")], names=("Z",))
+    )
     world.calls.refusal = "dependant"
-    assert note(run(mod, world, [("Light", "Regular")], names=("Locked",))) == "dependant"
+    assert (
+        note(run(mod, world, [("Light", "Regular")], names=("Locked",))) == "dependant"
+    )
     assert "hints" in note(run(mod, world, [("Bad", "Regular")]))
     assert "layer is missing" in note(run(mod, world, [("Nope", "Regular")]))
     world.dst._glyphs["A"].layers[0].hasHints = True
@@ -258,34 +354,52 @@ def test_survey_when_incoming_suffix_then_new_name_or_existing_refused(mod, worl
     row = run(mod, world, [("Light", "Regular")], "Incoming + suffix", ".c")[0]
     assert row["target"] == "Regular.c" and row["before"] is None and row["note"] == ""
     world.dst._glyphs["A"].layers.append(Layer("Regular.c"))
-    assert "already exists" in note(run(mod, world, [("Light", "Regular")], "Incoming + suffix", ".c"))
-    assert "nonempty suffix" in note(run(mod, world, [("Light", "Regular")], "Incoming + suffix", ""))
+    assert "already exists" in note(
+        run(mod, world, [("Light", "Regular")], "Incoming + suffix", ".c")
+    )
+    assert "nonempty suffix" in note(
+        run(mod, world, [("Light", "Regular")], "Incoming + suffix", "")
+    )
 
 
 def test_survey_when_incoming_name_clashes_by_case_or_master_then_refused(mod, world):
     world.dst._glyphs["A"].layers.append(Layer("regular.c"))
-    assert "case-insensitive" in note(run(mod, world, [("Light", "Regular")], "Incoming + suffix", ".C"))
+    assert "case-insensitive" in note(
+        run(mod, world, [("Light", "Regular")], "Incoming + suffix", ".C")
+    )
     world.dst.masters.append("Regular.x")
-    assert "master layer is missing" in note(run(mod, world, [("Light", "Regular")], "Incoming + suffix", ".x"))
+    assert "master layer is missing" in note(
+        run(mod, world, [("Light", "Regular")], "Incoming + suffix", ".x")
+    )
 
 
 def test_survey_when_destination_suffix_then_backup_rules(mod, world):
     row = run(mod, world, [("Light", "Regular")], "Destination + suffix", ".b")[0]
     assert row["backup"] == "Regular.b" and row["note"] == ""
     world.dst._glyphs["A"].layers[0].isMasterLayer = True
-    assert "cannot rename" in note(run(mod, world, [("Light", "Regular")], "Destination + suffix", ".b"))
+    assert "cannot rename" in note(
+        run(mod, world, [("Light", "Regular")], "Destination + suffix", ".b")
+    )
     world.dst._glyphs["A"].layers[0].isMasterLayer = False
     world.dst._glyphs["A"].layers.append(Layer("Regular.b"))
-    assert "cannot rename" in note(run(mod, world, [("Light", "Regular")], "Destination + suffix", ".b"))
+    assert "cannot rename" in note(
+        run(mod, world, [("Light", "Regular")], "Destination + suffix", ".b")
+    )
     world.dst._glyphs["A"].layers.pop()
     world.dst.masters.append("regular.b")
-    assert "cannot rename" in note(run(mod, world, [("Light", "Regular")], "Destination + suffix", ".b"))
+    assert "cannot rename" in note(
+        run(mod, world, [("Light", "Regular")], "Destination + suffix", ".b")
+    )
 
 
 def test_survey_when_mask_then_body_and_mask_rules(mod, world):
     body = world.dst._glyphs["A"].layers[0]
     row = run(mod, world, [("Light", "Regular")], "Mask")[0]
-    assert row["mask_name"] == "mask.Regular" and row["note"] == "" and row["before"] is None
+    assert (
+        row["mask_name"] == "mask.Regular"
+        and row["note"] == ""
+        and row["before"] is None
+    )
     assert "missing, automatic" in note(run(mod, world, [("Light", "Nothing")], "Mask"))
     body.isLocked = True
     assert "missing, automatic" in note(run(mod, world, [("Light", "Regular")], "Mask"))
@@ -301,7 +415,11 @@ def test_survey_when_mask_then_body_and_mask_rules(mod, world):
 def test_make_plan_when_resolved_then_plan_has_rows(mod, world, monkeypatch):
     monkeypatch.setattr(mod, "resolve", lambda s, d: (world.src, world.dst))
     plan = mod.make_plan(1, 2, ["A"], [("Light", "Regular")], "Overwrite", ".c")
-    assert plan["source_id"] == 1 and plan["rows"][0]["note"] == "" and plan["suffix"] == ".c"
+    assert (
+        plan["source_id"] == 1
+        and plan["rows"][0]["note"] == ""
+        and plan["suffix"] == ".c"
+    )
 
 
 def test_clone_shapes_when_topology_kept_then_clones_else_refused(mod, monkeypatch):
@@ -311,7 +429,12 @@ def test_clone_shapes_when_topology_kept_then_clones_else_refused(mod, monkeypat
     monkeypatch.setattr(copies, "repair_nodes", lambda a, b: repaired.append((a, b)))
     layer = Layer(shapes=[Shape()])
     out = mod.clone_shapes(layer)
-    assert len(out) == 1 and out[0].name == "s" and out[0].selected is False and len(repaired) == 1
+    assert (
+        len(out) == 1
+        and out[0].name == "s"
+        and out[0].selected is False
+        and len(repaired) == 1
+    )
     bad = Shape()
     bad.clone = lambda: Shape([Contour()]) if False else _flipped()
     with pytest.raises(ValueError, match="topology"):
@@ -326,7 +449,11 @@ def _flipped():
 
 class Commit:
     def __init__(self, mismatches=(), run_read_back=True):
-        self.mismatches, self.pending_note, self.pending_updates = list(mismatches), "note", ("u",)
+        self.mismatches, self.pending_note, self.pending_updates = (
+            list(mismatches),
+            "note",
+            ("u",),
+        )
         self.run_read_back = run_read_back
 
 
@@ -352,8 +479,17 @@ def applied(mod, world, monkeypatch):
 
 
 def plan_for(mod, world, mappings, mode="Overwrite", suffix=".c"):
-    return {"source_id": 1, "destination_id": 2, "names": ["A"], "mappings": mappings, "mode": mode, "suffix": suffix,
-            "rows": mod.survey(world.src, world.dst, ["A"], mappings, mode, suffix, "facts")}
+    return {
+        "source_id": 1,
+        "destination_id": 2,
+        "names": ["A"],
+        "mappings": mappings,
+        "mode": mode,
+        "suffix": suffix,
+        "rows": mod.survey(
+            world.src, world.dst, ["A"], mappings, mode, suffix, "facts"
+        ),
+    }
 
 
 def test_apply_plan_when_unconfirmed_or_changed_then_refused(mod, applied):
@@ -367,13 +503,24 @@ def test_apply_plan_when_unconfirmed_or_changed_then_refused(mod, applied):
 
 def test_apply_plan_when_nothing_plannable_then_kept_counted(mod, applied):
     plan = plan_for(mod, applied, [("Bad", "Regular")])
-    assert mod.apply_plan(plan, True) == {"pending_updates": (), "pending_note": "", "changed": 0, "kept": 1}
+    assert mod.apply_plan(plan, True) == {
+        "pending_updates": (),
+        "pending_note": "",
+        "changed": 0,
+        "kept": 1,
+    }
 
 
-def test_apply_plan_when_overwrite_then_target_replaced_and_read_back_flags_mismatch(mod, applied):
+def test_apply_plan_when_overwrite_then_target_replaced_and_read_back_flags_mismatch(
+    mod, applied
+):
     plan = plan_for(mod, applied, [("Light", "Regular")])
     result = mod.apply_plan(plan, True)
-    assert result["changed"] == 1 and result["kept"] == 0 and result["pending_note"] == "note"
+    assert (
+        result["changed"] == 1
+        and result["kept"] == 0
+        and result["pending_note"] == "note"
+    )
     target = applied.dst._glyphs["A"].findLayer("Regular")
     assert target.advanceWidth == 500.0 and len(target.shapes) == 1
     assert applied.seen.missed == ["A/Regular"] or applied.seen.missed == []
@@ -385,11 +532,16 @@ def test_apply_plan_when_incoming_suffix_then_layer_added(mod, applied):
     assert applied.dst._glyphs["A"].findLayer("Regular.new") is not None
 
 
-def test_apply_plan_when_destination_suffix_then_body_renamed_and_backup_checked(mod, applied):
+def test_apply_plan_when_destination_suffix_then_body_renamed_and_backup_checked(
+    mod, applied
+):
     plan = plan_for(mod, applied, [("Light", "Regular")], "Destination + suffix", ".b")
     mod.apply_plan(plan, True)
     glyph = applied.dst._glyphs["A"]
-    assert glyph.findLayer("Regular.b") is not None and glyph.findLayer("Regular").advanceWidth == 500.0
+    assert (
+        glyph.findLayer("Regular.b") is not None
+        and glyph.findLayer("Regular").advanceWidth == 500.0
+    )
 
 
 def test_apply_plan_when_mask_then_mask_layer_created(mod, applied):
@@ -448,7 +600,9 @@ def test_apply_plan_when_attach_fails_then_error_recorded(mod, applied, monkeypa
     assert got and "did not attach" in got[0]
 
 
-def test_apply_plan_when_read_back_differs_then_missed_listed(mod, applied, monkeypatch):
+def test_apply_plan_when_read_back_differs_then_missed_listed(
+    mod, applied, monkeypatch
+):
     import fontlabapp.core.history.glyphs as history
 
     plan = plan_for(mod, applied, [("Light", "Regular")], "Destination + suffix", ".b")
@@ -464,7 +618,9 @@ def test_apply_plan_when_read_back_differs_then_missed_listed(mod, applied, monk
 
     monkeypatch.setattr(history, "commit", commit)
     mod.apply_plan(plan, True)
-    assert "A/Regular" in out and "backup differs: A" in out and "source changed: A" in out
+    assert (
+        "A/Regular" in out and "backup differs: A" in out and "source changed: A" in out
+    )
 
 
 # ---- CopyPanel with fake Qt widgets ----------------------------------------
@@ -478,7 +634,9 @@ class _Widget:
     def __init__(self, *args, **kwargs):
         self._text = args[0] if args and isinstance(args[0], str) else ""
         self._checked, self._index, self.items = False, -1, []
-        self.currentIndexChanged = self.textChanged = self.clicked = self.cellChanged = _Sig()
+        self.currentIndexChanged = self.textChanged = self.clicked = (
+            self.cellChanged
+        ) = _Sig()
 
     def text(self):  # noqa: D102
         return self._text
@@ -559,18 +717,45 @@ def panel_world(mod, monkeypatch):
     import fontlabapp.core.edit_guards as guards
     import fontlabapp.core.scripting as scripting
 
-    gui = NS(QDialog=type("QDialog", (_Widget,), {"__init__": lambda self, parent=None: _Widget.__init__(self)}),
-             QVBoxLayout=_Widget, QComboBox=_Widget, QLineEdit=_Widget, QLabel=_Widget, QPlainTextEdit=_Widget,
-             QCheckBox=_Widget, QPushButton=_Widget, QTableWidget=_Table, QTableWidgetItem=_Widget)
+    gui = NS(
+        QDialog=type(
+            "QDialog",
+            (_Widget,),
+            {"__init__": lambda self, parent=None: _Widget.__init__(self)},
+        ),
+        QVBoxLayout=_Widget,
+        QComboBox=_Widget,
+        QLineEdit=_Widget,
+        QLabel=_Widget,
+        QPlainTextEdit=_Widget,
+        QCheckBox=_Widget,
+        QPushButton=_Widget,
+        QTableWidget=_Table,
+        QTableWidgetItem=_Widget,
+    )
     monkeypatch.setitem(sys.modules, "PythonQt", NS(QtGui=gui))
     seen = NS(guarded=[], required=[], closed=[], names=[])
-    monkeypatch.setattr(scripting, "connect_guarded", lambda owner, sig, cb: seen.guarded.append(cb))
+    monkeypatch.setattr(
+        scripting, "connect_guarded", lambda owner, sig, cb: seen.guarded.append(cb)
+    )
     package = NS(id=2, fgId=2, master="Regular")
     monkeypatch.setattr(scripting, "current_package", lambda: package)
-    monkeypatch.setattr(scripting, "names_font_window_selection", lambda **kw: seen.names.append(kw) or ["A"])
-    monkeypatch.setattr(scripting, "close_script_dialog", lambda owner, event, key: seen.closed.append((event, key)))
-    monkeypatch.setattr(guards, "require_selection_window", lambda pid: seen.required.append(pid))
-    monkeypatch.setattr(mod, "registered_fonts", lambda: {1: ("/src.vfj", None), 2: ("/dst.vfj", None)})
+    monkeypatch.setattr(
+        scripting,
+        "names_font_window_selection",
+        lambda **kw: seen.names.append(kw) or ["A"],
+    )
+    monkeypatch.setattr(
+        scripting,
+        "close_script_dialog",
+        lambda owner, event, key: seen.closed.append((event, key)),
+    )
+    monkeypatch.setattr(
+        guards, "require_selection_window", lambda pid: seen.required.append(pid)
+    )
+    monkeypatch.setattr(
+        mod, "registered_fonts", lambda: {1: ("/src.vfj", None), 2: ("/dst.vfj", None)}
+    )
     seen.package = package
     seen.cls = mod.panel_type()
     return seen
@@ -579,8 +764,15 @@ def panel_world(mod, monkeypatch):
 def test_panel_when_built_then_fonts_listed_and_mapping_seeded(panel_world):
     panel = panel_world.cls()
     assert panel.source_ids == [1] and panel.source_picker.items == ["/src.vfj [1]"]
-    assert panel.destination_id == 2 and panel.names == ["A"] and panel_world.required == [2]
-    assert (panel.mapping_table.item(0, 0).text(), panel.mapping_table.item(0, 1).text()) == ("Regular", "Regular")
+    assert (
+        panel.destination_id == 2
+        and panel.names == ["A"]
+        and panel_world.required == [2]
+    )
+    assert (
+        panel.mapping_table.item(0, 0).text(),
+        panel.mapping_table.item(0, 1).text(),
+    ) == ("Regular", "Regular")
     assert "1 destination glyphs selected" in panel.status.text()
     assert len(panel_world.guarded) == 8
     panel_world.guarded[0]()  # button callbacks resolve to the bound action
@@ -608,19 +800,44 @@ def test_panel_when_preview_inputs_bad_then_refused(panel_world):
         panel.preview_copy()
 
 
-def test_panel_when_preview_then_plan_text_and_copy_applies(panel_world, mod, monkeypatch):
+def test_panel_when_preview_then_plan_text_and_copy_applies(
+    panel_world, mod, monkeypatch
+):
     panel = panel_world.cls()
     panel.mode_picker.addItems(list(mod.MODES))
     panel.mode_picker.setCurrentIndex(0)
     seen = {}
-    rows = [{"name": "A", "source": "Light", "target": "Regular", "mask_name": None, "note": ""},
-            {"name": "B", "source": "Light", "target": "Regular", "mask_name": "mask.Regular", "note": "locked"}]
-    monkeypatch.setattr(mod, "make_plan", lambda *a: seen.setdefault("args", a) and {"rows": rows})
-    monkeypatch.setattr(mod, "apply_plan", lambda plan, ok: {"changed": 1, "kept": 1, "pending_note": "later"})
+    rows = [
+        {
+            "name": "A",
+            "source": "Light",
+            "target": "Regular",
+            "mask_name": None,
+            "note": "",
+        },
+        {
+            "name": "B",
+            "source": "Light",
+            "target": "Regular",
+            "mask_name": "mask.Regular",
+            "note": "locked",
+        },
+    ]
+    monkeypatch.setattr(
+        mod, "make_plan", lambda *a: seen.setdefault("args", a) and {"rows": rows}
+    )
+    monkeypatch.setattr(
+        mod,
+        "apply_plan",
+        lambda plan, ok: {"changed": 1, "kept": 1, "pending_note": "later"},
+    )
     panel.mapping_table.setItem(0, 0, _Widget("Light"))
     panel.preview_copy()
     assert seen["args"][:4] == (1, 2, ["A"], [("Light", "Regular")])
-    assert panel.preview_field.text() == "A / Light -> Regular: Copy\nB / Light -> mask.Regular: Kept: locked"
+    assert (
+        panel.preview_field.text()
+        == "A / Light -> Regular: Copy\nB / Light -> mask.Regular: Kept: locked"
+    )
     panel.confirm_box.setChecked(True)
     panel.copy_rows()
     assert panel.status.text() == "Copied 1 layers; kept 1. One Undo step. · later"
@@ -632,7 +849,9 @@ def test_panel_when_preview_then_plan_text_and_copy_applies(panel_world, mod, mo
 def test_panel_when_copy_fails_then_plan_discarded(panel_world, mod, monkeypatch):
     panel = panel_world.cls()
     panel.plan_data = {"rows": []}
-    monkeypatch.setattr(mod, "apply_plan", lambda plan, ok: (_ for _ in ()).throw(ValueError("bad")))
+    monkeypatch.setattr(
+        mod, "apply_plan", lambda plan, ok: (_ for _ in ()).throw(ValueError("bad"))
+    )
     with pytest.raises(ValueError, match="bad"):
         panel.copy_rows()
     assert panel.plan_data is None
@@ -665,10 +884,16 @@ def test_main_when_show_fails_then_title_printed(mod, monkeypatch, capsys):
 
     seen = []
     monkeypatch.setattr(mod, "panel_type", lambda: "panel")
-    monkeypatch.setattr(scripting, "show_script_dialog", lambda panel, key: seen.append((panel, key)))
+    monkeypatch.setattr(
+        scripting, "show_script_dialog", lambda panel, key: seen.append((panel, key))
+    )
     mod.main()
     assert seen == [("panel", mod.KEY)]
-    monkeypatch.setattr(scripting, "show_script_dialog", lambda panel, key: (_ for _ in ()).throw(ValueError("nope")))
+    monkeypatch.setattr(
+        scripting,
+        "show_script_dialog",
+        lambda panel, key: (_ for _ in ()).throw(ValueError("nope")),
+    )
     mod.main()
     assert capsys.readouterr().out == f"{mod.TITLE}: nope\n"
 
@@ -692,7 +917,9 @@ def capture_commit(monkeypatch, applied, after=None):
     return seen
 
 
-def test_apply_plan_when_new_mask_then_body_in_undo_set_and_read_back_checks_mask(mod, applied, monkeypatch):
+def test_apply_plan_when_new_mask_then_body_in_undo_set_and_read_back_checks_mask(
+    mod, applied, monkeypatch
+):
     plan = plan_for(mod, applied, [("Light", "Regular")], "Mask")
     glyph = applied.dst._glyphs["A"]
     body = glyph.layers[0]
@@ -709,11 +936,18 @@ def test_apply_plan_when_new_mask_then_body_in_undo_set_and_read_back_checks_mas
     seen = capture_commit(monkeypatch, applied)
     mod.apply_plan(plan, True)
     assert seen.existing == [body]  # a new mask: the body is what Undo must cover
-    assert seen.missed == []  # read-back compared the mask (the body differs from the data)
-    assert body.anchors[0].point.x() == 0 and glyph.findLayer("mask.Regular").anchors[0].point.x() == 5
+    assert (
+        seen.missed == []
+    )  # read-back compared the mask (the body differs from the data)
+    assert (
+        body.anchors[0].point.x() == 0
+        and glyph.findLayer("mask.Regular").anchors[0].point.x() == 5
+    )
 
 
-def test_apply_plan_when_mask_exists_then_only_mask_in_undo_set(mod, applied, monkeypatch):
+def test_apply_plan_when_mask_exists_then_only_mask_in_undo_set(
+    mod, applied, monkeypatch
+):
     glyph = applied.dst._glyphs["A"]
     body = glyph.layers[0]
     mask = body.getMaskLayer(True)
@@ -724,7 +958,9 @@ def test_apply_plan_when_mask_exists_then_only_mask_in_undo_set(mod, applied, mo
     assert seen.existing == [mask] and seen.missed == []
 
 
-def test_apply_plan_when_target_or_backup_becomes_null_then_read_back_names_them(mod, applied, monkeypatch):
+def test_apply_plan_when_target_or_backup_becomes_null_then_read_back_names_them(
+    mod, applied, monkeypatch
+):
     plan = plan_for(mod, applied, [("Light", "Regular")], "Destination + suffix", ".b")
     glyph = applied.dst._glyphs["A"]
 
@@ -737,22 +973,36 @@ def test_apply_plan_when_target_or_backup_becomes_null_then_read_back_names_them
     assert seen.missed == ["A/Regular", "backup differs: A"]
 
 
-def test_apply_plan_when_anchors_differ_then_only_changed_set_and_stale_removed(mod, applied, monkeypatch):
+def test_apply_plan_when_anchors_differ_then_only_changed_set_and_stale_removed(
+    mod, applied, monkeypatch
+):
     import fontlabapp.anchors.writer as anchors
 
     glyph = applied.dst._glyphs["A"]
     target = glyph.layers[0]
     target.anchors = [anchor("top", 5, 6), anchor("moved", 1, 1), anchor("stale", 9, 9)]
-    applied.src._glyphs["A"].layers[0].anchors = [anchor("top", 5, 6), anchor("moved", 2, 2), anchor("new", 3, 3)]
+    applied.src._glyphs["A"].layers[0].anchors = [
+        anchor("top", 5, 6),
+        anchor("moved", 2, 2),
+        anchor("new", 3, 3),
+    ]
     plan = plan_for(mod, applied, [("Light", "Regular")])
     edits = []
     real = anchors.prepare
-    monkeypatch.setattr(anchors, "prepare", lambda stage, e: edits.extend(e) or real(stage, e))
+    monkeypatch.setattr(
+        anchors, "prepare", lambda stage, e: edits.extend(e) or real(stage, e)
+    )
     mod.apply_plan(plan, True)
-    assert sorted(edits) == [("remove", "stale", None), ("set", "moved", (2, 2)), ("set", "new", (3, 3))]
+    assert sorted(edits) == [
+        ("remove", "stale", None),
+        ("set", "moved", (2, 2)),
+        ("set", "new", (3, 3)),
+    ]
 
 
-def test_apply_plan_when_anchor_removed_then_its_pin_is_retained_for_undo(mod, applied, monkeypatch):
+def test_apply_plan_when_anchor_removed_then_its_pin_is_retained_for_undo(
+    mod, applied, monkeypatch
+):
     glyph = applied.dst._glyphs["A"]
     target = glyph.layers[0]
     target.anchors = [anchor("top", 5, 6), anchor("stale", 9, 9)]
@@ -760,10 +1010,14 @@ def test_apply_plan_when_anchor_removed_then_its_pin_is_retained_for_undo(mod, a
     plan = plan_for(mod, applied, [("Light", "Regular")])
     seen = capture_commit(monkeypatch, applied)
     mod.apply_plan(plan, True)
-    assert "stale" in seen.retain  # the fake native names a removed pin by its anchor name
+    assert (
+        "stale" in seen.retain
+    )  # the fake native names a removed pin by its anchor name
 
 
-def test_apply_plan_when_mask_layer_is_null_then_treated_as_missing_and_recreated(mod, applied, monkeypatch):
+def test_apply_plan_when_mask_layer_is_null_then_treated_as_missing_and_recreated(
+    mod, applied, monkeypatch
+):
     glyph = applied.dst._glyphs["A"]
     body = glyph.layers[0]
     mask = body.getMaskLayer(True)
@@ -772,5 +1026,7 @@ def test_apply_plan_when_mask_layer_is_null_then_treated_as_missing_and_recreate
     plan = plan_for(mod, applied, [("Light", "Regular")], "Mask")
     seen = capture_commit(monkeypatch, applied)
     with pytest.raises(RuntimeError, match="FontLab did not attach the target layer."):
-        mod.apply_plan(plan, True)  # fake FontLab keeps the mask null, so creation is reported failed
+        mod.apply_plan(
+            plan, True
+        )  # fake FontLab keeps the mask null, so creation is reported failed
     assert seen.existing == [body]  # null mask is not in the Undo set; the body is

@@ -342,10 +342,11 @@ def panel_type(qt: Any) -> type:
     return Dialog
 
 
-
 def main() -> Any:
     """Compatibility entrypoint for the retained standalone lesson."""
     from fontlabapp import _native
     from fontlabapp.core.scripting import show_script_dialog
 
-    return show_script_dialog(panel_type(_native("PythonQt")), "widgets_glyph_sketch_pad")
+    return show_script_dialog(
+        panel_type(_native("PythonQt")), "widgets_glyph_sketch_pad"
+    )

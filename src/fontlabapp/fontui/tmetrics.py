@@ -39,7 +39,13 @@ from .kerning import apply_kerning, number_text
 from .lifecycle import Owned
 from .livesync import Echo
 from .model import partition_paths
-from .tmetrics_model import MARGIN, METRIC_FIELDS, TMetricsModel, _layer_sidebearings, write_metric
+from .tmetrics_model import (
+    MARGIN,
+    METRIC_FIELDS,
+    TMetricsModel,
+    _layer_sidebearings,
+    write_metric,
+)
 from .twindow_host import FontLabHost, Host
 
 __all__ = ["TMetrics", "create_canvas", "open_tglyph", "paint", "show_tmetrics"]
@@ -47,7 +53,12 @@ __all__ = ["TMetrics", "create_canvas", "open_tglyph", "paint", "show_tmetrics"]
 TITLE = "TMetrics"
 NO_FONT_MESSAGE = "Open a font in FontLab first; TMetrics shows the current font."
 DIRECTION_LABELS = ("Left to right", "Right to left")
-KEY_STEPS = {"Key_Left": "left", "Key_Right": "right", "Key_Home": "home", "Key_End": "end"}
+KEY_STEPS = {
+    "Key_Left": "left",
+    "Key_Right": "right",
+    "Key_Home": "home",
+    "Key_End": "end",
+}
 NUDGE_KEYS = {"Key_Left": -1, "Key_Right": 1}
 SHIFT_FACTOR = 10
 HELP_TEXT = (
@@ -114,12 +125,16 @@ class TMetrics(Owned):
         self.control_widgets: list[Any] = []
         self._reads = FontReads(font)
         self._probed_names: set[str] = set()  # missing /names already asked of the font
-        self._outline_memo: dict[Any, Any] = {}  # outlines kept while only the text changes
+        self._outline_memo: dict[
+            Any, Any
+        ] = {}  # outlines kept while only the text changes
         self.model = TMetricsModel(self._reads, layer=layer)
         self.layout_geometry = self.model.geometry()
         self.outlines: dict[str, Any] = {}
         self.echo = Echo()
-        self.drawn: str | None = None  # fingerprint of the state last shaped for drawing
+        self.drawn: str | None = (
+            None  # fingerprint of the state last shaped for drawing
+        )
         self._refresh_generation = 0
         self._controls()
         self._canvas()
@@ -132,7 +147,9 @@ class TMetrics(Owned):
             self.set_text(text)
         else:
             self.refresh()
-        self.host.subscribe(self, self.follow, lambda: [self.font], text_callback=self.follow_text)
+        self.host.subscribe(
+            self, self.follow, lambda: [self.font], text_callback=self.follow_text
+        )
         self.connect(self.text_control.returnPressed, lambda *args: self.commit_text())
 
     def _field(self, row: Any, label: str, placeholder: str = "") -> Any:
@@ -156,7 +173,9 @@ class TMetrics(Owned):
         row.addWidget(caption)
         row.addWidget(control)
         self.control_widgets += [caption, control]
-        self.connect(control.returnPressed, lambda *args: self.commit(target, control.text))
+        self.connect(
+            control.returnPressed, lambda *args: self.commit(target, control.text)
+        )
         return control
 
     def _controls(self) -> None:
@@ -168,7 +187,9 @@ class TMetrics(Owned):
         first.addWidget(self.layer_control)
         self.control_widgets.append(self.layer_control)
         self._fill_layers()
-        self.connect(self.layer_control.currentIndexChanged, lambda *args: self.choose_layer())
+        self.connect(
+            self.layer_control.currentIndexChanged, lambda *args: self.choose_layer()
+        )
         self.direction_control = QtGui.QComboBox(self.widget)
         self.direction_control.addItems(list(DIRECTION_LABELS))
         self.direction_control.setAccessibleName("Direction")
@@ -194,15 +215,23 @@ class TMetrics(Owned):
             self.layout.addWidget(label)
         edits = QtGui.QHBoxLayout()
         self.metric_controls = {
-            metric: self._edit_field(edits, label, metric) for metric, label in METRIC_FIELDS.items()
+            metric: self._edit_field(edits, label, metric)
+            for metric, label in METRIC_FIELDS.items()
         }
         self.kern_control = self._edit_field(edits, "Kerning", "kerning")
         self.layout.addLayout(edits)
         self.help = QtGui.QLabel(HELP_TEXT, self.widget)
         self.help.setWordWrap(True)
         self.layout.addWidget(self.help)
-        self.control_widgets += [self.direction_control, self.kerning_control, self.size_control, self.help]
-        self.connect(self.direction_control.currentIndexChanged, lambda *args: self._reshape())
+        self.control_widgets += [
+            self.direction_control,
+            self.kerning_control,
+            self.size_control,
+            self.help,
+        ]
+        self.connect(
+            self.direction_control.currentIndexChanged, lambda *args: self._reshape()
+        )
         self.connect(self.kerning_control.toggled, lambda *args: self._reshape())
         self.connect(self.size_control.valueChanged, lambda *args: self._reshape())
 
@@ -259,7 +288,12 @@ class TMetrics(Owned):
         probed = self._probed_names
         for token in self.model.settings.text.split():
             name = token[1:]
-            if not token.startswith("/") or not name or name in probed or name in self._reads:
+            if (
+                not token.startswith("/")
+                or not name
+                or name in probed
+                or name in self._reads
+            ):
                 continue
             probed.add(name)
             if name in self._reads.font:
@@ -297,7 +331,11 @@ class TMetrics(Owned):
                     if cell.present and cell.name not in self.outlines:
                         self.outlines[cell.name] = _outline(self.model, cell.name)
             status = self.model.status
-            unresolved = getattr(self._reads, "unresolved_master", None) if self.layer is None else None
+            unresolved = (
+                getattr(self._reads, "unresolved_master", None)
+                if self.layer is None
+                else None
+            )
             if unresolved:
                 status += (
                     f"; FontLab's current master {unresolved} has no layer of that name, "
@@ -351,7 +389,9 @@ class TMetrics(Owned):
             self._forget_font_reads()
         self.model.font = self._reads
         self.model.layer = self._target_layer()
-        self._reads.kerning_master = self.model.layer  # kerning follows the active master
+        self._reads.kerning_master = (
+            self.model.layer
+        )  # kerning follows the active master
 
     def _fill_layers(self) -> None:
         from .tglyph_model import layer_names
@@ -378,12 +418,19 @@ class TMetrics(Owned):
         if self.layer is not None:
             return self.layer
         current = getattr(self._reads, "current_master", None)
-        return None if current in (None, getattr(self._reads, "defaultLayerName", None)) else current
+        return (
+            None
+            if current in (None, getattr(self._reads, "defaultLayerName", None))
+            else current
+        )
 
     def _current_master(self) -> bool:
         """True when the target layer is the default master, the only master whose kerning can be written."""
         # FontParts checks the name against every layer of the font: read it once per refresh.
-        return self._target_layer() in (None, getattr(self._reads, "defaultLayerName", None))
+        return self._target_layer() in (
+            None,
+            getattr(self._reads, "defaultLayerName", None),
+        )
 
     def choose_layer(self) -> None:
         """Select the explicit layer for outlines and metrics; guard current-master kerning."""
@@ -397,7 +444,9 @@ class TMetrics(Owned):
             return
         text = self.host.read_text()
         if text is not None and text != self._host_text:
-            if (self._host_text is None and not self.text_control.text) or self.text_control.text == self._host_text:
+            if (
+                self._host_text is None and not self.text_control.text
+            ) or self.text_control.text == self._host_text:
                 self._host_text = text
                 self.set_text(text)
 
@@ -408,7 +457,9 @@ class TMetrics(Owned):
         try:
             text = self.text_control.text
             if not self.host.write_text(text):
-                self.diagnostic.setText("FontLab glyph-window text is unavailable; preview text stays local.")
+                self.diagnostic.setText(
+                    "FontLab glyph-window text is unavailable; preview text stays local."
+                )
                 return False
             self._host_text = text
             self.refresh()
@@ -430,7 +481,9 @@ class TMetrics(Owned):
             return False
         try:
             if target == "kerning":
-                return self._write_kerning(None if not str(text).strip() else float(text))
+                return self._write_kerning(
+                    None if not str(text).strip() else float(text)
+                )
             return self._write_metric(target, float(text))
         except Exception as error:
             self.fail(error)
@@ -449,9 +502,15 @@ class TMetrics(Owned):
                 return self._write_kerning(pair.value + step)
             glyph = self._glyph()
             layer = self._target_layer()
-            rsb = glyph.rsb if layer is None else _layer_sidebearings(self.font, glyph.name, layer)[2]
+            rsb = (
+                glyph.rsb
+                if layer is None
+                else _layer_sidebearings(self.font, glyph.name, layer)[2]
+            )
             if rsb is None:
-                raise ValueError(f"{glyph.name} has no outline; set its advance width instead")
+                raise ValueError(
+                    f"{glyph.name} has no outline; set its advance width instead"
+                )
             return self._write_metric(target, rsb + step)
         except Exception as error:
             self.fail(error)
@@ -476,7 +535,11 @@ class TMetrics(Owned):
             name = glyph.name if glyph else None
         if name is None:
             return None
-        check = self.hint_check if self.hint_check is not None else font_hint_check(self.font)
+        check = (
+            self.hint_check
+            if self.hint_check is not None
+            else font_hint_check(self.font)
+        )
         return check(name, self._target_layer())
 
     def _write_metric(self, metric: str, value: float) -> bool:
@@ -487,10 +550,14 @@ class TMetrics(Owned):
                 raise ValueError(state.text())
         note = _pending_note()
         undo = f"{self.label_prefix}: {METRIC_FIELDS[metric]} {name}"
-        if not write_metric(self.font, name, metric, value, layer=self._target_layer(), undo_name=undo):
+        if not write_metric(
+            self.font, name, metric, value, layer=self._target_layer(), undo_name=undo
+        ):
             self.diagnostic.setText("No changes to apply.")
             return False
-        self._written(f"Set {METRIC_FIELDS[metric]} of {name} to {number_text(value)}.", note)
+        self._written(
+            f"Set {METRIC_FIELDS[metric]} of {name} to {number_text(value)}.", note
+        )
         return True
 
     def _write_kerning(self, value: float | None) -> bool:
@@ -533,9 +600,13 @@ class TMetrics(Owned):
             if _has(modifiers, "AltModifier"):
                 for name, sign in NUDGE_KEYS.items():
                     if key == getattr(QtCore.Qt, name, None):
-                        step = sign * (SHIFT_FACTOR if _has(modifiers, "ShiftModifier") else 1)
+                        step = sign * (
+                            SHIFT_FACTOR if _has(modifiers, "ShiftModifier") else 1
+                        )
                         # Qt on macOS reports the Control key as MetaModifier.
-                        control = _has(modifiers, "ControlModifier") or _has(modifiers, "MetaModifier")
+                        control = _has(modifiers, "ControlModifier") or _has(
+                            modifiers, "MetaModifier"
+                        )
                         target = "kerning" if control else "rsb"
                         self.nudge(target, step)
                         return True
@@ -556,7 +627,10 @@ class TMetrics(Owned):
             self.fail(error)
 
     def _scroll_values(self) -> tuple[Any, Any]:
-        return self.scroll.horizontalScrollBar().value, self.scroll.verticalScrollBar().value
+        return (
+            self.scroll.horizontalScrollBar().value,
+            self.scroll.verticalScrollBar().value,
+        )
 
     def _restore_scroll(self, values: tuple[Any, Any]) -> None:
         self.scroll.horizontalScrollBar().setValue(values[0])
@@ -566,7 +640,9 @@ class TMetrics(Owned):
         values = self._scroll_values()
         try:
             self.layout_geometry = self.model.geometry(self._viewport_width())
-            self.canvas.resize(int(self.layout_geometry.width), int(self.layout_geometry.height))
+            self.canvas.resize(
+                int(self.layout_geometry.width), int(self.layout_geometry.height)
+            )
             self._show_selection()
         finally:
             self._restore_scroll(values)
@@ -577,7 +653,11 @@ class TMetrics(Owned):
         self.kern_control.setEnabled(not self.read_only)
         self.readout.setText(glyph.text() if glyph else "")
         self.pair_readout.setText(pair.text() if pair else "")
-        values = {"lsb": glyph.lsb, "rsb": glyph.rsb, "width": glyph.advance} if glyph else {}
+        values = (
+            {"lsb": glyph.lsb, "rsb": glyph.rsb, "width": glyph.advance}
+            if glyph
+            else {}
+        )
         for metric, control in self.metric_controls.items():
             value = values.get(metric)
             control.setText("" if value is None else number_text(value))
@@ -610,7 +690,9 @@ class TMetrics(Owned):
             control.blockSignals(True)
         try:
             if size is not None:
-                self.size_control.setValue(int(round(min(max(float(size), 8.0), 512.0))))
+                self.size_control.setValue(
+                    int(round(min(max(float(size), 8.0), 512.0)))
+                )
             if kerning is not None:
                 self.kerning_control.setChecked(bool(kerning))
         finally:
@@ -654,7 +736,9 @@ class TMetrics(Owned):
             return
         x, _baseline = origins[cell.index]
         top = self.layout_geometry.row_top(cell.row)
-        self.scroll.ensureVisible(int(x), int(top + self.layout_geometry.row_height / 2))
+        self.scroll.ensureVisible(
+            int(x), int(top + self.layout_geometry.row_height / 2)
+        )
 
     def select_at(self, x: float, y: float) -> None:
         """Select the glyph under canvas pixel ``(x, y)``; a miss keeps the selection."""
@@ -756,7 +840,8 @@ def create_canvas(owner: TMetrics, parent: Any) -> Any:
             event.accept()
 
         keyPressEvent = key_press_handler(
-            QtGui.QWidget, lambda widget, event: owner.key_press(event.key(), event.modifiers())
+            QtGui.QWidget,
+            lambda widget, event: owner.key_press(event.key(), event.modifiers()),
         )
 
     canvas = Canvas(parent)
@@ -782,13 +867,30 @@ def paint(owner: TMetrics, canvas: Any) -> None:
             _paint_guides(painter, geometry, model, row, colors)
         prepared: dict[int, list[tuple[Any, bool]]] = {}
         for cell, origin in zip(model.cells, geometry.origins, strict=False):
-            _paint_cell(painter, owner, geometry, cell, origin, cell.index == model.selected, colors, prepared)
+            _paint_cell(
+                painter,
+                owner,
+                geometry,
+                cell,
+                origin,
+                cell.index == model.selected,
+                colors,
+                prepared,
+            )
         # Draw after all cell backgrounds, which overlap negative kerning spans.
         for cell, (x, baseline) in zip(model.cells, geometry.origins, strict=False):
             if cell.kern:
                 color = colors["kern_negative" if cell.kern < 0 else "kern_positive"]
-                start, span = x + cell.width * geometry.scale, cell.kern * geometry.scale
-                painter.fillRect(QtCore.QRectF(min(start, start + span), baseline, abs(span), BEARING_TICK), QtGui.QColor(color))
+                start, span = (
+                    x + cell.width * geometry.scale,
+                    cell.kern * geometry.scale,
+                )
+                painter.fillRect(
+                    QtCore.QRectF(
+                        min(start, start + span), baseline, abs(span), BEARING_TICK
+                    ),
+                    QtGui.QColor(color),
+                )
     except Exception as error:
         owner.fail(error)
     finally:
@@ -796,7 +898,9 @@ def paint(owner: TMetrics, canvas: Any) -> None:
             painter.end()
 
 
-def _paint_guides(painter: Any, geometry: Any, model: TMetricsModel, row: int, colors: dict[str, str]) -> None:
+def _paint_guides(
+    painter: Any, geometry: Any, model: TMetricsModel, row: int, colors: dict[str, str]
+) -> None:
     baseline = geometry.row_top(row) + model.metrics.top * geometry.scale
     for label, y in model.metrics.lines():
         painter.setPen(_pen(colors["baseline" if label == "baseline" else "guide"]))
@@ -804,29 +908,70 @@ def _paint_guides(painter: Any, geometry: Any, model: TMetricsModel, row: int, c
         painter.drawLine(QtCore.QLineF(0, level, geometry.width, level))
 
 
-def _paint_cell(painter: Any, owner: TMetrics, geometry: Any, cell: Any, origin: Any, selected: bool, colors: dict[str, str], prepared: dict[int, list[tuple[Any, bool]]]) -> None:
+def _paint_cell(
+    painter: Any,
+    owner: TMetrics,
+    geometry: Any,
+    cell: Any,
+    origin: Any,
+    selected: bool,
+    colors: dict[str, str],
+    prepared: dict[int, list[tuple[Any, bool]]],
+) -> None:
     x, baseline = origin
     scale, metrics = geometry.scale, owner.model.metrics
     top = baseline - metrics.top * scale
     height = (metrics.top - metrics.bottom) * scale
     box = QtCore.QRectF(x, top, cell.width * scale, height)
-    painter.fillRect(box, QtGui.QColor(colors["selection_background" if selected else "box"]))
+    painter.fillRect(
+        box, QtGui.QColor(colors["selection_background" if selected else "box"])
+    )
     painter.setPen(_pen(colors["guide"]))
     painter.drawRect(box)
     if cell.lsb is not None and cell.rsb is not None:
         painter.setPen(_pen(colors["bearing"], 2.0))
         right = x + cell.width * scale
-        painter.drawLine(QtCore.QLineF(x, baseline + BEARING_TICK, x + cell.lsb * scale, baseline + BEARING_TICK))
-        painter.drawLine(QtCore.QLineF(right - cell.rsb * scale, baseline + BEARING_TICK, right, baseline + BEARING_TICK))
+        painter.drawLine(
+            QtCore.QLineF(
+                x,
+                baseline + BEARING_TICK,
+                x + cell.lsb * scale,
+                baseline + BEARING_TICK,
+            )
+        )
+        painter.drawLine(
+            QtCore.QLineF(
+                right - cell.rsb * scale,
+                baseline + BEARING_TICK,
+                right,
+                baseline + BEARING_TICK,
+            )
+        )
     shape = owner.outlines.get(cell.name)
     if shape is None:
         painter.setPen(_pen(colors["selection_foreground" if selected else "missing"]))
         painter.drawText(box, QtCore.Qt.AlignCenter, cell.name)
         return
-    _paint_outline(painter, shape, x + cell.x_offset * scale, baseline - cell.y_offset * scale, scale, colors["selection_foreground" if selected else "glyph"], prepared)
+    _paint_outline(
+        painter,
+        shape,
+        x + cell.x_offset * scale,
+        baseline - cell.y_offset * scale,
+        scale,
+        colors["selection_foreground" if selected else "glyph"],
+        prepared,
+    )
 
 
-def _paint_outline(painter: Any, shape: Any, x: float, baseline: float, scale: float, color: str, prepared: dict[int, list[tuple[Any, bool]]]) -> None:
+def _paint_outline(
+    painter: Any,
+    shape: Any,
+    x: float,
+    baseline: float,
+    scale: float,
+    color: str,
+    prepared: dict[int, list[tuple[Any, bool]]],
+) -> None:
     from fontTools.pens.qtPen import QtPen
     from fontTools.pens.recordingPen import replayRecording
 
@@ -848,7 +993,9 @@ def _paint_outline(painter: Any, shape: Any, x: float, baseline: float, scale: f
                 paths.append((path, filled))
             prepared[key] = paths
         for path, filled in prepared[key]:
-            painter.setBrush(QtGui.QBrush(QtGui.QColor(color)) if filled else QtGui.QBrush())
+            painter.setBrush(
+                QtGui.QBrush(QtGui.QColor(color)) if filled else QtGui.QBrush()
+            )
             painter.drawPath(path)
     finally:
         painter.restore()
@@ -873,14 +1020,20 @@ def _notify(text: str) -> None:
 
         from fontlabapp.qt.dialogs import create_message_box, run_message_box
 
-        box = create_message_box(QtGui, TITLE, text, "Information", (fontlab.MainWindow(),))
+        box = create_message_box(
+            QtGui, TITLE, text, "Information", (fontlab.MainWindow(),)
+        )
         run_message_box(box, QtGui.QMessageBox.Ok)
     except Exception:
         print(f"{TITLE}: {text}")
 
 
 def show_tmetrics(
-    font: Any = None, text: str | None = None, *, parent: Any = None, on_open_glyph: Any = None
+    font: Any = None,
+    text: str | None = None,
+    *,
+    parent: Any = None,
+    on_open_glyph: Any = None,
 ) -> TMetrics | None:
     """Open TMetrics over ``font`` (default: FontLab's current font) and return it.
 

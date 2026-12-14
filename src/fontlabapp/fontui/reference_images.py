@@ -86,6 +86,8 @@ def show(parent: Any = None) -> Any:
         try:
             shell.close()
         except Exception as cleanup:  # noqa: BLE001 - retain the failed owner visibly
-            error.add_note(f"Reference Image Viewer cleanup incomplete; owner retained: {cleanup}")
+            error.add_note(
+                f"Reference Image Viewer cleanup incomplete; owner retained: {cleanup}"
+            )
         raise
     return shell

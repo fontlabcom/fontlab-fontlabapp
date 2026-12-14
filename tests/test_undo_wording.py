@@ -51,4 +51,7 @@ def test_unstored_error_when_advice_then_not_stored_prefix_and_check_text():
 def test_unstored_error_when_many_then_first_six_named():
     missed = [f"g{i}" for i in range(9)]
     text = str(history.unstored_error(missed))
-    assert text == f"FontLab did not store 9 change(s): {', '.join(missed[:6])}. {history.CHECK_TEXT}"
+    assert (
+        text
+        == f"FontLab did not store 9 change(s): {', '.join(missed[:6])}. {history.CHECK_TEXT}"
+    )

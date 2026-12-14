@@ -40,10 +40,14 @@ def stub(monkeypatch: Any, name: str, **members: Any) -> ModuleType:
     module = ModuleType(name)
     module.__dict__.update(members)
     monkeypatch.setitem(sys.modules, name, module)
-    canonical = name.replace("fly.ap.", "fontlabapp.", 1) if name.startswith("fly.ap.") else {
-        "fly.fp.feature_blocks": "fontlabapp.fontui.feature_blocks",
-        "fly.qt": "PythonQt",
-    }.get(name)
+    canonical = (
+        name.replace("fly.ap.", "fontlabapp.", 1)
+        if name.startswith("fly.ap.")
+        else {
+            "fly.fp.feature_blocks": "fontlabapp.fontui.feature_blocks",
+            "fly.qt": "PythonQt",
+        }.get(name)
+    )
     if canonical:
         monkeypatch.setitem(sys.modules, canonical, module)
         if "." in canonical:
@@ -78,7 +82,11 @@ def host(monkeypatch: Any) -> Any:
             )
         )
     selection = NS(context=(7, "Regular", "editor"), occurrences=tuple(rows))
-    stub(monkeypatch, "fly.ap.masters.layers.selection", capture=lambda deadline: selection)
+    stub(
+        monkeypatch,
+        "fly.ap.masters.layers.selection",
+        capture=lambda deadline: selection,
+    )
     stub(monkeypatch, "fly.ap.core.scripting", current_package=lambda: package)
     groups = {"AGroup": (("A",), "KernLeft"), "VGroup": (("V",), "KernRight")}
     pair = (("AGroup", "groupMode"), ("VGroup", "groupMode"))
@@ -100,18 +108,6 @@ def host(monkeypatch: Any) -> Any:
         snapshot=snapshot,
         writes=writes,
     )
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 def test_feature_generator_deterministic_complete_and_compiles() -> None:
@@ -158,14 +154,6 @@ def shape(ident: int, count: int, x: float, y: float, base: str = "") -> Any:
     )
 
 
-
-
-
-
-
-
-
-
 @pytest.fixture
 def reorder_host(host: Any, monkeypatch: Any, real_app: Any) -> Any:
     """Real App history over owned layer/glyph/notification fakes."""
@@ -210,14 +198,6 @@ def reorder_host(host: Any, monkeypatch: Any, real_app: Any) -> Any:
     host.rows[0].glyph = glyph
     host.selection.occurrences = (host.rows[0],)
     return NS(host=host, layer=layer, glyph=glyph, calls=notifications, facts=facts)
-
-
-
-
-
-
-
-
 
 
 @pytest.mark.parametrize("count", [0, -1, 1.5])
@@ -378,7 +358,9 @@ def test_feature_panel_preview_invalidation_and_copy(
     assert panel._preview_valid and panel.copy_button.enabled
     panel.replace_check.setChecked(True)
     panel.preview_changes()
-    assert panel.replace_check.isChecked(), "An identical accepted proposal retains explicit consent"
+    assert panel.replace_check.isChecked(), (
+        "An identical accepted proposal retains explicit consent"
+    )
     panel.apply()
     assert len(feature_writes) == 2
     assert not panel.replace_check.isChecked(), "Consent must reset after writing"
@@ -408,8 +390,6 @@ def test_feature_panel_preview_invalidation_and_copy(
         panel.copy_preview()
 
 
-
-
 def test_feature_entry_contains_panel_failure(host: Any, capsys: Any) -> None:
     def fail(*args: Any) -> None:
         raise TimeoutError("panel deadline")
@@ -419,16 +399,6 @@ def test_feature_entry_contains_panel_failure(host: Any, capsys: Any) -> None:
     tool.panel_type = lambda: object
     assert tool.main() is None
     assert "panel deadline" in capsys.readouterr().out
-
-
-
-
-
-
-
-
-
-
 
 
 @pytest.mark.parametrize("has_target", [False, True])
@@ -517,10 +487,6 @@ def test_feature_append_and_identical_need_no_consent(
     assert len(writes) == 1
 
 
-
-
-
-
 @pytest.fixture
 def four_slots(host: Any, monkeypatch: Any) -> Any:
     """Four same-master slots with rectangular decomposed outline polygons."""
@@ -557,33 +523,6 @@ def four_slots(host: Any, monkeypatch: Any) -> Any:
         polygon=lambda points: [(x, y) for x, y, _ in points],
     )
     return host
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 from _wp05_scriptmix_shim import app_sources, canonical_app_bindings, real_app  # noqa: E402,F401,I001

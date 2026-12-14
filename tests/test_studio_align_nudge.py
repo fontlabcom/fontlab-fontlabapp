@@ -452,10 +452,16 @@ def test_simplify_tab_when_opened_then_all_masters_and_compatible_by_default(ss)
     t = tab(ss, 3)
     assert t.all_masters.isChecked() and t.compatible.isChecked()
     assert t.compatible.text() == tabs.COMPATIBLE_LABEL
-    assert not tab(ss, 0).all_masters.isChecked(), "other tabs keep the current-master default"
+    assert not tab(ss, 0).all_masters.isChecked(), (
+        "other tabs keep the current-master default"
+    )
     t.glyphs_field.setText("A")
     click(t, "Simplify")
-    assert ss.commits[-1] == ("Align & Nudge: simplify A", [("A", "Regular"), ("A", "Bold")], ["A"])
+    assert ss.commits[-1] == (
+        "Align & Nudge: simplify A",
+        [("A", "Regular"), ("A", "Bold")],
+        ["A"],
+    )
     for master in ("Regular", "Bold"):
         nodes = ss.pkg.layer("A", master).shapes[0].contours[0].nodes()
         assert len(nodes) == 3, f"{master} keeps the same structure"
@@ -463,18 +469,29 @@ def test_simplify_tab_when_opened_then_all_masters_and_compatible_by_default(ss)
 
 def test_simplify_tab_when_compatible_then_holds_back_incompatible_or_partial_scope(ss):
     tabs = ss.tabs
-    missing = importlib.import_module("fontlabapp.studios.transform_studio.session").MISSING_NOTE
-    ss.pkg.add("R", lambda log: [NShape([square(log, selected=(0, 1))], log=log)], masters=["Regular"])
+    missing = importlib.import_module(
+        "fontlabapp.studios.transform_studio.session"
+    ).MISSING_NOTE
+    ss.pkg.add(
+        "R",
+        lambda log: [NShape([square(log, selected=(0, 1))], log=log)],
+        masters=["Regular"],
+    )
     t = tab(ss, 3)
     t.glyphs_field.setText("R")
     before = len(ss.commits)
     click(t, "Simplify")
     assert len(ss.commits) == before, "R only exists in one master: held back"
-    assert [(r.master, r.note) for r in ss.studio.rows] == [("Regular", tabs.DIFFER_NOTE), ("Bold", missing)]
+    assert [(r.master, r.note) for r in ss.studio.rows] == [
+        ("Regular", tabs.DIFFER_NOTE),
+        ("Bold", missing),
+    ]
     t.glyphs_field.setText("A")
     t.all_masters.setChecked(False)
     click(t, "Simplify")
-    assert len(ss.commits) == before and [r.note for r in ss.studio.rows] == [tabs.SCOPE_NOTE]
+    assert len(ss.commits) == before and [r.note for r in ss.studio.rows] == [
+        tabs.SCOPE_NOTE
+    ]
     t.compatible.setChecked(False)
     click(t, "Simplify")
     assert ss.commits[-1] == ("Align & Nudge: simplify A", [("A", "Regular")], ["A"])

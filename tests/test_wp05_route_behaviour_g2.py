@@ -935,8 +935,10 @@ def components_world(monkeypatch: pytest.MonkeyPatch) -> World:
     fontlab.MainWindow = lambda: NS(palette=Palette())
     fontlab.UpdateAll = lambda: w.events.append(("update-all",))
     fontlab.flGlyph = NS(updatedFgGlyphs=lambda: tuple(w.pending))
+
     def names() -> list[str]:
         return list(w.glyphs)
+
     fl = NS(Selected=lambda index: names()[index] in w.selected)
 
     class FLFont:
@@ -991,11 +993,19 @@ def contours_world(components_world: Any) -> Any:
 
 def current_path(relative: str) -> Path:
     """Current callable source; consolidated contour routes live in App."""
-    return route_path(Path(relative).stem) if relative.startswith("Contours/") else ROOT / "Scripts" / relative
+    return (
+        route_path(Path(relative).stem)
+        if relative.startswith("Contours/")
+        else ROOT / "Scripts" / relative
+    )
 
 
 def load(relative: str) -> dict[str, Any]:
-    name = "fontlabapp.fontui.outline_routes.g2_test" if relative.startswith("Contours/") else "g2_test"
+    name = (
+        "fontlabapp.fontui.outline_routes.g2_test"
+        if relative.startswith("Contours/")
+        else "g2_test"
+    )
     return runpy.run_path(str(current_path(relative)), run_name=name)
 
 
@@ -1130,10 +1140,6 @@ def prototype(w: Any, base: str = "a") -> Any:
     return shape
 
 
-
-
-
-
 @pytest.mark.parametrize("selected", [False, True])
 @pytest.mark.parametrize("closed", [False, True])
 def test_retraction_exact_coordinates_and_open_ends(
@@ -1199,42 +1205,6 @@ def test_simplify_curves_kept(contours_world: Any) -> None:
     assert load(PATHS[5])["removals"](contour) == []
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 @pytest.mark.parametrize("relative", [PATHS[4], PATHS[5]])
 def test_outline_apply_uses_real_history_one_notification(
     contours_world: Any, relative: str
@@ -1263,22 +1233,6 @@ def test_outline_apply_uses_real_history_one_notification(
     assert w.notifications()[0][3] == [layer, glyph]
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 def test_simplify_selection_maps_to_other_master(components: Any) -> None:
     w = components
     glyph = add_glyph(w, "A")
@@ -1293,20 +1247,6 @@ def test_simplify_selection_maps_to_other_master(components: Any) -> None:
     ns = load(PATHS[5])
     rows = ns["changes"](glyph.layers[1], glyph.layers[0])
     assert rows[0].edit[1] == [1, 3, 5]
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 def test_native_fake_constructors_reject_optional_positionals(components: Any) -> None:
@@ -1324,16 +1264,6 @@ def test_native_fake_constructors_reject_optional_positionals(components: Any) -
         sys.modules["fontlab"].flContour([], True)
 
 
-
-
-
-
-
-
-
-
-
-
 def test_app_double_signature_check_rejects_variadic_capture(
     components: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1343,55 +1273,22 @@ def test_app_double_signature_check_rejects_variadic_capture(
         patch_app(monkeypatch, catalog, "capture", lambda **kw: None)
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 def test_confirmation_native_double_rejects_int_flags(components: Any) -> None:
     box = sys.modules["PythonQt"].QtGui.QMessageBox
     with pytest.raises(TypeError, match="StandardButtons"):
         box.question(None, "title", "text", box.Yes | box.No, box.No)
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-def test_migrated_simplify_direct_module_entry_opens_retained_panel(contours_world, monkeypatch):
+def test_migrated_simplify_direct_module_entry_opens_retained_panel(
+    contours_world, monkeypatch
+):
     import fontlabapp.core.scripting as scripting
+
     opened = []
-    monkeypatch.setattr(scripting, 'show_script_dialog', lambda panel, key: opened.append((panel, key)))
-    namespace = runpy.run_module('fontlabapp.fontui.outline_routes.simplify_selected_nodes', run_name='__main__')
-    assert opened == [(namespace['SimplifyPanel'], 'contours_simplify_selected_nodes')]
+    monkeypatch.setattr(
+        scripting, "show_script_dialog", lambda panel, key: opened.append((panel, key))
+    )
+    namespace = runpy.run_module(
+        "fontlabapp.fontui.outline_routes.simplify_selected_nodes", run_name="__main__"
+    )
+    assert opened == [(namespace["SimplifyPanel"], "contours_simplify_selected_nodes")]

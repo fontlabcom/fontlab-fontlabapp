@@ -23,7 +23,9 @@ from .._records import Catalogue
 from .blocks import BLOCKS
 
 # Font Overview ----------------------------------------------------------------
-OVERVIEW_STATUS = "Composites: a component on any master. Empty: no contours and no components."
+OVERVIEW_STATUS = (
+    "Composites: a component on any master. Empty: no contours and no components."
+)
 METRIC_COLUMNS = ("Master", "Ascender", "Caps", "x-height", "Descender", "Kern pairs")
 
 
@@ -39,7 +41,11 @@ def overview_cards(cat: Catalogue) -> dict[str, int]:
         "Masters": len(cat.masters),
         "Composites": sum(1 for r in found if r.composite),
         f"Empty on {cat.master}": sum(
-            1 for r in found if r.current_contours is not None and not r.current_contours and not r.components
+            1
+            for r in found
+            if r.current_contours is not None
+            and not r.current_contours
+            and not r.components
         ),
         "Marked": sum(1 for r in found if r.mark),
         "With notes": sum(1 for r in found if r.note.strip()),
@@ -56,8 +62,17 @@ def metric_text(value: Any) -> str:
 
 
 # Label Statistics -------------------------------------------------------------
-HUES = [(15, "red"), (45, "orange"), (70, "yellow"), (160, "green"), (200, "teal"), (255, "blue"),
-        (290, "purple"), (335, "pink"), (361, "red")]
+HUES = [
+    (15, "red"),
+    (45, "orange"),
+    (70, "yellow"),
+    (160, "green"),
+    (200, "teal"),
+    (255, "blue"),
+    (290, "purple"),
+    (335, "pink"),
+    (361, "red"),
+]
 
 
 def font_labels(cat: Catalogue) -> list[tuple[str, int]]:
@@ -80,7 +95,10 @@ def mark_label(mark: int) -> str:
     if mark > 360:
         return f"Mark {mark}"
     hue = mark - 1
-    return next(name for limit, name in HUES if hue < limit).capitalize() + f" (hue {hue}°)"
+    return (
+        next(name for limit, name in HUES if hue < limit).capitalize()
+        + f" (hue {hue}°)"
+    )
 
 
 def mark_rgb(mark: int, lightness: int = 150) -> tuple[str, int, int, int] | None:
@@ -107,15 +125,19 @@ def statistics(labels: Iterable[tuple[str, int]]) -> tuple[list, list]:
     return sorted(marks.items(), key=order), sorted(suffixes.items(), key=order)
 
 
-def label_subtitle(labels: Sequence[tuple[str, int]], marks: Sequence, suffixes: Sequence) -> str:
+def label_subtitle(
+    labels: Sequence[tuple[str, int]], marks: Sequence, suffixes: Sequence
+) -> str:
     if not labels:
         return "Open a font first."
     marked = sum(len(n) for m, n in marks if m)
     suffixed = sum(len(n) for s, n in suffixes if s)
     colours = sum(1 for m, _ in marks if m)
     sets = sum(1 for s, _ in suffixes if s)
-    return (f"{len(labels)} glyphs: {marked} marked in {colours} colours, {suffixed} with a suffix in "
-            f"{sets} sets. Click a row to select those glyphs.")
+    return (
+        f"{len(labels)} glyphs: {marked} marked in {colours} colours, {suffixed} with a suffix in "
+        f"{sets} sets. Click a row to select those glyphs."
+    )
 
 
 # Glyph Table CSV --------------------------------------------------------------
@@ -127,7 +149,13 @@ CSV_HINT = "Choose a file to export, or copy the CSV."
 
 def table(cat: Catalogue, names: Iterable[str]) -> tuple[list[str], list[list[Any]]]:
     """Header and rows of Glyph Table CSV for ``names``; unknown glyphs are skipped."""
-    header = ["glyph", "unicode", *[f"width {m}" for m in cat.masters], "contours", "components"]
+    header = [
+        "glyph",
+        "unicode",
+        *[f"width {m}" for m in cat.masters],
+        "contours",
+        "components",
+    ]
     known = cat.by_name()
     rows = []
     for name in names:
@@ -135,19 +163,23 @@ def table(cat: Catalogue, names: Iterable[str]) -> tuple[list[str], list[list[An
         if record is None or not record.found:
             continue
         widths = ["" if width is None else round(width, 2) for width in record.widths]
-        rows.append([
-            name,
-            " ".join(f"{c:04X}" for c in record.unicodes),
-            *widths,
-            record.current_contours or 0,
-            " ".join(record.components),
-        ])
+        rows.append(
+            [
+                name,
+                " ".join(f"{c:04X}" for c in record.unicodes),
+                *widths,
+                record.current_contours or 0,
+                " ".join(record.components),
+            ]
+        )
     return header, rows
 
 
 def table_subtitle(cat: Catalogue, rows: Sequence) -> str:
-    return (f"{len(rows)} glyphs · widths for {len(cat.masters)} masters · contours and components on "
-            f"{cat.master}. Click a header to sort.")
+    return (
+        f"{len(rows)} glyphs · widths for {len(cat.masters)} masters · contours and components on "
+        f"{cat.master}. Click a header to sort."
+    )
 
 
 def to_csv(header: Sequence, rows: Iterable[Sequence]) -> str:
@@ -161,7 +193,9 @@ def to_csv(header: Sequence, rows: Iterable[Sequence]) -> str:
 
 def write_csv(path: Any, header: Sequence, rows: Iterable[Sequence]) -> int:
     """Write the CSV (UTF-8 with BOM so spreadsheets detect it); return the byte size."""
-    pathlib.Path(path).write_text(to_csv(header, rows), encoding="utf-8-sig", newline="")
+    pathlib.Path(path).write_text(
+        to_csv(header, rows), encoding="utf-8-sig", newline=""
+    )
     return pathlib.Path(path).stat().st_size
 
 
@@ -177,10 +211,14 @@ def font_codes(cat: Catalogue) -> dict[int, str]:
 
 def assigned(start: int, end: int) -> int:
     """Number of assigned characters (not Cn) in a range."""
-    return sum(1 for code in range(start, end + 1) if unicodedata.category(chr(code)) != "Cn")
+    return sum(
+        1 for code in range(start, end + 1) if unicodedata.category(chr(code)) != "Cn"
+    )
 
 
-def coverage(codes: Iterable[int], show_all: bool = False) -> tuple[list[tuple], list[int]]:
+def coverage(
+    codes: Iterable[int], show_all: bool = False
+) -> tuple[list[tuple], list[int]]:
     """``[(start, end, block, covered, assigned)]`` for touched (or all) blocks, and the codes outside."""
     codes = list(codes)
     rows, outside = [], set(codes)
@@ -202,8 +240,10 @@ def coverage_subtitle(codes: dict, rows: Sequence[tuple]) -> str:
         return "Open a font with encoded glyphs first."
     full = sum(1 for r in rows if r[3] and r[3] >= r[4])
     touched = sum(1 for r in rows if r[3])
-    return (f"{len(codes)} code points in {touched} blocks; {full} complete. "
-            "Click a block to preview it; use Select block glyphs in Font window to select its glyphs.")
+    return (
+        f"{len(codes)} code points in {touched} blocks; {full} complete. "
+        "Click a block to preview it; use Select block glyphs in Font window to select its glyphs."
+    )
 
 
 def coverage_status(rows: Sequence, outside: Sequence) -> str:
@@ -217,7 +257,9 @@ def block_names(codes: dict[int, str], start: int, end: int) -> list[str]:
 
 
 # Empty Glyphs -----------------------------------------------------------------
-SPACE_NAMES = frozenset({".notdef", ".null", "nbspace", "space", "CR", "nonmarkingreturn"})
+SPACE_NAMES = frozenset(
+    {".notdef", ".null", "nbspace", "space", "CR", "nonmarkingreturn"}
+)
 SPACE_CATEGORIES = frozenset({"Zs", "Zl", "Zp", "Cc", "Cf"})
 HIDE_SPACES = "Hide space-like glyphs (empty on purpose)"
 
@@ -243,10 +285,14 @@ def scan_empty(cat: Catalogue, skip_whitespace: bool) -> list[tuple[str, list[st
     return out
 
 
-def empty_subtitle(rows: Sequence[tuple[str, list[str]]], masters: Sequence[str]) -> str:
+def empty_subtitle(
+    rows: Sequence[tuple[str, list[str]]], masters: Sequence[str]
+) -> str:
     partial = sum(1 for _, empty in rows if len(empty) < len(masters))
-    return (f"{len(rows)} glyph{'s' if len(rows) != 1 else ''} without outlines on at least one of "
-            f"{len(masters)} masters; {partial} only on some (likely mistakes).")
+    return (
+        f"{len(rows)} glyph{'s' if len(rows) != 1 else ''} without outlines on at least one of "
+        f"{len(masters)} masters; {partial} only on some (likely mistakes)."
+    )
 
 
 # Shared -----------------------------------------------------------------------
@@ -261,10 +307,39 @@ def preview_text(names: Iterable[str]) -> str:
 
 
 __all__ = [
-    "CSV_DEFAULT", "CSV_FILTER", "CSV_HINT", "CSV_TITLE", "HIDE_SPACES", "HUES", "METRIC_COLUMNS",
-    "OVERVIEW_STATUS", "SPACE_CATEGORIES", "SPACE_NAMES", "assigned", "block_names", "coverage",
-    "coverage_status", "coverage_subtitle", "empty_subtitle", "font_codes", "font_labels",
-    "is_whitespace", "label_subtitle", "mark_label", "mark_rgb", "metric_text", "overview_cards",
-    "percent", "plural", "preview_text", "scan_empty", "statistics", "subtitle", "suffix_of", "table",
-    "table_subtitle", "to_csv", "write_csv",
+    "CSV_DEFAULT",
+    "CSV_FILTER",
+    "CSV_HINT",
+    "CSV_TITLE",
+    "HIDE_SPACES",
+    "HUES",
+    "METRIC_COLUMNS",
+    "OVERVIEW_STATUS",
+    "SPACE_CATEGORIES",
+    "SPACE_NAMES",
+    "assigned",
+    "block_names",
+    "coverage",
+    "coverage_status",
+    "coverage_subtitle",
+    "empty_subtitle",
+    "font_codes",
+    "font_labels",
+    "is_whitespace",
+    "label_subtitle",
+    "mark_label",
+    "mark_rgb",
+    "metric_text",
+    "overview_cards",
+    "percent",
+    "plural",
+    "preview_text",
+    "scan_empty",
+    "statistics",
+    "subtitle",
+    "suffix_of",
+    "table",
+    "table_subtitle",
+    "to_csv",
+    "write_csv",
 ]

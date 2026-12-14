@@ -118,8 +118,6 @@ def test_report_when_capture_succeeds_then_complete_graph_without_tab(tab):
     opened.assert_not_called()
 
 
-
-
 @pytest.mark.parametrize(
     "mode", ["new", "unchanged", "wrong_font", "none", "population-error"]
 )

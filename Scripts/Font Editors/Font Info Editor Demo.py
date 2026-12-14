@@ -26,9 +26,13 @@ import importlib
 
 TITLE = "Font Info Editor Demo"
 MODULES = ("fly.ap.fontui.fontinfo",)
-CAPTION = "Edits go to a sample font in memory. Built from " + " and ".join(MODULES) + "."
+CAPTION = (
+    "Edits go to a sample font in memory. Built from " + " and ".join(MODULES) + "."
+)
 IDLE = "Nothing applied yet."
-MISSING = "This demo needs the fontport extra: pip install 'fontlab-fontlabapp[fontport]'."
+MISSING = (
+    "This demo needs the fontport extra: pip install 'fontlab-fontlabapp[fontport]'."
+)
 _HANDLES: list = []  # each open demo stays referenced until its window closes
 
 
@@ -41,7 +45,10 @@ def sample_info():
     info.unitsPerEm, info.ascender, info.descender = 1000, 800, -200
     info.capHeight, info.xHeight, info.italicAngle = 700, 500, 0
     info.versionMajor, info.versionMinor = 1, 0
-    info.copyright, info.openTypeNameDesigner = "Demo font, no rights reserved.", "Demo Designer"
+    info.copyright, info.openTypeNameDesigner = (
+        "Demo font, no rights reserved.",
+        "Demo Designer",
+    )
     info.openTypeOS2WeightClass = 400
     return info
 
@@ -57,7 +64,9 @@ class SampleInfo:
 
     def apply(self, changes: dict, undo_name: str | None = None) -> None:
         """Set every changed field, or none of them if ufoLib2 refuses one."""
-        before = {name: getattr(self.info, name) for name in changes}  # ufoLib2 checks each value as it is set
+        before = {
+            name: getattr(self.info, name) for name in changes
+        }  # ufoLib2 checks each value as it is set
         try:
             for name, value in changes.items():
                 setattr(self.info, name, value)
@@ -80,7 +89,9 @@ def notify(title: str, text: str, details: str = "") -> None:
     from fly.ap.qt.dialogs import create_message_box, run_message_box
 
     qt = fly.qt
-    box = create_message_box(qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details)
+    box = create_message_box(
+        qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details
+    )
     box.setWindowTitle(title)
     run_message_box(box, qt.QtGui.QMessageBox.Ok)
 
@@ -89,7 +100,13 @@ class Demo:
     """One open window: the editor, its signal scope and the dialog that hosts it."""
 
     def __init__(self, qt, scope_type, font) -> None:
-        self.qt, self.font, self.editor, self.owned, self.status = qt, font, None, None, None
+        self.qt, self.font, self.editor, self.owned, self.status = (
+            qt,
+            font,
+            None,
+            None,
+            None,
+        )
         self.problems: list = []
         self.scope = scope_type(self.problems.append)
 
@@ -110,7 +127,9 @@ class Demo:
 
     def applied(self, font, changes) -> None:
         """Show which fields the last Apply changed in the sample font."""
-        self.status.setText("Applied to the sample font in memory: " + ", ".join(sorted(changes)) + ".")
+        self.status.setText(
+            "Applied to the sample font in memory: " + ", ".join(sorted(changes)) + "."
+        )
 
     def on_finished(self, *args) -> None:
         """Release after Qt's dispatch returns, never from inside it."""
@@ -124,7 +143,11 @@ class Demo:
         from fly.ap.qt.widgets import release_owned
 
         if not release_owned(self.scope, self.owned, self.problems, (self.editor,)):
-            notify(TITLE, "Qt refused part of the release; the window is kept open.", "\n".join(map(str, self.problems)))
+            notify(
+                TITLE,
+                "Qt refused part of the release; the window is kept open.",
+                "\n".join(map(str, self.problems)),
+            )
         elif self in _HANDLES:
             _HANDLES.remove(self)
 
@@ -138,14 +161,20 @@ def main() -> None:
 
     qt = fly.qt
     try:
-        for module in MODULES:  # the first one names the fontport extra when it is missing
+        for (
+            module
+        ) in MODULES:  # the first one names the fontport extra when it is missing
             importlib.import_module(module)
         demo = Demo(qt, Scope, SampleFont(sample_info()))
     except ImportError as error:
         # Only a missing extra package is the extra's fault; name any other failure as it is.
         culprit = error.name or getattr(error.__cause__, "name", None) or ""
         absent = culprit.partition(".")[0] in ("fontlab_fontport", "ufoLib2")
-        notify(TITLE, MISSING if absent else "An App module could not be imported.", str(error))
+        notify(
+            TITLE,
+            MISSING if absent else "An App module could not be imported.",
+            str(error),
+        )
         return
     _HANDLES.append(demo)
     try:

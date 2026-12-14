@@ -71,7 +71,12 @@ def host(monkeypatch):
     monkeypatch.setitem(sys.modules, "echopy.fontlab", state.host)
     monkeypatch.setitem(sys.modules, "PythonQt", SimpleNamespace(QtGui=qt))
     monkeypatch.setitem(fontlabapp.__dict__, "FontLab", Control)
-    for name in ("typerig", "typerig.proxy", "typerig.proxy.fl", "typerig.proxy.fl.gui"):
+    for name in (
+        "typerig",
+        "typerig.proxy",
+        "typerig.proxy.fl",
+        "typerig.proxy.fl.gui",
+    ):
         package = ModuleType(name)
         package.__path__ = []
         monkeypatch.setitem(sys.modules, name, package)

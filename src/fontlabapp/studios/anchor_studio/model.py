@@ -30,14 +30,21 @@ OPTICAL_BUDGET = 1.5
 MAX_COLUMNS = 512
 HANDLE_SIZES = (5, 8, 12)
 ORIGIN_ERROR = "FontLab cannot restore an existing anchor moved to 0, 0 with Redo; move it elsewhere."
-DUPLICATE_ERROR = "{names} used more than once on this layer; use Clean-up > Find duplicates first."
+DUPLICATE_ERROR = (
+    "{names} used more than once on this layer; use Clean-up > Find duplicates first."
+)
 APPEARANCE = {
     "top": 5, "_bottom": 5, "bottom": 6, "_top": 6, "left": 7, "_left": 7,
     "right": 8, "_right": 8, "center": 1, "_center": 1,
 }  # fmt: skip
 """Name-derived pin appearance of a new anchor (FontLab ``flPinPoint`` detectAppearance)."""
 
-BOUNDS_ANCHORS = (("top", "top", True), ("bottom", "bottom", True), ("_top", "bottom", False), ("_bottom", "top", False))
+BOUNDS_ANCHORS = (
+    ("top", "top", True),
+    ("bottom", "bottom", True),
+    ("_top", "bottom", False),
+    ("_bottom", "top", False),
+)
 REFERENCES = (("Advance width", "advance"), ("Ink box", "ink"))
 METRICS = (("Baseline", None), ("x-height", "xHeight"), ("Cap height", "capsHeight"),
            ("Ascender", "ascender"), ("Descender", "descender"))  # fmt: skip
@@ -123,7 +130,9 @@ def subject(names: Sequence[str]) -> str:
 
 def parse_names(text: str) -> list[str]:
     """Anchor names typed with commas, semicolons or spaces, in order, once each."""
-    return list(dict.fromkeys(part for part in re.split(r"[,;\s]+", text or "") if part))
+    return list(
+        dict.fromkeys(part for part in re.split(r"[,;\s]+", text or "") if part)
+    )
 
 
 # Safety ------------------------------------------------------------------
@@ -131,11 +140,23 @@ def duplicated(pins: Iterable[Pin], names: Iterable[str] | None = None) -> list[
     """Names carried by several pins (limited to ``names`` when given)."""
     counts = Counter(pin.name for pin in pins)
     wanted = None if names is None else set(names)
-    return sorted(name for name, count in counts.items() if count > 1 and (wanted is None or name in wanted))
+    return sorted(
+        name
+        for name, count in counts.items()
+        if count > 1 and (wanted is None or name in wanted)
+    )
 
 
 def refusal(names: Sequence[str]) -> list[Change]:
-    return [Change(", ".join(names), "", "", None, DUPLICATE_ERROR.format(names=", ".join(names)))]
+    return [
+        Change(
+            ", ".join(names),
+            "",
+            "",
+            None,
+            DUPLICATE_ERROR.format(names=", ".join(names)),
+        )
+    ]
 
 
 def setter(pins: Sequence[Pin], name: str, x: float, y: float) -> Change | None:
@@ -147,7 +168,9 @@ def setter(pins: Sequence[Pin], name: str, x: float, y: float) -> Change | None:
         return None
     if abs(x) <= EPSILON and abs(y) <= EPSILON:
         return Change(name, point_text(old.x, old.y), "0, 0", None, ORIGIN_ERROR)
-    return Change(name, point_text(old.x, old.y), point_text(x, y), ("set", name, (x, y)))
+    return Change(
+        name, point_text(old.x, old.y), point_text(x, y), ("set", name, (x, y))
+    )
 
 
 def _sets(pins: Sequence[Pin], names: Sequence[str], targets: Callable[[Pin | None, str], tuple[float, float] | None],
@@ -175,16 +198,25 @@ def target_point(box: Box, edge: str, offset: float) -> tuple[int, int]:
     return half_up((xmin + xmax) / 2), half_up(y)
 
 
-def bounds_changes(facts: Facts, wanted: Sequence[tuple[str, str, float]]) -> list[Change] | str:
+def bounds_changes(
+    facts: Facts, wanted: Sequence[tuple[str, str, float]]
+) -> list[Change] | str:
     """Place From Bounds: add or move each ``(name, edge, offset)`` anchor from the ink box."""
     if facts.box is None:
         return "empty layer, skipped"
     edges = {name: (edge, offset) for name, edge, offset in wanted}
-    return _sets(facts.pins, list(edges), lambda old, name: target_point(facts.box, *edges[name]), add=True)  # type: ignore[arg-type]
+    return _sets(
+        facts.pins,
+        list(edges),
+        lambda old, name: target_point(facts.box, *edges[name]),
+        add=True,
+    )  # type: ignore[arg-type]
 
 
 # Align -------------------------------------------------------------------
-def target_x(facts: Facts, reference: str, fraction: float, angle: float, y: float) -> float | None:
+def target_x(
+    facts: Facts, reference: str, fraction: float, angle: float, y: float
+) -> float | None:
     """X on the reference line at height ``y``; None for an empty ink box.
 
     ``fraction`` 0 is the left edge, 1 the right edge. ``angle`` is the FontLab
@@ -200,7 +232,9 @@ def target_x(facts: Facts, reference: str, fraction: float, angle: float, y: flo
     return xmin + (xmax - xmin) * fraction + slope * (y - (ymin + ymax) / 2)
 
 
-def centre_changes(facts: Facts, names: Sequence[str], reference: str, fraction: float, angle: float) -> list[Change]:
+def centre_changes(
+    facts: Facts, names: Sequence[str], reference: str, fraction: float, angle: float
+) -> list[Change]:
     """Center Horizontally: move the named anchors sideways; y never changes."""
 
     def target(old: Pin | None, name: str) -> tuple[float, float] | None:
@@ -225,7 +259,9 @@ def snap(value: float, step: int) -> int:
     return int(step * floor(value / step + 0.5))
 
 
-def round_changes(facts: Facts, step: int, do_x: bool, do_y: bool, names: Sequence[str]) -> list[Change]:
+def round_changes(
+    facts: Facts, step: int, do_x: bool, do_y: bool, names: Sequence[str]
+) -> list[Change]:
     """Round To Grid: snap the named anchors (every anchor when ``names`` is empty)."""
     if step < 1:
         raise ValueError("The grid step must be at least 1.")
@@ -234,7 +270,10 @@ def round_changes(facts: Facts, step: int, do_x: bool, do_y: bool, names: Sequen
     chosen = list(names) or list(dict.fromkeys(pin.name for pin in facts.pins))
 
     def target(old: Pin | None, name: str) -> tuple[float, float]:
-        return (snap(old.x, step) if do_x else old.x, snap(old.y, step) if do_y else old.y)  # type: ignore[union-attr]
+        return (
+            snap(old.x, step) if do_x else old.x,
+            snap(old.y, step) if do_y else old.y,
+        )  # type: ignore[union-attr]
 
     return _sets(facts.pins, chosen, target)
 
@@ -243,7 +282,9 @@ def round_changes(facts: Facts, step: int, do_x: bool, do_y: bool, names: Sequen
 Ring = Sequence[tuple[float, float]]
 
 
-def optical_position(strips: Sequence[tuple[float, float]], left: float, right: float) -> float:
+def optical_position(
+    strips: Sequence[tuple[float, float]], left: float, right: float
+) -> float:
     """Ink-weighted median column, moved one third of the way from the box centre."""
     total = sum(weight for _, weight in strips)
     if total <= 0:
@@ -254,7 +295,9 @@ def optical_position(strips: Sequence[tuple[float, float]], left: float, right: 
         if running > total / 2:
             centre = (left + right) / 2
             return centre + (position - centre) / 3
-    raise ValueError("No ink median was found.")  # pragma: no cover - running reaches total
+    raise ValueError(
+        "No ink median was found."
+    )  # pragma: no cover - running reaches total
 
 
 def column_weight(rings: Sequence[Ring], x: float, deadline: float) -> float:
@@ -265,7 +308,9 @@ def column_weight(rings: Sequence[Ring], x: float, deadline: float) -> float:
             raise TimeoutError("Optical centre layer time budget exceeded.")
         for (ax, ay), (bx, by) in zip(ring, [*ring[1:], ring[0]]):
             if min(ax, bx) <= x < max(ax, bx):
-                crossings.append((ay + (x - ax) * (by - ay) / (bx - ax), 1 if bx > ax else -1))
+                crossings.append(
+                    (ay + (x - ax) * (by - ay) / (bx - ax), 1 if bx > ax else -1)
+                )
     crossings.sort()
     filled, winding, start = 0.0, 0, 0.0
     for y, direction in crossings:
@@ -280,7 +325,9 @@ def column_weight(rings: Sequence[Ring], x: float, deadline: float) -> float:
 def estimate_rings(rings: Sequence[Ring], deadline: float) -> int:
     """Optical x of closed rings, sampled in at most ``MAX_COLUMNS`` columns."""
     xs = [x for ring in rings for x, _ in ring]
-    if not xs or not all(isfinite(v) for ring in rings for point in ring for v in point):
+    if not xs or not all(
+        isfinite(v) for ring in rings for point in ring for v in point
+    ):
         raise ValueError("No finite closed ink was found.")
     left, right = min(xs), max(xs)
     width = right - left
@@ -337,7 +384,11 @@ def rename_changes(facts: Facts, rename: Callable[[str], str]) -> list[Change]:
     plans = [(index, pin.name, rename(pin.name)) for index, pin in enumerate(pins)]
     moved = [(index, old, new) for index, old, new in plans if new != old]
     kept = Counter(new for _, old, new in plans)
-    staying = {pin.name for index, pin in enumerate(pins) if all(index != i for i, _, _ in moved)}
+    staying = {
+        pin.name
+        for index, pin in enumerate(pins)
+        if all(index != i for i, _, _ in moved)
+    }
     changes = []
     for index, old, new in moved:
         problem = ""
@@ -347,7 +398,15 @@ def rename_changes(facts: Facts, rename: Callable[[str], str]) -> list[Change]:
             problem = f"{new} is already used on this layer"
         elif kept[new] > 1:
             problem = f"several anchors would become {new}"
-        changes.append(Change(old, old, new or "–", None if problem else ("rename", index, new), problem))
+        changes.append(
+            Change(
+                old,
+                old,
+                new or "–",
+                None if problem else ("rename", index, new),
+                problem,
+            )
+        )
     return changes
 
 
@@ -410,7 +469,14 @@ def duplicate_changes(facts: Facts, coincident: bool) -> list[Change]:
             pin = facts.pins[index]
             text = f"{kind} of {keep.name}"
             edit = ("remove", index) if kind != "coincident" or coincident else None
-            changes.append(Change(pin.name, point_text(pin.x, pin.y), text if edit else f"{text} (kept)", edit))
+            changes.append(
+                Change(
+                    pin.name,
+                    point_text(pin.x, pin.y),
+                    text if edit else f"{text} (kept)",
+                    edit,
+                )
+            )
     return changes
 
 
@@ -426,7 +492,14 @@ def expected(pins: Sequence[Pin], edits: Sequence[Edit]) -> list[Pin]:
     for edit in edits:
         if edit[0] == "set":
             name, (x, y) = edit[1], edit[2]
-            spot = next((i for i, pin in enumerate(result) if pin is not None and pin.name == name), None)
+            spot = next(
+                (
+                    i
+                    for i, pin in enumerate(result)
+                    if pin is not None and pin.name == name
+                ),
+                None,
+            )
             if spot is None:
                 result.append(Pin(name, x, y))
             else:
@@ -434,7 +507,9 @@ def expected(pins: Sequence[Pin], edits: Sequence[Edit]) -> list[Pin]:
     return [pin for pin in result if pin is not None]
 
 
-def verify(where: str, before: Sequence[Pin], edits: Sequence[Edit], stored: Sequence[Pin]) -> list[str]:
+def verify(
+    where: str, before: Sequence[Pin], edits: Sequence[Edit], stored: Sequence[Pin]
+) -> list[str]:
     """Problems after a write: missing/extra names, moves beyond ``TOLERANCE`` and swallowed moves.
 
     For a "set" only a changed coordinate is checked (FontLab may round an
@@ -443,10 +518,15 @@ def verify(where: str, before: Sequence[Pin], edits: Sequence[Edit], stored: Seq
     """
     planned = expected(before, edits)
     problems = []
-    want, have = Counter(pin.name for pin in planned), Counter(pin.name for pin in stored)
+    want, have = (
+        Counter(pin.name for pin in planned),
+        Counter(pin.name for pin in stored),
+    )
     for name in sorted(set(want) | set(have)):
         if want[name] != have[name]:
-            problems.append(f"{where}: {name} stored {have[name]} times, planned {want[name]}")
+            problems.append(
+                f"{where}: {name} stored {have[name]} times, planned {want[name]}"
+            )
     olds = {pin.name: pin for pin in before}
     found = {pin.name: pin for pin in stored}
     for edit in edits:
@@ -459,27 +539,45 @@ def verify(where: str, before: Sequence[Pin], edits: Sequence[Edit], stored: Seq
             if start is not None and abs(new[index] - start) <= EPSILON:
                 continue
             if start is not None and abs(value - start) <= EPSILON:
-                problems.append(f"{where}: {name} {axis} move {fmt(start)} → {fmt(new[index])} rounded to no change")
+                problems.append(
+                    f"{where}: {name} {axis} move {fmt(start)} → {fmt(new[index])} rounded to no change"
+                )
             elif abs(value - new[index]) > TOLERANCE:
-                problems.append(f"{where}: {name} {axis} {fmt(value)}, planned {fmt(new[index])}")
+                problems.append(
+                    f"{where}: {name} {axis} {fmt(value)}, planned {fmt(new[index])}"
+                )
     return problems
 
 
 # Overlays (read-only) ----------------------------------------------------
 def marker(x: float, y: float, size: float) -> OverlayContour:
     """A small diamond at (x, y) for the anchor cloud."""
-    return OverlayContour(tuple(OverlayPoint(px, py) for px, py in ((x, y + size), (x + size, y), (x, y - size), (x - size, y))))
+    return OverlayContour(
+        tuple(
+            OverlayPoint(px, py)
+            for px, py in ((x, y + size), (x + size, y), (x, y - size), (x - size, y))
+        )
+    )
 
 
 def ring(x: float, y: float, radius: float) -> OverlayContour:
     """An octagon of ``radius`` around (x, y) for stacked anchors."""
     from math import cos, pi, sin
 
-    return OverlayContour(tuple(OverlayPoint(x + radius * cos(i * pi / 4), y + radius * sin(i * pi / 4)) for i in range(8)))
+    return OverlayContour(
+        tuple(
+            OverlayPoint(x + radius * cos(i * pi / 4), y + radius * sin(i * pi / 4))
+            for i in range(8)
+        )
+    )
 
 
 def outline(rings: Iterable[Ring]) -> tuple[OverlayContour, ...]:
-    return tuple(OverlayContour(tuple(OverlayPoint(x, y) for x, y in points)) for points in rings if len(points) > 2)
+    return tuple(
+        OverlayContour(tuple(OverlayPoint(x, y) for x, y in points))
+        for points in rings
+        if len(points) > 2
+    )
 
 
 def stacked(pins: Sequence[Pin]) -> list[list[Pin]]:
@@ -505,7 +603,7 @@ def rings_overlay(pins: Sequence[Pin], size: int) -> Overlay:
 
 
 def extremes(points: Sequence[tuple[float, float]]) -> str:
-    """"x a…b, y c…d" of the cloud, or "" when empty."""
+    """ "x a…b, y c…d" of the cloud, or "" when empty."""
     if not points:
         return ""
     xs, ys = [x for x, _ in points], [y for _, y in points]

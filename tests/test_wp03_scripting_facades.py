@@ -123,11 +123,23 @@ def test_master_table_facades_when_called_then_keep_order_identity_and_highlight
 @pytest.mark.parametrize(
     "factory,module,symbol",
     [
-        ("canvas_anchor_rings_dialog_type", "anchors.canvas_rings.ui", "CanvasAnchorRingsDialog"),
-        ("kerning_persistence_dialog_type", "kerning.persistence.ui", "KerningPersistenceDialog"),
+        (
+            "canvas_anchor_rings_dialog_type",
+            "anchors.canvas_rings.ui",
+            "CanvasAnchorRingsDialog",
+        ),
+        (
+            "kerning_persistence_dialog_type",
+            "kerning.persistence.ui",
+            "KerningPersistenceDialog",
+        ),
         ("revision_compare_dialog_type", "fonts.revisions.ui", "RevisionCompareDialog"),
         ("tabular_width_dialog_type", "metrics.tabular_width.ui", "TabularWidthDialog"),
-        ("component_recipes_dialog_type", "components.recipes.ui", "ComponentRecipesDialog"),
+        (
+            "component_recipes_dialog_type",
+            "components.recipes.ui",
+            "ComponentRecipesDialog",
+        ),
     ],
 )
 def test_report_type_when_replaced_then_factory_returns_replacement_type(

@@ -239,7 +239,9 @@ def test_draw_proof_when_layers_present_or_missing_then_fill_and_label(module):
         "a.null": NS(findLayer=lambda m: NS(isNull=True)),
     }
     package = NS(findName=lambda name: glyphs.get(name))
-    proof = module.Proof(_owner(["a", "a.alt", "a.null", "ghost"], ["Regular"], package))
+    proof = module.Proof(
+        _owner(["a", "a.alt", "a.null", "ghost"], ["Regular"], package)
+    )
     painter = Painter(None)
     proof.draw_proof(painter)
     assert painter.calls.count("fill") == 1

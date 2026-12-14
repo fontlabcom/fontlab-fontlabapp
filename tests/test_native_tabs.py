@@ -202,6 +202,10 @@ def test_canvases_when_binding_raises_typeerror_then_active_canvas_only():
 
     active = NS(id=5)
     native = NS(flCanvas=lambda raw: ("wrapped", raw))
-    assert tabs.canvases(native, NS(canvases=broken, getActiveCanvas=lambda: active)) == [active]
-    assert tabs.canvases(native, NS(canvases=broken, getActiveCanvas=lambda: None)) == []
+    assert tabs.canvases(
+        native, NS(canvases=broken, getActiveCanvas=lambda: active)
+    ) == [active]
+    assert (
+        tabs.canvases(native, NS(canvases=broken, getActiveCanvas=lambda: None)) == []
+    )
     assert tabs.canvases(native, NS(canvases=lambda: [1])) == [("wrapped", 1)]

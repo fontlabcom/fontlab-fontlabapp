@@ -21,7 +21,14 @@ TITLES = [
 ]
 
 
-@pytest.mark.parametrize("title", [t for t in TITLES if behavior_path(ROOT / "Scripts/Font Info" / (t + ".py")).is_file()])
+@pytest.mark.parametrize(
+    "title",
+    [
+        t
+        for t in TITLES
+        if behavior_path(ROOT / "Scripts/Font Info" / (t + ".py")).is_file()
+    ],
+)
 def test_requested_tool_exists(title):
     assert behavior_path(ROOT / "Scripts/Font Info" / (title + ".py")).is_file(), (
         "Complete requested Font Info tool missing"
@@ -62,7 +69,11 @@ def load(monkeypatch, app_sources):
     # Exercise the actual shared panel methods against owned import doubles.
     shared_path = app_sources / "fonts/info/ui.py"
     qt = sys.modules["fly"].qt
-    monkeypatch.setitem(sys.modules, "fontlabapp", NS(_native=lambda name: qt, fontlab=native, FL=sys.modules["fly"].ap.FL))
+    monkeypatch.setitem(
+        sys.modules,
+        "fontlabapp",
+        NS(_native=lambda name: qt, fontlab=native, FL=sys.modules["fly"].ap.FL),
+    )
     monkeypatch.setitem(sys.modules, "fontlabapp.core.scripting", helpers)
     spec = importlib.util.spec_from_file_location(
         "fontlabapp.fonts.info.ui", behavior_path(shared_path)
@@ -80,8 +91,6 @@ def load(monkeypatch, app_sources):
         return result
 
     return module, state, native
-
-
 
 
 def test_export_chooser_when_reopened_then_reuses_owned_dialog_and_checks_font(
@@ -124,7 +133,14 @@ def test_export_chooser_when_reopened_then_reuses_owned_dialog_and_checks_font(
     assert exports == [str(tmp_path / "order.txt")]
 
 
-@pytest.mark.parametrize("title", [t for t in TITLES if behavior_path(ROOT / "Scripts/Font Info" / (t + ".py")).is_file()])
+@pytest.mark.parametrize(
+    "title",
+    [
+        t
+        for t in TITLES
+        if behavior_path(ROOT / "Scripts/Font Info" / (t + ".py")).is_file()
+    ],
+)
 def test_failed_preview_and_stale_font_refuse_apply(load, title):
     module, state, _ = load
     tool = module(title)
@@ -141,8 +157,6 @@ def test_failed_preview_and_stale_font_refuse_apply(load, title):
             dialog.apply()
     dialog.safe(lambda: (_ for _ in ()).throw(ValueError("failed preview")))
     assert not dialog._preview_valid
-
-
 
 
 def metric_package():
@@ -163,6 +177,7 @@ def metric_package():
             "note": "bold note",
         },
     }
+
     class Package(NS):
         """Also expose the native per-master ``*_value`` metric properties."""
 
@@ -220,10 +235,6 @@ def bare_dialog(tool, state):
     return dialog, values
 
 
-
-
-
-
 def test_version_apply_consumes_preview_instead_of_recomputing(load):
     module, state, _ = load
     tool = module(TITLES[4])
@@ -268,9 +279,14 @@ def test_unicode_refresh_rereads_encodings_and_display_failure_invalidates(load)
     assert not dialog._preview_valid
 
 
-
-
-@pytest.mark.parametrize("title", [t for t in TITLES if behavior_path(ROOT / "Scripts/Font Info" / (t + ".py")).is_file()])
+@pytest.mark.parametrize(
+    "title",
+    [
+        t
+        for t in TITLES
+        if behavior_path(ROOT / "Scripts/Font Info" / (t + ".py")).is_file()
+    ],
+)
 def test_panel_uses_shared_shell_instead_of_repeating_safety_methods(title):
     import ast
 
@@ -286,5 +302,6 @@ def test_panel_uses_shared_shell_instead_of_repeating_safety_methods(title):
         node.name for node in dialog.body if isinstance(node, ast.FunctionDef)
     ), "Safety and shell methods belong to shared App panel"
     assert "font_info_dialog_type" in source
+
 
 from _wp05_scriptmix_shim import app_sources, canonical_app_bindings, real_app  # noqa: E402,F401,I001

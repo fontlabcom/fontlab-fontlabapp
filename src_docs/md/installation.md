@@ -14,12 +14,12 @@ Editable installation into FontLab is owner-managed. Do not install or uninstall
 
 Optional extras:
 
-| Extra | Purpose |
-| --- | --- |
-| `markdown` | Python-Markdown and PyMdown conversion |
-| `hotkeys` | macOS Quartz hooks; needs existing Accessibility permission |
-| `unicode` | Extended Unicode data through unicodedata2 |
-| `fontui` | fontTools for outline and browser helpers |
+| Extra      | Purpose                                                                                                                         |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `markdown` | Python-Markdown and PyMdown conversion                                                                                          |
+| `hotkeys`  | macOS Quartz hooks; needs existing Accessibility permission                                                                     |
+| `unicode`  | Extended Unicode data through unicodedata2                                                                                      |
+| `fontui`   | fontTools for outline and browser helpers                                                                                       |
 | `fontport` | `fontlab-fontport` and its fontParts/UFO stack, which the six FontParts editors and feature helpers in `fontlabapp.fontui` need |
 
 Windows global hotkeys are not implemented. macOS global capture remains unverified. No feature compiler is supplied.

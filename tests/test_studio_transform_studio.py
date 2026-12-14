@@ -216,7 +216,9 @@ def test_origin_when_pure_composite_then_component_box_used():
     layer = g.Layer(shapes=(g.Shape(component=True, box=(100, 0, 300, 200)),))
     assert m.origin_of(layer, 0) == (200.0, 100.0)
     assert m.origin_of(layer, 1) == (100.0, 0.0)
-    rows = m.transform_planner_changes(layer, m.linear(200, 200, 0, 0), 0, (0, 0), False)
+    rows = m.transform_planner_changes(
+        layer, m.linear(200, 200, 0, 0), 0, (0, 0), False
+    )
     steps = [s for r in rows for s in (r.edit or ())]
     assert steps and steps[0][0] == "shape" and steps[0][3] is False
     assert g.apply(steps[0][2], 200, 100) == (200, 100), "box centre stays fixed"
@@ -231,7 +233,9 @@ def test_smart_slant_when_scaled_own_shape_then_composed_without_type_error():
     g, m = _geo(), _model()
     N = g.Node
     square = g.Contour((N(0, 0), N(50, 0), N(50, 100), N(0, 100)))
-    layer = g.Layer(shapes=(g.Shape(matrix=(2, 0, 0, 2, 0, 0), contours=(square,)),), advance=200)
+    layer = g.Layer(
+        shapes=(g.Shape(matrix=(2, 0, 0, 2, 0, 0), contours=(square,)),), advance=200
+    )
     rows = m.smart_changes(layer, 10, True, False)
     assert isinstance(rows, list)
     steps = [s for r in rows for s in (r.edit or ())]
@@ -348,10 +352,19 @@ def test_apply_when_shared_and_scaled_outlines_then_whole_glyph_composed():
         snap, m.linear(100, 100, 0, 0), 2, (30, 0), False
     )
     assert s.apply("transform", move, ["S"])
-    assert s.shell.calls[-1] == ("Transform Studio: transform S", ["S"], [("S", "Regular")])
+    assert s.shell.calls[-1] == (
+        "Transform Studio: transform S",
+        ["S"],
+        [("S", "Regular")],
+    )
     after = native.snapshot(pkg.layer("S"))
-    assert after.shapes[0].matrix == g.IDENTITY and after.shapes[0].contours[0].nodes[0].x == 30
-    assert after.shapes[1].matrix == g.translate(30, 0), "shared outline composed, nodes untouched"
+    assert (
+        after.shapes[0].matrix == g.IDENTITY
+        and after.shapes[0].contours[0].nodes[0].x == 30
+    )
+    assert after.shapes[1].matrix == g.translate(30, 0), (
+        "shared outline composed, nodes untouched"
+    )
     assert after.shapes[1].contours[0].nodes[0].x == 0
     assert after.shapes[2].matrix == (2, 0, 0, 2, 30, 0), "scaled outline composed"
     assert "Partly" not in s.shell.status.text()
@@ -747,8 +760,12 @@ def test_shell_status_when_status_text_is_property_or_method_then_string(studio_
     from fontlabapp.studios.transform_studio.session import Studio
 
     own = NS(status="own", shell=NS())
-    prop = NS(status="own", shell=NS(status=NS(text="Shell text")))  # PythonQt: str property
-    call = NS(status="own", shell=NS(status=NS(text=lambda: "Shell text")))  # PySide: method
+    prop = NS(
+        status="own", shell=NS(status=NS(text="Shell text"))
+    )  # PythonQt: str property
+    call = NS(
+        status="own", shell=NS(status=NS(text=lambda: "Shell text"))
+    )  # PySide: method
     bare = NS(status="own", shell=NS(status=None))
     assert Studio.shell_status(prop) == Studio.shell_status(call) == "Shell text"
     assert Studio.shell_status(bare) == Studio.shell_status(own) == "own"

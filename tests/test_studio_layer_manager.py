@@ -1721,8 +1721,12 @@ def test_refusal_text_when_status_text_is_property_then_string_is_used(studio_qt
 
     from fontlabapp.studios.layer_manager._shared import refusal_text
 
-    prop = NS(shell=NS(status=NS(text="Refused: Glyph window")))  # PythonQt: str property
-    call = NS(shell=NS(status=NS(text=lambda: "Refused: Glyph window")))  # PySide: method
+    prop = NS(
+        shell=NS(status=NS(text="Refused: Glyph window"))
+    )  # PythonQt: str property
+    call = NS(
+        shell=NS(status=NS(text=lambda: "Refused: Glyph window"))
+    )  # PySide: method
     blank = NS(shell=NS(status=NS(text="")))
     assert refusal_text(prop) == refusal_text(call) == "Refused: Glyph window"
     assert refusal_text(blank) == "The write was refused."

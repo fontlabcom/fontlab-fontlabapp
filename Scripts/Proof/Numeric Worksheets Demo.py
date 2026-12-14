@@ -31,7 +31,14 @@ def main() -> None:
     parent = fly.fl.MainWindow()
     kind = qt.QtGui.QMessageBox
     if current_package() is None:
-        run_standard_message_box(qt, parent, TITLE, "Open a font first. The worksheets read the current font.", "Information", kind.Ok)
+        run_standard_message_box(
+            qt,
+            parent,
+            TITLE,
+            "Open a font first. The worksheets read the current font.",
+            "Information",
+            kind.Ok,
+        )
         return
     failures = []
     for label, opener in (("worksheet", show), ("detailed worksheet", show_detailed)):
@@ -40,7 +47,9 @@ def main() -> None:
         except (ValueError, RuntimeError, TimeoutError) as error:
             failures.append(f"The {label} did not open: {error}")
     if failures:
-        run_standard_message_box(qt, parent, TITLE, "\n".join(failures), "Information", kind.Ok)
+        run_standard_message_box(
+            qt, parent, TITLE, "\n".join(failures), "Information", kind.Ok
+        )
 
 
 if __name__ == "__main__":

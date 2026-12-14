@@ -56,7 +56,12 @@ def make(mode: str, options: Options) -> Proof:
         return Proof((), note="Open a font first.")
     values = options.values
     result = _mt().model.analyze(
-        _text(values), dict(facts.cmap), set(facts.names), facts.masters, int(values.get("layout", 1)), mode=mode
+        _text(values),
+        dict(facts.cmap),
+        set(facts.names),
+        facts.masters,
+        int(values.get("layout", 1)),
+        mode=mode,
     )
     run = names_run([name for word in result.words for name in word])
     return Proof(
@@ -82,8 +87,13 @@ def load(settings: Any, *, directory: Path | None = None) -> Outcome:
     presets = mt.settings.load_presets(folder)
     return Outcome(
         status + presets.notice,
-        values={"custom": custom, "layout": layout, "presets": presets.lines, "preset": 0,
-                "preset_file": str(folder / PRESET_FILE)},
+        values={
+            "custom": custom,
+            "layout": layout,
+            "presets": presets.lines,
+            "preset": 0,
+            "preset_file": str(folder / PRESET_FILE),
+        },
         items={"preset": (NONE, *presets.lines)},
     )
 
@@ -98,7 +108,9 @@ def load_file(context: Context) -> Outcome:
     )
 
 
-def _open(mode: str, context: Context, *, immediate: bool, clock: Any = monotonic) -> str:
+def _open(
+    mode: str, context: Context, *, immediate: bool, clock: Any = monotonic
+) -> str:
     mt = _mt()
     mt.owners.require_clear()
     deadline = clock() + 3.0
@@ -106,11 +118,23 @@ def _open(mode: str, context: Context, *, immediate: bool, clock: Any = monotoni
     opening = mt.capture.read(deadline - 0.5, check=check)
     cmap, names, _aliases = opening.maps(check)
     layout = int(context.values.get("layout", 1))
-    result = mt.model.analyze(_text(context.values, immediate), cmap, names, opening.masters, layout,
-                              mode=mode, check=check)
+    result = mt.model.analyze(
+        _text(context.values, immediate),
+        cmap,
+        names,
+        opening.masters,
+        layout,
+        mode=mode,
+        check=check,
+    )
     mt.proof.open_proof(opening, result, deadline=deadline, cancelled=context.cancelled)
-    mt.settings.save(context.settings, str(context.values.get("custom", "")), layout,
-                     preserve_custom=False, check=check)
+    mt.settings.save(
+        context.settings,
+        str(context.values.get("custom", "")),
+        layout,
+        preserve_custom=False,
+        check=check,
+    )
     return (
         f"Opened comparison; omitted {len(result.dropped)} unavailable occurrences and "
         f"{len(result.empty_words)} empty words. First font-order encoded aliases used."
@@ -145,12 +169,19 @@ GENERATOR = Generator(
     choice_label="Input",
     part_label="Master",
     fields=(
-        Field("custom", "Comma-separated text (unavailable characters are omitted)", "text"),
+        Field(
+            "custom",
+            "Comma-separated text (unavailable characters are omitted)",
+            "text",
+        ),
         Field("layout", "Arrangement", "combo", 1, items=LAYOUTS),
         Field("preset", "Preset", "combo", 0, items=(NONE, *_mt().settings.FALLBACKS)),
         Field("preset_file", "Preset file", default=str(Path.cwd() / PRESET_FILE)),
     ),
     settings=SETTINGS,
     load=load,
-    actions=(Action("Load presets", load_file), Action("Open chosen preset", open_preset)),
+    actions=(
+        Action("Load presets", load_file),
+        Action("Open chosen preset", open_preset),
+    ),
 )

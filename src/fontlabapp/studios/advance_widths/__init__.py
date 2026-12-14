@@ -39,7 +39,9 @@ def _builder(title: str) -> Any:
         from .app import tool_for
 
         module, name = PANELS[title]
-        return getattr(import_module(f"{__name__}.{module}"), name)(tool_for(shell)).widget
+        return getattr(import_module(f"{__name__}.{module}"), name)(
+            tool_for(shell)
+        ).widget
 
     return build
 

@@ -164,7 +164,12 @@ def write_map(
         raise StalePreviewError(facts)
     ready = [row for row in rows if not row["note"]]
     if not ready:
-        return {"pending_updates": (), "pending_note": "", "changed": 0, "facts": snapshot_facts(facts)}
+        return {
+            "pending_updates": (),
+            "pending_note": "",
+            "changed": 0,
+            "facts": snapshot_facts(facts),
+        }
 
     def mutate() -> None:
         for row in ready:
@@ -190,7 +195,12 @@ def write_map(
         raise RuntimeError(
             "Unicode values differ. Native changes may remain; use Edit > Undo."
         )
-    return {"pending_note": result.pending_note, "pending_updates": result.pending_updates, "changed": len(ready), "facts": snapshot_facts(facts)}
+    return {
+        "pending_note": result.pending_note,
+        "pending_updates": result.pending_updates,
+        "changed": len(ready),
+        "facts": snapshot_facts(facts),
+    }
 
 
 def panel_type() -> type:
@@ -285,13 +295,15 @@ def main() -> None:
         print(f"{TITLE}: {error}")
 
 
-
 def build(parent: Any) -> Any:
     """Build this retained workflow inside its lab tab."""
     panel = panel_type()(parent)
     panel._lab_sorting = True
     from fly import qt
     from fontlabapp.qt.properties import value
-    value(panel.table, "horizontalHeader").setSectionResizeMode(qt.QtGui.QHeaderView.Interactive)
+
+    value(panel.table, "horizontalHeader").setSectionResizeMode(
+        qt.QtGui.QHeaderView.Interactive
+    )
     panel.table.setSortingEnabled(True)
     return panel

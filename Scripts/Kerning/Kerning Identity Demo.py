@@ -25,7 +25,9 @@ def notify(title: str, text: str, details: str = "") -> None:
     from fly.ap.qt.dialogs import create_message_box, run_message_box
 
     qt = fly.qt
-    box = create_message_box(qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details)
+    box = create_message_box(
+        qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details
+    )
     box.setWindowTitle(title)
     run_message_box(box, qt.QtGui.QMessageBox.Ok)
 
@@ -42,7 +44,12 @@ def sample_lines(identity) -> list[str]:
     """Decoded sides and both pair forms for the samples."""
     lines = [f"native_side({side!r}) = {identity.native_side(side)}" for side in SIDES]
     for pair in PAIRS:
-        lines += ["", f"pair {pair!r}", pair_line(identity, pair, False), pair_line(identity, pair, True)]
+        lines += [
+            "",
+            f"pair {pair!r}",
+            pair_line(identity, pair, False),
+            pair_line(identity, pair, True),
+        ]
     return lines
 
 
@@ -57,8 +64,14 @@ def main() -> None:
     if package is not None:
         try:
             pairs = identity.read_pairs(package, package.master, typed=True)
-            lines += ["", f"First {MAX_PAIRS} of {len(pairs)} explicit pairs of {package.master} (typed):"]
-            lines += [f"  {pair} = {value:g}" for pair, value in list(pairs.items())[:MAX_PAIRS]]
+            lines += [
+                "",
+                f"First {MAX_PAIRS} of {len(pairs)} explicit pairs of {package.master} (typed):",
+            ]
+            lines += [
+                f"  {pair} = {value:g}"
+                for pair, value in list(pairs.items())[:MAX_PAIRS]
+            ]
             summary = f"Sample pair sides and the pairs of {package.master}."
         except (ValueError, RuntimeError) as error:
             summary = f"The font's pairs could not be read: {error}"

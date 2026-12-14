@@ -27,7 +27,9 @@ def notify(title: str, text: str, details: str = "", icon: str = "Information") 
     from fly.ap.qt.dialogs import create_message_box, run_message_box
 
     qt = fly.qt
-    box = create_message_box(qt.QtGui, title, text, icon, (fly.fl.MainWindow(),), detail=details)
+    box = create_message_box(
+        qt.QtGui, title, text, icon, (fly.fl.MainWindow(),), detail=details
+    )
     box.setWindowTitle(title)
     run_message_box(box, qt.QtGui.QMessageBox.Ok)
 
@@ -49,7 +51,9 @@ def main() -> None:
         notify(TITLE, str(error), icon="Warning")
         return
     if not proof.has_peers:
-        notify(TITLE, f"{proof.current} has no other left or right kerning-group members.")
+        notify(
+            TITLE, f"{proof.current} has no other left or right kerning-group members."
+        )
         return
     summary = f"{proof.current}: {len(proof.left)} left-group and {len(proof.right)} right-group peers. No tab was opened."
     notify(TITLE, summary, "\n".join(proof_lines(proof)))

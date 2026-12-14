@@ -6,6 +6,7 @@ No payload reconstruction or rollback is attempted. A native failure after an
 attempted write is finalized once and diagnosed for the user's native Undo.
 Native full-font history, metadata and reopen qualification remains separate.
 """
+
 from threading import current_thread, main_thread
 from time import monotonic
 from typing import Any
@@ -42,8 +43,11 @@ def expected_survivors(work: list, owners: dict, deadline: float) -> dict:
     expected = {}
     for identity, glyph in owners.items():
         check(deadline)
-        expected[identity] = tuple(identity_ for identity_ in layer_ids(glyph, deadline)
-                                   if identity_ not in masks[identity])
+        expected[identity] = tuple(
+            identity_
+            for identity_ in layer_ids(glyph, deadline)
+            if identity_ not in masks[identity]
+        )
     check(deadline)
     return expected
 
@@ -53,9 +57,11 @@ class PartialWriteError(RuntimeError):
 
     def __init__(self, attempted: int, removed: int, errors: list[str]) -> None:
         self.attempted, self.removed = attempted, removed
-        super().__init__(f"Background clearing failed after {attempted} attempts, "
-                         f"{removed} confirmed removals. Use Undo to inspect/recover. "
-                         + "; ".join(errors))
+        super().__init__(
+            f"Background clearing failed after {attempted} attempts, "
+            f"{removed} confirmed removals. Use Undo to inspect/recover. "
+            + "; ".join(errors)
+        )
 
 
 class Backend:
@@ -88,8 +94,13 @@ class Backend:
         self._identity = identity
         return Snapshot(context, masters, *first)
 
-    def apply(self, source: Snapshot, masters: bool, *,
-              disclosure: dict[str, Any] | None = None) -> dict[str, Any]:
+    def apply(
+        self,
+        source: Snapshot,
+        masters: bool,
+        *,
+        disclosure: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
         """Remove entire original masks in source order with one final notification."""
         status = {"pending_updates": (), "pending_note": ""}
         edit_guards.disclose(status, disclosure)
@@ -104,12 +115,18 @@ class Backend:
         resolved = {fact[1]: fact[5] for fact in source.glyphs}
         for item in removals:
             if by_id[item.mask_id].locked:
-                raise ValueError("A locked background has an unobservable active pointer; clearing is unsupported.")
+                raise ValueError(
+                    "A locked background has an unobservable active pointer; clearing is unsupported."
+                )
             if resolved[item.glyph_id] == item.mask_id:
-                raise ValueError("An active background cannot be removed while preserving the active layer.")
+                raise ValueError(
+                    "An active background cannot be removed while preserving the active layer."
+                )
         targets = {item.glyph for item in removals}
         if automatic_dependants(source, targets, deadline):
-            raise ValueError("Automatic layers or dependants require separate native qualification.")
+            raise ValueError(
+                "Automatic layers or dependants require separate native qualification."
+            )
         native = _native("fontlab")
         package = current_package()
         glyphs, layers = {}, {}
@@ -142,17 +159,29 @@ class Backend:
         for obj in objects:
             check(deadline)
             obj.checkInitHistoryState(0)
-        result = self._remove(work, foregrounds, owners, objects, notifier, stamp, deadline, expected)
+        result = self._remove(
+            work, foregrounds, owners, objects, notifier, stamp, deadline, expected
+        )
         return {**result, **status}
 
     @staticmethod
-    def _remove(work: list, foregrounds: dict, owners: dict, objects: list,
-                notifier: Any, stamp: Any, deadline: float, expected: dict | None = None) -> dict[str, int]:
+    def _remove(
+        work: list,
+        foregrounds: dict,
+        owners: dict,
+        objects: list,
+        notifier: Any,
+        stamp: Any,
+        deadline: float,
+        expected: dict | None = None,
+    ) -> dict[str, int]:
         """Finalize any attempted batch once, including exceptional native outcomes."""
         attempted = removed = 0
         failures: list[tuple[str, BaseException]] = []
         check(deadline)
-        expected = expected_survivors(work, owners, deadline) if expected is None else expected
+        expected = (
+            expected_survivors(work, owners, deadline) if expected is None else expected
+        )
         try:
             for glyph, mask in work:
                 check(deadline)
@@ -166,7 +195,11 @@ class Backend:
                     raise RuntimeError("Surviving layer identity/order changed.")
             for layer in foregrounds.values():
                 background = layer.getMaskLayer(False)
-                if background is not None and not background.isNull and background.isValid:
+                if (
+                    background is not None
+                    and not background.isNull
+                    and background.isValid
+                ):
                     raise RuntimeError("Background fallback remains after clearing.")
         except BaseException as error:  # retain interruption identity through cleanup
             failures.append(("", error))
@@ -192,12 +225,20 @@ class Backend:
                     for phase, other in failures:
                         if other is not error:
                             error.add_note(f"{phase}{type(other).__name__}: {other}")
-                    error.add_note(f"Background clearing interrupted after {attempted} attempts, "
-                                   f"{removed} confirmed removals. Use Undo to inspect/recover.")
+                    error.add_note(
+                        f"Background clearing interrupted after {attempted} attempts, "
+                        f"{removed} confirmed removals. Use Undo to inspect/recover."
+                    )
                 raise error
         errors = [phase + str(error) for phase, error in failures]
         if errors and not attempted:
-            raise RuntimeError("No background removal was attempted: " + "; ".join(errors))
+            raise RuntimeError(
+                "No background removal was attempted: " + "; ".join(errors)
+            )
         if errors:
             raise PartialWriteError(attempted, removed, errors) from failures[0][1]
-        return {"backgrounds": removed, "glyphs": len(owners), "layers": len(foregrounds)}
+        return {
+            "backgrounds": removed,
+            "glyphs": len(owners),
+            "layers": len(foregrounds),
+        }

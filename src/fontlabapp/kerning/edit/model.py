@@ -127,10 +127,17 @@ def _value_plan(
     snap: bool,
 ) -> Changes:
     """Build whole per-master previews; scale keeps existing zero pairs as the original does."""
-    return plan_values({master: _pairs(package, master) for master in masters}, parameter, drop_zero, snap=snap)
+    return plan_values(
+        {master: _pairs(package, master) for master in masters},
+        parameter,
+        drop_zero,
+        snap=snap,
+    )
 
 
-def plan_values(pairs: Mapping[str, Pairs], parameter: float, drop_zero: bool, *, snap: bool) -> Changes:
+def plan_values(
+    pairs: Mapping[str, Pairs], parameter: float, drop_zero: bool, *, snap: bool
+) -> Changes:
     """Round (``snap``) or scale already-read ``{master: pairs}``, e.g. a kerning snapshot's pairs.
 
     The same rule as ``round_plan``/``scale_plan``; used by Kerning Batch so
@@ -167,7 +174,9 @@ def small_pairs(
     """List strictly smaller magnitudes, ordered by magnitude then pair names."""
     if not math.isfinite(threshold) or threshold < 0:
         raise ValueError("Threshold must be finite and nonnegative")
-    return small_values({master: _pairs(package, master) for master in masters}, threshold)
+    return small_values(
+        {master: _pairs(package, master) for master in masters}, threshold
+    )
 
 
 def small_values(
@@ -178,7 +187,11 @@ def small_values(
         raise ValueError("Threshold must be finite and nonnegative")
     return {
         master: sorted(
-            [(a, b, value) for (a, b), value in values.items() if abs(value) < threshold],
+            [
+                (a, b, value)
+                for (a, b), value in values.items()
+                if abs(value) < threshold
+            ],
             key=lambda row: (abs(row[2]), row[0], row[1]),
         )
         for master, values in pairs.items()

@@ -431,12 +431,16 @@ def names_font_window_selection(
 
     def check() -> None:
         if deadline is not None and monotonic() >= deadline:
-            raise TimeoutError("Selection scan exceeded its deadline; no partial report.")
+            raise TimeoutError(
+                "Selection scan exceeded its deadline; no partial report."
+            )
         if expected_fg_id is not None:
             try:
                 actual = _carrier_id(fl.font, expected_fg_id)
             except Exception as error:
-                raise ValueError("Font-window carrier is missing or unreadable.") from error
+                raise ValueError(
+                    "Font-window carrier is missing or unreadable."
+                ) from error
             if actual != expected_fg_id:
                 raise ValueError("Font-window carrier differs from the active package.")
 
@@ -695,7 +699,10 @@ def proof_studio_backends() -> Any:
         text_filter_settings=load("proof.text_filter.settings"),
         catalog=load("glyphs.catalog.model"),
         master_text=SimpleNamespace(
-            **{part: load(f"masters.text.{part}") for part in ("capture", "model", "proof", "settings", "owners")}
+            **{
+                part: load(f"masters.text.{part}")
+                for part in ("capture", "model", "proof", "settings", "owners")
+            }
         ),
     )
 
@@ -1341,17 +1348,20 @@ def kerning_persistence_api() -> Any:
 
     return import_module("fontlabapp.kerning.persistence.model")
 
+
 def kerning_persistence_dialog_type() -> type[Any]:
     """Load the nonmodal persistence audit only when its menu is invoked."""
     from fontlabapp.kerning.persistence.ui import KerningPersistenceDialog
 
     return KerningPersistenceDialog
 
+
 def revision_compare_api() -> Any:
     """Load exact named-field comparison without eager native imports."""
     from importlib import import_module
 
     return import_module("fontlabapp.fonts.revisions.model")
+
 
 def revision_compare_dialog_type() -> type[Any]:
     """Load explicit open-font comparison controls when their menu is invoked."""
@@ -1410,7 +1420,9 @@ def anchors_coordinate_dialog_type(kind: str) -> type[Any]:
         SnapAnchors,
     )
 
-    return {"center": CenterAnchors, "round": RoundAnchors, "metrics": SnapAnchors}[kind]
+    return {"center": CenterAnchors, "round": RoundAnchors, "metrics": SnapAnchors}[
+        kind
+    ]
 
 
 def spacing_offset_backends() -> Any:

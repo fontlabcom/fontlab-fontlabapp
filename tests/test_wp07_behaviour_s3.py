@@ -219,7 +219,9 @@ def world() -> World:
 
 def load(name: str, monkeypatch) -> ModuleType:
     slug = "s3_" + re.sub(r"\W", "_", name.lower())
-    spec = importlib.util.spec_from_file_location(slug, behavior_path(NAMES / f"{name}.py"))
+    spec = importlib.util.spec_from_file_location(
+        slug, behavior_path(NAMES / f"{name}.py")
+    )
     module = importlib.util.module_from_spec(spec)
     monkeypatch.setitem(sys.modules, slug, module)
     spec.loader.exec_module(module)
@@ -268,7 +270,9 @@ class FakeBase:
     def make_table(self, headers):
         table = widget(rowCount=0)
         cells = {}
-        table.setItem.side_effect = lambda row, column, item: cells.__setitem__((row, column), item)
+        table.setItem.side_effect = lambda row, column, item: cells.__setitem__(
+            (row, column), item
+        )
         table.item.side_effect = lambda row, column: cells[(row, column)]
         return table
 
@@ -300,7 +304,9 @@ def fake_gui():
         "QCompleter",
     ):  # fresh object per call, so each button has its own signals
         getattr(gui, cls).side_effect = lambda *a, **k: widget()
-    gui.QTableWidgetItem.side_effect = lambda text: widget(**{"text.return_value": text})
+    gui.QTableWidgetItem.side_effect = lambda text: widget(
+        **{"text.return_value": text}
+    )
     gui.QLineEdit.side_effect = lambda *a, **k: widget(text="")
     gui.QPlainTextEdit.side_effect = lambda *a, **k: widget(
         **{"toPlainText.return_value": ""}
@@ -394,9 +400,16 @@ def test_script_when_parsed_then_follows_house_rules(name):
     assert "fgGlyph" not in attrs, "S3 must never read flGlyph.fgGlyph"
     assert "UpdateAll" not in attrs, "S3 must never call UpdateAll (fl#8537)"
     assert text.splitlines()[0].startswith("# this_file: ")
-    routed = path != NAMES / f"{name}.py"  # consolidated: the App oracle keeps source provenance
-    assert "SPDX-License-Identifier: Apache-2.0" in "\n".join(text.splitlines()[:3]) or routed
-    assert routed or "Apache-2.0" in ast.get_docstring(tree), "docstring must credit the licence"
+    routed = (
+        path != NAMES / f"{name}.py"
+    )  # consolidated: the App oracle keeps source provenance
+    assert (
+        "SPDX-License-Identifier: Apache-2.0" in "\n".join(text.splitlines()[:3])
+        or routed
+    )
+    assert routed or "Apache-2.0" in ast.get_docstring(tree), (
+        "docstring must credit the licence"
+    )
     for node in ast.walk(tree):
         if isinstance(node, ast.FunctionDef):
             assert node.returns is not None, f"{node.name} needs a return annotation"
@@ -407,12 +420,18 @@ def test_script_when_parsed_then_follows_house_rules(name):
 @pytest.mark.parametrize("name", SCRIPTS)
 def test_script_when_imported_then_needs_no_qt_fontlab_or_scripting(name, monkeypatch):
     """Import needs only the stdlib-only App helper fly.ap.glyphs.names.model."""
-    for key in ("fly.ap.core.scripting", "fly.ap.glyphs.unicode.duplicates.capture", "fly.qt"):
+    for key in (
+        "fly.ap.core.scripting",
+        "fly.ap.glyphs.unicode.duplicates.capture",
+        "fly.qt",
+    ):
         monkeypatch.delitem(sys.modules, key, raising=False)
     monkeypatch.delitem(sys.modules, "PythonQt")
     monkeypatch.delitem(sys.modules, "fontlab")
     module = load(name, monkeypatch)
-    assert callable(module.main), "import must not need FontLab, Qt or the panel helpers"
+    assert callable(module.main), (
+        "import must not need FontLab, Qt or the panel helpers"
+    )
     assert module.names_edit is app("names_edit")
     assert "PythonQt" not in sys.modules and "fontlab" not in sys.modules
 
@@ -468,7 +487,9 @@ def test_fresh_facts_when_font_switched_then_value_error(world):
 
 def test_fresh_facts_when_updates_pending_then_discloses(world):
     world.pending.append(1)
-    assert not hasattr(app("names_edit").fresh_facts(7, native=world.native), "pending_updates")
+    assert not hasattr(
+        app("names_edit").fresh_facts(7, native=world.native), "pending_updates"
+    )
     assert world.pending == [1]
 
 
@@ -773,7 +794,12 @@ def test_mark_panel_when_swatch_clicked_then_marks_written(mods, world, env):
     dialog = open_panel(mods, "Mark Color Palette", env)
     slot_of(dialog, dialog.swatches[121].clicked)()
     assert [world.glyphs[n].mark for n in ("a", "b")] == [121, 121]
-    assert dialog.last_result == {"pending_note": "", "pending_updates": (), "mark": 121, "changed": ["a", "b"]}
+    assert dialog.last_result == {
+        "pending_note": "",
+        "pending_updates": (),
+        "mark": 121,
+        "changed": ["a", "b"],
+    }
     dialog.status.setText.assert_called_with("Green: changed 2 glyphs")
 
 
@@ -906,7 +932,9 @@ def test_apply_suffix_when_rename_refused_by_native_then_error_and_history_close
     assert world.log[-1] == ("stamp", "a")
 
 
-def test_apply_suffix_when_bad_input_then_value_error_before_history(mods, world, capsys):
+def test_apply_suffix_when_bad_input_then_value_error_before_history(
+    mods, world, capsys
+):
     m = mods["Suffix Tool"]
     with pytest.raises(ValueError, match="at least one glyph"):
         m.apply_suffix(world.native, world.qtcore, 7, [], "add", ".alt")
@@ -916,7 +944,12 @@ def test_apply_suffix_when_bad_input_then_value_error_before_history(mods, world
     m.apply_suffix(world.native, world.qtcore, 7, ["a"], "add", ".alt")
     assert world.pending == [5] and world.log
     output = capsys.readouterr().out
-    assert "(5,)" in output and "Queued glyph ids:" in output and "8537" in output and "modification dates" in output
+    assert (
+        "(5,)" in output
+        and "Queued glyph ids:" in output
+        and "8537" in output
+        and "modification dates" in output
+    )
 
 
 def test_suffix_panel_when_apply_then_selected_glyphs_renamed(mods, world, env):
@@ -1087,9 +1120,7 @@ def test_plan_notes_when_mixed_then_exact_rows(mods, world):
     world.glyphs["a"]._note = "keep"
     world.glyphs["b"]._note = "other"
     m = mods["Batch Glyph Notes"]
-    rows = m.plan_notes(
-        scan(world), ["a", "b", "e", "ecircumflex"], "keep", False
-    )
+    rows = m.plan_notes(scan(world), ["a", "b", "e", "ecircumflex"], "keep", False)
     assert rows == [
         ("a", "keep", "keep", "same"),
         ("b", "other", "keep", "change"),
@@ -1233,7 +1264,12 @@ def test_glyph_notes_panel_when_save_then_note_written_and_focus_kept(mods, worl
     assert dialog.glyph_name == "b", (
         "focus stays on the saved glyph, not the Font window selection"
     )
-    assert dialog.last_result == {"pending_note": "", "pending_updates": (), "glyph": "b", "changed": True}
+    assert dialog.last_result == {
+        "pending_note": "",
+        "pending_updates": (),
+        "glyph": "b",
+        "changed": True,
+    }
 
 
 def test_glyph_notes_panel_when_double_click_then_selection_goes_through_app_helper(
@@ -1462,7 +1498,15 @@ def test_script_when_loaded_then_uses_app_names_edit_and_keeps_no_copy(
     module = mods[name]
     assert module.names_edit is app("names_edit"), name
     assert module.OPERATION == operation, name
-    for moved in ("Entry", "Facts", "scan", "refusal", "editable", "fresh_facts", "commit"):
+    for moved in (
+        "Entry",
+        "Facts",
+        "scan",
+        "refusal",
+        "editable",
+        "fresh_facts",
+        "commit",
+    ):
         assert moved not in vars(module), f"{name} still defines {moved}"
 
 
@@ -1709,16 +1753,20 @@ def test_script_text_when_read_then_no_internal_jargon_and_no_overclaims(name):
 def test_real_fontlabapp_when_imported_then_every_name_the_scripts_use_exists():
     """No fakes: the real Fly aliases give every App name that the scripts use."""
     used = app_names_used([behavior_path(NAMES / f"{name}.py") for name in SCRIPTS])
-    assert {"fly.ap.glyphs.names.model", "fly.ap.core.edit_guards", "fly.ap.core.scripting"} <= set(used)
+    assert {
+        "fly.ap.glyphs.names.model",
+        "fly.ap.core.edit_guards",
+        "fly.ap.core.scripting",
+    } <= set(used)
     assert {"scan", "fresh_facts", "editable", "refusal", "commit", "Facts"} <= used[
         "fly.ap.glyphs.names.model"
     ]
     check_real_app_names(used)
 
 
-
-
-def test_suffix_panel_when_apply_then_selected_glyphs_renamed_with_queued_id_discloses_once(mods, world, env):
+def test_suffix_panel_when_apply_then_selected_glyphs_renamed_with_queued_id_discloses_once(
+    mods, world, env
+):
     dialog = open_panel(mods, "Suffix Tool", env)
     dialog.suffix.currentText = ".alt"
     dialog.replacement.currentText = ""
@@ -1734,7 +1782,9 @@ def test_suffix_panel_when_apply_then_selected_glyphs_renamed_with_queued_id_dis
     assert world.edits(), "A queued id must allow the actual native write"
 
 
-def test_rename_panel_when_find_replace_then_preview_and_apply_with_queued_id_discloses_once(mods, world, env):
+def test_rename_panel_when_find_replace_then_preview_and_apply_with_queued_id_discloses_once(
+    mods, world, env
+):
     dialog = open_panel(mods, "Batch Rename", env)
     dialog.find.text, dialog.replace.text = "a", "A"
     dialog.refresh()
@@ -1766,7 +1816,9 @@ def test_glyph_tags_panel_when_add_pressed_then_tag_written_and_reloaded_with_qu
     assert world.edits(), "A queued id must allow the actual native write"
 
 
-def test_batch_notes_panel_when_apply_then_notes_written_with_queued_id_discloses_once(mods, world, env):
+def test_batch_notes_panel_when_apply_then_notes_written_with_queued_id_discloses_once(
+    mods, world, env
+):
     dialog = open_panel(mods, "Batch Glyph Notes", env)
     dialog.note_input.toPlainText.return_value = "check"
     dialog.refresh()
@@ -1781,7 +1833,9 @@ def test_batch_notes_panel_when_apply_then_notes_written_with_queued_id_disclose
     assert world.edits(), "A queued id must allow the actual native write"
 
 
-def test_unicode_panel_when_assign_then_selected_glyphs_encoded_with_queued_id_discloses_once(mods, world, env):
+def test_unicode_panel_when_assign_then_selected_glyphs_encoded_with_queued_id_discloses_once(
+    mods, world, env
+):
     dialog = open_panel(mods, "Unicode From Names", env)
     assert [r[4] for r in dialog.plan] == ["assign", "assign"]
     world.pending = [17]
@@ -1792,5 +1846,6 @@ def test_unicode_panel_when_assign_then_selected_glyphs_encoded_with_queued_id_d
     shown = dialog.status.setText.call_args[0][0]
     assert "8537" in note and note in shown and shown.count("8537") == 1
     assert world.edits(), "A queued id must allow the actual native write"
+
 
 from _wp05_scriptmix_shim import app_sources, canonical_app_bindings, real_app  # noqa: E402,F401,I001

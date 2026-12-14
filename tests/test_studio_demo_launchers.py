@@ -99,7 +99,11 @@ def test_demo_when_show_raises_then_warns_with_reason(
 
     calls: list[tuple] = []
     monkeypatch.setattr(studio, "show", refuse)
-    stub_natives(monkeypatch, fontlabapp, lambda _n: NS(MainWindow=lambda: 'main', QtGui=NS(QMessageBox=NS(Ok=1))))
+    stub_natives(
+        monkeypatch,
+        fontlabapp,
+        lambda _n: NS(MainWindow=lambda: "main", QtGui=NS(QMessageBox=NS(Ok=1))),
+    )
     monkeypatch.setattr(
         dialogs, "run_standard_message_box", lambda *a, **k: calls.append(a[2:5])
     )

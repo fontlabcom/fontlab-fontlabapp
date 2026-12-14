@@ -25,7 +25,11 @@ MEMBER = re.compile(r"^    (\w+): (\w+)$")
 
 def action(name: str, text: str, shortcut: str = "") -> dict:
     """One captured QAction record, shaped like generated/fontlabapp_shim/capture.json."""
-    record = {"objectName": f"action{name}", "statusTip": f"@mainwindow.action{name}", "text": text}
+    record = {
+        "objectName": f"action{name}",
+        "statusTip": f"@mainwindow.action{name}",
+        "text": text,
+    }
     record["toolTip"] = text.replace("&", "")
     return {**record, "shortcut": shortcut} if shortcut else record
 
@@ -63,11 +67,17 @@ def stub_lines(pyi: str, py: str) -> list[str]:
 def notify(text: str, details: str) -> None:
     """Show one modeless, owned message box with selectable details."""
     import fly
-    from fly.ap.qt.dialogs import create_message_box, release_closed_message_boxes, show_message_box
+    from fly.ap.qt.dialogs import (
+        create_message_box,
+        release_closed_message_boxes,
+        show_message_box,
+    )
 
     release_closed_message_boxes(_BOXES)
     qt = fly.qt
-    box = create_message_box(qt.QtGui, TITLE, text, "Information", (fly.fl.MainWindow(),), detail=details)
+    box = create_message_box(
+        qt.QtGui, TITLE, text, "Information", (fly.fl.MainWindow(),), detail=details
+    )
 
     def configure(current) -> None:
         current.setWindowTitle(TITLE)
@@ -79,8 +89,15 @@ def main() -> None:
     """Replay the sample, generate both shim files in memory and show them."""
     from fly.ap.core.shimgen import generate_py, generate_pyi, replay
 
-    lines = [*host_lines(replay(SAMPLE)), "", *stub_lines(generate_pyi(SAMPLE), generate_py(SAMPLE))]
-    notify("Click Show Details for the replayed menus and the generated stub.", "\n".join(lines))
+    lines = [
+        *host_lines(replay(SAMPLE)),
+        "",
+        *stub_lines(generate_pyi(SAMPLE), generate_py(SAMPLE)),
+    ]
+    notify(
+        "Click Show Details for the replayed menus and the generated stub.",
+        "\n".join(lines),
+    )
 
 
 if __name__ == "__main__":

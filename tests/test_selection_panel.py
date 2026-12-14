@@ -67,7 +67,11 @@ class Widget:
 
     @property
     def font(self):
-        return NS(pointSizeF=lambda: 10.0, setPointSizeF=lambda v: None, setBold=lambda f: None)
+        return NS(
+            pointSizeF=lambda: 10.0,
+            setPointSizeF=lambda v: None,
+            setBold=lambda f: None,
+        )
 
     def __getattr__(self, name):
         if name.startswith("__"):
@@ -199,7 +203,10 @@ class Table(Widget):
         self.cells[row, column] = item
 
     def texts(self, row):
-        return [self.cells[row, c].text for c in sorted(c for r, c in self.cells if r == row)]
+        return [
+            self.cells[row, c].text
+            for c in sorted(c for r, c in self.cells if r == row)
+        ]
 
 
 class Grid(Widget):
@@ -218,7 +225,10 @@ def fake_qt():
         QVBoxLayout=Widget, QHBoxLayout=Widget, QGridLayout=Grid,
         QAbstractItemView=NS(NoEditTriggers=0), QHeaderView=NS(Stretch=1),
     )  # fmt: skip
-    core = NS(Qt=NS(AlignRight=2, AlignVCenter=128), QDateTime=NS(currentDateTimeUtc=lambda: "UTC"))
+    core = NS(
+        Qt=NS(AlignRight=2, AlignVCenter=128),
+        QDateTime=NS(currentDateTimeUtc=lambda: "UTC"),
+    )
     return NS(QtGui=gui, QtCore=core)
 
 
@@ -237,8 +247,12 @@ def world(monkeypatch):
     LOG.clear()
     state = World()
     monkeypatch.setitem(sys.modules, "PythonQt", fake_qt())
-    monkeypatch.delitem(sys.modules, "fontlabapp.contours.selection.panel.ui", raising=False)
-    monkeypatch.setattr(scripting, "current_package", lambda expected_id=None: state.package)
+    monkeypatch.delitem(
+        sys.modules, "fontlabapp.contours.selection.panel.ui", raising=False
+    )
+    monkeypatch.setattr(
+        scripting, "current_package", lambda expected_id=None: state.package
+    )
 
     def names():
         if state.names is None:
@@ -303,7 +317,10 @@ def in_place(**overrides):
             return [row(n, m, notes.get(n, "")) for n in self.names for m in masters]
 
         def cells(self, item):
-            return [f"{item.name} · {item.master}", item.note or str(item.value * self.step.value)]
+            return [
+                f"{item.name} · {item.master}",
+                item.note or str(item.value * self.step.value),
+            ]
 
         def pending(self, todo):
             return f"{len(todo)} to do" if todo else "Nothing to do"
@@ -312,7 +329,10 @@ def in_place(**overrides):
             LOG.append(("write", [f"{r.name}/{r.master}" for r in rows if not r.note]))
             if overrides.get("fail"):
                 raise ValueError("Refused: test")
-            return {"layers": len([r for r in rows if not r.note]), "mismatches": overrides.get("mismatches", [])}
+            return {
+                "layers": len([r for r in rows if not r.note]),
+                "mismatches": overrides.get("mismatches", []),
+            }
 
         def result_text(self, result):
             return f"Did {result['layers']}"
@@ -336,7 +356,16 @@ def test_public_hooks_when_panel_built_then_every_documented_name_exists(world):
     panel = in_place()(None)
     missing = [name for name in (*sp.HOOKS, *sp.MEMBERS) if not hasattr(panel, name)]
     assert missing == [], missing
-    for name in (*sp.HOOKS, "add_row", "apply", "refresh", "reselect", "watch", "plan", "consented"):
+    for name in (
+        *sp.HOOKS,
+        "add_row",
+        "apply",
+        "refresh",
+        "reselect",
+        "watch",
+        "plan",
+        "consented",
+    ):
         assert callable(getattr(panel, name)), name
     assert hasattr(panel, "_connections"), "the private alias keeps working"
     assert set(sp.HOOKS).isdisjoint(sp.MEMBERS)
@@ -348,7 +377,10 @@ def test_panel_when_opened_then_hooks_preview_scope_and_consent(world):
     panel = in_place()(None)
     assert LOG[0] == ("build_controls",)
     assert ("plan_rows", ("L",), False) in LOG, "current master by default, no consent"
-    assert [panel.table.texts(r) for r in range(panel.table.rowCount)] == [["A · L", "3"], ["B · L", "3"]]
+    assert [panel.table.texts(r) for r in range(panel.table.rowCount)] == [
+        ["A · L", "3"],
+        ["B · L", "3"],
+    ]
     assert panel.table.cells[0, 1].alignment == 130, "numbers right-aligned"
     assert panel.status.text == "2 to do" and panel.apply_button.isEnabled()
     assert panel.subtitle.text == "2 glyphs: A, B"
@@ -358,7 +390,9 @@ def test_panel_when_opened_then_hooks_preview_scope_and_consent(world):
     panel.consent.setChecked(True)
     assert LOG[-1] == ("plan_rows", ("L", "B"), True)
     panel.step.turn(5)
-    assert panel.table.texts(0) == ["A · L", "5"], "a watched control refreshes the preview"
+    assert panel.table.texts(0) == ["A · L", "5"], (
+        "a watched control refreshes the preview"
+    )
 
 
 def test_panel_when_rows_blocked_then_apply_off_and_note_shown(world):
@@ -374,7 +408,11 @@ def test_panel_when_applied_then_one_write_from_a_fresh_plan_and_result_text(wor
     panel = in_place(mismatches=["A · L: x"])(None)
     LOG.clear()
     panel.apply_button.press()
-    assert LOG[:3] == [("plan_rows", ("L",), False), ("write", ["A/L"]), ("on_result", 1)]
+    assert LOG[:3] == [
+        ("plan_rows", ("L",), False),
+        ("write", ["A/L"]),
+        ("on_result", 1),
+    ]
     assert panel.status.text == "Did 1 · did not read back as planned: A · L: x"
     assert panel.last_result["layers"] == 1
 
@@ -404,7 +442,9 @@ def test_reselect_when_refused_then_status_line_not_slot_error(world):
     assert panel.status.text == "The font changed. Run this script again."
     world.package, world.names = font(), None
     panel.selection_button.press()
-    assert panel.status.text == "selection unreadable", "RuntimeError from the selection read"
+    assert panel.status.text == "selection unreadable", (
+        "RuntimeError from the selection read"
+    )
     assert "Error" not in panel.status.text
 
 
@@ -415,21 +455,35 @@ def test_reselect_when_done_then_new_names_consent_cleared_and_hook(world):
     world.names = ["B", "C"]
     LOG.clear()
     panel.selection_button.press()
-    assert not panel.consent.isChecked(), "the consent belongs to the glyphs the user saw"
+    assert not panel.consent.isChecked(), (
+        "the consent belongs to the glyphs the user saw"
+    )
     assert ("on_reselect",) in LOG
-    assert [panel.table.texts(r)[0] for r in range(panel.table.rowCount)] == ["B · L", "C · L"]
+    assert [panel.table.texts(r)[0] for r in range(panel.table.rowCount)] == [
+        "B · L",
+        "C · L",
+    ]
 
 
 def test_panel_when_no_font_or_no_selection_then_message_and_apply_off(world):
     panel = in_place()(None)
-    assert panel.subtitle.text == "Open a font and select glyphs. Then run this script again."
+    assert (
+        panel.subtitle.text
+        == "Open a font and select glyphs. Then run this script again."
+    )
     assert not panel.apply_button.isEnabled()
     world.package, world.names = font(), ["A"]
     panel.selection_button.press()
-    assert panel.status.text == "Open a font and select glyphs. Then run this script again.", "bound to no font"
+    assert (
+        panel.status.text
+        == "Open a font and select glyphs. Then run this script again."
+    ), "bound to no font"
     world.names = []
     panel = in_place()(None)
-    assert panel.subtitle.text == "Select glyphs in the Font window. Then press Use selection."
+    assert (
+        panel.subtitle.text
+        == "Select glyphs in the Font window. Then press Use selection."
+    )
     assert not panel.apply_button.isEnabled()
 
 
@@ -463,9 +517,18 @@ def copies_panel():
 
         def survey(self, package, facts, allow_rebuild):
             LOG.append(("survey", allow_rebuild))
-            rows = [gc.Row("H", "h.sc", (("L", None), ("B", None)), rebuild=("eacute.sc",))]
+            rows = [
+                gc.Row("H", "h.sc", (("L", None), ("B", None)), rebuild=("eacute.sc",))
+            ]
             if not allow_rebuild:
-                rows = [gc.Row("H", "h.sc", note=cr.rebuild_note(("eacute.sc",)), rebuild=("eacute.sc",))]
+                rows = [
+                    gc.Row(
+                        "H",
+                        "h.sc",
+                        note=cr.rebuild_note(("eacute.sc",)),
+                        rebuild=("eacute.sc",),
+                    )
+                ]
             return [*rows, gc.Row("a", "", note="not a capital")]
 
         def jobs(self, rows):
@@ -474,7 +537,9 @@ def copies_panel():
     return Copies
 
 
-def test_copies_panel_when_rebuild_candidate_then_skipped_until_consent(world, monkeypatch):
+def test_copies_panel_when_rebuild_candidate_then_skipped_until_consent(
+    world, monkeypatch
+):
     calls = []
     monkeypatch.setattr(gc, "create", lambda package, jobs, title, facts, **kw: calls.append((jobs, title, kw)) or {
         "glyphs": len(jobs), "layers": len(jobs), "mismatches": []})  # fmt: skip
@@ -483,19 +548,29 @@ def test_copies_panel_when_rebuild_candidate_then_skipped_until_consent(world, m
     assert panel.consent.label == cr.REBUILD_LABEL and panel.scope is None
     assert panel.table.headers == ["Source", "New glyph", "Action"]
     assert panel.table.texts(0) == ["H", "h.sc", "may rebuild auto eacute.sc"]
-    assert not panel.apply_button.isEnabled() and panel.status.text == "0 glyphs to create"
+    assert (
+        not panel.apply_button.isEnabled() and panel.status.text == "0 glyphs to create"
+    )
     panel.consent.setChecked(True)
-    assert panel.table.texts(0) == ["H", "h.sc", "create on 2 masters · may rebuild auto eacute.sc"]
+    assert panel.table.texts(0) == [
+        "H",
+        "h.sc",
+        "create on 2 masters · may rebuild auto eacute.sc",
+    ]
     assert panel.table.texts(1) == ["a", "", "not a capital"]
     panel.apply_button.press()
-    assert calls == [([("h.sc", [("L", [], 300)])], "Make Copies", {"allow_rebuild": True})]
+    assert calls == [
+        ([("h.sc", [("L", [], 300)])], "Make Copies", {"allow_rebuild": True})
+    ]
     assert panel.status.text == "Created 1 glyph (1 master layer)"
     panel.selection_button.press()
     assert not panel.consent.isChecked(), "Use selection clears the consent"
 
 
 def test_copies_panel_when_nothing_created_then_nothing_text(world, monkeypatch):
-    monkeypatch.setattr(gc, "create", lambda *a, **k: {"glyphs": 0, "layers": 0, "mismatches": []})
+    monkeypatch.setattr(
+        gc, "create", lambda *a, **k: {"glyphs": 0, "layers": 0, "mismatches": []}
+    )
     world.package, world.names = font(), ["H"]
     panel = copies_panel()(None)
     panel.consent.setChecked(True)
@@ -506,7 +581,10 @@ def test_copies_panel_when_nothing_created_then_nothing_text(world, monkeypatch)
 def test_copies_panel_when_no_selection_then_noun_in_message(world):
     world.package, world.names = font(), []
     panel = copies_panel()(None)
-    assert panel.subtitle.text == "Select capitals in the Font window. Then press Use selection."
+    assert (
+        panel.subtitle.text
+        == "Select capitals in the Font window. Then press Use selection."
+    )
 
 
 # ---------------------------------------------------------------- source rules
@@ -518,7 +596,9 @@ def test_qt_classes_when_parsed_then_never_shadow_native_members():
         if isinstance(n, ast.Attribute) and isinstance(n.ctx, ast.Store)
         and isinstance(n.value, ast.Name) and n.value.id == "self"
     }  # fmt: skip
-    defined = {f.name for cls in classes for f in cls.body if isinstance(f, ast.FunctionDef)}
+    defined = {
+        f.name for cls in classes for f in cls.body if isinstance(f, ast.FunctionDef)
+    }
     assert classes and not (assigned | defined) & NATIVE_MEMBERS
 
 
@@ -537,7 +617,12 @@ def test_qt_classes_when_parsed_then_every_method_documented_and_typed():
 
 def test_qt_module_when_parsed_then_shared_calls_go_through_modules():
     tree = ast.parse(PANEL.read_text(encoding="utf-8"))
-    shared = ("fontlabapp.core.scripting", "fontlabapp.core.history.glyphs", "fontlabapp.glyphs.copies", "fontlabapp.glyphs.creation")
+    shared = (
+        "fontlabapp.core.scripting",
+        "fontlabapp.core.history.glyphs",
+        "fontlabapp.glyphs.copies",
+        "fontlabapp.glyphs.creation",
+    )
     imported = {
         alias.name for n in tree.body if isinstance(n, ast.ImportFrom) and n.module in shared
         for alias in n.names
@@ -582,8 +667,16 @@ assert not lazy & set(sys.modules), lazy & set(sys.modules)
 
 def test_panel_type_when_called_then_loads_private_class_lazily(world):
     first = sp.panel_type()
-    assert first is importlib.import_module("fontlabapp.contours.selection.panel.ui").SelectionPanel
-    assert gc.panel_type() is importlib.import_module("fontlabapp.contours.selection.panel.ui").CopiesPanel
+    assert (
+        first
+        is importlib.import_module(
+            "fontlabapp.contours.selection.panel.ui"
+        ).SelectionPanel
+    )
+    assert (
+        gc.panel_type()
+        is importlib.import_module("fontlabapp.contours.selection.panel.ui").CopiesPanel
+    )
     assert issubclass(gc.panel_type(), first)
 
 
@@ -609,7 +702,13 @@ def test_copies_when_apply_then_one_fresh_scan_plans_and_writes(world, monkeypat
     fresh = history.auto_facts((("new", False, ("H",)),))
     world.facts = fresh
     received = []
-    monkeypatch.setattr(gc, "create", lambda package, jobs, title, facts, **kw: received.append(facts) or {"glyphs": 1, "layers": 2, "mismatches": []})
+    monkeypatch.setattr(
+        gc,
+        "create",
+        lambda package, jobs, title, facts, **kw: (
+            received.append(facts) or {"glyphs": 1, "layers": 2, "mismatches": []}
+        ),
+    )
     panel.apply_button.press()
     assert received == [fresh] and panel.facts is fresh
     assert world.scans == 2, "one initial scan and one Apply scan"
@@ -620,8 +719,10 @@ def test_copies_when_write_fails_then_preview_keeps_the_apply_scan(world, monkey
     panel = copies_panel()(None)
     fresh = history.auto_facts((("new", False, ("H",)),))
     world.facts = fresh
+
     def fail(*args, **kwargs):
         raise ValueError("refused")
+
     monkeypatch.setattr(gc, "create", fail)
     panel.apply()
     assert panel.facts is fresh and world.scans == 2

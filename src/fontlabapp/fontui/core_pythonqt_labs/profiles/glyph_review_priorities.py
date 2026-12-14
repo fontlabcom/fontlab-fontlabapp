@@ -109,7 +109,9 @@ def delegate_type(qt: Any) -> type:
             """Paint filled and empty stars. Restore, but never end, Qt's painter."""
             painter.save()
             try:
-                value = self.owner_panel.cell_value(table_sorting.source_row(self.owner_panel, index))
+                value = self.owner_panel.cell_value(
+                    table_sorting.source_row(self.owner_panel, index)
+                )
                 selected = bool(option.state & gui.QStyle.State_Selected)
                 background = gui.QPalette.Highlight if selected else gui.QPalette.Base
                 ink = gui.QPalette.HighlightedText if selected else gui.QPalette.Text
@@ -137,7 +139,8 @@ def delegate_type(qt: Any) -> type:
                     and event.button() == core.Qt.LeftButton
                 ):
                     value = score_at(
-                        properties.value(event.pos(), "x") - properties.value(option.rect, "left"),
+                        properties.value(event.pos(), "x")
+                        - properties.value(option.rect, "left"),
                         properties.value(option.rect, "width"),
                     )
                 elif properties.value(event, "type") == core.QEvent.KeyPress and (
@@ -149,7 +152,9 @@ def delegate_type(qt: Any) -> type:
                     value = 0
                 else:
                     return False
-                self.owner_panel.change_cell(table_sorting.source_row(self.owner_panel, index), value)
+                self.owner_panel.change_cell(
+                    table_sorting.source_row(self.owner_panel, index), value
+                )
                 return True
             except Exception as error:  # noqa: BLE001 - native delegate boundary
                 self.owner_panel.status_line.setText(str(error))
@@ -236,7 +241,13 @@ def import_queue(path: Path, names: set[str]) -> tuple[dict[str, str], str]:
     return imported, " ".join(notes)
 
 
-def show(qt: Any, parent: Any = None, capture: Callable[[], Any] | None = None, *, embedded: bool = False) -> Any:
+def show(
+    qt: Any,
+    parent: Any = None,
+    capture: Callable[[], Any] | None = None,
+    *,
+    embedded: bool = False,
+) -> Any:
     """Open through the existing host. Keep exact callback and model owners."""
     import fly.ap.core.signals.scope as signals
     import fly.ap.qt.properties as properties
@@ -253,7 +264,11 @@ def show(qt: Any, parent: Any = None, capture: Callable[[], Any] | None = None, 
         """Own controls and stage captures before replacing visible results."""
 
         def __init__(self) -> None:
-            gui.QWidget.__init__(self, parent, core.Qt.WindowFlags(core.Qt.Tool | core.Qt.WindowStaysOnTopHint))
+            gui.QWidget.__init__(
+                self,
+                parent,
+                core.Qt.WindowFlags(core.Qt.Tool | core.Qt.WindowStaysOnTopHint),
+            )
             self.embedded = embedded
             self.snapshot: Rows = ()
             self.owned_model: Any = None
@@ -339,7 +354,10 @@ def show(qt: Any, parent: Any = None, capture: Callable[[], Any] | None = None, 
             else:
                 self.table_view.setModel(model)
             self.owned_model = model
-            if selection is not None and selection is not self.table_view.selectionModel():
+            if (
+                selection is not None
+                and selection is not self.table_view.selectionModel()
+            ):
                 selection.deleteLater()
             if old is not None:
                 old.deleteLater()
@@ -480,8 +498,8 @@ def main() -> None:
     show(qt, fl.MainWindow())
 
 
-
 def build(parent: Any) -> Any:
     """Build this retained workflow inside its lab tab."""
     from fly import qt
+
     return show(qt, parent, embedded=True)

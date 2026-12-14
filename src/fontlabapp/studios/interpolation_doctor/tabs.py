@@ -18,13 +18,29 @@ from PythonQt import QtCore, QtGui
 from ..transform_studio.tabs import Tab, _button, _check, _combo, _get, _index, _on
 from .session import Doctor, Fix, Found
 
-CHECK_COLUMNS = ("Glyph", "Master", "Contours", "Nodes", "Anchors", "Components", "Status")
+CHECK_COLUMNS = (
+    "Glyph",
+    "Master",
+    "Contours",
+    "Nodes",
+    "Anchors",
+    "Components",
+    "Status",
+)
 NODE_COLUMNS = ("Glyph", "Master", "Contours / nodes", "Masters")
 FIX_COLUMNS = ("Glyph", "Master", "Item", "Now", "After", "Note")
 PREVIEW_COLUMNS = ("Glyph", "Master", "Result")
-CHECK_TITLES = ("Masters: contours, nodes, anchors, components", "Anchors", "Components")
+CHECK_TITLES = (
+    "Masters: contours, nodes, anchors, components",
+    "Anchors",
+    "Components",
+)
 CHECK_KINDS = ("masters", "anchors", "components")
-WHAT = {"masters": "incompatible", "anchors": "mismatching", "components": "mismatching"}
+WHAT = {
+    "masters": "incompatible",
+    "anchors": "mismatching",
+    "components": "mismatching",
+}
 WHOLE_FONT_LABEL = "Whole font"
 ONLY_BAD_LABEL = "Only mismatches"
 ONLY_FLAGGED_LABEL = "Show flagged glyphs only"
@@ -36,9 +52,21 @@ def fix_records(fixes: list[Fix]) -> list[tuple[str, str | None, tuple[Any, ...]
     out: list[tuple[str, str | None, tuple[Any, ...]]] = []
     for fix in fixes:
         if not fix.changes:
-            out.append((fix.glyph, fix.master, (fix.master, "", "", "", fix.note or "no change")))
+            out.append(
+                (
+                    fix.glyph,
+                    fix.master,
+                    (fix.master, "", "", "", fix.note or "no change"),
+                )
+            )
         for change in fix.changes:
-            out.append((fix.glyph, fix.master, (fix.master, change.item, change.now, change.after, fix.note)))
+            out.append(
+                (
+                    fix.glyph,
+                    fix.master,
+                    (fix.master, change.item, change.now, change.after, fix.note),
+                )
+            )
     return out
 
 
@@ -94,8 +122,18 @@ class CheckTab(ReadTab):
         self.only_bad = _check(self.widget, top, ONLY_BAD_LABEL, False)
         actions = self.line()
         _button(self.widget, actions, "Check", lambda: self.guard(self.run_check))
-        _button(self.widget, actions, "Select mismatches", lambda: self.guard(self.select_bad))
-        _button(self.widget, actions, "Why You Not Compatible", lambda: self.guard(lambda: self.show_report("why")))
+        _button(
+            self.widget,
+            actions,
+            "Select mismatches",
+            lambda: self.guard(self.select_bad),
+        )
+        _button(
+            self.widget,
+            actions,
+            "Why You Not Compatible",
+            lambda: self.guard(lambda: self.show_report("why")),
+        )
         _button(self.widget, actions, "Master Node Compatibility Report",
                 lambda: self.guard(lambda: self.show_report("node")))  # fmt: skip
         self.text_box()
@@ -143,8 +181,18 @@ class NodeTab(ReadTab):
         self.only_flagged = _check(self.widget, top, ONLY_FLAGGED_LABEL, False)
         actions = self.line()
         _button(self.widget, actions, "Count", lambda: self.guard(self.count))
-        _button(self.widget, actions, "Select flagged", lambda: self.guard(self.select_flagged))
-        _button(self.widget, actions, "Point Counter", lambda: self.guard(lambda: self.show_report("points")))
+        _button(
+            self.widget,
+            actions,
+            "Select flagged",
+            lambda: self.guard(self.select_flagged),
+        )
+        _button(
+            self.widget,
+            actions,
+            "Point Counter",
+            lambda: self.guard(lambda: self.show_report("points")),
+        )
         _button(self.widget, actions, "Point Counter (Master Layers)",
                 lambda: self.guard(lambda: self.show_report("master points")))  # fmt: skip
         self.text_box()
@@ -173,7 +221,12 @@ class FixTab(Tab):
         self.all_masters.setChecked(True)  # the original SCOPE = 1: all masters
         actions = self.line()
         _button(self.widget, actions, "Preview", lambda: self.guard(self.preview_fixes))
-        _button(self.widget, actions, "Make compatible on chosen glyphs", lambda: self.guard(self.apply_fixes))
+        _button(
+            self.widget,
+            actions,
+            "Make compatible on chosen glyphs",
+            lambda: self.guard(self.apply_fixes),
+        )
 
     def show_fixes(self, fixes: list[Fix]) -> None:
         self.records = fix_records(fixes)
@@ -182,10 +235,14 @@ class FixTab(Tab):
     def preview_fixes(self) -> list[Fix]:
         names = self.names()
         self.studio.set_glyphs(names)
-        fixes = self.studio.plan_compatible(names, all_masters=self.every_master(), allow_hinted=self.hinted_allowed())
+        fixes = self.studio.plan_compatible(
+            names, all_masters=self.every_master(), allow_hinted=self.hinted_allowed()
+        )
         self.show_fixes(fixes)
         edits = sum(len(fix.edits) for fix in fixes)
-        self.studio.say(f"{self.app}: {edits} change(s) planned on {len(fixes)} layer(s); nothing written.")
+        self.studio.say(
+            f"{self.app}: {edits} change(s) planned on {len(fixes)} layer(s); nothing written."
+        )
         if names:
             self.studio.show_glyph(names[0])
         return fixes
@@ -224,7 +281,11 @@ class PreviewTab(ReadTab):
         _button(self.widget, position, "Show blend", lambda: self.guard(self.show))
         self._masters: list[str] = []
         self.current = ""
-        for signal in (self.first.currentIndexChanged, self.second.currentIndexChanged, self.slider.valueChanged):
+        for signal in (
+            self.first.currentIndexChanged,
+            self.second.currentIndexChanged,
+            self.slider.valueChanged,
+        ):
             signal.connect(lambda *args: self.guard(self.update))
         self.ghost_second.toggled.connect(lambda *args: self.guard(self.update))
 
@@ -250,11 +311,16 @@ class PreviewTab(ReadTab):
         return self.blend(names[0])
 
     def blend(self, name: str) -> Any:
-        first, second = str(_get(self.first.currentText)), str(_get(self.second.currentText))
+        first, second = (
+            str(_get(self.first.currentText)),
+            str(_get(self.second.currentText)),
+        )
         value = int(_get(self.slider.value))
         self.percent.setText(f"{value} %")
         self.current = name
-        return self.studio.blend(name, first, second, value, ghost_second=_on(self.ghost_second))
+        return self.studio.blend(
+            name, first, second, value, ghost_second=_on(self.ghost_second)
+        )
 
     def update(self) -> Any:
         return self.blend(self.current) if self.current else None
@@ -264,4 +330,9 @@ class PreviewTab(ReadTab):
             self.guard(lambda: self.blend(name))
 
 
-TAB_CLASSES = [("Check", CheckTab), ("Fix", FixTab), ("Node counts", NodeTab), ("Preview", PreviewTab)]
+TAB_CLASSES = [
+    ("Check", CheckTab),
+    ("Fix", FixTab),
+    ("Node counts", NodeTab),
+    ("Preview", PreviewTab),
+]

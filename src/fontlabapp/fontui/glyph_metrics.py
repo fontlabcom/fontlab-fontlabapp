@@ -106,12 +106,19 @@ class MetricsInspector:
                 ("Left", value.left),
                 ("Right", value.right),
             )
-            self._fill(self.table, (
-                *((label, value, "") for label, value in self.rows),
-                *((row.name, row.width, "Same" if row.matches else "Different")
-                  for row in report.rows),
-            ))
-            self.comparison.setText(f"{report.same} same width · {report.different} different")
+            self._fill(
+                self.table,
+                (
+                    *((label, value, "") for label, value in self.rows),
+                    *(
+                        (row.name, row.width, "Same" if row.matches else "Different")
+                        for row in report.rows
+                    ),
+                ),
+            )
+            self.comparison.setText(
+                f"{report.same} same width · {report.different} different"
+            )
             self.comparison.setToolTip(render(report))
             self.status.setText(value.name)
         except Exception as error:

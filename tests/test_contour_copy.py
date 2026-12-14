@@ -37,7 +37,12 @@ class Contour:
     def __init__(self, points, names=(), states=(), closed=True, drop=False):
         names, states = list(names), list(states)
         self._nodes = [
-            Node(x, y, names[i] if i < len(names) else "", states[i] if i < len(states) else 0)
+            Node(
+                x,
+                y,
+                names[i] if i < len(names) else "",
+                states[i] if i < len(states) else 0,
+            )
             for i, (x, y) in enumerate(points)
         ]
         self.closed, self.drop = closed, drop
@@ -54,7 +59,9 @@ class Contour:
 
 
 def square(left, bottom, right, top, **kwargs):
-    return Contour([(left, bottom), (right, bottom), (right, top), (left, top)], **kwargs)
+    return Contour(
+        [(left, bottom), (right, bottom), (right, top), (left, top)], **kwargs
+    )
 
 
 class Shape:
@@ -76,11 +83,17 @@ def test_contour_shapes_when_mixed_then_own_shapes_with_contours_in_order():
 def test_copy_contours_when_copied_then_mapped_names_and_raw_flags_kept_selection_cleared():
     shape = Shape([square(0, 0, 10, 20, names=["a", "", "", "d"], states=[SELECTED | 0x3, 0x1, 0, 0])],
                   matrix=Matrix(dx=5.0))  # fmt: skip
-    copies = cc.copy_contours(layer(shape, Shape(component=True)), Matrix(2.0, 0.0, 0.0, 2.0, 0.0, 1.0))
+    copies = cc.copy_contours(
+        layer(shape, Shape(component=True)), Matrix(2.0, 0.0, 0.0, 2.0, 0.0, 1.0)
+    )
     assert [c.points() for c in copies] == [[(10, 1), (30, 1), (30, 41), (10, 41)]]
     assert [n.name for n in copies[0].nodes()] == ["a", "", "", "d"]
-    assert [n.nodeState for n in copies[0].nodes()] == [0x3, 0x1, 0, 0], "raw flags kept, selection bit cleared"
-    assert shape.contours[0].points() == [(0, 0), (10, 0), (10, 20), (0, 20)], "source untouched"
+    assert [n.nodeState for n in copies[0].nodes()] == [0x3, 0x1, 0, 0], (
+        "raw flags kept, selection bit cleared"
+    )
+    assert shape.contours[0].points() == [(0, 0), (10, 0), (10, 20), (0, 20)], (
+        "source untouched"
+    )
 
 
 def test_copy_contours_when_node_count_changes_then_runtime_error():
@@ -162,14 +175,25 @@ def test_hint_counts_when_no_guides_then_zero():
 
 
 def test_restore_shape_when_clone_loses_fields_then_restore_data_keep_clone_selection():
-    before = Contour([(0, 0), (1, 2)], names=["on", "control"], states=[0x8000, 0x4000 | SELECTED])
+    before = Contour(
+        [(0, 0), (1, 2)], names=["on", "control"], states=[0x8000, 0x4000 | SELECTED]
+    )
     after = Contour([(0, 0), (1, 2)], states=[SELECTED, 0])
     before.name, after.name = "outline", ""
     source = NS(shapeData=NS(note="note", name="element"), contours=[before])
-    clone = NS(shapeData=NS(note="", name=""), contours=[after], active=False, selected=True)
+    clone = NS(
+        shapeData=NS(note="", name=""), contours=[after], active=False, selected=True
+    )
     cc.restore_shape(source, clone)
-    assert (clone.shapeData.note, clone.shapeData.name, after.name) == ("note", "element", "outline")
-    assert [(n.name, n.nodeState) for n in after.nodes()] == [("on", 0x8000 | SELECTED), ("control", 0x4000)]
+    assert (clone.shapeData.note, clone.shapeData.name, after.name) == (
+        "note",
+        "element",
+        "outline",
+    )
+    assert [(n.name, n.nodeState) for n in after.nodes()] == [
+        ("on", 0x8000 | SELECTED),
+        ("control", 0x4000),
+    ]
     assert clone.active is False and clone.selected is True
     assert before.nodes()[1].nodeState == 0x4000 | SELECTED
 
@@ -187,16 +211,31 @@ def test_restore_shape_when_node_count_differs_then_refused():
 
 
 @pytest.mark.parametrize("keep_view_state", [False, True])
-def test_restore_shape_when_subset_then_pair_selected_contours_and_view_mode(keep_view_state):
-    before = [Contour([(i, 0)], names=[str(i)], states=[0x8000 | SELECTED]) for i in range(3)]
+def test_restore_shape_when_subset_then_pair_selected_contours_and_view_mode(
+    keep_view_state,
+):
+    before = [
+        Contour([(i, 0)], names=[str(i)], states=[0x8000 | SELECTED]) for i in range(3)
+    ]
     after = [Contour([(2, 0)], states=[0]), Contour([(0, 0)], states=[0])]
     for i, c in enumerate(before):
         c.name = f"contour {i}"
-    source = NS(shapeData=NS(note="note", name="shape"), contours=before, active=True, selected=False)
-    clone = NS(shapeData=NS(note="", name=""), contours=after, active=False, selected=True)
+    source = NS(
+        shapeData=NS(note="note", name="shape"),
+        contours=before,
+        active=True,
+        selected=False,
+    )
+    clone = NS(
+        shapeData=NS(note="", name=""), contours=after, active=False, selected=True
+    )
     cc.restore_shape(source, clone, keep_view_state, indexes=[2, 0])
     assert [c.name for c in after] == ["contour 2", "contour 0"]
     assert [c.nodes()[0].name for c in after] == ["2", "0"]
-    assert [c.nodes()[0].nodeState for c in after] == [0x8000 | (SELECTED if keep_view_state else 0)] * 2
-    assert (clone.active, clone.selected) == ((True, False) if keep_view_state else (False, True))
+    assert [c.nodes()[0].nodeState for c in after] == [
+        0x8000 | (SELECTED if keep_view_state else 0)
+    ] * 2
+    assert (clone.active, clone.selected) == (
+        (True, False) if keep_view_state else (False, True)
+    )
     assert (clone.shapeData.note, clone.shapeData.name) == ("note", "shape")

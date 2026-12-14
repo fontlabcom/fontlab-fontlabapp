@@ -42,8 +42,14 @@ def show(
     """
     shell = fontui.app_shell(title, "tmetrics", parent=parent, package=package)
     try:
-        studio = shell.proof_studio = Studio(shell, font=font, selection=selection, facts=facts, settings=settings,
-                                             package=package)
+        studio = shell.proof_studio = Studio(
+            shell,
+            font=font,
+            selection=selection,
+            facts=facts,
+            settings=settings,
+            package=package,
+        )
         studio.preview = (preview or _metrics_preview)(shell, studio)
         if studio.preview is not None:
             shell.set_preview(studio.preview)
@@ -63,7 +69,9 @@ def _metrics_preview(shell: Any, studio: Studio) -> Any:
     font = studio.font()
     if font is None:
         return None
-    return fontui.metrics_preview(font, shell.widget, controls=False, hint_check=shell.hint_check, read_only=True)
+    return fontui.metrics_preview(
+        font, shell.widget, controls=False, hint_check=shell.hint_check, read_only=True
+    )
 
 
 __all__ = ["show", "studio_for"]

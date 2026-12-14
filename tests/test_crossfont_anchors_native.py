@@ -187,11 +187,21 @@ def test_crossfont_copy_uses_chosen_source_and_notifies_actual_inactive_destinat
     assert h.b.lastModified == "same UTC stamp"
 
 
-def test_crossfont_copy_when_title_given_then_destination_undo_named_by_caller(monkeypatch):
+def test_crossfont_copy_when_title_given_then_destination_undo_named_by_caller(
+    monkeypatch,
+):
     from fontlabapp.anchors.crossfont.transaction import TITLE
 
     h = host(monkeypatch)
-    api.Backend().copy(41, 42, "Regular", "Other", False, Options(relative=True), title="Anchor Transfer: x")
+    api.Backend().copy(
+        41,
+        42,
+        "Regular",
+        "Other",
+        False,
+        Options(relative=True),
+        title="Anchor Transfer: x",
+    )
     assert [event[0] for event in h.events] == ["Anchor Transfer: x"]
     h = host(monkeypatch)
     api.Backend().copy(41, 42, "Regular", "Other", False, Options(relative=True))

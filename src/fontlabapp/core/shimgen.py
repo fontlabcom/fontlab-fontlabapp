@@ -170,7 +170,9 @@ def replay(capture: dict[str, Any]) -> Host:
             raise RuntimeError("replayed capture cannot run actions")
         return capture["catalogue"]
 
-    return Host(_ReplayMain(capture), qaction_type=_ReplayAction, widgets=list, call=call)
+    return Host(
+        _ReplayMain(capture), qaction_type=_ReplayAction, widgets=list, call=call
+    )
 
 
 def _doc(text: str, indent: str = "    ") -> str:
@@ -185,7 +187,10 @@ def _action_doc(action: Action) -> str:
     if action.code:
         parts.append(f"objectName ``{action.code}``.")
     tip = action.tooltip
-    if tip and tip.replace("&", "") not in (action.label, action.qaction.text.replace("&", "")):
+    if tip and tip.replace("&", "") not in (
+        action.label,
+        action.qaction.text.replace("&", ""),
+    ):
         parts.append(f"Tooltip: {tip}.")
     if action.checkable:
         parts.append("Checkable: use ``.checked`` / ``.set_checked(bool)``.")
@@ -217,15 +222,21 @@ def generate_pyi(capture: dict[str, Any], dest: str = DEST) -> str:
                 sub = _class_name([*names, name], used)
                 emit(child, [*names, name], sub)
                 body.append(f"    {name}: {sub}\n")
-                body.append(_doc(f"{child.path} menu (objectName ``{child.qmenu.objectName}``)."))
+                body.append(
+                    _doc(
+                        f"{child.path} menu (objectName ``{child.qmenu.objectName}``)."
+                    )
+                )
             else:
                 body.append(f"    {name}: Action\n")
                 body.append(_doc(_action_doc(child)))
         title = menu.path or "Menu bar"
         doc = f"{title}: ``fontlabapp.menu{''.join('.' + n for n in names)}``."
         if getattr(menu.qmenu, "dynamic", False):
-            doc += (" FontLab fills this menu at run time (recent files, windows or the"
-                    " user's scripts); its entries are not listed here.")
+            doc += (
+                " FontLab fills this menu at run time (recent files, windows or the"
+                " user's scripts); its entries are not listed here."
+            )
             body.append("    def __getattr__(self, name: str) -> Action | Menu: ...\n")
         classes.append(f"class {class_name}({base}):\n" + _doc(doc) + "".join(body))
 
@@ -236,30 +247,50 @@ def generate_pyi(capture: dict[str, Any], dest: str = DEST) -> str:
     actions = (
         "ActionPath = Literal[\n" + literal + "]\n\n"
         "class Actions(Mapping[str, Action]):\n"
-        + _doc("Every menu QAction by ``\"Menu > Item\"`` path, plus main-window QActions by objectName.\n\n"
-               "    Lookup also accepts objectNames, ``@mainwindow.`` status-tip codes and paths with menu markup.")
+        + _doc(
+            'Every menu QAction by ``"Menu > Item"`` path, plus main-window QActions by objectName.\n\n'
+            "    Lookup also accepts objectNames, ``@mainwindow.`` status-tip codes and paths with menu markup."
+        )
         + "    def __getitem__(self, key: ActionPath | str) -> Action: ...\n"
         "    def __iter__(self) -> Iterator[str]: ...\n"
         "    def __len__(self) -> int: ...\n"
         "    def search(self, text: str) -> list[Action]:\n"
-        + _doc("Actions whose path, objectName or tooltip contains ``text``.", "        ")
+        + _doc(
+            "Actions whose path, objectName or tooltip contains ``text``.", "        "
+        )
     )
 
     panel_lines = []
     for name, panel in host.panels.items().items():
-        how = f"PanelId {panel.panel_id}" if panel.panel_id is not None else "shown via its menu action"
+        how = (
+            f"PanelId {panel.panel_id}"
+            if panel.panel_id is not None
+            else "shown via its menu action"
+        )
         shortcut = f", {panel.action.shortcut}" if panel.action.shortcut else ""
-        panel_lines.append(f"    {name}: Panel\n" + _doc(f"{panel.label} panel ({panel.action.path}{shortcut}; {how})."))
-    panels = "class Panels:\n" + _doc("FontLab panels: ``fontlabapp.panels.preview.show()``.") + "".join(panel_lines)
+        panel_lines.append(
+            f"    {name}: Panel\n"
+            + _doc(f"{panel.label} panel ({panel.action.path}{shortcut}; {how}).")
+        )
+    panels = (
+        "class Panels:\n"
+        + _doc("FontLab panels: ``fontlabapp.panels.preview.show()``.")
+        + "".join(panel_lines)
+    )
     panels += "    def items(self) -> dict[str, Panel]: ...\n    def __getitem__(self, name: str) -> Panel: ...\n"
 
     glyph_lines = [
         f"    {a.id}: GlyphAction\n" + _doc(f"Tools > Actions: {a.label}.")
         for a in host.glyph_actions.items().values()
     ]
-    glyph = "class GlyphActions:\n" + _doc(
-        "FontLab's Tools > Actions catalogue: ``fontlabapp.glyph_actions.remove_overlap([\"B\"])``."
-    ) + "".join(glyph_lines) + "    def items(self) -> dict[str, GlyphAction]: ...\n"
+    glyph = (
+        "class GlyphActions:\n"
+        + _doc(
+            'FontLab\'s Tools > Actions catalogue: ``fontlabapp.glyph_actions.remove_overlap(["B"])``.'
+        )
+        + "".join(glyph_lines)
+        + "    def items(self) -> dict[str, GlyphAction]: ...\n"
+    )
 
     header = (
         f"# this_file: {dest}__init__.pyi\n"
@@ -275,12 +306,26 @@ def generate_pyi(capture: dict[str, Any], dest: str = DEST) -> str:
         "from typing import Any, Literal\n"
     )
     footer = (
-        "menu: MenuBar\n" + _doc("The menu bar: ``menu.file``, ``menu.glyph``, ``menu.window.panels``...", "")
-        + "actions: Actions\n" + _doc("QActions by path: ``actions[\"Glyph > Add Component\"]``.", "")
-        + "panels: Panels\n" + _doc("Panels with explicit visibility.", "")
-        + "glyph_actions: GlyphActions\n" + _doc("The Tools > Actions catalogue.", "")
+        "menu: MenuBar\n"
+        + _doc(
+            "The menu bar: ``menu.file``, ``menu.glyph``, ``menu.window.panels``...", ""
+        )
+        + "actions: Actions\n"
+        + _doc('QActions by path: ``actions["Glyph > Add Component"]``.', "")
+        + "panels: Panels\n"
+        + _doc("Panels with explicit visibility.", "")
+        + "glyph_actions: GlyphActions\n"
+        + _doc("The Tools > Actions catalogue.", "")
     )
-    blocks = [header, API.strip() + "\n", *reversed(classes), actions, panels, glyph, footer]
+    blocks = [
+        header,
+        API.strip() + "\n",
+        *reversed(classes),
+        actions,
+        panels,
+        glyph,
+        footer,
+    ]
     return "\n\n".join(b.rstrip("\n") + "\n" for b in blocks)
 
 
@@ -288,7 +333,11 @@ def _public_names() -> set[str]:
     """What the facade forwards: fontlabapp.core.host's public classes, functions and tree roots."""
     from fontlabapp.core import host
 
-    names = {n for n, v in vars(host).items() if not n.startswith("_") and getattr(v, "__module__", None) == host.__name__}
+    names = {
+        n
+        for n, v in vars(host).items()
+        if not n.startswith("_") and getattr(v, "__module__", None) == host.__name__
+    }
     return (names | {"menu", "actions", "panels", "glyph_actions"}) - {"annotations"}
 
 
@@ -346,10 +395,14 @@ def write(capture_path: Path, out: Path, dest: str = DEST) -> list[Path]:
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(prog="python -m fontlabapp.core.shimgen", description=__doc__.split("\n")[0])
+    parser = argparse.ArgumentParser(
+        prog="python -m fontlabapp.core.shimgen", description=__doc__.split("\n")[0]
+    )
     parser.add_argument("capture", type=Path)
     parser.add_argument("out", type=Path)
-    parser.add_argument("--dest", default=DEST, help="this_file prefix of the installed shim")
+    parser.add_argument(
+        "--dest", default=DEST, help="this_file prefix of the installed shim"
+    )
     args = parser.parse_args(argv)
     for path in write(args.capture, args.out, args.dest):
         print(path)

@@ -29,8 +29,14 @@ def cells(row: tuple) -> tuple:
     """Table texts of a ``(master, pair, value, broader, broader_value)`` row."""
     master, pair, value, broader, broader_value = row
     delta = value - broader_value
-    return (f"{pair[0]}  {pair[1]}", master, f"{value:g}", f"{broader[0]}  {broader[1]}",
-            f"{broader_value:g}", "same" if not delta else f"{delta:+g}")
+    return (
+        f"{pair[0]}  {pair[1]}",
+        master,
+        f"{value:g}",
+        f"{broader[0]}  {broader[1]}",
+        f"{broader_value:g}",
+        "same" if not delta else f"{delta:+g}",
+    )
 
 
 def write_kerning(package: Any, edits: dict) -> None:
@@ -44,27 +50,49 @@ class ExceptionsPanel(Panel):
         form = QtGui.QHBoxLayout()
         self.layout.addLayout(form)
         self.scope = self.scope_box(form)
-        self.tick_redundant = button(self.widget, form, "Tick redundant", lambda: self.tick(lambda r: r[2] == r[4]))
+        self.tick_redundant = button(
+            self.widget,
+            form,
+            "Tick redundant",
+            lambda: self.tick(lambda r: r[2] == r[4]),
+        )
         button(self.widget, form, "Untick all", lambda: self.tick(lambda r: False))
-        self.grid = CheckTable(self.widget, self.layout,
-                               ["Exception", "Master", "Value", "Overrides", "Class value", "Δ"], self.count)
-        self.grid.view.currentCellChanged.connect(self.contain(lambda r, *args: self.pair_chosen(
-            self.grid.view.item(r, 0).data(QtCore.Qt.UserRole) if r >= 0 else -1)))
+        self.grid = CheckTable(
+            self.widget,
+            self.layout,
+            ["Exception", "Master", "Value", "Overrides", "Class value", "Δ"],
+            self.count,
+        )
+        self.grid.view.currentCellChanged.connect(
+            self.contain(
+                lambda r, *args: self.pair_chosen(
+                    self.grid.view.item(r, 0).data(QtCore.Qt.UserRole) if r >= 0 else -1
+                )
+            )
+        )
         buttons = QtGui.QHBoxLayout()
         self.layout.addLayout(buttons)
         button(self.widget, buttons, "Refresh", tool.reload)
         self.apply_button = button(self.widget, buttons, "Remove ticked", self.apply)
         self.rows: list[tuple] = []
         self.snapshot: Any = None
-        tool.shell.set_actions(self.widget, refresh=tool.reload, preview=self.count,
-                               apply=self.apply, ready=lambda: self.snapshot is not None and bool(self.ticked()),
-                               dirty=lambda: bool(self.ticked()), apply_label="Remove ticked exceptions")
+        tool.shell.set_actions(
+            self.widget,
+            refresh=tool.reload,
+            preview=self.count,
+            apply=self.apply,
+            ready=lambda: self.snapshot is not None and bool(self.ticked()),
+            dirty=lambda: bool(self.ticked()),
+            apply_label="Remove ticked exceptions",
+        )
 
     def refresh(self) -> None:
         """Re-scan (read-only): one snapshot, then the exception rows of the chosen masters."""
         tool = self.tool
         if self.ticked():
-            tool.say("Ticked exceptions kept. Remove them or Untick all before refreshing.")
+            tool.say(
+                "Ticked exceptions kept. Remove them or Untick all before refreshing."
+            )
             return
         self.fill_scope(self.scope)
         self.rows, self.snapshot = [], None
@@ -72,7 +100,9 @@ class ExceptionsPanel(Panel):
             self.subtitle.setText("Open a font first.")
         else:
             self.snapshot = fontui.kerning_snapshot(tool.package)
-            self.rows = tool.backends().selection.find(tool.package, tool.scope(get(self.scope.currentIndex) == 1))
+            self.rows = tool.backends().selection.find(
+                tool.package, tool.scope(get(self.scope.currentIndex) == 1)
+            )
             redundant = sum(1 for r in self.rows if r[2] == r[4])
             self.subtitle.setText(
                 f"{len(self.rows)} exceptions, {redundant} of them redundant (same value as the class pair "
@@ -96,7 +126,11 @@ class ExceptionsPanel(Panel):
 
     def count(self) -> None:
         ticked = self.ticked()
-        self.tool.say(f"{len(ticked)} of {len(self.rows)} ticked" if self.rows else "No exceptions found")
+        self.tool.say(
+            f"{len(ticked)} of {len(self.rows)} ticked"
+            if self.rows
+            else "No exceptions found"
+        )
         self.apply_button.setEnabled(bool(ticked))
         self.tick_redundant.setEnabled(any(r[2] == r[4] for r in self.rows))
 
@@ -114,19 +148,33 @@ class ExceptionsPanel(Panel):
             tool.shell.package()
             edits = tool.backends().selection.exception_plan(ticked)
             total = sum(len(p) for p in edits.values())
-            done = tool.write("Remove", f"{total} exception{'s' if total != 1 else ''}", edits, snapshot)
+            done = tool.write(
+                "Remove",
+                f"{total} exception{'s' if total != 1 else ''}",
+                edits,
+                snapshot,
+            )
             self.grid.set_ticked(set())
             self.refresh()
             if tool.preview is not None:
                 tool.preview.refresh()
             tool.say(f"Removed {total if done else 0} exceptions")
             return done
-        except (ValueError, RuntimeError, TypeError, AttributeError, TimeoutError) as error:
+        except (
+            ValueError,
+            RuntimeError,
+            TypeError,
+            AttributeError,
+            TimeoutError,
+        ) as error:
             self.clear()
-            prefix = "Kerning was applied; preview failed. Use Edit > Undo or Refresh. " if done else ""
+            prefix = (
+                "Kerning was applied; preview failed. Use Edit > Undo or Refresh. "
+                if done
+                else ""
+            )
             tool.say(prefix + str(error))
             return False
-
 
 
 __all__ = ["TITLE", "ExceptionsPanel", "cells"]

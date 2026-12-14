@@ -162,7 +162,14 @@ sys.meta_path.insert(0,StdlibOnly());sys.path.insert(0,sys.argv[1])
 import fontlabapp.qt.images.view
 """
     result = subprocess.run(
-        [sys.executable, "-I", "-S", "-c", script, str((Path(__file__).resolve().parents[1] / "src"))],
+        [
+            sys.executable,
+            "-I",
+            "-S",
+            "-c",
+            script,
+            str((Path(__file__).resolve().parents[1] / "src")),
+        ],
         capture_output=True,
         text=True,
         check=False,

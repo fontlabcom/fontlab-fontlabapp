@@ -59,9 +59,11 @@ def setup(monkeypatch):
     monkeypatch.setattr(
         controller,
         "_native",
-        lambda name: NS(QtGui=GUI, QtCore=QtCore)
-        if name == "PythonQt"
-        else NS(MainWindow=lambda: parent),
+        lambda name: (
+            NS(QtGui=GUI, QtCore=QtCore)
+            if name == "PythonQt"
+            else NS(MainWindow=lambda: parent)
+        ),
     )
     monkeypatch.setattr(controller, "capture", Mock(return_value=report()))
     monkeypatch.setattr(controller, "panel_type", lambda *args, **kwargs: Panel)

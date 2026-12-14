@@ -69,6 +69,7 @@ def search(
 def build(parent: Any = None) -> Any:
     """Open a retained, owned panel through Fly and the existing App lifecycle."""
     from fontlabapp import _native
+
     qt = _native("PythonQt")
     from fontlabapp.core.scripting import names_dialog_type
 
@@ -81,9 +82,7 @@ def build(parent: Any = None) -> Any:
         """Keep local settings and guard every callback at the App boundary."""
 
         def __init__(self, parent: Any) -> None:
-            base.__init__(
-                self, parent, "Expandable Glyph Search", "dialogs_extension"
-            )
+            base.__init__(self, parent, "Expandable Glyph Search", "dialogs_extension")
             self.subtitle.setText(
                 "Enter text, expand More Options if required, then click Preview. Results use fresh current-font names. Reverse changes result order only; no glyph is selected."
             )
@@ -158,4 +157,4 @@ def main() -> Any:
     """Open the retained standalone profile using its original owner key."""
     from fontlabapp.core.scripting import show_script_dialog
 
-    return show_script_dialog(build, 'dialogs_extension')
+    return show_script_dialog(build, "dialogs_extension")

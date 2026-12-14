@@ -31,7 +31,6 @@ HELP = (
 )
 
 
-
 def check_names(names: tuple[str, ...]) -> tuple[str, ...]:
     """Refuse names that cannot survive plain-text proof transfer exactly."""
     if len(set(names)) != len(names):
@@ -141,7 +140,9 @@ def panel_type(qt: Any) -> type:
             self.build_controls()
             self.button("Refresh", self.refresh)
             self.button("Copy Result", self.copy_result)
-            self.button("Close", lambda: getattr(self, "lab_close", self.close)(), closing=True)
+            self.button(
+                "Close", lambda: getattr(self, "lab_close", self.close)(), closing=True
+            )
 
         def failure(self, error: Exception) -> None:
             """Contain native callback errors and retain the panel for retry."""
@@ -269,6 +270,7 @@ def main() -> Any:
     """Open through Fly and the host registry; never create an application."""
     import fontlabapp.core.scripting as scripting  # noqa: PLR0402 - Fly requires module import
     from fontlabapp import _native
+
     qt = _native("PythonQt")
 
     return scripting.show_script_dialog(panel_type(qt), KEY)

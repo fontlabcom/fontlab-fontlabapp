@@ -5,6 +5,7 @@
 Independent adaptation after Pedro Arilla, Paths/Simplify selection.py,
 Apache-2.0. Original immutable Scriptmix provenance remains unchanged.
 """
+
 from typing import Any
 
 import fontlabapp.contours.writer as writer  # noqa: PLR0402 - native package lookup

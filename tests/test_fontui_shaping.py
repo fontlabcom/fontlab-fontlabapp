@@ -20,8 +20,15 @@ def make_font(features="", kerning=None, groups=None):
     font.info.unitsPerEm = 1000
     font.newGlyph(".notdef").width = 500
     for name, char, width in [
-        ("A", "A", 600), ("V", "V", 600), ("B", "B", 700), ("f", "f", 300), ("i", "i", 250),
-        ("f_i", None, 520), ("space", " ", 200), ("alef", "א", 400), ("bet", "ב", 450),
+        ("A", "A", 600),
+        ("V", "V", 600),
+        ("B", "B", 700),
+        ("f", "f", 300),
+        ("i", "i", 250),
+        ("f_i", None, 520),
+        ("space", " ", 200),
+        ("alef", "א", 400),
+        ("bet", "ב", 450),
         ("Aacute", "Á", 600),
     ]:
         glyph = font.newGlyph(name)
@@ -100,7 +107,9 @@ def test_shape_when_glyph_missing_then_notdef_and_diagnostic():
 
 
 def test_shape_when_feature_code_invalid_then_recompiled_without_features():
-    font = make_font("feature liga { sub nosuch by f_i; } liga;", kerning={("A", "V"): -80})
+    font = make_font(
+        "feature liga { sub nosuch by f_i; } liga;", kerning={("A", "V"): -80}
+    )
     result = shaping.shape(font, "AV")
     assert result.shaped is True
     assert result.advance == 1120
@@ -133,20 +142,31 @@ def test_shape_when_bad_arguments_then_raises():
 
 def test_parse_features_when_mixed_tokens_then_mapping():
     assert shaping.parse_features("liga, -kern +ss01 cv01=2") == (
-        {"liga": True, "kern": False, "ss01": True, "cv01": 2}, [],
+        {"liga": True, "kern": False, "ss01": True, "cv01": 2},
+        [],
     )
 
 
 def test_parse_features_when_value_not_numeric_then_diagnostic_not_error():
-    assert shaping.parse_features("cv01=x,-") == ({}, ["ignored feature 'cv01=x'", "ignored feature '-'"])
+    assert shaping.parse_features("cv01=x,-") == (
+        {},
+        ["ignored feature 'cv01=x'", "ignored feature '-'"],
+    )
     result = shape_text("A", features="cv01=x")
     assert "ignored feature 'cv01=x'" in result.diagnostics
 
 
 def test_shape_when_glyph_vs_class_exception_then_exception_beats_class_pair():
     font = make_font(
-        kerning={("public.kern1.A", "public.kern2.V"): -80, ("A", "public.kern2.B"): -5},
-        groups={"public.kern1.A": ["A", "Aacute"], "public.kern2.V": ["V"], "public.kern2.B": ["B"]},
+        kerning={
+            ("public.kern1.A", "public.kern2.V"): -80,
+            ("A", "public.kern2.B"): -5,
+        },
+        groups={
+            "public.kern1.A": ["A", "Aacute"],
+            "public.kern2.V": ["V"],
+            "public.kern2.B": ["B"],
+        },
     )
     assert shaping.shape(font, "AV").advance == 1120
     assert shaping.shape(font, "AB").advance == 1300 - 5
@@ -155,7 +175,10 @@ def test_shape_when_glyph_vs_class_exception_then_exception_beats_class_pair():
 
 def test_shape_when_class_vs_glyph_exception_then_exception_beats_class_pair():
     font = make_font(
-        kerning={("public.kern1.A", "public.kern2.V"): -80, ("public.kern1.A", "V"): -10},
+        kerning={
+            ("public.kern1.A", "public.kern2.V"): -80,
+            ("public.kern1.A", "V"): -10,
+        },
         groups={"public.kern1.A": ["A"], "public.kern2.V": ["V", "B"]},
     )
     assert shaping.shape(font, "AV").advance == 1190
@@ -173,7 +196,9 @@ def test_shape_when_glyph_name_not_identifier_then_returns_with_diagnostic():
 
 def test_shape_when_kern_generation_fails_then_returns_with_diagnostic(monkeypatch):
     font = make_font(LIGA, kerning={("A", "V"): -80})
-    monkeypatch.setattr(shaping, "_kern_fea", lambda snap: "feature kern { garbage } kern;")
+    monkeypatch.setattr(
+        shaping, "_kern_fea", lambda snap: "feature kern { garbage } kern;"
+    )
     result = shaping.shape(font, "fi")
     assert names(result) == ["f_i"]
     assert result.diagnostics[0].startswith("kerning not compiled: ")
@@ -191,7 +216,10 @@ def test_shape_when_kern_only_in_comment_then_generated_kerning_applies():
 
 def test_shape_when_font_defines_kern_then_skip_diagnostic():
     font = make_font("feature kern { pos A V -10; } kern;", kerning={("A", "V"): -80})
-    assert "generated kerning skipped: the feature code defines kern" in shaping.shape(font, "AV").diagnostics
+    assert (
+        "generated kerning skipped: the feature code defines kern"
+        in shaping.shape(font, "AV").diagnostics
+    )
 
 
 def test_shape_when_fonttools_missing_then_fallback(monkeypatch):
@@ -274,9 +302,13 @@ def test_shape_when_font_has_no_features_then_shapes_without_raising():
 def test_mark_classes_when_uharfbuzz_lacks_gdef_api_then_none():
     from types import SimpleNamespace
 
-    assert shaping._mark_classes(SimpleNamespace(), SimpleNamespace()) is None, "an old face API means no GDEF verdict"
+    assert shaping._mark_classes(SimpleNamespace(), SimpleNamespace()) is None, (
+        "an old face API means no GDEF verdict"
+    )
     face = SimpleNamespace(has_layout_glyph_classes=False)
-    assert shaping._mark_classes(SimpleNamespace(), face) is None, "a face without glyph classes gives no verdict"
+    assert shaping._mark_classes(SimpleNamespace(), face) is None, (
+        "a face without glyph classes gives no verdict"
+    )
 
 
 def test_mark_classes_when_face_lacks_glyph_class_lookup_then_none():
@@ -284,7 +316,11 @@ def test_mark_classes_when_face_lacks_glyph_class_lookup_then_none():
 
     hb = SimpleNamespace(OTLayoutGlyphClass=SimpleNamespace(MARK=3))
     face = SimpleNamespace(has_layout_glyph_classes=True)
-    assert shaping._mark_classes(hb, face) is None, "a missing get_layout_glyph_class gives no verdict"
+    assert shaping._mark_classes(hb, face) is None, (
+        "a missing get_layout_glyph_class gives no verdict"
+    )
     face.get_layout_glyph_class = lambda gid: 3 if gid == 1 else 1
     is_mark = shaping._mark_classes(hb, face)
-    assert (is_mark(1), is_mark(0)) == (True, False), "the resolved lookup classifies glyph ids"
+    assert (is_mark(1), is_mark(0)) == (True, False), (
+        "the resolved lookup classifies glyph ids"
+    )

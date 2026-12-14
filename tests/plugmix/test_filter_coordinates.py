@@ -276,8 +276,12 @@ def deletion(native):
 
 
 @pytest.mark.parametrize("mutation", ["reorder", "replacement", "geometry", "flags"])
-def test_deletion_stale_target_refuses_before_history_and_preserves_state(deletion, mutation):
-    plan, facts = api.plan_filter(deletion.plugin, {}, deletion.selected, outlines, history)
+def test_deletion_stale_target_refuses_before_history_and_preserves_state(
+    deletion, mutation
+):
+    plan, facts = api.plan_filter(
+        deletion.plugin, {}, deletion.selected, outlines, history
+    )
     assert plan.rows[0][1].key == (0,)
     if mutation == "reorder":
         deletion.shape.contours.reverse()
@@ -308,7 +312,9 @@ def test_deletion_compute_mutation_refuses_before_history(deletion, mutation):
         if mutation == "reorder":
             deletion.shape.contours.reverse()
         elif mutation == "replacement":
-            deletion.shape.contours[0] = NS(id=90, nodes=deletion.large.nodes, closed=True)
+            deletion.shape.contours[0] = NS(
+                id=90, nodes=deletion.large.nodes, closed=True
+            )
         else:
             deletion.nodes[1].position = Point(1000, 0)
         state.append(api._native_state(deletion.layer))
@@ -333,7 +339,9 @@ def test_unchanged_deletion_keeps_original_target_and_one_history_step(deletion)
 
 
 def test_unfenced_deletion_refuses_before_history(deletion):
-    plan, facts = api.plan_filter(deletion.plugin, {}, deletion.selected, outlines, history)
+    plan, facts = api.plan_filter(
+        deletion.plugin, {}, deletion.selected, outlines, history
+    )
     plan.work[0][2][0] = (0,)
     before = api._native_state(deletion.layer)
     with pytest.raises(ValueError):
@@ -341,11 +349,14 @@ def test_unfenced_deletion_refuses_before_history(deletion):
     assert api._native_state(deletion.layer) == before and deletion.commits == []
 
 
-def test_deletion_rechecks_target_after_real_history_initialization(deletion, monkeypatch):
+def test_deletion_rechecks_target_after_real_history_initialization(
+    deletion, monkeypatch
+):
     import fontlabapp.core.edit_guards as guards
 
     real_commit = next(
-        value for obj, name, value in monkeypatch._setattr
+        value
+        for obj, name, value in monkeypatch._setattr
         if obj is history and name == "commit"
     )
     events, states = [], []
@@ -358,14 +369,16 @@ def test_deletion_rechecks_target_after_real_history_initialization(deletion, mo
     deletion.layer.checkInitHistoryState = initialize
     owner = deletion.layer.glyph
     owner.checkInitHistoryState = lambda value: events.append("glyph init")
-    module = NS(flItems=lambda: NS(
-        notifyChangesApplied=lambda *args: events.append("notify")
-    ))
+    module = NS(
+        flItems=lambda: NS(notifyChangesApplied=lambda *args: events.append("notify"))
+    )
     monkeypatch.setattr(guards, "pending_updates", lambda module: ())
     monkeypatch.setattr(guards, "require_history_scope", lambda glyphs, native: None)
-    monkeypatch.setattr(history, "commit", lambda *args, **kwargs: real_commit(
-        *args, native=module, stamp=123, **kwargs
-    ))
+    monkeypatch.setattr(
+        history,
+        "commit",
+        lambda *args, **kwargs: real_commit(*args, native=module, stamp=123, **kwargs),
+    )
     with pytest.raises(history.PartialWriteError, match="stale"):
         run(deletion, deletion.plugin)
     assert events == ["layer init", "glyph init", "notify"]
@@ -520,7 +533,13 @@ def test_move_bundle_accepts_coordinate_collision_with_another_original(native):
 
 @pytest.mark.parametrize(
     "name",
-    ["delete_small_paths", "move_outlines", "round_outline_to_grid", "scale_outlines", "slant_outlines"],
+    [
+        "delete_small_paths",
+        "move_outlines",
+        "round_outline_to_grid",
+        "scale_outlines",
+        "slant_outlines",
+    ],
 )
 @pytest.mark.parametrize("auto_owner", [False, True])
 def test_all_filters_preserve_automatic_layer_refusal_reason(
@@ -582,7 +601,9 @@ def test_selected_layers_keep_explicit_handles_and_order(native, repeat):
     bold = extra_layer(native)
     layers = (bold, native.layer, bold) if repeat else (bold,)
     native.selected = selected(native, *layers)
-    native.layer.glyph.findLayer = lambda name: pytest.fail("Must retain the selected layer handle")
+    native.layer.glyph.findLayer = lambda name: pytest.fail(
+        "Must retain the selected layer handle"
+    )
     plan, result = run(native)
     expected = (bold, native.layer) if repeat else (bold,)
     assert [layer.id for _, layer, _ in plan.work] == [layer.id for layer in expected]
@@ -634,7 +655,9 @@ def test_selected_identity_refuses_before_any_compute_or_history(native, mutatio
         object.__setattr__(native.selected.occurrences[1], "layer", None)
     elif mutation == "null_package":
         package.isNull = True
-        package.findName = lambda name: pytest.fail("Null package must not receive lookup")
+        package.findName = lambda name: pytest.fail(
+            "Null package must not receive lookup"
+        )
     elif mutation == "null_glyph":
         owner.isNull = True
     elif mutation == "missing":
@@ -772,12 +795,15 @@ def translate(shape, dx, dy):
     )
 
 
-@pytest.mark.parametrize("bundle,values,expected", [
-    ("MoveOutlines", {"dx": 10, "dy": -5}, (40, 115)),
-    ("RoundOutlineToGrid", {"grid": 50}, (37, 107)),
-    ("ScaleOutlines", {"x_percent": 200, "y_percent": 50}, (73, 63.5)),
-    ("SlantOutlines", {"angle": 45}, (143, 120)),
-])
+@pytest.mark.parametrize(
+    "bundle,values,expected",
+    [
+        ("MoveOutlines", {"dx": 10, "dy": -5}, (40, 115)),
+        ("RoundOutlineToGrid", {"grid": 50}, (37, 107)),
+        ("ScaleOutlines", {"x_percent": 200, "y_percent": 50}, (73, 63.5)),
+        ("SlantOutlines", {"angle": 45}, (143, 120)),
+    ],
+)
 def test_reference_filters_write_translated_shapes_in_local_coordinates(
     native, bundle, values, expected
 ):
@@ -791,8 +817,12 @@ def test_reference_filters_write_translated_shapes_in_local_coordinates(
     translate(native.shape, 13, -7)
     flags = tuple(n.nodeState for n in native.nodes)
     plan, result = api.apply_filter(
-        plugin, values, selected=native.selected,
-        outlines=outlines, writer=writer, history=history,
+        plugin,
+        values,
+        selected=native.selected,
+        outlines=outlines,
+        writer=writer,
+        history=history,
     )
     assert result["layers"] == 1 and plan.refused == []
     assert native.nodes[1].position.values == pytest.approx(expected)
@@ -803,7 +833,9 @@ def test_reference_filters_write_translated_shapes_in_local_coordinates(
 
 def test_translated_elements_keep_their_distinct_offsets(native):
     translate(native.shape, 13, -7)
-    second = [NativeNode(i + 10, n) for i, n in enumerate(native.glyph.contours[0].nodes)]
+    second = [
+        NativeNode(i + 10, n) for i, n in enumerate(native.glyph.contours[0].nodes)
+    ]
     shape = deepcopy(native.shape)
     shape.id = 30
     shape.contours = [NS(id=20, nodes=lambda: second, closed=True)]
@@ -817,7 +849,9 @@ def test_translated_elements_keep_their_distinct_offsets(native):
 
 
 @pytest.mark.parametrize("compensate", [False, True])
-def test_translation_drift_refused_even_with_compensated_node_positions(native, compensate):
+def test_translation_drift_refused_even_with_compensated_node_positions(
+    native, compensate
+):
     translate(native.shape, 13, -7)
     plan, facts = api.plan_filter(Move(), {}, native.selected, outlines, history)
     translate(native.shape, 14, -7)
@@ -842,10 +876,12 @@ def test_nonfinite_translation_never_opens_history(native, offset):
 def test_unrepresentable_local_coordinate_never_opens_history(native):
     translate(native.shape, 1e308, 0)
     plugin = Move()
-    plugin.compute = lambda before, values: LayerEdit(contours=tuple(
-        replace(c, nodes=tuple(replace(n, x=-1e308) for n in c.nodes))
-        for c in before.contours
-    ))
+    plugin.compute = lambda before, values: LayerEdit(
+        contours=tuple(
+            replace(c, nodes=tuple(replace(n, x=-1e308) for n in c.nodes))
+            for c in before.contours
+        )
+    )
     with pytest.raises(ValueError, match="represent"):
         run(native, plugin)
     assert native.commits == []

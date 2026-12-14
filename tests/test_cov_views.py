@@ -65,8 +65,12 @@ def fake_native(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
 
 def test_panel_visible_when_widget_visible_then_reflects_widget() -> None:
     """``visible`` reads straight from the wrapped widget."""
-    assert Panel(SimpleNamespace(isVisible=lambda: True)).visible is True, "visible widget reads True"
-    assert Panel(SimpleNamespace(isVisible=lambda: False)).visible is False, "hidden widget reads False"
+    assert Panel(SimpleNamespace(isVisible=lambda: True)).visible is True, (
+        "visible widget reads True"
+    )
+    assert Panel(SimpleNamespace(isVisible=lambda: False)).visible is False, (
+        "hidden widget reads False"
+    )
 
 
 @pytest.mark.parametrize("bad", [1, 0, "yes", None])
@@ -82,18 +86,28 @@ def test_panel_set_visible_when_main_and_id_then_uses_native_show_panel() -> Non
     """With a main window and PanelId, visibility goes through ``showPanel``."""
     widget, main = Recorder(), Recorder()
     panel = Panel(widget, main, 21)
-    assert panel.set_visible(True) is panel, "set_visible returns the panel for chaining"
-    assert main.calls == [("showPanel", (21, True))], "visibility goes through showPanel with the id"
+    assert panel.set_visible(True) is panel, (
+        "set_visible returns the panel for chaining"
+    )
+    assert main.calls == [("showPanel", (21, True))], (
+        "visibility goes through showPanel with the id"
+    )
     assert widget.calls == [], "the widget itself must not be toggled"
 
 
-@pytest.mark.parametrize("main,panel_id", [(None, 21), (Recorder(), None), (None, None)])
-def test_panel_set_visible_when_no_native_route_then_toggles_widget(main: Any, panel_id: Any) -> None:
+@pytest.mark.parametrize(
+    "main,panel_id", [(None, 21), (Recorder(), None), (None, None)]
+)
+def test_panel_set_visible_when_no_native_route_then_toggles_widget(
+    main: Any, panel_id: Any
+) -> None:
     """Without both a main window and an id, the widget is shown or hidden directly."""
     widget = Recorder()
     Panel(widget, main, panel_id).set_visible(False)
     assert widget.calls == [("setVisible", (False,))], "the widget is hidden directly"
-    assert main is None or main.calls == [], "main must stay untouched without a PanelId"
+    assert main is None or main.calls == [], (
+        "main must stay untouched without a PanelId"
+    )
 
 
 def test_panel_show_and_hide_when_called_then_set_visibility_and_chain() -> None:
@@ -102,7 +116,9 @@ def test_panel_show_and_hide_when_called_then_set_visibility_and_chain() -> None
     panel = Panel(widget)
     assert panel.show() is panel, "show chains"
     assert panel.hide() is panel, "hide chains"
-    assert widget.calls == [("setVisible", (True,)), ("setVisible", (False,))], "show then hide"
+    assert widget.calls == [("setVisible", (True,)), ("setVisible", (False,))], (
+        "show then hide"
+    )
 
 
 def test_panel_focus_when_called_then_shows_raises_and_focuses() -> None:
@@ -127,7 +143,9 @@ def test_panel_ids_when_listed_then_are_unique_ints() -> None:
 # -------------------------------------------------------------- Preview
 
 
-def _preview_widget(class_name: str = "FontPreviewWidget", object_name: str = "widgetPreview") -> Any:
+def _preview_widget(
+    class_name: str = "FontPreviewWidget", object_name: str = "widgetPreview"
+) -> Any:
     widget = Recorder()
     widget.className = lambda: class_name
     widget.objectName = object_name
@@ -157,7 +175,9 @@ def test_preview_init_when_given_panel_object_then_reuses_it(fake_native: Any) -
 
 
 @pytest.mark.parametrize("count", [0, 2])
-def test_preview_init_when_not_exactly_one_match_then_lookup_error(fake_native: Any, count: int) -> None:
+def test_preview_init_when_not_exactly_one_match_then_lookup_error(
+    fake_native: Any, count: int
+) -> None:
     """Zero or several candidate widgets are refused."""
     children = [_preview_widget() for _ in range(count)]
     with pytest.raises(LookupError, match="unique FontPreviewWidget"):
@@ -170,7 +190,9 @@ def preview(fake_native: Any) -> Preview:
     return Preview(_panel_widget([_preview_widget()]), Owner())
 
 
-def test_preview_set_text_when_called_then_forwards_text_and_process_flag(preview: Preview) -> None:
+def test_preview_set_text_when_called_then_forwards_text_and_process_flag(
+    preview: Preview,
+) -> None:
     """``process`` defaults to True and can be switched off."""
     assert preview.set_text("abc") is preview, "set_text chains"
     preview.set_text("xyz", process=False)
@@ -183,11 +205,15 @@ def test_preview_set_text_when_called_then_forwards_text_and_process_flag(previe
 def test_preview_set_font_size_when_valid_then_forwards_float(preview: Preview) -> None:
     """Valid sizes are converted to float."""
     assert preview.set_font_size(24) is preview, "set_font_size chains"
-    assert preview.widget.calls == [("setFontSize", (24.0,))], "the size reaches the widget as a float"
+    assert preview.widget.calls == [("setFontSize", (24.0,))], (
+        "the size reaches the widget as a float"
+    )
 
 
 @pytest.mark.parametrize("bad", [0, -1, math.inf, -math.inf, math.nan])
-def test_preview_set_font_size_when_not_positive_finite_then_value_error(preview: Preview, bad: float) -> None:
+def test_preview_set_font_size_when_not_positive_finite_then_value_error(
+    preview: Preview, bad: float
+) -> None:
     """Zero, negative, infinite and NaN sizes are refused before reaching the widget."""
     with pytest.raises(ValueError, match="positive and finite"):
         preview.set_font_size(bad)
@@ -197,9 +223,9 @@ def test_preview_set_font_size_when_not_positive_finite_then_value_error(preview
 def test_preview_set_color_when_called_then_wraps_in_qcolor(preview: Preview) -> None:
     """The colour name is converted by the native QColor."""
     assert preview.set_color("#ff0000") is preview, "set_color chains"
-    assert preview.widget.calls == [
-        ("setTextColor", (("color", "#ff0000"),))
-    ], "the colour is wrapped in a native QColor"
+    assert preview.widget.calls == [("setTextColor", (("color", "#ff0000"),))], (
+        "the colour is wrapped in a native QColor"
+    )
 
 
 def test_preview_set_auto_size_when_called_then_forwards_flag(preview: Preview) -> None:
@@ -211,24 +237,32 @@ def test_preview_set_auto_size_when_called_then_forwards_flag(preview: Preview) 
 def test_preview_set_waterfall_when_valid_then_forwards_sizes(preview: Preview) -> None:
     """A valid size list reaches the widget unchanged."""
     assert preview.set_waterfall([12, 18.5]) is preview, "set_waterfall chains"
-    assert preview.widget.calls == [("setTextWaterfall", ([12, 18.5],))], "sizes are forwarded unchanged"
+    assert preview.widget.calls == [("setTextWaterfall", ([12, 18.5],))], (
+        "sizes are forwarded unchanged"
+    )
 
 
 @pytest.mark.parametrize("bad", [[12, 0], [-3], [math.nan], [10, math.inf]])
-def test_preview_set_waterfall_when_any_size_invalid_then_value_error(preview: Preview, bad: list[float]) -> None:
+def test_preview_set_waterfall_when_any_size_invalid_then_value_error(
+    preview: Preview, bad: list[float]
+) -> None:
     """One bad size refuses the whole waterfall."""
     with pytest.raises(ValueError, match="Waterfall sizes"):
         preview.set_waterfall(bad)
     assert preview.widget.calls == [], "a refused waterfall must not reach the widget"
 
 
-def test_preview_draw_when_pixels_with_owner_then_drawing_is_owned(preview: Preview) -> None:
+def test_preview_draw_when_pixels_with_owner_then_drawing_is_owned(
+    preview: Preview,
+) -> None:
     """The overlay is built on the preview widget and handed to the owner."""
     callback = lambda painter: None
     result = preview.draw(callback)
     assert result == "owned", "the owner's return value is passed back"
     drawing = preview._owner.owned[0]
-    assert drawing.parent is preview.widget, "the drawing is attached to the preview widget"
+    assert drawing.parent is preview.widget, (
+        "the drawing is attached to the preview widget"
+    )
     assert drawing.callback is callback, "the callback is handed to the drawing"
 
 
@@ -236,11 +270,17 @@ def test_preview_draw_when_no_owner_then_returns_the_drawing(fake_native: Any) -
     """Without an owner the bare Drawing is returned."""
     preview = Preview(_panel_widget([_preview_widget()]))
     drawing = preview.draw(lambda painter: None, coordinates="pixels")
-    assert isinstance(drawing, FakeDrawing), "without an owner the bare Drawing is returned"
-    assert drawing.parent is preview.widget, "the drawing is attached to the preview widget"
+    assert isinstance(drawing, FakeDrawing), (
+        "without an owner the bare Drawing is returned"
+    )
+    assert drawing.parent is preview.widget, (
+        "the drawing is attached to the preview widget"
+    )
 
 
-def test_preview_draw_when_coordinates_not_pixels_then_value_error(preview: Preview) -> None:
+def test_preview_draw_when_coordinates_not_pixels_then_value_error(
+    preview: Preview,
+) -> None:
     """Preview drawing supports pixels only."""
     with pytest.raises(ValueError, match="pixels only"):
         preview.draw(lambda painter: None, coordinates="canvas")
@@ -270,12 +310,18 @@ class Canvas:
         return ("from", point)
 
 
-def _glyph_window(canvas: Canvas | None, owner: Any = None, children: list[Any] | None = None) -> GlyphWindow:
+def _glyph_window(
+    canvas: Canvas | None, owner: Any = None, children: list[Any] | None = None
+) -> GlyphWindow:
     inner = SimpleNamespace(name="inner")
-    viewport = SimpleNamespace(findChildren=lambda kind: children if children is not None else [inner])
+    viewport = SimpleNamespace(
+        findChildren=lambda kind: children if children is not None else [inner]
+    )
     widget = SimpleNamespace(widgetViewport=viewport)
     workspace = SimpleNamespace(
-        getCanvasForViewport=lambda w: canvas if (w is inner and canvas is not None) else None
+        getCanvasForViewport=lambda w: (
+            canvas if (w is inner and canvas is not None) else None
+        )
     )
     return GlyphWindow(widget, workspace, owner)
 
@@ -283,7 +329,9 @@ def _glyph_window(canvas: Canvas | None, owner: Any = None, children: list[Any] 
 def test_glyph_window_init_when_built_then_exposes_widget_and_viewport() -> None:
     """The viewport is taken from the widget's ``widgetViewport``."""
     window = _glyph_window(Canvas())
-    assert window.viewport is window.widget.widgetViewport, "viewport comes from widgetViewport"
+    assert window.viewport is window.widget.widgetViewport, (
+        "viewport comes from widgetViewport"
+    )
 
 
 class _NoViewportAttr:
@@ -299,48 +347,73 @@ class _NoViewportAttr:
         raise AttributeError(f"GlyphWindow has no attribute named '{name}'")
 
 
-def test_glyph_window_init_when_viewport_is_only_a_named_child_then_found(fake_native: Any) -> None:
+def test_glyph_window_init_when_viewport_is_only_a_named_child_then_found(
+    fake_native: Any,
+) -> None:
     viewport = SimpleNamespace(objectName="widgetViewport")
     widget = _NoViewportAttr([SimpleNamespace(objectName="other"), viewport])
-    assert GlyphWindow(widget, SimpleNamespace()).viewport is viewport, "falls back to the named child"
+    assert GlyphWindow(widget, SimpleNamespace()).viewport is viewport, (
+        "falls back to the named child"
+    )
 
 
-def test_glyph_window_init_when_no_viewport_child_then_lookup_error(fake_native: Any) -> None:
+def test_glyph_window_init_when_no_viewport_child_then_lookup_error(
+    fake_native: Any,
+) -> None:
     with pytest.raises(LookupError, match="no widgetViewport child"):
-        GlyphWindow(_NoViewportAttr([SimpleNamespace(objectName="other")]), SimpleNamespace())
+        GlyphWindow(
+            _NoViewportAttr([SimpleNamespace(objectName="other")]), SimpleNamespace()
+        )
 
 
-def test_glyph_window_canvas_when_inner_widget_has_canvas_then_returns_it(fake_native: Any) -> None:
+def test_glyph_window_canvas_when_inner_widget_has_canvas_then_returns_it(
+    fake_native: Any,
+) -> None:
     """The container is tried first, then its children, until a canvas is found."""
     canvas = Canvas()
-    assert _glyph_window(canvas).canvas is canvas, "the canvas of the inner widget is found"
+    assert _glyph_window(canvas).canvas is canvas, (
+        "the canvas of the inner widget is found"
+    )
 
 
-def test_glyph_window_canvas_when_viewport_itself_has_canvas_then_returns_it(fake_native: Any) -> None:
+def test_glyph_window_canvas_when_viewport_itself_has_canvas_then_returns_it(
+    fake_native: Any,
+) -> None:
     """The container widget is checked before the inner widgets."""
     canvas = Canvas()
     viewport = SimpleNamespace(findChildren=lambda kind: [])
-    window = GlyphWindow(SimpleNamespace(widgetViewport=viewport), SimpleNamespace(getCanvasForViewport=lambda w: canvas))
+    window = GlyphWindow(
+        SimpleNamespace(widgetViewport=viewport),
+        SimpleNamespace(getCanvasForViewport=lambda w: canvas),
+    )
     assert window.canvas is canvas, "the container's own canvas is found first"
 
 
-def test_glyph_window_canvas_when_none_found_then_lookup_error(fake_native: Any) -> None:
+def test_glyph_window_canvas_when_none_found_then_lookup_error(
+    fake_native: Any,
+) -> None:
     """No canvas anywhere raises a LookupError."""
     with pytest.raises(LookupError, match="no native canvas"):
         _glyph_window(None).canvas
 
 
-def test_glyph_window_zoom_when_read_then_returns_canvas_scale(fake_native: Any) -> None:
+def test_glyph_window_zoom_when_read_then_returns_canvas_scale(
+    fake_native: Any,
+) -> None:
     """``zoom`` is the canvas scale."""
     assert _glyph_window(Canvas()).zoom == 2.5, "zoom is the canvas scale"
 
 
-def test_glyph_window_zoom_to_when_no_centre_then_keeps_view_point(fake_native: Any) -> None:
+def test_glyph_window_zoom_to_when_no_centre_then_keeps_view_point(
+    fake_native: Any,
+) -> None:
     """Without a centre the canvas view point is kept."""
     canvas = Canvas()
     window = _glyph_window(canvas)
     assert window.zoom_to(3) is window, "zoom_to chains"
-    assert canvas.calls == [("zoomTo", (canvas.viewPoint, 3.0))], "the view point is kept as centre"
+    assert canvas.calls == [("zoomTo", (canvas.viewPoint, 3.0))], (
+        "the view point is kept as centre"
+    )
 
 
 def test_glyph_window_zoom_to_when_centre_given_then_uses_it(fake_native: Any) -> None:
@@ -351,7 +424,9 @@ def test_glyph_window_zoom_to_when_centre_given_then_uses_it(fake_native: Any) -
 
 
 @pytest.mark.parametrize("bad", [0, -2, math.inf, math.nan])
-def test_glyph_window_zoom_to_when_scale_invalid_then_value_error(fake_native: Any, bad: float) -> None:
+def test_glyph_window_zoom_to_when_scale_invalid_then_value_error(
+    fake_native: Any, bad: float
+) -> None:
     """Non-positive and non-finite zooms are refused before touching the canvas."""
     canvas = Canvas()
     with pytest.raises(ValueError, match="Zoom must be positive"):
@@ -359,16 +434,22 @@ def test_glyph_window_zoom_to_when_scale_invalid_then_value_error(fake_native: A
     assert canvas.calls == [], "a refused zoom must not touch the canvas"
 
 
-def test_glyph_window_pan_to_when_finite_then_zooms_at_current_scale_to_point(fake_native: Any) -> None:
+def test_glyph_window_pan_to_when_finite_then_zooms_at_current_scale_to_point(
+    fake_native: Any,
+) -> None:
     """Panning re-centres at the present zoom."""
     canvas = Canvas()
     window = _glyph_window(canvas)
     assert window.pan_to(10, 20) is window, "pan_to chains"
-    assert canvas.calls == [("zoomTo", (("point", 10, 20), 2.5))], "pan re-centres at the current scale"
+    assert canvas.calls == [("zoomTo", (("point", 10, 20), 2.5))], (
+        "pan re-centres at the current scale"
+    )
 
 
 @pytest.mark.parametrize("x,y", [(math.nan, 0), (0, math.inf)])
-def test_glyph_window_pan_to_when_not_finite_then_value_error(fake_native: Any, x: float, y: float) -> None:
+def test_glyph_window_pan_to_when_not_finite_then_value_error(
+    fake_native: Any, x: float, y: float
+) -> None:
     """A non-finite centre is refused."""
     canvas = Canvas()
     with pytest.raises(ValueError, match="Canvas center must be finite"):
@@ -376,14 +457,22 @@ def test_glyph_window_pan_to_when_not_finite_then_value_error(fake_native: Any, 
     assert canvas.calls == [], "a refused centre must not touch the canvas"
 
 
-def test_glyph_window_pixel_mapping_when_called_then_delegates_to_canvas(fake_native: Any) -> None:
+def test_glyph_window_pixel_mapping_when_called_then_delegates_to_canvas(
+    fake_native: Any,
+) -> None:
     """Both conversions go through the canvas with native points."""
     window = _glyph_window(Canvas())
-    assert window.to_pixels(1, 2) == ("to", ("point", 1, 2)), "to_pixels maps via the canvas"
-    assert window.from_pixels(3, 4) == ("from", ("point", 3, 4)), "from_pixels maps via the canvas"
+    assert window.to_pixels(1, 2) == ("to", ("point", 1, 2)), (
+        "to_pixels maps via the canvas"
+    )
+    assert window.from_pixels(3, 4) == ("from", ("point", 3, 4)), (
+        "from_pixels maps via the canvas"
+    )
 
 
-def test_glyph_window_draw_when_pixels_then_overlay_has_no_canvas(fake_native: Any) -> None:
+def test_glyph_window_draw_when_pixels_then_overlay_has_no_canvas(
+    fake_native: Any,
+) -> None:
     """Pixel drawing is attached to the canvas viewport without a canvas map."""
     canvas, callback = Canvas(), lambda painter: None
     drawing = _glyph_window(canvas).draw(callback)
@@ -395,15 +484,21 @@ def test_glyph_window_draw_when_pixels_then_overlay_has_no_canvas(fake_native: A
     ), "pixel drawings attach to the canvas viewport without a canvas map"
 
 
-def test_glyph_window_draw_when_canvas_units_and_owner_then_passes_canvas_and_is_owned(fake_native: Any) -> None:
+def test_glyph_window_draw_when_canvas_units_and_owner_then_passes_canvas_and_is_owned(
+    fake_native: Any,
+) -> None:
     """Canvas-unit drawing receives the canvas; an owner takes the result."""
     canvas, owner = Canvas(), Owner()
-    result = _glyph_window(canvas, owner).draw(lambda painter: None, coordinates="canvas")
+    result = _glyph_window(canvas, owner).draw(
+        lambda painter: None, coordinates="canvas"
+    )
     assert result == "owned", "the owner takes the drawing"
     assert owner.owned[0].canvas is canvas, "canvas-unit drawings receive the canvas"
 
 
-def test_glyph_window_draw_when_unknown_coordinates_then_value_error(fake_native: Any) -> None:
+def test_glyph_window_draw_when_unknown_coordinates_then_value_error(
+    fake_native: Any,
+) -> None:
     """Glyph-local coordinates are not offered."""
     with pytest.raises(ValueError, match="pixels or canvas"):
         _glyph_window(Canvas()).draw(lambda painter: None, coordinates="font")

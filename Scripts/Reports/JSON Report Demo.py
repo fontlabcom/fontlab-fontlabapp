@@ -22,7 +22,12 @@ REPORT = {
     "note": "Sample data made by the demo, not read from a font.",
     "glyphs": [
         {"name": "A", "unicode": "0041", "width": 640, "contours": 2},
-        {"name": "Aacute", "unicode": "00C1", "width": 640, "components": ["A", "acutecomb"]},
+        {
+            "name": "Aacute",
+            "unicode": "00C1",
+            "width": 640,
+            "components": ["A", "acutecomb"],
+        },
         {"name": "ß", "unicode": "00DF", "width": 610, "contours": 3},
     ],
 }

@@ -43,7 +43,6 @@ KEY = "drawing_painterpaths"
 HELP = "Capture the current outline. Compare winding and odd-even fills, then save reusable SVG artwork."
 
 
-
 def capture_outline() -> tuple[str, Any, tuple[float, float, float]]:
     """Double-check the current context and geometry around a detached Qt path.
 
@@ -264,7 +263,9 @@ def panel_type(qt: Any) -> type:
             self.add_button("Update Proof", self.refresh_proof)
             self.add_button("Copy SVG", self.copy_svg)
             self.add_button("Save SVG", self.save_result)
-            self.add_button("Close", lambda: getattr(self, "lab_close", self.close)(), closing=True)
+            self.add_button(
+                "Close", lambda: getattr(self, "lab_close", self.close)(), closing=True
+            )
 
         def failure(self, error: Exception) -> None:
             """Report slot errors without allowing exceptions into PythonQt."""
@@ -403,6 +404,7 @@ def main() -> Any:
     """Use FontLab's existing application and App's retained panel registry."""
     import fontlabapp.core.scripting as scripting  # noqa: PLR0402 - Fly requires module import
     from fontlabapp import _native
+
     fl, qt = _native("fontlab"), _native("PythonQt")
 
     try:

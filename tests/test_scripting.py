@@ -66,7 +66,9 @@ def test_select_glyphs_when_selection_written_then_no_global_refresh(host, add):
     assert scripting.select_glyphs(["space"], package_id=7, add=add) == (
         ["A", "space"] if add else ["space"]
     ), "select_glyphs must return the selection in font order"
-    assert host.refreshes == [], f"UpdateAll queues glyph ids (fl#8537): {host.refreshes}"
+    assert host.refreshes == [], (
+        f"UpdateAll queues glyph ids (fl#8537): {host.refreshes}"
+    )
 
 
 @pytest.mark.parametrize("names,package_id", [(["missing"], 7), (["A"], 8)])
@@ -210,9 +212,11 @@ def lifecycle(monkeypatch):
     monkeypatch.setattr(
         scripting,
         "_native",
-        lambda n: native
-        if n == "fontlab"
-        else NS(QtGui=gui, QtCore=NS(Qt=NS(WindowStaysOnTopHint=0x40000))),
+        lambda n: (
+            native
+            if n == "fontlab"
+            else NS(QtGui=gui, QtCore=NS(Qt=NS(WindowStaysOnTopHint=0x40000)))
+        ),
     )
     monkeypatch.setattr(sys, "_fontlab_samples", {}, raising=False)
     return calls, sys._fontlab_samples
@@ -355,7 +359,9 @@ def test_show_when_old_close_refuses_or_raises_then_retains_owner_without_constr
     assert registry["key"] is old
 
 
-def test_show_when_old_widget_destroyed_then_entry_dropped_and_new_dialog_opens(lifecycle):
+def test_show_when_old_widget_destroyed_then_entry_dropped_and_new_dialog_opens(
+    lifecycle,
+):
     calls, registry = lifecycle
 
     def close():
@@ -510,13 +516,18 @@ def test_add_when_requested_names_overlap_then_only_selects_missing(host):
         host.selected.add(index)
 
     host.fl.Select = select
-    assert scripting.select_glyphs(["é", "A", "é"], package_id=7, add=True) == ["A", "é"]
+    assert scripting.select_glyphs(["é", "A", "é"], package_id=7, add=True) == [
+        "A",
+        "é",
+    ]
     assert host.clears == 0 and calls == [1], "Only new names require native writes"
 
 
 @pytest.mark.parametrize("failure_index", [1, 2])
 @pytest.mark.parametrize("error_type", [RuntimeError, KeyboardInterrupt])
-def test_add_when_native_write_fails_then_retains_prior_selection(host, failure_index, error_type):
+def test_add_when_native_write_fails_then_retains_prior_selection(
+    host, failure_index, error_type
+):
     error = error_type("owned selection failure")
 
     def select(index):
@@ -530,4 +541,6 @@ def test_add_when_native_write_fails_then_retains_prior_selection(host, failure_
         scripting.select_glyphs(["é", "space"], package_id=7, add=True)
     assert caught.value is error, "Preserve the original native error"
     assert host.clears == 0
-    assert host.selected == ({0} if failure_index == 1 else {0, 1}), "Retain old selection and completed additions"
+    assert host.selected == ({0} if failure_index == 1 else {0, 1}), (
+        "Retain old selection and completed additions"
+    )

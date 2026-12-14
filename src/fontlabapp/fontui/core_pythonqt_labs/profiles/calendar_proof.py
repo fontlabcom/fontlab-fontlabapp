@@ -90,7 +90,11 @@ def show(qt: Any, parent: Any, *, embedded: bool = False) -> Any:
 
         def __init__(self) -> None:
             """Initialize the owned controls and the local draft state."""
-            gui.QWidget.__init__(self, parent, core.Qt.WindowFlags(core.Qt.Tool | core.Qt.WindowStaysOnTopHint))
+            gui.QWidget.__init__(
+                self,
+                parent,
+                core.Qt.WindowFlags(core.Qt.Tool | core.Qt.WindowStaysOnTopHint),
+            )
             self.connections: list[tuple[Any, Callable[..., Any]]] = []
             self.dirty = False
             self.closed = False

@@ -72,7 +72,9 @@ def _handle_merge_additive(destination: Any, source: Any, key: Any) -> Any:
         _handle_merge[Strategy.REPLACE](destination, source, key)
 
 
-def _handle_merge_typesafe(destination: Any, source: Any, key: Any, strategy: Any) -> Any:
+def _handle_merge_typesafe(
+    destination: Any, source: Any, key: Any, strategy: Any
+) -> Any:
     # Raise a TypeError if the destination and source types differ.
     if type(destination[key]) is not type(source[key]):
         raise TypeError(
@@ -86,8 +88,12 @@ _handle_merge = {
     Strategy.REPLACE: _handle_merge_replace,
     Strategy.ADDITIVE: _handle_merge_additive,
     Strategy.TYPESAFE: partial(_handle_merge_typesafe, strategy=Strategy.REPLACE),
-    Strategy.TYPESAFE_REPLACE: partial(_handle_merge_typesafe, strategy=Strategy.REPLACE),
-    Strategy.TYPESAFE_ADDITIVE: partial(_handle_merge_typesafe, strategy=Strategy.ADDITIVE),
+    Strategy.TYPESAFE_REPLACE: partial(
+        _handle_merge_typesafe, strategy=Strategy.REPLACE
+    ),
+    Strategy.TYPESAFE_ADDITIVE: partial(
+        _handle_merge_typesafe, strategy=Strategy.ADDITIVE
+    ),
 }
 
 
@@ -97,7 +103,7 @@ def _is_recursive_merge(a: Any, b: Any) -> Any:
     return both_mapping and not both_counter
 
 
-def _deepmerge(dst: Any, src: Any, strategy: Any=Strategy.REPLACE) -> Any:
+def _deepmerge(dst: Any, src: Any, strategy: Any = Strategy.REPLACE) -> Any:
     for key in src:
         if key in dst:
             if _is_recursive_merge(dst[key], src[key]):
@@ -114,7 +120,11 @@ def _deepmerge(dst: Any, src: Any, strategy: Any=Strategy.REPLACE) -> Any:
     return dst
 
 
-def deepmerge(destination: MutableMapping, *sources: Mapping, strategy: Strategy = Strategy.REPLACE) -> MutableMapping:
+def deepmerge(
+    destination: MutableMapping,
+    *sources: Mapping,
+    strategy: Strategy = Strategy.REPLACE,
+) -> MutableMapping:
     """
     A deep merge function for 🐍.
 

@@ -31,7 +31,9 @@ def notify(title: str, text: str, details: str = "") -> None:
     from fly.ap.qt.dialogs import create_message_box, run_message_box
 
     qt = fly.qt
-    box = create_message_box(qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details)
+    box = create_message_box(
+        qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details
+    )
     box.setWindowTitle(title)
     run_message_box(box, qt.QtGui.QMessageBox.Ok)
 
@@ -41,12 +43,25 @@ def lines() -> list[str]:
     from fly.ap.features.classes import model
 
     facts = model.Snapshot(("sample", 1), NAMES, CLASSES)
-    return [f"Glyphs: {list(NAMES)}", "", *(f"{name} = [{code}]" for name, code in CLASSES), "", "Clean Classes would replace:", model.render(facts), "", f"{len(model.changes(facts))} of {len(CLASSES)} classes change."]
+    return [
+        f"Glyphs: {list(NAMES)}",
+        "",
+        *(f"{name} = [{code}]" for name, code in CLASSES),
+        "",
+        "Clean Classes would replace:",
+        model.render(facts),
+        "",
+        f"{len(model.changes(facts))} of {len(CLASSES)} classes change.",
+    ]
 
 
 def main() -> None:
     """Show the sample plan; no font is needed."""
-    notify(TITLE, "Sample Clean Classes plan. Nothing was read or written.", "\n".join(lines()))
+    notify(
+        TITLE,
+        "Sample Clean Classes plan. Nothing was read or written.",
+        "\n".join(lines()),
+    )
 
 
 if __name__ == "__main__":

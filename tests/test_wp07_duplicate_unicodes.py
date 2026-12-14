@@ -8,7 +8,9 @@ import types
 from fontlabapp.glyphs.identity_tools.glyph_identity import duplicate_unicodes
 
 
-def test_main_when_called_then_shows_shared_editor_and_returns_result(monkeypatch) -> None:
+def test_main_when_called_then_shows_shared_editor_and_returns_result(
+    monkeypatch,
+) -> None:
     calls = []
     model = types.ModuleType("fontlabapp.glyphs.unicode.duplicates.model")
     model.show = lambda: calls.append("show") or "window"

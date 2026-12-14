@@ -152,14 +152,17 @@ class FontReads:
                 raise ValueError(f"no master named {name}")
             return dict(package.kerning(name).getPlainPairsDict())
         except (AttributeError, RuntimeError, TypeError, ValueError) as error:
-            LOG.warning("FontReads: kerning of master %s could not be read: %s", name, error)
+            LOG.warning(
+                "FontReads: kerning of master %s could not be read: %s", name, error
+            )
             self._memo["kerning_unread"] = name
             return {}
 
     def kerning_digest(self) -> Any:
         """Cheap change token of the kerning snapshot: one hash per snapshot, not per tick."""
         return self._read(
-            "kerning_digest", lambda: (len(self.kerning), hash(frozenset(self.kerning.items())))
+            "kerning_digest",
+            lambda: (len(self.kerning), hash(frozenset(self.kerning.items()))),
         )
 
     @property
@@ -169,7 +172,9 @@ class FontReads:
 
     @property
     def groups(self) -> dict[str, tuple[str, ...]]:
-        return self._read("groups", lambda: {k: tuple(v) for k, v in self.font.groups.items()})
+        return self._read(
+            "groups", lambda: {k: tuple(v) for k, v in self.font.groups.items()}
+        )
 
     @property
     def features(self) -> _Features:
@@ -223,7 +228,11 @@ class FontReads:
     def _resolve_current_master(self) -> tuple[Any, str | None]:
         self._memo["master_name"] = master = self._live_master_name()
         default = self._live_default_layer()
-        if master is None or master == default or self._has_master_layer(master, default):
+        if (
+            master is None
+            or master == default
+            or self._has_master_layer(master, default)
+        ):
             return (master or default), None
         return default, master
 
@@ -247,7 +256,10 @@ class FontReads:
         memo = self._memo
         if "master_name" in memo and self._live_master_name() != memo["master_name"]:
             return True
-        return "defaultLayerName" in memo and self._live_default_layer() != memo["defaultLayerName"]
+        return (
+            "defaultLayerName" in memo
+            and self._live_default_layer() != memo["defaultLayerName"]
+        )
 
     def __getattr__(self, name: str) -> Any:
         if name.startswith("_") or name == "font":

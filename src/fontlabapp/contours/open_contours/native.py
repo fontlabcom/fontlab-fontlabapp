@@ -19,5 +19,7 @@ def capture() -> OpenContoursReport:
 
 def select(report: OpenContoursReport, names: list | None = None) -> list:
     """Select ``names`` (default every report glyph), once each, in the font it was scanned from."""
-    names = list(dict.fromkeys(row[0] for row in report.rows if names is None or row[0] in names))
+    names = list(
+        dict.fromkeys(row[0] for row in report.rows if names is None or row[0] in names)
+    )
     return scripting.select_glyphs(names, package_id=report.package_id)

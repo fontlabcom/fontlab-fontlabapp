@@ -38,16 +38,20 @@ class Controller(AnchorComponentInspector):
             self._fill(self.anchor_table, ())
             self._fill(self.component_table, ())
             self.canvas.load(None, self.layer)
-            self.status.setText("The font's default layer changed. Close and reopen this inspector.")
+            self.status.setText(
+                "The font's default layer changed. Close and reopen this inspector."
+            )
             return
         super().selected(font, names)
         self.canvas.load(names[0] if font is self.font and names else None, self.layer)
 
     def _fill(self, table: Any, rows: tuple) -> None:
-        table.set_rows([
-            GlyphRow("—" if row[0] is None else str(row[0]), None, row[1:])
-            for row in rows
-        ])
+        table.set_rows(
+            [
+                GlyphRow("—" if row[0] is None else str(row[0]), None, row[1:])
+                for row in rows
+            ]
+        )
 
 
 class Panel(Owned):
@@ -66,7 +70,9 @@ class Panel(Owned):
         owner.canvas = canvas
         owner.anchor_table = fontui.glyph_table(("Anchor", "X", "Y"), self.widget)
         self.tables.append(owner.anchor_table)
-        owner.component_table = fontui.glyph_table(("Base glyph", "Transformation"), self.widget)
+        owner.component_table = fontui.glyph_table(
+            ("Base glyph", "Transformation"), self.widget
+        )
         self.tables.append(owner.component_table)
         owner.status = QtGui.QLabel(self.widget)
         for table in self.tables:
@@ -80,12 +86,16 @@ class Panel(Owned):
 
     def close(self) -> None:
         if not self.controller.release():
-            raise RuntimeError("Anchor/component inspection cleanup is incomplete; retry Close")
+            raise RuntimeError(
+                "Anchor/component inspection cleanup is incomplete; retry Close"
+            )
         while self.tables:
             table = self.tables[-1]
             table.close()
             if not table._close_complete:
-                raise RuntimeError("Inspection table cleanup is incomplete; retry Close")
+                raise RuntimeError(
+                    "Inspection table cleanup is incomplete; retry Close"
+                )
             self.tables.pop()
         super().close()
 
@@ -101,7 +111,11 @@ def show(font: Any, parent: Any = None) -> Shell:
         shell.inspector = panel
         shell.children.append(panel)
         canvas = fontui.glyph_view(
-            font, shell.widget, layer=panel.controller.layer, controls=False, read_only=True
+            font,
+            shell.widget,
+            layer=panel.controller.layer,
+            controls=False,
+            read_only=True,
         )
         shell.set_preview(canvas)
         panel.build(canvas)
@@ -126,6 +140,8 @@ def show(font: Any, parent: Any = None) -> Shell:
         try:
             shell.close()
         except BaseException as cleanup:
-            error.add_note(f"Inspector cleanup is incomplete; retained owner: {cleanup}")
+            error.add_note(
+                f"Inspector cleanup is incomplete; retained owner: {cleanup}"
+            )
         raise
     return shell

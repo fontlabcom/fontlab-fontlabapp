@@ -7,13 +7,18 @@ The model path keeps input order/duplicates and checks current bounds per row;
 the range path preserves integer conversion, deduplication and sorted ranges.
 Neither path blocks native signals or changes a widget's selection mode.
 """
+
 from collections.abc import Callable, Iterable
 from typing import Any
 
 
 def select_model_rows(
-    widget: Any, rows: Iterable[int], flags: Any,
-    row_count: Callable[[], int], *, extend: bool = False,
+    widget: Any,
+    rows: Iterable[int],
+    flags: Any,
+    row_count: Callable[[], int],
+    *,
+    extend: bool = False,
 ) -> None:
     """Apply Select|Rows; replace or extend without Qt's selectRow replacement.
 
@@ -34,7 +39,9 @@ def selected_model_rows(widget: Any) -> list[int]:
 
 
 def select_table_ranges(
-    widget: Any, indexes: Iterable[Any], column_count: Callable[[], int],
+    widget: Any,
+    indexes: Iterable[Any],
+    column_count: Callable[[], int],
     range_factory: Callable[[], Callable[..., Any]],
 ) -> None:
     """Replace with full-column table ranges; keep unfiltered converted rows.

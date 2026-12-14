@@ -46,15 +46,22 @@ def main() -> None:
     try:
         install()
     except (ValueError, RuntimeError, ImportError) as error:
-        run_standard_message_box(qt, parent, TITLE, f"Plugmix did not install: {error}", "Warning", kind.Ok)
+        run_standard_message_box(
+            qt, parent, TITLE, f"Plugmix did not install: {error}", "Warning", kind.Ok
+        )
         return
     enabled = set(registry.enabled())
     lines = []
     for name in KINDS:
         found = registry.available(name)
         lines.append(f"{name.title()}s ({len(found)}):")
-        lines += [f"  {cls.title}{' (on)' if key in enabled else ''}" for key, cls in sorted(found.items())]
-    run_standard_message_box(qt, parent, TITLE, "\n".join(lines), "Information", kind.Ok)
+        lines += [
+            f"  {cls.title}{' (on)' if key in enabled else ''}"
+            for key, cls in sorted(found.items())
+        ]
+    run_standard_message_box(
+        qt, parent, TITLE, "\n".join(lines), "Information", kind.Ok
+    )
 
 
 if __name__ == "__main__":

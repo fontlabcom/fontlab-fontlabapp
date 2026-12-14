@@ -69,6 +69,7 @@ def test_demo_when_real_window_and_host_switch_then_exact_captured_editors(
 ):
     from fontlab_fontport import application
     from fontlabapp.fontui import kerning_groups
+
     actual_show = kerning_groups.show
 
     calls, current = [], [active]
@@ -86,7 +87,9 @@ def test_demo_when_real_window_and_host_switch_then_exact_captured_editors(
             return real_fonts.backends[identifier - 1]
 
     monkeypatch.setattr(application, "NativeApplication", Host)
-    monkeypatch.setattr(kerning_groups, "show", lambda font: actual_show(font, real_fonts.env.parent))
+    monkeypatch.setattr(
+        kerning_groups, "show", lambda font: actual_show(font, real_fonts.env.parent)
+    )
     path = (
         Path(__file__).resolve().parents[1]
         / "Scripts/Font Editors/Kerning Group Explorer Demo.py"

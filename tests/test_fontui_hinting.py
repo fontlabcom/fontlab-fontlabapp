@@ -13,11 +13,15 @@ FLAGS = list(itertools.product((False, True), repeat=3))
 
 
 def layer(ps=False, tt=False, tth=False, hints=()):
-    return SimpleNamespace(hasHints=ps, hasTTData=tt, hasTTH=tth, guidelines=list(hints))
+    return SimpleNamespace(
+        hasHints=ps, hasTTData=tt, hasTTH=tth, guidelines=list(hints)
+    )
 
 
 def hint(horizontal=True):
-    return SimpleNamespace(isHint=True, isHorizontal=lambda: horizontal, isVertical=lambda: not horizontal)
+    return SimpleNamespace(
+        isHint=True, isHorizontal=lambda: horizontal, isVertical=lambda: not horizontal
+    )
 
 
 def fontport_refuses(target, monkeypatch) -> bool:
@@ -26,7 +30,9 @@ def fontport_refuses(target, monkeypatch) -> bool:
     from fontlab_fontport.host import NativeFontBackend
 
     monkeypatch.setitem(sys.modules, "fontlab", SimpleNamespace())
-    monkeypatch.setitem(sys.modules, "PythonQt", SimpleNamespace(QtGui=SimpleNamespace()))
+    monkeypatch.setitem(
+        sys.modules, "PythonQt", SimpleNamespace(QtGui=SimpleNamespace())
+    )
     target.shapes = []
     try:
         NativeFontBackend._stage_shapes(None, target, None, None, True)
@@ -38,11 +44,15 @@ def fontport_refuses(target, monkeypatch) -> bool:
 
 
 @pytest.mark.parametrize("flags", FLAGS)
-def test_layer_is_hinted_when_flags_vary_then_matches_fontport_guard(flags, monkeypatch):
+def test_layer_is_hinted_when_flags_vary_then_matches_fontport_guard(
+    flags, monkeypatch
+):
     target = layer(*flags)
     state = hinting.layer_is_hinted(target)
     assert tuple(state) == flags
-    assert bool(state) == fontport_refuses(target, monkeypatch), f"parity broken for {flags}"
+    assert bool(state) == fontport_refuses(target, monkeypatch), (
+        f"parity broken for {flags}"
+    )
 
 
 def test_layer_is_hinted_when_none_then_not_hinted():
@@ -58,7 +68,9 @@ def test_hint_state_text_when_ps_or_tt_then_names_the_protection():
 
 def test_recheck_text_when_states_vary_then_reports_what_remains():
     assert hinting.recheck_text(hinting.HintState()) == hinting.REMOVED_TEXT
-    assert hinting.recheck_text(hinting.HintState(False, True)) == hinting.TT_REMAINS_TEXT
+    assert (
+        hinting.recheck_text(hinting.HintState(False, True)) == hinting.TT_REMAINS_TEXT
+    )
     assert hinting.recheck_text(hinting.HintState(True)) == hinting.PS_TEXT
 
 
@@ -104,7 +116,10 @@ def test_remove_hints_when_hints_remain_then_read_back_reports_them():
 def test_remove_hints_when_no_ps_hints_then_no_history_call():
     target = layer(tt=True)
     state = hinting.remove_hints_with_recheck(
-        target, "X", glyph=SimpleNamespace(name="A"), commit=lambda *a: pytest.fail("history called")
+        target,
+        "X",
+        glyph=SimpleNamespace(name="A"),
+        commit=lambda *a: pytest.fail("history called"),
     )
     assert state.tt and not state.ps_hints
 
@@ -127,7 +142,9 @@ def test_remove_hints_when_default_commit_then_uses_core_history(monkeypatch):
         mutate()
 
     monkeypatch.setattr(history, "commit", commit)
-    hinting.remove_hints_with_recheck(target, "T", glyph=SimpleNamespace(name="A"), package="pkg")
+    hinting.remove_hints_with_recheck(
+        target, "T", glyph=SimpleNamespace(name="A"), package="pkg"
+    )
     assert seen["title"] == "T"
     assert seen["kwargs"]["operation"] == "geometry"
     assert seen["kwargs"]["facts"] == ("facts", "pkg")
@@ -145,7 +162,9 @@ def package(layers, master="Regular"):
         if not hasattr(target, "isNull"):
             target.isNull = False
     glyph = Native(findLayer=lambda name: layers.get(name))
-    return Native(defaultMaster=master, findName=lambda name: glyph if name == "A" else None)
+    return Native(
+        defaultMaster=master, findName=lambda name: glyph if name == "A" else None
+    )
 
 
 def test_native_layer_when_present_or_absent_then_layer_or_none():
@@ -157,27 +176,45 @@ def test_native_layer_when_present_or_absent_then_layer_or_none():
     assert hinting.native_layer(pkg, "A", "Light") is None
     assert hinting.native_layer(pkg, "Z") is None
     assert hinting.native_layer(None, "A") is None
-    null_glyph = Native(defaultMaster="Regular", findName=lambda name: Native(isNull=True))
+    null_glyph = Native(
+        defaultMaster="Regular", findName=lambda name: Native(isNull=True)
+    )
     assert hinting.native_layer(null_glyph, "A") is None
 
 
 def test_hint_state_of_when_layer_hinted_then_state_else_none():
     pkg = package({"Regular": layer(), "Bold": layer(tt=True)})
-    assert hinting.hint_state_of(pkg, "A", "Bold") == hinting.HintState(False, True, False)
+    assert hinting.hint_state_of(pkg, "A", "Bold") == hinting.HintState(
+        False, True, False
+    )
     assert not hinting.hint_state_of(pkg, "A")
     assert hinting.hint_state_of(pkg, "A", "Light") is None
 
 
 def test_package_of_when_backend_id_then_workspace_lookup(monkeypatch):
     pkg, found = package({}), []
-    workspace = SimpleNamespace(findPackageId=lambda i: found.append(i) or (pkg if i == 7 else Native(isNull=True)))
-    monkeypatch.setitem(sys.modules, "fontlab", SimpleNamespace(flWorkspace=SimpleNamespace(instance=lambda: workspace)))
-    assert hinting.package_of(SimpleNamespace(_backend=SimpleNamespace(font_id=7))) is pkg
-    assert hinting.package_of(SimpleNamespace(_backend=SimpleNamespace(font_id=8))) is None
+    workspace = SimpleNamespace(
+        findPackageId=lambda i: (
+            found.append(i) or (pkg if i == 7 else Native(isNull=True))
+        )
+    )
+    monkeypatch.setitem(
+        sys.modules,
+        "fontlab",
+        SimpleNamespace(flWorkspace=SimpleNamespace(instance=lambda: workspace)),
+    )
+    assert (
+        hinting.package_of(SimpleNamespace(_backend=SimpleNamespace(font_id=7))) is pkg
+    )
+    assert (
+        hinting.package_of(SimpleNamespace(_backend=SimpleNamespace(font_id=8))) is None
+    )
     assert hinting.package_of(SimpleNamespace()) is None
     assert found == [7, 8]
     monkeypatch.setitem(sys.modules, "fontlab", None)
-    assert hinting.package_of(SimpleNamespace(_backend=SimpleNamespace(font_id=7))) is None
+    assert (
+        hinting.package_of(SimpleNamespace(_backend=SimpleNamespace(font_id=7))) is None
+    )
 
 
 def test_font_hint_check_when_called_then_resolves_package_each_time(monkeypatch):

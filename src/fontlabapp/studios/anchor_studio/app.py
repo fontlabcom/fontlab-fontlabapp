@@ -19,7 +19,9 @@ def studio_for(shell: Any) -> Studio:
     return studio
 
 
-def show(parent: Any = None, *, package: Any = None, font: Any = None, preview: Any = None) -> Any:
+def show(
+    parent: Any = None, *, package: Any = None, font: Any = None, preview: Any = None
+) -> Any:
     """Open Anchor Studio for the current font; return the shell.
 
     ``package``/``font`` are getters and ``preview`` a factory ``(shell, studio)``

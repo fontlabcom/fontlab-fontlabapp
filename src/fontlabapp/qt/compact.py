@@ -25,7 +25,9 @@ _LOG = logging.getLogger(__name__)
 MARGIN = 6  # outer margin of a dialog or palette, px (Proteus panels: 4-8)
 SPACING = 4  # gap between controls, px (Proteus panels: 0-4)
 SIDES = ("top", "right")
-_HOST_PROPERTY = "fontlab_compact_host"  # set on a widget whose layout supplies the 6 px outer inset
+_HOST_PROPERTY = (
+    "fontlab_compact_host"  # set on a widget whose layout supplies the 6 px outer inset
+)
 _ROOT_PROPERTY = "fontlab_owned_root"  # set on the root widget of an ``Owned`` window
 
 
@@ -64,7 +66,10 @@ def compact_layout(layout: Any, margin: int = MARGIN, spacing: int = SPACING) ->
     margins = getattr(layout, "setContentsMargins", None)
     spacing_setter = getattr(layout, "setSpacing", None)
     if margins is None or spacing_setter is None:
-        _LOG.warning("compact_layout: %r lacks setContentsMargins/setSpacing; left unchanged", layout)
+        _LOG.warning(
+            "compact_layout: %r lacks setContentsMargins/setSpacing; left unchanged",
+            layout,
+        )
         return layout
     margins(margin, margin, margin, margin)
     spacing_setter(spacing)
@@ -104,7 +109,9 @@ def _flatten_embedded_roots(widget: Any) -> None:
     """Give ``Owned`` roots built directly inside ``widget`` margin 0: ``widget``'s layout is their inset."""
     for child in widget.findChildren(_qt().QtGui.QWidget):
         try:
-            direct = child.parentWidget() is widget or _same(child.parentWidget(), widget)
+            direct = child.parentWidget() is widget or _same(
+                child.parentWidget(), widget
+            )
             if direct and child.property(_ROOT_PROPERTY) and child.layout() is not None:
                 child.layout().setContentsMargins(0, 0, 0, 0)
         except Exception:  # noqa: BLE001 - cosmetic; never stop a window opening
@@ -123,7 +130,9 @@ def _compact_tab_page(page: Any) -> None:
 def _flatten_wrappers(widget: Any) -> None:
     for child in widget.findChildren(_qt().QtGui.QWidget):
         try:
-            if child.parentWidget() is not widget and not _same(child.parentWidget(), widget):
+            if child.parentWidget() is not widget and not _same(
+                child.parentWidget(), widget
+            ):
                 continue
             inner = child.layout()
             if inner is None:

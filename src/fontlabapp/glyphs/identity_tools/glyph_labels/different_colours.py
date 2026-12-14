@@ -1,6 +1,7 @@
 # this_file: src/fontlabapp/glyphs/identity_tools/glyph_labels/different_colours.py
 # SPDX-License-Identifier: Apache-2.0
 """Preview additive mark-colour selection using the existing native transport."""
+
 from PythonQt import QtGui
 
 from fontlabapp import _native
@@ -32,12 +33,18 @@ class Panel(Owned):
         names = [glyph.name for glyph in self.before if glyph.index in indices]
         self.status.setText(
             "Keep the initial selection and add displayed glyphs with other colours. "
-            "Filtered-out glyphs stay untouched.\nCandidates: " + (", ".join(names) or "None")
+            "Filtered-out glyphs stay untouched.\nCandidates: "
+            + (", ".join(names) or "None")
         )
 
     def apply(self):
-        if current_package(self.package_id) is None or _capture(_native("FL").fl) != self.before:
-            raise ValueError("Font, marks or selection changed; refresh and preview again.")
+        if (
+            current_package(self.package_id) is None
+            or _capture(_native("FL").fl) != self.before
+        ):
+            raise ValueError(
+                "Font, marks or selection changed; refresh and preview again."
+            )
         names = select_different_mark_colours()
         self.refresh()
         self.status.setText("Added: " + (", ".join(names) or "None"))

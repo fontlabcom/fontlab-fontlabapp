@@ -51,7 +51,9 @@ def dialog_type(qt: Any = None) -> type:
                 self.output.setReadOnly(True)
                 self.output.setPlainText(text)
                 if literal_text(self.output) != text:
-                    raise ValueError("The host cannot preserve the complete report text")
+                    raise ValueError(
+                        "The host cannot preserve the complete report text"
+                    )
                 root.addWidget(self.output)
             except BaseException:
                 self._completion_lifetime.stop()

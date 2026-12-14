@@ -15,7 +15,12 @@ from unittest.mock import MagicMock
 
 import pytest
 from _demo_support import (
-    FakeSignal, Recorder, qt_namespace, run_script, script_path, stub_module,
+    FakeSignal,
+    Recorder,
+    qt_namespace,
+    run_script,
+    script_path,
+    stub_module,
 )
 
 APP_INFO = script_path("Utilities", "Application Info Demo")
@@ -41,33 +46,57 @@ def shown_report(gui) -> str:
 
 def versions():
     return SimpleNamespace(
-        app_name="FontLab", app_version="9.0.1", app_arch="arm64", os_full_name="macOS 15",
-        os_version="15.1", os_arch="arm64", py_version="3.11.9", qt_version="6.5.0",
+        app_name="FontLab",
+        app_version="9.0.1",
+        app_arch="arm64",
+        os_full_name="macOS 15",
+        os_version="15.1",
+        os_arch="arm64",
+        py_version="3.11.9",
+        qt_version="6.5.0",
     )
 
 
 def fake_app(tmp_path, pref=None):
-    names = ("appFolder", "appDataFolder", "userDataFolder", "sysUserPrefFolder", "tempFolder")
-    paths = SimpleNamespace(**{name: tmp_path / name for name in names}, appPrefLibPath=pref or tmp_path / "missing.json")
+    names = (
+        "appFolder",
+        "appDataFolder",
+        "userDataFolder",
+        "sysUserPrefFolder",
+        "tempFolder",
+    )
+    paths = SimpleNamespace(
+        **{name: tmp_path / name for name in names},
+        appPrefLibPath=pref or tmp_path / "missing.json",
+    )
     return SimpleNamespace(versions=versions(), paths=paths, main="main-window")
 
 
 # --- Application Info Demo -------------------------------------------------
 
 
-def test_application_info_when_main_then_builds_read_only_app_and_shows_report(monkeypatch, tmp_path) -> None:
+def test_application_info_when_main_then_builds_read_only_app_and_shows_report(
+    monkeypatch, tmp_path
+) -> None:
     pref = tmp_path / "pref.json"
     pref.write_text(json.dumps({"b": 1, "a": 2}), encoding="utf-8")
     created = Recorder(fake_app(tmp_path, pref))
     stub_module(monkeypatch, "fontlabapp.core.application.context", Application=created)
     qt = install_qt(monkeypatch)
     run_script(APP_INFO)
-    assert created.calls == [((), {"with_ui": False, "with_preflib": False})], "must skip preflib and UI"
+    assert created.calls == [((), {"with_ui": False, "with_preflib": False})], (
+        "must skip preflib and UI"
+    )
     text = shown_report(qt.QtGui)
     assert "Application: FontLab 9.0.1 (arm64)" in text and "Qt: 6.5.0" in text
-    assert f"User preferences: {tmp_path / 'sysUserPrefFolder'}" in text and "top-level keys: a, b" in text
+    assert (
+        f"User preferences: {tmp_path / 'sysUserPrefFolder'}" in text
+        and "top-level keys: a, b" in text
+    )
     box = qt.QtGui.QMessageBox.return_value
-    assert qt.QtGui.QMessageBox.call_args[0] == ("main-window",), "box parents to the main window"
+    assert qt.QtGui.QMessageBox.call_args[0] == ("main-window",), (
+        "box parents to the main window"
+    )
     box.setWindowTitle.assert_called_once_with("Application Info Demo")
 
 
@@ -98,7 +127,9 @@ class Unreadable:
         ("{}", "top-level keys: none"),
     ],
 )
-def test_preflib_lines_when_file_state_varies_then_describes_it_without_writing(tmp_path, content, expected) -> None:
+def test_preflib_lines_when_file_state_varies_then_describes_it_without_writing(
+    tmp_path, content, expected
+) -> None:
     path = tmp_path / "pref.json"
     if content is not None:
         path.write_text(content, encoding="utf-8")
@@ -108,7 +139,10 @@ def test_preflib_lines_when_file_state_varies_then_describes_it_without_writing(
 
 
 def test_preflib_lines_when_read_fails_then_reports_error() -> None:
-    assert "permission denied" in run_script(APP_INFO, "imported")["preflib_lines"](Unreadable())[0]
+    assert (
+        "permission denied"
+        in run_script(APP_INFO, "imported")["preflib_lines"](Unreadable())[0]
+    )
 
 
 # --- Host Menus Demo ---------------------------------------------------------
@@ -138,29 +172,55 @@ class FakePanel:
 
 
 def fake_host(actions: dict) -> SimpleNamespace:
-    file_menu = FakeMenu("File", (FakeAction("Ctrl+N"), FakeAction(), FakeMenu("Recent", (FakeAction(),))))
+    file_menu = FakeMenu(
+        "File",
+        (FakeAction("Ctrl+N"), FakeAction(), FakeMenu("Recent", (FakeAction(),))),
+    )
     menu_bar = [file_menu, FakeAction("Ctrl+Q"), FakeMenu("Glyph & Metrics")]
-    panels = [FakePanel("Preview", True, True), FakePanel("Output", True), FakePanel("Chat", False)]
-    return SimpleNamespace(menu=menu_bar, panels=panels, glyph_actions=SimpleNamespace(items=lambda: actions), main="main-window")
+    panels = [
+        FakePanel("Preview", True, True),
+        FakePanel("Output", True),
+        FakePanel("Chat", False),
+    ]
+    return SimpleNamespace(
+        menu=menu_bar,
+        panels=panels,
+        glyph_actions=SimpleNamespace(items=lambda: actions),
+        main="main-window",
+    )
 
 
-def test_host_menus_when_main_then_reads_trees_and_triggers_nothing(monkeypatch) -> None:
+def test_host_menus_when_main_then_reads_trees_and_triggers_nothing(
+    monkeypatch,
+) -> None:
     host = fake_host({f"action_{n}": object() for n in range(15)})
     stub_module(monkeypatch, "fontlabapp.core.host", Menu=FakeMenu, live=Recorder(host))
     qt = install_qt(monkeypatch)
     run_script(HOST_MENUS)
     text = shown_report(qt.QtGui)
     assert "File (menu.file): 3 actions, 1 submenus, 1 shortcuts" in text
-    assert "Glyph & Metrics (menu.glyph_metrics): 0 actions, 0 submenus, 0 shortcuts" in text
-    assert "Preview: visible" in text and "Output: hidden" in text and "Chat: visibility not readable" in text
+    assert (
+        "Glyph & Metrics (menu.glyph_metrics): 0 actions, 0 submenus, 0 shortcuts"
+        in text
+    )
+    assert (
+        "Preview: visible" in text
+        and "Output: hidden" in text
+        and "Chat: visibility not readable" in text
+    )
     assert "15 actions: action_0, " in text and text.rstrip().endswith("action_11, ...")
     assert qt.QtGui.QMessageBox.call_args[0] == ("main-window",)
-    assert qt.QtGui.QMessageBox.return_value.setInformativeText.call_args[0][0] == "2 menus and 3 panels read."
+    assert (
+        qt.QtGui.QMessageBox.return_value.setInformativeText.call_args[0][0]
+        == "2 menus and 3 panels read."
+    )
 
 
 def test_host_menus_when_few_actions_then_list_has_no_ellipsis() -> None:
     action_lines = run_script(HOST_MENUS, "imported")["action_lines"]
-    assert action_lines(SimpleNamespace(glyph_actions=SimpleNamespace(items=lambda: {"a": 1, "b": 2}))) == ["2 actions: a, b"]
+    assert action_lines(
+        SimpleNamespace(glyph_actions=SimpleNamespace(items=lambda: {"a": 1, "b": 2}))
+    ) == ["2 actions: a, b"]
 
 
 def test_host_menus_when_imported_then_nothing_runs(monkeypatch) -> None:
@@ -207,7 +267,13 @@ class CheckBox:
 
 def signals_qt(monkeypatch, shots, **extra):
     """Install a PythonQt whose single-shot timer stores callbacks for the test to run."""
-    widgets = {"QDialog": Dialog, "QLabel": Label, "QPushButton": Button, "QCheckBox": CheckBox, **extra}
+    widgets = {
+        "QDialog": Dialog,
+        "QLabel": Label,
+        "QPushButton": Button,
+        "QCheckBox": CheckBox,
+        **extra,
+    }
     qt = install_qt(monkeypatch, **widgets)
     qt.QtCore.QTimer.singleShot = lambda delay, call: shots.append((delay, call))
     stub_module(monkeypatch, "fontlab", MainWindow=lambda: "main-window")
@@ -216,31 +282,50 @@ def signals_qt(monkeypatch, shots, **extra):
 
 def widgets_of(qt):
     layout = qt.QtGui.QVBoxLayout.return_value
-    hotkeys, status, field, click, quiet, check = (call[0][0] for call in layout.addWidget.call_args_list)
+    hotkeys, status, field, click, quiet, check = (
+        call[0][0] for call in layout.addWidget.call_args_list
+    )
     return hotkeys, status, field, click, quiet, check
 
 
-def test_signals_demo_when_used_then_counts_quietly_and_releases_on_close(monkeypatch) -> None:
+def test_signals_demo_when_used_then_counts_quietly_and_releases_on_close(
+    monkeypatch,
+) -> None:
     shots = []
     qt = signals_qt(monkeypatch, shots)
     handles = run_script(SIGNALS)["_HANDLES"]
     (demo,) = handles
     hotkeys, status, field, click, quiet, check = widgets_of(qt)
-    assert field.placeholder and "Global hotkeys:" in hotkeys.text and "This demo registers no hotkeys" in hotkeys.text
+    assert (
+        field.placeholder
+        and "Global hotkeys:" in hotkeys.text
+        and "This demo registers no hotkeys" in hotkeys.text
+    )
     assert demo.owned.widget.parent == "main-window"
     click.click()
     quiet.click()  # programmatic click under quiet_callbacks: ignored
     assert (demo.state.clicks, demo.state.ignored, demo.state._quiet) == (1, 1, False)
     event = SimpleNamespace(key=lambda: 65, accept=Recorder())
     field.keyPressEvent(event)
-    assert field.base_keys == [event] and event.accept.calls == [], "unhandled key goes to the native base once"
+    assert field.base_keys == [event] and event.accept.calls == [], (
+        "unhandled key goes to the native base once"
+    )
     check.toggled.emit(True)
-    assert status.text == "Key presses: 1 (last key code 65)\nClicks counted: 1, quiet clicks ignored: 1\nToggles: 1"
+    assert (
+        status.text
+        == "Key presses: 1 (last key code 65)\nClicks counted: 1, quiet clicks ignored: 1\nToggles: 1"
+    )
     demo.owned.widget.finished.emit(0)
-    assert [delay for delay, _ in shots] == [0] and handles == [demo], "release waits for Qt dispatch to return"
+    assert [delay for delay, _ in shots] == [0] and handles == [demo], (
+        "release waits for Qt dispatch to return"
+    )
     shots[0][1]()
     assert handles == [] and demo.scope.closed and demo.owned.closed
-    assert click.clicked.slots == [] and quiet.clicked.slots == [] and check.toggled.slots == []
+    assert (
+        click.clicked.slots == []
+        and quiet.clicked.slots == []
+        and check.toggled.slots == []
+    )
     click.click()
     assert demo.state.clicks == 1, "a closed scope must ignore clicks"
     demo.release()  # a second release is harmless
@@ -248,7 +333,9 @@ def test_signals_demo_when_used_then_counts_quietly_and_releases_on_close(monkey
 
 
 @pytest.mark.parametrize("failing", ["QDialog", "QCheckBox"])
-def test_signals_demo_when_window_creation_fails_then_releases_and_reraises(monkeypatch, failing) -> None:
+def test_signals_demo_when_window_creation_fails_then_releases_and_reraises(
+    monkeypatch, failing
+) -> None:
     """A failing dialog constructor or widget build leaves no retained demo behind."""
 
     def broken(*args):
@@ -270,14 +357,18 @@ def test_signals_demo_when_window_creation_fails_then_releases_and_reraises(monk
         ("darwin", object(), "macOS backend available"),
     ],
 )
-def test_hotkey_lines_when_platform_varies_then_reports_availability_only(monkeypatch, platform, spec, expected) -> None:
+def test_hotkey_lines_when_platform_varies_then_reports_availability_only(
+    monkeypatch, platform, spec, expected
+) -> None:
     hotkey_lines = run_script(SIGNALS, "imported")["hotkey_lines"]
     monkeypatch.setitem(hotkey_lines.__globals__, "find_spec", lambda name: spec)
     monkeypatch.setattr(sys, "platform", platform)
     monkeypatch.delitem(sys.modules, "fontlabapp.core.hotkey.manager", raising=False)
     lines = hotkey_lines()
     assert expected in lines[0] and lines[1] == "This demo registers no hotkeys"
-    assert "fontlabapp.core.hotkey.manager" not in sys.modules, "no hotkey manager may be imported"
+    assert "fontlabapp.core.hotkey.manager" not in sys.modules, (
+        "no hotkey manager may be imported"
+    )
 
 
 def test_signals_demo_when_imported_then_nothing_runs(monkeypatch) -> None:
@@ -295,38 +386,82 @@ def core_stubs(monkeypatch, tmp_path, updates=(), package=None, fonts=()):
     stub_module(monkeypatch, "fontlabapp.core.application.context", Application=created)
     qt = install_qt(monkeypatch)
     fontlab = stub_module(
-        monkeypatch, "fontlab",
+        monkeypatch,
+        "fontlab",
         flGlyph=SimpleNamespace(updatedFgGlyphs=lambda: updates),
-        flWorkspace=SimpleNamespace(instance=lambda: SimpleNamespace(currentPackage=package)),
+        flWorkspace=SimpleNamespace(
+            instance=lambda: SimpleNamespace(currentPackage=package)
+        ),
     )
     called = Recorder({"fonts": list(fonts)})
     stub_module(monkeypatch, "fontpr", call=called)
     return created, qt, fontlab, called
 
 
-def test_core_utilities_when_main_then_reports_all_sections_read_only(monkeypatch, tmp_path) -> None:
+def test_core_utilities_when_main_then_reports_all_sections_read_only(
+    monkeypatch, tmp_path
+) -> None:
     package = SimpleNamespace(isNull=False, id=3, fgId=77)
-    created, qt, _, called = core_stubs(monkeypatch, tmp_path, updates=(4, 5), package=package, fonts=({"name": "Alpha"},))
+    created, qt, _, called = core_stubs(
+        monkeypatch,
+        tmp_path,
+        updates=(4, 5),
+        package=package,
+        fonts=({"name": "Alpha"},),
+    )
     run_script(CORE)
     assert created.calls == [((), {"with_ui": False, "with_preflib": False})]
-    assert called.calls == [(("list_fonts",), {})], "only the read-only font list is requested"
+    assert called.calls == [(("list_fonts",), {})], (
+        "only the read-only font list is requested"
+    )
     text = shown_report(qt.QtGui)
     assert "Open fonts: 1; current font id 77" in text and "{'name': 'Alpha'}" in text
-    for name in ("application", "host", "hotkey", "signals", "scripting", "history", "edit_guards",
-                 "completion", "controls", "utils", "menu_names", "native_tabs", "legacy", "shimgen"):
+    for name in (
+        "application",
+        "host",
+        "hotkey",
+        "signals",
+        "scripting",
+        "history",
+        "edit_guards",
+        "completion",
+        "controls",
+        "utils",
+        "menu_names",
+        "native_tabs",
+        "legacy",
+        "shimgen",
+    ):
         assert f"core.{name} (" in text, name
-    for expected in ("menus.Menu -> fontlabapp.core.host", "objects.FontLab -> fontlabapp.core.controls",
-                     "qtsafe_api.qt_list -> fontlabapp.qt.safe", "shortcuts.key_press_handler -> fontlabapp.qt.events.key",
-                     "signals.Scope -> fontlabapp.core.signals.scope", "menus.OWNED_MENU_TITLE -> a constant"):
+    for expected in (
+        "menus.Menu -> fontlabapp.core.host",
+        "objects.FontLab -> fontlabapp.core.controls",
+        "qtsafe_api.qt_list -> fontlabapp.qt.safe",
+        "shortcuts.key_press_handler -> fontlabapp.qt.events.key",
+        "signals.Scope -> fontlabapp.core.signals.scope",
+        "menus.OWNED_MENU_TITLE -> a constant",
+    ):
         assert expected in text, expected
     assert "unavailable" not in text
-    assert "Pending glyph updates: 2" in text and "FontLab had queued updates for 2 glyphs" in text
-    assert "snake('Glyph && Metrics...') = 'glyph_and_metrics'" in text and "slugify(" in text
-    assert "deepmerge({'a': {'b': 1}}, {'a': {'c': 2}}) = {'a': {'b': 1, 'c': 2}}" in text
-    assert "attribdict({'x': 1}).x = 1" in text and "stringify(b'bytes') = 'bytes'" in text
+    assert (
+        "Pending glyph updates: 2" in text
+        and "FontLab had queued updates for 2 glyphs" in text
+    )
+    assert (
+        "snake('Glyph && Metrics...') = 'glyph_and_metrics'" in text
+        and "slugify(" in text
+    )
+    assert (
+        "deepmerge({'a': {'b': 1}}, {'a': {'c': 2}}) = {'a': {'b': 1, 'c': 2}}" in text
+    )
+    assert (
+        "attribdict({'x': 1}).x = 1" in text and "stringify(b'bytes') = 'bytes'" in text
+    )
 
 
-def test_core_utilities_when_no_font_and_no_queue_then_says_so(monkeypatch, tmp_path) -> None:
+def test_core_utilities_when_no_font_and_no_queue_then_says_so(
+    monkeypatch, tmp_path
+) -> None:
     _, qt, _, _ = core_stubs(monkeypatch, tmp_path)
     run_script(CORE)
     text = shown_report(qt.QtGui)
@@ -334,7 +469,9 @@ def test_core_utilities_when_no_font_and_no_queue_then_says_so(monkeypatch, tmp_
     assert "No pending-update note." in text
 
 
-def test_shim_lines_when_name_cannot_resolve_then_marks_it_unavailable(monkeypatch) -> None:
+def test_shim_lines_when_name_cannot_resolve_then_marks_it_unavailable(
+    monkeypatch,
+) -> None:
     names = run_script(CORE, "imported")
     broken = SimpleNamespace(__all__=["missing"], __doc__=None)
     assert names["first_line"](broken) == ""

@@ -35,11 +35,13 @@ import platform
 import re
 from collections import namedtuple
 
-version_info = namedtuple('version_info', ('major', 'minor', 'micro', 'build'))
+version_info = namedtuple("version_info", ("major", "minor", "micro", "build"))
+
 
 class Versions(object):
     def __init__(self, app: Any) -> None:
         from fontlabapp import _native
+
         QtCore = _native("PythonQt").QtCore
         self.app = app
         self._sysinfo = QtCore.QSysInfo()
@@ -51,9 +53,9 @@ class Versions(object):
         # Operating system name, version and arch
         self.os_name = sys.platform
         self.os_full_name = self._sysinfo.prettyProductName()
-        if sys.platform == 'win32':
+        if sys.platform == "win32":
             self.os_version = f"{self._sysinfo.productVersion()}.{platform.version()}"
-        elif sys.platform == 'darwin':
+        elif sys.platform == "darwin":
             self.os_version = self._sysinfo.productVersion()
         else:
             self.os_version = self._sysinfo.productVersion()
@@ -62,16 +64,17 @@ class Versions(object):
         # Python version
         self.py_version = platform.python_version()
         self.py_version_info = version_info(
-            major = sys.version_info.major,
-            minor = sys.version_info.minor,
-            micro = sys.version_info.micro,
-            build = sys.version_info.serial)
+            major=sys.version_info.major,
+            minor=sys.version_info.minor,
+            micro=sys.version_info.micro,
+            build=sys.version_info.serial,
+        )
         # Qt version
         self.qt_version = QtCore.qVersion()
         self.qt_version_info = self._get_version_info_from_str(self.qt_version)
 
     def _get_version_info_from_str(self, verstr: Any) -> Any:
-        fields = verstr.split('.')[:4]
+        fields = verstr.split(".")[:4]
         matches = [re.match(r"^([0-9]+)", field) for field in fields]
         if not all(matches):
             raise ValueError(f"Version must begin with numeric components: {verstr!r}")

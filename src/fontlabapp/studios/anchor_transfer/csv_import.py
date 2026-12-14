@@ -25,7 +25,9 @@ class CsvPanel(AnchorPanel):
     UNDO = "import anchors"
 
     def build_controls(self, form: Any) -> None:
-        self.csv_path = row(self.widget, form, "UTF-8 CSV path", line_edit(self.widget, "", ""))
+        self.csv_path = row(
+            self.widget, form, "UTF-8 CSV path", line_edit(self.widget, "", "")
+        )
         self.csv_path.returnPressed.connect(lambda *args: self.tool.reload())
         line = QtGui.QHBoxLayout()
         form.addLayout(line)
@@ -36,7 +38,9 @@ class CsvPanel(AnchorPanel):
 
     def choose_csv(self) -> None:
         """Choose a CSV in a file dialog, then load its preview."""
-        path = QtGui.QFileDialog.getOpenFileName(self.widget, transfer.CSV_TITLE, "", transfer.CSV_FILTER)
+        path = QtGui.QFileDialog.getOpenFileName(
+            self.widget, transfer.CSV_TITLE, "", transfer.CSV_FILTER
+        )
         path = path[0] if isinstance(path, tuple) else path
         if path:
             self.csv_path.setText(str(path))

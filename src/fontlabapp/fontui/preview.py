@@ -9,7 +9,13 @@ from fontlabapp.fontui.lifecycle import Owned, follow_changes
 from fontlabapp.fontui.model import outline, partition_paths, viewport
 
 # Light-theme values; _canvas_colors swaps them for dark or palette colours.
-_LIGHT = {"background": "white", "glyph": "#303030", "outline": "#222222", "missing": "#b04040", "guide": "#8092b0"}
+_LIGHT = {
+    "background": "white",
+    "glyph": "#303030",
+    "outline": "#222222",
+    "missing": "#b04040",
+    "guide": "#8092b0",
+}
 
 
 class Preview(Owned):

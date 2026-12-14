@@ -45,11 +45,19 @@ class OpenContoursTab(GlyphTableTab):
 
 def routes() -> tuple:
     """The single report route."""
-    return (("Open Contours",
-             "Open contours of every glyph on every master: node count and distance between the end nodes.",
-             lambda: native.capture(), model.render, model.summary),)
+    return (
+        (
+            "Open Contours",
+            "Open contours of every glyph on every master: node count and distance between the end nodes.",
+            lambda: native.capture(),
+            model.render,
+            model.summary,
+        ),
+    )
 
 
 def show(*, parent: Any = None) -> Any:
     """Open Open Contours."""
-    return show_snapshots("Open Contours", routes(), ABOUT, parent=parent, tab_type=OpenContoursTab)
+    return show_snapshots(
+        "Open Contours", routes(), ABOUT, parent=parent, tab_type=OpenContoursTab
+    )

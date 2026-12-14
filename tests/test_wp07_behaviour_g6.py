@@ -17,12 +17,16 @@ from _wp05_scriptmix_shim import app_names_used, check_real_app_names
 
 ROOT = Path(__file__).parents[1]
 TITLES = ("Trial Font Maker",)
-FILES = [behavior_path(ROOT / "Scripts" / "Font Info" / f"{name}.py") for name in TITLES]
+FILES = [
+    behavior_path(ROOT / "Scripts" / "Font Info" / f"{name}.py") for name in TITLES
+]
 
 
 def load(index: int) -> Any:
     """Load a script without launching its UI."""
-    spec = importlib.util.spec_from_file_location(f"g6_{index}", behavior_path(FILES[index]))
+    spec = importlib.util.spec_from_file_location(
+        f"g6_{index}", behavior_path(FILES[index])
+    )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -659,5 +663,6 @@ def test_changed_source_is_kept_until_preview_is_refreshed(tmp_path: Path) -> No
             source, rows[0].target, ["A"], "TRIAL", expected_digest=rows[0].digest
         )
     assert not rows[0].target.exists()
+
 
 from _wp05_scriptmix_shim import app_sources, canonical_app_bindings, real_app  # noqa: E402,F401,I001

@@ -166,7 +166,10 @@ def test_actual_copy_button_dispatches_every_original_alternative_and_retains_di
     )
     b.fail = True
     d.copy_button.click()
-    assert d.last_result is None and "Activate the chosen source" in d.details.toPlainText()
+    assert (
+        d.last_result is None
+        and "Activate the chosen source" in d.details.toPlainText()
+    )
 
 
 def test_no_open_fonts_disable_copy_but_refresh_recovers_and_closed_id_is_not_retargeted(

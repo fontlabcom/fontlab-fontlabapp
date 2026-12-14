@@ -25,7 +25,9 @@ def notify(title: str, text: str, details: str = "") -> None:
     from fly.ap.qt.dialogs import create_message_box, run_message_box
 
     qt = fly.qt
-    box = create_message_box(qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details)
+    box = create_message_box(
+        qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details
+    )
     box.setWindowTitle(title)
     run_message_box(box, qt.QtGui.QMessageBox.Ok)
 
@@ -35,7 +37,9 @@ def explanation_lines() -> list[str]:
     from fly.ap.glyphs import copies, creation
 
     width = copies.half_up(SAMPLE_WIDTH)
-    spec = creation.NewGlyph("h.sc", (("Regular", width),), (), (creation.Part("Regular", "h", 0, 0),))
+    spec = creation.NewGlyph(
+        "h.sc", (("Regular", width),), (), (creation.Part("Regular", "h", 0, 0),)
+    )
     return [
         f"Master width {SAMPLE_WIDTH} rounds half up to {width} (copies.half_up).",
         "",
@@ -45,14 +49,20 @@ def explanation_lines() -> list[str]:
         "Dotted segments of h.sc: " + ", ".join(sorted(creation.segments(spec.name))),
         "Undo with outlines: " + creation.undo_text(True),
         "Undo without outlines: " + creation.undo_text(False),
-        "Automatic glyphs that may be rebuilt are created only after this tick: " + creation.REBUILD_LABEL,
-        "Example note: " + creation.rebuild_note(["eacute.sc", "aacute.sc", "oacute.sc"]),
+        "Automatic glyphs that may be rebuilt are created only after this tick: "
+        + creation.REBUILD_LABEL,
+        "Example note: "
+        + creation.rebuild_note(["eacute.sc", "aacute.sc", "oacute.sc"]),
     ]
 
 
 def main() -> None:
     """Show the explanation; no font is needed and nothing is created."""
-    notify(TITLE, "Sample plan for one new glyph. Nothing was created.", "\n".join(explanation_lines()))
+    notify(
+        TITLE,
+        "Sample plan for one new glyph. Nothing was created.",
+        "\n".join(explanation_lines()),
+    )
 
 
 if __name__ == "__main__":

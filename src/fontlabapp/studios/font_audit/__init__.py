@@ -21,7 +21,14 @@ import fontlabapp.studios as registry
 from fontlabapp.studios import TabSpec
 
 APP = "Font Audit"
-TAB_TITLES = ("Overview", "Glyph table", "Unicode", "Empty", "Case & small caps", "Unreferenced")
+TAB_TITLES = (
+    "Overview",
+    "Glyph table",
+    "Unicode",
+    "Empty",
+    "Case & small caps",
+    "Unreferenced",
+)
 
 
 def _builder(title: str) -> Any:
@@ -36,7 +43,9 @@ def _builder(title: str) -> Any:
 
 def register_tabs() -> tuple[str, ...]:
     """Register each tab title not registered yet in this process; return the titles."""
-    registered = {spec.title for spec in registry.tabs(APP)}  # ``.tabs`` is the tab module once loaded
+    registered = {
+        spec.title for spec in registry.tabs(APP)
+    }  # ``.tabs`` is the tab module once loaded
     for title in TAB_TITLES:
         if title not in registered:
             registry.register(APP, TabSpec(title, _builder(title)))

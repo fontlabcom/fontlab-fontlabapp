@@ -29,7 +29,9 @@ def main() -> None:
     scene.addText("A").setScale(8)
     view = gui.QGraphicsView(scene, dialog)
     controls, controls_layout = controls_box(dialog)
-    controls_layout.addWidget(gui.QLabel("Margin 6 px, spacing 4 px, like FontLab panels."))
+    controls_layout.addWidget(
+        gui.QLabel("Margin 6 px, spacing 4 px, like FontLab panels.")
+    )
     close = gui.QPushButton("Close")
     # A lambda, not dialog.close: FontLab 9.1.9813 PythonQt ignores a bound C++ method as a slot.
     close.clicked.connect(lambda *_: dialog.close())

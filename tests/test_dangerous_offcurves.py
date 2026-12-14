@@ -131,10 +131,15 @@ def test_exact_probe_boundary_endpoints_are_not_extended():
 @pytest.mark.parametrize("reverse", [False, True])
 def test_strictly_outside_control_hull_has_no_finite_probe_hit(axis, sign, reverse):
     step = math.ulp(api.PROBE)
-    curve = tuple((sign * x, y) for x, y in (
-        (api.PROBE + 2 * step, 0), (api.PROBE + step, .3),
-        (api.PROBE + step, .7), (api.PROBE + step, 1),
-    ))
+    curve = tuple(
+        (sign * x, y)
+        for x, y in (
+            (api.PROBE + 2 * step, 0),
+            (api.PROBE + step, 0.3),
+            (api.PROBE + step, 0.7),
+            (api.PROBE + step, 1),
+        )
+    )
     if reverse:
         curve = tuple(reversed(curve))
     if axis:
@@ -151,8 +156,10 @@ def test_outside_hull_exclusion_does_not_call_numerical_solver(monkeypatch, axis
     curve = tuple((outside, y) for y in (0, 1, 2, 3))
     if axis:
         curve = tuple((y, x) for x, y in curve)
+
     def unexpected(*args):
         pytest.fail("Strict outside-hull exclusion must precede numerical roots")
+
     monkeypatch.setattr(api, "_intersections", unexpected)
     assert api.axis_hits(curve, curve[1], axis) == ()
 
@@ -161,26 +168,33 @@ def test_outside_hull_exclusion_does_not_call_numerical_solver(monkeypatch, axis
 @pytest.mark.parametrize("sign", [-1, 1])
 def test_probe_boundary_and_one_ulp_inside_retain_hits(axis, sign):
     for position in (sign * api.PROBE, math.nextafter(sign * api.PROBE, 0)):
-        curve = tuple((position, y) for y in (0, .3, .7, 1))
+        curve = tuple((position, y) for y in (0, 0.3, 0.7, 1))
         if axis:
             curve = tuple((y, x) for x, y in curve)
         hits = api.axis_hits(curve, curve[0], axis)
         assert (0, curve[0]) in hits, "Exact finite endpoint must remain admitted"
-        assert api.axis_hits(curve, curve[1], axis), "Hull touching probe must be solved"
+        assert api.axis_hits(curve, curve[1], axis), (
+            "Hull touching probe must be solved"
+        )
 
 
 @pytest.mark.parametrize("axis", [0, 1])
 @pytest.mark.parametrize("sign", [-1, 1])
 def test_overlapping_hull_keeps_only_finite_multiple_roots(axis, sign):
-    curve = ((9999, -.75), (9999 + 2 / 3, 13 / 12),
-             (10000 + 1 / 3, -13 / 12), (10001, .75))
+    curve = (
+        (9999, -0.75),
+        (9999 + 2 / 3, 13 / 12),
+        (10000 + 1 / 3, -13 / 12),
+        (10001, 0.75),
+    )
     curve = tuple((sign * x, y) for x, y in curve)
     if axis:
         curve = tuple((y, x) for x, y in curve)
     hits = api.axis_hits(curve, (0, 0), axis)
-    assert [hit[0] for hit in hits] == pytest.approx([.25, .5], abs=1e-8)
+    assert [hit[0] for hit in hits] == pytest.approx([0.25, 0.5], abs=1e-8)
     assert [hit[1][axis] for hit in hits] == pytest.approx(
-        [sign * 9999.5, sign * 10000], abs=1e-8)
+        [sign * 9999.5, sign * 10000], abs=1e-8
+    )
 
 
 @pytest.mark.parametrize("axis", [0, 1])
@@ -198,8 +212,12 @@ def test_constant_degenerate_outside_curve_stays_empty(axis, sign):
 def test_overlapping_hull_cannot_admit_rounded_outside_endpoint(axis, sign, reverse):
     # y(t)=2.1t²-1.1t³ is positive for0<t<=1. Its only horizontal
     # zero is the exact start, whose x is strictly outside the finite probe.
-    curve = ((math.nextafter(api.PROBE, math.inf), 0), (9999.99, 0),
-             (9998, .7), (9997, 1))
+    curve = (
+        (math.nextafter(api.PROBE, math.inf), 0),
+        (9999.99, 0),
+        (9998, 0.7),
+        (9997, 1),
+    )
     curve = tuple((sign * x, y) for x, y in curve)
     if reverse:
         curve = tuple(reversed(curve))
@@ -214,10 +232,14 @@ def test_overlapping_hull_cannot_admit_rounded_outside_endpoint(axis, sign, reve
 def test_invalid_endpoint_removal_preserves_valid_interior_roots(axis, sign):
     # y(t)=8t(t-1/2)(t-3/4). Exclude t0 only; retain both interior hits.
     outside = math.nextafter(api.PROBE, math.inf)
-    curve = ((outside, 0), (outside - 2 / 3, 1),
-             (outside - 4 / 3, -4 / 3), (outside - 2, 1))
+    curve = (
+        (outside, 0),
+        (outside - 2 / 3, 1),
+        (outside - 4 / 3, -4 / 3),
+        (outside - 2, 1),
+    )
     curve = tuple((sign * x, y) for x, y in curve)
     if axis:
         curve = tuple((y, x) for x, y in curve)
     hits = api.axis_hits(curve, (0, 0), axis)
-    assert [hit[0] for hit in hits] == pytest.approx([.5, .75], abs=1e-8)
+    assert [hit[0] for hit in hits] == pytest.approx([0.5, 0.75], abs=1e-8)

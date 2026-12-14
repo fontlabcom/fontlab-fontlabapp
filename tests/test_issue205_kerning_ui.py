@@ -20,9 +20,9 @@ def editor(legacy_qt, monkeypatch):
     monkeypatch.setattr(
         scripting,
         "_native",
-        lambda name: NS(QtCore=QtCore, QtGui=legacy_qt.gui)
-        if name == "PythonQt"
-        else native,
+        lambda name: (
+            NS(QtCore=QtCore, QtGui=legacy_qt.gui) if name == "PythonQt" else native
+        ),
     )
     monkeypatch.setitem(sys.modules, "fontlab", native)
     names = (

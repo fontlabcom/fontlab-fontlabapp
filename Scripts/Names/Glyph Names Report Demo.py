@@ -20,7 +20,12 @@ The Duplicate Unicodes writer (unicode.duplicates.show) is not opened.
 """
 
 TITLE = "Glyph Names Report Demo"
-SAMPLE_MARKS = ((0, "A", 10, True), (1, "B", 10, False), (2, "C", 20, False), (3, "D", 0, False))
+SAMPLE_MARKS = (
+    (0, "A", 10, True),
+    (1, "B", 10, False),
+    (2, "C", 20, False),
+    (3, "D", 0, False),
+)
 SHOWN = 20  # names listed per section before the count summary
 
 
@@ -30,7 +35,9 @@ def notify(title: str, text: str, details: str = "") -> None:
     from fly.ap.qt.dialogs import create_message_box, run_message_box
 
     qt = fly.qt
-    box = create_message_box(qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details)
+    box = create_message_box(
+        qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details
+    )
     box.setWindowTitle(title)
     run_message_box(box, qt.QtGui.QMessageBox.Ok)
 
@@ -46,11 +53,21 @@ def duplicate_lines(facts) -> list[str]:
     from fly.ap.glyphs.unicode.duplicates.model import Glyph, groups
 
     glyphs = tuple(
-        Glyph(int(entry.record.id), int(entry.glyph.id), name, tuple(entry.record.unicodes), (), ())
+        Glyph(
+            int(entry.record.id),
+            int(entry.glyph.id),
+            name,
+            tuple(entry.record.unicodes),
+            (),
+            (),
+        )
         for name, entry in facts.entries.items()
     )
     found = groups(glyphs)
-    return [f"U+{group.code:04X}: {', '.join(group.names)} (keeps {group.keeper})" for group in found] or ["none"]
+    return [
+        f"U+{group.code:04X}: {', '.join(group.names)} (keeps {group.keeper})"
+        for group in found
+    ] or ["none"]
 
 
 def selection_lines() -> list[str]:
@@ -80,7 +97,10 @@ def main() -> None:
         notify(TITLE, "Open a font first. This report reads the current font.")
         return
     try:
-        facts, scan_error = scan(), None  # scan and unreferenced raise only ValueError: neither has a deadline
+        facts, scan_error = (
+            scan(),
+            None,
+        )  # scan and unreferenced raise only ValueError: neither has a deadline
     except ValueError as error:
         facts, scan_error = None, error
 
@@ -93,7 +113,14 @@ def main() -> None:
     lines = [f"Glyphs: {count}"]
     sections = (
         ("Duplicate Unicodes", duplicates),
-        ("Unreferenced glyphs", lambda: [preview([n + (f" ({m})" if m else "") for n, m in unreferenced(package)])]),
+        (
+            "Unreferenced glyphs",
+            lambda: [
+                preview(
+                    [n + (f" ({m})" if m else "") for n, m in unreferenced(package)]
+                )
+            ],
+        ),
         ("Current selection", selection_lines),
         ("Selection planner", plan_lines),
     )
@@ -102,7 +129,11 @@ def main() -> None:
             lines += ["", heading + ":"] + build()
         except (ValueError, TimeoutError) as error:  # keep the sections already built
             lines += ["", heading + ":", "error: " + str(error)]
-    summary = "The glyph scan failed; the other sections follow." if facts is None else f"{count} glyphs read."
+    summary = (
+        "The glyph scan failed; the other sections follow."
+        if facts is None
+        else f"{count} glyphs read."
+    )
     notify(TITLE, summary, "\n".join(lines))
 
 

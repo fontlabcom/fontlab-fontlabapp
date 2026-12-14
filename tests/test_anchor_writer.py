@@ -89,7 +89,10 @@ class Glyph:
 
     def __init__(self, name, **layers):
         self.name = name
-        self.by_master = {m: Layer(name, m, pins, auto=m.endswith("auto")) for m, pins in layers.items()}
+        self.by_master = {
+            m: Layer(name, m, pins, auto=m.endswith("auto"))
+            for m, pins in layers.items()
+        }
 
     def findLayer(self, master):
         return self.by_master.get(master)
@@ -170,7 +173,11 @@ def test_duplicated_and_refusal_when_names_repeat_then_sorted_blocking_rows():
     layer = Layer("a", "L", [Pin("top"), Pin("top"), Pin("b"), Pin("b"), Pin("c")])
     assert aw.duplicated(layer, ["top", "c", "b", "top"]) == ["b", "top"]
     rows = aw.refusal(["top"])
-    assert rows == [aw.Change("top", "", "", problem="several anchors named top; use Duplicates Finder")]
+    assert rows == [
+        aw.Change(
+            "top", "", "", problem="several anchors named top; use Duplicates Finder"
+        )
+    ]
 
 
 def test_layer_of_when_missing_or_null_then_none_and_never_created():
@@ -206,7 +213,11 @@ def test_collect_when_auto_problem_and_missing_layers_then_each_listed_correctly
     assert plan.skipped == ["a/Bauto"]
     assert plan.problems == ["b · L: bad"], "every glyph sees every master"
     labels = [(label, change.new) for label, change in plan.rows]
-    assert labels == [("a · L", "0, 1"), ("a · Bauto", "auto layer, skipped"), ("b · L", "")]
+    assert labels == [
+        ("a · L", "0, 1"),
+        ("a · Bauto", "auto layer, skipped"),
+        ("b · L", ""),
+    ]
     assert plan.rows[1][1].name == "1 anchor" and plan.anchors == 1
 
 
@@ -219,7 +230,9 @@ def test_collect_when_rows_have_no_edit_then_layer_not_in_work():
 # ---------------------------------------------------------------- refusals
 def test_blocked_rows_when_owner_or_chained_base_then_reasons():
     a, e, x = Glyph("a", L=[]), Glyph("e", L=[]), Glyph("x", L=[])
-    found = facts(("a", True, ()), ("ebar", False, ("e",)), ("ebaracute", True, ("ebar",)))
+    found = facts(
+        ("a", True, ()), ("ebar", False, ("e",)), ("ebaracute", True, ("ebar",))
+    )
     work = [(g, g.by_master["L"], [("remove", "top", None)]) for g in (a, e, x)]
     rows = aw.blocked_rows(work, found)
     assert [(name, change.name, change.problem) for name, change in rows] == [
@@ -235,12 +248,16 @@ def test_require_safe_when_existing_anchor_moves_to_origin_then_redo_refusal(nat
         aw.require_safe([(glyph, layer, [("set", "top", (0, 0))])], NONE)
     assert str(raised.value) == aw.ORIGIN_ERROR
     assert "Redo" in aw.ORIGIN_ERROR
-    aw.require_safe([(glyph, layer, [("set", "new", (0, 0)), ("set", "top", (0, 1))])], NONE)
+    aw.require_safe(
+        [(glyph, layer, [("set", "new", (0, 0)), ("set", "top", (0, 1))])], NONE
+    )
     aw.require_safe([(glyph, layer, [("set", "top", (0.0, 0.5))])], NONE)
     assert LOG == [], "refusals touch nothing"
 
 
-def test_require_safe_when_updates_queued_then_writes_discloses_and_keeps_queue(native, capsys):
+def test_require_safe_when_updates_queued_then_writes_discloses_and_keeps_queue(
+    native, capsys
+):
     native.pending.append(41)
     glyph = Glyph("a", L=[Pin("top", 5, 5)])
     work = [(glyph, glyph.by_master["L"], [("set", "top", (1, 1))])]
@@ -249,15 +266,20 @@ def test_require_safe_when_updates_queued_then_writes_discloses_and_keeps_queue(
     assert result["pending_updates"] == (41,) and native.pending == [41]
     assert LOG
     import fontlabapp.core.edit_guards as guards
+
     guards.disclose(result)
     output = capsys.readouterr().out
     assert result["pending_note"] in output and "8537" in output
 
 
-def test_require_safe_when_set_name_repeats_then_refuses_but_remove_and_rename_pass(native):
+def test_require_safe_when_set_name_repeats_then_refuses_but_remove_and_rename_pass(
+    native,
+):
     glyph = Glyph("a", L=[Pin("top", 1, 1), Pin("top", 2, 2)])
     layer = glyph.by_master["L"]
-    with pytest.raises(ValueError, match=r"^a: several anchors named top; use Duplicates Finder\.$"):
+    with pytest.raises(
+        ValueError, match=r"^a: several anchors named top; use Duplicates Finder\.$"
+    ):
         aw.require_safe([(glyph, layer, [("set", "top", (3, 3))])], NONE)
     aw.require_safe([(glyph, layer, [("remove", "top", None)])], NONE)
     aw.require_safe([(glyph, layer, [("rename", "top", "up")])], NONE)
@@ -267,7 +289,9 @@ def test_require_safe_when_glyph_is_chained_base_of_auto_then_names_it(native):
     glyph = Glyph("a", L=[Pin("top", 1, 1)])
     found = facts(("agrave", False, ("a",)), ("agravedot", True, ("agrave",)))
     with pytest.raises(ValueError) as raised:
-        aw.require_safe([(glyph, glyph.by_master["L"], [("remove", "top", None)])], found)
+        aw.require_safe(
+            [(glyph, glyph.by_master["L"], [("remove", "top", None)])], found
+        )
     assert str(raised.value) == (
         "FontLab cannot undo edits to these glyphs: a: base of auto agravedot. "
         "Choose other glyphs."
@@ -275,7 +299,9 @@ def test_require_safe_when_glyph_is_chained_base_of_auto_then_names_it(native):
 
 
 # ---------------------------------------------------------------- prepare / write / read back
-def test_prepare_when_new_pins_then_appearance_from_anchor_copy_and_existing_kept(native):
+def test_prepare_when_new_pins_then_appearance_from_anchor_copy_and_existing_kept(
+    native,
+):
     existing = Pin("top", 1, 1, appearance=3)
     layer = Layer("a", "L", [existing])
     steps = aw.prepare(
@@ -289,10 +315,14 @@ def test_prepare_when_new_pins_then_appearance_from_anchor_copy_and_existing_kep
         ("Bottom", True, anchor_copy.APPEARANCE["bottom"]),
         ("ogonek", True, 0),
     ]
-    assert existing.appearance == 3 and points(layer) == {"top": (1, 1)}, "nothing written yet"
+    assert existing.appearance == 3 and points(layer) == {"top": (1, 1)}, (
+        "nothing written yet"
+    )
 
 
-def test_prepare_when_anchor_copy_table_changes_then_the_same_table_is_used(native, monkeypatch):
+def test_prepare_when_anchor_copy_table_changes_then_the_same_table_is_used(
+    native, monkeypatch
+):
     monkeypatch.setitem(anchor_copy.APPEARANCE, "ogonek", 42)
     pin = aw.prepare(Layer("a", "L"), [("set", "ogonek", (1, 1))])[0][2]
     assert pin.appearance == 42, "reuse anchor_copy.APPEARANCE, no private copy"
@@ -302,7 +332,11 @@ def test_prepare_and_write_when_remove_and_rename_repeated_names_then_every_pin(
     pins = [Pin("top", 1, 1), Pin("top", 2, 2), Pin("b", 3, 3)]
     layer = Layer("a", "L", pins)
     steps = aw.prepare(layer, [("remove", "top", None), ("rename", "b", "c")])
-    assert [(s[0], s[1].name) for s in steps] == [("remove", "top"), ("remove", "top"), ("rename", "b")]
+    assert [(s[0], s[1].name) for s in steps] == [
+        ("remove", "top"),
+        ("remove", "top"),
+        ("rename", "b"),
+    ]
     aw.write(layer, steps)
     assert [p.name for p in layer.anchors] == ["c"] and layer.anchors[0] is pins[2]
 
@@ -311,8 +345,20 @@ def test_unstored_when_changed_axis_differs_then_reported_untouched_axis_ignored
     glyph = Glyph("a", L=[Pin("top", 200, 698.0), Pin("gone"), Pin("new")])
     layer = glyph.by_master["L"]
     before = [{"top": (203.0, 698.4), "gone": (0, 0), "new": (0, 0)}]
-    work = [(glyph, layer, [("set", "top", (200, 698.4)), ("remove", "gone", None), ("rename", "x", "new")])]
-    assert aw.unstored(work, before) == ["a/gone"], "y untouched: FontLab rounding is no error"
+    work = [
+        (
+            glyph,
+            layer,
+            [
+                ("set", "top", (200, 698.4)),
+                ("remove", "gone", None),
+                ("rename", "x", "new"),
+            ],
+        )
+    ]
+    assert aw.unstored(work, before) == ["a/gone"], (
+        "y untouched: FontLab rounding is no error"
+    )
     work = [(glyph, layer, [("set", "top", (201, 698.4)), ("rename", "new", "x")])]
     assert aw.unstored(work, before) == ["a/top", "a/new"]
 
@@ -321,11 +367,20 @@ def test_unstored_when_changed_axis_differs_then_reported_untouched_axis_ignored
 def test_apply_work_when_two_layers_then_one_undo_step_in_order(native):
     glyph = Glyph("a", L=[Pin("top", 203, 698)], B=[Pin("top", 214, 700)])
     work = [
-        (glyph, glyph.by_master["L"], [("set", "top", (200, 700)), ("set", "new", (1, 2))]),
+        (
+            glyph,
+            glyph.by_master["L"],
+            [("set", "top", (200, 700)), ("set", "new", (1, 2))],
+        ),
         (glyph, glyph.by_master["B"], [("remove", "top", None)]),
     ]
     result = aw.apply_work(work, "Round", NONE)
-    assert result == {"pending_note": "", "anchors": 3, "layers": 2, "pending_updates": ()}
+    assert result == {
+        "pending_note": "",
+        "anchors": 3,
+        "layers": 2,
+        "pending_updates": (),
+    }
     assert LOG == [
         ("init", "a/L"),
         ("init", "a/B"),
@@ -341,15 +396,24 @@ def test_apply_work_when_two_layers_then_one_undo_step_in_order(native):
 
 
 def test_apply_work_when_empty_then_zero_and_no_history(native):
-    assert aw.apply_work([], "Round", NONE) == {"anchors": 0, "layers": 0, "pending_updates": (), "pending_note": ""}
+    assert aw.apply_work([], "Round", NONE) == {
+        "anchors": 0,
+        "layers": 0,
+        "pending_updates": (),
+        "pending_note": "",
+    }
     assert LOG == []
 
 
-def test_apply_work_when_font_does_not_keep_value_then_names_it_after_one_notify(native):
+def test_apply_work_when_font_does_not_keep_value_then_names_it_after_one_notify(
+    native,
+):
     glyph = Glyph("a", L=[Pin("top", 203, 698)])
     glyph.by_master["L"].ignore = True
     with pytest.raises(RuntimeError) as raised:
-        aw.apply_work([(glyph, glyph.by_master["L"], [("set", "top", (200, 700))])], "Round", NONE)
+        aw.apply_work(
+            [(glyph, glyph.by_master["L"], [("set", "top", (200, 700))])], "Round", NONE
+        )
     assert str(raised.value) == (
         "FontLab did not store 1 change(s): a/top. "
         "Check Preferences > Rounding. Check those layers before you save."
@@ -360,13 +424,22 @@ def test_apply_work_when_font_does_not_keep_value_then_names_it_after_one_notify
 def test_apply_work_when_strong_rounding_moves_untouched_axis_then_no_mismatch(native):
     glyph = Glyph("a", L=[Pin("top", 203, 698.4)])
     glyph.by_master["L"].rounding = True
-    result = aw.apply_work([(glyph, glyph.by_master["L"], [("set", "top", (200, 698.4))])], "R", NONE)
-    assert result == {"pending_note": "", "anchors": 1, "layers": 1, "pending_updates": ()}
+    result = aw.apply_work(
+        [(glyph, glyph.by_master["L"], [("set", "top", (200, 698.4))])], "R", NONE
+    )
+    assert result == {
+        "pending_note": "",
+        "anchors": 1,
+        "layers": 1,
+        "pending_updates": (),
+    }
     assert points(glyph.by_master["L"]) == {"top": (200, 698)}
 
 
 @pytest.mark.parametrize("stage", ["write", "notify"])
-def test_apply_work_when_native_step_fails_after_history_then_undo_hint_and_cause(native, stage):
+def test_apply_work_when_native_step_fails_after_history_then_undo_hint_and_cause(
+    native, stage
+):
     glyph = Glyph("a", L=[])
     layer = glyph.by_master["L"]
     if stage == "write":
@@ -375,7 +448,9 @@ def test_apply_work_when_native_step_fails_after_history_then_undo_hint_and_caus
         native.fail_notify = True
     with pytest.raises(history.PartialWriteError) as raised:
         aw.apply_work([(glyph, layer, [("set", "top", (1, 2))])], "Place", NONE)
-    assert str(raised.value) == f"Place did not finish: boom {stage}. {history.UNDO_HINT}"
+    assert (
+        str(raised.value) == f"Place did not finish: boom {stage}. {history.UNDO_HINT}"
+    )
     assert isinstance(raised.value.__cause__, RuntimeError)
     assert LOG[-1] == ("stamp", "a", STAMP), "history is finished so Edit > Undo works"
 
@@ -383,22 +458,38 @@ def test_apply_work_when_native_step_fails_after_history_then_undo_hint_and_caus
 def test_apply_work_when_glyph_owns_auto_layer_then_refused_before_history(native):
     glyph = Glyph("a", L=[Pin("top", 1, 1)])
     with pytest.raises(ValueError, match="has auto layers"):
-        aw.apply_work([(glyph, glyph.by_master["L"], [("set", "top", (2, 2))])], "R", facts(("a", True, ())))
+        aw.apply_work(
+            [(glyph, glyph.by_master["L"], [("set", "top", (2, 2))])],
+            "R",
+            facts(("a", True, ())),
+        )
     assert LOG == []
 
 
 def test_apply_work_when_parsed_then_one_geometry_commit_with_read_back():
     tree = ast.parse(Path(aw.__file__).read_text(encoding="utf-8"))
-    func = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "apply_work")
+    func = next(
+        n
+        for n in tree.body
+        if isinstance(n, ast.FunctionDef) and n.name == "apply_work"
+    )
     nested = {n.name: n for n in ast.walk(func) if isinstance(n, ast.FunctionDef)}
     assert "mutate" in nested and ast.unparse(nested["mutate"].returns) == "None"
-    calls = [n for n in ast.walk(func) if isinstance(n, ast.Call) and ast.unparse(n.func) == "history.commit"]
+    calls = [
+        n
+        for n in ast.walk(func)
+        if isinstance(n, ast.Call) and ast.unparse(n.func) == "history.commit"
+    ]
     assert len(calls) == 1
     keywords = {k.arg: ast.unparse(k.value) for k in calls[0].keywords}
-    assert keywords["operation"] == "'geometry'" and keywords["read_back"] == "read_back"
+    assert (
+        keywords["operation"] == "'geometry'" and keywords["read_back"] == "read_back"
+    )
 
 
-@pytest.mark.parametrize("module", ["fontlabapp.anchors.writer", "fontlabapp.anchors.panel.model"])
+@pytest.mark.parametrize(
+    "module", ["fontlabapp.anchors.writer", "fontlabapp.anchors.panel.model"]
+)
 def test_module_when_cold_imported_then_only_stdlib_and_nothing_heavy(module):
     import fontlabapp
 
@@ -421,6 +512,9 @@ assert not lazy & set(sys.modules), lazy & set(sys.modules)
 """
     result = subprocess.run(
         [sys.executable, "-I", "-S", "-c", script, package_root],
-        capture_output=True, text=True, timeout=20, check=False,
+        capture_output=True,
+        text=True,
+        timeout=20,
+        check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr

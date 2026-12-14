@@ -6,6 +6,7 @@ Both panels open local images, preserve their original zoom/Fit policies and
 print only on explicit action. They use FontLab's existing Qt runtime and do
 not read or edit font data. File and printer dialogs remain asynchronous.
 """
+
 from threading import current_thread, main_thread
 from typing import Any
 
@@ -28,7 +29,9 @@ def _show(part: int) -> Any:
     from fontlabapp.core.scripting import show_script_dialog
 
     qt = _native("PythonQt")
-    return show_script_dialog(panel_type(qt.QtCore, qt.QtGui, part), f"reference_image_{part}")
+    return show_script_dialog(
+        panel_type(qt.QtCore, qt.QtGui, part), f"reference_image_{part}"
+    )
 
 
 def show() -> Any:

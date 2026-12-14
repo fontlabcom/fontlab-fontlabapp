@@ -14,6 +14,7 @@ acceptance remain separate from this demo.
 def main():
     """Open the task studio in FontLab."""
     from fly.ap.studios.glyph_browser.app import show
+
     return show()
 
 

@@ -6,6 +6,7 @@ Keep Qt5's overload filtering and user-modified commit acknowledgement together.
 Callers own signal connections, continuous/quiet callback policy, conversion and
 widget lifetime. No Qt binding is imported; native signals are never blocked.
 """
+
 from typing import Any
 
 

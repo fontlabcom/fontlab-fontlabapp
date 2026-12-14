@@ -161,7 +161,15 @@ def show(qt: Any, parent: Any, *, embedded: bool = False) -> Any:
         """Own input, complete preview and exact signal connections."""
 
         def __init__(self) -> None:
-            gui.QWidget.__init__(self, parent, core.Qt.WindowFlags(core.Qt.Widget if embedded else core.Qt.Tool | core.Qt.WindowStaysOnTopHint))
+            gui.QWidget.__init__(
+                self,
+                parent,
+                core.Qt.WindowFlags(
+                    core.Qt.Widget
+                    if embedded
+                    else core.Qt.Tool | core.Qt.WindowStaysOnTopHint
+                ),
+            )
             self.setWindowTitle(TITLE)
             self.setAttribute(core.Qt.WA_QuitOnClose, False)
             self.resize(760, 580)
@@ -227,7 +235,9 @@ def show(qt: Any, parent: Any, *, embedded: bool = False) -> Any:
                     ]
                     for column, value in enumerate(values):
                         item = gui.QTableWidgetItem(str(value))
-                        if hasattr(self, "lab_refresh_preview") and isinstance(value, (int, float)):
+                        if hasattr(self, "lab_refresh_preview") and isinstance(
+                            value, (int, float)
+                        ):
                             item = gui.QTableWidgetItem()
                             item.setData(core.Qt.DisplayRole, value)
                         self.preview_table.setItem(index, column, item)
@@ -313,4 +323,3 @@ def main() -> None:
         show(qt, fl.MainWindow())
     except (ValueError, RuntimeError, TimeoutError) as error:
         print(f"{TITLE}: {error}")
-

@@ -18,7 +18,8 @@ def category_report(shell: Any, classify: Any) -> Any:
     help_text = QtGui.QLabel(
         "All glyphs in font order. Mark becomes mark; all other categories become base. "
         "Select the XML fragment for manual insertion into a UFO lib dictionary. "
-        "No font or file changes. Adapted from Simon Cozens (MIT).", tab.widget
+        "No font or file changes. Adapted from Simon Cozens (MIT).",
+        tab.widget,
     )
     help_text.setWordWrap(True)
     tab.layout.addWidget(help_text)
@@ -28,7 +29,9 @@ def category_report(shell: Any, classify: Any) -> Any:
         tab.output.clear()
         try:
             if classify is None:
-                raise ValueError("Category XML needs GlyphData; use the Scriptmix launcher.")
+                raise ValueError(
+                    "Category XML needs GlyphData; use the Scriptmix launcher."
+                )
             shell.font_audit.package()
             report = model.capture(classify)
             shell.font_audit.package()
@@ -42,4 +45,3 @@ def category_report(shell: Any, classify: Any) -> Any:
     shell.set_actions(tab, refresh=refresh)
     refresh()
     return tab
-

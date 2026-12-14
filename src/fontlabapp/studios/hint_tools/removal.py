@@ -145,7 +145,14 @@ def remove_hints(
 
     todo = [r for r in rows if not r.note]
     if not todo:
-        return {"pending_updates": (), "pending_note": "", "layers": 0, "glyphs": 0, "removed": 0, "mismatches": []}
+        return {
+            "pending_updates": (),
+            "pending_note": "",
+            "layers": 0,
+            "glyphs": 0,
+            "removed": 0,
+            "mismatches": [],
+        }
     glyphs = list({str(r.glyph.name): r.glyph for r in todo}.values())
 
     def mutate() -> None:
@@ -172,11 +179,11 @@ def remove_hints(
         - chosen(hints.hint_counts(r.layer), horizontal, vertical)
         for r in todo
     )
-    return {"pending_note": done.pending_note, 
+    return {
+        "pending_note": done.pending_note,
         "pending_updates": done.pending_updates,
         "layers": len(todo),
         "glyphs": len(glyphs),
         "removed": removed,
         "mismatches": list(done.mismatches),
     }
-

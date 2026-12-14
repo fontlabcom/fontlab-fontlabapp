@@ -120,7 +120,11 @@ class Dialog(FeaturesDialog):
     def proof_text(self) -> str:
         """Show the captured members of the selected class in font order."""
         row = selected_row(self)
-        return "".join("/" + name for name in self.rows[row][2].split()) if row >= 0 else ""
+        return (
+            "".join("/" + name for name in self.rows[row][2].split())
+            if row >= 0
+            else ""
+        )
 
     def apply(self) -> None:
         """Perform the selected original tool action on its valid preview."""
@@ -132,5 +136,3 @@ class Dialog(FeaturesDialog):
 def main() -> Any:
     """Replace this tool through the shared owned-window registry."""
     return show_script_dialog(Dialog, KEY)
-
-

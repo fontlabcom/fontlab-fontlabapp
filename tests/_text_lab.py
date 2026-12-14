@@ -27,7 +27,10 @@ def with_properties(gui):
         base = getattr(gui, name, None)
         if base is None:
             continue
-        members = {g: property(lambda self, g=g, base=base: getattr(base, g)(self)) for g in getters}
+        members = {
+            g: property(lambda self, g=g, base=base: getattr(base, g)(self))
+            for g in getters
+        }
         setattr(gui, name, type(name, (base,), members))
 
 
@@ -56,11 +59,19 @@ def lab(studio_qt, monkeypatch):  # noqa: F811
     import fontlabapp.core.scripting as scripting
 
     qt = sys.modules["PythonQt"]
-    monkeypatch.setattr(fontlabapp, "_native", lambda name: sys.modules[name], raising=False)
+    monkeypatch.setattr(
+        fontlabapp, "_native", lambda name: sys.modules[name], raising=False
+    )
     monkeypatch.setattr(scripting, "names_dialog_type", lambda: dialog_base(qt.QtGui))
-    with_properties(qt.QtGui)  # the namespace is rebuilt for every test, so no restore is needed
+    with_properties(
+        qt.QtGui
+    )  # the namespace is rebuilt for every test, so no restore is needed
     shown = []
-    monkeypatch.setattr(scripting, "show_script_dialog", lambda cls, key: shown.append((cls, key)) or cls(None))
+    monkeypatch.setattr(
+        scripting,
+        "show_script_dialog",
+        lambda cls, key: shown.append((cls, key)) or cls(None),
+    )
 
     def load(name):
         module = importlib.import_module("fontlabapp.fontui.teaching_text." + name)
@@ -72,11 +83,17 @@ def lab(studio_qt, monkeypatch):  # noqa: F811
     leaked = [w for w in qt.QtGui.QApplication.topLevelWidgets() if w.isVisible()]
     for widget in leaked:
         widget.close()
-    assert not leaked, f"test left top-level windows shown: {[type(w).__name__ for w in leaked]}"
+    assert not leaked, (
+        f"test left top-level windows shown: {[type(w).__name__ for w in leaked]}"
+    )
 
 
 def button(dialog, text):
     """The push button of a dialog by its label."""
-    found = [b for b in dialog.findChildren(sys.modules["PythonQt"].QtGui.QPushButton) if b.text() == text]
+    found = [
+        b
+        for b in dialog.findChildren(sys.modules["PythonQt"].QtGui.QPushButton)
+        if b.text() == text
+    ]
     assert len(found) == 1, text
     return found[0]

@@ -18,6 +18,7 @@ LIGA = "feature liga {\n  sub f i by f_i; # 日本\n} liga;\n"
 @pytest.fixture
 def editor_class(monkeypatch):
     from _feature_source_qt import owned_application, dispose_controls
+
     widgets = []
     with owned_application():
         for name in ("features", "lifecycle"):
@@ -109,7 +110,11 @@ def make(cls, features):
     editor.closed, editor.key, editor.state = False, PREFIX, None
     editor.font = SimpleNamespace(features=features)
     from _feature_source_qt import TextAdapter
-    editor.text_control, editor.block_control = TextAdapter(editor, cls._source_widgets), Combo()
+
+    editor.text_control, editor.block_control = (
+        TextAdapter(editor, cls._source_widgets),
+        Combo(),
+    )
     editor.tag_control = SimpleNamespace(text="", setText=Mock(), setEnabled=Mock())
     for name in (
         "status",

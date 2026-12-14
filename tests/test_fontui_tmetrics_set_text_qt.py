@@ -44,8 +44,16 @@ def window(tm_mod):  # noqa: F811
 
 def test_set_text_when_changed_then_one_refresh_precedes_observers(window):
     seen = []
-    window.connect(window.text_control.textChanged, lambda text: seen.append(
-        (text, window.model.settings.text, tuple(c.name for c in window.model.cells))))
+    window.connect(
+        window.text_control.textChanged,
+        lambda text: seen.append(
+            (
+                text,
+                window.model.settings.text,
+                tuple(c.name for c in window.model.cells),
+            )
+        ),
+    )
     window.set_text("VA")
     assert window.refresh_count == 1
     assert seen == [("VA", "VA", ("V", "A"))]
@@ -53,7 +61,9 @@ def test_set_text_when_changed_then_one_refresh_precedes_observers(window):
 
 
 @pytest.mark.parametrize("blocked,text", [(False, "AV"), (True, "VA")])
-def test_set_text_when_no_signal_then_refreshes_font_and_keeps_block(window, blocked, text):
+def test_set_text_when_no_signal_then_refreshes_font_and_keeps_block(
+    window, blocked, text
+):
     seen = []
     window.connect(window.text_control.textChanged, lambda text: seen.append(text))
     window.text_control.blockSignals(blocked)
@@ -87,7 +97,9 @@ def test_set_text_when_reentrant_then_each_changed_value_refreshes_once(window):
     assert window.text_control.text == window.model.settings.text == "AA"
 
 
-def test_set_text_when_first_reshape_fails_then_explicit_refresh_retries(window, monkeypatch):
+def test_set_text_when_first_reshape_fails_then_explicit_refresh_retries(
+    window, monkeypatch
+):
     reshape = window.model.reshape
     attempts = []
 
@@ -104,18 +116,24 @@ def test_set_text_when_first_reshape_fails_then_explicit_refresh_retries(window,
     assert tuple(c.name for c in window.model.cells) == ("V", "A")
 
 
-def test_set_text_when_observer_edits_font_and_refreshes_then_final_model_is_current(window):
+def test_set_text_when_observer_edits_font_and_refreshes_then_final_model_is_current(
+    window,
+):
     def edit(text):
         window.font.ufo["V"].width = 720
         window.refresh()
 
     window.connect(window.text_control.textChanged, edit)
     window.set_text("VA")
-    assert window.refresh_count == 2, "one signal refresh plus the observer's necessary refresh"
+    assert window.refresh_count == 2, (
+        "one signal refresh plus the observer's necessary refresh"
+    )
     assert window.model.cells[0].width == 720
 
 
-def test_set_text_when_first_layout_fails_then_explicit_refresh_retries(window, monkeypatch):
+def test_set_text_when_first_layout_fails_then_explicit_refresh_retries(
+    window, monkeypatch
+):
     relayout = window._relayout
     attempts = []
 
@@ -139,7 +157,9 @@ def test_set_text_when_observer_closes_owner_then_cleanup_stays_complete(window)
     assert window.connections == [] and window.refresh_count == 1
 
 
-def test_refresh_when_layout_fails_then_generation_stays_and_drawn_is_not_cleared(window, monkeypatch):
+def test_refresh_when_layout_fails_then_generation_stays_and_drawn_is_not_cleared(
+    window, monkeypatch
+):
     generation = window._refresh_generation
 
     def refuse():

@@ -60,7 +60,9 @@ class ValuesPanel(PlanPanel):
         return get(self.parameter.value)
 
     def explain(self) -> str:
-        return f"Values snap to multiples of {self.value()}; halves round away from zero."
+        return (
+            f"Values snap to multiples of {self.value()}; halves round away from zero."
+        )
 
     SNAP = True
 
@@ -71,10 +73,14 @@ class ValuesPanel(PlanPanel):
         tool = self.tool
         masters = tool.scope(get(self.scope.currentIndex) == 1)
         pairs = {master: snapshot.pairs[master] for master in masters}
-        changes = tool.backends().edit.plan_values(pairs, self.value(), bool(self.drop_zero.isChecked()), snap=self.SNAP)
+        changes = tool.backends().edit.plan_values(
+            pairs, self.value(), bool(self.drop_zero.isChecked()), snap=self.SNAP
+        )
         total = sum(len(snapshot.pairs[m]) for m in masters)
         n = len(masters)
-        self.subtitle.setText(f"{total} pairs in {n} master{'s' if n != 1 else ''}. " + self.explain())
+        self.subtitle.setText(
+            f"{total} pairs in {n} master{'s' if n != 1 else ''}. " + self.explain()
+        )
         edits, rows = value_rows(changes)
         return edits, rows, value_status(changes)
 

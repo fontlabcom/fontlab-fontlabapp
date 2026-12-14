@@ -57,7 +57,9 @@ def _accept(found: dict[str, type[Plugin]], cls: Any) -> None:
     found[cls.name] = cls
 
 
-def discover(error_sink: ErrorSink | None = None, extensions_dir: str | Path | None = None) -> dict[str, type[Plugin]]:
+def discover(
+    error_sink: ErrorSink | None = None, extensions_dir: str | Path | None = None
+) -> dict[str, type[Plugin]]:
     """Find validated Extensions bundles and third-party entry points."""
     from . import bundles
 
@@ -82,8 +84,10 @@ class Registry:
     """Own active painter tokens and the one JSON preference file."""
 
     def __init__(
-        self, config_dir: str | Path | None = None, error_sink: ErrorSink | None = None,
-        extensions_dir: str | Path | None = None
+        self,
+        config_dir: str | Path | None = None,
+        error_sink: ErrorSink | None = None,
+        extensions_dir: str | Path | None = None,
     ) -> None:
         self.path = (
             DEFAULT_FILE if config_dir is None else Path(config_dir) / DEFAULT_FILE.name
@@ -183,8 +187,11 @@ class Registry:
     def available(self, kind: str | None = None) -> dict[str, type[Plugin]]:
         """Return all known classes or only one kind, keyed by stable name."""
         if self._classes is None:
-            self._classes = (discover(self._error_sink) if self.extensions_dir is None
-                             else discover(self._error_sink, self.extensions_dir))
+            self._classes = (
+                discover(self._error_sink)
+                if self.extensions_dir is None
+                else discover(self._error_sink, self.extensions_dir)
+            )
         return {
             name: cls
             for name, cls in self._classes.items()
@@ -197,7 +204,9 @@ class Registry:
         if self._classes is None:
             self._classes = found
         else:
-            self._classes.update({name: cls for name, cls in found.items() if name not in self._classes})
+            self._classes.update(
+                {name: cls for name, cls in found.items() if name not in self._classes}
+            )
         for name in sorted(self._wanted & self.available("reporter").keys()):
             try:
                 self._activate(name)
@@ -405,8 +414,9 @@ _current: Registry | None = None
 
 
 def configure(
-    config_dir: str | Path | None = None, error_sink: ErrorSink | None = None,
-    extensions_dir: str | Path | None = None
+    config_dir: str | Path | None = None,
+    error_sink: ErrorSink | None = None,
+    extensions_dir: str | Path | None = None,
 ) -> Registry:
     """Select the process registry; boot calls this once per installation."""
     global _current

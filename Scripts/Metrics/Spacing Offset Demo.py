@@ -30,12 +30,21 @@ def main() -> None:
     parent = fly.fl.MainWindow()
     kind = qt.QtGui.QMessageBox
     if current_package() is None:
-        run_standard_message_box(qt, parent, TITLE, "Open a font and select glyphs first. The preview reads their margins.", "Information", kind.Ok)
+        run_standard_message_box(
+            qt,
+            parent,
+            TITLE,
+            "Open a font and select glyphs first. The preview reads their margins.",
+            "Information",
+            kind.Ok,
+        )
         return
     try:
         show()
     except (ValueError, RuntimeError, TimeoutError) as error:
-        run_standard_message_box(qt, parent, TITLE, f"The preview did not open: {error}", "Warning", kind.Ok)
+        run_standard_message_box(
+            qt, parent, TITLE, f"The preview did not open: {error}", "Warning", kind.Ok
+        )
 
 
 if __name__ == "__main__":

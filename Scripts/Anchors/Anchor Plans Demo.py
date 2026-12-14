@@ -35,15 +35,24 @@ def notify(title: str, text: str, details: str = "") -> None:
     from fly.ap.qt.dialogs import create_message_box, run_message_box
 
     qt = fly.qt
-    box = create_message_box(qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details)
+    box = create_message_box(
+        qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details
+    )
     box.setWindowTitle(title)
     run_message_box(box, qt.QtGui.QMessageBox.Ok)
 
 
 def sample_layer(width: int, **anchors: tuple[int, int]) -> SimpleNamespace:
     """A plain stand-in for a layer: advance width and named anchors."""
-    pins = [SimpleNamespace(name=name, point=SimpleNamespace(x=lambda x=x: x, y=lambda y=y: y)) for name, (x, y) in anchors.items()]
-    return SimpleNamespace(isNull=False, autoLayer=False, advanceWidth=width, anchors=pins)
+    pins = [
+        SimpleNamespace(
+            name=name, point=SimpleNamespace(x=lambda x=x: x, y=lambda y=y: y)
+        )
+        for name, (x, y) in anchors.items()
+    ]
+    return SimpleNamespace(
+        isNull=False, autoLayer=False, advanceWidth=width, anchors=pins
+    )
 
 
 def explanation_lines() -> list[str]:
@@ -59,27 +68,61 @@ def explanation_lines() -> list[str]:
 
     def planner(_glyph, _master, layer) -> list:
         return [
-            writer.Change(name, f"{old[0]}, {old[1]}", f"{new}, {old[1]}", ("set", name, (new, old[1])))
-            for name, old, new in coordinates.center_plan(layer, names, "advance", 0.5, 0)
+            writer.Change(
+                name,
+                f"{old[0]}, {old[1]}",
+                f"{new}, {old[1]}",
+                ("set", name, (new, old[1])),
+            )
+            for name, old, new in coordinates.center_plan(
+                layer, names, "advance", 0.5, 0
+            )
         ]
 
     plan = writer.collect([glyph], ["Regular"], planner)
-    lines = ["Sample layer: advance 500, anchors top (183, 704) and bottom (262, -3).", "", "Center on the advance (coordinates.model.center_plan):"]
-    lines += [f"  {label}: {change.name} {change.old} -> {change.new}" for label, change in plan.rows]
-    lines.append(f"  Apply would write {writer.plural(plan.anchors, 'anchor')} on {writer.plural(len(plan.work), 'layer')} as one Undo step.")
+    lines = [
+        "Sample layer: advance 500, anchors top (183, 704) and bottom (262, -3).",
+        "",
+        "Center on the advance (coordinates.model.center_plan):",
+    ]
+    lines += [
+        f"  {label}: {change.name} {change.old} -> {change.new}"
+        for label, change in plan.rows
+    ]
+    lines.append(
+        f"  Apply would write {writer.plural(plan.anchors, 'anchor')} on {writer.plural(len(plan.work), 'layer')} as one Undo step."
+    )
     lines += ["", "Round to a 10 unit grid (coordinates.model.round_plan):"]
-    lines += [f"  {name}: {old} -> {new}" for name, old, new in coordinates.round_plan(source, 10, True, True, [])]
-    lines.append(f"  Half ties go up: snap(15, 10) = {coordinates.snap(15, 10)}, snap(-15, 10) = {coordinates.snap(-15, 10)}")
-    lines += ["", "Copy anchors to a 600 unit wide glyph, scaled and replacing (copy.model.plan):"]
-    lines += [f"  {name}: {old} -> {new}" for name, old, new in copy.plan(source, target, True, True)]
-    lines += ["", f"FontLab cannot Redo an anchor moved to 0, 0, so writer.on_origin((0, 0)) is {writer.on_origin((0, 0))} and the tool refuses it."]
+    lines += [
+        f"  {name}: {old} -> {new}"
+        for name, old, new in coordinates.round_plan(source, 10, True, True, [])
+    ]
+    lines.append(
+        f"  Half ties go up: snap(15, 10) = {coordinates.snap(15, 10)}, snap(-15, 10) = {coordinates.snap(-15, 10)}"
+    )
+    lines += [
+        "",
+        "Copy anchors to a 600 unit wide glyph, scaled and replacing (copy.model.plan):",
+    ]
+    lines += [
+        f"  {name}: {old} -> {new}"
+        for name, old, new in copy.plan(source, target, True, True)
+    ]
+    lines += [
+        "",
+        f"FontLab cannot Redo an anchor moved to 0, 0, so writer.on_origin((0, 0)) is {writer.on_origin((0, 0))} and the tool refuses it.",
+    ]
     lines += ["", "Modules behind the real panels: " + ", ".join(MODULES)]
     return lines
 
 
 def main() -> None:
     """Show the sample plans; no font is needed and nothing is written."""
-    notify(TITLE, "Sample anchor plans. Nothing was written.", "\n".join(explanation_lines()))
+    notify(
+        TITLE,
+        "Sample anchor plans. Nothing was written.",
+        "\n".join(explanation_lines()),
+    )
 
 
 if __name__ == "__main__":

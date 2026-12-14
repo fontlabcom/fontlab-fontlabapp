@@ -27,7 +27,10 @@ def preflib_lines(path) -> list[str]:
         return [f"Preference library: {path} (unreadable: {error})"]
     if not isinstance(data, dict):
         return [f"Preference library: {path} (not a JSON object)"]
-    return [f"Preference library: {path}", f"  top-level keys: {', '.join(sorted(data)) or 'none'}"]
+    return [
+        f"Preference library: {path}",
+        f"  top-level keys: {', '.join(sorted(data)) or 'none'}",
+    ]
 
 
 def report_lines(app) -> list[str]:
@@ -54,10 +57,21 @@ def report_lines(app) -> list[str]:
 def show_report(app, title: str, summary: str, lines: list[str]) -> None:
     """Show the report as a modeless, owned message box with selectable details."""
     import fly
-    from fly.ap.qt.dialogs import create_message_box, release_closed_message_boxes, show_message_box
+    from fly.ap.qt.dialogs import (
+        create_message_box,
+        release_closed_message_boxes,
+        show_message_box,
+    )
 
     release_closed_message_boxes(_BOXES)
-    box = create_message_box(fly.qt.QtGui, title, summary, "Information", (app.main,), detail="\n".join(lines))
+    box = create_message_box(
+        fly.qt.QtGui,
+        title,
+        summary,
+        "Information",
+        (app.main,),
+        detail="\n".join(lines),
+    )
 
     def configure(current) -> None:
         current.setWindowTitle(title)
@@ -71,7 +85,9 @@ def main() -> None:
 
     app = Application(with_ui=False, with_preflib=False)
     lines = report_lines(app)
-    show_report(app, "Application Info Demo", "Click Show Details for the full report.", lines)
+    show_report(
+        app, "Application Info Demo", "Click Show Details for the full report.", lines
+    )
 
 
 if __name__ == "__main__":

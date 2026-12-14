@@ -103,7 +103,9 @@ def test_dialog_policy_and_all_callbacks_use_shared_panel(monkeypatch):
             self.args = args
 
     monkeypatch.setitem(
-        sys.modules, "fontlabapp.proof.reports.snapshot_ui", NS(SnapshotTextDialog=Panel)
+        sys.modules,
+        "fontlabapp.proof.reports.snapshot_ui",
+        NS(SnapshotTextDialog=Panel),
     )
     sys.modules.pop("fontlabapp.features.categories.ui", None)
     ui = importlib.import_module("fontlabapp.features.categories.ui")

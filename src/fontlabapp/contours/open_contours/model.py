@@ -38,7 +38,11 @@ def scan(font: Any, package: Any) -> tuple:
                 if contour.closed:
                     continue
                 nodes = contour.nodes()
-                gap = hypot(nodes[-1].x - nodes[0].x, nodes[-1].y - nodes[0].y) if len(nodes) > 1 else 0.0
+                gap = (
+                    hypot(nodes[-1].x - nodes[0].x, nodes[-1].y - nodes[0].y)
+                    if len(nodes) > 1
+                    else 0.0
+                )
                 rows.append((source.name, master, index, len(nodes), round(gap, 1)))
     return tuple(rows)
 
@@ -56,5 +60,7 @@ def summary(report: OpenContoursReport) -> str:
         return f"No open contours on any of {report.masters} masters."
     glyphs = len({row[0] for row in report.rows})
     count = len(report.rows)
-    return (f"{count} open contour{'s' if count != 1 else ''} in {glyphs} glyph{'s' if glyphs != 1 else ''}"
-            f" across {report.masters} masters.")
+    return (
+        f"{count} open contour{'s' if count != 1 else ''} in {glyphs} glyph{'s' if glyphs != 1 else ''}"
+        f" across {report.masters} masters."
+    )

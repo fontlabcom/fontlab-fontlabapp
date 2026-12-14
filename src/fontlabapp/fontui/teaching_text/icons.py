@@ -39,6 +39,7 @@ def main(*, embedded: bool = False, parent: Any = None) -> Any:
     import fontlabapp.qt.properties as properties
     import fontlabapp.core.scripting as scripting  # noqa: PLR0402 - Fly requires module imports
     from fontlabapp import _native
+
     qt = _native("PythonQt")
 
     g = qt.QtGui
@@ -79,7 +80,10 @@ def main(*, embedded: bool = False, parent: Any = None) -> Any:
             for control in (self.preview_button, self.status, self.close_button):
                 self.root.addWidget(control)
             self._connect(self.preview_button.clicked, lambda *args: self.preview())
-            self._connect(self.close_button.clicked, lambda *args: getattr(self, "lab_close", self.close)())
+            self._connect(
+                self.close_button.clicked,
+                lambda *args: getattr(self, "lab_close", self.close)(),
+            )
             self.resize(620, 580)
 
         def publish(self, text: str) -> None:

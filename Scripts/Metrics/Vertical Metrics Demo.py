@@ -28,12 +28,21 @@ def main() -> None:
     parent = fly.fl.MainWindow()
     kind = qt.QtGui.QMessageBox
     if current_package() is None:
-        run_standard_message_box(qt, parent, TITLE, "Open a font first. The report reads its masters.", "Information", kind.Ok)
+        run_standard_message_box(
+            qt,
+            parent,
+            TITLE,
+            "Open a font first. The report reads its masters.",
+            "Information",
+            kind.Ok,
+        )
         return
     try:
         show_script_dialog(VerticalMetricsDialog, VerticalMetricsDialog.KEY)
     except (ValueError, RuntimeError, TimeoutError) as error:
-        run_standard_message_box(qt, parent, TITLE, f"The report did not open: {error}", "Warning", kind.Ok)
+        run_standard_message_box(
+            qt, parent, TITLE, f"The report did not open: {error}", "Warning", kind.Ok
+        )
 
 
 if __name__ == "__main__":

@@ -17,14 +17,36 @@ from types import SimpleNamespace
 import pytest
 
 from fontlabapp.studios.proof_studio import generators as registry
-from fontlabapp.studios.proof_studio.generators import Options, Proof, between, kerning_texts, surround
+from fontlabapp.studios.proof_studio.generators import (
+    Options,
+    Proof,
+    between,
+    kerning_texts,
+    surround,
+)
 from fontlabapp.studios.proof_studio.generators._context import rows_text
 
 LOWER = tuple("abcdefghijklmnopqrstuvwxyz")
 UPPER = tuple("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
-LINING = ("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine")
+LINING = (
+    "zero",
+    "one",
+    "two",
+    "three",
+    "four",
+    "five",
+    "six",
+    "seven",
+    "eight",
+    "nine",
+)
 OLDSTYLE = tuple(f"{name}.osf" for name in LINING)
-SURROUND = {"H": ("H",), "HHOHH": ("H", "H", "O", "H", "H"), "I": ("I",), "nnonn": ("n", "n", "o", "n", "n")}
+SURROUND = {
+    "H": ("H",),
+    "HHOHH": ("H", "H", "O", "H", "H"),
+    "I": ("I",),
+    "nnonn": ("n", "n", "o", "n", "n"),
+}
 
 #: Scriptmix Scripts/Proof/<title>.py -> (generator key, mode passed to run()).
 SCRIPTS = {
@@ -41,7 +63,12 @@ SCRIPTS = {
     "KernKing": ("kerning-texts", "kernking"),
     "KernSym": ("kerning-texts", "kernsym"),
 }
-CLASSES = {"lowercase": LOWER, "uppercase": UPPER, "lining": LINING, "oldstyle": OLDSTYLE}
+CLASSES = {
+    "lowercase": LOWER,
+    "uppercase": UPPER,
+    "lining": LINING,
+    "oldstyle": OLDSTYLE,
+}
 
 
 def _line(names):
@@ -63,43 +90,84 @@ def _surround(names, ctx):
 
 
 def _bundled(mode):
-    return tuple(json.loads(files("fontlabapp").joinpath("kerning", "kerning_proof_texts.json").read_text("utf-8"))[mode])
+    return tuple(
+        json.loads(
+            files("fontlabapp")
+            .joinpath("kerning", "kerning_proof_texts.json")
+            .read_text("utf-8")
+        )[mode]
+    )
 
 
 @pytest.fixture(autouse=True)
 def drop_studio_modules():
     yield
     for name in [n for n in sys.modules if n.startswith("fontlabapp.studios.")]:
-        sys.modules.pop(name)  # keep later "no studio child loaded" contracts order-independent
+        sys.modules.pop(
+            name
+        )  # keep later "no studio child loaded" contracts order-independent
 
 
 # Registry ---------------------------------------------------------------------
 def test_registry_when_listed_then_seven_tabs_eleven_generators_in_order():
     assert registry.tab_titles() == (
-        "Pattern strings", "Kerning proofs", "Random", "Real text", "Word finder", "Waterfall", "By master")
+        "Pattern strings",
+        "Kerning proofs",
+        "Random",
+        "Real text",
+        "Word finder",
+        "Waterfall",
+        "By master",
+    )
     assert [g.key for g in registry.generators()] == [
-        "between", "surround", "kerning-texts", "random", "real-text", "text-filter", "saved-sample",
-        "word-finder", "waterfall", "text-by-master", "master-text"]
-    assert [g.key for g in registry.for_tab("Pattern strings")] == ["between", "surround"]
+        "between",
+        "surround",
+        "kerning-texts",
+        "random",
+        "real-text",
+        "text-filter",
+        "saved-sample",
+        "word-finder",
+        "waterfall",
+        "text-by-master",
+        "master-text",
+    ]
+    assert [g.key for g in registry.for_tab("Pattern strings")] == [
+        "between",
+        "surround",
+    ]
     assert registry.for_tab("Missing") == ()
 
 
 def test_registry_when_mapping_scripts_then_all_twelve_once_with_choices():
     part1 = ("between", "surround", "kerning-texts")
-    mapped = {title: (g.key, key) for g in registry.generators() if g.key in part1 for key, title in g.scripts.items()}
-    assert mapped == SCRIPTS, "every absorbed Proof script maps to exactly one generator choice"
+    mapped = {
+        title: (g.key, key)
+        for g in registry.generators()
+        if g.key in part1
+        for key, title in g.scripts.items()
+    }
+    assert mapped == SCRIPTS, (
+        "every absorbed Proof script maps to exactly one generator choice"
+    )
     for generator in registry.generators():
-        assert [key for _label, key in generator.choices] == list(generator.scripts), generator.key
+        assert [key for _label, key in generator.choices] == list(generator.scripts), (
+            generator.key
+        )
 
 
-def test_registry_when_new_module_added_then_listed_without_registry_change(tmp_path, monkeypatch):
+def test_registry_when_new_module_added_then_listed_without_registry_change(
+    tmp_path, monkeypatch
+):
     (tmp_path / "extra.py").write_text(
         "from fontlabapp.studios.proof_studio.generators import Generator, Proof\n"
         "GENERATOR = Generator('extra', 'Extra', 'Random', 30, 10, (('One', 'one'),), {'one': 'X'},"
         " lambda c, o: Proof(('x',)), lambda c: None)\n",
         encoding="utf-8",
     )
-    (tmp_path / "_private.py").write_text("raise AssertionError('private modules are not generators')\n")
+    (tmp_path / "_private.py").write_text(
+        "raise AssertionError('private modules are not generators')\n"
+    )
     live = importlib.import_module("fontlabapp.studios.proof_studio.generators")
     monkeypatch.setattr(live, "__path__", [*live.__path__, str(tmp_path)])
     try:
@@ -125,7 +193,9 @@ def test_between_when_selection_repeats_then_exact_class_rows_in_order(mode):
     text = between.GENERATOR.make(mode, Options(names)).parts
     assert text == (_between(names, CLASSES[mode]),)
     assert text[0].split("\n")[0].startswith("/n /" + CLASSES[mode][0] + " /n")
-    assert text[0].endswith("\n\n"), "every occurrence row is followed by an empty line, plus one final one"
+    assert text[0].endswith("\n\n"), (
+        "every occurrence row is followed by an empty line, plus one final one"
+    )
 
 
 @pytest.mark.parametrize("mode", list(CLASSES))
@@ -136,7 +206,9 @@ def test_between_when_selection_empty_then_one_empty_tab(mode):
 @pytest.mark.parametrize("mode", list(SURROUND))
 def test_surround_when_selection_repeats_then_one_row_ending_in_context(mode):
     names = ("a", "b", "a")
-    assert surround.GENERATOR.make(mode, Options(names)).parts == (_surround(names, SURROUND[mode]),)
+    assert surround.GENERATOR.make(mode, Options(names)).parts == (
+        _surround(names, SURROUND[mode]),
+    )
 
 
 @pytest.mark.parametrize("mode", list(SURROUND))
@@ -145,7 +217,9 @@ def test_surround_when_selection_empty_then_context_alone(mode):
 
 
 def test_surround_when_hhohh_then_literal_string():
-    assert surround.GENERATOR.make("HHOHH", Options(("x",))).parts == ("/H /H /O /H /H /x /H /H /O /H /H",)
+    assert surround.GENERATOR.make("HHOHH", Options(("x",))).parts == (
+        "/H /H /O /H /H /x /H /H /O /H /H",
+    )
 
 
 def test_pattern_when_mode_unknown_then_backend_error():
@@ -158,7 +232,9 @@ def test_rows_text_when_rows_empty_then_empty_lines_kept():
 
 
 # Kerning proofs ----------------------------------------------------------------
-@pytest.mark.parametrize("mode", ["hoefler-lowercase", "hoefler-uppercase", "kernking", "kernsym"])
+@pytest.mark.parametrize(
+    "mode", ["hoefler-lowercase", "hoefler-uppercase", "kernking", "kernsym"]
+)
 def test_kerning_texts_when_made_then_bundled_texts_byte_for_byte(mode):
     proof = kerning_texts.GENERATOR.make(mode, Options(("ignored",)))
     assert proof.parts == _bundled(mode)
@@ -168,7 +244,9 @@ def test_kerning_texts_when_made_then_bundled_texts_byte_for_byte(mode):
 def test_kerning_texts_when_kernking_then_lowercase_tab_first():
     first, second = kerning_texts.GENERATOR.make("kernking", Options()).parts
     assert first.startswith("\nlynx tuft frogs")
-    assert any(char.isupper() for char in second), "the second tab is the mixed-case text"
+    assert any(char.isupper() for char in second), (
+        "the second tab is the mixed-case text"
+    )
 
 
 def test_kerning_texts_when_mode_unknown_then_backend_error():
@@ -201,19 +279,31 @@ def no_history(monkeypatch):
     def refuse(*args, **kwargs):
         raise AssertionError("Proof Studio touched history")
 
-    for name in [n for n in dir(history) if not n.startswith("_") and callable(getattr(history, n))]:
+    for name in [
+        n
+        for n in dir(history)
+        if not n.startswith("_") and callable(getattr(history, n))
+    ]:
         monkeypatch.setattr(history, name, refuse)
 
 
-@pytest.mark.parametrize("mode", ["hoefler-lowercase", "hoefler-uppercase", "kernking", "kernsym"])
-def test_kerning_open_when_run_then_same_tabs_in_order_on_captured_master(mode, monkeypatch, no_history):
+@pytest.mark.parametrize(
+    "mode", ["hoefler-lowercase", "hoefler-uppercase", "kernking", "kernsym"]
+)
+def test_kerning_open_when_run_then_same_tabs_in_order_on_captured_master(
+    mode, monkeypatch, no_history
+):
     from fontlabapp.core import scripting
     from fontlabapp.proof.tabs import text
 
     package = ReadOnly(id=7, master="Bold")
     opened = []
     monkeypatch.setattr(scripting, "current_package", lambda: package)
-    monkeypatch.setattr(text, "_open_tab", lambda t, **kw: opened.append((t, kw["expected_id"], kw["expected_master"])))
+    monkeypatch.setattr(
+        text,
+        "_open_tab",
+        lambda t, **kw: opened.append((t, kw["expected_id"], kw["expected_master"])),
+    )
     kerning_texts.GENERATOR.open(mode)
     assert opened == [(t, 7, "Bold") for t in _bundled(mode)]
 
@@ -222,21 +312,35 @@ def test_kerning_open_when_no_font_then_original_error(monkeypatch):
     from fontlabapp.core import scripting
 
     monkeypatch.setattr(scripting, "current_package", lambda: None)
-    with pytest.raises(ValueError, match="Open a font before creating a kerning proof."):
+    with pytest.raises(
+        ValueError, match="Open a font before creating a kerning proof."
+    ):
         kerning_texts.GENERATOR.open("kernsym")
 
 
-@pytest.mark.parametrize(("key", "mode"), [v for v in SCRIPTS.values() if v[0] != "kerning-texts"])
-def test_pattern_open_when_run_then_one_named_tab_from_live_selection(key, mode, monkeypatch, no_history):
+@pytest.mark.parametrize(
+    ("key", "mode"), [v for v in SCRIPTS.values() if v[0] != "kerning-texts"]
+)
+def test_pattern_open_when_run_then_one_named_tab_from_live_selection(
+    key, mode, monkeypatch, no_history
+):
     import fontlabapp.masters.layers.selection as layers
     from fontlabapp.proof.tabs import named
 
     generator = {g.key: g for g in registry.generators()}[key]
-    rows = (SimpleNamespace(glyph_name="a"), SimpleNamespace(glyph_name="a"), SimpleNamespace(glyph_name="B"))
+    rows = (
+        SimpleNamespace(glyph_name="a"),
+        SimpleNamespace(glyph_name="a"),
+        SimpleNamespace(glyph_name="B"),
+    )
     selection = SimpleNamespace(context=(7, "Bold"), occurrences=rows)
     opened = []
     monkeypatch.setattr(layers, "capture", lambda deadline: selection)
-    monkeypatch.setattr(named, "open_named_tab", lambda lines, **kw: opened.append((lines, kw["expected_id"], kw["master"])))
+    monkeypatch.setattr(
+        named,
+        "open_named_tab",
+        lambda lines, **kw: opened.append((lines, kw["expected_id"], kw["master"])),
+    )
     generator.open(mode)
     assert len(opened) == 1, "each context proof opens exactly one new tab"
     lines, package_id, master = opened[0]

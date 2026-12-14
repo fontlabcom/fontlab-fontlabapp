@@ -42,8 +42,12 @@ class Event:
 def build(real_qt, name, capture=lambda: FACTS, *args):
     qt, _app = real_qt
     module = import_module(BASE + name)
-    panel = module.panel_type(qt, *( (capture,) if name != "font_file_drop_shelf" else args ))()
-    panel.execute_drag = lambda mime: panel.__dict__.setdefault("dragged", []).append(mime)
+    panel = module.panel_type(
+        qt, *((capture,) if name != "font_file_drop_shelf" else args)
+    )()
+    panel.execute_drag = lambda mime: panel.__dict__.setdefault("dragged", []).append(
+        mime
+    )
     return qt, module, panel
 
 
@@ -224,9 +228,17 @@ def test_file_shelf(real_qt, tmp_path):
     qt, _app = real_qt
     module = import_module(BASE + "font_file_drop_shelf")
     panel = module.panel_type(qt, opened.append)()
-    panel.execute_drag = lambda mime: panel.__dict__.setdefault("dragged", []).append(mime)
+    panel.execute_drag = lambda mime: panel.__dict__.setdefault("dragged", []).append(
+        mime
+    )
     assert module.font_paths([str(font), str(font), str(ufo)]) == (str(font), str(ufo))
-    for bad in ([], ["rel.ttf"], [str(tmp_path / "missing.ttf")], [str(tmp_path / "c.txt")], [str(tmp_path / "x.ufo")]):
+    for bad in (
+        [],
+        ["rel.ttf"],
+        [str(tmp_path / "missing.ttf")],
+        [str(tmp_path / "c.txt")],
+        [str(tmp_path / "x.ufo")],
+    ):
         with pytest.raises(ValueError):
             module.font_paths(bad)
     panel.receive(url_mime(qt, str(font), str(ufo)))
@@ -238,7 +250,11 @@ def test_file_shelf(real_qt, tmp_path):
     assert mime.hasUrls() and mime.hasText()
     panel.drag_selected()
     assert panel.dragged
-    methods = [name for name in ("open_selected", "open_rows", "open_fonts") if hasattr(panel, name)]
+    methods = [
+        name
+        for name in ("open_selected", "open_rows", "open_fonts")
+        if hasattr(panel, name)
+    ]
     for name in methods:
         getattr(panel, name)()
     assert opened or not methods
@@ -247,7 +263,9 @@ def test_file_shelf(real_qt, tmp_path):
 
 def test_deferred_mime_formats_and_retrieve(real_qt, monkeypatch):
     qt, _app = real_qt
-    monkeypatch.setattr(qt.QtCore, "QVariant", SimpleNamespace(String="S"), raising=False)  # PythonQt-only name
+    monkeypatch.setattr(
+        qt.QtCore, "QVariant", SimpleNamespace(String="S"), raising=False
+    )  # PythonQt-only name
     module = import_module(BASE + "deferred_glyph_report")
     mime = module.deferred_mime(qt.QtCore, module.LazyReport(FACTS))
     assert mime.formats() == ["application/json", "text/plain"]
@@ -260,7 +278,11 @@ def test_deferred_mime_formats_and_retrieve(real_qt, monkeypatch):
 
 def test_deferred_items_refuse_everything(real_qt):
     qt, module, panel = build(real_qt, "deferred_glyph_report")
-    for method in (panel.items.dragEnterEvent, panel.items.dragMoveEvent, panel.items.dropEvent):
+    for method in (
+        panel.items.dragEnterEvent,
+        panel.items.dragMoveEvent,
+        panel.items.dropEvent,
+    ):
         event = Event(None)
         method(event)
         assert event.ignored

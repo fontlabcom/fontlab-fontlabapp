@@ -15,6 +15,7 @@ Style Linker native instance-write qualification remains pending.
 def main():
     """Open the task studio in FontLab."""
     from fly.ap.studios.character_consistency.app import show
+
     return show()
 
 

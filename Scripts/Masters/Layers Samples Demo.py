@@ -29,7 +29,9 @@ def notify(title: str, text: str, details: str = "") -> None:
     from fly.ap.qt.dialogs import create_message_box, run_message_box
 
     qt = fly.qt
-    box = create_message_box(qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details)
+    box = create_message_box(
+        qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details
+    )
     box.setWindowTitle(title)
     run_message_box(box, qt.QtGui.QMessageBox.Ok)
 
@@ -78,8 +80,16 @@ def show_all() -> str:
     """Two selected glyphs and a line break (control); each glyph lists all its layers."""
     from fly.ap.masters.layers.show_all import model
 
-    groups = (model.Group("a", ("Regular", "Bold")), model.Group(None, ("lost",)), model.Group("b", ("Regular",)), model.Group("\n", (), control=True))
-    return "\n".join("(line break)" if row is None else f"{row[0]} [{row[1]}]" for row in model.expand(groups))
+    groups = (
+        model.Group("a", ("Regular", "Bold")),
+        model.Group(None, ("lost",)),
+        model.Group("b", ("Regular",)),
+        model.Group("\n", (), control=True),
+    )
+    return "\n".join(
+        "(line break)" if row is None else f"{row[0]} [{row[1]}]"
+        for row in model.expand(groups)
+    )
 
 
 def navigation() -> str:
@@ -89,7 +99,10 @@ def navigation() -> str:
     layers = (("id1", "Regular"), ("id2", "Regular @ trial"), ("id3", "Regular backup"))
     forward = data.plan("id1", layers, 1, SOURCE)
     wrapped = data.plan("id3", layers, 1, SOURCE)
-    lines = [f"next from id1: {forward.before_layer} -> {forward.after_layer}", f"next from id3: {wrapped.before_layer} -> {wrapped.after_layer} (wraps)"]
+    lines = [
+        f"next from id1: {forward.before_layer} -> {forward.after_layer}",
+        f"next from id3: {wrapped.before_layer} -> {wrapped.after_layer} (wraps)",
+    ]
     try:
         data.require_current(forward, ("sample", 2))
     except ValueError as error:
@@ -105,7 +118,9 @@ def main() -> None:
         ("Show All Layers", show_all), ("Layer navigation", navigation),
     ):  # fmt: skip
         lines += [heading + ":", build(), ""]
-    notify(TITLE, "Sample layer reports. Nothing was read or written.", "\n".join(lines))
+    notify(
+        TITLE, "Sample layer reports. Nothing was read or written.", "\n".join(lines)
+    )
 
 
 if __name__ == "__main__":

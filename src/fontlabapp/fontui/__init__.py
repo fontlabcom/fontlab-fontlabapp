@@ -75,7 +75,9 @@ def glyph_browser(
 
 
 def font_browser(
-    fonts: Any = (), parent: Any = None, on_activate: Callable[..., object] | None = None
+    fonts: Any = (),
+    parent: Any = None,
+    on_activate: Callable[..., object] | None = None,
 ) -> Any:
     """Return a browser over a borrowed font list.
 
@@ -107,7 +109,9 @@ def features_editor(
 
 
 def designspace_panel(
-    designspace: Any, parent: Any = None, on_location: Callable[..., object] | None = None
+    designspace: Any,
+    parent: Any = None,
+    on_location: Callable[..., object] | None = None,
 ) -> Any:
     """Return axis sliders, fields and a source list over a designspace object.
 
@@ -163,7 +167,11 @@ def transform_editor(
     """
     if on_invalidate is not None:
         return _construct(
-            _load("transform").TransformEditor, font, name, parent, on_change,
+            _load("transform").TransformEditor,
+            font,
+            name,
+            parent,
+            on_change,
             on_invalidate,
         )
     return _construct(_load("transform").TransformEditor, font, name, parent, on_change)
@@ -246,7 +254,9 @@ def kerning_snapshot(package: Any, *, typed: bool = False) -> Any:
     return snapshot_kerning(package, typed=typed)
 
 
-def write_kerning(package: Any, edits: Any, undo_name: str, *, expected: Any = None) -> bool:
+def write_kerning(
+    package: Any, edits: Any, undo_name: str, *, expected: Any = None
+) -> bool:
     """Write ``{master: {pair: value or None}}`` on any masters as one named Undo step.
 
     Only changed masters are range-checked; the result is read back. Raises
@@ -287,8 +297,15 @@ def glyph_view(
     owner = cls.__new__(cls)
     try:
         cls.__init__(
-            owner, font, name, layer, parent,
-            controls=controls, label_prefix=label_prefix, hint_check=hint_check, read_only=read_only,
+            owner,
+            font,
+            name,
+            layer,
+            parent,
+            controls=controls,
+            label_prefix=label_prefix,
+            hint_check=hint_check,
+            read_only=read_only,
         )
     except BaseException:
         if hasattr(owner, "widget"):
@@ -302,19 +319,25 @@ def layer_is_hinted(layer: Any) -> Any:
     return _load("hinting").layer_is_hinted(layer)
 
 
-def metrics_window(font: Any = None, text: str | None = None, *, parent: Any = None) -> Any:
+def metrics_window(
+    font: Any = None, text: str | None = None, *, parent: Any = None
+) -> Any:
     """Open the standalone TMetrics window (with its own controls) for ``font``; return it."""
     return _load("tmetrics").show_tmetrics(font, text, parent=parent)
 
 
-def remove_hints(layer: Any, label: str, *, glyph: Any, commit: Callable[..., Any] | None = None) -> Any:
+def remove_hints(
+    layer: Any, label: str, *, glyph: Any, commit: Callable[..., Any] | None = None
+) -> Any:
     """Remove the PostScript hints of a native ``layer`` as one Undo step named ``label``.
 
     ``glyph`` owns ``layer``; ``commit(label, layers, glyphs, mutate, read_back)``
     runs the history step (``AppShell.history`` in studios). Returns the
     ``HintState`` after the write; a layer without PostScript hints is untouched.
     """
-    return _load("hinting").remove_hints_with_recheck(layer, label, glyph=glyph, commit=commit)
+    return _load("hinting").remove_hints_with_recheck(
+        layer, label, glyph=glyph, commit=commit
+    )
 
 
 def metrics_preview(
@@ -336,8 +359,15 @@ def metrics_preview(
     owner = cls.__new__(cls)
     try:
         cls.__init__(
-            owner, font, parent, None, text,
-            controls=controls, layer=layer, label_prefix=label_prefix, hint_check=hint_check,
+            owner,
+            font,
+            parent,
+            None,
+            text,
+            controls=controls,
+            layer=layer,
+            label_prefix=label_prefix,
+            hint_check=hint_check,
             read_only=read_only,
         )
     except BaseException:
@@ -463,7 +493,9 @@ def identity_studio(*args: Any, **kwargs: Any) -> Any:
     return _load("identity_tools").show(*args, **kwargs)
 
 
-def identity_panel(module: str, name: str, parent: Any, *, factory_type: bool = False) -> Any:
+def identity_panel(
+    module: str, name: str, parent: Any, *, factory_type: bool = False
+) -> Any:
     """Build an App-owned task panel without exposing its implementation to studios."""
     factory = getattr(importlib.import_module("fontlabapp." + module), name)
     return (factory() if factory_type else factory)(parent)

@@ -211,7 +211,9 @@ def auto_facts(package: Any) -> Any:
     return _backends.history.scan_auto_facts(package)
 
 
-def survey(glyphs: list[Any], masters: list[str], planner: Any, facts: Any) -> list[Any]:
+def survey(
+    glyphs: list[Any], masters: list[str], planner: Any, facts: Any
+) -> list[Any]:
     """``metrics.panel.model.survey``: one ``Entry`` per glyph and master, with skip notes."""
     return metrics_panel.survey(glyphs, masters, planner, facts=facts)
 
@@ -262,14 +264,20 @@ def live_fingerprint(package: Any, entries: list[Any]) -> tuple | None:
     rows = []
     for entry in entries:
         glyph = package.findName(entry.glyph.name)
-        layer = None if glyph is None or glyph.isNull else metrics_panel.master_layers(glyph, [entry.master]).get(entry.master)
+        layer = (
+            None
+            if glyph is None or glyph.isNull
+            else metrics_panel.master_layers(glyph, [entry.master]).get(entry.master)
+        )
         if layer is None:
             return None
         rows.append((entry.glyph.name, entry.master, *state(layer)))
     return tuple(rows)
 
 
-def apply(tool: Any, action: str, work: list[Any], shown: tuple, *, allow_bases: bool = False) -> bool:
+def apply(
+    tool: Any, action: str, work: list[Any], shown: tuple, *, allow_bases: bool = False
+) -> bool:
     """Write exactly ``work`` (the shown pending entries) as one named Undo step.
 
     ``shown`` is ``fingerprint(work)`` from the dry run; a different live
@@ -289,24 +297,70 @@ def apply(tool: Any, action: str, work: list[Any], shown: tuple, *, allow_bases:
             metrics_panel.shift_and_set(entry.layer, entry.plan.dx, entry.plan.width)
 
     def read_back() -> list[str]:
-        return [text for entry, old in zip(work, before, strict=True) for text in metrics_panel.read_back(entry, old)]
+        return [
+            text
+            for entry, old in zip(work, before, strict=True)
+            for text in metrics_panel.read_back(entry, old)
+        ]
 
     committed = tool.shell.history(label, glyphs, mutate, layers=[e.layer for e in work],
                                    read_back=read_back, allow_bases=allow_bases)  # fmt: skip
     if committed is None:
         return False
     if committed.mismatches:
-        tool.say(f"Partly applied: {label}. " + "; ".join(committed.mismatches) + f". {ROUNDING_NOTE}")
+        tool.say(
+            f"Partly applied: {label}. "
+            + "; ".join(committed.mismatches)
+            + f". {ROUNDING_NOTE}"
+        )
         return True
     note = f" · {committed.pending_note}" if committed.pending_note else ""
-    tool.say(f"{label}. Changed {plural(len(work), 'layer')} in {plural(len(glyphs), 'glyph')}{note}")
+    tool.say(
+        f"{label}. Changed {plural(len(work), 'layer')} in {plural(len(glyphs), 'glyph')}{note}"
+    )
     return True
 
 
 __all__ = [
-    "APP", "CURRENCY", "DIRECTIONS", "FIGURES", "FIXED_DEFAULT", "MARK_CATEGORIES", "MAX_CODE_POINT",
-    "PERCENT_DEFAULT", "PLACEMENTS", "ROUNDING_NOTE", "SETS", "SOURCES", "STALE", "STEP_DEFAULT", "STEP_MAX",
-    "STEP_MIN", "WIDTH_MODES", "apply", "auto_facts", "check_tabular", "find_glyphs", "fingerprint", "glyph_unicodes", "is_mark", "live_fingerprint", "master_order", "master_widths",
-    "pending", "plural", "rebuild_note", "round_planner", "rounded", "scale_planner", "scaled", "state", "subject",
-    "survey", "tabular_planner", "target_widths", "width_report", "zero_planner",
+    "APP",
+    "CURRENCY",
+    "DIRECTIONS",
+    "FIGURES",
+    "FIXED_DEFAULT",
+    "MARK_CATEGORIES",
+    "MAX_CODE_POINT",
+    "PERCENT_DEFAULT",
+    "PLACEMENTS",
+    "ROUNDING_NOTE",
+    "SETS",
+    "SOURCES",
+    "STALE",
+    "STEP_DEFAULT",
+    "STEP_MAX",
+    "STEP_MIN",
+    "WIDTH_MODES",
+    "apply",
+    "auto_facts",
+    "check_tabular",
+    "find_glyphs",
+    "fingerprint",
+    "glyph_unicodes",
+    "is_mark",
+    "live_fingerprint",
+    "master_order",
+    "master_widths",
+    "pending",
+    "plural",
+    "rebuild_note",
+    "round_planner",
+    "rounded",
+    "scale_planner",
+    "scaled",
+    "state",
+    "subject",
+    "survey",
+    "tabular_planner",
+    "target_widths",
+    "width_report",
+    "zero_planner",
 ]

@@ -65,13 +65,17 @@ class GlyphTableTab(SnapshotAuditTab):
                 if c == self.RED_COLUMN and self.is_red(row):
                     item.setForeground(QtGui.QBrush(QtGui.QColor(RED)))
                 if c in self.RIGHT_COLUMNS:
-                    item.setTextAlignment(int(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter))
+                    item.setTextAlignment(
+                        int(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter)
+                    )
                 self.table.setItem(r, c, item)
         self.select_button.setEnabled(bool(rows))
 
     def chosen_rows(self) -> list[int]:
         """Indices of the highlighted table rows."""
-        return sorted({index.row() for index in self.table.selectionModel().selectedRows(0)})
+        return sorted(
+            {index.row() for index in self.table.selectionModel().selectedRows(0)}
+        )
 
     def select(self, rows: list[int] | None = None) -> None:
         """Select the glyphs of ``rows`` (default: highlighted rows, else all)."""
@@ -80,8 +84,12 @@ class GlyphTableTab(SnapshotAuditTab):
             return
         rows = self.chosen_rows() if rows is None else rows
         try:
-            names = self.pick(self.report, [self.report.rows[r][0] for r in rows] if rows else None)
+            names = self.pick(
+                self.report, [self.report.rows[r][0] for r in rows] if rows else None
+            )
         except (ValueError, RuntimeError) as error:
             self.shell.set_status(str(error))
             return
-        self.shell.set_status(f"Selected {len(names)} glyph{'s' if len(names) != 1 else ''}.")
+        self.shell.set_status(
+            f"Selected {len(names)} glyph{'s' if len(names) != 1 else ''}."
+        )

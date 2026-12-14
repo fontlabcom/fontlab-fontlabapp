@@ -17,6 +17,7 @@ def main() -> None:
     """Open Kerning Proof, or show one owned warning if launch is refused."""
     import fly
     from fly.ap.qt.dialogs import run_standard_message_box
+
     try:
         from fly.ap.studios.kerning_proof import show
 
@@ -25,7 +26,14 @@ def main() -> None:
         qt = fly.qt
         parent = fly.fl.MainWindow()
         kind = qt.QtGui.QMessageBox
-        run_standard_message_box(qt, parent, TITLE, f"Kerning Proof did not open: {error}", "Warning", kind.Ok)
+        run_standard_message_box(
+            qt,
+            parent,
+            TITLE,
+            f"Kerning Proof did not open: {error}",
+            "Warning",
+            kind.Ok,
+        )
 
 
 if __name__ == "__main__":

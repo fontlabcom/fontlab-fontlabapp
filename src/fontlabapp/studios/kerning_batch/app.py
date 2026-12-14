@@ -13,7 +13,14 @@ def tool_for(shell: Any) -> Any:
     return _kerning_app.tool_for(shell, APP)
 
 
-def show(parent: Any = None, *, package: Any = None, font: Any = None, preview: Any = None, consolidated: bool = False) -> Any:
+def show(
+    parent: Any = None,
+    *,
+    package: Any = None,
+    font: Any = None,
+    preview: Any = None,
+    consolidated: bool = False,
+) -> Any:
     """Open Kerning Batch for the current font; return the shell.
 
     ``package``/``font`` are getters and ``preview`` a factory ``(shell, tool)``
@@ -22,13 +29,22 @@ def show(parent: Any = None, *, package: Any = None, font: Any = None, preview: 
     """
     from . import TAB_TITLES
 
-    shell = _kerning_app.show(APP, register_tabs, parent=parent, package=package, font=font, preview=preview,
-                             tab_titles=TAB_TITLES[:-1] if consolidated else None)
-    shell.set_about("Kerning Batch\nReview each planned pair before Apply; external kerning changes require a new preview.\n"
-                    "Source: https://github.com/fontlabcom/fontlab-fontlabapp\n"
-                    "Credits: FontLab App contributors; Science Gothic Cutoff: independent rewrite after "
-                    "Vassil Kateliev / Karandash Type Foundry, source licence undeclared, no original body copied.\n"
-                    "https://github.com/googlefonts/science-gothic")
+    shell = _kerning_app.show(
+        APP,
+        register_tabs,
+        parent=parent,
+        package=package,
+        font=font,
+        preview=preview,
+        tab_titles=TAB_TITLES[:-1] if consolidated else None,
+    )
+    shell.set_about(
+        "Kerning Batch\nReview each planned pair before Apply; external kerning changes require a new preview.\n"
+        "Source: https://github.com/fontlabcom/fontlab-fontlabapp\n"
+        "Credits: FontLab App contributors; Science Gothic Cutoff: independent rewrite after "
+        "Vassil Kateliev / Karandash Type Foundry, source licence undeclared, no original body copied.\n"
+        "https://github.com/googlefonts/science-gothic"
+    )
     return shell
 
 

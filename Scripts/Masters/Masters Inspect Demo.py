@@ -18,7 +18,12 @@ script. The Masters panel shell (fontlabapp.masters.inspect.ui) is not opened.
 """
 
 TITLE = "Masters Inspect Demo"
-METRICS = (("Ascender", "ascender"), ("Cap height", "capsHeight"), ("x-height", "xHeight"), ("Descender", "descender"))
+METRICS = (
+    ("Ascender", "ascender"),
+    ("Cap height", "capsHeight"),
+    ("x-height", "xHeight"),
+    ("Descender", "descender"),
+)
 BOX = [(0, 0, True), (400, 0, True), (400, 700, True), (0, 700, True)]
 COUNTER = [(100, 100, True), (100, 600, True), (300, 600, True), (300, 100, True)]
 
@@ -29,7 +34,9 @@ def notify(title: str, text: str, details: str = "") -> None:
     from fly.ap.qt.dialogs import create_message_box, run_message_box
 
     qt = fly.qt
-    box = create_message_box(qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details)
+    box = create_message_box(
+        qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details
+    )
     box.setWindowTitle(title)
     run_message_box(box, qt.QtGui.QMessageBox.Ok)
 
@@ -42,7 +49,9 @@ def master_lines(package) -> list[str]:
     lines = []
     for master in model.master_order(package):
         metrics = fly.fl.FontMetrics(package, master)
-        values = ", ".join(f"{label} {float(getattr(metrics, attr)):g}" for label, attr in METRICS)
+        values = ", ".join(
+            f"{label} {float(getattr(metrics, attr)):g}" for label, attr in METRICS
+        )
         lines.append(f"{master} ({model.location_text(package, master)}): {values}")
     return lines
 
@@ -74,7 +83,11 @@ def main() -> None:
     except (ValueError, RuntimeError) as error:
         lines.append(f"The masters could not be read: {error}")
     lines += ["", "Sample helpers (made-up data):", *sample_lines()]
-    notify(TITLE, "Masters of the open font, with sample helpers. Nothing was written.", "\n".join(lines))
+    notify(
+        TITLE,
+        "Masters of the open font, with sample helpers. Nothing was written.",
+        "\n".join(lines),
+    )
 
 
 if __name__ == "__main__":

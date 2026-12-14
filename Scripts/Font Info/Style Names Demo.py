@@ -15,7 +15,14 @@ preference, Output or clipboard.
 """
 
 TITLE = "Style Names Demo"
-STYLES = ("Regular", "Bold Italic", "Semi Condensed Light", "ExtraBold", "Display Oblique", "")
+STYLES = (
+    "Regular",
+    "Bold Italic",
+    "Semi Condensed Light",
+    "ExtraBold",
+    "Display Oblique",
+    "",
+)
 AVAILABLE = ("Regular", "Bold", "Light")
 
 
@@ -25,7 +32,9 @@ def notify(title: str, text: str, details: str = "") -> None:
     from fly.ap.qt.dialogs import create_message_box, run_message_box
 
     qt = fly.qt
-    box = create_message_box(qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details)
+    box = create_message_box(
+        qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details
+    )
     box.setWindowTitle(title)
     run_message_box(box, qt.QtGui.QMessageBox.Ok)
 
@@ -34,12 +43,29 @@ def lines() -> list[str]:
     """The sample results, one line each."""
     from fly.ap.fonts import style_names
 
-    result = ["Styles, their words, abbreviation and PostScript name for family 'Sample Sans':"]
+    result = [
+        "Styles, their words, abbreviation and PostScript name for family 'Sample Sans':"
+    ]
     for style in STYLES:
         words = style_names.split_style_words(style)
-        result.append(f"  {style!r}: {list(words)} -> {style_names.shorten_style(style)} -> {style_names.propose_ps_name('Sample Sans', style)}")
-    edits = style_names.prepare_names(("SampleSans-Rg", "SampleSans-Rg", "Sample", "SampleSansExtraLongFamily-BoldItalicCondensed"))
-    result += ["", "prepare_names warnings:", *(f"  {problem}" for problem in edits.problems), "", f"style_link against {list(AVAILABLE)}:"]
+        result.append(
+            f"  {style!r}: {list(words)} -> {style_names.shorten_style(style)} -> {style_names.propose_ps_name('Sample Sans', style)}"
+        )
+    edits = style_names.prepare_names(
+        (
+            "SampleSans-Rg",
+            "SampleSans-Rg",
+            "Sample",
+            "SampleSansExtraLongFamily-BoldItalicCondensed",
+        )
+    )
+    result += [
+        "",
+        "prepare_names warnings:",
+        *(f"  {problem}" for problem in edits.problems),
+        "",
+        f"style_link against {list(AVAILABLE)}:",
+    ]
     for style in ("Bold Italic", "Light Italic", "Black Italic", "Regular"):
         result.append(f"  {style!r}: {style_names.style_link(style, AVAILABLE)}")
     return result
@@ -47,7 +73,9 @@ def lines() -> list[str]:
 
 def main() -> None:
     """Show the sample results; no font is needed."""
-    notify(TITLE, "Sample style names. Nothing was read or written.", "\n".join(lines()))
+    notify(
+        TITLE, "Sample style names. Nothing was read or written.", "\n".join(lines())
+    )
 
 
 if __name__ == "__main__":

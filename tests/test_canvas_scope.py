@@ -45,7 +45,9 @@ class Native:
     def __init__(self, log, canvas, package, current="A"):
         self.log = log
         self.flGlyph = NS(updatedFgGlyphs=lambda: ())
-        self.flWorkspace = NS(instance=lambda: NS(getActiveCanvas=lambda: canvas, currentPackage=package))
+        self.flWorkspace = NS(
+            instance=lambda: NS(getActiveCanvas=lambda: canvas, currentPackage=package)
+        )
         self.CurrentGlyph = lambda: NS(name=current)
 
     def flItems(self):
@@ -110,7 +112,9 @@ def test_commit_when_glyph_window_shows_every_owner_then_allowed():
 
 def test_commit_when_canvas_shows_owner_under_other_id_then_allowed():
     """``CurrentGlyph().id`` and the canvas slot id differ natively (412 against 531175085312)."""
-    log, layers, glyphs, native = world(canvas=canvas_of(NS(package=NS(id=5), id=531175085312, name="A", isNull=False)))
+    log, layers, glyphs, native = world(
+        canvas=canvas_of(NS(package=NS(id=5), id=531175085312, name="A", isNull=False))
+    )
     commit(layers[:1], glyphs[:1], native)
     assert ("notify", ["A/Regular", "A"]) in log, log
 
@@ -133,8 +137,12 @@ def test_commit_when_canvas_unreadable_then_only_the_current_single_owner_allowe
 
     log, layers, glyphs, native = world(canvas=Broken(), current="A")
     commit(layers[:1], glyphs[:1], native)  # A is the current glyph
-    guards.require_history_scope((), native=native)  # no owner: as with a readable canvas
-    guards.require_history_scope(glyphs[:1] * 2, native=native)  # a repeated owner is one owner
+    guards.require_history_scope(
+        (), native=native
+    )  # no owner: as with a readable canvas
+    guards.require_history_scope(
+        glyphs[:1] * 2, native=native
+    )  # a repeated owner is one owner
     del log[:]
     for owners in (slice(1, 2), slice(0, 2)):  # B alone; A and B
         with pytest.raises(ValueError, match=TEXT):

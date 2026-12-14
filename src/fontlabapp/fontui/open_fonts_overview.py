@@ -29,7 +29,9 @@ class OpenFontsOverview(TabularAudit):
             layout.addWidget(widget)
         self.scope.connect(content.finished, self._finished, closing=True)
         self.scope.connect(content.destroyed, self._destroyed, closing=True)
-        self.browser = _construct(FontBrowser, self.world.AllFonts(), content, None, False)
+        self.browser = _construct(
+            FontBrowser, self.world.AllFonts(), content, None, False
+        )
         glyphs = self.browser.browser
         glyphs.on_selection = self.selected
         layout.addWidget(self.browser.widget)
@@ -64,21 +66,36 @@ class OpenFontsOverview(TabularAudit):
             if not master or master not in package.masters:
                 raise ValueError("Current master is unavailable")
             metrics = _native("fontlab").FontMetrics(package, master)
-            values = tuple((label, float(getattr(metrics, field))) for label, field in METRICS)
+            values = tuple(
+                (label, float(getattr(metrics, field))) for label, field in METRICS
+            )
             if not all(isfinite(value) for _, value in values):
                 raise ValueError("Current master metrics must be finite")
             location = location_text(package, master)
             font._check()
             current = backend._package()
-            if (font._backend is not backend or (current.id, tuple(current.masters)) != identity
-                    or current.master != master):
-                raise ValueError("Font or current master changed during inspection; refresh")
+            if (
+                font._backend is not backend
+                or (current.id, tuple(current.masters)) != identity
+                or current.master != master
+            ):
+                raise ValueError(
+                    "Font or current master changed during inspection; refresh"
+                )
             if not self._closing and generation == self._generation:
                 self.report = (master, location, values)
-                self.comparison.setText("\n".join(
-                    [f"Current master: {master}", f"Location: {location}",
-                     *(f"{label}: {value:g}" for label, value in values)]))
-                self.status.setText("Stored current-master metrics; no master switching")
+                self.comparison.setText(
+                    "\n".join(
+                        [
+                            f"Current master: {master}",
+                            f"Location: {location}",
+                            *(f"{label}: {value:g}" for label, value in values),
+                        ]
+                    )
+                )
+                self.status.setText(
+                    "Stored current-master metrics; no master switching"
+                )
         except Exception as error:
             if not self._closing and generation == self._generation:
                 self._clear(str(error))

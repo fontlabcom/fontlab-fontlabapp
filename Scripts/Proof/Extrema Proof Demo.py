@@ -35,14 +35,33 @@ def main() -> None:
     parent = fly.fl.MainWindow()
     kind = qt.QtGui.QMessageBox
     if current_package() is None:
-        run_standard_message_box(qt, parent, TITLE, "Open a font first. This demo scans the current font.", "Information", kind.Ok)
+        run_standard_message_box(
+            qt,
+            parent,
+            TITLE,
+            "Open a font first. This demo scans the current font.",
+            "Information",
+            kind.Ok,
+        )
         return
-    if run_standard_message_box(qt, parent, TITLE, QUESTION, "Question", kind.Yes | kind.No, kind.No) != kind.Yes:
+    if (
+        run_standard_message_box(
+            qt, parent, TITLE, QUESTION, "Question", kind.Yes | kind.No, kind.No
+        )
+        != kind.Yes
+    ):
         return
     try:
         show_all()
     except (ValueError, RuntimeError, TimeoutError) as error:
-        run_standard_message_box(qt, parent, TITLE, f"The extrema proof could not open: {error}", "Warning", kind.Ok)
+        run_standard_message_box(
+            qt,
+            parent,
+            TITLE,
+            f"The extrema proof could not open: {error}",
+            "Warning",
+            kind.Ok,
+        )
 
 
 if __name__ == "__main__":

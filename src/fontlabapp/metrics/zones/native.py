@@ -97,7 +97,11 @@ def _kind_zones(kind: str, values: Iterable[Any]) -> tuple[Zone, ...]:
     """Return plain sorted zones of one native list, with name-based origins."""
     zones, names = [], set()
     for item in values:
-        position, width, name = number(item.position), number(item.width), text(item.name)
+        position, width, name = (
+            number(item.position),
+            number(item.width),
+            text(item.name),
+        )
         if width < 0 or name in names:
             raise ValueError(f"Unreadable native {kind} zone {name!r}.")
         names.add(name)
@@ -159,7 +163,8 @@ def _visible(snapshot: Snapshot) -> tuple:
         snapshot.package_id,
         snapshot.current_master,
         tuple(
-            (m.name, m.x_height, m.caps_height, _rows(m.zones)) for m in snapshot.masters
+            (m.name, m.x_height, m.caps_height, _rows(m.zones))
+            for m in snapshot.masters
         ),
     )
 
@@ -225,11 +230,19 @@ def _changes(before: Snapshot, changes: tuple[Change, ...]) -> tuple[Change, ...
     source = {master.name: master for master in before.masters}
     seen = set()
     for change in changes:
-        if not isinstance(change, Change) or change.master not in source or change.master in seen:
+        if (
+            not isinstance(change, Change)
+            or change.master not in source
+            or change.master in seen
+        ):
             raise ValueError("Unknown or duplicate master in the zone plan.")
         seen.add(change.master)
-        if change.before != source[change.master].zones or change.after != normalize(change.after):
-            raise ValueError("The zone plan is not from this snapshot; reopen Alignment Zones.")
+        if change.before != source[change.master].zones or change.after != normalize(
+            change.after
+        ):
+            raise ValueError(
+                "The zone plan is not from this snapshot; reopen Alignment Zones."
+            )
         _require_rows(change)
     Editor(before, tuple((change.master, change.after) for change in changes))
     order = [master.name for master in before.masters]
@@ -239,9 +252,9 @@ def _changes(before: Snapshot, changes: tuple[Change, ...]) -> tuple[Change, ...
 def _sources(package: Any, before: Zones) -> dict[Origin, Any]:
     """Map each baseline origin to a copy of its live native zone."""
     native = _native("fontlab")
-    live = {
-        ("Top", str(z.name)): z for z in package.ps_zonesT
-    } | {("Bottom", str(z.name)): z for z in package.ps_zonesB}
+    live = {("Top", str(z.name)): z for z in package.ps_zonesT} | {
+        ("Bottom", str(z.name)): z for z in package.ps_zonesB
+    }
     found = {}
     for kind, zone in ordered(before):
         if zone.origin is not None:
@@ -264,9 +277,7 @@ def _apply_zones(package: Any, change: Change) -> None:
     sources = _sources(package, change.before)
     lists = []
     for values in (change.after.top, change.after.bottom):
-        lists.append(
-            [_native_zone(native, z, sources.get(z.origin)) for z in values]
-        )
+        lists.append([_native_zone(native, z, sources.get(z.origin)) for z in values])
     package.convertZonesToGuidelines(lists[0], lists[1])
     package.updateZonesFromGuidelines()
 
@@ -305,7 +316,9 @@ def _edit(package: Any, change: Change) -> MasterEdit:
     )
 
 
-def apply(before: Snapshot, changes: tuple[Change, ...], *, title: str = TITLE) -> Snapshot:
+def apply(
+    before: Snapshot, changes: tuple[Change, ...], *, title: str = TITLE
+) -> Snapshot:
     """Write every changed master as ONE Undo step named ``title``; return the new baseline.
 
     Refuse rows first (``RowRefusal``), then off the GUI thread or without
@@ -348,7 +361,11 @@ def apply(before: Snapshot, changes: tuple[Change, ...], *, title: str = TITLE) 
     except Exception as error:  # the Undo step exists; report, do not hide it
         raise unstored_error([f"zones of every master ({error})"]) from error
     if found != planned:
-        missed = [f"zones of master {p[0]}" for p, f in zip(planned[2], found[2], strict=False) if p != f]
+        missed = [
+            f"zones of master {p[0]}"
+            for p, f in zip(planned[2], found[2], strict=False)
+            if p != f
+        ]
         raise unstored_error(missed or ["the font or its current master"])
     return baseline
 
@@ -361,7 +378,12 @@ def backend(package_id: int | None = None, *, title: str = TITLE) -> Backend:
     """
     if title == TITLE:
         return Backend(lambda: capture(package_id), check, bounds, apply)
-    return Backend(lambda: capture(package_id), check, bounds, lambda before, changes: apply(before, changes, title=title))
+    return Backend(
+        lambda: capture(package_id),
+        check,
+        bounds,
+        lambda before, changes: apply(before, changes, title=title),
+    )
 
 
 __all__ = [

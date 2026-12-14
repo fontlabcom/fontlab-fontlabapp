@@ -287,18 +287,10 @@ class NativeCanvasBackend:
             if item is not None:
                 item._owner = None
                 self._kept_filters.append(item)
-            if (
-                self._timer is timer
-                and self._watch is watch
-                and self._mouse_wanted()
-            ):
+            if self._timer is timer and self._watch is watch and self._mouse_wanted():
                 self._once(("mouse_watch", identifier), error, self)
             return
-        if (
-            self._timer is timer
-            and self._watch is watch
-            and self._mouse_wanted()
-        ):
+        if self._timer is timer and self._watch is watch and self._mouse_wanted():
             self._watch = _MouseWatch(canvas, identifier, viewport, item)
             return
         item._owner = None

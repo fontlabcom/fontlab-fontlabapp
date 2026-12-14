@@ -20,15 +20,36 @@ def mod():
 
 def layer(name, ident, shift=0.0, advance=500.0, **extra):
     points = [(x + shift, y, on) for x, y, on in SQ]
-    shape = NS(isComponent=False, transform=NS(isIdentity=lambda: True), contours=[make_contour(points, name="c")])
-    return NS(name=name, id=ident, shapes=[shape], isNull=False, autoLayer=False, isLocked=False, advanceWidth=advance, **extra)
+    shape = NS(
+        isComponent=False,
+        transform=NS(isIdentity=lambda: True),
+        contours=[make_contour(points, name="c")],
+    )
+    return NS(
+        name=name,
+        id=ident,
+        shapes=[shape],
+        isNull=False,
+        autoLayer=False,
+        isLocked=False,
+        advanceWidth=advance,
+        **extra,
+    )
 
 
 class World:
     def __init__(self):
         self.layers = [layer("Light", 1), layer("Bold", 2, 40.0)]
-        self.package = NS(id=7, master="Light", masters=["Light", "Bold"], italicAngle_value=-10.0)
-        self.glyph = NS(id=3, name="A", package=self.package, layers=self.layers, findLayer=self.find)
+        self.package = NS(
+            id=7, master="Light", masters=["Light", "Bold"], italicAngle_value=-10.0
+        )
+        self.glyph = NS(
+            id=3,
+            name="A",
+            package=self.package,
+            layers=self.layers,
+            findLayer=self.find,
+        )
 
     def find(self, name):
         return next((item for item in self.layers if item.name == name), None)
@@ -75,7 +96,9 @@ def test_capture_pair_when_layer_missing_then_value_error(world, missing):
         mod().capture_pair("Light", missing)
 
 
-def test_capture_pair_when_geometry_changes_between_reads_then_build_again(world, monkeypatch):
+def test_capture_pair_when_geometry_changes_between_reads_then_build_again(
+    world, monkeypatch
+):
     m = mod()
     real = m.read_contours
     calls = []
@@ -131,7 +154,9 @@ def test_prepare_blend_when_advance_not_finite_then_value_error(world):
         mod().prepare_blend("Light", "Bold", STEMS, (15.0, 35.0), (1.0, 1.0), 0.0)
 
 
-def test_prepare_blend_when_master_changes_during_capture_then_build_again(world, monkeypatch):
+def test_prepare_blend_when_master_changes_during_capture_then_build_again(
+    world, monkeypatch
+):
     m = mod()
     real = m.capture_pair
 
@@ -193,11 +218,17 @@ def native(world, monkeypatch):
     import fontlabapp.core.history.glyphs as history
     import fontlabapp.masters.layers.writer as writer
 
-    monkeypatch.setitem(sys.modules, "fontlab", NS(flLayer=FlLayer, flShape=FlShape, flNode=fl_node, flContour=fl_contour))
+    monkeypatch.setitem(
+        sys.modules,
+        "fontlab",
+        NS(flLayer=FlLayer, flShape=FlShape, flNode=fl_node, flContour=fl_contour),
+    )
     monkeypatch.setitem(sys.modules, "PythonQt", NS(QtCore=NS(QPointF=Point)))
     monkeypatch.setattr(history, "scan_auto_facts", lambda package: "facts")
     refused = []
-    monkeypatch.setattr(history, "refusal", lambda facts, name, operation: refused[0] if refused else "")
+    monkeypatch.setattr(
+        history, "refusal", lambda facts, name, operation: refused[0] if refused else ""
+    )
     monkeypatch.setattr(writer, "settle", lambda found: None)
     world.glyph.addLayer = world.layers.append
     state = NS(calls=[], refused=refused, mismatches=[])
@@ -210,7 +241,9 @@ def native(world, monkeypatch):
         return Result(mismatches=mismatches, pending_note="", pending_updates=())
 
     monkeypatch.setattr(history, "commit", commit)
-    monkeypatch.setattr(history, "unstored_error", lambda mismatches: "|".join(mismatches))
+    monkeypatch.setattr(
+        history, "unstored_error", lambda mismatches: "|".join(mismatches)
+    )
     return state
 
 
@@ -263,7 +296,9 @@ def test_create_layer_when_readback_mismatches_then_undo_hint(world, native):
         mod().create_layer(plan_for())
 
 
-def test_create_layer_when_stored_outline_differs_then_mismatch_reported(world, native, monkeypatch):
+def test_create_layer_when_stored_outline_differs_then_mismatch_reported(
+    world, native, monkeypatch
+):
     m = mod()
     monkeypatch.setattr(m, "stored_outline_matches", lambda actual, expected: False)
     with pytest.raises(RuntimeError, match="differs"):
@@ -292,7 +327,12 @@ class W:
     def __init__(self, *args):
         self.value = args[0] if args and isinstance(args[0], str) else ""
         self.plain, self.items, self.index, self.deleted = "", [], -1, False
-        self.destroyed, self.clicked, self.textChanged, self.currentIndexChanged = Sig(), Sig(), Sig(), Sig()
+        self.destroyed, self.clicked, self.textChanged, self.currentIndexChanged = (
+            Sig(),
+            Sig(),
+            Sig(),
+            Sig(),
+        )
         self.shown, self.children = 0, []
 
     def addWidget(self, widget, *rest):
@@ -354,9 +394,26 @@ class Event:
 
 @pytest.fixture
 def panel(world, native, monkeypatch):
-    gui = NS(QWidget=W, QVBoxLayout=W, QFormLayout=W, QLabel=W, QComboBox=W, QLineEdit=W,
-             QPlainTextEdit=W, QPushButton=W, QApplication=Clipboard)
-    core = NS(Qt=NS(WindowFlags=lambda value: value, Widget=1, Tool=2, WindowStaysOnTopHint=4, WA_QuitOnClose=5))
+    gui = NS(
+        QWidget=W,
+        QVBoxLayout=W,
+        QFormLayout=W,
+        QLabel=W,
+        QComboBox=W,
+        QLineEdit=W,
+        QPlainTextEdit=W,
+        QPushButton=W,
+        QApplication=Clipboard,
+    )
+    core = NS(
+        Qt=NS(
+            WindowFlags=lambda value: value,
+            Widget=1,
+            Tool=2,
+            WindowStaysOnTopHint=4,
+            WA_QuitOnClose=5,
+        )
+    )
     qt = NS(QtGui=gui, QtCore=core)
     Clipboard.texts = []
     shown = mod().show(qt, object())
@@ -382,9 +439,26 @@ def test_show_when_opened_then_sources_listed_and_registered(panel):
 
 
 def test_show_when_embedded_then_not_shown(world, native):
-    gui = NS(QWidget=W, QVBoxLayout=W, QFormLayout=W, QLabel=W, QComboBox=W, QLineEdit=W,
-             QPlainTextEdit=W, QPushButton=W, QApplication=Clipboard)
-    core = NS(Qt=NS(WindowFlags=lambda value: value, Widget=1, Tool=2, WindowStaysOnTopHint=4, WA_QuitOnClose=5))
+    gui = NS(
+        QWidget=W,
+        QVBoxLayout=W,
+        QFormLayout=W,
+        QLabel=W,
+        QComboBox=W,
+        QLineEdit=W,
+        QPlainTextEdit=W,
+        QPushButton=W,
+        QApplication=Clipboard,
+    )
+    core = NS(
+        Qt=NS(
+            WindowFlags=lambda value: value,
+            Widget=1,
+            Tool=2,
+            WindowStaysOnTopHint=4,
+            WA_QuitOnClose=5,
+        )
+    )
     p = mod().show(NS(QtGui=gui, QtCore=core), object(), embedded=True)
     assert p.shown == 0
     mod()._PANELS.clear()
@@ -393,10 +467,16 @@ def test_show_when_embedded_then_not_shown(world, native):
 def test_panel_when_built_then_svg_and_plan_ready_and_edits_invalidate(panel):
     fill(panel)
     panel.build_result()
-    assert panel.content.startswith("<svg") and panel.plan_data["name"].startswith("Stem 15x35")
+    assert panel.content.startswith("<svg") and panel.plan_data["name"].startswith(
+        "Stem 15x35"
+    )
     assert "New layer" in panel.status_line.text
     panel.fields[2].textChanged.emit("x")
-    assert panel.content == "" and panel.plan_data is None and panel.result_field.plain == ""
+    assert (
+        panel.content == ""
+        and panel.plan_data is None
+        and panel.result_field.plain == ""
+    )
 
 
 def test_panel_when_inputs_invalid_then_status_reports_error(panel):
@@ -411,7 +491,9 @@ def test_panel_when_create_layer_without_build_then_build_first(panel):
     assert panel.status_line.text == "Build the blend first."
 
 
-def test_panel_when_create_layer_after_build_then_one_commit_and_plan_cleared(panel, native):
+def test_panel_when_create_layer_after_build_then_one_commit_and_plan_cleared(
+    panel, native
+):
     fill(panel)
     panel.build_result()
     panel.apply_result()
@@ -437,12 +519,16 @@ def test_panel_when_copy_then_clipboard_only_after_build(panel):
     assert Clipboard.texts == [panel.content] and "SVG copied" in panel.status_line.text
 
 
-def test_panel_when_export_then_new_file_written_and_overwrite_reported(panel, tmp_path):
+def test_panel_when_export_then_new_file_written_and_overwrite_reported(
+    panel, tmp_path
+):
     fill(panel)
     panel.build_result()
     panel.fields[7].setText(str(tmp_path / "out.svg"))
     panel.save_result()
-    assert (tmp_path / "out.svg").read_text() == panel.content and "SVG exported" in panel.status_line.text
+    assert (
+        tmp_path / "out.svg"
+    ).read_text() == panel.content and "SVG exported" in panel.status_line.text
     panel.save_result()
     assert "partial file" in panel.status_line.text
 
@@ -476,14 +562,33 @@ def test_panel_when_destroyed_then_owner_released(panel):
     assert panel not in mod()._PANELS
 
 
-def test_show_when_panel_show_fails_then_cleaned_up_and_error_raised(world, native, monkeypatch):
+def test_show_when_panel_show_fails_then_cleaned_up_and_error_raised(
+    world, native, monkeypatch
+):
     class Bad(W):
         def show(self):
             raise RuntimeError("boom")
 
-    gui = NS(QWidget=Bad, QVBoxLayout=W, QFormLayout=W, QLabel=W, QComboBox=W, QLineEdit=W,
-             QPlainTextEdit=W, QPushButton=W, QApplication=Clipboard)
-    core = NS(Qt=NS(WindowFlags=lambda value: value, Widget=1, Tool=2, WindowStaysOnTopHint=4, WA_QuitOnClose=5))
+    gui = NS(
+        QWidget=Bad,
+        QVBoxLayout=W,
+        QFormLayout=W,
+        QLabel=W,
+        QComboBox=W,
+        QLineEdit=W,
+        QPlainTextEdit=W,
+        QPushButton=W,
+        QApplication=Clipboard,
+    )
+    core = NS(
+        Qt=NS(
+            WindowFlags=lambda value: value,
+            Widget=1,
+            Tool=2,
+            WindowStaysOnTopHint=4,
+            WA_QuitOnClose=5,
+        )
+    )
     with pytest.raises(RuntimeError, match="boom"):
         mod().show(NS(QtGui=gui, QtCore=core), object())
     assert mod()._PANELS == []
@@ -492,7 +597,9 @@ def test_show_when_panel_show_fails_then_cleaned_up_and_error_raised(world, nati
 def test_main_when_show_raises_then_message_printed(monkeypatch, capsys):
     monkeypatch.setitem(sys.modules, "fontlab", NS(MainWindow=lambda: object()))
     monkeypatch.setitem(sys.modules, "PythonQt", NS())
-    monkeypatch.setattr(mod(), "show", lambda qt, parent: (_ for _ in ()).throw(ValueError("no font")))
+    monkeypatch.setattr(
+        mod(), "show", lambda qt, parent: (_ for _ in ()).throw(ValueError("no font"))
+    )
     mod().main()
     assert "Stem Blend: no font" in capsys.readouterr().out
     shown = []

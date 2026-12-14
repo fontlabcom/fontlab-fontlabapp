@@ -133,4 +133,11 @@ def main() -> Any:
 if __name__ == "__main__":
     main()
 
-__all__ = ['StartEditor', 'bottom_left', 'final_smooth_points', 'main', 'own_contours', 'start_changes']
+__all__ = [
+    "StartEditor",
+    "bottom_left",
+    "final_smooth_points",
+    "main",
+    "own_contours",
+    "start_changes",
+]

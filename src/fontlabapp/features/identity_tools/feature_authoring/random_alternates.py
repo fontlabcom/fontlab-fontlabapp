@@ -326,8 +326,11 @@ def panel_type() -> type:
 
         def preview_changes(self) -> None:
             """Reaccept identical source without losing explicit replacement consent."""
-            before = (getattr(self, "preview_code", None), getattr(self, "preview_blocks", None),
-                      getattr(self, "preview_rows", None))
+            before = (
+                getattr(self, "preview_code", None),
+                getattr(self, "preview_blocks", None),
+                getattr(self, "preview_rows", None),
+            )
             consent = self.replace_check.isChecked()
             self.refresh()
             if before == (self.preview_code, self.preview_blocks, self.preview_rows):
@@ -336,8 +339,11 @@ def panel_type() -> type:
         def proof_text(self) -> str:
             """Compare entered base/alternates without implying feature compilation."""
             known = {row[0] for row in getattr(self, "preview_rows", ())}
-            return "".join("/" + name for name in dict.fromkeys(self.source_edit.toPlainText().split())
-                           if name in known)
+            return "".join(
+                "/" + name
+                for name in dict.fromkeys(self.source_edit.toPlainText().split())
+                if name in known
+            )
 
         def check_catalogue(self) -> None:
             """Refuse a stale preview or changed current-font glyph catalogue."""
@@ -399,5 +405,3 @@ def main() -> Any:
     except (ValueError, RuntimeError, TimeoutError) as error:
         print(f"{TITLE}: {error}")
         return None
-
-

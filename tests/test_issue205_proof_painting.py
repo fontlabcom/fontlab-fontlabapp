@@ -119,8 +119,8 @@ def test_paint_boundary_when_callbacks_or_painter_fail_then_error_is_contained_a
 
     monkeypatch.setattr(module.QtGui, "QPainter", FakePainter)
     view.before_draw = boom if failure == "before" else None
-    view.draw = (
-        lambda painter: boom() if failure in {"draw", "hook"} else calls.append("draw")
+    view.draw = lambda painter: (
+        boom() if failure in {"draw", "hook"} else calls.append("draw")
     )
     view.on_error = (lambda error: boom()) if failure == "hook" else calls.append
     view.paintEvent(None)

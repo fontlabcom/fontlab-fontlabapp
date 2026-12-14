@@ -22,7 +22,9 @@ def panel_type(core: Any, gui: Any) -> type:
         def __init__(
             self, parent: Any, capture: Any, *, official: bool = False
         ) -> None:
-            gui.QWidget.__init__(self, parent, core.Qt.Window | core.Qt.WindowStaysOnTopHint)
+            gui.QWidget.__init__(
+                self, parent, core.Qt.Window | core.Qt.WindowStaysOnTopHint
+            )
             self.official, self.capture = official, capture
             self.KEY = "spacing_worksheet_official" if official else "spacing_worksheet"
             self.closed = self.dead = self.busy = False

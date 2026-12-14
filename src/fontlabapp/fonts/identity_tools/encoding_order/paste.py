@@ -150,8 +150,15 @@ def panel_type() -> type:
             ):
                 button = gui.QPushButton(title)
                 buttons.addWidget(button)
-                setattr(self, {"Preview": "preview_button", "Save Encoding…": "apply_button",
-                               "Close": "close_button"}[title], button)
+                setattr(
+                    self,
+                    {
+                        "Preview": "preview_button",
+                        "Save Encoding…": "apply_button",
+                        "Close": "close_button",
+                    }[title],
+                    button,
+                )
                 scripting.connect_guarded(
                     self, button.clicked, lambda *a, fn=action: self.safe_action(fn)
                 )

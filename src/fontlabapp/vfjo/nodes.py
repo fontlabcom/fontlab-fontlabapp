@@ -89,7 +89,9 @@ class Node:
 
     def format(self) -> str:
         """Return the node string (exact for an unmodified parsed node)."""
-        parts = ["  ".join(f"{format_number(x)} {format_number(y)}" for x, y in self.points)]
+        parts = [
+            "  ".join(f"{format_number(x)} {format_number(y)}" for x, y in self.points)
+        ]
         for token, field in _KNOWN_FLAGS.items():
             if getattr(self, field):
                 parts.append(token)
@@ -128,7 +130,9 @@ class Node:
         """Return a new node translated by ``(dx, dy)``."""
         return self.mapped(lambda x, y: (x + dx, y + dy))
 
-    def scaled(self, sx: Number, sy: Number | None = None, origin: Point = (0, 0)) -> Node:
+    def scaled(
+        self, sx: Number, sy: Number | None = None, origin: Point = (0, 0)
+    ) -> Node:
         """Return a new node scaled by ``sx``/``sy`` (default ``sx``) around ``origin``."""
         sy = sx if sy is None else sy
         ox, oy = origin

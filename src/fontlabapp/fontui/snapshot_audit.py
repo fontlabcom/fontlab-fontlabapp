@@ -24,8 +24,15 @@ _HANDLES: list[Any] = []
 class SnapshotAuditTab(Owned):
     """One report tab: selectable read-only text and an atomic Refresh."""
 
-    def __init__(self, shell: Any, title: str, description: str, capture: Callable[[], Any],
-                 render: Callable[[Any], str], status: Callable[[Any], str]) -> None:
+    def __init__(
+        self,
+        shell: Any,
+        title: str,
+        description: str,
+        capture: Callable[[], Any],
+        render: Callable[[Any], str],
+        status: Callable[[Any], str],
+    ) -> None:
         super().__init__(shell.widget)
         self.shell, self.title = shell, title
         self._capture, self._render, self._status = capture, render, status
@@ -54,7 +61,9 @@ class SnapshotAuditTab(Owned):
 
 
 class _Spec:
-    def __init__(self, title: str, *parts: Any, tab_type: type = SnapshotAuditTab) -> None:
+    def __init__(
+        self, title: str, *parts: Any, tab_type: type = SnapshotAuditTab
+    ) -> None:
         self.title, self.parts, self.tab_type = title, parts, tab_type
 
     def build(self, shell: Any) -> Any:
@@ -72,8 +81,15 @@ class SnapshotShell(AppShell):
             _HANDLES.remove(self)
 
 
-def show_snapshots(title: str, routes: tuple, about: str, *, parent: Any = None,
-                   only: str | None = None, tab_type: type = SnapshotAuditTab) -> Any:
+def show_snapshots(
+    title: str,
+    routes: tuple,
+    about: str,
+    *,
+    parent: Any = None,
+    only: str | None = None,
+    tab_type: type = SnapshotAuditTab,
+) -> Any:
     """Open one shell with a tab per route ``(title, description, capture, render, status)``.
 
     ``only`` selects a single route by title; ``tab_type`` replaces the tab class. Native captures run on the main thread.

@@ -99,8 +99,12 @@ def link_plan(values: list[Any]) -> list[tuple[int, str, int]]:
 
 
 def apply_links(
-    package_id: int, expected: tuple[Any, ...], plan: list[tuple[int, str, int]],
-    *, report: list[str] | None = None, disclosure: dict[str, Any] | None = None,
+    package_id: int,
+    expected: tuple[Any, ...],
+    plan: list[tuple[int, str, int]],
+    *,
+    report: list[str] | None = None,
+    disclosure: dict[str, Any] | None = None,
 ) -> int:
     """Check the preview and use the Font Info notification list and order."""
     import fontlabapp.core.edit_guards as guards
@@ -229,7 +233,9 @@ def panel_type() -> type:
                 except (ValueError, RuntimeError, TimeoutError) as error:
                     self.status.setText(str(error))
             finally:
-                self.table.horizontalHeader().setSectionResizeMode(gui.QHeaderView.Interactive)
+                self.table.horizontalHeader().setSectionResizeMode(
+                    gui.QHeaderView.Interactive
+                )
                 self.table.setSortingEnabled(True)
 
         def write_links(self) -> None:
@@ -237,11 +243,20 @@ def panel_type() -> type:
             try:
                 report: list[str] = []
                 disclosure = {"pending_updates": (), "pending_note": ""}
-                count = apply_links(self.package_id, self.expected, self.proposals, report=report, disclosure=disclosure)
+                count = apply_links(
+                    self.package_id,
+                    self.expected,
+                    self.proposals,
+                    report=report,
+                    disclosure=disclosure,
+                )
                 self.read_font()
                 self.last_result = {"instances": count, **disclosure}
                 import fontlabapp.core.edit_guards as guards
-                self.status.setText(guards.append_note(f"Updated {count} instances.", self.last_result))
+
+                self.status.setText(
+                    guards.append_note(f"Updated {count} instances.", self.last_result)
+                )
             except (ValueError, RuntimeError, TimeoutError) as error:
                 self.status.setText(str(error))
 

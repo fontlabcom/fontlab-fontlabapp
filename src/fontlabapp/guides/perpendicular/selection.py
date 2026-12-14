@@ -27,7 +27,9 @@ def first_font(document: Any, deadline: float) -> tuple:
     """Short-circuit native font-order selection before any later model lookup."""
     fl = _native("FL").fl
     font = fl.font
-    if font is None or _carrier_id(font, int(document.package.fgId)) != int(document.package.fgId):
+    if font is None or _carrier_id(font, int(document.package.fgId)) != int(
+        document.package.fgId
+    ):
         raise ValueError("Font-window carrier differs from the active package.")
     for index in range(len(font)):
         check(deadline)
@@ -35,7 +37,9 @@ def first_font(document: Any, deadline: float) -> tuple:
             glyph = document.package.findName(font[index].name)
             layer = None if glyph is None else glyph.findLayer(document.context[1])
             row = reader._occurrence(document.package, glyph, layer, 0, index)
-            if fl.font is None or _carrier_id(fl.font, int(document.package.fgId)) != int(document.package.fgId):
+            if fl.font is None or _carrier_id(
+                fl.font, int(document.package.fgId)
+            ) != int(document.package.fgId):
                 raise ValueError("Font-window carrier changed during capture.")
             return (row,)
     return ()

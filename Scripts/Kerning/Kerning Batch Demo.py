@@ -25,7 +25,9 @@ def notify(title: str, text: str, details: str = "") -> None:
     from fly.ap.qt.dialogs import create_message_box, run_message_box
 
     qt = fly.qt
-    box = create_message_box(qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details)
+    box = create_message_box(
+        qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details
+    )
     box.setWindowTitle(title)
     run_message_box(box, qt.QtGui.QMessageBox.Ok)
 
@@ -33,7 +35,9 @@ def notify(title: str, text: str, details: str = "") -> None:
 def check_line(batch, package, snapshot, master: str, pair: tuple) -> str:
     """The checked native sides of a pair, or the reason the batch writer refuses it."""
     try:
-        sides = batch.validate_pair(package, master, pair, groups=snapshot.groups[master])
+        sides = batch.validate_pair(
+            package, master, pair, groups=snapshot.groups[master]
+        )
     except ValueError as error:
         return f"{pair} -> refused: {error}"
     return f"{pair} -> accepted as {sides}"
@@ -50,7 +54,10 @@ def main() -> None:
         return
     try:
         snapshot = batch.snapshot_kerning(package)
-        lines = [f"{master}: {len(snapshot.pairs[master])} explicit pairs, {len(snapshot.groups[master])} classes" for master in snapshot.masters]
+        lines = [
+            f"{master}: {len(snapshot.pairs[master])} explicit pairs, {len(snapshot.groups[master])} classes"
+            for master in snapshot.masters
+        ]
         master = package.master
         first = next(iter(snapshot.pairs[master]), None)
         lines.append("")
@@ -60,7 +67,11 @@ def main() -> None:
     except (ValueError, RuntimeError, TimeoutError) as error:
         notify(TITLE, f"The kerning could not be read: {error}")
         return
-    notify(TITLE, f"Snapshot of {len(snapshot.masters)} master(s). Nothing was written.", "\n".join(lines))
+    notify(
+        TITLE,
+        f"Snapshot of {len(snapshot.masters)} master(s). Nothing was written.",
+        "\n".join(lines),
+    )
 
 
 if __name__ == "__main__":

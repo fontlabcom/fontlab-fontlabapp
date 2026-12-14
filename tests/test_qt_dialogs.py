@@ -31,7 +31,12 @@ def test_create_when_detail_empty_then_no_detailed_text(detail):
     box = dialogs.create_message_box(
         SimpleNamespace(QMessageBox=Dialog), "t", "i", "Information", detail=detail
     )
-    assert [name for name, *_ in box.events] == ["construct", "text", "informative", "icon"]
+    assert [name for name, *_ in box.events] == [
+        "construct",
+        "text",
+        "informative",
+        "icon",
+    ]
 
 
 def test_create_when_detail_given_then_detailed_text_set_as_str():

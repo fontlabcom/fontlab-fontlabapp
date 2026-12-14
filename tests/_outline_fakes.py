@@ -46,7 +46,13 @@ class ONode:
     def __init__(self, x, y, on=True, *, smooth=False, selected=False, log=None):
         object.__setattr__(self, "log", log if log is not None else [])
         object.__setattr__(self, "contour", None)
-        for key, value in (("x", x), ("y", y), ("on", on), ("smooth", smooth), ("selected", selected)):
+        for key, value in (
+            ("x", x),
+            ("y", y),
+            ("on", on),
+            ("smooth", smooth),
+            ("selected", selected),
+        ):
             object.__setattr__(self, key, value)
 
     def __setattr__(self, key, value):
@@ -131,7 +137,12 @@ class OContour:
         ends = [i for i, n in enumerate(self._nodes) if n.on]
         start = ends[k]
         a, b, c = (self._nodes[(start + j) % len(self._nodes)] for j in (1, 2, 3))
-        cubic = ((self._nodes[start].x, self._nodes[start].y), (a.x, a.y), (b.x, b.y), (c.x, c.y))
+        cubic = (
+            (self._nodes[start].x, self._nodes[start].y),
+            (a.x, a.y),
+            (b.x, b.y),
+            (c.x, c.y),
+        )
         made = []
         for x, y, on in split(cubic, [local]):
             node = ONode(x, y, on, log=self.log)
@@ -147,7 +158,9 @@ class OContour:
 
 
 class OShape:
-    def __init__(self, contours=(), *, component=None, refs=1, transform=None, log=None):
+    def __init__(
+        self, contours=(), *, component=None, refs=1, transform=None, log=None
+    ):
         self.contours = list(contours)
         self.isComponent = component is not None
         self.shapeData = SimpleNamespace(referenceCount=refs, componentGlyph=component)
@@ -190,12 +203,16 @@ class FontGate:
 class OLayer:
     isMasterLayer, isMaskLayer, isService = True, False, False
 
-    def __init__(self, glyph, master, shapes, anchors=(), log=None, *, hinted=False, auto=False):
+    def __init__(
+        self, glyph, master, shapes, anchors=(), log=None, *, hinted=False, auto=False
+    ):
         object.__setattr__(self, "log", log if log is not None else [])
         for key, value in (("glyph", glyph), ("master", master), ("name", master), ("shapes", list(shapes)),
                            ("autoLayer", auto), ("hasHints", hinted), ("isLocked", False)):  # fmt: skip
             object.__setattr__(self, key, value)
-        object.__setattr__(self, "anchors", [Pin(n, x, y, self.log) for n, x, y in anchors])
+        object.__setattr__(
+            self, "anchors", [Pin(n, x, y, self.log) for n, x, y in anchors]
+        )
 
     def __setattr__(self, key, value):
         self.log.append(("layer", key, value))
@@ -245,7 +262,14 @@ def box(x0, y0, size, log, **kwargs):
 
 def blob(log, *, flat=False, **kwargs):
     """A closed cubic contour with one curve whose extremes lie inside it."""
-    spec = [(0, 0, True), (100, 0, True), (160, 50, False), (160, 150, False), (100, 200, True), (0, 200, True)]
+    spec = [
+        (0, 0, True),
+        (100, 0, True),
+        (160, 50, False),
+        (160, 150, False),
+        (100, 200, True),
+        (0, 200, True),
+    ]
     if flat:
         spec[2:4] = [(100, 0, False), (100, 200, False)]
     return OContour(spec, log=log, **kwargs)

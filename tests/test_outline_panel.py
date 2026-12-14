@@ -128,7 +128,11 @@ class Painter:
 
 class PainterPath(tow.Path2):
     def boundingRect(self):
-        return NS(united=lambda other: NS(x=lambda: 0.0, y=lambda: 0.0, width=lambda: 100.0, height=lambda: 100.0))
+        return NS(
+            united=lambda other: NS(
+                x=lambda: 0.0, y=lambda: 0.0, width=lambda: 100.0, height=lambda: 100.0
+            )
+        )
 
 
 class Preview(qtd.Widget):
@@ -160,7 +164,11 @@ def env(monkeypatch):
     qt = qtd.fake_qt()
     qt.QtGui.QComboBox, qt.QtGui.QCheckBox = Combo, CheckBox
     qt.QtGui.QSpinBox, qt.QtGui.QDoubleSpinBox = Spin, DoubleSpin
-    qt.QtGui.QWidget, qt.QtGui.QPainter, qt.QtGui.QPainterPath = Preview, Painter, PainterPath
+    qt.QtGui.QWidget, qt.QtGui.QPainter, qt.QtGui.QPainterPath = (
+        Preview,
+        Painter,
+        PainterPath,
+    )
     qt.QtGui.QTransform, qt.QtGui.QPen = tow.Matrix, lambda color: Widget()
     qt.QtCore.QDateTime = NS(currentDateTimeUtc=lambda: fld.STAMP)
     qt.QtCore.Qt = NS(AlignRight=2, ScrollBarAlwaysOff=3, DashLine=4, NoPen=0)
@@ -188,7 +196,9 @@ def font(*glyphs, pid=5):
 
 
 def square_glyph(state, name="A", **kwargs):
-    found = tow.glyph(name, {"L": [tow.Shape(tow.SQUARE)], "B": [tow.Shape(tow.SQUARE)]}, **kwargs)
+    found = tow.glyph(
+        name, {"L": [tow.Shape(tow.SQUARE)], "B": [tow.Shape(tow.SQUARE)]}, **kwargs
+    )
     state.package = font(found)
     state.names = [name]
     return found
@@ -215,7 +225,13 @@ def shift_panel(module, structural=False, keep=True):
     """A subclass like the Round Coordinates script: one row per layer."""
 
     class ShiftPanel(module.OutlinePanel):
-        TITLE, KEY, ACTION, DONE, UNIT = "Shift Outlines", "test_shift", "Shift", "Shifted", "shape"
+        TITLE, KEY, ACTION, DONE, UNIT = (
+            "Shift Outlines",
+            "test_shift",
+            "Shift",
+            "Shifted",
+            "shape",
+        )
         STRUCTURAL = structural
 
         def build_controls(self):
@@ -241,7 +257,11 @@ def shift_panel(module, structural=False, keep=True):
                 shapes, notes = ow.outline_shapes(layer)
                 key = ("shift", dx) if structural else None
                 edit = [(s, dx) for s in shapes] if dx else None
-                rows = [ow.Change("outline", "0", ow.fmt(dx), edit, key=key)] if edit else []
+                rows = (
+                    [ow.Change("outline", "0", ow.fmt(dx), edit, key=key)]
+                    if edit
+                    else []
+                )
                 return rows + ow.note_rows(notes)
 
             return plan
@@ -270,15 +290,29 @@ def test_public_hooks_when_panel_built_then_every_documented_name_exists(env):
     panel = shift_panel(modules.panel)()
     missing = [name for name in (*op.HOOKS, *op.MEMBERS) if not hasattr(panel, name)]
     assert missing == [], missing
-    for name in (*op.HOOKS, "add_row", "apply", "refresh", "reload", "scan", "spin", "watch", "options"):
+    for name in (
+        *op.HOOKS,
+        "add_row",
+        "apply",
+        "refresh",
+        "reload",
+        "scan",
+        "spin",
+        "watch",
+        "options",
+    ):
         assert callable(getattr(panel, name)), name
-    assert panel.slot_error == "" and hasattr(panel, "_connections"), "the private alias keeps working"
+    assert panel.slot_error == "" and hasattr(panel, "_connections"), (
+        "the private alias keeps working"
+    )
     assert set(op.HOOKS).isdisjoint(op.MEMBERS)
     assert (op.NOT_STORED, op.UNDO_HINT) == (history.NOT_STORED, history.UNDO_HINT)
     assert op.NOT_STORED == "FontLab did not store", "G12 scripts match this text"
 
 
-def test_panel_when_read_back_gap_then_status_starts_with_error_and_not_stored(env, monkeypatch):
+def test_panel_when_read_back_gap_then_status_starts_with_error_and_not_stored(
+    env, monkeypatch
+):
     modules, state = env
     state.package = font(tow.glyph("a", {"L": []}))
     panel = shift_panel(modules.panel)()
@@ -288,7 +322,9 @@ def test_panel_when_read_back_gap_then_status_starts_with_error_and_not_stored(e
 
     monkeypatch.setattr(ow, "apply_work", gap)
     monkeypatch.setattr(panel, "live_glyphs", lambda: (state.package, []))
-    monkeypatch.setattr(ow, "collect", lambda *a, **k: ow.Plan(work=[(None, None, [1])]))
+    monkeypatch.setattr(
+        ow, "collect", lambda *a, **k: ow.Plan(work=[(None, None, [1])])
+    )
     panel.apply()
     assert panel.status.text.startswith("Error: " + op.NOT_STORED), panel.status.text
     assert op.NOT_STORED in panel.slot_error
@@ -298,19 +334,32 @@ def test_panel_when_read_back_gap_then_status_starts_with_error_and_not_stored(e
 def test_panel_when_no_font_or_no_selection_then_explains_and_blocks(env):
     modules, state = env
     panel = shift_panel(modules.panel)()
-    assert panel.subtitle.text == "Open a font first." and not panel.apply_button.enabled
+    assert (
+        panel.subtitle.text == "Open a font first." and not panel.apply_button.enabled
+    )
     state.package = font(tow.glyph("a", {"L": []}))
     panel.reload_button.clicked.emit()
-    assert panel.subtitle.text.startswith("Select glyphs") and not panel.apply_button.enabled
+    assert (
+        panel.subtitle.text.startswith("Select glyphs")
+        and not panel.apply_button.enabled
+    )
 
 
 def test_panel_when_planned_then_hooks_preview_and_one_undo_apply(env):
     modules, state = env
     found = square_glyph(state)
     panel = shift_panel(modules.panel)()
-    assert panel.hooks[:3] == ["build_controls", "build_extra", "on_reload"] and panel.hooks[-1] == "after_refresh"
-    assert panel.scope.items == ["Current master (L)", "All masters (2)"] and panel.chosen_masters() == ["L"]
-    assert not panel.compatible.visible, "the master tick is only for structural scripts"
+    assert (
+        panel.hooks[:3] == ["build_controls", "build_extra", "on_reload"]
+        and panel.hooks[-1] == "after_refresh"
+    )
+    assert panel.scope.items == [
+        "Current master (L)",
+        "All masters (2)",
+    ] and panel.chosen_masters() == ["L"]
+    assert not panel.compatible.visible, (
+        "the master tick is only for structural scripts"
+    )
     assert panel.table.texts() == [["A · L", "outline", "0", "10"]]
     assert panel.status.text == "1 shape on 1 layer" and panel.apply_button.enabled
     LOG.clear()
@@ -321,7 +370,13 @@ def test_panel_when_planned_then_hooks_preview_and_one_undo_apply(env):
     ]  # fmt: skip
     assert found.by_master["L"].shapes[0].contours[0].nodes()[1].x == 110
     assert panel.status.text == "Shifted 1 shape on 1 layer"
-    assert panel.last_result == {"pending_note": "", "edits": 1, "layers": 1, "skipped": 0, "pending_updates": ()}
+    assert panel.last_result == {
+        "pending_note": "",
+        "edits": 1,
+        "layers": 1,
+        "skipped": 0,
+        "pending_updates": (),
+    }
 
 
 def test_panel_when_planner_raises_then_status_and_apply_off(env):
@@ -336,34 +391,52 @@ def test_panel_when_structural_then_all_masters_and_hold_text(env):
     modules, state = env
     square_glyph(state)
     panel = shift_panel(modules.panel, structural=True)()
-    assert panel.scope.currentIndex == 1 and panel.compatible.visible and panel.compatible.isChecked()
+    assert (
+        panel.scope.currentIndex == 1
+        and panel.compatible.visible
+        and panel.compatible.isChecked()
+    )
     assert panel.status.text == "2 shapes on 2 layers"
     panel.scope.setCurrentIndex(0)
-    assert panel.table.texts() == [["A · L", "outline", "0", "other masters need it too; choose All masters"]]
+    assert panel.table.texts() == [
+        ["A · L", "outline", "0", "other masters need it too; choose All masters"]
+    ]
     assert panel.status.text == "Nothing to change · 1 glyph held for compatibility"
     assert not panel.apply_button.enabled
     panel.compatible.setChecked(False)
     assert panel.apply_button.enabled
 
 
-def test_panel_when_glyph_is_auto_base_then_skipped_until_consent_and_reload_clears_it(env):
+def test_panel_when_glyph_is_auto_base_then_skipped_until_consent_and_reload_clears_it(
+    env,
+):
     modules, state = env
     square_glyph(state)
     state.facts = history.auto_facts([("Aacute", True, ("A",))])
     panel = shift_panel(modules.panel)()
-    assert panel.table.texts()[0][:2] == ["A", "glyph"] and panel.table.texts()[0][-1] == "skipped: base of auto Aacute"
-    assert panel.status.text == "Nothing to change · 1 glyph skipped" and not panel.apply_button.enabled
+    assert (
+        panel.table.texts()[0][:2] == ["A", "glyph"]
+        and panel.table.texts()[0][-1] == "skipped: base of auto Aacute"
+    )
+    assert (
+        panel.status.text == "Nothing to change · 1 glyph skipped"
+        and not panel.apply_button.enabled
+    )
     panel.bases.setChecked(True)
     assert panel.apply_button.enabled
     LOG.clear()
     panel.apply()
-    assert fld.history_events()[3][2] == ["A/L", "A"], "the auto composite is never notified"
+    assert fld.history_events()[3][2] == ["A/L", "A"], (
+        "the auto composite is never notified"
+    )
     panel.bases.setChecked(True)
     panel.reload_button.clicked.emit()
     assert not panel.bases.isChecked(), "consent belongs to the glyphs the user saw"
 
 
-def test_panel_when_glyph_has_auto_layer_then_other_glyphs_written_and_skip_counted(env):
+def test_panel_when_glyph_has_auto_layer_then_other_glyphs_written_and_skip_counted(
+    env,
+):
     modules, state = env
     a = tow.glyph("A", {"L": [tow.Shape(tow.SQUARE)]})
     b = tow.glyph("B", {"L": [tow.Shape(tow.SQUARE)]})
@@ -380,7 +453,10 @@ def test_panel_when_font_ignores_write_then_read_back_text_without_undo_claim(en
     square_glyph(state)
     panel = shift_panel(modules.panel, keep=False)()
     panel.apply()
-    assert panel.status.text == "Error: FontLab did not store 1 change(s): A/L. Check those layers before you save."
+    assert (
+        panel.status.text
+        == "Error: FontLab did not store 1 change(s): A/L. Check those layers before you save."
+    )
 
 
 def test_panel_when_updates_queued_then_writes_discloses_and_queue_kept(env):
@@ -393,7 +469,11 @@ def test_panel_when_updates_queued_then_writes_discloses_and_queue_kept(env):
     LOG.clear()
     panel.apply()
     assert fld.history_events()
-    assert panel.last_result["pending_updates"] == (41,) and "8537" in panel.status.text and panel.last_result["pending_note"] in panel.status.text
+    assert (
+        panel.last_result["pending_updates"] == (41,)
+        and "8537" in panel.status.text
+        and panel.last_result["pending_note"] in panel.status.text
+    )
     assert state.native.pending == [41]
 
 
@@ -418,8 +498,16 @@ def test_spin_when_decimals_then_double_box_with_floats_else_int_box(env):
     modules, _ = env
     panel = shift_panel(modules.panel)()
     whole, fine = panel.spin(1, 100, 1), panel.spin(-80, 80, 0, "°", decimals=1)
-    assert type(whole) is Spin and whole.calls == [("range", 1, 100)] and isinstance(whole.value, int)
-    assert type(fine) is DoubleSpin and fine.calls == [("range", -80.0, 80.0)] and isinstance(fine.value, float)
+    assert (
+        type(whole) is Spin
+        and whole.calls == [("range", 1, 100)]
+        and isinstance(whole.value, int)
+    )
+    assert (
+        type(fine) is DoubleSpin
+        and fine.calls == [("range", -80.0, 80.0)]
+        and isinstance(fine.value, float)
+    )
 
 
 def test_panel_when_closed_then_signals_disconnected_and_deleted(env, monkeypatch):
@@ -442,7 +530,13 @@ def move_panel(module):
     """A subclass like the Transform script: move every layer by dx."""
 
     class Move(module.TransformPanel):
-        TITLE, KEY, ACTION, DONE, UNIT = "Move", "test_move", "Move", "Moved", "layer item"
+        TITLE, KEY, ACTION, DONE, UNIT = (
+            "Move",
+            "test_move",
+            "Move",
+            "Moved",
+            "layer item",
+        )
 
         def build_controls(self):
             self.dx = self.spin(-500, 500, 50, decimals=1)
@@ -452,7 +546,9 @@ def move_panel(module):
 
         def planner(self):
             matrix = self.preview_matrix(None)[0]
-            return lambda glyph, master, layer: ot.transform_changes(layer, matrix, True, "0, 0")
+            return lambda glyph, master, layer: ot.transform_changes(
+                layer, matrix, True, "0, 0"
+            )
 
         def editor(self):
             return ot.TransformEditor()
@@ -465,10 +561,15 @@ def test_transform_panel_when_refreshed_then_preview_of_first_editable_glyph(env
     square_glyph(state)
     panel = move_panel(modules.transform)()
     assert panel.preview.before[0][1] == (100.0, 0.0, True)
-    assert panel.preview.after[0][1] == (150.0, 0.0, True) and panel.preview.guide_y == 25.0
+    assert (
+        panel.preview.after[0][1] == (150.0, 0.0, True)
+        and panel.preview.guide_y == 25.0
+    )
     state.facts = history.auto_facts([("A", True, ())])
     panel.reload()
-    assert panel.preview.before == [] and panel.preview.after == [], "a refused glyph is not previewed"
+    assert panel.preview.before == [] and panel.preview.after == [], (
+        "a refused glyph is not previewed"
+    )
 
 
 def test_transform_panel_when_painted_then_two_paths_and_painter_always_ends(env):
@@ -483,10 +584,15 @@ def test_transform_panel_when_painted_then_two_paths_and_painter_always_ends(env
     Painter.fail = True
     panel.preview.paintEvent(None)
     assert Painter.log[-1].ended, "the painter always ends"
-    assert panel.status.text.startswith("Preview failed") and "boom paint" in panel.preview.paint_error
+    assert (
+        panel.status.text.startswith("Preview failed")
+        and "boom paint" in panel.preview.paint_error
+    )
 
 
-def test_transform_panel_when_applied_then_bakes_and_closes_without_callback(env, monkeypatch):
+def test_transform_panel_when_applied_then_bakes_and_closes_without_callback(
+    env, monkeypatch
+):
     modules, state = env
     monkeypatch.setattr(sys, "_fontlab_samples", {}, raising=False)
     found = square_glyph(state)
@@ -523,7 +629,9 @@ def test_qt_classes_when_parsed_then_never_shadow_native_members(source):
         if isinstance(n, ast.Attribute) and isinstance(n.ctx, ast.Store)
         and isinstance(n.value, ast.Name) and n.value.id == "self"
     }  # fmt: skip
-    defined = {f.name for cls in classes for f in cls.body if isinstance(f, ast.FunctionDef)}
+    defined = {
+        f.name for cls in classes for f in cls.body if isinstance(f, ast.FunctionDef)
+    }
     assert not (assigned | defined) & NATIVE_MEMBERS
 
 

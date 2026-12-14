@@ -161,6 +161,7 @@ def plural(count: int, word: str) -> str:
 
 def glyph_codes(font: Any, name: str) -> list[int]:
     """Code points of ``name`` in the Fontport font, else of its base name before the first ``.``."""
+
     def codes(glyph_name: str) -> list[int]:
         if font is None or glyph_name not in font:
             return []
@@ -172,8 +173,14 @@ def glyph_codes(font: Any, name: str) -> list[int]:
     return found
 
 
-def plan_rows(package: Any, font: Any, snapshot: Any, names: list[str], masters: list[str],
-              punctuation_only: bool) -> list[Row]:
+def plan_rows(
+    package: Any,
+    font: Any,
+    snapshot: Any,
+    names: list[str],
+    masters: list[str],
+    punctuation_only: bool,
+) -> list[Row]:
     """The original ``plan_rows`` on a typed snapshot: planned exceptions and kept messages."""
     batch = kerning_tool_backends().batch
     numeric_issues = {
@@ -184,7 +191,10 @@ def plan_rows(package: Any, font: Any, snapshot: Any, names: list[str], masters:
     if numeric_issues:
         empty_pair = (("", "glyphMode"), ("", "glyphMode"))
         return [
-            *(Row(master, empty_pair, note=problem) for master, problem in numeric_issues.items()),
+            *(
+                Row(master, empty_pair, note=problem)
+                for master, problem in numeric_issues.items()
+            ),
             Row(
                 "All masters",
                 empty_pair,
@@ -195,17 +205,31 @@ def plan_rows(package: Any, font: Any, snapshot: Any, names: list[str], masters:
     for name in names:
         glyph = package.findName(name)
         if glyph is None or glyph.isNull:
-            rows.append(Row("", ((name, "glyphMode"), ("", "glyphMode")), note="missing glyph, kept"))
+            rows.append(
+                Row(
+                    "",
+                    ((name, "glyphMode"), ("", "glyphMode")),
+                    note="missing glyph, kept",
+                )
+            )
             continue
         if punctuation_only and not is_punctuation(glyph_codes(font, name)):
-            rows.append(Row("", ((name, "glyphMode"), ("", "glyphMode")), note="outside Unicode punctuation, kept"))
+            rows.append(
+                Row(
+                    "",
+                    ((name, "glyphMode"), ("", "glyphMode")),
+                    note="outside Unicode punctuation, kept",
+                )
+            )
         else:
             selected.add(name)
     for master in masters:
         pairs, groups = snapshot.pairs[master], snapshot.groups[master]
         problem = master_problem(package, master, pairs, groups)
         if problem:
-            rows.append(Row(master, (("", "glyphMode"), ("", "glyphMode")), note=problem))
+            rows.append(
+                Row(master, (("", "glyphMode"), ("", "glyphMode")), note=problem)
+            )
             continue
         changes = {}
         for name in sorted(selected):
@@ -213,8 +237,13 @@ def plan_rows(package: Any, font: Any, snapshot: Any, names: list[str], masters:
             found = expand(pairs, groups, {name}, kept=kept)
             rows.extend(Row(master, pair, note=note) for pair, note in kept)
             if not found and not kept:
-                rows.append(Row(master, ((name, "glyphMode"), ("", "glyphMode")),
-                                note="no inherited pairs to expand, kept"))
+                rows.append(
+                    Row(
+                        master,
+                        ((name, "glyphMode"), ("", "glyphMode")),
+                        note="no inherited pairs to expand, kept",
+                    )
+                )
             for pair, value in found.items():
                 try:
                     batch.validate_pair(package, master, pair, groups=groups)
@@ -247,7 +276,9 @@ class PunctuationPanel(PlanPanel):
         super().__init__(tool)
 
     def build_controls(self, form: Any) -> None:
-        self.punctuation_only = check(self.widget, form, "Unicode punctuation only", True, self.refresh)
+        self.punctuation_only = check(
+            self.widget, form, "Unicode punctuation only", True, self.refresh
+        )
         self.scope = self.scope_box(form, plain=True)
         button(self.widget, form, "Use selection", self.reselect)
 
@@ -258,7 +289,9 @@ class PunctuationPanel(PlanPanel):
 
     def subject(self) -> str:
         """``"for 2 glyphs on Regular"``: the selection and the masters the plan changes."""
-        return f"for {plural(len(self.names or []), 'glyph')} on {self.changed_masters()}"
+        return (
+            f"for {plural(len(self.names or []), 'glyph')} on {self.changed_masters()}"
+        )
 
     def before_plan(self) -> None:
         self.fill_scope(self.scope)
@@ -271,16 +304,28 @@ class PunctuationPanel(PlanPanel):
     def plan(self, snapshot: Any) -> tuple[dict, list[tuple], str]:
         tool, names = self.tool, self.names or []
         if not names:
-            raise ValueError("Select glyphs in the Font window. Then press Use selection.")
+            raise ValueError(
+                "Select glyphs in the Font window. Then press Use selection."
+            )
         shown = ", ".join(names[:MAX_NAMES]) + (" …" if len(names) > MAX_NAMES else "")
         self.subtitle.setText(f"{plural(len(names), 'glyph')}: {shown}")
         masters = tool.scope(get(self.scope.currentIndex) == 1)
-        found = plan_rows(tool.package, tool.font(), snapshot, names, masters, bool(self.punctuation_only.isChecked()))
+        found = plan_rows(
+            tool.package,
+            tool.font(),
+            snapshot,
+            names,
+            masters,
+            bool(self.punctuation_only.isChecked()),
+        )
         edits = row_edits(found)
         self.found = found[:MAX_ROWS]
         rows = [
-            (item.master, item.master if item.master in tool.masters else None,
-             (item.pair[0][0], item.pair[1][0], item.note or f"{item.value:g}"))
+            (
+                item.master,
+                item.master if item.master in tool.masters else None,
+                (item.pair[0][0], item.pair[1][0], item.note or f"{item.value:g}"),
+            )
             for item in self.found
         ]
         ready = sum(len(changes) for changes in edits.values())
@@ -297,5 +342,16 @@ class PunctuationPanel(PlanPanel):
         return f"Added {sum(len(items) for items in edits.values())} exceptions. Classes kept."
 
 
-__all__ = ["MAX_ROWS", "TITLE", "PunctuationPanel", "Row", "expand", "glyph_codes", "is_punctuation",
-           "master_problem", "numeric_problem", "plan_rows", "row_edits"]
+__all__ = [
+    "MAX_ROWS",
+    "TITLE",
+    "PunctuationPanel",
+    "Row",
+    "expand",
+    "glyph_codes",
+    "is_punctuation",
+    "master_problem",
+    "numeric_problem",
+    "plan_rows",
+    "row_edits",
+]

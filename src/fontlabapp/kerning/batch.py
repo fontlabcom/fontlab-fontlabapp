@@ -69,7 +69,11 @@ def ensure_snapshot(package: Any, expected: KerningSnapshot) -> KerningSnapshot:
 
 
 def validate_pair(
-    package: Any, master: str, pair: Pair, *, groups: Mapping | None = None,
+    package: Any,
+    master: str,
+    pair: Pair,
+    *,
+    groups: Mapping | None = None,
     members: bool = True,
 ) -> tuple:
     """Require existing glyphs or classes of the correct side/mode before any write.
@@ -177,12 +181,16 @@ def _stage(package: Any, edits: Edits, before: KerningSnapshot) -> tuple[dict, d
         _validate_persistence_range(changed, package.upm)
         # Zero seeding scales every pair in its master, so resolve all desired
         # keys up front, including unchanged nonzero pairs that must be restored.
-        keys.update({
-            (m, pair): validate_pair(package, m, pair, groups=before.groups[m], members=False)
-            for m, values in changed.items()
-            for pair in values
-            if (m, pair) not in keys
-        })
+        keys.update(
+            {
+                (m, pair): validate_pair(
+                    package, m, pair, groups=before.groups[m], members=False
+                )
+                for m, values in changed.items()
+                for pair in values
+                if (m, pair) not in keys
+            }
+        )
     return changed, keys
 
 

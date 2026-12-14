@@ -20,7 +20,9 @@ def panel_type(core: Any, gui: Any) -> type:
         KEY = "glyph_pattern"
 
         def __init__(self, parent: Any, capture: Any) -> None:
-            gui.QWidget.__init__(self, parent, core.Qt.Window | core.Qt.WindowStaysOnTopHint)
+            gui.QWidget.__init__(
+                self, parent, core.Qt.Window | core.Qt.WindowStaysOnTopHint
+            )
             self.capture, self.words, self.result = capture, (), None
             self.closed = self.dead = self.busy = False
             self.last_error, self.status = "", None

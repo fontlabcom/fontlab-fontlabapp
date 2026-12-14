@@ -47,7 +47,9 @@ SEGMENT_CONTROLS = ([], [OFF], [CURVE, CURVE])
 
 def _matrix(transform: Any) -> tuple[float, ...]:
     """Return the nine QTransform values; refuse a projective transform."""
-    m = tuple(float(getattr(transform, f"m{i}{j}")()) for i in (1, 2, 3) for j in (1, 2, 3))
+    m = tuple(
+        float(getattr(transform, f"m{i}{j}")()) for i in (1, 2, 3) for j in (1, 2, 3)
+    )
     if (m[2], m[5], m[8]) != (0.0, 0.0, 1.0):
         raise ValueError("Projective shape transforms are unsupported.")
     return m
@@ -65,9 +67,16 @@ def cubic_extremes(p0: float, p1: float, p2: float, p3: float) -> list[float]:
         roots = [] if abs(b) < EPSILON else [-c / b]
     else:
         discriminant = b * b - 4 * a * c
-        roots = [] if discriminant < 0 else [(-b + s * sqrt(discriminant)) / (2 * a) for s in (1, -1)]
+        roots = (
+            []
+            if discriminant < 0
+            else [(-b + s * sqrt(discriminant)) / (2 * a) for s in (1, -1)]
+        )
     return [
-        (1 - t) ** 3 * p0 + 3 * (1 - t) ** 2 * t * p1 + 3 * (1 - t) * t * t * p2 + t**3 * p3
+        (1 - t) ** 3 * p0
+        + 3 * (1 - t) ** 2 * t * p1
+        + 3 * (1 - t) * t * t * p2
+        + t**3 * p3
         for t in roots
         if 0 < t < 1
     ]
@@ -110,7 +119,9 @@ def segments(nodes: list[Node], closed: bool) -> Iterable[tuple[Point, ...]]:
             controls.append((point, kind))
             continue
         if [k for _, k in controls] not in SEGMENT_CONTROLS:
-            raise ValueError("A segment needs no control, one quadratic or two cubic controls.")
+            raise ValueError(
+                "A segment needs no control, one quadratic or two cubic controls."
+            )
         yield (start, *(p for p, _ in controls), point)
         start, controls = point, []
     if controls:
@@ -153,7 +164,10 @@ def vertical_extent(layer: Any) -> tuple[float, float] | None:
             continue
         matrix = _matrix(shape.transform)
         for contour in contours:
-            nodes = [(_map(matrix, float(n.x), float(n.y)), _kind(n)) for n in contour.nodes()]
+            nodes = [
+                (_map(matrix, float(n.x), float(n.y)), _kind(n))
+                for n in contour.nodes()
+            ]
             if nodes:
                 ys += contour_ys(nodes, bool(contour.closed))
     return (min(ys), max(ys)) if ys else None

@@ -21,7 +21,10 @@ def setup(monkeypatch, install):
     stub_module(monkeypatch, "fontlab", MainWindow=lambda: "main-window")
     stub_module(monkeypatch, "fontlabapp.plugins.boot", install=install)
     plugins = {
-        "reporter": {"node_count": SimpleNamespace(title="Node Count"), "blindfold": SimpleNamespace(title="Blindfold")},
+        "reporter": {
+            "node_count": SimpleNamespace(title="Node Count"),
+            "blindfold": SimpleNamespace(title="Blindfold"),
+        },
         "filter": {"delete_small_paths": SimpleNamespace(title="Delete Small Paths")},
     }
     registry = stub_module(
@@ -37,28 +40,40 @@ def setup(monkeypatch, install):
     return box
 
 
-def test_plugmix_demo_when_main_then_installs_and_lists_plugins_by_kind(monkeypatch) -> None:
+def test_plugmix_demo_when_main_then_installs_and_lists_plugins_by_kind(
+    monkeypatch,
+) -> None:
     install = Recorder()
     box = setup(monkeypatch, install)
     run_script(DEMO)
     assert install.calls == [((), {})], "installs once"
-    (args, _), = box.calls
+    ((args, _),) = box.calls
     assert args[1:3] == ("main-window", "Plugmix Demo") and args[4] == "Information"
     assert args[3].splitlines() == [
-        "Reporters (2):", "  Blindfold", "  Node Count (on)",
-        "Filters (1):", "  Delete Small Paths",
-        "Palettes (0):", "Tools (0):", "Generals (0):",
+        "Reporters (2):",
+        "  Blindfold",
+        "  Node Count (on)",
+        "Filters (1):",
+        "  Delete Small Paths",
+        "Palettes (0):",
+        "Tools (0):",
+        "Generals (0):",
     ]
 
 
-def test_plugmix_demo_when_install_fails_then_warns_and_lists_nothing(monkeypatch) -> None:
+def test_plugmix_demo_when_install_fails_then_warns_and_lists_nothing(
+    monkeypatch,
+) -> None:
     def fail():
         raise ValueError("other config directory")
 
     box = setup(monkeypatch, fail)
     run_script(DEMO)
-    (args, _), = box.calls
-    assert args[3] == "Plugmix did not install: other config directory" and args[4] == "Warning"
+    ((args, _),) = box.calls
+    assert (
+        args[3] == "Plugmix did not install: other config directory"
+        and args[4] == "Warning"
+    )
 
 
 def test_plugmix_demo_when_imported_then_nothing_runs(monkeypatch) -> None:

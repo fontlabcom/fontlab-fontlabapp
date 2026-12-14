@@ -17,6 +17,7 @@ txt_permissions = """
 8. 'FontLab 8.app' should be there. Turn on the checkbox next to it.
 """
 
+
 class HotkeyManager(manager.HotkeyManager):
     KEY_CODES = {
         122: "F1",
@@ -137,12 +138,16 @@ class HotkeyManager(manager.HotkeyManager):
             return
         Quartz.CFRunLoopStop(self.loop_ref)
         Quartz.CFMachPortInvalidate(self._tap)
-        Quartz.CFRunLoopRemoveSource(self.loop_ref, self.loop_source, Quartz.kCFRunLoopCommonModes)
+        Quartz.CFRunLoopRemoveSource(
+            self.loop_ref, self.loop_source, Quartz.kCFRunLoopCommonModes
+        )
         self.loop_ref = None
         self.loop_source = None
         self._tap = None
 
-    def _handle_event_tap(self, proxy: Any, cg_event_type: Any, cg_event: Any, refcon: Any) -> Any:
+    def _handle_event_tap(
+        self, proxy: Any, cg_event_type: Any, cg_event: Any, refcon: Any
+    ) -> Any:
         # re-enable the tap on timeout
         if cg_event_type == Quartz.kCGEventTapDisabledByTimeout:
             Quartz.CGEventTapEnable(self._tap, True)

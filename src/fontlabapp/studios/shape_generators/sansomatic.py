@@ -142,6 +142,7 @@ def design(
 def layer_reason(layer: Any) -> str:
     """Keep authored layers; this generator fills empty manual layers only."""
     from fontlabapp.fontui import outline_generators_backends
+
     metrics = outline_generators_backends().metrics
 
     if layer.isLocked:
@@ -156,6 +157,7 @@ def layer_reason(layer: Any) -> str:
 def build_path(commands: list[tuple]) -> Any:
     """Union detached pieces with Qt; subtract only the O's inner ellipse."""
     from fontlabapp.fontui import outline_generators_backends
+
     qt = outline_generators_backends().qt
 
     gui = qt.QtGui
@@ -187,10 +189,13 @@ def build_path(commands: list[tuple]) -> Any:
 def editor_type() -> type:
     """Use the shared outline transaction; prepare all contours before history."""
     from fontlabapp.fontui import outline_generators_backends
+
     copies = outline_generators_backends().contour_copy
     from fontlabapp.fontui import outline_generators_backends
+
     writer = outline_generators_backends().writer
     from fontlabapp.fontui import outline_generators_backends
+
     fl = outline_generators_backends().fl
 
     class CapitalEditor(writer.Editor):
@@ -233,8 +238,10 @@ def editor_type() -> type:
 def panel_type() -> type:
     """Build the owned modeless outline panel with explicit dimensions."""
     from fontlabapp.fontui import outline_generators_backends
+
     panels = outline_generators_backends().outline_panel
     from fontlabapp.fontui import outline_generators_backends
+
     writer = outline_generators_backends().writer
 
     class CapitalPanel(panels.panel_type()):

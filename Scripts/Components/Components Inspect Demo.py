@@ -28,7 +28,9 @@ def notify(title: str, text: str, details: str = "") -> None:
     from fly.ap.qt.dialogs import create_message_box, run_message_box
 
     qt = fly.qt
-    box = create_message_box(qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details)
+    box = create_message_box(
+        qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details
+    )
     box.setWindowTitle(title)
     run_message_box(box, qt.QtGui.QMessageBox.Ok)
 
@@ -41,23 +43,42 @@ def sections(package, names: list[str]) -> list[tuple[str, list[str]]]:
 
     def layers() -> list[str]:
         rows = model.report(package, names, masters)
-        return [f"{len(rows)} layers carry components"] + model.to_csv(rows[:SHOWN]).splitlines()
+        return [f"{len(rows)} layers carry components"] + model.to_csv(
+            rows[:SHOWN]
+        ).splitlines()
 
     def bases() -> list[str]:
         used = model.usage_index(package, names, masters)
         top = sorted(used, key=lambda base: (-len(used[base]), base))[:SHOWN]
-        return [f"{base}: used by {len(used[base])} glyphs" for base in top] or ["No component bases"]
+        return [f"{base}: used by {len(used[base])} glyphs" for base in top] or [
+            "No component bases"
+        ]
 
     def gaps() -> list[str]:
         groups = model.missing(package, names, masters)
-        return [f"{base}: {len(rows)} layers (first: {rows[0][0]}, {rows[0][1]}, {rows[0][2]})" for base, rows in groups.items()][:SHOWN] or ["No missing bases"]
+        return [
+            f"{base}: {len(rows)} layers (first: {rows[0][0]}, {rows[0][1]}, {rows[0][2]})"
+            for base, rows in groups.items()
+        ][:SHOWN] or ["No missing bases"]
 
     def differences() -> list[str]:
-        odd = [name for name, lists in model.component_lists(package, names, masters) if model.odd_masters(lists, masters)]
-        return [f"{len(odd)} glyphs differ between masters: " + (", ".join(odd[:SHOWN * 2]) or "none")]
+        odd = [
+            name
+            for name, lists in model.component_lists(package, names, masters)
+            if model.odd_masters(lists, masters)
+        ]
+        return [
+            f"{len(odd)} glyphs differ between masters: "
+            + (", ".join(odd[: SHOWN * 2]) or "none")
+        ]
 
     result = []
-    for heading, build in (("Layers with components", layers), ("Most used bases", bases), ("Missing bases", gaps), ("Master differences", differences)):
+    for heading, build in (
+        ("Layers with components", layers),
+        ("Most used bases", bases),
+        ("Missing bases", gaps),
+        ("Master differences", differences),
+    ):
         try:
             result.append((heading, build()))
         except (ValueError, RuntimeError) as error:
@@ -78,8 +99,15 @@ def main() -> None:
     lines = [f"{len(names)} glyphs read, masters: {', '.join(package.masters)}"]
     for heading, body in sections(package, names):
         lines += ["", heading + ":", *("  " + line for line in body)]
-    lines += ["", "Panel and painters behind the Fly menu scripts: " + ", ".join(PAINTERS)]
-    notify(TITLE, "Component summary of the open font. Nothing was changed.", "\n".join(lines))
+    lines += [
+        "",
+        "Panel and painters behind the Fly menu scripts: " + ", ".join(PAINTERS),
+    ]
+    notify(
+        TITLE,
+        "Component summary of the open font. Nothing was changed.",
+        "\n".join(lines),
+    )
 
 
 if __name__ == "__main__":

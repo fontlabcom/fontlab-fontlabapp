@@ -41,14 +41,18 @@ def test_refresh_when_text_typed_then_run_outlines_and_status_follow(seq_mod):
     seq, _ = make(seq_mod, "AV")
     assert names(seq) == ["A", "V"], "the run holds one glyph per typed character"
     assert set(seq.outlines) == {"A", "V"}, "an outline is loaded per distinct glyph"
-    assert seq.diagnostic.text == "Unicode lookup; no shaping", "the status names the lookup mode"
+    assert seq.diagnostic.text == "Unicode lookup; no shaping", (
+        "the status names the lookup mode"
+    )
     assert seq.run.glyphs[1].x == 520, "group kerning of -80 moves V"
 
 
 def test_refresh_when_text_empty_then_status_says_no_preview(seq_mod):
     seq, _ = make(seq_mod, "")
     assert seq.run.glyphs == (), "empty text gives an empty run"
-    assert seq.diagnostic.text == "No preview text", "the status says there is no preview"
+    assert seq.diagnostic.text == "No preview text", (
+        "the status says there is no preview"
+    )
 
 
 def test_refresh_when_kerning_unchecked_then_pair_not_kerned(seq_mod):
@@ -98,7 +102,9 @@ def test_refresh_when_upm_invalid_then_error_shown(seq_mod):
     seq, model = make(seq_mod, "A")
     model.info.unitsPerEm = 0
     seq.refresh()
-    assert "unitsPerEm must be positive" in seq.diagnostic.text, "the invalid UPM is reported"
+    assert "unitsPerEm must be positive" in seq.diagnostic.text, (
+        "the invalid UPM is reported"
+    )
     assert seq.run is None, "the run is cleared on failure"
     assert seq.selected_index is None, "the selection is cleared on failure"
 
@@ -154,7 +160,9 @@ def test_select_at_when_missing_glyph_occurrence_then_callback_gets_none(seq_mod
     assert chosen == [(None, 0)], "an unmapped character still selects, with no glyph"
 
 
-def test_select_occurrence_when_glyph_gone_then_failure_reported_without_callback(seq_mod):
+def test_select_occurrence_when_glyph_gone_then_failure_reported_without_callback(
+    seq_mod,
+):
     chosen = []
     seq, model = make(seq_mod, "A", on_select=lambda g, i: chosen.append(i))
     occurrence = seq.run.glyphs[0]
@@ -189,7 +197,9 @@ def test_select_key_when_rtl_then_arrows_reverse(seq_mod):
     seq, _ = make(seq_mod, "AV")
     seq.direction_control.setCurrentIndex(1)
     seq._select_occurrence(seq.run.glyphs[0])
-    assert seq.select_key(seq_mod.QtCore.Qt.Key_Right) is True, "Right is handled in RTL"
+    assert seq.select_key(seq_mod.QtCore.Qt.Key_Right) is True, (
+        "Right is handled in RTL"
+    )
     assert seq.selected_index == 0, "Right moves toward the start in an RTL run"
     assert seq.select_key(seq_mod.QtCore.Qt.Key_Left) is True, "Left is handled in RTL"
     assert seq.selected_index == 1, "Left moves toward the end in an RTL run"
@@ -199,9 +209,13 @@ def test_select_key_when_unhandled_key_empty_run_or_closed_then_false(seq_mod):
     seq, _ = make(seq_mod, "AV")
     assert seq.select_key("Key_A") is False, "unhandled keys are declined"
     empty, _ = make(seq_mod, "")
-    assert empty.select_key(seq_mod.QtCore.Qt.Key_Home) is False, "an empty run declines keys"
+    assert empty.select_key(seq_mod.QtCore.Qt.Key_Home) is False, (
+        "an empty run declines keys"
+    )
     seq.close()
-    assert seq.select_key(seq_mod.QtCore.Qt.Key_Home) is False, "a closed preview declines keys"
+    assert seq.select_key(seq_mod.QtCore.Qt.Key_Home) is False, (
+        "a closed preview declines keys"
+    )
 
 
 def test_refresh_when_glyph_selected_then_selection_kept_for_same_glyph(seq_mod):
@@ -371,7 +385,9 @@ def test_update_when_callback_raises_then_no_recursive_fail_and_next_refresh_rec
     assert len(calls) == 2
 
 
-def test_pending_when_invalidated_twice_then_read_free_and_consumed_once(seq_mod, monkeypatch):
+def test_pending_when_invalidated_twice_then_read_free_and_consumed_once(
+    seq_mod, monkeypatch
+):
     seq, _ = make(seq_mod, "AVA")
     seq.select_key(seq_mod.QtCore.Qt.Key_End)
     selected = seq.run.glyphs[2]
@@ -379,7 +395,9 @@ def test_pending_when_invalidated_twice_then_read_free_and_consumed_once(seq_mod
     events = []
     seq.on_update = lambda owner: events.append(owner._pending_selection)
     capability = seq._kerning_capability
-    monkeypatch.setattr(seq, "_kerning_capability", lambda: pytest.fail("invalidation read"))
+    monkeypatch.setattr(
+        seq, "_kerning_capability", lambda: pytest.fail("invalidation read")
+    )
     seq._invalidate_for_refresh()
     seq._invalidate_for_refresh()
     assert seq._pending_selection is selected
@@ -449,14 +467,18 @@ def test_pending_when_update_reenters_then_slot_already_consumed(seq_mod, callba
     def update(owner):
         seen.append(owner._pending_selection)
         owner.on_update = None
-        getattr(owner, callback)(*([] if callback != "fail" else [ValueError("callback")]))
+        getattr(owner, callback)(
+            *([] if callback != "fail" else [ValueError("callback")])
+        )
 
     seq.on_update = update
     seq.refresh()
     assert seen == [None] and seq._pending_selection is None
 
 
-def test_pending_when_close_cleanup_fails_then_discarded_before_retry(seq_mod, monkeypatch):
+def test_pending_when_close_cleanup_fails_then_discarded_before_retry(
+    seq_mod, monkeypatch
+):
     seq, _ = make(seq_mod, "AVA")
     seq.select_key(seq_mod.QtCore.Qt.Key_End)
     seq._invalidate_for_refresh()
@@ -472,5 +494,7 @@ def test_pending_when_close_cleanup_fails_then_discarded_before_retry(seq_mod, m
 
 def test_window_when_created_then_compact_panel_metrics(seq_mod):
     window = make(seq_mod)[0]
-    assert [a for c, a in window.layout.calls if c == "setContentsMargins"] == [(6, 6, 6, 6)]
+    assert [a for c, a in window.layout.calls if c == "setContentsMargins"] == [
+        (6, 6, 6, 6)
+    ]
     assert [a for c, a in window.layout.calls if c == "setSpacing"] == [(4,)]

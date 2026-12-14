@@ -9,13 +9,27 @@ from fontlabapp.qt.properties import value as _value
 __all__ = []
 
 _DARK = {
-    "background": "#202124", "box": "#292b30", "guide": "#737780",
-    "baseline": "#a6aab2", "fill": "#737b86", "outline": "#eeeeee",
-    "component": "#587a9c", "handle": "#a5a9b0", "on_curve": "#72baff",
-    "off_curve": "#ffa17e", "start": "#81d991", "selected": "#ffb35c",
-    "anchor": "#e6a0e6", "missing": "#a5a9b0", "band": "#72baff",
-    "overlay": "#91bdea", "highlight": "#ff81a2", "bearing": "#72baff",
-    "kern_negative": "#ff8585", "kern_positive": "#81d991", "glyph": "#eeeeee",
+    "background": "#202124",
+    "box": "#292b30",
+    "guide": "#737780",
+    "baseline": "#a6aab2",
+    "fill": "#737b86",
+    "outline": "#eeeeee",
+    "component": "#587a9c",
+    "handle": "#a5a9b0",
+    "on_curve": "#72baff",
+    "off_curve": "#ffa17e",
+    "start": "#81d991",
+    "selected": "#ffb35c",
+    "anchor": "#e6a0e6",
+    "missing": "#a5a9b0",
+    "band": "#72baff",
+    "overlay": "#91bdea",
+    "highlight": "#ff81a2",
+    "bearing": "#72baff",
+    "kern_negative": "#ff8585",
+    "kern_positive": "#81d991",
+    "glyph": "#eeeeee",
 }
 
 
@@ -43,7 +57,11 @@ def _canvas_colors(widget: _Any, light: dict[str, str]) -> dict[str, str]:
     from PythonQt import QtCore, QtGui
 
     palette = _value(widget, "palette")
-    group = QtGui.QPalette.Active if _value(widget, "isActiveWindow") else QtGui.QPalette.Inactive
+    group = (
+        QtGui.QPalette.Active
+        if _value(widget, "isActiveWindow")
+        else QtGui.QPalette.Inactive
+    )
     enabled = _value(widget, "isEnabled")
     if not enabled:
         group = QtGui.QPalette.Disabled
@@ -59,12 +77,22 @@ def _canvas_colors(widget: _Any, light: dict[str, str]) -> dict[str, str]:
         for key in ("outline", "glyph"):
             if key in colors:
                 colors[key] = foreground
-        colors["selection_background"] = palette.color(group, QtGui.QPalette.Highlight).name()
-        colors["selection_foreground"] = palette.color(group, QtGui.QPalette.HighlightedText).name()
+        colors["selection_background"] = palette.color(
+            group, QtGui.QPalette.Highlight
+        ).name()
+        colors["selection_foreground"] = palette.color(
+            group, QtGui.QPalette.HighlightedText
+        ).name()
     if not enabled:
         # Keep disabled marks readable while removing their active semantic accents.
         for key, color in colors.items():
-            if key not in ("background", "box", "fill", "selection_background", "selection_foreground"):
+            if key not in (
+                "background",
+                "box",
+                "fill",
+                "selection_background",
+                "selection_foreground",
+            ):
                 gray = QtGui.QColor(color).lightness()
                 colors[key] = QtGui.QColor(gray, gray, gray).name()
     return colors

@@ -34,14 +34,21 @@ TOOLS = [
 def inspector_path(category, title):
     moved = {"Contour Order View": "order", "Node Statistics": "statistics"}
     if title in moved:
-        return ROOT / "src/fontlabapp/fontui/outline_compatibility_routes" / (moved[title] + ".py")
+        return (
+            ROOT
+            / "src/fontlabapp/fontui/outline_compatibility_routes"
+            / (moved[title] + ".py")
+        )
     return ROOT / "Scripts" / category / (title + ".py")
 
 
 @pytest.mark.parametrize(
-    "title,klass", [("Contour Order View", "ContourOrder"), ("Node Statistics", "NodeStatistics")]
+    "title,klass",
+    [("Contour Order View", "ContourOrder"), ("Node Statistics", "NodeStatistics")],
 )
-def test_contour_inspector_runs_from_its_renamed_menu_entry(inspectors, monkeypatch, title, klass):
+def test_contour_inspector_runs_from_its_renamed_menu_entry(
+    inspectors, monkeypatch, title, klass
+):
     import runpy
 
     monkeypatch.setattr(sys, "_fontlab_samples", {}, raising=False)
@@ -50,12 +57,13 @@ def test_contour_inspector_runs_from_its_renamed_menu_entry(inspectors, monkeypa
         str(inspector_path("Contours", title)), run_name="__main__"
     )
     dialog = sys._fontlab_samples[namespace["KEY"]]
-    assert isinstance(dialog, namespace[klass]), "File execution must show the complete editor"
+    assert isinstance(dialog, namespace[klass]), (
+        "File execution must show the complete editor"
+    )
     dialog.close()
-    assert namespace["KEY"] not in sys._fontlab_samples, "Close must release the renamed menu"
-
-
-
+    assert namespace["KEY"] not in sys._fontlab_samples, (
+        "Close must release the renamed menu"
+    )
 
 
 class Check(MasterWidget):
@@ -142,14 +150,6 @@ def inspectors(masters, monkeypatch, app_sources):  # noqa: F811 - imported pyte
     return masters
 
 
-
-
-
-
-
-
-
-
 def test_node_auto_missing_whole_font_filter_and_exact_selection(inspectors):
     _package, layers = inspectors.font()
     inspectors.state.selected = {0}
@@ -200,21 +200,11 @@ def test_node_action_refuses_stale_source_and_domain(inspectors, change):
     )
 
 
-
-
 # Immutable Scriptmix v1.0.6: all 45 rows serialized with sorted keys and
 # separators=(",", ":"). Verify this literal from the tag, never from current rows.
 RELEASED_V1_0_6_MANIFEST_SHA256 = (
     "58d98d7622a78373b989e61a21e9c947ee1354a17b69b96c042091840df749e2"
 )
-
-
-
-
-
-
-
-
 
 
 def test_whole_font_membership_change_during_scan_refuses_publication(
@@ -324,19 +314,3 @@ class Transform:
         return Point(
             value.x() * self.m11() + self.dx(), value.y() * self.m22() + self.dy()
         )
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

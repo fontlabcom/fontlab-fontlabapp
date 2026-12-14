@@ -49,8 +49,11 @@ def show_ui(fl: RemoteFontLab, *, seconds: float = 5, typerig: bool = False) -> 
             dialog = control.create_dialog("External dialog", build)
             control.preview.draw(paint)
             setattr(fontlab, key, control)
-            return {"panel": panel.widget.isVisible(),
-                    "dialog": dialog.widget.isVisible(), "typerig": typerig}
+            return {
+                "panel": panel.widget.isVisible(),
+                "dialog": dialog.widget.isVisible(),
+                "typerig": typerig,
+            }
         except BaseException:
             control.close()
             raise

@@ -36,7 +36,9 @@ class ReportersPanel:
             return
 
         def build(content):
-            self.ui = PaletteUI(self.services.qt, content, self, self.services.sink, None)
+            self.ui = PaletteUI(
+                self.services.qt, content, self, self.services.sink, None
+            )
             self._build_grid(content)
             self._add_rows()
 
@@ -71,14 +73,19 @@ class ReportersPanel:
 
         widget = self.owned.widget
         available = measured(lambda: self._available_geometry(widget), None)
-        screen = measured(lambda: (value(available, "width"), value(available, "height")), None)
+        screen = measured(
+            lambda: (value(available, "width"), value(available, "height")), None
+        )
         if screen is None:
             return
         limit, height = int(screen[0] * 0.85), min(480, int(screen[1] * 0.7))
         checks = list(self.checks.values())
         cell = measured(lambda: self._cell(checks), 180) if checks else 180
         chrome = measured(
-            lambda: max(0, value(widget, "width") - value(self.scroll.viewport(), "width")), 0
+            lambda: max(
+                0, value(widget, "width") - value(self.scroll.viewport(), "width")
+            ),
+            0,
         )
         bar = measured(self.scroll.verticalScrollBar, None)
         if not measured(lambda: bar.isVisible(), True):
@@ -155,10 +162,14 @@ class ReportersPanel:
         for name, cls in sorted(self.registry.available("reporter").items()):
             if name in self.checks:
                 continue
-            widget = self.ui.checkbox(cls.title.removeprefix("Show "), name in self.registry.enabled())
+            widget = self.ui.checkbox(
+                cls.title.removeprefix("Show "), name in self.registry.enabled()
+            )
             self.ui.layout.removeWidget(widget)
             self.checks[name] = widget
-            callback = lambda *args, name=name: guarded(self, self.services.sink, lambda: self._toggle(name))
+            callback = lambda *args, name=name: guarded(
+                self, self.services.sink, lambda: self._toggle(name)
+            )
             widget.toggled.connect(callback)
             self.ui.connections.append((widget.toggled, callback))
         self._reflow()

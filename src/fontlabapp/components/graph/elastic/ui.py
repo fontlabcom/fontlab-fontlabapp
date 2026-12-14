@@ -21,7 +21,9 @@ def panel_type(core: Any, gui: Any) -> type:
 
     class ComponentGraph(gui.QWidget):
         def __init__(self, parent: Any, capture: Any, part: int = 2) -> None:
-            gui.QWidget.__init__(self, parent, core.Qt.Window | core.Qt.WindowStaysOnTopHint)
+            gui.QWidget.__init__(
+                self, parent, core.Qt.Window | core.Qt.WindowStaysOnTopHint
+            )
             if part not in (2, 3):
                 raise ValueError("Choose elastic profile 2 or 3.")
             self.part, self.capture = part, capture

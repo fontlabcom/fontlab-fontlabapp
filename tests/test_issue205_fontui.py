@@ -217,7 +217,10 @@ def test_designspace_when_status_text_is_method_or_property_then_callback_error_
         designLocation={"Weight": 400},
     )
     monkeypatch.setattr(
-        ui.qt.QtGui.QDoubleSpinBox, "setDecimals", lambda self, value: None, raising=False
+        ui.qt.QtGui.QDoubleSpinBox,
+        "setDecimals",
+        lambda self, value: None,
+        raising=False,
     )
     module = ui.load("fontlabapp.fontui.designspace")
     panel = module.DesignspacePanel(Designspace(doc), on_location=lambda value: None)
@@ -233,6 +236,10 @@ def test_designspace_when_status_text_is_method_or_property_then_callback_error_
     )
     label = Label()
     panel.status = label
-    panel.on_location = lambda value: (_ for _ in ()).throw(ValueError("owned callback"))
+    panel.on_location = lambda value: (_ for _ in ()).throw(
+        ValueError("owned callback")
+    )
     panel._changed()
-    assert label.shown == "Source master: Regular; callback failed: owned callback", label.shown
+    assert label.shown == "Source master: Regular; callback failed: owned callback", (
+        label.shown
+    )

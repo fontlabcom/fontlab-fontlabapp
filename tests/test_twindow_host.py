@@ -145,8 +145,12 @@ def test_subscribe_when_text_changes_then_callback_and_closed_timer_stops(monkey
     from fontlabapp.fontui import lifecycle
 
     hooked, callbacks, diagnostics, timers = [], [], [], []
-    monkeypatch.setattr(lifecycle, "follow_changes", lambda *args: hooked.append("changes"))
-    monkeypatch.setattr(lifecycle, "follow_history", lambda *args: hooked.append("history"))
+    monkeypatch.setattr(
+        lifecycle, "follow_changes", lambda *args: hooked.append("changes")
+    )
+    monkeypatch.setattr(
+        lifecycle, "follow_history", lambda *args: hooked.append("history")
+    )
 
     class Timer:
         def __init__(self, parent):
@@ -165,7 +169,8 @@ def test_subscribe_when_text_changes_then_callback_and_closed_timer_stops(monkey
 
     monkeypatch.setattr(sys.modules["PythonQt"].QtCore, "QTimer", Timer)
     owner = NS(
-        widget=object(), closed=False,
+        widget=object(),
+        closed=False,
         connect=lambda signal, callback: callbacks.append(callback),
         diagnostic=NS(setText=diagnostics.append),
     )

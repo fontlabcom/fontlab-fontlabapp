@@ -31,7 +31,9 @@ def make(_choice: str, options: Options) -> Proof:
     backends = _backend()
     values = options.values
     characters = values.get("characters", backends.text_filter.DEFAULT_CHARACTERS)
-    output = backends.text_filter.filter_text(str(values.get("input", "")), str(characters))
+    output = backends.text_filter.filter_text(
+        str(values.get("input", "")), str(characters)
+    )
     return Proof((output,), note=f"Kept {len(output)} characters.")
 
 
@@ -48,7 +50,9 @@ def save(settings: Any, values: dict[str, Any], proof: Proof) -> None:
     """Save input, output and character set, as the original does after every edit."""
     backends = _backend()
     output = proof.parts[0] if proof.parts else ""
-    state = backends.text_filter.SavedText(str(values.get("input", "")), output, str(values.get("characters", "")))
+    state = backends.text_filter.SavedText(
+        str(values.get("input", "")), output, str(values.get("characters", ""))
+    )
     backends.text_filter_settings.save(settings, state)
 
 
@@ -83,7 +87,12 @@ GENERATOR = Generator(
     open_current=open_current,
     fields=(
         Field("input", "Input", "text"),
-        Field("characters", "Character set (regular-expression class)", "text", default=_backend().text_filter.DEFAULT_CHARACTERS),
+        Field(
+            "characters",
+            "Character set (regular-expression class)",
+            "text",
+            default=_backend().text_filter.DEFAULT_CHARACTERS,
+        ),
     ),
     settings=SETTINGS,
     load=load,

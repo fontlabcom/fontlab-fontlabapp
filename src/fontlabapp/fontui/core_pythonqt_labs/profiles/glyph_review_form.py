@@ -101,8 +101,12 @@ def capture_metadata() -> tuple[int, dict[str, tuple[int, str]]]:
 
 
 def apply_changes(
-    package_id: int, baseline: dict[str, tuple[int, str]], desired: dict[str, str]
-, *, disclosure: dict[str, Any] | None = None) -> tuple[str, ...]:
+    package_id: int,
+    baseline: dict[str, tuple[int, str]],
+    desired: dict[str, str],
+    *,
+    disclosure: dict[str, Any] | None = None,
+) -> tuple[str, ...]:
     """Commit changed rows once; refuse switched, replaced or externally edited glyphs."""
     import fly.ap.core.history.glyphs as history  # noqa: PLR0402 - use the lazy Fly module alias
     import fly.ap.glyphs.names.model as names_edit  # noqa: PLR0402 - use the lazy Fly module alias
@@ -152,11 +156,18 @@ def apply_changes(
         read_back=read_back,
     )
     import fly.ap.core.edit_guards as _guards
+
     _guards.disclose(_done, disclosure)
     return tuple(entry.name for entry, _value in todo)
 
 
-def show(qt: Any, parent: Any = None, capture: Callable[[], Any] | None = None, *, embedded: bool = False) -> Any:
+def show(
+    qt: Any,
+    parent: Any = None,
+    capture: Callable[[], Any] | None = None,
+    *,
+    embedded: bool = False,
+) -> Any:
     """Open through the existing host. Keep exact callback and model owners."""
     import fly.ap.core.signals.scope as signals
     import fly.ap.qt.properties as properties
@@ -171,7 +182,11 @@ def show(qt: Any, parent: Any = None, capture: Callable[[], Any] | None = None, 
         """Own controls and stage captures before replacing visible results."""
 
         def __init__(self) -> None:
-            gui.QWidget.__init__(self, parent, core.Qt.WindowFlags(core.Qt.Tool | core.Qt.WindowStaysOnTopHint))
+            gui.QWidget.__init__(
+                self,
+                parent,
+                core.Qt.WindowFlags(core.Qt.Tool | core.Qt.WindowStaysOnTopHint),
+            )
             self.embedded = embedded
             self.snapshot: Rows = ()
             self.owned_model: Any = None
@@ -228,7 +243,9 @@ def show(qt: Any, parent: Any = None, capture: Callable[[], Any] | None = None, 
             )
             self.scope.connect(
                 self.table_view.clicked,
-                lambda index: self.row_number.setValue(table_sorting.source_row(self, index) + 1),
+                lambda index: self.row_number.setValue(
+                    table_sorting.source_row(self, index) + 1
+                ),
             )
             self.scope.connect(
                 self.state_choice.currentIndexChanged, lambda *args: self.edited()
@@ -275,7 +292,10 @@ def show(qt: Any, parent: Any = None, capture: Callable[[], Any] | None = None, 
             else:
                 self.table_view.setModel(model)
             self.owned_model = model
-            if selection is not None and selection is not self.table_view.selectionModel():
+            if (
+                selection is not None
+                and selection is not self.table_view.selectionModel()
+            ):
                 selection.deleteLater()
             if old is not None:
                 old.deleteLater()
@@ -359,16 +379,23 @@ def show(qt: Any, parent: Any = None, capture: Callable[[], Any] | None = None, 
         def apply(self) -> None:
             """Submit one mapper row, then save its state and note in one Undo step."""
             import fly.ap.core.edit_guards as result_guards
+
             disclosure = {"pending_updates": (), "pending_note": ""}
             if not self.snapshot:
                 raise ValueError("Open a font and Refresh first.")
             if self.snapshot[self.current_row - 1][0] in self.blocked:
                 self.status_line.setText(
-                    result_guards.append_note("Read-only. " + self.blocked[self.snapshot[self.current_row - 1][0]], disclosure)
+                    result_guards.append_note(
+                        "Read-only. "
+                        + self.blocked[self.snapshot[self.current_row - 1][0]],
+                        disclosure,
+                    )
                 )
                 return
             if not self.dirty:
-                self.status_line.setText(result_guards.append_note("No changed review note.", disclosure))
+                self.status_line.setText(
+                    result_guards.append_note("No changed review note.", disclosure)
+                )
                 return
             row = self.current_row - 1
             name = self.snapshot[row][0]
@@ -378,14 +405,19 @@ def show(qt: Any, parent: Any = None, capture: Callable[[], Any] | None = None, 
             )
             if not self.mapper.submit():
                 raise RuntimeError("Qt refused the review form submission.")
-            changed = apply_changes(self.package_id, self.baseline, {name: text}, disclosure=disclosure)
+            changed = apply_changes(
+                self.package_id, self.baseline, {name: text}, disclosure=disclosure
+            )
             if changed:
                 self.baseline[name] = (self.baseline[name][0], text)
             self.dirty = False
             self.status_line.setText(
-                result_guards.append_note("Review state and note saved in one Undo step."
-                if changed
-                else "No changed review note.", disclosure)
+                result_guards.append_note(
+                    "Review state and note saved in one Undo step."
+                    if changed
+                    else "No changed review note.",
+                    disclosure,
+                )
             )
 
         def discard_changes(self) -> None:
@@ -466,8 +498,8 @@ def main() -> None:
     show(qt, fl.MainWindow())
 
 
-
 def build(parent: Any) -> Any:
     """Build this retained workflow inside its lab tab."""
     from fly import qt
+
     return show(qt, parent, embedded=True)

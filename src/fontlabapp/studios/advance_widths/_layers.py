@@ -46,9 +46,18 @@ class LayerPanel(Panel):
         self.layout.addLayout(form)
         self.scope = self.scope_box(form, plain=True)
         self.build_controls(form)
-        self.grids = {key: self.table(["Glyph", "Master", *headers], self.row_chosen) for key, _, headers in self.MODES}
+        self.grids = {
+            key: self.table(["Glyph", "Master", *headers], self.row_chosen)
+            for key, _, headers in self.MODES
+        }
         self.count = label(self.widget, self.layout)
-        self.allow = check(self.widget, self.layout, widths.metrics_panel.ALLOW_AUTO_LABEL, False, self.sync)
+        self.allow = check(
+            self.widget,
+            self.layout,
+            widths.metrics_panel.ALLOW_AUTO_LABEL,
+            False,
+            self.sync,
+        )
         buttons = QtGui.QHBoxLayout()
         self.layout.addLayout(buttons)
         button(self.widget, buttons, "Refresh", tool.reload)
@@ -67,7 +76,9 @@ class LayerPanel(Panel):
     def mode(self) -> str:
         return self.MODES[0][0]
 
-    def planner(self, glyphs: list[Any], masters: list[str]) -> Any:  # pragma: no cover - overridden
+    def planner(
+        self, glyphs: list[Any], masters: list[str]
+    ) -> Any:  # pragma: no cover - overridden
         raise NotImplementedError
 
     def hint(self) -> str:  # pragma: no cover - overridden
@@ -109,7 +120,9 @@ class LayerPanel(Panel):
             return
         masters = tool.scope(get(self.scope.currentIndex) == 1)
         facts = widths.auto_facts(tool.package)
-        self.entries = widths.survey(glyphs, masters, self.planner(glyphs, masters), facts)
+        self.entries = widths.survey(
+            glyphs, masters, self.planner(glyphs, masters), facts
+        )
         self.work = widths.pending(self.entries)
         self.shown = widths.fingerprint(self.work)
         names = frozenset(e.glyph.name for e in self.work)
@@ -119,7 +132,9 @@ class LayerPanel(Panel):
             self.override_for = names
         listed = list(dict.fromkeys(g.name for g in glyphs))
         more = " …" if len(listed) > SHOWN_NAMES else ""
-        self.subtitle.setText(f"{self.hint()} ({', '.join(listed[:SHOWN_NAMES])}{more})")
+        self.subtitle.setText(
+            f"{self.hint()} ({', '.join(listed[:SHOWN_NAMES])}{more})"
+        )
         width = len(self.MODES[0][2])
         shown = [e for e in self.entries if e.plan is None or e.plan.changed]
         rows = [(e.glyph.name, e.master, (e.master, *(e.plan.cells if e.plan else (e.note, *[""] * (width - 1)))))
@@ -134,7 +149,11 @@ class LayerPanel(Panel):
         self.apply_button.setEnabled(bool(self.work) and not blocked)
         if not self.entries:
             return
-        text = f"{widths.plural(len(self.work), 'layer')} will change" if self.work else "Nothing to change"
+        text = (
+            f"{widths.plural(len(self.work), 'layer')} will change"
+            if self.work
+            else "Nothing to change"
+        )
         if len(self.entries) > MAX_ROWS:
             text += f" · table shows the first {MAX_ROWS}"
         if blocked:
@@ -150,10 +169,14 @@ class LayerPanel(Panel):
         """Write the shown plan as one Undo step, then re-read every tab."""
         work, shown = self.work, self.shown
         skipped = widths.metrics_panel.auto_skipped(self.entries)
-        allow = bool(get(self.allow.isChecked)) and self.override_for == frozenset(e.glyph.name for e in work)
+        allow = bool(get(self.allow.isChecked)) and self.override_for == frozenset(
+            e.glyph.name for e in work
+        )
 
         def write() -> bool:
-            done = widths.apply(self.tool, self.undo_action(), work, shown, allow_bases=allow)
+            done = widths.apply(
+                self.tool, self.undo_action(), work, shown, allow_bases=allow
+            )
             # A refusal is in the shell status line; keep it (or the result) after the re-read.
             status = self.tool.status if done else get(self.tool.shell.status.text)
             if done and allow and self.note:

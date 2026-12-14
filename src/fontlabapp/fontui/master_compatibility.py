@@ -28,19 +28,33 @@ def capture(font: Any, name: str) -> Any:
             raise ValueError("Borrowed font backend changed")
         package = backend._package()
         masters = tuple(package.masters)
-        if (package.fgId != backend.font_id or not masters
-                or any(not isinstance(m, str) or not m for m in masters)
-                or len(set(masters)) != len(masters)):
+        if (
+            package.fgId != backend.font_id
+            or not masters
+            or any(not isinstance(m, str) or not m for m in masters)
+            or len(set(masters)) != len(masters)
+        ):
             raise ValueError("Registered font or master identity is invalid")
         glyph = package.findName(name)
-        if glyph is None or glyph.isNull or glyph.name != name or glyph.package.id != package.id:
+        if (
+            glyph is None
+            or glyph.isNull
+            or glyph.name != name
+            or glyph.package.id != package.id
+        ):
             raise ValueError("Selected glyph is missing or belongs to another font")
         layers, domain = _layers(glyph, masters, deadline)
         found = {layer.name: layer for layer in layers}
         missing = tuple(m for m in masters if m not in found)
         if missing:
             raise ValueError("Missing master layers: " + ", ".join(missing))
-        return package.id, glyph.id, masters, domain, GlyphLayers(name, tuple(found[m] for m in masters))
+        return (
+            package.id,
+            glyph.id,
+            masters,
+            domain,
+            GlyphLayers(name, tuple(found[m] for m in masters)),
+        )
 
     first = read()
     if first != read():
@@ -64,11 +78,15 @@ class CompatibilityBrowser(MetricsInspector):
         layout = gui.QVBoxLayout(content)
         self.comparison, self.status = gui.QLabel(content), gui.QLabel(content)
         self.comparison.setWordWrap(True)
-        self.status.setText("Select a glyph; structural checks are not an export certificate")
+        self.status.setText(
+            "Select a glyph; structural checks are not an export certificate"
+        )
         layout.addWidget(self.status)
         layout.addWidget(self.comparison)
         self._wire(content)
-        self.browser = _construct(Browser, self.font, content, None, False, False, self.selected)
+        self.browser = _construct(
+            Browser, self.font, content, None, False, False, self.selected
+        )
         layout.addWidget(self.browser.widget)
 
     def selected(self, font: Any, names: tuple[str, ...]) -> None:
@@ -91,7 +109,9 @@ class CompatibilityBrowser(MetricsInspector):
             if not self._closing and generation == self._generation:
                 self.rows = (group,)
                 self.comparison.setText(text)
-                self.status.setText("Stored master topology; coordinates, hints and transforms are not compared")
+                self.status.setText(
+                    "Stored master topology; coordinates, hints and transforms are not compared"
+                )
         except Exception as error:
             if not self._closing and generation == self._generation:
                 self._clear_preview()
@@ -131,7 +151,9 @@ def show(font: Any, parent: Any = None) -> CompatibilityBrowser:
                 pending.extend(failure.exceptions)
         try:
             if not owner.release():
-                error.add_note("Compatibility browser cleanup incomplete; owner retained")
+                error.add_note(
+                    "Compatibility browser cleanup incomplete; owner retained"
+                )
         except BaseException as cleanup:
             owner.problems.append(cleanup)
             error.add_note("Compatibility browser cleanup interrupted; owner retained")

@@ -7,34 +7,53 @@ from typing import Any
 
 # Each entry preserves a separately selectable original profile.
 LABS = {
-    "Node Editing Lab": ("tglyph", (
-        ("Node table", "node_table"),
-        ("Slopes and handles", "node_slope_and_handles"),
-    )),
-    "Stem Interpolation Lab": ("tglyph", (
-        ("Stem blend", "stem_blend"),
-        ("Stem-compensated scale", "scale_with_stem_compensation"),
-    )),
-    "Kerning Recipe Lab": ("tmetrics", (
-        ("Copy rules", "kerning_copy_rules"),
-        ("Pair imports", "import_kerning_pair_list"),
-    )),
-    "Font Metadata Lab": (None, (
-        ("Snapshot", "font_info_snapshot"),
-        ("Encoding audit", "font_name_encoding_audit"),
-        ("Localized names", "localized_font_names"),
-    )),
-    "Layer Transfer Lab": ("tglyph", (
-        ("Layer copies", "copy_layers_from_font"),
-        ("Metric comparison", "layer_metric_comparison"),
-    )),
+    "Node Editing Lab": (
+        "tglyph",
+        (
+            ("Node table", "node_table"),
+            ("Slopes and handles", "node_slope_and_handles"),
+        ),
+    ),
+    "Stem Interpolation Lab": (
+        "tglyph",
+        (
+            ("Stem blend", "stem_blend"),
+            ("Stem-compensated scale", "scale_with_stem_compensation"),
+        ),
+    ),
+    "Kerning Recipe Lab": (
+        "tmetrics",
+        (
+            ("Copy rules", "kerning_copy_rules"),
+            ("Pair imports", "import_kerning_pair_list"),
+        ),
+    ),
+    "Font Metadata Lab": (
+        None,
+        (
+            ("Snapshot", "font_info_snapshot"),
+            ("Encoding audit", "font_name_encoding_audit"),
+            ("Localized names", "localized_font_names"),
+        ),
+    ),
+    "Layer Transfer Lab": (
+        "tglyph",
+        (
+            ("Layer copies", "copy_layers_from_font"),
+            ("Metric comparison", "layer_metric_comparison"),
+        ),
+    ),
 }
 
 ACTIONS = {
     "node_table": ("refresh_nodes", "read_selection", "write_cells"),
     "node_slope_and_handles": ("reload", "refresh", "apply"),
     "stem_blend": ("refresh_sources", "build_result", "apply_result"),
-    "scale_with_stem_compensation": ("reload_selection", "preview_scale", "create_layers"),
+    "scale_with_stem_compensation": (
+        "reload_selection",
+        "preview_scale",
+        "create_layers",
+    ),
     "kerning_copy_rules": (None, "build_result", None),
     "import_kerning_pair_list": (None, "preview_pairs", "apply_list"),
     "font_info_snapshot": ("refresh_info", "compare_saved", None),
@@ -61,9 +80,11 @@ def numeric_columns(table: Any, columns: tuple[int, ...]) -> None:
 
 def dirty(panel: Any) -> bool:
     """Refuse Refresh while a tab holds authored cells, translations or a plan."""
-    return (bool(getattr(panel, "unsaved", False))
-            or getattr(panel, "plan_data", None) is not None
-            or (hasattr(panel, "staged_edits") and panel.staged_edits()))
+    return (
+        bool(getattr(panel, "unsaved", False))
+        or getattr(panel, "plan_data", None) is not None
+        or (hasattr(panel, "staged_edits") and panel.staged_edits())
+    )
 
 
 def ready(panel: Any) -> bool:
@@ -95,21 +116,32 @@ def show(title: str, parent: Any = None) -> Any:
             if hasattr(panel, "close_button"):
                 panel.close_button.hide()
                 panel.close_button.setEnabled(False)
-            for table_name in ("master_table", "mapping_table", "preview_table", "table"):
+            for table_name in (
+                "master_table",
+                "mapping_table",
+                "preview_table",
+                "table",
+            ):
                 if hasattr(panel, table_name):
                     table = getattr(panel, table_name)
-                    table.horizontalHeader().setSectionResizeMode(qt.QtGui.QHeaderView.Interactive)
+                    table.horizontalHeader().setSectionResizeMode(
+                        qt.QtGui.QHeaderView.Interactive
+                    )
                     if table_name == "master_table":
-                        numeric_columns(table, tuple(range(4, int(value(table, "columnCount")))))
+                        numeric_columns(
+                            table, tuple(range(4, int(value(table, "columnCount"))))
+                        )
                     table.setSortingEnabled(True)
             owner = host.embed(shell, label, panel)
             refresh, preview_action, apply = ACTIONS[name]
             panel.lab_check_target = lambda: host.require_current_preview(shell)
             panel.lab_refresh_preview = lambda: host.refresh_current_preview(shell)
+
             def refresh_task(panel=panel, method=refresh, name=name):
                 getattr(panel, method)()
                 if shell.preview_kind is not None and name == "layer_metric_comparison":
                     host.refresh_current_preview(shell)
+
             shell.set_actions(
                 owner,
                 refresh=refresh_task if refresh else None,

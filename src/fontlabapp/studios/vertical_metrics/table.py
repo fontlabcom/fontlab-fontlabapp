@@ -142,14 +142,25 @@ class SelectedDiagram(Diagram):
         accent = QtGui.QColor(palette.color(QtGui.QPalette.Link))
         band = QtGui.QColor(accent)
         band.setAlpha(40)
-        painter.fillRect(QtCore.QRectF(8, area.y(metrics["xHeight"]), get(width) - 16,
-                                     area.y(0) - area.y(metrics["xHeight"])), band)
+        painter.fillRect(
+            QtCore.QRectF(
+                8,
+                area.y(metrics["xHeight"]),
+                get(width) - 16,
+                area.y(0) - area.y(metrics["xHeight"]),
+            ),
+            band,
+        )
         painter.setPen(palette.color(QtGui.QPalette.WindowText))
         painter.drawText(QtCore.QPointF(8, 16), f"{master} master")
-        guides = [("Baseline", 0)] + [(FIELD_LABELS[key], metrics[key]) for key in MASTER_FIELDS]
+        guides = [("Baseline", 0)] + [
+            (FIELD_LABELS[key], metrics[key]) for key in MASTER_FIELDS
+        ]
         for name, units in guides:
             y = area.y(units)
-            painter.setPen(accent if name == "Baseline" else palette.color(QtGui.QPalette.Mid))
+            painter.setPen(
+                accent if name == "Baseline" else palette.color(QtGui.QPalette.Mid)
+            )
             painter.drawLine(QtCore.QPointF(8, y), QtCore.QPointF(get(width) - 8, y))
             painter.setPen(palette.color(QtGui.QPalette.WindowText))
             painter.drawText(QtCore.QPointF(8, y - 3), f"{name} {units:g}")

@@ -80,10 +80,6 @@ def test_complete_component_menu_exists(title, klass):
     assert (ROOT / "Scripts/Components" / (title + ".py")).is_file()
 
 
-
-
-
-
 class ComponentWidget(MasterWidget):
     """Native-shaped tree/table/scroll/completion controls used by originals."""
 
@@ -494,10 +490,6 @@ def test_membership_rechecked_after_final_source_read(components, monkeypatch):
     with pytest.raises(ValueError, match="order changed"):
         dialog.copy_csv()
     assert not dialog.rows and not components.state.copied
-
-
-
-
 
 
 @pytest.mark.parametrize("title,klass", TOOLS)

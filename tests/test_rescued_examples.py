@@ -87,8 +87,10 @@ class RescuedExamplesTests(unittest.TestCase):
 class RescuedPortTests(unittest.TestCase):
     def setUp(self):
         self.modules = {
-            key: value for key, value in sys.modules.items()
-            if key == "fontlab_python_examples" or key.startswith("fontlab_python_examples.")
+            key: value
+            for key, value in sys.modules.items()
+            if key == "fontlab_python_examples"
+            or key.startswith("fontlab_python_examples.")
         }
         for key in self.modules:
             del sys.modules[key]
@@ -132,7 +134,9 @@ class RescuedPortTests(unittest.TestCase):
 
     def tearDown(self):
         for key in list(sys.modules):
-            if key == "fontlab_python_examples" or key.startswith("fontlab_python_examples."):
+            if key == "fontlab_python_examples" or key.startswith(
+                "fontlab_python_examples."
+            ):
                 del sys.modules[key]
         sys.modules.update(self.modules)
 
@@ -148,7 +152,9 @@ class RescuedPortTests(unittest.TestCase):
         self.assertEqual(handle.shown, 2, "Relaunch must reuse the live owned handle")
         handle.close()
         replacement = api.launch(self.script)["__rescued_handle__"]
-        self.assertIsNot(replacement, handle, "Closed native wrappers must not be reused")
+        self.assertIsNot(
+            replacement, handle, "Closed native wrappers must not be reused"
+        )
         self.assertEqual(Path.cwd(), before_cwd)
         self.assertIs(sys.path, before_path)
         self.assertEqual(sys.path, entries)
@@ -175,7 +181,9 @@ class RescuedPortTests(unittest.TestCase):
         (self.package / "launcher.py").write_text(
             "def _host():\n    raise RuntimeError('existing FontLab QApplication required')\n"
         )
-        self.script.write_text("raise AssertionError('port executed before host check')\n")
+        self.script.write_text(
+            "raise AssertionError('port executed before host check')\n"
+        )
         with self.assertRaisesRegex(RuntimeError, "existing FontLab QApplication"):
             api.launch(self.script)
 
@@ -193,7 +201,9 @@ class RescuedPortTests(unittest.TestCase):
         )
         with self.assertRaisesRegex(RuntimeError, "package import failed"):
             api.launch(self.script)
-        self.assertFalse(any(key.startswith("fontlab_python_examples") for key in sys.modules))
+        self.assertFalse(
+            any(key.startswith("fontlab_python_examples") for key in sys.modules)
+        )
         orphan = ModuleType("fontlab_python_examples.handle")
         sys.modules[orphan.__name__] = orphan
         with self.assertRaisesRegex(RuntimeError, "without their package"):
@@ -255,7 +265,11 @@ class RescuedPortTests(unittest.TestCase):
         before_cwd, before_path, entries = Path.cwd(), sys.path, list(sys.path)
         with self.assertRaisesRegex(ValueError, "original show failure") as caught:
             api.launch(self.script)
-        self.assertTrue(sys.modules["fontlab_python_examples.launcher"].qt.failed_handle.owner.closed)
+        self.assertTrue(
+            sys.modules[
+                "fontlab_python_examples.launcher"
+            ].qt.failed_handle.owner.closed
+        )
         self.assertIn("cleanup failure", " ".join(caught.exception.__notes__))
         self.assertNotIn(self.script, api._NAMESPACES)
         self.assertEqual(Path.cwd(), before_cwd)

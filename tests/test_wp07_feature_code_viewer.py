@@ -13,9 +13,15 @@ from types import ModuleType, SimpleNamespace as NS
 import pytest
 
 ROOT = Path(__file__).parents[1]
-SOURCE = ROOT / "src/fontlabapp/features/identity_tools/feature_authoring/feature_code_viewer.py"
+SOURCE = (
+    ROOT
+    / "src/fontlabapp/features/identity_tools/feature_authoring/feature_code_viewer.py"
+)
 DUP = ROOT / "src/fontlabapp/glyphs/identity_tools/glyph_identity/duplicate_unicodes.py"
-BLOCKS = {"prefix": "languagesystem DFLT dflt;", "features": [("liga", "sub f i by fi;"), ("kern", "pos A V -50;")]}
+BLOCKS = {
+    "prefix": "languagesystem DFLT dflt;",
+    "features": [("liga", "sub f i by fi;"), ("kern", "pos A V -50;")],
+}
 
 
 class Signal:
@@ -93,8 +99,12 @@ class Edit:
 class Base:
     def __init__(self, parent=None, title="", subtitle="", key=""):
         self.package = "pkg"
-        self.apply_button = NS(texts=[], enabled=[], setText=lambda t: self.apply_button.texts.append(t),
-                               setEnabled=lambda v: self.apply_button.enabled.append(v))
+        self.apply_button = NS(
+            texts=[],
+            enabled=[],
+            setText=lambda t: self.apply_button.texts.append(t),
+            setEnabled=lambda v: self.apply_button.enabled.append(v),
+        )
         self.status = NS(setText=lambda t: setattr(self, "status_text", t))
         self.palette = NS(color=lambda role: NS(name=lambda: "#" + str(role)))
         self.root = NS(addWidget=lambda *a: None)
@@ -119,8 +129,13 @@ def module(monkeypatch):
     shown = []
     qt = NS(
         QtCore=NS(),
-        QtGui=NS(QComboBox=Combo, QLineEdit=Line, QTextEdit=Edit,
-                 QPalette=NS(Highlight=1, HighlightedText=2), QTextCursor=NS(Start=7)),
+        QtGui=NS(
+            QComboBox=Combo,
+            QLineEdit=Line,
+            QTextEdit=Edit,
+            QPalette=NS(Highlight=1, HighlightedText=2),
+            QTextCursor=NS(Start=7),
+        ),
     )
     glyphs = [NS(name="b"), NS(name="a")]
     fl = NS(CurrentFont=lambda: NS(glyphs=glyphs))
@@ -131,9 +146,13 @@ def module(monkeypatch):
     scripting.show_script_dialog = lambda cls, key: shown.append((cls, key)) or "shown"
     fb = ModuleType("fontlabapp.fontui.feature_blocks")
     fb.read_feature_blocks = lambda package: dict(BLOCKS)
-    for name, mod in (("fontlabapp", app), ("fontlabapp.core", ModuleType("fontlabapp.core")),
-                      ("fontlabapp.core.scripting", scripting), ("fontlabapp.fontui", ModuleType("fontlabapp.fontui")),
-                      ("fontlabapp.fontui.feature_blocks", fb)):
+    for name, mod in (
+        ("fontlabapp", app),
+        ("fontlabapp.core", ModuleType("fontlabapp.core")),
+        ("fontlabapp.core.scripting", scripting),
+        ("fontlabapp.fontui", ModuleType("fontlabapp.fontui")),
+        ("fontlabapp.fontui.feature_blocks", fb),
+    ):
         monkeypatch.setitem(sys.modules, name, mod)
     spec = importlib.util.spec_from_file_location("wp07_fcv", SOURCE)
     mod = importlib.util.module_from_spec(spec)
@@ -161,7 +180,9 @@ def test_setup_when_no_package_then_only_prefix(module) -> None:
     assert d.feature.items == ["Prefix / languagesystems"]
 
 
-def test_refresh_when_feature_changed_then_shows_source_and_enables_on_search(module) -> None:
+def test_refresh_when_feature_changed_then_shows_source_and_enables_on_search(
+    module,
+) -> None:
     d = make(module)
     d.search.text = "fi"
     d.feature.currentIndex = 1
@@ -171,7 +192,9 @@ def test_refresh_when_feature_changed_then_shows_source_and_enables_on_search(mo
     assert d.fonts >= 1
 
 
-def test_highlight_when_needle_then_counts_matches_case_insensitively_and_escapes(module) -> None:
+def test_highlight_when_needle_then_counts_matches_case_insensitively_and_escapes(
+    module,
+) -> None:
     d = make(module)
     d.feature.currentIndex = 1
     d.code.plain = None
@@ -188,7 +211,10 @@ def test_reload_when_font_changed_then_rereads_names_and_keeps_tag(module) -> No
     d = make(module)
     d.feature.currentIndex = 2
     BLOCKS_BACKUP = module.read_feature_blocks
-    module.read_feature_blocks = lambda p: {"prefix": "", "features": [("kern", "x"), ("liga", "y")]}
+    module.read_feature_blocks = lambda p: {
+        "prefix": "",
+        "features": [("kern", "x"), ("liga", "y")],
+    }
     d.reload()
     assert d.names == ["a", "b"]
     assert d.feature.items == ["Prefix / languagesystems", "kern", "liga"]

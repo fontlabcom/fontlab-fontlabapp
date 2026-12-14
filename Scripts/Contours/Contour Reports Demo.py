@@ -34,10 +34,20 @@ def main() -> None:
     parent = fly.fl.MainWindow()
     kind = qt.QtGui.QMessageBox
     if current_package() is None:
-        run_standard_message_box(qt, parent, TITLE, "Open a font and select glyphs first. These reports read their contours.", "Information", kind.Ok)
+        run_standard_message_box(
+            qt,
+            parent,
+            TITLE,
+            "Open a font and select glyphs first. These reports read their contours.",
+            "Information",
+            kind.Ok,
+        )
         return
     reports = (
-        ("point counter", lambda: show_script_dialog(PointCountsDialog, PointCountsDialog.KEY)),
+        (
+            "point counter",
+            lambda: show_script_dialog(PointCountsDialog, PointCountsDialog.KEY),
+        ),
         ("close but no cigar", show_near_miss),
         ("SVG path commands", show_svg_path),
     )
@@ -48,7 +58,14 @@ def main() -> None:
         except (ValueError, RuntimeError, TimeoutError) as error:
             failures.append(f"{label}: {error}")
     if failures:
-        run_standard_message_box(qt, parent, TITLE, "Some reports did not open:\n" + "\n".join(failures), "Warning", kind.Ok)
+        run_standard_message_box(
+            qt,
+            parent,
+            TITLE,
+            "Some reports did not open:\n" + "\n".join(failures),
+            "Warning",
+            kind.Ok,
+        )
 
 
 if __name__ == "__main__":

@@ -31,7 +31,13 @@ def run_test_sh(tmp_path):
         env["PATH"] = f"{bin_dir}:{env['PATH']}"
         if platform is not None:
             env["QT_QPA_PLATFORM"] = platform
-        done = subprocess.run(["sh", str(app / "test.sh")], env=env, capture_output=True, text=True, check=True)
+        done = subprocess.run(
+            ["sh", str(app / "test.sh")],
+            env=env,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
         return done.stdout.strip()
 
     return run

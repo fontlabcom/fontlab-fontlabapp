@@ -38,7 +38,9 @@ def test_real_shell_tables_sort_numerically_and_close_children(studio_qt, monkey
             self._close_with_child(self.preview)
 
     monkeypatch.setattr(fontui, "glyph_view", Preview)
-    monkeypatch.setitem(sys.modules, "fontlabapp.fontui.native", SimpleNamespace(Browser=Browser))
+    monkeypatch.setitem(
+        sys.modules, "fontlabapp.fontui.native", SimpleNamespace(Browser=Browser)
+    )
     name = "fontlabapp.fontui.anchor_components_studio"
     monkeypatch.delitem(sys.modules, name, raising=False)
     module = importlib.import_module(name)

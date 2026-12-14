@@ -60,9 +60,15 @@ def env(monkeypatch):
     monkeypatch.setitem(sys.modules, "fontlab", native)
     monkeypatch.delitem(sys.modules, "fontlabapp.components.panel.ui", raising=False)
     state = NS(package=None, names=[], facts=history.auto_facts(()), native=native)
-    monkeypatch.setattr(scripting, "current_package", lambda pid=None: (
-        state.package if state.package is not None and pid in (None, state.package.id) else None
-    ))
+    monkeypatch.setattr(
+        scripting,
+        "current_package",
+        lambda pid=None: (
+            state.package
+            if state.package is not None and pid in (None, state.package.id)
+            else None
+        ),
+    )
     monkeypatch.setattr(scripting, "names_selected_names", lambda: list(state.names))
     monkeypatch.setattr(history, "scan_auto_facts", lambda package: state.facts)
     module = importlib.import_module("fontlabapp.components.panel.ui")
@@ -80,7 +86,12 @@ def decompose_panel(module, package_of):
     """A subclass like the Decompose script: one row per component."""
 
     class Decompose(module.ComponentPanel):
-        TITLE, KEY, ACTION, DONE = "Decompose Components", "test_decompose", "Decompose", "Decomposed"
+        TITLE, KEY, ACTION, DONE = (
+            "Decompose Components",
+            "test_decompose",
+            "Decompose",
+            "Decomposed",
+        )
         HEADERS = ("Glyph · master", "Component", "Becomes")
 
         def build_controls(self):
@@ -98,7 +109,14 @@ def decompose_panel(module, package_of):
                     if why:
                         rows.append(cw.Change(name, "", "", problem=why))
                         continue
-                    rows.append(cw.Change(name, "", cw.parts_text(*cw.part_counts(package, shape, master)), shape.id))
+                    rows.append(
+                        cw.Change(
+                            name,
+                            "",
+                            cw.parts_text(*cw.part_counts(package, shape, master)),
+                            shape.id,
+                        )
+                    )
                 return rows
 
             return plan
@@ -147,7 +165,10 @@ assert not lazy & set(sys.modules), lazy & set(sys.modules)
 """
     result = subprocess.run(
         [sys.executable, "-I", "-S", "-c", script, package_root],
-        capture_output=True, text=True, timeout=20, check=False,
+        capture_output=True,
+        text=True,
+        timeout=20,
+        check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
 
@@ -156,19 +177,29 @@ assert not lazy & set(sys.modules), lazy & set(sys.modules)
 def test_panel_when_no_font_or_no_selection_then_explains_and_blocks(env):
     module, state = env
     panel = decompose_panel(module, lambda: state.package)()
-    assert panel.subtitle.text == "Open a font first." and not panel.apply_button.enabled
+    assert (
+        panel.subtitle.text == "Open a font first." and not panel.apply_button.enabled
+    )
     state.package = font(fld.Glyph("a", L=[]))
     panel.reload_button.clicked.emit()
-    assert panel.subtitle.text.startswith("Select glyphs") and not panel.apply_button.enabled
+    assert (
+        panel.subtitle.text.startswith("Select glyphs")
+        and not panel.apply_button.enabled
+    )
 
 
-def test_panel_when_planned_then_preview_and_one_undo_apply_with_retained_component(env):
+def test_panel_when_planned_then_preview_and_one_undo_apply_with_retained_component(
+    env,
+):
     module, state = env
     aacute, component = accented(state)
     panel = decompose_panel(module, lambda: state.package)()
     assert panel.subtitle.text == "1 glyph: Aacute"
     assert panel.table.texts() == [["Aacute · L", "A", "1 contour"]]
-    assert panel.status.text == "1 component change on 1 layer" and panel.apply_button.enabled
+    assert (
+        panel.status.text == "1 component change on 1 layer"
+        and panel.apply_button.enabled
+    )
     LOG.clear()
     panel.apply_button.clicked.emit()
     assert fld.history_events() == [
@@ -181,7 +212,13 @@ def test_panel_when_planned_then_preview_and_one_undo_apply_with_retained_compon
         ("stamp", "Aacute", STAMP),
     ]  # fmt: skip
     assert panel.status.text == "Decomposed 1 component on 1 layer"
-    assert panel.last_result == {"pending_note": "", "edits": 1, "layers": 1, "skipped": [], "pending_updates": ()}
+    assert panel.last_result == {
+        "pending_note": "",
+        "edits": 1,
+        "layers": 1,
+        "skipped": [],
+        "pending_updates": (),
+    }
     assert component not in aacute.by_master["L"].shapes
 
 
@@ -197,9 +234,13 @@ def test_panel_when_scope_is_all_masters_then_every_master_planned(env):
 def test_panel_when_base_cannot_be_copied_then_red_row_and_apply_off(env):
     module, state = env
     accented(state)
-    state.package.findName("A").by_master["L"].shapes[0].transform = fld.Transform(affine=False)
+    state.package.findName("A").by_master["L"].shapes[0].transform = fld.Transform(
+        affine=False
+    )
     panel = decompose_panel(module, lambda: state.package)()
-    assert panel.table.texts() == [["Aacute · L", "A", "base A holds a shape that cannot be copied"]]
+    assert panel.table.texts() == [
+        ["Aacute · L", "A", "base A holds a shape that cannot be copied"]
+    ]
     assert panel.table.cells[0, 2].foreground.color().value == "#d33"
     assert panel.status.text == "Aacute · L: base A holds a shape that cannot be copied"
     assert not panel.apply_button.enabled
@@ -223,7 +264,11 @@ def test_panel_when_updates_queued_then_writes_discloses_and_queue_kept(env):
     LOG.clear()
     panel.apply()
     assert fld.history_events() and state.native.pending == [41]
-    assert panel.last_result["pending_updates"] == (41,) and "8537" in panel.status.text and panel.last_result["pending_note"] in panel.status.text
+    assert (
+        panel.last_result["pending_updates"] == (41,)
+        and "8537" in panel.status.text
+        and panel.last_result["pending_note"] in panel.status.text
+    )
 
 
 def test_panel_when_font_master_or_glyph_changed_then_apply_refused(env):
@@ -279,8 +324,10 @@ def test_component_panel_class_when_parsed_then_every_method_documented_and_type
     methods = [f for f in cls.body if isinstance(f, ast.FunctionDef)]
     assert not [f.name for f in methods if not ast.get_docstring(f)]
     untyped = [
-        f.name for f in methods
-        if f.returns is None or any(a.annotation is None for a in f.args.args if a.arg != "self")
+        f.name
+        for f in methods
+        if f.returns is None
+        or any(a.annotation is None for a in f.args.args if a.arg != "self")
     ]
     assert not untyped, untyped
 
@@ -288,9 +335,12 @@ def test_component_panel_class_when_parsed_then_every_method_documented_and_type
 def test_component_panel_class_when_parsed_then_never_shadows_native_members():
     tree = ast.parse(SOURCE.read_text(encoding="utf-8"))
     assigned = {
-        n.attr for n in ast.walk(tree)
-        if isinstance(n, ast.Attribute) and isinstance(n.ctx, ast.Store)
-        and isinstance(n.value, ast.Name) and n.value.id == "self"
+        n.attr
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Attribute)
+        and isinstance(n.ctx, ast.Store)
+        and isinstance(n.value, ast.Name)
+        and n.value.id == "self"
     }
     cls = next(n for n in tree.body if isinstance(n, ast.ClassDef))
     defined = {f.name for f in cls.body if isinstance(f, ast.FunctionDef)}

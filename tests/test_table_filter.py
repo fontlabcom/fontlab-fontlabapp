@@ -131,12 +131,20 @@ def test_public_launchers_when_called_then_shared_dialog_and_exact_complete_capt
     assert factory.call_args.args == ("parent", "Title", "owned", capture, True, "Text")
 
 
-@pytest.mark.parametrize("epochs", [(True,), [0], (0,1), (None,), (2**63,), (1.2,)])
+@pytest.mark.parametrize("epochs", [(True,), [0], (0, 1), (None,), (2**63,), (1.2,)])
 def test_epoch_channel_when_malformed_then_refuses_before_any_qt_conversion(epochs):
-    with pytest.raises((TypeError,ValueError)):
-        Table(("A","B","C"), (("x","","2026-01-01 00:00:00"),), epochs=epochs)
+    with pytest.raises((TypeError, ValueError)):
+        Table(("A", "B", "C"), (("x", "", "2026-01-01 00:00:00"),), epochs=epochs)
 
 
 def test_epoch_channel_when_complete_then_preserves_zero_negative_and_missing_values():
-    data=Table(("A","B","C"), (("zero","","1970-01-01 00:00:00"),("old","","1969-12-31 00:00:00"),("missing","","")), epochs=(0,-86400000,None))
-    assert data.epochs==(0,-86400000,None)
+    data = Table(
+        ("A", "B", "C"),
+        (
+            ("zero", "", "1970-01-01 00:00:00"),
+            ("old", "", "1969-12-31 00:00:00"),
+            ("missing", "", ""),
+        ),
+        epochs=(0, -86400000, None),
+    )
+    assert data.epochs == (0, -86400000, None)

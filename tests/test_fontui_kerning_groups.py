@@ -936,7 +936,9 @@ def test_constructor_when_terminal_signal_during_second_factory_then_never_reope
             assert c.release() and partial[0]._close_complete
 
 
-def test_release_when_repeated_during_use_dispatch_then_only_one_deferred_cleanup(real_fonts, monkeypatch):
+def test_release_when_repeated_during_use_dispatch_then_only_one_deferred_cleanup(
+    real_fonts, monkeypatch
+):
     c = window_for(real_fonts)
     choose(c, PAIR[0])
     pair(c)
@@ -954,7 +956,9 @@ def test_release_when_repeated_during_use_dispatch_then_only_one_deferred_cleanu
     assert c._released
 
 
-def test_group_rename_when_stored_pair_selected_then_row_identity_and_value_draft_survive(real_fonts):
+def test_group_rename_when_stored_pair_selected_then_row_identity_and_value_draft_survive(
+    real_fonts,
+):
     c = window_for(real_fonts)
     choose(c, PAIR[0])
     c.kerning.pair_list.setCurrentRow(c.kerning.rows.index(PAIR))
@@ -972,10 +976,15 @@ def test_group_rename_when_stored_pair_selected_then_row_identity_and_value_draf
     assert len(real_fonts.group_writes) == 1 and not real_fonts.writes
     c.use_left.clicked.emit()
     assert c.kerning.left_control.text == "public.kern1.Renamed"
-    assert c.kerning.right_control.text == PAIR[1] and c.kerning.value_control.text == "-27.5"
+    assert (
+        c.kerning.right_control.text == PAIR[1]
+        and c.kerning.value_control.text == "-27.5"
+    )
 
 
-def test_use_when_selected_group_removed_externally_then_stage_exact_name_and_refuse_apply(real_fonts):
+def test_use_when_selected_group_removed_externally_then_stage_exact_name_and_refuse_apply(
+    real_fonts,
+):
     c = window_for(real_fonts)
     choose(c, PAIR[0])
     pair(c, "A", "V", "0")
@@ -991,7 +1000,9 @@ def test_use_when_selected_group_removed_externally_then_stage_exact_name_and_re
 
 
 @pytest.mark.parametrize("members", [None, 7])
-def test_imported_mapping_when_members_not_iterable_then_both_editors_report_refusal(real_fonts, members):
+def test_imported_mapping_when_members_not_iterable_then_both_editors_report_refusal(
+    real_fonts, members
+):
     for font in (real_fonts.backends[0].font, real_fonts.expected[0]):
         font.groups[PAIR[0]] = members
     c = window_for(real_fonts)
@@ -1004,7 +1015,9 @@ def test_imported_mapping_when_members_not_iterable_then_both_editors_report_ref
 
 @pytest.mark.parametrize("callback_route", ["kerning_apply", "sequence_update"])
 @pytest.mark.parametrize("terminal", ["release", "finished", "destroyed"])
-def test_standalone_callback_when_release_requested_then_children_wait_for_return(real_fonts, callback_route, terminal):
+def test_standalone_callback_when_release_requested_then_children_wait_for_return(
+    real_fonts, callback_route, terminal
+):
     c = window_for(real_fonts)
     pair(c, "A", "V", "0")
     owners = (c.groups, c.groups.preview, c.kerning, c.kerning.preview)
@@ -1017,11 +1030,16 @@ def test_standalone_callback_when_release_requested_then_children_wait_for_retur
             c.release()
         else:
             getattr(c.owned.content, terminal).emit()
-        observations.append((
-            [owner.closed for owner in owners],
-            [tuple(owner.connections) for owner in owners],
-            [(owner._hidden, owner._delete_scheduled, owner._close_complete) for owner in owners],
-        ))
+        observations.append(
+            (
+                [owner.closed for owner in owners],
+                [tuple(owner.connections) for owner in owners],
+                [
+                    (owner._hidden, owner._delete_scheduled, owner._close_complete)
+                    for owner in owners
+                ],
+            )
+        )
 
     if callback_route == "kerning_apply":
         c.kerning.on_apply = callback
@@ -1030,7 +1048,9 @@ def test_standalone_callback_when_release_requested_then_children_wait_for_retur
     else:
         c.kerning.preview.on_update = callback
         c.kerning.preview.refresh()
-    assert observations == [([True] * 4, before_connections, [(False, False, False)] * 4)]
+    assert observations == [
+        ([True] * 4, before_connections, [(False, False, False)] * 4)
+    ]
     assert len(real_fonts.writes) == int(callback_route == "kerning_apply")
     assert not real_fonts.group_writes
     assert c.font is real_fonts.fonts[0] and not c._released
@@ -1042,7 +1062,9 @@ def test_standalone_callback_when_release_requested_then_children_wait_for_retur
 
 @pytest.mark.parametrize("boundary", ["scope", "child", "outer"])
 @pytest.mark.parametrize("error_type", [KeyboardInterrupt, SystemExit])
-def test_queued_cleanup_when_interrupted_then_contain_same_error_and_explicit_retry(real_fonts, monkeypatch, boundary, error_type):
+def test_queued_cleanup_when_interrupted_then_contain_same_error_and_explicit_retry(
+    real_fonts, monkeypatch, boundary, error_type
+):
     from fontlabapp.fontui import kerning_groups
 
     c = window_for(real_fonts)

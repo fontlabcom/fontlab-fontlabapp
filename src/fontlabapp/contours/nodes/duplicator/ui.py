@@ -44,7 +44,9 @@ def show_result(result: dict) -> Any:
                 output.setPlainText(
                     "\n".join(
                         f"Glyph {g}, layer {l}: path {p}, node {n}"
-                        for g, l, p, n in result.get("skipped_labels", result["skipped"])
+                        for g, l, p, n in result.get(
+                            "skipped_labels", result["skipped"]
+                        )
                     )
                 )
                 layout.addWidget(output)

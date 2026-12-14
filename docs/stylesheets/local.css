@@ -1,2 +1,4 @@
 /* this_file: src_docs/md/stylesheets/local.css */
-.fl-local-search > .md-search__inner { z-index: 2; }
+.fl-local-search > .md-search__inner {
+	z-index: 2;
+}

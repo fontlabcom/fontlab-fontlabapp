@@ -43,6 +43,7 @@ from fontlabapp.core.scripting import (
 )
 
 import fontlab  # noqa: F401 - retained public native handle
+
 QtCore, QtGui = qt.QtCore, qt.QtGui
 
 TITLE = "Case Pairs"
@@ -175,9 +176,13 @@ class CasePairs(names_dialog_type()):
                         item.setForeground(QtGui.QBrush(QtGui.QColor(muted(self))))
                     self.table.setItem(row, column, item)
             self.select_button.setEnabled(bool(found))
-            self.status.setText(f"{len(found)} counterpart{'s' if len(found) != 1 else ''}")
+            self.status.setText(
+                f"{len(found)} counterpart{'s' if len(found) != 1 else ''}"
+            )
         finally:
-            self.table.horizontalHeader().setSectionResizeMode(QtGui.QHeaderView.Interactive)
+            self.table.horizontalHeader().setSectionResizeMode(
+                QtGui.QHeaderView.Interactive
+            )
             self.table.setSortingEnabled(True)
 
     def select_counterparts(self) -> None:

@@ -6,7 +6,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from fontlabapp.qt.properties import _DEFAULT_DRAG_DISTANCE as DEFAULT_DRAG_DISTANCE, start_drag_distance
+from fontlabapp.qt.properties import (
+    _DEFAULT_DRAG_DISTANCE as DEFAULT_DRAG_DISTANCE,
+    start_drag_distance,
+)
 
 BASE = "fontlabapp.fontui.core_pythonqt_labs.profiles."
 HANDLES = [
@@ -21,7 +24,11 @@ HANDLES = [
 
 def app_class(instance_value, class_value=None, has_instance=True):
     """Fake QApplication class: class attribute and instance() as in FontLab."""
-    instance = SimpleNamespace(startDragDistance=lambda: instance_value) if has_instance else None
+    instance = (
+        SimpleNamespace(startDragDistance=lambda: instance_value)
+        if has_instance
+        else None
+    )
     return SimpleNamespace(startDragDistance=class_value, instance=lambda: instance)
 
 
@@ -36,7 +43,9 @@ def test_start_drag_distance_when_instance_and_class_both_numbers_then_instance_
 
 def test_start_drag_distance_when_no_instance_then_class_value_then_default():
     assert start_drag_distance(app_class(0, class_value=7, has_instance=False)) == 7
-    assert start_drag_distance(app_class(0, has_instance=False)) == DEFAULT_DRAG_DISTANCE
+    assert (
+        start_drag_distance(app_class(0, has_instance=False)) == DEFAULT_DRAG_DISTANCE
+    )
 
 
 def test_start_drag_distance_when_class_has_no_instance_method_then_class_value():
@@ -46,7 +55,9 @@ def test_start_drag_distance_when_class_has_no_instance_method_then_class_value(
 
 def test_start_drag_distance_when_instance_value_not_int_then_skipped():
     assert start_drag_distance(app_class(None, class_value=6)) == 6
-    assert start_drag_distance(app_class(True, class_value=None)) == DEFAULT_DRAG_DISTANCE
+    assert (
+        start_drag_distance(app_class(True, class_value=None)) == DEFAULT_DRAG_DISTANCE
+    )
 
 
 @pytest.mark.parametrize("name", HANDLES)
@@ -65,7 +76,9 @@ LABELS = HANDLES
 
 @pytest.mark.parametrize("name", LABELS)
 @pytest.mark.parametrize("move,starts", [(9, False), (10, True), (25, True)])
-def test_drag_handle_when_class_attribute_none_then_threshold_from_instance(real_qt, name, move, starts):
+def test_drag_handle_when_class_attribute_none_then_threshold_from_instance(
+    real_qt, name, move, starts
+):
     qt, app = real_qt
     real = qt.QtGui.QApplication
 
@@ -80,7 +93,11 @@ def test_drag_handle_when_class_attribute_none_then_threshold_from_instance(real
     panel.drag_output = lambda: calls.append(1)
     left = qt.QtCore.Qt.LeftButton
     point = lambda x: SimpleNamespace(x=lambda: x, y=lambda: 0)
-    panel.export.mousePressEvent(SimpleNamespace(pos=lambda: point(0), button=lambda: left))
-    panel.export.mouseMoveEvent(SimpleNamespace(pos=lambda: point(move), buttons=lambda: left))
+    panel.export.mousePressEvent(
+        SimpleNamespace(pos=lambda: point(0), button=lambda: left)
+    )
+    panel.export.mouseMoveEvent(
+        SimpleNamespace(pos=lambda: point(move), buttons=lambda: left)
+    )
     assert bool(calls) is starts
     panel.close()

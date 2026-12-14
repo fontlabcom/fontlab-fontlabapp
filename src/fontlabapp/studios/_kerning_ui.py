@@ -37,7 +37,13 @@ def button(owner: Any, layout: Any, text: str, slot: Callable[[], Any]) -> Any:
     return widget
 
 
-def check(owner: Any, layout: Any, text: str, checked: bool, slot: Callable[[], Any] | None = None) -> Any:
+def check(
+    owner: Any,
+    layout: Any,
+    text: str,
+    checked: bool,
+    slot: Callable[[], Any] | None = None,
+) -> Any:
     box = QtGui.QCheckBox(text, owner)
     box.setAccessibleName(text)
     box.setChecked(checked)
@@ -73,8 +79,17 @@ def combo(owner: Any, items: list[str], slot: Callable[[], Any] | None = None) -
     return box
 
 
-def spin(owner: Any, low: float, high: float, value: float, *, suffix: str = "", prefix: str = "",
-         decimals: int = 0, slot: Callable[[], Any] | None = None) -> Any:
+def spin(
+    owner: Any,
+    low: float,
+    high: float,
+    value: float,
+    *,
+    suffix: str = "",
+    prefix: str = "",
+    decimals: int = 0,
+    slot: Callable[[], Any] | None = None,
+) -> Any:
     box = QtGui.QDoubleSpinBox(owner) if decimals else QtGui.QSpinBox(owner)
     if decimals:
         box.setDecimals(decimals)
@@ -87,7 +102,12 @@ def spin(owner: Any, low: float, high: float, value: float, *, suffix: str = "",
     return box
 
 
-def line_edit(owner: Any, text: str = "", placeholder: str = "", slot: Callable[[], Any] | None = None) -> Any:
+def line_edit(
+    owner: Any,
+    text: str = "",
+    placeholder: str = "",
+    slot: Callable[[], Any] | None = None,
+) -> Any:
     edit = QtGui.QLineEdit(text, owner)
     edit.setPlaceholderText(placeholder)
     edit.setAccessibleName(placeholder or text)
@@ -110,14 +130,21 @@ class Panel:
         self.subtitle = label(self.widget, self.layout)
         tool.views.append(self.reload_view)
 
-    def table(self, columns: list[str], slot: Callable[..., Any] | None = None, stretch: int = 1) -> Any:
+    def table(
+        self,
+        columns: list[str],
+        slot: Callable[..., Any] | None = None,
+        stretch: int = 1,
+    ) -> Any:
         table = fontui.glyph_table(columns, self.widget)
         if slot is not None:
             table.row_selected.connect(slot)
         self.layout.addWidget(self.tool.shell.embed(table), stretch)
         return table
 
-    def scope_box(self, layout: Any, *, plain: bool = False, title: str = "Masters") -> Any:
+    def scope_box(
+        self, layout: Any, *, plain: bool = False, title: str = "Masters"
+    ) -> Any:
         """The originals' master scope combo: current master first (the default), then all."""
         box = combo(self.widget, [], self.contain(self.refresh))
         self.scope_plain = plain
@@ -179,6 +206,7 @@ class Panel:
 
 def SortItem(text: str) -> Any:  # noqa: N802 - item factory shared with master tables
     """Keep displayed numeric text while sorting by value; load Qt only on construction."""
+
     class NumericItem(QtGui.QTableWidgetItem):
         def __lt__(self, other: Any) -> bool:
             try:
@@ -192,7 +220,13 @@ def SortItem(text: str) -> Any:  # noqa: N802 - item factory shared with master 
 class CheckTable:
     """A plain table whose first column is a tick box; ``ticked()`` lists ticked row indexes."""
 
-    def __init__(self, owner: Any, layout: Any, columns: list[str], slot: Callable[[], Any] | None = None) -> None:
+    def __init__(
+        self,
+        owner: Any,
+        layout: Any,
+        columns: list[str],
+        slot: Callable[[], Any] | None = None,
+    ) -> None:
         self.view = QtGui.QTableWidget(0, len(columns), owner)
         self.view.setHorizontalHeaderLabels(columns)
         self.view.setAccessibleName(columns[0])
@@ -204,7 +238,9 @@ class CheckTable:
         layout.addWidget(self.view, 1)
         self.filling = False
         self.slot = slot
-        self.view.itemChanged.connect(lambda *args: None if self.filling or slot is None else slot())
+        self.view.itemChanged.connect(
+            lambda *args: None if self.filling or slot is None else slot()
+        )
 
     def set_rows(self, rows: list[tuple], checked: list[bool] | None = None) -> None:
         self.filling = True
@@ -216,7 +252,11 @@ class CheckTable:
                 item = SortItem(str(value))
                 if column == 0:
                     item.setData(QtCore.Qt.UserRole, number)
-                    item.setFlags(QtCore.Qt.ItemIsUserCheckable | QtCore.Qt.ItemIsEnabled | QtCore.Qt.ItemIsSelectable)
+                    item.setFlags(
+                        QtCore.Qt.ItemIsUserCheckable
+                        | QtCore.Qt.ItemIsEnabled
+                        | QtCore.Qt.ItemIsSelectable
+                    )
                     on = bool(checked and checked[number])
                     item.setCheckState(QtCore.Qt.Checked if on else QtCore.Qt.Unchecked)
                 self.view.setItem(number, column, item)
@@ -224,20 +264,30 @@ class CheckTable:
         self.filling = False
 
     def ticked(self) -> list[int]:
-        return [self.view.item(n, 0).data(QtCore.Qt.UserRole) for n in range(get(self.view.rowCount))
-                if self.view.item(n, 0).checkState() == QtCore.Qt.Checked]
+        return [
+            self.view.item(n, 0).data(QtCore.Qt.UserRole)
+            for n in range(get(self.view.rowCount))
+            if self.view.item(n, 0).checkState() == QtCore.Qt.Checked
+        ]
 
     def set_ticked(self, numbers: set[int]) -> None:
         self.filling = True
         for n in range(get(self.view.rowCount)):
-            self.view.item(n, 0).setCheckState(QtCore.Qt.Checked if self.view.item(n, 0).data(QtCore.Qt.UserRole) in numbers else QtCore.Qt.Unchecked)
+            self.view.item(n, 0).setCheckState(
+                QtCore.Qt.Checked
+                if self.view.item(n, 0).data(QtCore.Qt.UserRole) in numbers
+                else QtCore.Qt.Unchecked
+            )
         self.filling = False
         if self.slot is not None:
             self.slot()
 
     def text(self, number: int, column: int) -> str:
-        return next(self.view.item(row, column).text() for row in range(get(self.view.rowCount))
-                    if self.view.item(row, 0).data(QtCore.Qt.UserRole) == number)
+        return next(
+            self.view.item(row, column).text()
+            for row in range(get(self.view.rowCount))
+            if self.view.item(row, 0).data(QtCore.Qt.UserRole) == number
+        )
 
 
 class PlanPanel(Panel):
@@ -271,7 +321,9 @@ class PlanPanel(Panel):
     def build_controls(self, form: Any) -> None:  # pragma: no cover - overridden
         pass
 
-    def plan(self, snapshot: Any) -> tuple[dict, list[tuple], str]:  # pragma: no cover - overridden
+    def plan(
+        self, snapshot: Any
+    ) -> tuple[dict, list[tuple], str]:  # pragma: no cover - overridden
         raise NotImplementedError
 
     def result(self, edits: dict) -> str:  # pragma: no cover - overridden
@@ -320,9 +372,13 @@ class PlanPanel(Panel):
         edits, snapshot = self.edits, self.snapshot
 
         def write() -> bool:
-            done = self.tool.write(self.UNDO or self.ACTION, self.subject(), edits, snapshot)
+            done = self.tool.write(
+                self.UNDO or self.ACTION, self.subject(), edits, snapshot
+            )
             self.tool.reload()
-            self.tool.say(self.result(edits) if done else f"{self.tool.app}: nothing changed.")
+            self.tool.say(
+                self.result(edits) if done else f"{self.tool.app}: nothing changed."
+            )
             return done
 
         done = bool(self.run(write))
@@ -333,5 +389,17 @@ class PlanPanel(Panel):
         return done
 
 
-__all__ = ["CheckTable", "Panel", "PlanPanel", "button", "check", "clipboard", "combo", "get", "label",
-           "line_edit", "row", "spin"]
+__all__ = [
+    "CheckTable",
+    "Panel",
+    "PlanPanel",
+    "button",
+    "check",
+    "clipboard",
+    "combo",
+    "get",
+    "label",
+    "line_edit",
+    "row",
+    "spin",
+]

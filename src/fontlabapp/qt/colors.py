@@ -6,6 +6,7 @@ No Qt binding is imported. Late getters retain native construction, mutation,
 signal handoff and failure order. Dialogs keep the original one-instance policy:
 accept/reject does not release ownership; only explicit disposal does.
 """
+
 from collections.abc import Callable, Iterable
 from typing import Any
 from fontlabapp.qt.properties import value
@@ -31,9 +32,12 @@ def swatch_style(channels: Iterable[int]) -> str:
     return f"background-color: rgba({red}, {green}, {blue}, {alpha});"
 
 
-def group_box_style(fill: Callable[[], str] | None,
-                    border: Callable[[], str] | None,
-                    width: Any, radius: Any) -> str | None:
+def group_box_style(
+    fill: Callable[[], str] | None,
+    border: Callable[[], str] | None,
+    width: Any,
+    radius: Any,
+) -> str | None:
     """Build optional ordered rules; no options means no stylesheet write.
 
     Color suppliers run only for their declared rule, retaining width/color and
@@ -49,9 +53,12 @@ def group_box_style(fill: Callable[[], str] | None,
     return "QGroupBox { " + " ".join(rules) + " }" if rules else None
 
 
-def color_palette(gui: Any, widget: Callable[[], Any],
-                  convert: Callable[[], Any] | None,
-                  role: Callable[[Any], Any]) -> Any:
+def color_palette(
+    gui: Any,
+    widget: Callable[[], Any],
+    convert: Callable[[], Any] | None,
+    role: Callable[[Any], Any],
+) -> Any:
     """Reset with a default palette or mutate the current palette once.
 
     Caller selects the role, converts its color and applies the resulting
@@ -72,9 +79,14 @@ class ColorDialog:
     def __init__(self) -> None:
         self.dialog: Any = None
 
-    def open(self, gui: Any, channels: Callable[[], Iterable[int]],
-             parent: Callable[[], Any], track: Callable[[], Callable],
-             selected: Callable[[], Callable]) -> None:
+    def open(
+        self,
+        gui: Any,
+        channels: Callable[[], Iterable[int]],
+        parent: Callable[[], Any],
+        track: Callable[[], Callable],
+        selected: Callable[[], Callable],
+    ) -> None:
         """Store before tracking/open; failures retain any created dialog."""
         if self.dialog is not None:
             return

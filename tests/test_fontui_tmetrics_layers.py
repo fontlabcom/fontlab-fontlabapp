@@ -16,7 +16,10 @@ class LayeredFont(EditableFont):
     def getLayer(self, name):
         if name != "Bold":
             raise KeyError(name)
-        return {"A": SimpleNamespace(width=700, bounds=(50, 0, 650, 700)), "E": SimpleNamespace(width=0)}
+        return {
+            "A": SimpleNamespace(width=700, bounds=(50, 0, 650, 700)),
+            "E": SimpleNamespace(width=0),
+        }
 
 
 def test_write_metric_when_no_layer_then_default_layer_and_label():
@@ -27,7 +30,9 @@ def test_write_metric_when_no_layer_then_default_layer_and_label():
 
 def test_write_metric_when_layer_and_undo_name_then_targets_that_layer():
     font = LayeredFont()
-    assert write_metric(font, "A", "width", 720, layer="Bold", undo_name="Spacing Studio: width A")
+    assert write_metric(
+        font, "A", "width", 720, layer="Bold", undo_name="Spacing Studio: width A"
+    )
     assert font.edits == [("A", "Bold", "Spacing Studio: width A")]
 
 
@@ -77,19 +82,30 @@ def apply_kerning(monkeypatch):
 
 
 def kerning_font(current="Regular"):
-    return SimpleNamespace(defaultLayerName=current, kerning=Pairs(), groups={}, keys=lambda: ["L", "T"])
+    return SimpleNamespace(
+        defaultLayerName=current, kerning=Pairs(), groups={}, keys=lambda: ["L", "T"]
+    )
 
 
 def test_apply_kerning_when_master_is_current_then_writes_with_label(apply_kerning):
     font = kerning_font()
-    result = apply_kerning(font, "apply", ("L", "T"), -40, undo_name="Kerning Studio: kerning L T", master="Regular")
+    result = apply_kerning(
+        font,
+        "apply",
+        ("L", "T"),
+        -40,
+        undo_name="Kerning Studio: kerning L T",
+        master="Regular",
+    )
     assert result == {("L", "T"): -40}
     assert font.kerning.applied == ["Kerning Studio: kerning L T"]
 
 
 def test_apply_kerning_when_master_not_current_then_refused_before_write(apply_kerning):
     font = kerning_font()
-    with pytest.raises(ValueError, match=r"Kerning edits on master Bold are not supported yet"):
+    with pytest.raises(
+        ValueError, match=r"Kerning edits on master Bold are not supported yet"
+    ):
         apply_kerning(font, "apply", ("L", "T"), -40, undo_name="x", master="Bold")
     assert font.kerning.applied == []
 

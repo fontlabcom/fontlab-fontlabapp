@@ -74,7 +74,13 @@ def report(rows: Rows) -> str:
     )
 
 
-def show(qt: Any, parent: Any = None, capture: Callable[[], Any] | None = None, *, embedded: bool = False) -> Any:
+def show(
+    qt: Any,
+    parent: Any = None,
+    capture: Callable[[], Any] | None = None,
+    *,
+    embedded: bool = False,
+) -> Any:
     """Open through the existing host. Keep exact callback and model owners."""
     import fly.ap.core.signals.scope as signals
     import fly.ap.qt.properties as properties
@@ -91,7 +97,11 @@ def show(qt: Any, parent: Any = None, capture: Callable[[], Any] | None = None, 
         """Own controls and stage captures before replacing visible results."""
 
         def __init__(self) -> None:
-            gui.QWidget.__init__(self, parent, core.Qt.WindowFlags(core.Qt.Tool | core.Qt.WindowStaysOnTopHint))
+            gui.QWidget.__init__(
+                self,
+                parent,
+                core.Qt.WindowFlags(core.Qt.Tool | core.Qt.WindowStaysOnTopHint),
+            )
             self.embedded = embedded
             self.snapshot: Rows = ()
             self.owned_model: Any = None
@@ -167,7 +177,10 @@ def show(qt: Any, parent: Any = None, capture: Callable[[], Any] | None = None, 
             else:
                 self.table_view.setModel(model)
             self.owned_model = model
-            if selection is not None and selection is not self.table_view.selectionModel():
+            if (
+                selection is not None
+                and selection is not self.table_view.selectionModel()
+            ):
                 selection.deleteLater()
             if old is not None:
                 old.deleteLater()
@@ -254,8 +267,8 @@ def main() -> None:
     show(qt, fl.MainWindow())
 
 
-
 def build(parent: Any) -> Any:
     """Build this retained workflow inside its lab tab."""
     from fly import qt
+
     return show(qt, parent, embedded=True)

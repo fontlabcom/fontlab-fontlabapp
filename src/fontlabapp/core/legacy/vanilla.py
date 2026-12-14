@@ -14,6 +14,7 @@ App-to-Glyport edge back. The module remains importable for legacy alias identit
 VanillaSession class fails and names its new home.
 """
 
+
 def __getattr__(name: str):
     """Reject the removed session without importing Glyport or native APIs."""
     if name != "VanillaSession":

@@ -43,9 +43,17 @@ def test_remove_navigate_find_when_records_then_sorted_wrapping(mod):
         book.navigate(None, 1)
     for title in ("b", "a", "c"):
         book.put(title, "Body " + title.upper())
-    assert book.navigate("a", 1) == "b" and book.navigate("a", -1) == "c" and book.navigate("c", 1) == "a"
+    assert (
+        book.navigate("a", 1) == "b"
+        and book.navigate("a", -1) == "c"
+        and book.navigate("c", 1) == "a"
+    )
     assert book.navigate("zzz", 1) == "a"
-    assert book.find("BODY b") == ["b"] and book.find("") == ["a", "b", "c"] and book.find("nothing") == []
+    assert (
+        book.find("BODY b") == ["b"]
+        and book.find("") == ["a", "b", "c"]
+        and book.find("nothing") == []
+    )
     book.remove("b")
     assert "b" not in book.items
     with pytest.raises(ValueError, match="existing record"):
@@ -63,8 +71,12 @@ def test_encode_decode_when_round_trip_then_equal_and_bad_input_keeps_data(mod):
     assert other.items == book.items
     keep = mod.Notebook()
     keep.put("keep", "k")
-    for bad, message in (('{"a": 1, "a": 2}', "Duplicate"), ("[1]", "JSON object"), ('{"a": 1}', "must be text"),
-                         ('{"": "x"}', "single-line")):
+    for bad, message in (
+        ('{"a": 1, "a": 2}', "Duplicate"),
+        ("[1]", "JSON object"),
+        ('{"a": 1}', "must be text"),
+        ('{"": "x"}', "single-line"),
+    ):
         with pytest.raises(ValueError, match=message):
             keep.decode(bad)
         assert keep.items == {"keep": "k"}
@@ -166,11 +178,16 @@ def test_panel_when_exported_and_loaded_then_json_round_trips(notebook, tmp_path
     assert not panel.collection_dirty and not panel.dirty
     panel.destination.setText(str(tmp_path / "a.py"))
     click(panel, qt, "Export Snippet")
-    assert (tmp_path / "a.py").read_text() == "# a\nA = 1\n" and "Snippet exported" in panel.status.text()
+    assert (
+        tmp_path / "a.py"
+    ).read_text() == "# a\nA = 1\n" and "Snippet exported" in panel.status.text()
     other = module.show(qt, parent, embedded=True)
     other.source.setText(str(tmp_path / "book.json"))
     click(other, qt, "Load JSON")
-    assert other.current == "a" and other.status.text() == "Notebook loaded. No code was executed."
+    assert (
+        other.current == "a"
+        and other.status.text() == "Notebook loaded. No code was executed."
+    )
     other.source.setText("rel.json")
     click(other, qt, "Load JSON")
     assert "absolute source" in other.status.text()
@@ -196,7 +213,11 @@ def test_panel_when_copy_then_editor_text_on_clipboard(notebook, monkeypatch):
     module, qt, parent = notebook
     panel = module.show(qt, parent, embedded=True)
     copied = []
-    monkeypatch.setattr(qt.QtGui.QApplication, "clipboard", staticmethod(lambda: NS(setText=copied.append)))
+    monkeypatch.setattr(
+        qt.QtGui.QApplication,
+        "clipboard",
+        staticmethod(lambda: NS(setText=copied.append)),
+    )
     type_record(panel, "a", "A = 1")
     click(panel, qt, "Copy")
     assert copied == ["A = 1"]
@@ -206,7 +227,10 @@ def test_panel_close_failures_and_main_build(notebook, monkeypatch):
     module, qt, parent = notebook
     panel = module.show(qt, parent, embedded=True)
     event = NS(ignored=False)
-    event.ignore, event.accept = (lambda: setattr(event, "ignored", True)), (lambda: None)
+    event.ignore, event.accept = (
+        (lambda: setattr(event, "ignored", True)),
+        (lambda: None),
+    )
     panel.editor.setPlainText("draft")
     panel.closeEvent(event)
     assert event.ignored
@@ -217,7 +241,11 @@ def test_panel_close_failures_and_main_build(notebook, monkeypatch):
     assert window.isVisible()
     window.close()
     module._PANELS.clear()
-    monkeypatch.setattr(qt.QtGui, "QLineEdit", lambda *a: (_ for _ in ()).throw(RuntimeError("no entry")))
+    monkeypatch.setattr(
+        qt.QtGui,
+        "QLineEdit",
+        lambda *a: (_ for _ in ()).throw(RuntimeError("no entry")),
+    )
     with pytest.raises(RuntimeError, match="no entry"):
         module.show(qt, parent)
     assert module._PANELS == []
@@ -232,7 +260,9 @@ def test_panel_close_failures_and_main_build(notebook, monkeypatch):
     "character,refused",
     [("퟿", False), ("\ud800", True), ("\udfff", True), ("", False)],
 )
-def test_check_text_when_character_at_surrogate_range_edge_then_only_lone_surrogates_refused(mod, character, refused):
+def test_check_text_when_character_at_surrogate_range_edge_then_only_lone_surrogates_refused(
+    mod, character, refused
+):
     if refused:
         with pytest.raises(ValueError, match="lone surrogate"):
             mod.check_text("a" + character)
@@ -240,7 +270,9 @@ def test_check_text_when_character_at_surrogate_range_edge_then_only_lone_surrog
         assert mod.check_text("a" + character) == "a" + character
 
 
-def test_navigate_when_current_missing_then_forward_starts_first_and_backward_starts_last(mod):
+def test_navigate_when_current_missing_then_forward_starts_first_and_backward_starts_last(
+    mod,
+):
     book = mod.Notebook()
     for title in ("b", "a", "c"):
         book.put(title, "x")

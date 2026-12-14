@@ -350,7 +350,9 @@ BLOCKS_TEXT = (
 
 BLOCKS = [
     (int(a, 16), int(b, 16), name)
-    for (a, b, name) in (line.split(" ", 2) for line in BLOCKS_TEXT.strip().splitlines())
+    for (a, b, name) in (
+        line.split(" ", 2) for line in BLOCKS_TEXT.strip().splitlines()
+    )
 ]
 
 __all__ = ["BLOCKS", "BLOCKS_TEXT"]

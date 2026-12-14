@@ -334,7 +334,11 @@ def fingerprint(font: Any, names: list[str] | tuple[str, ...], read: Any = None)
     for part in (
         lambda: sorted(font.keys()),
         lambda: read_metrics(font),
-        lambda: font.kerning_digest() if hasattr(font, "kerning_digest") else sorted(font.kerning.items()),
+        lambda: (
+            font.kerning_digest()
+            if hasattr(font, "kerning_digest")
+            else sorted(font.kerning.items())
+        ),
         lambda: sorted((k, tuple(v)) for k, v in font.groups.items()),
         lambda: font.features.text or "",
     ):
@@ -351,7 +355,14 @@ def fingerprint(font: Any, names: list[str] | tuple[str, ...], read: Any = None)
             shape = (read or outline)(font, name).recording
         except Exception as error:
             shape = type(error).__name__
-        parts.append((name, getattr(glyph, "width", None), tuple(getattr(glyph, "unicodes", ()) or ()), shape))
+        parts.append(
+            (
+                name,
+                getattr(glyph, "width", None),
+                tuple(getattr(glyph, "unicodes", ()) or ()),
+                shape,
+            )
+        )
     return sha1(repr(parts).encode("utf-8")).hexdigest()
 
 
@@ -369,8 +380,16 @@ def _relayer(
     placed, new_spans, x = [], [], run[0].x if run else 0.0
     for i, glyph in enumerate(run):
         width, default = own[i][0], default_widths[i]
-        span = spans[i] if width is None or default is None else max(spans[i] - default + width, 0.0)
-        advance = glyph.advance if width is None or default is None else glyph.advance - default + width
+        span = (
+            spans[i]
+            if width is None or default is None
+            else max(spans[i] - default + width, 0.0)
+        )
+        advance = (
+            glyph.advance
+            if width is None or default is None
+            else glyph.advance - default + width
+        )
         placed.append(replace(glyph, x=x, advance=advance))
         new_spans.append(span)
         x += span
@@ -378,7 +397,10 @@ def _relayer(
 
 
 def break_rows(
-    run: tuple[shaping.PlacedGlyph, ...], widths: list[float], width: float | None, direction: str
+    run: tuple[shaping.PlacedGlyph, ...],
+    widths: list[float],
+    width: float | None,
+    direction: str,
 ) -> list[tuple[int, float]]:
     """Return ``(row, x)`` per glyph of ``run`` (visual order), rows at most ``width``.
 
@@ -414,7 +436,9 @@ class TMetricsModel:
     selected: int | None = None
     wrap_width: float | None = None  # font units
     layer: str | None = None  # None or the default layer: read the font itself
-    _outlines: dict[tuple[int, str], tuple[Any, Any]] | None = field(default=None, repr=False)
+    _outlines: dict[tuple[int, str], tuple[Any, Any]] | None = field(
+        default=None, repr=False
+    )
 
     @property
     def plain_font(self) -> Any:
@@ -428,7 +452,11 @@ class TMetricsModel:
         Shaping, kerning and font info always come from the font; a missing
         layer reads as the font so the view stays usable and the status names it.
         """
-        if self.layer is None or self.font is None or self.layer == getattr(self.font, "defaultLayerName", None):
+        if (
+            self.layer is None
+            or self.font is None
+            or self.layer == getattr(self.font, "defaultLayerName", None)
+        ):
             return self.plain_font
         try:
             return self.font.getLayer(self.layer)
@@ -471,7 +499,9 @@ class TMetricsModel:
         self.result, self.status = self._shape()
         self._place()
         if self.selected is not None:
-            self.selected = min(self.selected, len(self.cells) - 1) if self.cells else None
+            self.selected = (
+                min(self.selected, len(self.cells) - 1) if self.cells else None
+            )
 
     def _shape(self) -> tuple[shaping.GlyphRunResult | None, str]:
         settings = self.settings
@@ -524,7 +554,12 @@ class TMetricsModel:
             end = run[i + 1].x if i + 1 < len(run) else placed.x + placed.advance
             spans.append(max(end - placed.x, 0.0))
         if source is not self.plain_font:
-            run, spans = _relayer(run, spans, own, [sidebearings(self.font, p.name, self.outline_of)[0] for p in run])
+            run, spans = _relayer(
+                run,
+                spans,
+                own,
+                [sidebearings(self.font, p.name, self.outline_of)[0] for p in run],
+            )
         rows = break_rows(run, spans, self.wrap_width, self.settings.direction)
         cells = []
         for i, placed in enumerate(run):
@@ -572,7 +607,11 @@ class TMetricsModel:
         width = max(viewport_width, max(row_widths) * scale + 2 * MARGIN)
         origins = []
         for c in self.cells:
-            left = MARGIN if self.settings.direction == "ltr" else width - MARGIN - row_widths[c.row] * scale
+            left = (
+                MARGIN
+                if self.settings.direction == "ltr"
+                else width - MARGIN - row_widths[c.row] * scale
+            )
             baseline = MARGIN + c.row * row_height + metrics.top * scale
             origins.append((left + c.x * scale, baseline))
         height = 2 * MARGIN + max(self.rows, 1) * row_height - ROW_GAP
@@ -638,4 +677,8 @@ class TMetricsModel:
         names = [c.name for c in self.cells]
         digest = fingerprint(self.font, names, self.outline_of)
         source = self.source
-        return digest if source is self.plain_font else digest + fingerprint(source, names, self.outline_of)
+        return (
+            digest
+            if source is self.plain_font
+            else digest + fingerprint(source, names, self.outline_of)
+        )

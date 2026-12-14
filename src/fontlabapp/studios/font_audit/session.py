@@ -48,8 +48,16 @@ def font_metrics(package: Any) -> list[tuple]:
     rows = []
     for master in package.masters:
         metrics = fontlab.FontMetrics(package, master)
-        rows.append((master, metrics.ascender, metrics.capsHeight, metrics.xHeight, metrics.descender,
-                     len(package.kerning(master))))
+        rows.append(
+            (
+                master,
+                metrics.ascender,
+                metrics.capsHeight,
+                metrics.xHeight,
+                metrics.descender,
+                len(package.kerning(master)),
+            )
+        )
     return rows
 
 
@@ -124,4 +132,12 @@ class Studio:
         return list(self._select(list(names), package_id=package_id))
 
 
-__all__ = ["APP", "ERRORS", "REFRESH_FIRST", "STALE", "Studio", "font_metrics", "selected_names"]
+__all__ = [
+    "APP",
+    "ERRORS",
+    "REFRESH_FIRST",
+    "STALE",
+    "Studio",
+    "font_metrics",
+    "selected_names",
+]

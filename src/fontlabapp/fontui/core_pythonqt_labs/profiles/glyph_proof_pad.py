@@ -30,7 +30,6 @@ HELP = (
 )
 
 
-
 def check_names(names: tuple[str, ...]) -> tuple[str, ...]:
     """Refuse names that cannot survive plain-text proof transfer exactly."""
     if len(set(names)) != len(names):
@@ -290,8 +289,8 @@ def main() -> Any:
     return scripting.show_script_dialog(panel_type(qt), KEY)
 
 
-
 def build(parent: Any) -> Any:
     """Build this retained workflow inside its lab tab."""
     from fly import qt
+
     return panel_type(qt)(parent)

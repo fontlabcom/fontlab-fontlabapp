@@ -18,7 +18,9 @@ def panel_type(core: Any, gui: Any) -> type:
         def __init__(self, parent: Any, capture: Any, part: int) -> None:
             if part not in (2, 3):
                 raise ValueError("Choose original sliders part2 or part3.")
-            gui.QWidget.__init__(self, parent, core.Qt.Window | core.Qt.WindowStaysOnTopHint)
+            gui.QWidget.__init__(
+                self, parent, core.Qt.Window | core.Qt.WindowStaysOnTopHint
+            )
             self.part, self.capture = part, capture
             self.key = f"slider_spacing_{part}"
             self.closed = self.dead = self.busy = False

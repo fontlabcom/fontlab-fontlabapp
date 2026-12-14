@@ -49,8 +49,12 @@ def test_display_when_values_vary_then_text_is_normalised(imod):
     assert imod._display("postscriptStemSnapH", [10.0, 20.5]) == "10 20.5", (
         "stem lists are space separated with whole floats trimmed"
     )
-    assert imod._display("openTypeOS2Panose", [2, 0]) == "2 0", "panose lists are space separated"
-    assert imod._display("unitsPerEm", 1000.0) == "1000", "integer fields drop the float tail"
+    assert imod._display("openTypeOS2Panose", [2, 0]) == "2 0", (
+        "panose lists are space separated"
+    )
+    assert imod._display("unitsPerEm", 1000.0) == "1000", (
+        "integer fields drop the float tail"
+    )
     assert imod._display("familyName", "x") == "x", "plain strings pass through"
     assert imod._number_text(3.0) == "3", "whole floats are shown as integers"
     assert imod._number_text("s") == "s", "non-numbers pass through unchanged"
@@ -76,12 +80,20 @@ def test_number_when_finite_then_int_or_float_else_error(imod):
 
 
 def test_parse_when_blank_or_typed_then_value_by_field_kind(imod):
-    assert imod._parse("openTypeOS2Panose", " ") is None, "blank panose clears the field"
-    assert imod._parse("openTypeOS2Panose", "1 2") == [1, 2], "panose parses as an int list"
+    assert imod._parse("openTypeOS2Panose", " ") is None, (
+        "blank panose clears the field"
+    )
+    assert imod._parse("openTypeOS2Panose", "1 2") == [1, 2], (
+        "panose parses as an int list"
+    )
     assert imod._parse("postscriptStemSnapV", "") == [], "blank stems mean none"
-    assert imod._parse("postscriptStemSnapV", "5 6.5") == [5, 6.5], "stems parse as numbers"
+    assert imod._parse("postscriptStemSnapV", "5 6.5") == [5, 6.5], (
+        "stems parse as numbers"
+    )
     assert imod._parse("unitsPerEm", "") is None, "blank integer field clears it"
-    assert imod._parse("openTypeOS2WeightClass", "400") == 400, "integer fields parse as int"
+    assert imod._parse("openTypeOS2WeightClass", "400") == 400, (
+        "integer fields parse as int"
+    )
     assert imod._parse("ascender", "") is None, "blank metric clears it"
     assert imod._parse("ascender", "7") == 7.0, "metric fields parse as numbers"
     assert imod._parse("familyName", "Q") == "Q", "text fields pass through"
@@ -90,11 +102,19 @@ def test_parse_when_blank_or_typed_then_value_by_field_kind(imod):
 def test_init_when_built_then_fields_show_font_values(imod):
     editor, _, _ = make(imod)
     assert editor.fields["familyName"].text == "Fam", "family name shows the font value"
-    assert editor.fields["unitsPerEm"].text == "1000", "units per em shows as an integer"
+    assert editor.fields["unitsPerEm"].text == "1000", (
+        "units per em shows as an integer"
+    )
     assert editor.fields["ascender"].text == "800.0", "metrics keep their float text"
-    assert editor.fields["note"].plain_text == "a note", "multiline fields use plain text"
-    assert editor.fields["postscriptStemSnapH"].text == "10 20.5", "stems show space separated"
-    assert editor.fields["openTypeOS2Panose"].text == "2 0 5", "panose shows space separated"
+    assert editor.fields["note"].plain_text == "a note", (
+        "multiline fields use plain text"
+    )
+    assert editor.fields["postscriptStemSnapH"].text == "10 20.5", (
+        "stems show space separated"
+    )
+    assert editor.fields["openTypeOS2Panose"].text == "2 0 5", (
+        "panose shows space separated"
+    )
     assert editor.diagnostic.text.startswith("Edits are staged until Apply"), (
         "the hint explains that edits are staged"
     )
@@ -110,8 +130,12 @@ def test_apply_when_text_field_edited_then_one_batch_and_callback(imod):
         "one named batch carries only the changed field"
     )
     assert seen == [(font, {"familyName": "New"})], seen
-    assert editor.diagnostic.text == "Applied font information.", "success message is shown"
-    assert editor.source_text["familyName"] == "New", "the applied text becomes the new baseline"
+    assert editor.diagnostic.text == "Applied font information.", (
+        "success message is shown"
+    )
+    assert editor.source_text["familyName"] == "New", (
+        "the applied text becomes the new baseline"
+    )
 
 
 def test_apply_when_multiline_and_numeric_edited_then_typed_values_applied(imod):
@@ -165,7 +189,9 @@ def test_apply_when_backend_raises_then_message_shown(imod):
     info.apply = fail
     editor.fields["familyName"].setText("Z")
     assert editor.apply() is False, "a backend failure fails the apply"
-    assert editor.diagnostic.text == "native refused", "the backend message is shown verbatim"
+    assert editor.diagnostic.text == "native refused", (
+        "the backend message is shown verbatim"
+    )
 
 
 def test_apply_when_callback_raises_then_status_mentions_it(imod):
@@ -217,7 +243,9 @@ def test_revert_when_clicked_then_staged_text_discarded(imod):
     editor.fields["note"].setPlainText("typed note")
     editor.revert_button.clicked.emit()
     assert editor.fields["familyName"].text == "Fam", "revert restores the line edit"
-    assert editor.fields["note"].plain_text == "a note", "revert restores the multiline text"
+    assert editor.fields["note"].plain_text == "a note", (
+        "revert restores the multiline text"
+    )
 
 
 def test_changed_when_edits_staged_then_kept_and_user_told(imod):
@@ -263,7 +291,9 @@ def ui(monkeypatch):
 def test_factories_when_called_then_each_builds_its_editor(ui):
     model = fq.FontModel(fq.ufo_font())
     info = Info(
-        __import__("fontlabapp.fontui.fontinfo", fromlist=["x"]).FontInfoEditor.FIELD_LABELS
+        __import__(
+            "fontlabapp.fontui.fontinfo", fromlist=["x"]
+        ).FontInfoEditor.FIELD_LABELS
     )
     model.info = info
     ufo = fq.ufo_font()
@@ -312,17 +342,45 @@ def test_construct_when_init_fails_before_widget_then_error_raised_without_close
 
 
 def test_all_when_listed_then_matches_public_factories(ui):
-    assert sorted(set(ui.__all__) - {
-        "BrowserState", "FontListState", "designspace_panel", "features_editor",
-        "font_browser", "glyph_browser", "glyph_preview", "outline", "viewport",
-        "app_shell", "glyph_table", "layer_is_hinted",
-        "current_font", "follow_history", "kerning_snapshot", "metrics_preview", "write_kerning",
-        "metrics_window", "remove_hints", "glyph_view",
-        "anchor_component_studio", "category_report", "owned_panel_type",
-        "hint_tools_window", "raise_ascender_tab", "outline_generators_backends",
-        "cleanup_failed_window", "show_outline_compatibility", "outline_studio", "show_node_editor", "duplicate_nodes",
-        "identity_panel", "identity_route", "identity_studio",
-    }) == [
+    assert sorted(
+        set(ui.__all__)
+        - {
+            "BrowserState",
+            "FontListState",
+            "designspace_panel",
+            "features_editor",
+            "font_browser",
+            "glyph_browser",
+            "glyph_preview",
+            "outline",
+            "viewport",
+            "app_shell",
+            "glyph_table",
+            "layer_is_hinted",
+            "current_font",
+            "follow_history",
+            "kerning_snapshot",
+            "metrics_preview",
+            "write_kerning",
+            "metrics_window",
+            "remove_hints",
+            "glyph_view",
+            "anchor_component_studio",
+            "category_report",
+            "owned_panel_type",
+            "hint_tools_window",
+            "raise_ascender_tab",
+            "outline_generators_backends",
+            "cleanup_failed_window",
+            "show_outline_compatibility",
+            "outline_studio",
+            "show_node_editor",
+            "duplicate_nodes",
+            "identity_panel",
+            "identity_route",
+            "identity_studio",
+        }
+    ) == [
         "batch_panel",
         "core_pythonqt_lab",
         "font_info_editor",
@@ -336,14 +394,34 @@ def test_all_when_listed_then_matches_public_factories(ui):
     )
 
 
-
 @pytest.mark.parametrize(
     "case",
-    ["ordinary-pair", "setup-keyboardinterrupt", "setup-systemexit", "cleanup-keyboardinterrupt", "cleanup-systemexit", "cleanup-false-refusal"],
+    [
+        "ordinary-pair",
+        "setup-keyboardinterrupt",
+        "setup-systemexit",
+        "cleanup-keyboardinterrupt",
+        "cleanup-systemexit",
+        "cleanup-false-refusal",
+    ],
 )
-def test_construct_when_cleanup_fails_then_exact_ordered_errors_and_owner_survive(ui, case):
-    original = KeyboardInterrupt("setup interruption") if case == "setup-keyboardinterrupt" else SystemExit(17) if case == "setup-systemexit" else ValueError("setup failure")
-    cleanup = KeyboardInterrupt("cleanup interruption") if case == "cleanup-keyboardinterrupt" else SystemExit(23) if case == "cleanup-systemexit" else RuntimeError("cleanup failure")
+def test_construct_when_cleanup_fails_then_exact_ordered_errors_and_owner_survive(
+    ui, case
+):
+    original = (
+        KeyboardInterrupt("setup interruption")
+        if case == "setup-keyboardinterrupt"
+        else SystemExit(17)
+        if case == "setup-systemexit"
+        else ValueError("setup failure")
+    )
+    cleanup = (
+        KeyboardInterrupt("cleanup interruption")
+        if case == "cleanup-keyboardinterrupt"
+        else SystemExit(23)
+        if case == "cleanup-systemexit"
+        else RuntimeError("cleanup failure")
+    )
     original.add_note("original setup note")
     cleanup.add_note("original cleanup note")
     allocated, close_calls = [], []
@@ -365,13 +443,26 @@ def test_construct_when_cleanup_fails_then_exact_ordered_errors_and_owner_surviv
         ui._construct(Half)
     except BaseException as caught:
         captured = caught
-    assert isinstance(captured, BaseExceptionGroup), "real construction must retain ordered setup and cleanup errors"
-    expected_type = BaseExceptionGroup if isinstance(original, (KeyboardInterrupt, SystemExit)) or (case != "cleanup-false-refusal" and isinstance(cleanup, (KeyboardInterrupt, SystemExit))) else ExceptionGroup
+    assert isinstance(captured, BaseExceptionGroup), (
+        "real construction must retain ordered setup and cleanup errors"
+    )
+    expected_type = (
+        BaseExceptionGroup
+        if isinstance(original, (KeyboardInterrupt, SystemExit))
+        or (
+            case != "cleanup-false-refusal"
+            and isinstance(cleanup, (KeyboardInterrupt, SystemExit))
+        )
+        else ExceptionGroup
+    )
     assert type(captured) is expected_type
     assert len(captured.exceptions) == 2 and captured.exceptions[0] is original
     if case == "cleanup-false-refusal":
         assert type(captured.exceptions[1]) is RuntimeError
-        assert str(captured.exceptions[1]) == "Owned widget refused factory failure cleanup"
+        assert (
+            str(captured.exceptions[1])
+            == "Owned widget refused factory failure cleanup"
+        )
     else:
         assert captured.exceptions[1] is cleanup
         assert cleanup.__notes__ == ["original cleanup note"]
@@ -390,7 +481,9 @@ def test_construct_when_cleanup_fails_then_exact_ordered_errors_and_owner_surviv
     [(None, KeyboardInterrupt), (0, SystemExit)],
     ids=["cleanup-none-original-keyboardinterrupt", "cleanup-zero-original-systemexit"],
 )
-def test_construct_when_cleanup_acknowledged_then_exact_public_error_reraised(ui, answer, original_type):
+def test_construct_when_cleanup_acknowledged_then_exact_public_error_reraised(
+    ui, answer, original_type
+):
     original = original_type(17)
     original.add_note("public setup note")
     allocated, close_calls = [], []
@@ -412,7 +505,9 @@ def test_construct_when_cleanup_acknowledged_then_exact_public_error_reraised(ui
         ui._construct(Half)
     except BaseException as caught:
         captured = caught
-    assert captured is original, "normal None or numeric0 cleanup reraises the exact public error"
+    assert captured is original, (
+        "normal None or numeric0 cleanup reraises the exact public error"
+    )
     assert captured.__notes__ == ["public setup note"]
     assert len(allocated) == 1 and close_calls == allocated
     assert not allocated[0].widget.shown and allocated[0].widget.deleted
@@ -420,22 +515,28 @@ def test_construct_when_cleanup_acknowledged_then_exact_public_error_reraised(ui
         assert original.code == 17
 
 
-
-@pytest.mark.parametrize("case", ['nested-original'])
-def test_construct_when_nested_original_group_and_cleanup_fail_then_exact_members_owner_notes_survive(ui, case):
-    original = BaseExceptionGroup("nested setup", [ValueError("first"), KeyboardInterrupt("second")])
+@pytest.mark.parametrize("case", ["nested-original"])
+def test_construct_when_nested_original_group_and_cleanup_fail_then_exact_members_owner_notes_survive(
+    ui, case
+):
+    original = BaseExceptionGroup(
+        "nested setup", [ValueError("first"), KeyboardInterrupt("second")]
+    )
     original.add_note("keep nested original")
     cleanup = RuntimeError("cleanup exact")
     cleanup.add_note("keep cleanup")
     allocated, calls = [], []
+
     class Half:
         def __init__(self):
             allocated.append(self)
             self.widget = fq.FakeWidget()
             raise original
+
         def close(self):
             calls.append(self)
             raise cleanup
+
     captured = None
     try:
         ui._construct(Half)
@@ -443,28 +544,37 @@ def test_construct_when_nested_original_group_and_cleanup_fail_then_exact_member
         captured = caught
     assert isinstance(captured, BaseExceptionGroup)
     assert captured.exceptions == (original, cleanup) and captured.owner is allocated[0]
-    assert original.__notes__ == ["keep nested original"] and cleanup.__notes__ == ["keep cleanup"]
+    assert original.__notes__ == ["keep nested original"] and cleanup.__notes__ == [
+        "keep cleanup"
+    ]
     assert calls == allocated and len(calls) == 1
 
 
-
-@pytest.mark.parametrize("case", ['restored-owner'])
-def test_construct_when_retained_owner_recovers_then_original_group_is_unchanged(ui, case):
-    original, cleanup = ValueError("setup owner retained"), RuntimeError("cleanup pending")
+@pytest.mark.parametrize("case", ["restored-owner"])
+def test_construct_when_retained_owner_recovers_then_original_group_is_unchanged(
+    ui, case
+):
+    original, cleanup = (
+        ValueError("setup owner retained"),
+        RuntimeError("cleanup pending"),
+    )
     original.add_note("retain setup note")
     allocated, calls = [], []
     pending = [True]
+
     class Half:
         def __init__(self):
             allocated.append(self)
             self.widget = fq.FakeWidget()
             raise original
+
         def close(self):
             calls.append(self)
             if pending[0]:
                 raise cleanup
             self.widget.hide()
             self.widget.deleteLater()
+
     captured = None
     try:
         ui._construct(Half)
@@ -476,15 +586,21 @@ def test_construct_when_retained_owner_recovers_then_original_group_is_unchanged
     captured.owner.close()
     assert calls == [allocated[0], allocated[0]]
     assert not allocated[0].widget.shown and allocated[0].widget.deleted
-    assert captured.exceptions == (original, cleanup) and original.__notes__ == ["retain setup note"]
+    assert captured.exceptions == (original, cleanup) and original.__notes__ == [
+        "retain setup note"
+    ]
 
 
-
-@pytest.mark.parametrize("case", ['normal-construction', 'normal-cleanup', 'grouped-cleanup'])
-def test_construct_when_cold_cleanup_branch_runs_then_no_host_or_peer_import_occurs(ui, tmp_path, case):
+@pytest.mark.parametrize(
+    "case", ["normal-construction", "normal-cleanup", "grouped-cleanup"]
+)
+def test_construct_when_cold_cleanup_branch_runs_then_no_host_or_peer_import_occurs(
+    ui, tmp_path, case
+):
     import subprocess
     import sys
     from pathlib import Path
+
     code = """import sys
 from pathlib import Path
 forbidden = ('PythonQt', 'fontlab', 'FL', 'fontgate', 'fontpr', 'fontlab_fontport', 'fontlab_glyport')
@@ -525,12 +641,29 @@ print('cold actual factory import/cleanup PASS')
 
     # Resolve fontlabapp exactly as this process did, whatever editable install exists.
     env = {**os.environ, "PYTHONPATH": str(Path(ui.__file__).resolve().parents[2])}
-    done = subprocess.run([sys.executable, "-s", "-B", "-c", code, case, str(Path(ui.__file__).resolve())], cwd=tmp_path, env=env, capture_output=True, text=True, check=False)
+    done = subprocess.run(
+        [
+            sys.executable,
+            "-s",
+            "-B",
+            "-c",
+            code,
+            case,
+            str(Path(ui.__file__).resolve()),
+        ],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
     assert done.returncode == 0, done.stdout + done.stderr
     assert done.stdout.strip() == "cold actual factory import/cleanup PASS"
 
 
 def test_window_when_created_then_compact_panel_metrics(imod):
     window = make(imod)[0]
-    assert [a for c, a in window.layout.calls if c == "setContentsMargins"] == [(6, 6, 6, 6)]
+    assert [a for c, a in window.layout.calls if c == "setContentsMargins"] == [
+        (6, 6, 6, 6)
+    ]
     assert [a for c, a in window.layout.calls if c == "setSpacing"] == [(4,)]

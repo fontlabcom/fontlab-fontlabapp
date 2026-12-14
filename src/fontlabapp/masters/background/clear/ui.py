@@ -56,7 +56,9 @@ def panel_type(core: Any, gui: Any, masters: bool) -> type:
             self.last_error = f"{type(error).__name__}: {error}"
             self.invalidate()
             if self.status is not None and not self.dead:
-                self.status.setText(append_note("Error: " + self.last_error, self.pending_disclosure))
+                self.status.setText(
+                    append_note("Error: " + self.last_error, self.pending_disclosure)
+                )
 
         def refresh(self) -> None:
             """Explicitly reread the bound font; keep the original checkbox/scope."""
@@ -85,17 +87,21 @@ def panel_type(core: Any, gui: Any, masters: bool) -> type:
             result = None
             try:
                 result = self.backend.apply(
-                    self.facts, self.masters, disclosure=self.pending_disclosure,
+                    self.facts,
+                    self.masters,
+                    disclosure=self.pending_disclosure,
                 )
                 if self.closed:
                     return
                 self.facts = self.backend.capture()
                 render(self, gui)
                 self.last_result, self.last_error = result, ""
-                self.status.setText(append_note(
-                    f"Removed {result['backgrounds']} backgrounds from {result['layers']} layers",
-                    self.pending_disclosure,
-                ))
+                self.status.setText(
+                    append_note(
+                        f"Removed {result['backgrounds']} backgrounds from {result['layers']} layers",
+                        self.pending_disclosure,
+                    )
+                )
             except Exception as error:  # noqa: BLE001 - retain failed/partial diagnosis
                 self.failure(
                     RuntimeError(

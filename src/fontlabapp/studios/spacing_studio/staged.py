@@ -47,8 +47,14 @@ class Staged:
         self.studio = panel.studio
         self.request: Any = None
         self.accepted: Any = None
-        self.action = next((getattr(panel, method) for _, method in ACTIONS.values()
-                            if hasattr(panel, method)), panel.refresh)
+        self.action = next(
+            (
+                getattr(panel, method)
+                for _, method in ACTIONS.values()
+                if hasattr(panel, method)
+            ),
+            panel.refresh,
+        )
 
     def draft(self) -> tuple:
         fields = []
@@ -87,15 +93,22 @@ class Staged:
         if names and studio.preview is not None:
             studio.preview.set_text("/" + "/".join(names))
         backend = advance_widths_backends()
-        changed = [row.glyph for row in rows if row.plan is not None and row.plan.changed]
+        changed = [
+            row.glyph for row in rows if row.plan is not None and row.plan.changed
+        ]
         facts = backend.history.scan_auto_facts(studio.package())
         note = backend.panel.rebuild_note(backend.panel.auto_dependants(facts, changed))
         if note and not panel.bases_allowed():
-            studio.say(f'Refused. {note}. Tick "Edit bases of auto glyphs anyway" to go on.')
+            studio.say(
+                f'Refused. {note}. Tick "Edit bases of auto glyphs anyway" to go on.'
+            )
             return False
         self.request = (action, planner, names, options, panel.bases_allowed())
         self.accepted = (studio.package(), list(rows), self.draft(), self.targets(rows))
-        studio.say("Preview ready. Review the rows, then Apply Changes." + (f" {note}" if note else ""))
+        studio.say(
+            "Preview ready. Review the rows, then Apply Changes."
+            + (f" {note}" if note else "")
+        )
         return True
 
     def targets(self, rows: Any) -> tuple:
@@ -104,18 +117,28 @@ class Staged:
         return tuple(getattr(layer, "id", id(layer)) for layer in layers)
 
     def ready(self) -> bool:
-        return (self.request is not None and self.accepted[2] == self.draft()
-                and any(row.plan is not None and row.plan.changed for row in self.accepted[1]))
+        return (
+            self.request is not None
+            and self.accepted[2] == self.draft()
+            and any(
+                row.plan is not None and row.plan.changed for row in self.accepted[1]
+            )
+        )
 
     def apply(self) -> bool:
         if not self.ready():
             raise ValueError("Preview the current controls before applying changes.")
         action, planner, names, options, allow = self.request
         package, rows, _, targets = self.accepted
-        if (self.studio.package() is not package or self.targets(rows) != targets
-                or self.studio.plan(planner, names, **options) != rows):
+        if (
+            self.studio.package() is not package
+            or self.targets(rows) != targets
+            or self.studio.plan(planner, names, **options) != rows
+        ):
             self.request = None
-            raise ValueError("The font or source layers changed since preview; preview again.")
+            raise ValueError(
+                "The font or source layers changed since preview; preview again."
+            )
         self.request = None
         return self.studio.apply(action, planner, names, **options, allow_bases=allow)
 
@@ -133,27 +156,43 @@ def bind(studio: Any) -> None:
     for view in studio.views:
         panel = view.__self__
         if not panel.WRITES:
-            shell.set_actions(panel.widget, refresh=studio.reload, preview=panel.show_strings)
+            shell.set_actions(
+                panel.widget, refresh=studio.reload, preview=panel.show_strings
+            )
             for button in buttons(panel.layout):
                 if value(button.text) == "Open TMetrics window":
                     button.clicked.disconnect()
-                    shell.connect(button.clicked, lambda *args, panel=panel: open_window(panel))
+                    shell.connect(
+                        button.clicked, lambda *args, panel=panel: open_window(panel)
+                    )
             raw = QtGui.QPushButton("Open raw spacing preview", panel.widget)
             panel.layout.addWidget(raw)
-            shell.connect(raw.clicked, lambda *args, panel=panel: panel.guard(lambda: open_raw(panel)))
+            shell.connect(
+                raw.clicked,
+                lambda *args, panel=panel: panel.guard(lambda: open_raw(panel)),
+            )
             selection = QtGui.QPushButton("Preview selected layers", panel.widget)
             panel.layout.addWidget(selection)
-            shell.connect(selection.clicked, lambda *args, panel=panel: selected_offset(panel))
-            shell.connect(panel.offset_box.valueChanged, lambda *args, panel=panel: update_offset(panel))
+            shell.connect(
+                selection.clicked, lambda *args, panel=panel: selected_offset(panel)
+            )
+            shell.connect(
+                panel.offset_box.valueChanged,
+                lambda *args, panel=panel: update_offset(panel),
+            )
             panel.table.row_selected.disconnect(panel.row_chosen)
-            panel.table.row_selected.connect(lambda name, layer=None, panel=panel: show_layer(panel, name, layer))
+            panel.table.row_selected.connect(
+                lambda name, layer=None, panel=panel: show_layer(panel, name, layer)
+            )
             continue
         staged = panel.staged = Staged(panel)
         for field in vars(panel).values():
             if isinstance(field, QtGui.QLineEdit):
                 shell.connect(field.textChanged, lambda *args: shell._update_actions())
             elif isinstance(field, QtGui.QComboBox):
-                shell.connect(field.currentIndexChanged, lambda *args: shell._update_actions())
+                shell.connect(
+                    field.currentIndexChanged, lambda *args: shell._update_actions()
+                )
             elif isinstance(field, QtGui.QCheckBox):
                 shell.connect(field.toggled, lambda *args: shell._update_actions())
         for button in buttons(panel.layout):
@@ -163,13 +202,23 @@ def bind(studio: Any) -> None:
                 button.clicked.disconnect()
                 button.setText(title)
                 button.setAccessibleName(title)
-                shell.connect(button.clicked, lambda *args, owner=staged, action=getattr(panel, method): owner.choose(action))
+                shell.connect(
+                    button.clicked,
+                    lambda *args, owner=staged, action=getattr(panel, method): (
+                        owner.choose(action)
+                    ),
+                )
         revert = QtGui.QPushButton("Discard preview", panel.widget)
         panel.layout.addWidget(revert)
         shell.connect(revert.clicked, lambda *args, owner=staged: owner.revert())
-        shell.set_actions(panel.widget, refresh=studio.reload, preview=staged.preview,
-                          apply=staged.apply, ready=staged.ready,
-                          dirty=lambda: False)
+        shell.set_actions(
+            panel.widget,
+            refresh=studio.reload,
+            preview=staged.preview,
+            apply=staged.apply,
+            ready=staged.ready,
+            dirty=lambda: False,
+        )
 
 
 def selected_offset(panel: Any) -> None:
@@ -191,9 +240,18 @@ def update_offset(panel: Any) -> None:
         return
     try:
         panel.studio.package()
-        rows = spacing_offset_backends().preview(panel.offset_snapshot, int(value(panel.offset_box.value)))
-        panel.records = [(name, layer, tuple("" if v is None else v for v in (left, right, width))
-                          + ("Selected layer offset preview",)) for name, layer, left, right, width in rows]
+        rows = spacing_offset_backends().preview(
+            panel.offset_snapshot, int(value(panel.offset_box.value))
+        )
+        panel.records = [
+            (
+                name,
+                layer,
+                tuple("" if v is None else v for v in (left, right, width))
+                + ("Selected layer offset preview",),
+            )
+            for name, layer, left, right, width in rows
+        ]
         panel.table.set_rows(panel.records)
         panel.studio.say("Selected-layer preview only; font data is unchanged.")
     except (ValueError, RuntimeError, TimeoutError) as error:

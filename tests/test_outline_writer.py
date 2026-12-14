@@ -75,7 +75,9 @@ class Contour:
 class Shape:
     """An own contour shape, or a component of glyph ``base``."""
 
-    def __init__(self, *contours, matrix=(1, 0, 0, 1, 0, 0), refs=1, base="", includes=()):
+    def __init__(
+        self, *contours, matrix=(1, 0, 0, 1, 0, 0), refs=1, base="", includes=()
+    ):
         self.id = next(fld.IDS)
         self.name = f"shape{self.id}"
         self.isComponent = bool(base)
@@ -156,13 +158,19 @@ def test_translation_when_plain_move_then_offset_else_none():
 
 def test_node_points_when_read_then_stored_order_and_on_flags():
     contour = Contour([(0, 0), (5, 9, False), (10, 0)])
-    assert ow.node_points(contour) == [(0.0, 0.0, True), (5.0, 9.0, False), (10.0, 0.0, True)]
+    assert ow.node_points(contour) == [
+        (0.0, 0.0, True),
+        (5.0, 9.0, False),
+        (10.0, 0.0, True),
+    ]
 
 
 def test_outline_shapes_when_shared_scaled_or_component_then_kept_with_notes():
     plain, moved = Shape(SQUARE), Shape(SQUARE, matrix=(1, 0, 0, 1, 7, 0))
     shared, scaled = Shape(SQUARE, refs=2), Shape(SQUARE, matrix=(2, 0, 0, 2, 0, 0))
-    layer = fld.Layer("A", "L", [plain, shared, Shape(base="acute"), scaled, Shape(), moved])
+    layer = fld.Layer(
+        "A", "L", [plain, shared, Shape(base="acute"), scaled, Shape(), moved]
+    )
     editable, notes = ow.outline_shapes(layer)
     assert editable == [plain, moved]
     assert notes == ["shared outline, kept", "scaled or rotated shape, kept"]
@@ -207,7 +215,9 @@ def test_collect_when_base_of_auto_composite_then_skipped_unless_allow_bases():
     a = glyph("A", {"L": [Shape(SQUARE)]})
     facts = fld.facts(("Aacute", True, ("A",)))
     plan = ow.collect([a], ["L"], planner_with(), facts)
-    assert plan.refused == ["A"] and plan.rows == [("A", ow.Change("glyph", "", "skipped: base of auto Aacute"))]
+    assert plan.refused == ["A"] and plan.rows == [
+        ("A", ow.Change("glyph", "", "skipped: base of auto Aacute"))
+    ]
     plan = ow.collect([a], ["L"], planner_with(), facts, allow_bases=True)
     assert plan.refused == [] and plan.edits == 1
 
@@ -216,9 +226,14 @@ def test_collect_when_layer_is_auto_then_listed_only_in_scope_and_never_planned(
     a = glyph("A", {"L": [Shape(SQUARE)], "B": [Shape(SQUARE)]}, auto=("B",))
     LOG.clear()
     plan = ow.collect([a], ["L", "B"], planner_with(), NO_FACTS)
-    assert plan.skipped == ["A/B"] and ("A · B", ow.Change("layer", "", "auto layer, skipped")) in plan.rows
+    assert (
+        plan.skipped == ["A/B"]
+        and ("A · B", ow.Change("layer", "", "auto layer, skipped")) in plan.rows
+    )
     assert ("plan", "A", "B") not in LOG
-    plan = ow.collect([a], ["L"], planner_with(), NO_FACTS, compatible=True, all_masters=["L", "B"])
+    plan = ow.collect(
+        [a], ["L"], planner_with(), NO_FACTS, compatible=True, all_masters=["L", "B"]
+    )
     assert plan.skipped == [], "an auto layer out of scope is not listed"
 
 
@@ -228,12 +243,24 @@ def test_collect_when_compatible_and_masters_differ_then_held_with_reason_text()
     def plan_keys(g, master, layer):
         return [ow.Change("contour 1", "", "delete", "edit", key=master)]
 
-    plan = ow.collect([a], ["L", "B"], plan_keys, NO_FACTS, compatible=True, all_masters=["L", "B"])
+    plan = ow.collect(
+        [a], ["L", "B"], plan_keys, NO_FACTS, compatible=True, all_masters=["L", "B"]
+    )
     assert plan.held == ["A"] and plan.work == []
     assert [c.new for _, c in plan.rows] == ["masters would differ, kept"] * 2
     assert [c.edit for _, c in plan.rows] == [None, None]
-    plan = ow.collect([a], ["L"], planner_with(key=1), NO_FACTS, compatible=True, all_masters=["L", "B"])
-    assert plan.held == ["A"] and plan.rows[0][1].new == "other masters need it too; choose All masters"
+    plan = ow.collect(
+        [a],
+        ["L"],
+        planner_with(key=1),
+        NO_FACTS,
+        compatible=True,
+        all_masters=["L", "B"],
+    )
+    assert (
+        plan.held == ["A"]
+        and plan.rows[0][1].new == "other masters need it too; choose All masters"
+    )
     plan = ow.collect([a], ["L"], planner_with(key=1), NO_FACTS)
     assert plan.held == [] and plan.edits == 1, "without the tick nothing is held"
 
@@ -249,10 +276,13 @@ def test_apply_work_when_updates_queued_then_writes_and_discloses(native, capsys
     owner = glyph("A", {"L": [Shape(SQUARE)]})
     layer = owner.by_master["L"]
     node = layer.shapes[0].contours[0].nodes()[0]
-    result = ow.apply_work([(owner, layer, [(node, 1.0, 0.0)])], "Move", NO_FACTS, NodeMover())
+    result = ow.apply_work(
+        [(owner, layer, [(node, 1.0, 0.0)])], "Move", NO_FACTS, NodeMover()
+    )
     assert node.x == 1.0 and native.pending == [41]
     assert result["pending_updates"] == (41,) and "8537" in result["pending_note"]
     import fontlabapp.core.edit_guards as guards
+
     guards.disclose(result)
     output = capsys.readouterr().out
     assert "(41,)" in output and result["pending_note"] in output
@@ -264,7 +294,12 @@ class NodeMover(ow.Editor):
             node.x, node.y = x, y
 
     def check(self, prepared):
-        return [layer.name for layer, steps in prepared for node, x, y in steps if (node.x, node.y) != (x, y)]
+        return [
+            layer.name
+            for layer, steps in prepared
+            for node, x, y in steps
+            if (node.x, node.y) != (x, y)
+        ]
 
 
 def test_apply_work_when_outline_edit_then_one_notify_of_layers_and_glyph(native):
@@ -273,7 +308,12 @@ def test_apply_work_when_outline_edit_then_one_notify_of_layers_and_glyph(native
         ow.Change("node", "0, 0", "1, 0", (layer.shapes[0].contours[0].nodes()[0], 1.0, 0.0))
     ], NO_FACTS)  # fmt: skip
     LOG.clear()
-    assert ow.apply_work(plan.work, "Round", NO_FACTS, NodeMover()) == {"pending_note": "", "edits": 2, "layers": 2, "pending_updates": ()}
+    assert ow.apply_work(plan.work, "Round", NO_FACTS, NodeMover()) == {
+        "pending_note": "",
+        "edits": 2,
+        "layers": 2,
+        "pending_updates": (),
+    }
     assert fld.history_events() == [
         ("init", "A/L"), ("init", "A/B"), ("init", "A"), ("stamp", "A", fld.STAMP),
         ("notify", "Round", ["A/L", "A/B", "A"], ()), ("stamp", "A", fld.STAMP),
@@ -300,7 +340,9 @@ def test_bakes_when_shape_kind_then_fontlab_layer_transform_rule(shape, expected
 
 
 def test_transform_changes_when_identity_then_no_rows():
-    layer = glyph("A", {"L": [Shape(SQUARE)]}, anchors=[("top", 50, 100)]).by_master["L"]
+    layer = glyph("A", {"L": [Shape(SQUARE)]}, anchors=[("top", 50, 100)]).by_master[
+        "L"
+    ]
     assert ot.transform_changes(layer, affine.IDENTITY, True, "0, 0") == []
 
 
@@ -318,12 +360,18 @@ def test_transform_changes_when_planned_then_outline_row_and_anchor_row():
         (plain, double, True),
         (mark, (2.0, 0.0, 0.0, 1.0, 20.0, 0.0), False),
     ]
-    assert steps[0][3] == (plain.contours[0].nodes()[0], (0.0, 0.0)), "probe: first node and its target"
+    assert steps[0][3] == (plain.contours[0].nodes()[0], (0.0, 0.0)), (
+        "probe: first node and its target"
+    )
     assert ot.transform_changes(layer, double, False, "origin")[-1].name == "outline"
 
 
-def test_transform_changes_when_anchor_lands_on_origin_then_blocked_by_anchor_writer_rule(monkeypatch):
-    layer = glyph("A", {"L": [Shape(SQUARE)]}, anchors=[("bottom", 10, 0), ("home", 0.2, 0)]).by_master["L"]
+def test_transform_changes_when_anchor_lands_on_origin_then_blocked_by_anchor_writer_rule(
+    monkeypatch,
+):
+    layer = glyph(
+        "A", {"L": [Shape(SQUARE)]}, anchors=[("bottom", 10, 0), ("home", 0.2, 0)]
+    ).by_master["L"]
     calls = []
     real = aw.on_origin
 
@@ -337,16 +385,24 @@ def test_transform_changes_when_anchor_lands_on_origin_then_blocked_by_anchor_wr
         "bottom would move to 0, 0; FontLab cannot redo that (fl#8527). "
         "Untick the anchors or change the values."
     )
-    assert ((0.0, 0.0), ot.ORIGIN_NEAR) in calls, "the new point uses the rounding tolerance"
-    assert ((10.0, 0.0), 0.0) in calls, "the old point counts as on the origin only when exact"
-    home = glyph("A", {"L": [Shape(SQUARE)]}, anchors=[("home", 0.0, 0.0)]).by_master["L"]
+    assert ((0.0, 0.0), ot.ORIGIN_NEAR) in calls, (
+        "the new point uses the rounding tolerance"
+    )
+    assert ((10.0, 0.0), 0.0) in calls, (
+        "the old point counts as on the origin only when exact"
+    )
+    home = glyph("A", {"L": [Shape(SQUARE)]}, anchors=[("home", 0.0, 0.0)]).by_master[
+        "L"
+    ]
     rows = ot.transform_changes(home, (1.0, 0.0, 0.0, 1.0, 0.0, 0.1), True, "")
     assert rows[1].problem == "", "an anchor exactly on the origin does not count"
 
 
 def test_transform_changes_when_anchor_near_origin_moves_to_origin_then_blocked():
     """T14g review M1: an anchor at (0.3, 0) moved to exactly (0, 0) is refused (fl#8527)."""
-    layer = glyph("A", {"L": [Shape(SQUARE)]}, anchors=[("near", 0.3, 0.0)]).by_master["L"]
+    layer = glyph("A", {"L": [Shape(SQUARE)]}, anchors=[("near", 0.3, 0.0)]).by_master[
+        "L"
+    ]
     rows = ot.transform_changes(layer, (1.0, 0.0, 0.0, 1.0, -0.3, 0.0), True, "")
     kind, moves = rows[1].edit
     assert kind == "anchors" and moves[0][1:] == (0.0, 0.0)
@@ -359,12 +415,18 @@ def test_on_origin_when_exact_or_near_then_anchor_writer_redo_rule():
     assert aw.on_origin((0.4, -0.49), 0.5) and not aw.on_origin((0.5, 0), 0.5)
 
 
-def test_anchor_writer_require_safe_when_existing_anchor_moves_to_origin_then_uses_on_origin(monkeypatch, native):
+def test_anchor_writer_require_safe_when_existing_anchor_moves_to_origin_then_uses_on_origin(
+    monkeypatch, native
+):
     calls = []
-    monkeypatch.setattr(aw, "on_origin", lambda point, near=0.0: calls.append(tuple(point)) or True)
+    monkeypatch.setattr(
+        aw, "on_origin", lambda point, near=0.0: calls.append(tuple(point)) or True
+    )
     layer = glyph("a", {"L": []}, anchors=[("top", 5, 5)]).by_master["L"]
     with pytest.raises(ValueError, match="Redo"):
-        aw.require_safe([(glyph("a", {"L": []}), layer, [("set", "top", (0, 1))])], NO_FACTS)
+        aw.require_safe(
+            [(glyph("a", {"L": []}), layer, [("set", "top", (0, 1))])], NO_FACTS
+        )
     assert calls == [(0, 1)]
 
 
@@ -376,8 +438,20 @@ def test_transform_editor_when_written_then_composes_bakes_and_moves_anchors(nat
     editor = ot.TransformEditor()
     LOG.clear()
     editor.write(layer, prepared[0][1])
-    assert LOG == [("bake", plain.name), ("shape-changed", plain.name), ("shape-changed", mark.name), ("move", "top")]
-    assert plain.contours[0].nodes()[1].x == 200 and plain.transform.values == (1, 0, 0, 1, 0, 0)
+    assert LOG == [
+        ("bake", plain.name),
+        ("shape-changed", plain.name),
+        ("shape-changed", mark.name),
+        ("move", "top"),
+    ]
+    assert plain.contours[0].nodes()[1].x == 200 and plain.transform.values == (
+        1,
+        0,
+        0,
+        1,
+        0,
+        0,
+    )
     assert mark.transform.values == (2, 0, 0, 1, 20, 0)
     assert editor.check(prepared) == []
     mark.transform = Matrix()
@@ -385,7 +459,9 @@ def test_transform_editor_when_written_then_composes_bakes_and_moves_anchors(nat
     assert editor.check(prepared) == ["A/L: a shape", "A/L/top"]
 
 
-def test_transform_editor_when_baked_node_rounded_within_half_unit_then_no_alarm(native):
+def test_transform_editor_when_baked_node_rounded_within_half_unit_then_no_alarm(
+    native,
+):
     plain = Shape([(0.3, 0), (100, 0), (100, 100)])
     layer = glyph("A", {"L": [plain]}).by_master["L"]
     rows = ot.transform_changes(layer, (1.0, 0.0, 0.0, 1.0, 10.0, 0.0), False, "")
@@ -398,9 +474,21 @@ def test_transform_editor_when_baked_node_rounded_within_half_unit_then_no_alarm
 
 
 def test_preview_geometry_when_mapped_and_fitted_then_exact_points(native):
-    layer = glyph("A", {"L": [Shape([(0, 0), (10, 0, False), (20, 0, False), (30, 0)], matrix=(1, 0, 0, 1, 5, 0))]}).by_master["L"]
+    layer = glyph(
+        "A",
+        {
+            "L": [
+                Shape(
+                    [(0, 0), (10, 0, False), (20, 0, False), (30, 0)],
+                    matrix=(1, 0, 0, 1, 5, 0),
+                )
+            ]
+        },
+    ).by_master["L"]
     before = ot.layer_outline(layer)
-    assert before == [[(5.0, 0.0, True), (15.0, 0.0, False), (25.0, 0.0, False), (35.0, 0.0, True)]]
+    assert before == [
+        [(5.0, 0.0, True), (15.0, 0.0, False), (25.0, 0.0, False), (35.0, 0.0, True)]
+    ]
     assert ot.mapped(before, (1.0, 0.0, 0.0, 1.0, 0.0, 7.0))[0][0] == (5.0, 7.0, True)
     path = ot.outline_path(before + [[(0, 0, False)]])
     assert path.calls == [("moveTo", 5.0, 0.0), ("cubicTo", 15.0, 0.0, 25.0, 0.0, 35.0, 0.0),
@@ -414,7 +502,12 @@ def test_preview_geometry_when_mapped_and_fitted_then_exact_points(native):
 # ---------------------------------------------------------------- cold import
 @pytest.mark.parametrize(
     "module",
-    ["fontlabapp.masters.layers.writer", "fontlabapp.contours.writer", "fontlabapp.contours.panel.model", "fontlabapp.contours.transform.model"],
+    [
+        "fontlabapp.masters.layers.writer",
+        "fontlabapp.contours.writer",
+        "fontlabapp.contours.panel.model",
+        "fontlabapp.contours.transform.model",
+    ],
 )
 def test_module_when_cold_imported_then_only_stdlib_and_no_qt(module):
     import fontlabapp

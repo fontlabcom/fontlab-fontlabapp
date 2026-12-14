@@ -42,7 +42,9 @@ def notify(title: str, text: str, details: str = "") -> None:
     from fly.ap.qt.dialogs import create_message_box, run_message_box
 
     qt = fly.qt
-    box = create_message_box(qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details)
+    box = create_message_box(
+        qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details
+    )
     box.setWindowTitle(title)
     run_message_box(box, qt.QtGui.QMessageBox.Ok)
 
@@ -51,13 +53,32 @@ def selection_lines() -> list[str]:
     """The three selection plans for three sample contours (True means selected)."""
     from fly.ap.contours.selection import model
 
-    paths = (model.Path((False, True, False)), model.Path((False, False)), model.Path((True, False, False)))
-    lines = ["Selected nodes now, per contour (x is selected): " + "; ".join("".join("x" if on else "." for on in path.selected) for path in paths)]
+    paths = (
+        model.Path((False, True, False)),
+        model.Path((False, False)),
+        model.Path((True, False, False)),
+    )
+    lines = [
+        "Selected nodes now, per contour (x is selected): "
+        + "; ".join(
+            "".join("x" if on else "." for on in path.selected) for path in paths
+        )
+    ]
     for mode in ("contours", "partial"):
         plan = model.plan(paths, mode)
-        lines.append(f"  {mode}: " + "; ".join("".join("x" if on else "." for on in row) for row in plan.nodes) + f" ({plan.paths} contours chosen)")
-    small = model.plan((model.Path((False,) * 3, 90.0), model.Path((False,) * 2, 4000.0)), "small", "100")
-    lines.append(f"  small, below 100 square units: {small.nodes}; other selection cleared: {small.clear_other}")
+        lines.append(
+            f"  {mode}: "
+            + "; ".join("".join("x" if on else "." for on in row) for row in plan.nodes)
+            + f" ({plan.paths} contours chosen)"
+        )
+    small = model.plan(
+        (model.Path((False,) * 3, 90.0), model.Path((False,) * 2, 4000.0)),
+        "small",
+        "100",
+    )
+    lines.append(
+        f"  small, below 100 square units: {small.nodes}; other selection cleared: {small.clear_other}"
+    )
     try:
         square = tuple((SQUARE[i][:2], SQUARE[(i + 1) % 4][:2]) for i in range(4))
         lines.append(f"  Area of the 100 x 100 square: {model.unsigned_area(square):g}")
@@ -76,10 +97,13 @@ def transform_lines() -> list[str]:
     from fly.ap.contours.transform import model
 
     slanted = model.mapped([SQUARE], SLANT)[0]
-    box = SimpleNamespace(x=lambda: 0, y=lambda: 0, width=lambda: 100, height=lambda: 100)
+    box = SimpleNamespace(
+        x=lambda: 0, y=lambda: 0, width=lambda: 100, height=lambda: 100
+    )
     scale, _b, _c, _d, dx, dy = model.fit(box, 120, 120)
     return [
-        "Slant of 0.2 maps the square corners to " + ", ".join(f"({writer.fmt(x)}, {writer.fmt(y)})" for x, y, _ in slanted),
+        "Slant of 0.2 maps the square corners to "
+        + ", ".join(f"({writer.fmt(x)}, {writer.fmt(y)})" for x, y, _ in slanted),
         f"Preview scale in a 120 x 120 widget: {scale:g}, offset {dx:g}, {dy:g}",
     ]
 
@@ -87,13 +111,21 @@ def transform_lines() -> list[str]:
 def explanation_lines() -> list[str]:
     """Selection and transform sections, then the modules that need FontLab."""
     lines = ["Selection plans (selection.model.plan):", *selection_lines(), ""]
-    lines += ["Transform preview (transform.model.mapped and fit):", *transform_lines(), ""]
+    lines += [
+        "Transform preview (transform.model.mapped and fit):",
+        *transform_lines(),
+        "",
+    ]
     return lines + ["Needs FontLab, so not run here: " + ", ".join(MODULES)]
 
 
 def main() -> None:
     """Show the sample plans; no font is needed and nothing is applied."""
-    notify(TITLE, "Sample contour panel plans. Nothing was applied.", "\n".join(explanation_lines()))
+    notify(
+        TITLE,
+        "Sample contour panel plans. Nothing was applied.",
+        "\n".join(explanation_lines()),
+    )
 
 
 if __name__ == "__main__":

@@ -38,12 +38,18 @@ class ChartPanel(Panel):
     def refresh(self) -> None:
         tool = self.tool
         self.clear()
-        glyphs = [] if tool.package is None else widths.find_glyphs(tool.package, tool.selected_names())
+        glyphs = (
+            []
+            if tool.package is None
+            else widths.find_glyphs(tool.package, tool.selected_names())
+        )
         if tool.package is None:
             self.subtitle.setText("Open a font first.")
             return
         if not glyphs:
-            self.subtitle.setText("Select glyphs in the Font window, then press Refresh.")
+            self.subtitle.setText(
+                "Select glyphs in the Font window, then press Refresh."
+            )
             return
         count = len(glyphs)
         self.subtitle.setText(f"{count} glyph{'s' if count != 1 else ''}")
@@ -51,7 +57,9 @@ class ChartPanel(Panel):
         for glyph in glyphs[:MAX_SERIES]:
             self.data[glyph.name] = widths.master_widths(glyph, order)
         self.chart.masters = order
-        self.chart.series = [(name, [w for (_, w) in row]) for (name, row) in self.data.items()]
+        self.chart.series = [
+            (name, [w for (_, w) in row]) for (name, row) in self.data.items()
+        ]
         self.chart.update()
         note = f" · first {MAX_SERIES} glyphs shown" if count > MAX_SERIES else ""
         self.status.setText(f"Advance widths across {len(order)} masters{note}")

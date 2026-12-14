@@ -30,12 +30,23 @@ refuses a step, the window and the demo are kept and a message says so.
 import importlib
 
 TITLE = "FontParts Features Editor Demo"
-MODULES = ("fly.ap.fontui.features", "fly.ap.fontui.features_view", "fly.ap.fontui.features_state")
-CAPTION = "Edits go to a sample font in memory and are never compiled. Built from " + ", ".join(MODULES) + "."
+MODULES = (
+    "fly.ap.fontui.features",
+    "fly.ap.fontui.features_view",
+    "fly.ap.fontui.features_state",
+)
+CAPTION = (
+    "Edits go to a sample font in memory and are never compiled. Built from "
+    + ", ".join(MODULES)
+    + "."
+)
 IDLE = "Nothing applied yet."
 _HANDLES: list = []  # each open demo stays referenced until its window closes
 PREFIX = "languagesystem DFLT dflt;\n"
-FEATURES = [("kern", "feature kern {\n    pos A V -80;\n} kern;\n"), ("liga", "feature liga {\n} liga;\n")]
+FEATURES = [
+    ("kern", "feature kern {\n    pos A V -80;\n} kern;\n"),
+    ("liga", "feature liga {\n} liga;\n"),
+]
 
 
 class SampleFeatures:
@@ -47,15 +58,23 @@ class SampleFeatures:
     @property
     def text(self) -> str:
         """All code in one piece: the prefix, then each block."""
-        return self.blocks["prefix"] + "".join(code for _, code in self.blocks["features"])
+        return self.blocks["prefix"] + "".join(
+            code for _, code in self.blocks["features"]
+        )
 
     def get_blocks(self) -> dict:
         """A copy of the prefix and the ordered ``(tag, code)`` blocks."""
-        return {"prefix": self.blocks["prefix"], "features": list(self.blocks["features"])}
+        return {
+            "prefix": self.blocks["prefix"],
+            "features": list(self.blocks["features"]),
+        }
 
     def set_blocks(self, blocks: dict, undo_name: str | None = None) -> None:
         """Replace all blocks; there is no history to name."""
-        self.blocks = {"prefix": blocks["prefix"], "features": [tuple(pair) for pair in blocks["features"]]}
+        self.blocks = {
+            "prefix": blocks["prefix"],
+            "features": [tuple(pair) for pair in blocks["features"]],
+        }
 
 
 class SampleFont:
@@ -71,7 +90,9 @@ def notify(title: str, text: str, details: str = "") -> None:
     from fly.ap.qt.dialogs import create_message_box, run_message_box
 
     qt = fly.qt
-    box = create_message_box(qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details)
+    box = create_message_box(
+        qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details
+    )
     box.setWindowTitle(title)
     run_message_box(box, qt.QtGui.QMessageBox.Ok)
 
@@ -80,7 +101,13 @@ class Demo:
     """One open window: the editor, its signal scope and the dialog that hosts it."""
 
     def __init__(self, qt, scope_type, font) -> None:
-        self.qt, self.font, self.editor, self.owned, self.status = qt, font, None, None, None
+        self.qt, self.font, self.editor, self.owned, self.status = (
+            qt,
+            font,
+            None,
+            None,
+            None,
+        )
         self.problems: list = []
         self.scope = scope_type(self.problems.append)
 
@@ -101,7 +128,9 @@ class Demo:
 
     def applied(self, font, text) -> None:
         """Show the size of the code the last Apply stored in the sample font."""
-        self.status.setText(f"Stored in the sample font in memory: {len(text.splitlines())} lines, not compiled.")
+        self.status.setText(
+            f"Stored in the sample font in memory: {len(text.splitlines())} lines, not compiled."
+        )
 
     def on_finished(self, *args) -> None:
         """Release after Qt's dispatch returns, never from inside it."""
@@ -115,7 +144,11 @@ class Demo:
         from fly.ap.qt.widgets import release_owned
 
         if not release_owned(self.scope, self.owned, self.problems, (self.editor,)):
-            notify(TITLE, "Qt refused part of the release; the window is kept open.", "\n".join(map(str, self.problems)))
+            notify(
+                TITLE,
+                "Qt refused part of the release; the window is kept open.",
+                "\n".join(map(str, self.problems)),
+            )
         elif self in _HANDLES:
             _HANDLES.remove(self)
 

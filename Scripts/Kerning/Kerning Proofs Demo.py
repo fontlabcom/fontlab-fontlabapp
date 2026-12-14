@@ -29,7 +29,9 @@ def notify(title: str, text: str, details: str = "") -> None:
     from fly.ap.qt.dialogs import create_message_box, run_message_box
 
     qt = fly.qt
-    box = create_message_box(qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details)
+    box = create_message_box(
+        qt.QtGui, title, text, "Information", (fly.fl.MainWindow(),), detail=details
+    )
     box.setWindowTitle(title)
     run_message_box(box, qt.QtGui.QMessageBox.Ok)
 
@@ -55,7 +57,11 @@ def main() -> None:
     parent = fly.fl.MainWindow()
     kind = qt.QtGui.QMessageBox
     package = current_package()
-    summary = "Open a font to open a proof in tabs." if package is None else "The four kerning proofs are ready."
+    summary = (
+        "Open a font to open a proof in tabs."
+        if package is None
+        else "The four kerning proofs are ready."
+    )
     notify(TITLE, summary, "\n".join(summary_lines(proofs)))
     if package is None:
         return
@@ -64,12 +70,19 @@ def main() -> None:
         f"Open the {OPEN_MODE} proof as {count} new text tab(s) on {package.master}? "
         "It snapshots and restores every shape's active flag."
     )
-    if run_standard_message_box(qt, parent, TITLE, question, "Question", kind.Yes | kind.No, kind.No) != kind.Yes:
+    if (
+        run_standard_message_box(
+            qt, parent, TITLE, question, "Question", kind.Yes | kind.No, kind.No
+        )
+        != kind.Yes
+    ):
         return
     try:
         proofs.run(OPEN_MODE)
     except (ValueError, RuntimeError, TimeoutError) as error:
-        run_standard_message_box(qt, parent, TITLE, f"The proof did not open: {error}", "Warning", kind.Ok)
+        run_standard_message_box(
+            qt, parent, TITLE, f"The proof did not open: {error}", "Warning", kind.Ok
+        )
 
 
 if __name__ == "__main__":

@@ -1,6 +1,7 @@
 # this_file: src/fontlabapp/studios/kerning_browser/owner.py
 # SPDX-License-Identifier: Apache-2.0
 """Retain the Browser until its owned cleanup reaches a terminal state."""
+
 import sys
 from collections.abc import Callable
 from typing import Any
