@@ -188,6 +188,9 @@ class Tab:
     def controls(self) -> None:  # pragma: no cover - overridden
         pass
 
+    def settle(self) -> None:
+        """Finish work that waits for a pause in typing (the Rename tab has some)."""
+
     # Shared state ----------------------------------------------------------
     def names(self) -> list[str]:
         return self.targets.names()
@@ -767,23 +770,23 @@ class RenameTab(Tab):
             self._clear_census()
             self.census_timer.start()
 
-    def _settle(self) -> None:
+    def settle(self) -> None:
         """Count the anchors of a glyph list typed in the last moment, before an action."""
         if self.census_timer.isActive():
             self._count_names()
 
     def guard(self, action: Callable[[], Any]) -> Any:
-        self._settle()
+        self.settle()
         return super().guard(action)
 
     def remove_hints(self) -> int:
-        self._settle()
+        self.settle()
         return super().remove_hints()
 
     def use_selection(self) -> list[str]:
         names = super().use_selection()
         status = self.studio.status
-        self._settle()
+        self.settle()
         self.studio.say(status)
         return names
 

@@ -307,6 +307,7 @@ class GeneratorPanel(Panel):
         if key != self.accepted or plan.problems:
             self.accepted = None
             self.refresh()
+            self.baseline = self.key
             raise ValueError("The glyphs or settings changed. Preview again.")
         self.accepted = None
         result = services.writer.apply_work(

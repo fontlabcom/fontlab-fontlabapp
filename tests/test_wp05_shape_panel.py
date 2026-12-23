@@ -94,6 +94,7 @@ def test_generator_accepts_only_reviewed_plan(opened, monkeypatch):
         panel.apply()
     assert not writes and not panel.ready()
     assert panel.key[2][0][3] == 123, "the list shows the glyph as it is now"
+    assert not panel.dirty(), "Refresh must work after a refused Apply"
     layer.advanceWidth = width
     panel.preview_plan()
     scans = len(plans)

@@ -252,7 +252,7 @@ class Angles:
     def capture(self, package):
         return NS(
             package_id=package.id,
-            current_master="Regular",
+            current_master=package.master,
             angles=tuple(self.pkg.angles.items()),
         )
 
@@ -1880,6 +1880,22 @@ def test_angle_when_master_switched_then_keeps_typed_angles_until_return(opened)
     with pytest.raises(ValueError, match="changed"):
         panel.gauge.before_draw()
     assert panel.snapshot is None
+
+
+def test_angle_when_master_switched_without_edits_then_refresh_reads_it(opened):
+    app = opened()
+    panel = app.panels["Italic angle"]
+    apply_button(panel)
+    app.pkg.setMaster("Bold")
+    panel.gauge.before_draw()
+    assert "Refresh" in panel.status.text() and "Regular" not in panel.status.text()
+    panel.spins["Bold"].setValue(-10)
+    assert "Make Regular the current master" in panel.status.text()
+    panel.spins["Bold"].setValue(-12)
+    assert "Refresh" in panel.status.text()
+    app.shell.refresh_button.click()
+    assert panel.view.item(1, 0).text() == "Bold  (current)"
+    assert panel.status.text() == "Edit an angle to change it"
 
 
 def test_angle_when_master_list_changed_then_cleared(opened):

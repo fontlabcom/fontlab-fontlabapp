@@ -51,7 +51,8 @@ class AnglePanel(_shared.EditPanel):
         self.spins: dict[str, Any] = {}
         self.displayed: dict[str, float] = {}
         #: Why Apply waits: another font or master is current. Empty when it need not.
-        self.away = ""
+        #: ``idle`` is the same hint for a tab without typed angles.
+        self.away = self.idle = ""
 
     def make_gauge(self) -> None:
         if self.gauge is None:
@@ -70,7 +71,7 @@ class AnglePanel(_shared.EditPanel):
 
     def clear(self) -> None:
         self.snapshot, self.spins, self.displayed = None, {}, {}
-        self.away = ""
+        self.away = self.idle = ""
         self.view.setRowCount(0)
         if self.gauge is not None:
             self.gauge.before_draw = None
@@ -127,7 +128,7 @@ class AnglePanel(_shared.EditPanel):
         try:
             package = self.tool.shell.package()
         except ERRORS as error:  # another font is current: keep the typed angles
-            self.hold(str(error))
+            self.hold(str(error), str(error))
             return
         try:
             snapshot = self.snapshot
@@ -145,15 +146,16 @@ class AnglePanel(_shared.EditPanel):
         if package.master != snapshot.current_master:
             self.hold(
                 f"Make {snapshot.current_master} the current master again to apply, "
-                "or press Revert to start over."
+                "or press Revert to start over.",
+                "The current master changed. Press Refresh to show it.",
             )
         elif self.away:
-            self.hold("")
+            self.hold("", "")
 
-    def hold(self, reason: str) -> None:
+    def hold(self, reason: str, idle: str) -> None:
         """Keep the typed angles, but let Apply wait while there is a ``reason``."""
         if reason != self.away:
-            self.away = reason
+            self.away, self.idle = reason, idle
             self.show_plan()
             self.update_footer()
 
@@ -201,7 +203,9 @@ class AnglePanel(_shared.EditPanel):
         self.can_apply = bool(pending) and not self.away
         changed = f"{_shared.plural(len(pending), 'master')} changed"
         self.status.setText(
-            self.away or (changed if pending else "Edit an angle to change it")
+            (self.away or changed)
+            if pending
+            else (self.idle or "Edit an angle to change it")
         )
 
     def apply(self) -> None:

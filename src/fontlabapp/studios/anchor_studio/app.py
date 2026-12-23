@@ -64,6 +64,7 @@ def _open_selection(studio: Studio) -> None:
     panels = [view.__self__ for view in studio.views]
     for panel in panels:
         panel.targets.load(names)
+        panel.settle()
     if not all(panel.targets.valid for panel in panels):
         return
     studio.show_glyph(names[0])

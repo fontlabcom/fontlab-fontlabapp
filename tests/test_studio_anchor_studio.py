@@ -1084,6 +1084,18 @@ def test_open_when_selected_then_every_tab_has_help_and_current_anchors(ss):
     assert ss.commits == [] and ss.pkg.log == []
 
 
+def test_open_when_many_selected_then_pending_count_keeps_the_message(ss, monkeypatch):
+    app = importlib.import_module("fontlabapp.studios.anchor_studio.app")
+    monkeypatch.setattr(ss.tabs, "LISTED_GLYPHS", 1)
+    ss.studio._selection = lambda: ["O", "A"]
+    app._open_selection(ss.studio)
+    t = tab(ss, 2)
+    assert not t.census_timer.isActive() and t.census_list.count()
+    assert ss.shell.status.text().endswith(
+        "Showing the first 1 glyphs. Actions use all 2."
+    )
+
+
 def test_open_when_no_selection_then_hint(studio_qt, monkeypatch):  # noqa: F811
     studios = importlib.import_module("fontlabapp.studios.anchor_studio")
     monkeypatch.setattr(_session(), "_selection", lambda: [])
