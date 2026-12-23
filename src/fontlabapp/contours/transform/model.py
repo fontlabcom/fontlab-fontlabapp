@@ -189,7 +189,12 @@ class TransformEditor(Editor):
                 for shape, new, bake, probe in items:
                     now = affine.from_qtransform(shape.transform)
                     want = affine.IDENTITY if bake else new
-                    off = any(abs(a - b) > 1e-6 for a, b in zip(now, want, strict=True))
+                    # FontLab rounds the offset of an element that keeps its matrix.
+                    near = 1e-6 if bake else ORIGIN_NEAR
+                    off = any(
+                        abs(a - b) > limit
+                        for a, b, limit in zip(now, want, (1e-6,) * 4 + (near,) * 2, strict=True)
+                    )
                     if bake and not off and probe is not None:  # FontLab may round
                         node, (x, y) = probe
                         whole_move = (

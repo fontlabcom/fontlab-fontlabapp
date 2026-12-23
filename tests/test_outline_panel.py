@@ -730,3 +730,18 @@ def test_standalone_apply_refuses_changed_drawing_even_with_same_row(env):
     panel.apply()
     assert not fld.history_events()
     assert node.x == 250 and "Preview again" in panel.status.text
+
+
+@pytest.mark.parametrize(
+    ("stored", "missed"),
+    [((1, 0, 0.2, 1, -172, 0), []), ((1, 0, 0.2, 1, -171, 0), ["Medium: a shape"]),
+     ((1, 0, 0.0, 1, -172, 0), ["Medium: a shape"])],
+)
+def test_transform_check_when_shared_shape_keeps_its_matrix_then_only_offset_rounding_is_allowed(
+    env, monkeypatch, stored, missed
+):
+    """FontLab rounds the offset of an element to whole units, not its slant."""
+    monkeypatch.setattr(ot.affine, "from_qtransform", lambda value: value)
+    shape = NS(transform=stored)
+    steps = [("shapes", [(shape, (1, 0, 0.2, 1, -171.7, 0), False, None)])]
+    assert ot.TransformEditor().check([(NS(name="Medium"), steps)]) == missed
