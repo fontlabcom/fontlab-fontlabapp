@@ -161,6 +161,27 @@ def test_no_font_empty_and_automatic_dep_preview_refusal(panel):
     assert (
         not w.apply_button.isEnabled() and "automatic dependants: B" in w.warning.text()
     )
+    s.facts = Snapshot(
+        (7,),
+        ("A",),
+        (),
+        ("Regular",),
+        (
+            Layer(
+                "A",
+                "Regular",
+                10,
+                20,
+                False,
+                (Pin(1, "a", 1, 2), Pin(2, "a.1", 3, 4)),
+                "locked layer",
+            ),
+        ),
+        (),
+    )
+    w.refresh()
+    assert w.table.item(0, 3).text() == "locked layer, kept"
+    assert not w.apply_button.isEnabled()
 
 
 @pytest.mark.parametrize("route", ["button", "escape", "reject", "accept", "done"])

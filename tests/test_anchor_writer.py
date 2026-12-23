@@ -57,6 +57,7 @@ class Pin:
 
 class Layer:
     isNull = False
+    isLocked = False
 
     def __init__(self, glyph, master, pins=(), *, auto=False):
         self.name = f"{glyph}/{master}"
@@ -219,6 +220,16 @@ def test_collect_when_auto_problem_and_missing_layers_then_each_listed_correctly
         ("b · L", ""),
     ]
     assert plan.rows[1][1].name == "1 anchor" and plan.anchors == 1
+
+
+def test_collect_when_locked_then_refuse_only_actual_changes():
+    glyph = Glyph("a", L=[Pin("top")])
+    glyph.by_master["L"].isLocked = True
+    change = aw.Change("top", "0, 0", "1, 2", ("set", "top", (1, 2)))
+    plan = aw.collect([glyph], ["L"], lambda *_: [change])
+    assert not plan.work and plan.problems == ["a · L: locked layer"]
+    unchanged = aw.collect([glyph], ["L"], lambda *_: [aw.Change("top", "x", "x")])
+    assert not unchanged.problems
 
 
 def test_collect_when_rows_have_no_edit_then_layer_not_in_work():

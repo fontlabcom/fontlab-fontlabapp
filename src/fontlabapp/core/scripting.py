@@ -74,7 +74,8 @@ def current_package(expected_id: int | None = None) -> Any | None:
 def font_id(package: Any) -> int:
     """Return the ``font_id`` that FontLab's fontpr tools need for ``package``.
 
-    What: ``int(package.fgId)``, the FontGate id of the package.
+    Use the FontGate ID from the package when exposed, or read it from
+    CurrentFont while the same package remains active.
     Why: fontpr finds a font by its FontGate id (``MCPTools::findPackage``
     -> ``flWorkspace::findPackageId`` compares ``fgId``, source
     ``mcptools.cpp:1025-1035``, ``flworkspace.cpp:1278-1287``), and
@@ -85,7 +86,16 @@ def font_id(package: Any) -> int:
     Keep ``package.id`` for ``current_package(expected_id)`` and the other
     identity guards; those compare ``flPackage.id``.
     """
-    return int(package.fgId)
+    identifier = getattr(package, "fgId", None)
+    if identifier is not None:
+        return int(identifier)
+    owner = int(package.id)
+    if current_package(owner) is None:
+        raise ValueError("The chosen font is no longer current.")
+    font = _native("fontlab").CurrentFont()
+    if font is None or current_package(owner) is None:
+        raise ValueError("The chosen font is no longer current.")
+    return int(font.id)
 
 
 def select_glyphs(
@@ -451,7 +461,7 @@ def _carrier_id(font: Any, expected_fg_id: int) -> int:
 
     FontLab 9's legacy Font has no ``id`` (checked live on 9.0, 2026-11-03).
     Then the carrier counts as ``expected_fg_id`` only if the current package
-    has that fgId and a saved path equal to ``font.file_name``; unsaved fonts
+    has that ID and a saved path equal to ``font.file_name``; unsaved fonts
     and every other mismatch raise.
     """
     try:
@@ -462,7 +472,8 @@ def _carrier_id(font: Any, expected_fg_id: int) -> int:
     path = str(font.file_name or "")
     if package is None or package.isNull or not path or str(package.path) != path:
         raise ValueError("Font-window carrier path differs from the current package.")
-    return int(package.fgId)
+    carrier = getattr(package, "fgId", None)
+    return int(package.id if carrier is None else carrier)
 
 
 def names_font_window_selection(
@@ -471,7 +482,7 @@ def names_font_window_selection(
     """Read complete native font-order selection, with optional carrier fencing.
 
     Existing zero-argument callers keep their original behavior. Bound callers
-    require FL.fl.font.id to equal flPackage.fgId; the official fgFont.id binding
+    check the current carrier ID and, for legacy fonts, its path. The fgFont.id binding
     returns owner.getPackageID (pyfontgate/fgfont.cxx). No fgPackage is read.
     One absolute monotonic deadline covers the whole-font scan. Native calls
     cannot be interrupted here; the next checkpoint diagnoses an overrun.
@@ -908,6 +919,13 @@ def anchors_api() -> Any:
     from importlib import import_module
 
     return import_module("fontlabapp.anchors.inspect.model")
+
+
+def anchor_duplicates_api() -> Any:
+    """Load the checked duplicate finder only when the studio opens it."""
+    from importlib import import_module
+
+    return import_module("fontlabapp.anchors.duplicates.model")
 
 
 def anchors_dialog_type() -> type[Any]:

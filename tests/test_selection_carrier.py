@@ -60,18 +60,18 @@ def test_legacy_font_without_id_when_saved_path_matches_then_selection_read(
     source, monkeypatch
 ):
     source.font = LegacyFont("/fonts/A.vfj")
-    _workspace(monkeypatch, source, NS(isNull=False, fgId=700, path="/fonts/A.vfj"))
+    _workspace(monkeypatch, source, NS(isNull=False, id=700, path="/fonts/A.vfj"))
     assert api.names_font_window_selection(expected_fg_id=700) == ["A", "C"]
 
 
 @pytest.mark.parametrize(
     "path,package",
     [
-        ("/fonts/A.vfj", NS(isNull=False, fgId=700, path="/fonts/B.vfj")),  # other file
-        ("", NS(isNull=False, fgId=700, path="")),  # unsaved: no identity
+        ("/fonts/A.vfj", NS(isNull=False, id=700, path="/fonts/B.vfj")),  # other file
+        ("", NS(isNull=False, id=700, path="")),  # unsaved: no identity
         (
             "/fonts/A.vfj",
-            NS(isNull=False, fgId=701, path="/fonts/A.vfj"),
+            NS(isNull=False, id=701, path="/fonts/A.vfj"),
         ),  # other package
         ("/fonts/A.vfj", None),  # no current package
     ],

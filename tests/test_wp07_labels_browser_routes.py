@@ -152,6 +152,7 @@ def test_different_colours_preview_apply_and_stale_refusals(studio_qt, monkeypat
     monkeypatch.setattr(module, "select_different_mark_colours", lambda: state.added)
     panel = module.different(None)
     studio_qt.owned.append(panel)
+    assert "Whole-font candidates: 1" in panel.candidates.toPlainText()
     assert panel.candidates.toPlainText().endswith("\nB")
     assert panel.table.isHidden()
     panel.mode.setCurrentIndex(0)
@@ -159,8 +160,20 @@ def test_different_colours_preview_apply_and_stale_refusals(studio_qt, monkeypat
     panel.mode.setCurrentIndex(1)
     panel.preview()
     assert panel.apply() == ("B",)
-    assert panel.candidates.toPlainText() == "Added: B"
+    assert panel.candidates.toPlainText() == "Whole-font candidates: 1\nAdded (1): B"
+    state.rows = (*before, GlyphMark(2, "C", 0, False))
+    panel.preview()
+    assert panel.apply() == ("B",)
+    assert panel.candidates.toPlainText() == "Whole-font candidates: 2\nAdded (1): B"
     state.added = ()
+    panel.preview()
+    assert panel.apply() == ()
+    assert "Added (0)" in panel.candidates.toPlainText()
+    assert "filter" in panel.candidates.toPlainText()
+    state.rows = before[:1]
+    panel.preview()
+    assert panel.apply() == ()
+    assert "No glyphs have other mark colours" in panel.candidates.toPlainText()
     state.rows = ()
     panel.mode.setCurrentIndex(0)
     panel.mode.setCurrentIndex(1)
@@ -169,7 +182,7 @@ def test_different_colours_preview_apply_and_stale_refusals(studio_qt, monkeypat
     panel.refresh()
     assert "Select glyphs" in panel.candidates.toPlainText()
     assert panel.apply() == ()
-    assert panel.candidates.toPlainText() == "Added: None"
+    assert "Select glyphs" in panel.candidates.toPlainText()
     state.package = None
     with pytest.raises(ValueError, match="changed"):
         panel.apply()

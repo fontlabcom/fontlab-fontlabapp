@@ -80,11 +80,15 @@ def shapes(pkg):
 
 class Graph:
     def __init__(self):
-        self.opened = 0
+        self.opened = self.example = 0
+        self.mode = NS(setCurrentIndex=self.set_mode)
+
+    def set_mode(self, index):
+        self.example += index == 1
 
     def show(self):
         self.opened += 1
-        return "graph window"
+        return self
 
 
 @pytest.fixture
@@ -125,7 +129,7 @@ def opened(studio_qt, monkeypatch):  # noqa: F811
         current="Aring",
     ):
         pkg = package() if pkg is None else pkg
-        selected, graph, updates, reports = [], Graph(), [], NS(fail="")
+        selected, graph, updates, reports = [], Graph(), [], NS(fail="", proofs=0)
 
         def bracket_report():
             if reports.fail:
@@ -145,7 +149,11 @@ def opened(studio_qt, monkeypatch):  # noqa: F811
             )
             return brackets.analyse(glyphs)
 
-        found = NS(**{**vars(component_audit_backends()), "graph": graph, "bracket_report": bracket_report,
+        bracket_backend = NS(
+            render=brackets.render,
+            open_tab=lambda: setattr(reports, "proofs", reports.proofs + 1),
+        )
+        found = NS(**{**vars(component_audit_backends()), "graph": graph, "brackets": bracket_backend, "bracket_report": bracket_report,
                       "update_all": lambda: updates.append("UpdateAll")})  # fmt: skip
         studio = importlib.import_module(PKG)
         shared = importlib.import_module(f"{PKG}._shared")
@@ -375,6 +383,25 @@ def test_composites_when_source_changed_then_action_refused_and_cleared(opened):
     assert rows(panel)[1][2][2] == "acute 205,600"
 
 
+def test_composites_when_stale_row_selected_then_preview_is_refused(opened):
+    app = opened(history_type=lambda shell: t14.Forbidden())
+    panel = app.panels["Composites"]
+    app.pkg.layer("Aacute", "Regular").shapes[1].transform.translate(5, 0)
+    panel.grid.select("Aacute", "Regular")
+    assert app.preview.calls == []
+    assert rows(panel) == []
+    assert app.tool.status.endswith("Component source changed; rescan or reopen this tool.")
+
+
+def test_composites_when_source_changes_then_filter_refuses_stale_display(opened):
+    app = opened(history_type=lambda shell: t14.Forbidden())
+    panel = app.panels["Composites"]
+    app.pkg.layer("Aacute", "Regular").shapes[1].transform.translate(5, 0)
+    panel.filter.setText("acute")
+    assert rows(panel) == []
+    assert app.tool.status.endswith("Component source changed; rescan or reopen this tool.")
+
+
 def test_composites_when_font_masters_or_order_changed_then_original_refusals(opened):
     app = opened(history_type=lambda shell: t14.Forbidden())
     panel = app.panels["Composites"]
@@ -409,6 +436,76 @@ def test_composites_when_result_changed_then_report_refusal(opened, monkeypatch)
     monkeypatch.setattr(api, "report", lambda *a: [])
     panel.copy_button.click()
     assert app.tool.status.endswith("Component report changed; reopen this tool.")
+
+
+def test_composites_refresh_when_source_changes_during_scan_then_publishes_nothing(
+    opened, monkeypatch
+):
+    app = opened(history_type=lambda shell: t14.Forbidden())
+    panel = app.panels["Composites"]
+    api = sys.modules[f"{PKG}._shared"].backends().inspect
+    original = api.report
+
+    def changing(*args):
+        result = original(*args)
+        app.pkg.layer("Aacute", "Regular").shapes[1].transform.translate(5, 0)
+        return result
+
+    monkeypatch.setattr(api, "report", changing)
+    panel.reload_view()
+    assert rows(panel) == []
+    assert app.tool.status.endswith(
+        "Component source changed during scan; rescan or reopen this tool."
+    )
+
+
+def test_composites_refresh_when_result_changes_between_checks_then_publishes_nothing(
+    opened, monkeypatch
+):
+    app = opened(history_type=lambda shell: t14.Forbidden())
+    panel = app.panels["Composites"]
+    api = sys.modules[f"{PKG}._shared"].backends().inspect
+    original = api.report
+    calls = 0
+
+    def changing(*args):
+        nonlocal calls
+        calls += 1
+        return original(*args) if calls == 1 else []
+
+    monkeypatch.setattr(api, "report", changing)
+    panel.reload_view()
+    assert rows(panel) == []
+    assert app.tool.status.endswith("Component report changed; reopen this tool.")
+
+
+@pytest.mark.parametrize("change, message", [
+    ("font", "The original font is no longer current; reopen this tool."),
+    ("master", "Masters changed since preview; reopen this tool."),
+    ("order", "Font glyph order changed; reopen this tool."),
+])
+def test_composites_refresh_when_final_domain_changes_then_publishes_nothing(
+    opened, monkeypatch, change, message
+):
+    app = opened(history_type=lambda shell: t14.Forbidden())
+    panel = app.panels["Composites"]
+    api = sys.modules[f"{PKG}._shared"].backends().inspect
+    original = api.report
+
+    def changing(*args):
+        result = original(*args)
+        if change == "font":
+            app.active.package = NS(id=99, masters=[], master="")
+        elif change == "master":
+            app.pkg.master = "Bold"
+        else:
+            app.order.names.reverse()
+        return result
+
+    monkeypatch.setattr(api, "report", changing)
+    panel.reload_view()
+    assert rows(panel) == []
+    assert app.tool.status.endswith(message)
 
 
 def test_composites_when_no_font_then_open_a_font(opened):
@@ -469,12 +566,34 @@ def test_where_used_when_source_changed_then_selection_refused(opened):
     )
 
 
+def test_where_used_when_stale_row_selected_then_preview_and_selection_refused(opened):
+    app = opened(current="A", history_type=lambda shell: t14.Forbidden())
+    panel = app.panels["Where used"]
+    app.pkg.layer("I", "Bold").shapes.pop()
+    panel.grid.select("Aring")
+    assert app.preview.calls == [] and app.selected == []
+    assert rows(panel) == []
+    assert app.tool.status.endswith("Component source changed; rescan or reopen this tool.")
+
+
+def test_where_used_when_source_changes_then_search_refuses_stale_display(opened):
+    app = opened(current="A", history_type=lambda shell: t14.Forbidden())
+    panel = app.panels["Where used"]
+    app.pkg.layer("I", "Bold").shapes.pop()
+    panel.search.setText("acute")
+    assert rows(panel) == []
+    assert app.tool.status.endswith("Component source changed; rescan or reopen this tool.")
+
+
 # ---------------------------------------------------------------- Missing bases
 def test_missing_bases_when_opened_then_grouped_list_only_and_select(opened):
     app = opened(history_type=lambda shell: t14.Forbidden())
     before = shapes(app.pkg)
     panel = app.panels["Missing bases"]
-    assert rows(panel) == [("Ccedilla", "Regular", ("Regular", "C", "glyph missing"))]
+    assert rows(panel) == [
+        ("C", None, ("", "1 component", "")),
+        ("Ccedilla", "Regular", ("Regular", "C", "glyph missing")),
+    ]
     assert text(panel.subtitle) == "Checked component bases in 2 masters."
     assert text(panel.status) == "1 missing base in 1 glyph"
     panel.grid.select("Ccedilla")
@@ -513,6 +632,16 @@ def test_missing_bases_when_results_changed_then_rescan_refusal(opened, monkeypa
     assert app.tool.status.endswith(
         "Missing component results changed; rescan this tool."
     )
+
+
+def test_missing_bases_when_stale_row_selected_then_preview_is_refused(opened):
+    app = opened(history_type=lambda shell: t14.Forbidden())
+    panel = app.panels["Missing bases"]
+    app.pkg.layer("Ccedilla", "Regular").shapes.pop()
+    panel.grid.select("Ccedilla", "Regular")
+    assert app.preview.calls == []
+    assert rows(panel) == []
+    assert app.tool.status.endswith("Component source changed; rescan or reopen this tool.")
 
 
 # ---------------------------------------------------------------- Nested
@@ -586,14 +715,14 @@ def test_graph_when_opened_then_shared_panel_without_history(opened):
         and panel.open_button.isEnabled()
     )
     panel.open_button.click()
-    assert app.graph.opened == 1 and panel.window == "graph window"
+    assert app.graph.opened == 1 and panel.window is app.graph
     assert app.tool.status == "Component graph opened"
     app.active.package = None
     app.tool.reload()
-    assert (
-        text(panel.subtitle) == "Open a font first."
-        and not panel.open_button.isEnabled()
-    )
+    assert text(panel.subtitle) == "Open a font first." and panel.open_button.isEnabled()
+    panel.open_button.click()
+    assert app.graph.example == 1
+    assert app.tool.status == "Component graph example opened"
 
 
 def test_brackets_when_opened_then_original_report_text_and_refresh(opened):
@@ -609,6 +738,9 @@ def test_brackets_when_opened_then_original_report_text_and_refresh(opened):
     )
     assert "Total affected glyphs: 2" in shown
     assert text(panel.status) == "Checked 13 glyphs. Affected 2. Refresh after changes."
+    panel.proof_button.click()
+    assert app.reports.proofs == 1
+    assert app.tool.status == "Bracket-layer proof opened"
     app.reports.fail = "Bracket-layer scan expired; no partial result."
     app.shell.tabs.setCurrentWidget(panel.widget)
     app.shell.refresh_button.click()
@@ -618,6 +750,19 @@ def test_brackets_when_opened_then_original_report_text_and_refresh(opened):
     app.tool.reload()
     assert text(panel.subtitle) == "Open a font first."
     assert shapes(app.pkg) == before
+
+
+@pytest.mark.parametrize("change", ["font", "master"])
+def test_brackets_open_proof_when_displayed_context_changed_then_refused(opened, change):
+    app = opened(history_type=lambda shell: t14.Forbidden())
+    panel = app.panels["Brackets"]
+    if change == "font":
+        app.active.package = NS(id=99, masters=[], master="")
+    else:
+        app.pkg.master = "Bold"
+    panel.proof_button.click()
+    assert app.reports.proofs == 0
+    assert app.tool.status.endswith("reopen this tool.")
 
 
 # ---------------------------------------------------------------- demo launcher

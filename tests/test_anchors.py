@@ -39,6 +39,17 @@ def test_anchor_names_cloud_frequency_rounding_and_missing_layers():
     assert api.anchor_names([], []) == []
 
 
+def test_cloud_panels_keep_every_outline_and_all_masters_together(monkeypatch):
+    _package, glyphs, base, mark = fixture()
+    selected = [glyphs["A"], glyphs["acute"], glyphs["empty"]]
+    monkeypatch.setattr(api, "glyph_path", lambda layer: layer)
+
+    assert api.cloud_panels(selected, ["Light", "Bold"], "top") == [
+        ("Light", [base, mark], [("A", 100, 700)]),
+        ("Bold", [glyphs["A"].findLayer("Bold")], [("A", 1, 2)]),
+    ]
+
+
 def test_anchor_sets_keep_auto_none_and_mismatch_original_semantics():
     package, _glyphs, _base, _mark = fixture()
     rows = api.anchor_sets(

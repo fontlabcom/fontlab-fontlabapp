@@ -32,7 +32,7 @@ class CompositesPanel(AuditPanel):
             self.widget,
             "",
             FILTER,
-            self.contain(self.show_result),
+            self.action(self.show_result),
             title="Filter composites",
             help="Shows rows containing part of a name or value in any column. "
             "Type “auto” to find automatic layers.",
@@ -41,7 +41,7 @@ class CompositesPanel(AuditPanel):
         self.scope = combo(
             self.widget,
             ["Current master", "All masters"],
-            self.contain(self.show_result),
+            self.action(self.show_result),
             title="Masters",
             help="Lists composites in the current master or in all masters of the font. "
             "Copy CSV uses the same masters.",
@@ -86,10 +86,6 @@ class CompositesPanel(AuditPanel):
         return api.report(self.package, self.names, self.masters)
 
     # view ---------------------------------------------------------------------
-    def refresh(self) -> None:
-        self.open_button.setEnabled(self.tool.package is not None)
-        super().refresh()
-
     def clear_view(self) -> None:
         self.rows = []
         self.grid.set_rows([])
@@ -116,7 +112,7 @@ class CompositesPanel(AuditPanel):
 
     def row_chosen(self, name: str, master: Any) -> None:
         if self.tool.preview is not None and name:
-            self.tool.preview.load(name, master or None)
+            self.action(lambda: self.tool.preview.load(name, master or None))()
 
     # actions (read-only) ------------------------------------------------------
     def copy_csv(self) -> None:

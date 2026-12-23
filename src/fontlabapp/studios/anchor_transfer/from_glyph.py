@@ -12,9 +12,9 @@ writes one ``Anchor Transfer: copy anchors <subject>`` Undo step.
 
 from typing import Any
 
-from PythonQt import QtGui
+from PythonQt import QtCore, QtGui
 
-from .._kerning_ui import check, combo, get, line_edit, row
+from .._kerning_ui import SCOPE_HELP, check, combo, get, line_edit, row
 from . import transfer
 from ._panel import SCALE_HELP, AnchorPanel
 
@@ -30,7 +30,7 @@ class FromGlyphPanel(AnchorPanel):
     UNDO = "copy anchors"
 
     def build_controls(self, form: Any) -> None:
-        refresh = self.contain(self.refresh)
+        refresh = self.contain(lambda: self.refresh(reselect=False))
         source = QtGui.QHBoxLayout()
         form.addLayout(source)
         self.source = row(
@@ -41,7 +41,20 @@ class FromGlyphPanel(AnchorPanel):
             help="Type the name of the glyph whose anchors you want to copy. "
             "The source stays unchanged even if selected.",
         )
-        self.scope = self.scope_box(source)
+        self.completer = QtGui.QCompleter(self.widget)
+        self.completion_model = QtGui.QStringListModel(self.completer)
+        self.completer.setModel(self.completion_model)
+        self.completer.setCaseSensitivity(QtCore.Qt.CaseInsensitive)
+        self.completer.setFilterMode(QtCore.Qt.MatchContains)
+        self.source.setCompleter(self.completer)
+        self.scope_plain = False
+        self.scope = row(
+            self.widget,
+            source,
+            "Masters",
+            combo(self.widget, [], refresh),
+            SCOPE_HELP,
+        )
         options = QtGui.QHBoxLayout()
         form.addLayout(options)
         self.mode = row(
@@ -55,6 +68,18 @@ class FromGlyphPanel(AnchorPanel):
         self.scale = check(
             self.widget, options, transfer.SCALE_LABEL, True, refresh, help=SCALE_HELP
         )
+        self.myanmar = check(
+            self.widget,
+            options,
+            transfer.MYANMAR,
+            False,
+            refresh,
+            help="Copies U+101D anchors to the single-bowl Myanmar family and U+1000 anchors "
+            "to the double-bowl family across every master, using stored fractional positions.",
+        )
+
+    def myanmar_mode(self) -> bool:
+        return bool(get(self.myanmar.isChecked))
 
     def source_name(self) -> str:
         return str(get(self.source.text)).strip()
@@ -68,13 +93,55 @@ class FromGlyphPanel(AnchorPanel):
         )
 
     def masters(self) -> list[str]:
+        if self.myanmar_mode():
+            return list(self.tool.masters)
         return self.tool.scope(get(self.scope.currentIndex) == 1)
+
+    def target_glyphs(self) -> list[Any]:
+        if not self.myanmar_mode():
+            return transfer.find_glyphs(self.tool.package, self.selection_names)
+        self.routes = transfer.route_names(transfer.catalog_rows())
+        return transfer.find_glyphs(self.tool.package, self.routes)
 
     def empty_message(self) -> str:
         return "Select the glyphs to receive anchors, then press Refresh."
 
+    def refresh(self, reselect: bool = True) -> None:
+        """Only an explicit/shared Refresh adopts a new Font-window selection."""
+        if reselect or not hasattr(self, "selection_names"):
+            self.selection_names = tuple(self.tool.selected_names())
+        super().refresh()
+
     def plan(self) -> transfer.Dry | None:
         self.fill_scope(self.scope)
+        if self.tool.package is not None:
+            self.completion_model.setStringList(transfer.catalog_names())
+        manual = not self.myanmar_mode()
+        for control in (self.source, self.scope, self.mode, self.scale):
+            control.setEnabled(manual)
+        if not manual:
+            dry = super().plan()
+            if dry is not None:
+                sources = dict.fromkeys(self.routes.values())
+                masters = self.masters()
+                dry.shown = (
+                    dry.shown,
+                    tuple(
+                        (
+                            name,
+                            transfer.glyph_snapshot(
+                                self.tool.package.findName(name), self.tool.masters
+                            ),
+                        )
+                        for name in sources
+                    ),
+                    tuple(self.routes.items()),
+                    tuple(
+                        (glyph.name, transfer.glyph_snapshot(glyph, masters))
+                        for glyph in self.glyphs
+                    ),
+                )
+            return dry
         if self.tool.package is not None and not self.source_name():
             self.glyphs = self.target_glyphs()
             self.subtitle.setText(
@@ -83,9 +150,23 @@ class FromGlyphPanel(AnchorPanel):
                 else self.empty_message()
             )
             return None
-        return super().plan()
+        dry = super().plan()
+        source = self.source_glyph()
+        if dry is not None and source is not None:
+            masters = self.masters()
+            dry.shown = (
+                dry.shown,
+                transfer.glyph_snapshot(source, masters),
+                tuple(
+                    (glyph.name, transfer.glyph_snapshot(glyph, masters))
+                    for glyph in self.glyphs
+                ),
+            )
+        return dry
 
     def planner(self, glyphs: list[Any], masters: list[str]) -> Any:
+        if self.myanmar_mode():
+            return transfer.myanmar_planner(self.tool.package, self.routes)
         source = self.source_glyph()
         if source is None:
             raise ValueError(f"No glyph named “{self.source_name()}”")
@@ -94,11 +175,20 @@ class FromGlyphPanel(AnchorPanel):
         )
 
     def intro(self) -> str:
+        if self.myanmar_mode():
+            return (
+                "Copy both Myanmar bowl families across the whole font and all masters."
+            )
         return f"Anchors go to {super().intro()}"
 
     def summary(self) -> str:
         count = self.dry.anchors
+        if self.myanmar_mode():
+            return f"{count} Myanmar anchor change{'s' if count != 1 else ''}"
         return f"{count} anchor change{'s' if count != 1 else ''} from {self.source_name()}"
+
+    def undo_action(self) -> str:
+        return "copy Myanmar anchors" if self.myanmar_mode() else self.UNDO
 
 
 __all__ = ["FromGlyphPanel"]

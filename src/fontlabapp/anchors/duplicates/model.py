@@ -34,6 +34,7 @@ class Layer:
     identity: int
     auto: bool
     pins: tuple[Pin, ...]
+    protected: str = ""
 
 
 @dataclass(frozen=True)
@@ -103,7 +104,11 @@ def plan(facts: Snapshot, coincident: bool, selected: bool = False) -> tuple:
     """Group all editable findings in source order, without reconstructing pins."""
     grouped = {}
     for layer, finding in rows(facts, selected):
-        if not layer.auto and (finding.kind != "coincident" or coincident):
+        if (
+            not layer.auto
+            and not layer.protected
+            and (finding.kind != "coincident" or coincident)
+        ):
             grouped.setdefault(layer, []).extend(finding.extras)
     return tuple((layer, tuple(extras)) for layer, extras in grouped.items())
 

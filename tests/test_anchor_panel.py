@@ -219,6 +219,7 @@ class Pin:
 
 
 class Layer:
+    isLocked = False
     isNull = False
 
     def __init__(self, glyph, master, pins, auto=False):

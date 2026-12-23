@@ -13,7 +13,11 @@ def graph_button(panel: Any, buttons: Any) -> Any:
 
     def open_graph() -> None:
         panel.window = backends().graph.show()
-        panel.say("Component graph opened")
+        if panel.tool.package is None:
+            panel.window.mode.setCurrentIndex(1)
+            panel.say("Component graph example opened")
+        else:
+            panel.say("Component graph opened")
 
     return button(
         panel.widget,

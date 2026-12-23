@@ -131,6 +131,12 @@ def test_empty_suffix_collision_uses_native_normalization_before_later_collision
         old(pin)
 
     h.target.addAnchor = native_add
+    from fontlabapp.studios.anchor_transfer.transfer import fonts_preview
+
+    preview = fonts_preview(
+        41, 42, "Regular", "Other", False, Options(rename_destination=False, suffix="")
+    )
+    assert [values[2] for _, _, values in preview.rows] == ["top.1", "top.2"]
     result = api.Backend().copy(
         41, 42, "Regular", "Other", False, Options(rename_destination=False, suffix="")
     )
