@@ -185,7 +185,7 @@ def shift(
     radial: bool = False,
     moved_anchors: Iterable[str] = (),
     original_anchors: set[int] | None = None,
-    bases: Sequence[tuple[Any, _Geometry | None]] = (),
+    bases: Sequence[tuple[Any, _Geometry | None, tuple]] = (),
 ) -> float:
     """Return the common x displacement. A link never excuses a second displacement or a y change.
 
@@ -221,7 +221,9 @@ def shift(
     dx = None
     low, high = -math.inf, math.inf
     matrix_tolerance = min(tolerance, _MATRIX_TOLERANCE)
-    moves = [shift(old, base) if base is not None else 0.0 for base, old in bases] or [0.0] * len(after.components)
+    moves = [
+        shift(old, base, bases=inner) if base is not None else 0.0 for base, old, inner in bases
+    ] or [0.0] * len(after.components)
     for want, got, base_moved in zip(before.components, after.components, moves, strict=True):
         if not all(abs(b - a) <= matrix_tolerance for a, b in zip(want[:4], got[:4], strict=True)):
             raise ValueError("Component placement differs from the plan.")
@@ -298,8 +300,10 @@ def shift(
     return low + (high - low) / 2
 
 
-def linked_bases(layer: Any) -> tuple[tuple[Any, _Geometry | None], ...]:
-    """``(base layer, its geometry)`` per component; ``(None, None)`` for a base without links.
+def linked_bases(layer: Any, _seen: frozenset[str] = frozenset()) -> tuple[tuple, ...]:
+    """``(base layer, its geometry, its own linked bases)`` per component.
+
+    A base without links, or one that leads back to itself, is ``(None, None, ())``.
 
     FontLab moves a component the opposite way when a link moves its base, so
     the drawing stays in place. Call this after all writes and before the
@@ -312,12 +316,15 @@ def linked_bases(layer: Any) -> tuple[tuple[Any, _Geometry | None], ...]:
     for shape in layer.shapes:
         if not shape.isComponent:
             continue
-        glyph = package.findName(str(getattr(getattr(shape, "shapeData", None), "componentGlyph", "")))
+        name = str(getattr(getattr(shape, "shapeData", None), "componentGlyph", ""))
+        glyph = None if name in _seen else package.findName(name)
         rows = () if glyph is None or getattr(glyph, "isNull", False) else glyph.layers
         base = next((row for row in rows if str(row.name) == str(layer.name)), None)
         before = None if base is None else capture(base)
-        bases.append((None, None) if before is None else (base, before))
-    return tuple(bases) if any(base is not None for base, _ in bases) else ()
+        bases.append(
+            (None, None, ()) if before is None else (base, before, linked_bases(base, _seen | {name}))
+        )
+    return tuple(bases) if any(row[0] is not None for row in bases) else ()
 
 
 def follows(expected: Any, actual: Any, bases: Sequence[tuple]) -> bool:

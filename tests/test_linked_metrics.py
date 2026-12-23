@@ -312,6 +312,29 @@ def test_shift_when_linked_composite_has_a_moved_base_then_both_shifts_count(off
             links.shift(before, layer, bases=bases)
 
 
+@pytest.mark.parametrize("loop", [False, True])
+def test_follows_when_the_linked_base_is_itself_a_composite_of_a_moved_base(loop):
+    """c follows o; cent holds c and is linked to it; the edited glyph holds cent."""
+    c = NLayer("c", "Regular", [NShape([square([])])], log=[])
+    parts = [NShape([square([])]), NShape(component=True, base="c", transform=T(dx=0))]
+    cent = NLayer("cent", "Regular", parts, log=[])
+    layer = NLayer("x", "Regular", [NShape(component=True, base="cent", transform=T(dx=20))], log=[])
+    c.metricsLeft, cent.metricsLeft = "=o", "c"
+    if loop:
+        c.shapes.append(NShape(component=True, base="cent", transform=T(dx=0)))
+    layers = {"c": c, "cent": cent}
+    package = NS(findName=lambda name: NS(layers=[layers[name]]))
+    for item in (c, cent, layer):
+        object.__setattr__(item, "glyph", NS(package=package))
+    before, bases = links.planned(layer, (), unlinked=True), links.linked_bases(layer)
+    if loop:
+        return  # a component loop must only end
+    for node in (*c.nodes(), *cent.nodes()):
+        node.x -= 7
+    layer.shapes[0].transform = T(dx=27)  # the c in cent moved by its link and back
+    assert links.follows(before, layer, bases)
+
+
 def test_linked_bases_when_no_base_is_linked_then_empty():
     layer, base = composite_of_linked_base()
     base.metricsLeft = ""
