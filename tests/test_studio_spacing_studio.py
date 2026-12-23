@@ -2271,7 +2271,7 @@ def test_remove_hints_when_layers_locked_then_names_only_hinted_ones(monkeypatch
 def test_remove_hints_when_failing_midway_then_reports_layers_already_changed(
     monkeypatch,
 ):
-    pkg, s = _hinted(monkeypatch, "Hh")
+    _pkg, s = _hinted(monkeypatch, "Hh")
     refreshed = []
     s.views.append(lambda: refreshed.append(True))
     assert s.remove_hints(["Hh", "Zed"], all_masters=True) == 2
@@ -2283,7 +2283,7 @@ def test_remove_hints_when_failing_midway_then_reports_layers_already_changed(
 
 
 def test_remove_hints_when_one_write_refused_then_reports_reason_and_count(monkeypatch):
-    pkg, s = _hinted(monkeypatch, "Hh", "Oo", masters=("Regular",))
+    _pkg, s = _hinted(monkeypatch, "Hh", "Oo", masters=("Regular",))
     history = s.shell.history
 
     def refuse(label, *args, **kwargs):
