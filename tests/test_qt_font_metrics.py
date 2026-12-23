@@ -35,3 +35,19 @@ def test_sources_when_measuring_text_then_use_pythonqt_font_metrics() -> None:
                             f"{path.relative_to(root)}:{node.lineno} {member}"
                         )
     assert not offenders, offenders
+
+
+def test_sources_when_filtering_events_then_no_qobject() -> None:
+    """FontLab's PythonQt exports no QObject; event filters derive from QWidget."""
+    root = Path(__file__).resolve().parents[1]
+    offenders = [
+        f"{path.relative_to(root)}:{node.lineno}"
+        for path in (root / "src").rglob("*.py")
+        if "QObject" in (source := path.read_text(encoding="utf-8"))
+        for node in ast.walk(ast.parse(source))
+        if isinstance(node, ast.Attribute)
+        and node.attr == "QObject"
+        or isinstance(node, ast.ImportFrom)
+        and any(name.name == "QObject" for name in node.names)
+    ]
+    assert not offenders, offenders

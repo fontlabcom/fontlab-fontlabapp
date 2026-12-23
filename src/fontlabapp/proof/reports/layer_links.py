@@ -9,12 +9,12 @@ from fontlabapp.qt.properties import value
 
 
 def link_layers(
-    output: Any, core: Any, read: Callable, error: Callable[[str], None]
+    output: Any, core: Any, gui: Any, read: Callable, error: Callable[[str], None]
 ) -> Any:
     """Map text blocks to captured rows, without parsing glyph or layer names."""
     from fontlabapp.proof.tabs import named
 
-    class Links(core.QObject):
+    class Links(gui.QWidget):  # FontLab's PythonQt has no QObject
         def eventFilter(self, watched: Any, event: Any) -> bool:
             if value(event, "type") != core.QEvent.MouseButtonDblClick:
                 return False
@@ -47,5 +47,6 @@ def link_layers(
             return True
 
     links = Links(output)
+    links.hide()  # only an event filter: it must not cover the report
     output.viewport().installEventFilter(links)
     return links

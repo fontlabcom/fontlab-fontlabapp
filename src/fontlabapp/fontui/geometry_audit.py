@@ -12,7 +12,7 @@ dialogs (no App model) and are not routed here.
 from functools import partial
 from typing import Any
 
-from PythonQt import QtCore
+from PythonQt import QtCore, QtGui
 
 from fontlabapp.proof.reports.layer_links import link_layers
 from .snapshot_audit import SnapshotAuditTab, show_snapshots
@@ -44,7 +44,7 @@ class GeometryTab(SnapshotAuditTab):
         super().__init__(shell, title, *parts)
         if title == "Handles":
             self._links = link_layers(
-                self.output, QtCore, self._layers, shell.set_status
+                self.output, QtCore, QtGui, self._layers, shell.set_status
             )
 
     def _layers(self) -> tuple:

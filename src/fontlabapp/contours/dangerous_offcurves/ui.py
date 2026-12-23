@@ -54,6 +54,7 @@ def dialog_type(qt: Any = None) -> type:
                 self._links = link_layers(
                     self.output,
                     core,
+                    gui,
                     lambda: (report.source, report.hits),
                     self.show_error,
                 )

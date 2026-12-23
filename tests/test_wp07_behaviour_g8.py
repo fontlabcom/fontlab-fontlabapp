@@ -293,6 +293,7 @@ def test_panel_preview_save_error_and_close(
                 "addWidget",
                 "addLayout",
                 "setPlaceholderText",
+                "setProperty",
                 "setToolTip",
                 "setReadOnly",
                 "setAcceptMode",

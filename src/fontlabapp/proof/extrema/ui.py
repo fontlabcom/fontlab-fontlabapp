@@ -6,7 +6,7 @@ from typing import Any
 
 from fontlabapp.proof.reports.snapshot_ui import SnapshotTextDialog
 from fontlabapp.proof.extrema.model import ProofError, run
-from fontlabapp.glyphs.names.ui import QtCore
+from fontlabapp.glyphs.names.ui import QtCore, QtGui
 from fontlabapp.proof.reports.layer_links import link_layers
 from fontlabapp.qt.help import set_help
 
@@ -51,7 +51,7 @@ class ExtremaDialog(SnapshotTextDialog):
             "Checks the whole font again and opens both layers in another Glyph tab.",
         )
         self._links = link_layers(
-            self.output, QtCore, self._layers, self.status.setText
+            self.output, QtCore, QtGui, self._layers, self.status.setText
         )
         self.resize(460, 190)
 
