@@ -2,6 +2,35 @@
 this_file: WORK.md
 ---
 
+## 2026-12-23 — Issue 280, T28a component and anchor tools
+
+Component Studio and Component Audit > Nested show the first 500 rows
+and report the scope of Apply. They recheck the complete plan, including
+the hidden tail. Active filters still block writes. The shared writer
+keeps one Undo step. Build lists the first error for a large recipe set
+and keeps FontLab’s own builder history after adding missing layers.
+
+Cloud View redraws when the anchor changes. Both drawing tabs check
+their live inputs before painting. From glyph clears stale rows and
+completion and disables Copy even if the source changes during planning.
+Rename waits 250 ms after typing before the font scan and lists automatic
+glyphs that block a rename. No new controls.
+
+- With nine masters and 8,800 components, median times for three offscreen
+  refreshes including scan, plan and table fill were 46 ms for Decompose,
+  75 ms for Set locations, 107 ms for Copy offsets and 300 ms for Unnest.
+  The first three used 489 composites with two components per layer.
+  The nested fixture had 8,784 nested components. Unnest including live
+  checks and reload took 550 ms. These are fake-font measurements.
+- Regression tests failed first. The focused run passed 577 and skipped
+  six optional hash checks for an earlier Scriptmix revision. All 32
+  ported definitions for the nine component scripts matched 623a5f64.
+- One `./test.sh -q` run passed 18,089 and skipped 22. Both failures
+  (font UI lifecycle and shim generation) and all eight test_ui_b09
+  errors matched the supplied baseline by ID. No new failures.
+- The adjacent `T28a.tsv` lists all 13 menu recommendations. No live
+  FontLab session or native Undo verification.
+
 ## 2026-12-23 — Issue 280, T26m merge with issue280
 
 Attached components stay out of individual moves. The remaining edits

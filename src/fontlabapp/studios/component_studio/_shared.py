@@ -15,6 +15,7 @@ or is a base of one is refused outright (no opt-in: no original has one).
 """
 
 from collections.abc import Iterable
+from functools import cache
 from typing import Any
 
 from PythonQt import QtGui
@@ -34,8 +35,9 @@ MAX_ROWS = 500
 SHOWN_NAMES = 8
 
 
+@cache
 def backends() -> Any:
-    """``core.scripting.component_studio_backends()`` (tests replace it)."""
+    """Reuse the module references across components. Layer data stays live."""
     return component_studio_backends()
 
 
@@ -167,7 +169,7 @@ class ComponentPanel(Panel):
             self.grid.view,
             "Component changes",
             self.TABLE_HELP + " Choose a row to preview its glyph and master. "
-            f"Apply is available when every eligible row fits in the {MAX_ROWS}-row preview.",
+            f"The table shows the first {MAX_ROWS} rows. Apply changes all eligible rows.",
         )
         self.count = text_label(self.widget, self.layout)
         self.apply_button = button(
@@ -219,12 +221,17 @@ class ComponentPanel(Panel):
     def can_apply(self) -> bool:
         return bool(get(self.apply_button.isEnabled))
 
-    def preview_problem(self, row_count: int) -> str:
-        if row_count > MAX_ROWS:
-            return (
-                f"{row_count} rows exceed the {MAX_ROWS}-row preview. "
-                "Narrow the glyph selection before applying changes."
-            )
+    @staticmethod
+    def preview_note(total: int, edits: int) -> str:
+        """The preview is limited, but the live plan includes every eligible row."""
+        if total <= MAX_ROWS:
+            return ""
+        if not edits:
+            return f"\nShowing {MAX_ROWS} of {total}."
+        scope = "all of them" if total == edits else f"{edits} eligible rows"
+        return f"\nShowing {MAX_ROWS} of {total}; Apply changes {scope}."
+
+    def preview_problem(self) -> str:
         if str(get(self.grid.filter_box.text)).strip():
             return "Clear the table filter before applying changes."
         return ""
@@ -232,7 +239,7 @@ class ComponentPanel(Panel):
     def filter_changed(self, *args: Any) -> None:
         if not self.ready:
             return
-        problem = self.preview_problem(len(self.plan.rows)) if self.plan.work else ""
+        problem = self.preview_problem() if self.plan.work else ""
         self.apply_button.setEnabled(bool(self.plan.work) and not self.problem and not problem)
         if self.glyphs:
             self.count.setText(self.status_text(self.plan, problem))
@@ -338,7 +345,7 @@ class ComponentPanel(Panel):
             plan, problem = self.make_plan(self.package, self.glyphs, self.facts)
         self.plan, self.problem, self.shown = plan, problem, fingerprint(plan)
         self.fill(plan)
-        preview_problem = self.preview_problem(len(plan.rows)) if plan.work else ""
+        preview_problem = self.preview_problem() if plan.work else ""
         self.apply_button.setEnabled(
             bool(plan.work) and not problem and not preview_problem
         )
@@ -348,6 +355,8 @@ class ComponentPanel(Panel):
         if self.problem:
             return preview_problem or self.problem
         text = preview_problem or self.summary(plan)
+        if plan.work and not preview_problem:
+            text += self.preview_note(len(plan.rows), plan.edits)
         if plan.work and (
             note := links.preview(_linked_targets(self.editor(), plan.work, preview=True))
         ):
@@ -393,7 +402,7 @@ class ComponentPanel(Panel):
         plan, problem = self.make_plan(package, glyphs, facts)
         if problem:
             raise ValueError(problem)
-        if preview_problem := self.preview_problem(len(plan.rows)):
+        if preview_problem := self.preview_problem():
             raise ValueError(preview_problem)
         if fingerprint(plan) != self.shown:
             raise ValueError(STALE)

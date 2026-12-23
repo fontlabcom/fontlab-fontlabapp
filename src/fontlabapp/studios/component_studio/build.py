@@ -367,11 +367,11 @@ class BuildPanel(_shared.ComponentPanel):
                 component_writer.Change(r.recipe, "", r.message, None if not r.ok else r.target,
                                         "" if r.ok else r.message),
             )
-            for r in self.results
+            for r in self.results[:_shared.MAX_ROWS]
         ]  # fmt: skip
         self.fill(component_writer.Plan(rows=rows))
         good = sum(1 for r in self.results if r.ok)
-        preview_problem = self.preview_problem(len(rows))
+        preview_problem = self.preview_problem()
         ready = (
             self.checked
             and bool(self.results)
@@ -382,10 +382,17 @@ class BuildPanel(_shared.ComponentPanel):
         if not self.checked:
             self.count.setText("Press Check" if self.package else "")
         else:
-            missing = "" if ready else " · fix the listed errors"
-            self.count.setText(
-                preview_problem or f"{good} of {len(self.results)} layers ready{missing}"
-            )
+            text = f"{good} of {len(self.results)} layers ready"
+            edits = 0
+            if ready:
+                edits = sum(not r.message.startswith("new glyph:") for r in self.results)
+            elif good < len(self.results) and len(self.results) > _shared.MAX_ROWS:
+                error = next(r for r in self.results if not r.ok)
+                text += f" · {error.target} — {error.message}"
+            else:
+                text += " · fix the listed errors"
+            text += self.preview_note(len(self.results), edits)
+            self.count.setText(preview_problem or text)
 
     # Dump (read-only) --------------------------------------------------------
     def dump(self) -> None:
@@ -439,7 +446,7 @@ class BuildPanel(_shared.ComponentPanel):
                 raise ValueError("The font changed; press Check.")
             if not self.checked:
                 raise ValueError("Press Check before building recipes.")
-            if preview_problem := self.preview_problem(len(self.results)):
+            if preview_problem := self.preview_problem():
                 raise ValueError(preview_problem)
             ids = edit_guards.pending_updates()
             facts = history.scan_auto_facts(package)
@@ -462,7 +469,7 @@ class BuildPanel(_shared.ComponentPanel):
                 self.results, self.checked = results, False
                 self.show_results()
                 raise ValueError("Recipes or target layers changed since Check; press Check.")
-            if preview_problem := self.preview_problem(len(results)):
+            if preview_problem := self.preview_problem():
                 raise ValueError(preview_problem)
             added = self.add_layers(package, results)
             if added is None:

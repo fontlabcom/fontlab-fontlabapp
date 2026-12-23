@@ -228,7 +228,13 @@ class AnchorPanel(TransferPanel):
             self.tool.say(status)
             return done
 
-        return bool(self.run(write))
+        done = self.run(write)
+        if done is None and get(self.apply_button.isEnabled):
+            # A failed live check must not leave the old preview actionable.
+            self.clear()
+            self.subtitle.setText(self.tool.status)
+            self.update_footer()
+        return bool(done)
 
 
 __all__ = ["COLUMNS", "AnchorPanel", "show_glyph"]

@@ -29,6 +29,7 @@ class MarkPreviewPanel(Panel):
         super().__init__(tool)
         self.ready = False
         self.view = anchors_view_types().AttachmentView(self.widget)
+        self.view.before_draw = self.draw_guard
         self.view.setMinimumHeight(0)
         self.layout.addWidget(self.view, 1)
         set_help(
@@ -69,6 +70,7 @@ class MarkPreviewPanel(Panel):
         self.offsets: dict[str, Any] = {}
         self.source: Any = None
         self.source_geometry: list[str] = []
+        self.source_choices = ("", "", "")
         self.source_package_id: Any = None
         self.source_master = ""
         self.stale_reason = ""
@@ -90,6 +92,7 @@ class MarkPreviewPanel(Panel):
     def clear(self) -> None:
         self.bases, self.marks, self.offsets = [], [], {}
         self.source, self.source_geometry = None, []
+        self.source_choices = ("", "", "")
         self.source_package_id, self.source_master, self.stale_reason = None, "", ""
         for box in (self.base, self.mark, self.family):
             box.blockSignals(True)
@@ -137,13 +140,27 @@ class MarkPreviewPanel(Panel):
 
     def source_values(self, geometry: list[str]) -> Any:
         """Raw anchors in the selector domain and outlines in the displayed pair."""
-        names = list(dict.fromkeys([*self.bases, *self.marks]))
-        return _shared.backends().inspect.source_values(
+        api = _shared.backends().inspect
+        # A glyph can enter either selector by gaining its first anchor.
+        names = list(api.font_glyph_names())
+        return tuple(names), api.source_values(
             self.tool.package, names, self.tool.masters, geometry
         )
 
-    def check_source(self) -> None:
-        """Refuse a selector action when its previous drawing became stale."""
+    def selected_pair(self) -> tuple[str, str, str]:
+        return (
+            get(self.base.currentText),
+            get(self.mark.currentText),
+            get(self.family.currentText),
+        )
+
+    def draw_guard(self) -> None:
+        """Check the displayed pair before painting, including silent selector changes."""
+        if self.view.panels:
+            self.check_source(painting=True)
+
+    def check_source(self, *, painting: bool = False) -> None:
+        """Refuse a selector action or repaint when the previous drawing became stale."""
         if self.stale_reason:
             raise ValueError(self.stale_reason)
         if self.source is None:
@@ -156,11 +173,17 @@ class MarkPreviewPanel(Panel):
                 raise ValueError("The original font changed. Press Refresh.")
             if str(package.master) != self.source_master:
                 raise ValueError("The active master changed. Press Refresh.")
+            if [str(name) for name in package.masters] != self.tool.masters:
+                raise ValueError("The masters changed. Press Refresh.")
+            if painting and self.selected_pair() != self.source_choices:
+                raise ValueError("The displayed pair changed. Press Refresh.")
             if self.source_values(self.source_geometry) != self.source:
                 raise ValueError("Anchor or outline source changed. Press Refresh.")
         except ERRORS as error:
             self.view.set_panels([])
             self.offsets = {}
+            self.source, self.source_geometry = None, []
+            self.source_choices = ("", "", "")
             self.stale_reason = str(error)
             self.status.setText(self.stale_reason)
             raise
@@ -187,8 +210,10 @@ class MarkPreviewPanel(Panel):
         api, tool = _shared.backends().inspect, self.tool
         layer_of, attachment, glyph_path, anchor_points = (
             api.attachment_layer_of, api.attachment, api.glyph_path, api.anchor_points)  # fmt: skip
-        base_name, mark_name, family = (get(self.base.currentText), get(self.mark.currentText),
-                                        get(self.family.currentText))  # fmt: skip
+        choices = self.selected_pair()
+        base_name, mark_name, family = choices
+        geometry = list(dict.fromkeys(name for name in (base_name, mark_name) if name))
+        before = self.source_values(geometry)
         self.subtitle.setText(
             f"{mark_name} on {base_name} with {family} / _{family} · {_shared.plural(len(self.bases), 'base')}, "
             f"{_shared.plural(len(self.marks), 'mark')}"
@@ -222,6 +247,10 @@ class MarkPreviewPanel(Panel):
             panels.append(
                 (master, glyph_path(base), mark_path, point, base.advanceWidth, note)
             )
+        self.source_geometry, self.source_choices = geometry, choices
+        self.source = before
+        self.source_package_id = tool.package.id
+        self.source_master = tool.current
         self.view.set_panels(panels)
         missing = [
             master
@@ -236,12 +265,6 @@ class MarkPreviewPanel(Panel):
         if family and not notes:
             notes.append("Mark offset = base anchor − mark anchor")
         self.status.setText(" · ".join(notes))
-        self.source_geometry = list(
-            dict.fromkeys(name for name in (base_name, mark_name) if name)
-        )
-        self.source = self.source_values(self.source_geometry)
-        self.source_package_id = tool.package.id
-        self.source_master = tool.current
         if tool.preview is not None and base_name:
             tool.preview.set_text(
                 f"/{base_name}/{mark_name}" if mark_name else f"/{base_name}"

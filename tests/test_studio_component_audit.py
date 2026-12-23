@@ -24,7 +24,7 @@ from types import SimpleNamespace as NS
 import pytest
 import test_studio_component_studio as t14
 from _component_audit_originals import ORIGINALS
-from _studio_qt import studio_qt  # noqa: F401 - fixture
+from _studio_qt import replace_text, studio_qt  # noqa: F401 - fixture
 
 PKG = "fontlabapp.studios.component_audit"
 ROOT = Path(__file__).resolve().parents[1]
@@ -694,6 +694,37 @@ def test_nested_when_glyph_changed_after_dry_run_then_stale_and_nothing_written(
     assert panel.apply() is False
     assert app.history.calls == []
     assert "Refresh" in app.tool.status
+
+
+def test_nested_when_over_500_then_recheck_tail_and_unnest_all_in_one_step(opened):
+    pkg = t14.Package()
+    pkg.masters = ["Regular", *(f"M{i}" for i in range(1, 9))]
+    pkg.add("acute", dict.fromkeys(pkg.masters, t14.outline()))
+    pkg.add("ring", dict.fromkeys(pkg.masters, t14.comps(("acute", (0, 0)))))
+    names = [f"ring.alt{i}" for i in range(56)]
+    for name in names:
+        pkg.add(name, dict.fromkeys(pkg.masters, t14.comps(("ring", (0, 0)))))
+    app = opened(pkg, selection=names, current=names[0])
+    panel = app.panels["Nested"]
+    app.shell.tabs.setCurrentWidget(panel.widget)
+    assert len(rows(panel)) == 500
+    assert "Showing 500 of 504; Apply changes all of them" in text(panel.count)
+    assert app.shell.apply_button.isEnabled()
+
+    replace_text(panel.grid.filter_box, "Regular")
+    assert not panel.can_apply()
+    replace_text(panel.grid.filter_box, "")
+    tail = pkg.layer(names[-1], pkg.masters[-1])
+    original = tail.shapes.pop()
+    assert not panel.apply() and not app.history.calls
+    assert "Refresh" in app.tool.status
+    tail.shapes.append(original)
+    panel.refresh()
+    app.shell.apply_button.click()
+    assert len(app.history.calls) == 1
+    assert len(app.history.calls[0][2]) == 504
+    assert tail.shapes[0].shapeData.componentGlyph == "acute"
+    assert "Unnested 504 components on 504 layers" in app.tool.status
 
 
 def test_nested_when_history_refuses_then_status_kept(opened):
