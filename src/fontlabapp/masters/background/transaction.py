@@ -20,7 +20,9 @@ class BackgroundWriteError(RuntimeError):
 
     def __init__(self, errors: list, attempted: bool):
         super().__init__(
-            "Background edit failed; recovery/history may retain changes. Reopen only after reviewing the retained errors and native history."
+            "Background edit failed. Changes may remain after recovery. "
+            "One Undo step without effect may remain. "
+            "Review the retained errors and native history before reopening."
         )
         self.errors = tuple(errors)
         self.geometry_recovery_attempted = attempted

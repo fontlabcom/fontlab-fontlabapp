@@ -18,6 +18,7 @@ on 9.2.9835 (Issue 280, T06):
   until then ``getMaskLayer(False)`` is None.
 """
 
+from collections.abc import Iterable
 from typing import Any
 
 
@@ -72,6 +73,33 @@ def separate(layer: Any) -> Any | None:
             if body is not None and int(body.id) == int(layer.id):
                 return other
     return None
+
+
+def shared_reason(owners: Iterable[tuple[str, bool, bool]]) -> str:
+    """Name the protected owner of a separate mask, from live or captured facts."""
+    for name, locked, automatic in owners:
+        if locked or automatic:
+            reason = "locked" if locked else "automatic"
+            return f"shares its background with {reason} layer {name}"
+    return ""
+
+
+def write_refusal(layer: Any, mask: Any | None) -> str:
+    """Check a foreground and its mask, including owners outside the selection."""
+    if layer.isLocked or (mask is not None and mask.isLocked):
+        return "locked"
+    if layer.autoLayer or (mask is not None and mask.autoLayer):
+        return "automatic"
+    if mask is None or is_view(mask):
+        return ""
+    return shared_reason(
+        (other.name, other.isLocked, other.autoLayer)
+        for other in layer.glyph.layers
+        if not other.isMaskLayer
+        and int(other.id) != int(layer.id)
+        and (candidate := separate(other)) is not None
+        and int(candidate.id) == int(mask.id)
+    )
 
 
 def embedded_shapes(layer: Any) -> list[Any]:

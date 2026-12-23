@@ -59,7 +59,7 @@ def test_attempted_batch_aggregates_all_errors_and_notifies_exactly_once(
         ("post-date", post),
     ]:
         assert (required in str(caught.value)) is enabled
-    assert "Undo" in str(caught.value)
+    assert "One Undo step without effect may remain" in str(caught.value)
 
 
 def test_date_failure_on_first_glyph_does_not_skip_other_glyph_stamps_or_notification():

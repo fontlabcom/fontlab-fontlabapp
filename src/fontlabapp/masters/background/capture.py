@@ -90,8 +90,7 @@ def read(backend: Any, mode: str) -> Capture:
             domain.append((str(row.name), int(glyph.id), int(foreground.id)))
             requests.append((glyph, foreground))
     keys = {}
-    protected = set()
-    owners = {}
+    skipped = {}
     for glyph, foreground in requests:
         check(deadline)
         if foreground.isMaskLayer:
@@ -100,15 +99,10 @@ def read(backend: Any, mode: str) -> Capture:
         if mask is not None and int(mask.glyph.id) != int(glyph.id):
             raise ValueError("The background belongs to a different glyph.")
         key = (int(glyph.id), int(mask.id if mask is not None else foreground.id))
-        # A geometry view always reports autoLayer=False, even on an auto layer.
-        locked = foreground.isLocked or (mask is not None and mask.isLocked)
-        automatic = foreground.autoLayer or (mask is not None and mask.autoLayer)
-        reason = "locked" if locked else "automatic" if automatic else ""
-        owners[int(glyph.id), int(foreground.id)] = (key, glyph, foreground, reason)
-        if reason:
-            protected.add(key)
-            keys.pop(key, None)
-        if key in protected:
+        if reason := masks.write_refusal(foreground, mask):
+            skipped[int(glyph.id), int(foreground.id)] = (
+                f"{glyph.name} ({foreground.name}) — {reason}"
+            )
             continue
         if (
             mask is not None
@@ -134,11 +128,7 @@ def read(backend: Any, mode: str) -> Capture:
             layer_record(mask, deadline, components=mode != "scale"),
         )
     # One shared mask is one write, but each protected foreground needs a name.
-    omitted = tuple(
-        f"{glyph.name} ({layer.name}) — {reason or 'shared with a protected layer'}"
-        for key, glyph, layer, reason in owners.values()
-        if key in protected
-    )
+    omitted = tuple(skipped.values())
     if not keys and len(omitted) == 1:
         raise ValueError(skip_note(omitted))
     targets = tuple(keys.values())

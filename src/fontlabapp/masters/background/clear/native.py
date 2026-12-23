@@ -59,7 +59,8 @@ class PartialWriteError(RuntimeError):
         self.attempted, self.removed = attempted, removed
         super().__init__(
             f"Background clearing failed after {attempted} attempts, "
-            f"{removed} confirmed removals. Recovery attempted. Check backgrounds and Undo history. "
+            f"{removed} confirmed removals. Recovery attempted. "
+            "One Undo step without effect may remain. Check backgrounds and Undo history. "
             + "; ".join(errors)
         )
 
@@ -250,7 +251,8 @@ class Backend:
                             error.add_note(f"{phase}{type(other).__name__}: {other}")
                     error.add_note(
                         f"Background clearing interrupted after {attempted} attempts, "
-                        f"{removed} confirmed removals. Recovery attempted. Check backgrounds and Undo history."
+                        f"{removed} confirmed removals. Recovery attempted. "
+                        "One Undo step without effect may remain. Check backgrounds and Undo history."
                     )
                 raise error
         errors = [phase + str(error) for phase, error in failures]
