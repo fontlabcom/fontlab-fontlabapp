@@ -30,6 +30,15 @@ ENVS = {
     "scriptmix": os.environ.get("FONTLAB_SCRIPTMIX", ""),
     "examples": os.environ.get("FONTLAB_EXAMPLES", ""),
 }
+#: Ported definitions that differ on purpose: FontLab 9.2 can keep a mask inside
+#: its layer (Issue 280, T06; behaviour in test_embedded_masks.py).
+CHANGED_FOR_EMBEDDED_MASKS = {
+    "Copy Layers From Font": {"layer_data", "usable", "survey"},
+    "Empty Layers": {"doomed_layers"},
+    "Layer Cleanup": {"survey", "undo_layers"},
+    "Restore Backup Layer": {"_plan"},
+    "Use Layer As Master": {"_mask_of"},
+}
 #: Original title -> the port modules holding its verbatim definitions.
 PORTS = {
     "Copy Layer Between Masters": ("copy_masters",),
@@ -536,10 +545,10 @@ def test_originals_when_ported_then_pure_functions_match_the_script_ast(title):
     assert path.endswith(".py") and len(digest) == 64 and names
     expected, found = definitions(source), ported(title)
     assert set(names) <= set(expected), title
+    changed = CHANGED_FOR_EMBEDDED_MASKS.get(title, set())
     for name in names:
-        assert ast.dump(strip_fly(found[name])) == ast.dump(
-            strip_fly(expected[name])
-        ), f"{title}: {name}"
+        same = ast.dump(strip_fly(found[name])) == ast.dump(strip_fly(expected[name]))
+        assert same is (name not in changed), f"{title}: {name}"
 
 
 def test_originals_when_listed_then_all_ten_scripts_pinned():

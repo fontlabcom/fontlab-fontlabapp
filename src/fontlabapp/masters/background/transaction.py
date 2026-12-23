@@ -8,6 +8,7 @@ Native full-font/cache/history/reopen qualification remains pending.
 
 from typing import Any
 
+import fontlabapp.masters.background.mask as masks
 from fontlabapp.contours.angularizzle._native_write import swap
 from fontlabapp.masters.background.records import check
 from fontlabapp.qt.properties import value
@@ -24,13 +25,24 @@ class BackgroundWriteError(RuntimeError):
         self.geometry_recovery_attempted = attempted
 
 
+def _history_layer(target: Any) -> Any | None:
+    """Return the real layer that stores the target's mask, for the Undo step.
+
+    That is the foreground for an embedded mask, existing or about to be made,
+    and None when FontLab will make a separate layer.
+    """
+    if target.mask is not None:
+        return masks.owner(target.mask)
+    return target.foreground if masks.embeds(target.foreground) else None
+
+
 def _recover(job: Any) -> None:
     target = job.target
     if job.created is not None:
-        target.glyph.removeLayer(job.created)
+        masks.remove(target.glyph, job.created)
     elif target.mask is not None:
         swap(target.mask, tuple(reversed(job.attempted)), rollback=True)
-        if job.replace:
+        if job.replace and not masks.is_view(target.mask):
             target.mask.clearAnchors()
             for anchor in job.anchors:
                 target.mask.addAnchor(anchor)
@@ -50,16 +62,17 @@ def _write(job: Any, deadline: float) -> Any:
         try:
             mask = target.foreground.getMaskLayer(True)
         finally:
-            # Even a setter that creates then raises must be recovered.
-            current = target.foreground.getMaskLayer(False)
-            if current is not None and current.isValid:
-                job.created = current
+            # Even a setter that creates then raises must be recovered. A new
+            # embedded mask is not found again before it holds a shape.
+            job.created = masks.find(target.foreground)
+            if job.created is None and masks.is_view(mask):
+                job.created = mask
             target.foreground.isVisible = target.visible
             target.glyph.activeLayer = target.active
         if mask is None or not mask.isValid:
             raise RuntimeError("FontLab could not create the required background.")
     check(deadline)
-    if job.replace:
+    if job.replace and not masks.is_view(mask):  # a view would clear its owner's
         mask.clearAnchors()
         mask.removeGuides(True, True)
     for replacement in job.replacements:
@@ -86,9 +99,8 @@ def publish(jobs: tuple, native: Any, qt: Any, deadline: float, label: str) -> N
                 history.extend((shape, data))
                 if data.builder is not None:
                     history.append(data.builder)
-    for item in [j.target.mask for j in jobs if j.target.mask is not None] + list(
-        glyphs.values()
-    ):
+    layers = [x for x in map(_history_layer, (j.target for j in jobs)) if x is not None]
+    for item in layers + list(glyphs.values()):
         check(deadline)
         item.checkInitHistoryState(0)
     window = native.MainWindow()
@@ -96,14 +108,13 @@ def publish(jobs: tuple, native: Any, qt: Any, deadline: float, label: str) -> N
     stamp = qt.QtCore.QDateTime.currentDateTimeUtc()
     errors = []
     attempted = []
-    masks = []
     try:
         window.setUpdatesEnabled(False)
         for job in jobs:
             check(deadline)
             job.attempted = []
             attempted.append(job)
-            masks.append(_write(job, deadline))
+            _write(job, deadline)
         check(deadline)
     except BaseException as error:  # noqa: BLE001 - retain interruption and recovery errors
         errors.append(error)
@@ -119,12 +130,13 @@ def publish(jobs: tuple, native: Any, qt: Any, deadline: float, label: str) -> N
             except BaseException as error:  # noqa: BLE001 - retain interruption and recovery errors
                 errors.append(error)
         try:
-            current = [j.target.mask for j in jobs if j.target.mask is not None]
-            current.extend(
+            current = layers + [
                 j.created
                 for j in jobs
-                if j.created is not None and j.created in j.target.glyph.layers
-            )
+                if j.created is not None
+                and not masks.is_view(j.created)
+                and j.created in j.target.glyph.layers
+            ]
             native.flItems().notifyChangesApplied(
                 label, history + current + list(glyphs.values()), True
             )

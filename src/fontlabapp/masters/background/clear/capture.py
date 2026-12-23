@@ -3,7 +3,8 @@
 """Whole-font physical layer/mask mapping, without creating any background.
 
 Native getMaskLayer(False) reverses direction on mask objects. Only foreground
-entries call it. Declared master names, not interpolatable auxiliary-name flags,
+entries call it. An embedded mask is a flag of its layer, not a background id:
+its view carries the layer's own id. Declared master names, not interpolatable auxiliary-name flags,
 identify the original master-only scope. Captured facts fence mapping and dates;
 they do not claim arbitrary getter/cache or unenumerable metadata preservation.
 """
@@ -11,6 +12,7 @@ they do not claim arbitrary getter/cache or unenumerable metadata preservation.
 from time import monotonic
 from typing import Any
 
+import fontlabapp.masters.background.mask as masks
 from fontlabapp.masters.background.clear.model import Layer
 
 
@@ -72,15 +74,8 @@ def read(package: Any, font: Any, deadline: float, stamp: Any) -> tuple:
                 flag(layer, field)
                 for field in ("isMaskLayer", "isService", "autoLayer")
             )
-            background_id = None
-            if not mask:
-                background = layer.getMaskLayer(False)
-                if (
-                    background is not None
-                    and not background.isNull
-                    and background.isValid
-                ):
-                    background_id = int(background.id)
+            background = masks.separate(layer)  # None for a mask layer
+            background_id = None if background is None else int(background.id)
             layers.append(
                 Layer(
                     identity,
@@ -93,6 +88,7 @@ def read(package: Any, font: Any, deadline: float, stamp: Any) -> tuple:
                     auto,
                     background_id,
                     flag(layer, "isLocked"),
+                    masks.embedded(layer) is not None,
                 )
             )
             bases = []

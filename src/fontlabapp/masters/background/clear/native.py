@@ -12,6 +12,7 @@ from time import monotonic
 from typing import Any
 
 import fontlabapp.core.edit_guards as edit_guards
+import fontlabapp.masters.background.mask as masks
 from fontlabapp import _native
 from fontlabapp.glyphs.catalog.native import _context, _stamp
 from fontlabapp.masters.background.clear.model import (
@@ -36,17 +37,19 @@ def layer_ids(glyph: Any, deadline: float) -> tuple[int, ...]:
 def expected_survivors(work: list, owners: dict, deadline: float) -> dict:
     """Group removals once; prepare complete expected order before any history."""
     check(deadline)
-    masks: dict[int, set[int]] = {}
+    removed: dict[int, set[int]] = {}
     for glyph, mask in work:
         check(deadline)
-        masks.setdefault(int(glyph.id), set()).add(int(mask.id))
+        gone = removed.setdefault(int(glyph.id), set())
+        if not masks.is_view(mask):  # a view has the id of its surviving owner
+            gone.add(int(mask.id))
     expected = {}
     for identity, glyph in owners.items():
         check(deadline)
         expected[identity] = tuple(
             identity_
             for identity_ in layer_ids(glyph, deadline)
-            if identity_ not in masks[identity]
+            if identity_ not in removed[identity]
         )
     check(deadline)
     return expected
@@ -114,6 +117,13 @@ class Backend:
         by_id = {row.identity: row for row in source.layers}
         resolved = {fact[1]: fact[5] for fact in source.glyphs}
         for item in removals:
+            if item.mask_id is None:
+                if by_id[item.foreground_ids[0]].locked:
+                    raise ValueError(
+                        f"Layer '{by_id[item.foreground_ids[0]].name}' of "
+                        f"'{item.glyph}' is locked; unlock it to clear its background."
+                    )
+                continue
             if by_id[item.mask_id].locked:
                 raise ValueError(
                     "A locked background has an unobservable active pointer; clearing is unsupported."
@@ -140,7 +150,14 @@ class Backend:
         work, foregrounds, owners = [], {}, {}
         for item in removals:
             check(deadline)
-            glyph, mask = glyphs[item.glyph_id], layers[item.mask_id]
+            glyph = glyphs[item.glyph_id]
+            mask = (
+                masks.embedded(layers[item.foreground_ids[0]])
+                if item.mask_id is None
+                else layers[item.mask_id]
+            )
+            if mask is None:
+                raise ValueError("Background mapping changed before clearing.")
             work.append((glyph, mask))
             owners[item.glyph_id] = glyph
             for identity in item.foreground_ids:
@@ -186,20 +203,20 @@ class Backend:
             for glyph, mask in work:
                 check(deadline)
                 attempted += 1
-                glyph.removeLayer(mask)
-                if int(mask.id) in layer_ids(glyph, deadline):
-                    raise RuntimeError("Native background removal did not take effect.")
+                if masks.is_view(mask):
+                    masks.remove(glyph, mask)
+                else:
+                    glyph.removeLayer(mask)
+                    if int(mask.id) in layer_ids(glyph, deadline):
+                        raise RuntimeError(
+                            "Native background removal did not take effect."
+                        )
                 removed += 1
             for identity, glyph in owners.items():
                 if layer_ids(glyph, deadline) != expected[identity]:
                     raise RuntimeError("Surviving layer identity/order changed.")
             for layer in foregrounds.values():
-                background = layer.getMaskLayer(False)
-                if (
-                    background is not None
-                    and not background.isNull
-                    and background.isValid
-                ):
+                if masks.find(layer) is not None:
                     raise RuntimeError("Background fallback remains after clearing.")
         except BaseException as error:  # retain interruption identity through cleanup
             failures.append(("", error))

@@ -6,6 +6,7 @@ from time import monotonic
 from types import SimpleNamespace as NS
 from typing import Any
 
+import fontlabapp.masters.background.mask as masks
 import fontlabapp.masters.layers.selection as layers
 from fontlabapp import _native
 from fontlabapp.masters.background.capture import Capture
@@ -92,8 +93,8 @@ class Backend:
                 desired = tuple(
                     new if new is not None else old[i] for i, _old, new in replacements
                 )
-            anchors = () if target.mask is None else tuple(target.mask.anchors)
-            guides = () if target.mask is None else tuple(target.mask.guidelines)
+            anchors = masks.own_anchors(target.mask)
+            guides = masks.own_guides(target.mask)
             if (
                 source.mode == "replace"
                 and target.mask is not None
@@ -102,7 +103,10 @@ class Backend:
                 == tuple(_values(s, deadline) for s in desired)
             ):
                 continue
-            if not replacements and source.mode != "replace":
+            if not replacements and (
+                source.mode != "replace"
+                or (target.mask is None and masks.embeds(target.foreground))
+            ):  # an embedded mask without shapes is no mask
                 continue
             jobs.append(
                 NS(

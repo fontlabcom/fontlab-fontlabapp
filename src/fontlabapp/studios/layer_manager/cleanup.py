@@ -11,7 +11,9 @@ refused layers are listed as kept and cannot be ticked. "Delete Ticked"
 plans again and refuses ticks that no longer match ("The layers changed.
 Check the table and tick again."). Mode "Empty layers" (Empty Layers):
 list the extra layers that hold no data, then delete them. The planning
-is the originals', verbatim. Each delete is ONE ``Layer Manager: ...``
+is the originals', verbatim, except that a mask embedded in its layer
+(FontLab 9.2) is listed too, as "mask.<layer>", and is cleared inside the
+layer. Each delete is ONE ``Layer Manager: ...``
 Undo step through ``AppShell.history`` on the originals' carrier layers;
 the components of deleted layers are retained (fl#7641); layers go by the
 originals' ``glyph.removeLayer`` route.
@@ -22,6 +24,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
+import fontlabapp.masters.background.mask as mask_api
 
 from .._kerning_ui import button
 from ._empty import EmptyPanel
@@ -51,6 +54,7 @@ TEMP_PREFIX = "|temp|"
 MAX_NAMES = 8  # glyph names shown in the subtitle
 
 
+# For an embedded mask ``layer`` is a view that has the id and name of its owner.
 @dataclass(frozen=True)
 class Entry:
     """One extra layer. ``note`` is empty when the layer may be deleted."""
@@ -108,6 +112,18 @@ def survey(
         active = glyph.updateActiveLayer(False)
         shown = int(active.id) if active is not None and not active.isNull else None
         for layer in glyph.layers:
+            view = mask_api.embedded(layer)
+            if view is not None and not str(layer.name).startswith(TEMP_PREFIX):
+                note = ""
+                if reason:
+                    note = f"{reason} (kept)"
+                elif layer.isLocked:
+                    note = "locked layer (kept)"
+                entries.append(
+                    Entry(
+                        glyph, view, f"mask.{layer.name}", "mask", _contours(view), note
+                    )
+                )
             what = kind(layer, masters)
             if what is None:
                 continue
@@ -136,8 +152,8 @@ def undo_layers(glyph: Any, doomed: set[int], masters: Sequence[str]) -> list[An
     for layer in glyph.layers:
         if int(layer.id) in doomed or layer.isMaskLayer or layer.autoLayer:
             continue
-        mask = layer.getMaskLayer(False)
-        if mask is not None and not mask.isNull and int(mask.id) in doomed:
+        mask = mask_api.separate(layer)
+        if mask is not None and int(mask.id) in doomed:
             found.append(layer)
     if not found:
         for master in masters:
@@ -177,27 +193,45 @@ def delete_layers(
             "mismatches": [],
         }
     glyphs = list({str(e.glyph.name): e.glyph for e in entries}.values())
-    doomed = {int(e.layer.id) for e in entries}
-    carriers = [
-        layer for glyph in glyphs for layer in undo_layers(glyph, doomed, masters)
+    whole = [e for e in entries if not mask_api.is_view(e.layer)]
+    doomed = {int(e.layer.id) for e in whole}
+    # An embedded mask of a layer that is deleted too goes with that layer.
+    inside = [
+        e
+        for e in entries
+        if mask_api.is_view(e.layer) and int(e.layer.id) not in doomed
     ]
+    carriers = [e.layer.ownerLayer for e in inside]
+    for glyph in {str(e.glyph.name): e.glyph for e in whole}.values():
+        known = {int(layer.id) for layer in carriers}
+        carriers += [
+            layer
+            for layer in undo_layers(glyph, doomed, masters)
+            if int(layer.id) not in known
+        ]
     retain = [
         item
-        for e in entries
-        for shape in e.layer.shapes
+        for e in [*whole, *inside]
+        for shape in [*e.layer.shapes, *mask_api.embedded_shapes(e.layer)]
         for item in history.component_history(shape)
     ]
     labels = [f"{e.glyph.name}/{e.name}" for e in entries]
 
     def mutate() -> None:
-        for entry in entries:
+        for entry in inside:
+            mask_api.remove(entry.glyph, entry.layer)
+        for entry in whole:
             entry.glyph.removeLayer(entry.layer)
 
     def read_back() -> list[str]:
         return [
             f"{e.glyph.name}: layer '{e.name}' is still there"
-            for e in entries
+            for e in whole
             if int(e.layer.id) in {int(x.id) for x in e.glyph.layers}
+        ] + [
+            f"{e.glyph.name}: '{e.name}' is still there"
+            for e in inside
+            if mask_api.embedded(e.layer.ownerLayer) is not None
         ]
 
     done = commit(
@@ -244,7 +278,8 @@ class TickPanel(PlanTab):
 
     @staticmethod
     def ident(entry: Entry) -> tuple[int, int]:
-        return int(entry.glyph.id), int(entry.layer.id)
+        layer = int(entry.layer.id)  # an embedded mask has the id of its owner
+        return int(entry.glyph.id), -layer if mask_api.is_view(entry.layer) else layer
 
     def rows(self, items: list[Entry]) -> list[tuple]:
         return [(str(e.glyph.name), e.name, (e.name, e.kind, e.note or e.contours,

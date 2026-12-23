@@ -20,6 +20,7 @@ from time import monotonic
 from typing import Any
 
 import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
+import fontlabapp.masters.background.mask as mask_api
 
 from .._kerning import Tool
 from .._kerning_ui import Panel, button, combo, get, line_edit, row as form_row
@@ -137,7 +138,8 @@ def layer_data(layer: Any, deadline: float) -> dict[str, Any]:
         )
     pins = tuple(
         sorted(
-            (str(a.name), float(a.point.x()), float(a.point.y())) for a in layer.anchors
+            (str(a.name), float(a.point.x()), float(a.point.y()))
+            for a in mask_api.own_anchors(layer)
         )
     )
     values = [
@@ -150,10 +152,36 @@ def layer_data(layer: Any, deadline: float) -> dict[str, Any]:
     return {"width": values[0], "shapes": tuple(shapes), "anchors": pins}
 
 
+def matches(layer: Any, data: dict[str, Any]) -> bool:
+    """Compare a layer with a snapshot; an embedded mask holds only shapes."""
+    found = layer_data(layer, monotonic() + 3)
+    if mask_api.is_view(layer):
+        return found["shapes"] == data["shapes"]
+    return found == data
+
+
+def mask_target(glyph: Any, body: Any, name: str) -> Any | None:
+    """Return the mask to write: shown, else named ``name``, else a new embedded one.
+
+    Only FontLab 9.2 or later gives the last; asking for it changes nothing
+    until a shape is added. None means that a separate mask must be created.
+    """
+    mask = mask_api.find(body)
+    if mask is None:
+        mask = glyph.findLayer(name)
+    if (mask is None or mask.isNull) and mask_api.embeds(body):
+        mask = body.getMaskLayer(True)
+    return None if mask is None or mask.isNull else mask
+
+
 def usable(layer: Any, *, source: bool) -> None:
     """Refuse content the copy cannot preserve, rather than silently dropping it."""
     if layer is None or layer.isNull:
         raise ValueError("layer is missing")
+    if mask_api.is_view(layer):  # its body was checked; the rest is the body's
+        if any(s.isComponent for s in layer.shapes):
+            raise ValueError("components are not transferred")
+        return
     if layer.autoLayer or layer.isLocked or layer.isService:
         raise ValueError("automatic, locked or service layer")
     if layer.hasHints or layer.hasTTH or layer.guidelines:
@@ -229,14 +257,16 @@ def survey(
                 if mode == "Mask":
                     if not exists or body.autoLayer or body.isLocked or body.isService:
                         raise ValueError("missing, automatic, locked or service body")
-                    resolved = body.getMaskLayer(False)
+                    resolved = mask_api.find(body)
                     if (
                         resolved is not None
-                        and not resolved.isNull
-                        and (str(resolved.name) != row["mask_name"])
+                        and not mask_api.is_view(resolved)
+                        and str(resolved.name) != row["mask_name"]
                     ):
                         raise ValueError("mask belongs to another layer")
-                    dst = b.findLayer(row["mask_name"])
+                    dst = (
+                        b.findLayer(row["mask_name"]) if resolved is None else resolved
+                    )
                 else:
                     dst = b.findLayer(target)
                 if dst is not None and not dst.isNull:
@@ -275,7 +305,12 @@ def survey(
                     if dst is not None and not dst.isNull
                     else None
                 )
-                if dst is not None and not dst.isNull and backup is None:
+                if (
+                    dst is not None
+                    and not dst.isNull
+                    and backup is None
+                    and not mask_api.is_view(dst)
+                ):
                     old = anchors.anchor_points(dst)
                     if any(
                         (x, y) == (0, 0) and old.get(n, (x, y)) != (x, y)
@@ -360,14 +395,18 @@ def apply_plan(
             continue
         glyph = destination.findName(row["name"])
         body = glyph.findLayer(row["target"])
-        target = glyph.findLayer(row["mask_name"]) if row["mode"] == "Mask" else body
+        target = (
+            mask_target(glyph, body, row["mask_name"])
+            if row["mode"] == "Mask"
+            else body
+        )
         if target is not None and target.isNull:
             target = None
         if row["backup"]:
             existing.append(body)
             target = None
         if target is not None:
-            existing.append(target)
+            existing.append(mask_api.owner(target))
             retain.extend(
                 obj for s in target.shapes for obj in history.component_history(s)
             )
@@ -377,6 +416,8 @@ def apply_plan(
         if target is None:
             stage.name = checked_name(row["target"])
         wanted = {n: (x, y) for n, x, y in row["data"]["anchors"]}
+        if mask_api.is_view(stage):  # it shows its body's anchors: keep them all
+            wanted = {n: tuple(p) for n, p in anchors.anchor_points(stage).items()}
         edits = [
             ("remove", n, None) for n in anchors.anchor_points(stage) if n not in wanted
         ]
@@ -422,9 +463,10 @@ def apply_plan(
                     target.removeShape(shape)
                 for shape in shapes:
                     target.addShape(shape)
-                anchors.write(target, steps)
-                target.advanceWidth = row["data"]["width"]
-                writer.settle(target)
+                if not mask_api.is_view(target):  # these would change the body
+                    anchors.write(target, steps)
+                    target.advanceWidth = row["data"]["width"]
+                writer.settle(mask_api.owner(target))
             except Exception as error:  # noqa: BLE001 - finish history for every attached object
                 failures.append(error)
                 break
@@ -436,15 +478,11 @@ def apply_plan(
         missed = []
         for row, glyph, body, _, _, _, _ in prepared:
             target = (
-                glyph.findLayer(row["mask_name"])
+                mask_target(glyph, body, row["mask_name"])
                 if row["mode"] == "Mask"
                 else glyph.findLayer(row["target"])
             )
-            if (
-                target is None
-                or target.isNull
-                or layer_data(target, monotonic() + 3) != row["data"]
-            ):
+            if target is None or target.isNull or not matches(target, row["data"]):
                 missed.append(row["name"] + "/" + row["target"])
             if row["backup"]:
                 backup = glyph.findLayer(row["backup"])

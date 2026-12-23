@@ -20,6 +20,7 @@ from collections.abc import Collection, Sequence
 from datetime import datetime
 from typing import Any
 
+import fontlabapp.masters.background.mask as mask_api
 
 from .._kerning_ui import combo, get, row
 from ._shared import (
@@ -103,12 +104,13 @@ def _valid(layer: Any) -> bool:
 
 
 def _mask_of(layer: Any, masters: Sequence[str]) -> Any | None:
-    """Return the mask layer of a body layer, or None. Never create one.
+    """Return the separate mask layer of a body layer, or None. Never create one.
 
+    A mask embedded in the layer moves with it and needs no name of its own.
     Raise ValueError if the mask name does not follow the FontLab rule.
     """
-    mask = layer.getMaskLayer(False)
-    if not _valid(mask):
+    mask = mask_api.separate(layer)
+    if mask is None:
         return None
     expected = mask_name_for(str(layer.name), masters)
     if str(mask.name).lower() != expected.lower():

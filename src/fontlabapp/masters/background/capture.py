@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from time import monotonic
 from typing import Any
 
+import fontlabapp.masters.background.mask as masks
 from fontlabapp.masters.background.records import check, layer_record, selection_record
 
 
@@ -85,15 +86,14 @@ def read(backend: Any, mode: str) -> Capture:
         check(deadline)
         if foreground.isMaskLayer:
             raise ValueError("Select foreground layers, not native mask layers.")
-        mask = foreground.getMaskLayer(False)
-        if mask is not None and not mask.isValid:
-            mask = None
+        mask = masks.find(foreground)
         if mask is not None and (int(mask.glyph.id) != int(glyph.id) or mask.autoLayer):
             raise ValueError(
                 "Background ownership is missing or automatic; use an owned manual background."
             )
         if (
             mask is not None
+            and not masks.is_view(mask)  # a view shows the foreground's own hints
             and mode == "replace"
             and (
                 mask.tthProgram

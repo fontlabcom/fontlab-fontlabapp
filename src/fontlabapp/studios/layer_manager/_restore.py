@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
+import fontlabapp.masters.background.mask as mask_api
 
 from .._kerning_ui import check, combo, get, row
 from ._shared import (
@@ -47,6 +48,7 @@ NO_BACKUP = "No backup layers in these glyphs. Make some with Duplicate Current 
 Move = tuple[str, float, float]
 
 
+# ``mask`` is a separate mask layer only; an embedded mask goes with its backup.
 @dataclass(frozen=True)
 class Job:
     """One glyph: its backup layer, its master layer and the plan.
@@ -162,8 +164,7 @@ def _plan(glyph: Any, backup: Any, masters: Sequence[str], reason: str) -> Job:
     """Plan one glyph. ``reason`` is the geometry refusal of the glyph, or ""."""
     master = backup_master(str(backup.name), masters) or ""
     target = glyph.findLayer(master) if master else None
-    mask = backup.getMaskLayer(False)
-    mask = mask if _valid(mask) else None
+    mask = mask_api.separate(backup)
     if not _valid(target):
         return Job(
             glyph, backup, master, None, mask, 0, 0, 0, 0, note="no master layer"
@@ -280,7 +281,7 @@ def restore(
     retain = [
         obj
         for _, layer, _ in doomed
-        for shape in layer.shapes
+        for shape in [*layer.shapes, *mask_api.embedded_shapes(layer)]
         for obj in history.component_history(shape)
     ]
 
