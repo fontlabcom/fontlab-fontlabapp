@@ -179,7 +179,7 @@ class CalculatePanel(_shared.EditPanel):
         self.scope = combo(
             self.widget,
             ["Current master", "All masters"],
-            _shared.keep(self, self.show_plan),
+            _shared.keep(self, self.edited),
         )
         row(
             self.widget,
@@ -189,7 +189,7 @@ class CalculatePanel(_shared.EditPanel):
             "Fit the current master or each master separately to its own glyphs. Empty masters are skipped.",
         )
         self.padding = spin(
-            self.widget, 0, 2000, 0, slot=_shared.keep(self, self.show_plan)
+            self.widget, 0, 2000, 0, slot=_shared.keep(self, self.edited)
         )
         row(
             self.widget,
@@ -199,7 +199,7 @@ class CalculatePanel(_shared.EditPanel):
             "Adds this many font units above and below the outermost glyph bounds, rounded outwards.",
         )
         self.gap = spin(
-            self.widget, 0, 32767, 0, slot=_shared.keep(self, self.show_plan)
+            self.widget, 0, 32767, 0, slot=_shared.keep(self, self.edited)
         )
         row(
             self.widget,
@@ -210,7 +210,7 @@ class CalculatePanel(_shared.EditPanel):
         )
         groups = QtGui.QHBoxLayout()
         self.layout.addLayout(groups)
-        self.group_checks = [check(self.widget, groups, text, index > 0, _shared.keep(self, self.show_plan), GROUP_HELP[index])
+        self.group_checks = [check(self.widget, groups, text, index > 0, _shared.keep(self, self.edited), GROUP_HELP[index])
                              for index, (text, _) in enumerate(GROUPS)]  # fmt: skip
         self.grid = MasterTable(
             self.widget, self.layout, ["Master · field", "Current", "Proposed"]
@@ -252,6 +252,7 @@ class CalculatePanel(_shared.EditPanel):
         self.layout.addWidget(self.report, 1)
         self.bounds: dict[str, tuple[float, float, int]] = {}
         self.plan: list[tuple] = []
+        self.touched = False
         self.deferred = True
         tool.shell.connect(tool.shell.tabs.currentChanged, self.tab_changed)
 
@@ -275,7 +276,16 @@ class CalculatePanel(_shared.EditPanel):
 
     def clear(self) -> None:
         self.bounds, self.plan = {}, []
+        self.touched = False
         self.show_rows()
+
+    def dirty(self) -> bool:
+        """The plan of an opened tab is only a proposal; it is a draft after an edit."""
+        return self.touched and self.can_apply
+
+    def edited(self) -> None:
+        self.touched = True
+        self.show_plan()
 
     def refresh(self) -> None:
         self.subtitle.setText(

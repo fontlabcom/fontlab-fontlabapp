@@ -29,6 +29,8 @@ from fontlabapp.core.scripting import (
     names_font_window_selection,
     select_glyphs,
 )
+from fontlabapp.fontui._canvas_palette import _canvas_colors
+from fontlabapp.fontui.tmetrics import COLORS
 from fontlabapp.qt.help import set_help
 
 from .._kerning import Tool
@@ -474,7 +476,9 @@ class DiagramPanel(Panel):
         self.grid.set_rows([(f"{name} · {master}", f"{text} {value:g}", f"{x:g}, {y:g}", f"{y:g}", f"{y - value:+g}")
                             for name, master, text, value, x, y in result],
                            keys=[f"{r[0]}\t{r[1]}" for r in result])  # fmt: skip
-        alert = QtGui.QBrush(QtGui.QColor("#d33"))
+        alert = QtGui.QBrush(
+            QtGui.QColor(_canvas_colors(self.grid.view, COLORS)["kern_negative"])
+        )
         for index in range(len(result)):
             self.grid.view.item(index, 4).setForeground(alert)
         self.rows, self.package_id = result, package.id

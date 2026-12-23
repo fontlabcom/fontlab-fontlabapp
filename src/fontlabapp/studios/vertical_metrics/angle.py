@@ -50,6 +50,7 @@ class AnglePanel(_shared.EditPanel):
         self.snapshot: Any = None
         self.spins: dict[str, Any] = {}
         self.displayed: dict[str, float] = {}
+        self.away = False
 
     def make_gauge(self) -> None:
         if self.gauge is None:
@@ -68,6 +69,7 @@ class AnglePanel(_shared.EditPanel):
 
     def clear(self) -> None:
         self.snapshot, self.spins, self.displayed = None, {}, {}
+        self.away = False
         self.view.setRowCount(0)
         if self.gauge is not None:
             self.gauge.before_draw = None
@@ -115,15 +117,51 @@ class AnglePanel(_shared.EditPanel):
         self.show_plan()
 
     def check_source(self) -> None:
-        """The native gauge calls this immediately before each paint."""
+        """The native gauge calls this immediately before each paint.
+
+        Reading another master's angle switches the master, so a paint compares
+        only the current one; Apply compares them all.
+        """
         try:
             package = self.tool.shell.package()
-            if _shared.backends().angles.capture(package) != self.snapshot:
+        except ERRORS as error:  # another font is current: keep the typed angles
+            self.away, self.can_apply = True, False
+            self.status.setText(str(error))
+            self.update_footer()
+            return
+        try:
+            snapshot = self.snapshot
+            angles = dict(snapshot.angles)
+            if (
+                package.id != snapshot.package_id
+                or list(package.masters) != list(angles)
+                or package.master != snapshot.current_master
+                or float(package.italicAngle_value) != angles[package.master]
+            ):
                 raise ValueError("Source angles or masters changed. Refresh this tab.")
         except Exception as error:
             self.failed(error)
             self.update_footer()
             raise
+        if self.away:
+            self.away = False
+            self.show_plan()
+            self.update_footer()
+
+    def dirty(self) -> bool:
+        """Typed angles are a draft even while another font disables Apply."""
+        return bool(self.pending())
+
+    def stale(self) -> bool:
+        """True when the font no longer has the angles this tab was filled from."""
+        try:
+            package = self.tool.shell.package()
+        except ERRORS:
+            return False
+        try:
+            return _shared.backends().angles.capture(package) != self.snapshot
+        except ERRORS:
+            return True
 
     def edited(self) -> dict[str, float]:
         if self.snapshot is None:
@@ -163,7 +201,8 @@ class AnglePanel(_shared.EditPanel):
                 self.snapshot, self.edited(), undo_name=title
             )
         except ERRORS:
-            self.clear()
+            if self.stale():
+                self.clear()
             raise
         self.tool.reload()
         self.tool.say(

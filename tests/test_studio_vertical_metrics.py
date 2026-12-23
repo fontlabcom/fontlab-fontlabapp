@@ -492,6 +492,8 @@ def test_apply_when_other_tab_has_draft_then_refuse_before_write(opened, title):
         zones.grid.set_cell(0, 2, "14")
     if title == "Italic angle":
         panel.spins["Regular"].setValue(-8.5)
+    if title == "Calculate":
+        calculate_tab(app).padding.setValue(1)
     metrics.grid.set_cell(0, 1, "753")
     assert apply_button(panel).isEnabled()
     apply_button(panel).click()
@@ -577,6 +579,7 @@ def test_calculate_when_first_scan_fails_then_refresh_restores_subtitle(opened, 
 def test_calculate_when_preview_pending_then_refresh_requires_revert(opened):
     app = opened()
     panel = calculate_tab(app)
+    panel.group_checks[0].setChecked(True)
     app.shell.preview_button.click()
     before = table_rows(panel.grid)
     app.pkg.glyphs["H"].layers["Regular"].boundingBox.high = 991
@@ -1560,7 +1563,7 @@ def test_gauge_when_source_changes_before_draw_then_invalidate_and_recover(opene
     app = opened()
     panel = app.panels["Italic angle"]
     panel.spins["Bold"].setValue(-10)
-    app.pkg.angles["Bold"] = -11
+    app.pkg.angles.update(Regular=-1, Bold=-11)
     with pytest.raises(ValueError, match="changed"):
         panel.gauge.before_draw()
     assert not panel.gauge.angles and not panel.snapshot
@@ -1768,3 +1771,137 @@ def test_calculate_glyph_records_stops_mid_scan(opened, monkeypatch, limit):
     with pytest.raises(ValueError, match="too large"):
         calculate.glyph_records(app.pkg, deadline=limit - 0.5)
     assert len(reads) == limit
+
+
+def test_calculate_when_only_opened_then_other_tabs_can_apply(opened):
+    app = opened()
+    panel = calculate_tab(app)
+    app.shell.preview_button.click()
+    assert app.shell.apply_button.isEnabled() and not panel.dirty()
+    metrics = app.panels["Metrics table"]
+    metrics.grid.set_cell(0, 1, "753")
+    apply_button(metrics).click()
+    assert [w[0] for w in app.writes if w[0] != "font window"] == ["master metrics"]
+
+
+def test_calculate_when_control_changed_then_dirty_until_reverted(opened):
+    app = opened()
+    panel = calculate_tab(app)
+    for change in (
+        lambda: panel.scope.setCurrentIndex(1),
+        lambda: panel.padding.setValue(3),
+        lambda: panel.gap.setValue(4),
+        lambda: panel.group_checks[0].setChecked(True),
+    ):
+        change()
+        assert panel.dirty()
+        revert(panel)
+        assert not panel.dirty()
+        app.shell.refresh_button.click()
+        assert panel.can_apply and not panel.dirty()
+
+
+def other_font(app):
+    def package():
+        raise ValueError("The original font is no longer current; reopen this tool.")
+
+    original, app.shell.package = app.shell.package, package
+    return original
+
+
+def test_angle_when_other_font_is_painted_then_keeps_typed_angles_until_return(opened):
+    app = opened()
+    panel = app.panels["Italic angle"]
+    assert apply_button(panel) is app.shell.apply_button
+    panel.spins["Bold"].setValue(-10)
+    original = other_font(app)
+    panel.gauge.before_draw()
+    assert panel.spins["Bold"].value() == -10 and panel.view.rowCount() == 2
+    assert not app.shell.apply_button.isEnabled()
+    assert "no longer current" in panel.status.text()
+    app.shell.refresh_button.click()
+    assert panel.spins["Bold"].value() == -10, "Refresh must not discard the typed angle"
+    panel.spins["Regular"].setValue(-2)
+    app.shell.package = original
+    panel.gauge.before_draw()
+    assert app.shell.apply_button.isEnabled()
+    assert panel.status.text() == "2 masters changed"
+    assert panel.gauge.angles == [("Regular", -2.0), ("Bold", -10.0)]
+
+
+def test_angle_when_painted_then_reads_no_other_master(opened, monkeypatch):
+    app = opened()
+    panel = app.panels["Italic angle"]
+    monkeypatch.setattr(
+        app.found.angles, "capture", lambda package: pytest.fail("read every master")
+    )
+    panel.gauge.before_draw()
+    app.pkg.setMaster("Bold")
+    with pytest.raises(ValueError, match="changed"):
+        panel.gauge.before_draw()
+    assert panel.snapshot is None
+
+
+def test_angle_when_apply_refused_then_typed_angles_stay(opened, monkeypatch):
+    app = opened()
+    panel = app.panels["Italic angle"]
+    panel.spins["Bold"].setValue(-10)
+
+    def refuse(*args, **kwargs):
+        raise ValueError("angle changes were refused")
+
+    monkeypatch.setattr(app.found.angles, "apply", refuse)
+    apply_button(panel).click()
+    assert "refused" in app.tool.status and not app.writes
+    assert panel.spins["Bold"].value() == -10 and panel.pending() == ["Bold"]
+    assert app.shell.apply_button.isEnabled()
+
+    def partial(*args, **kwargs):
+        app.pkg.angles["Bold"] = -9.0
+        raise RuntimeError("partial write")
+
+    monkeypatch.setattr(app.found.angles, "apply", partial)
+    apply_button(panel).click()
+    assert panel.snapshot is None and not app.shell.apply_button.isEnabled()
+
+
+@pytest.mark.parametrize("action", ["switch", "add", "merge"])
+def test_zones_when_field_invalid_then_refuse_and_name_it(opened, action):
+    app = opened()
+    panel = app.panels["Zones"]
+    name = panel.grid.cell(0, 3)
+    panel.grid.set_cell(0, 2, "abc")
+    panel.grid.set_cell(1, 1, "-3")
+    before = table_rows(panel.grid)
+    if action == "switch":
+        panel.master.setCurrentIndex(1)
+    else:
+        from PySide6.QtWidgets import QPushButton
+
+        title = "Add top" if action == "add" else "Merge overshoots"
+        buttons = panel.widget.findChildren(QPushButton)
+        next(b for b in buttons if b.text() == title).click()
+    assert table_rows(panel.grid) == before and panel.dirty()
+    assert panel.current == panel.master.currentText() == "Regular"
+    assert 'Width "abc"' in app.tool.status and name in app.tool.status
+    panel.grid.set_cell(0, 2, "14")
+    panel.master.setCurrentIndex(1)
+    panel.master.setCurrentIndex(0)
+    assert panel.grid.cell(0, 2) == "14"
+    assert "-3" in {row[1] for row in table_rows(panel.grid)}
+
+
+@pytest.mark.parametrize("base", ["#ffffff", "#202020"])
+def test_nodes_when_listed_then_deviation_colour_follows_the_theme(opened, base):
+    from PySide6.QtGui import QColor, QPalette
+
+    app = opened()
+    panel = app.panels["Diagram"]
+    palette = QPalette(panel.grid.view.palette())
+    palette.setColor(QPalette.Base, QColor(base))
+    panel.grid.view.setPalette(palette)
+    panel.rescan()
+    assert panel.rows
+    color = panel.grid.view.item(0, 4).foreground().color()
+    assert abs(color.lightness() - QColor(base).lightness()) > 80
+    assert color.name() == ("#d04040" if base == "#ffffff" else "#ff8585")
