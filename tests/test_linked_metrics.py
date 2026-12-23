@@ -1,6 +1,7 @@
 # this_file: tests/test_linked_metrics.py
 """A metrics link can translate a layer but cannot distort it."""
 
+import math
 from types import SimpleNamespace as NS
 
 import pytest
@@ -208,6 +209,29 @@ def test_shift_when_fractional_component_offset_is_rounded_then_only_rounding_pa
     else:
         with pytest.raises(ValueError):
             links.shift(before, layer, 1e-6)
+
+
+@pytest.mark.parametrize(("stored", "fits"), [(60, False), (61, True), (62, False)])
+def test_shift_when_whole_nodes_show_the_shift_then_component_may_only_round(stored, fits):
+    """The nodes moved by exactly 10, so 50.6 can only be stored as 61 (0.5 unit tolerance)."""
+    layer, before = linked_component(50.6, 0)
+    store(layer, T(dx=stored))
+    if fits:
+        assert links.shift(before, layer) == 10
+    else:
+        with pytest.raises(ValueError):
+            links.shift(before, layer)
+
+
+def test_shift_when_link_moves_by_a_fraction_then_whole_nodes_do_not_rule_out_the_others():
+    """A shift of 10.4 stores whole nodes 10 higher and 5.3 as 16."""
+    layer = NLayer("B", "Regular", [NShape([square([])])], log=[])
+    layer.metricsLeft = "=H"
+    layer.nodes()[0].x = 5.3
+    before = links.capture(layer)
+    for node in layer.nodes():
+        node.x = math.floor(node.x + 10.4 + 0.5)
+    assert 10 < links.shift(before, layer) < 11
 
 
 def test_shift_when_component_matrix_changes_then_no_rounding_is_allowed():

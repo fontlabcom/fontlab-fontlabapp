@@ -222,7 +222,7 @@ def shift(
     low, high = -math.inf, math.inf
     matrix_tolerance = min(tolerance, _MATRIX_TOLERANCE)
     moves = [shift(old, base) if base is not None else 0.0 for base, old in bases] or [0.0] * len(after.components)
-    for want, got, moved_by in zip(before.components, after.components, moves, strict=True):
+    for want, got, base_moved in zip(before.components, after.components, moves, strict=True):
         if not all(abs(b - a) <= matrix_tolerance for a, b in zip(want[:4], got[:4], strict=True)):
             raise ValueError("Component placement differs from the plan.")
         # FontLab rounds a fractional component offset to whole units.
@@ -230,10 +230,10 @@ def shift(
             0.5 + matrix_tolerance if _rounded(want[5], got[5]) else matrix_tolerance
         ):
             raise ValueError("Component placement differs from the plan.")
-        if moved_by:
+        if base_moved:
             # FontLab moved the component against its base and rounded both.
             near = 1.5 if _rounded(want[4], got[4]) else 1.0
-            x = got[4] + moved_by - want[4]
+            x = got[4] + base_moved - want[4]
             low, high = max(low, x - near), min(high, x + near)
             continue
         if _rounded(want[4], got[4]):
@@ -253,6 +253,8 @@ def shift(
     if low > high:
         raise ValueError("Component placement differs from the plan.")
     whole: set[float] = set()  # movements of points planned on whole units
+    exact = True  # all of them moved by whole units
+    least, most = -math.inf, math.inf  # the shifts that the points alone allow
     for (x, y), (u, v) in zip(before.points, after.points, strict=True):
         delta, dy = float(u - x), v - y
         if not math.isfinite(delta) or not abs(dy) <= tolerance:
@@ -262,11 +264,24 @@ def shift(
         if tolerance >= 0.5 and _rounded(x, u):
             left, right = _shifts(x, u, margin)
         low, high = max(low, left), min(high, right)
-        if float(x).is_integer() and delta.is_integer():
-            whole.add(delta)
+        least, most = max(least, left), min(most, right)
+        if float(x).is_integer():
+            exact = exact and delta.is_integer()
+            if delta.is_integer():
+                whole.add(delta)
     # Do not split a one-unit error between two already integral movements.
     if low > high or (dx is None and tolerance < 1 and len(whole) > 1):
         raise ValueError("A node or anchor differs from the plan.")
+    if exact and len(whole) == 1 and least <= (moved_by := next(iter(whole))) <= most:
+        # The whole nodes show the shift itself, so a component offset may only be
+        # rounded. Fractional nodes that contradict it mean a fractional shift.
+        for want, got, base_moved in zip(before.components, after.components, moves, strict=True):
+            if base_moved or not _rounded(want[4], got[4]):
+                continue
+            if abs(got[4] - want[4] - moved_by) > 0.5 + matrix_tolerance:
+                raise ValueError("Component placement differs from the plan.")
+        if low <= moved_by <= high:
+            low = high = moved_by
     # A sole object cannot corroborate its own displacement. For a width-only
     # link, require both a common shift and a matching change in advance.
     sole = len(before.points) + len(before.components) == 1
