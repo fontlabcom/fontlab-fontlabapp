@@ -6,11 +6,11 @@ The live objects come from ``fontlabapp.core.host`` inside FontLab: names derive
 English menu labels (``fontlabapp.core.menu_names``), so ``menu.glyph.add_component()`` runs
 Glyph > Add Component. Menus FontLab fills at run time are typed but not enumerated.
 """
-
 from __future__ import annotations
 
 from collections.abc import Iterator, Mapping
 from typing import Any, Literal
+
 
 class Action:
     """One FontLab QAction. Call it (or ``trigger()``) to run the command.
@@ -18,7 +18,6 @@ class Action:
     Attribute access, ``dir()`` and ``repr()`` never trigger. A disabled action
     raises ``ActionDisabledError`` instead of silently doing nothing.
     """
-
     qaction: Any
     @property
     def label(self) -> str: ...
@@ -50,7 +49,6 @@ class ActionDisabledError(RuntimeError):
 
 class Menu:
     """A FontLab menu; entries are attributes named from their English labels."""
-
     qmenu: Any
     @property
     def title(self) -> str: ...
@@ -66,7 +64,6 @@ class Menu:
 
 class Panel:
     """A FontLab panel, shown and hidden explicitly (never toggled blindly)."""
-
     action: Action
     panel_id: int | None
     @property
@@ -83,28 +80,20 @@ class Panel:
 
 class GlyphAction:
     """One Tools > Actions entry, run through fontpr ``run_actions``."""
-
     id: str
     label: str
-    def __call__(
-        self,
-        glyph_names: list[str] | None = None,
-        *,
-        layer_mode: str | None = None,
-        font_id: int | None = None,
-        font_name: str | None = None,
-        undo: bool | None = None,
-        **parameters: Any,
-    ) -> Any:
+    def __call__(self, glyph_names: list[str] | None = None, *, layer_mode: str | None = None,
+                 font_id: int | None = None, font_name: str | None = None, undo: bool | None = None,
+                 **parameters: Any) -> Any:
         """Apply to ``glyph_names`` (default: the selection); returns native JSON.
 
         ``layer_mode`` is ``"active"`` (default), ``"visible"`` or ``"masters"``;
         extra keyword arguments are the action's own parameters.
         """
 
+
 class MenuBar(Menu):
     """Menu bar: ``fontlabapp.menu``."""
-
     file: FileMenu
     """File menu (objectName ``menuFile``)."""
     edit: EditMenu
@@ -130,9 +119,9 @@ class MenuBar(Menu):
     help: HelpMenu
     """Help menu (objectName ``menuHelp``)."""
 
+
 class HelpMenu(Menu):
     """Help: ``fontlabapp.menu.help``."""
-
     help_panel: Action
     """Help > Help Panel. Shortcut: Shift+F1. objectName ``actionQuickTipsPanel``. Tooltip: Help panel."""
     explain: Action
@@ -156,9 +145,9 @@ class HelpMenu(Menu):
     edit_quick_help: Action
     """Help > Edit Quick Help. objectName ``actionEdit_Quick_Help``. Tooltip: Help: Edit Quick Help. Hidden in the captured session."""
 
+
 class WindowMenu(Menu):
     """Window: ``fontlabapp.menu.window``."""
-
     new_font_window: Action
     """Window > New Font Window. objectName ``actionOpen_Font_Window``. Tooltip: Window: New font tab / window."""
     new_glyph_tab: Action
@@ -204,9 +193,9 @@ class WindowMenu(Menu):
     clear_sketchboard: Action
     """Window > Clear Sketchboard. objectName ``actionClear_Sketchboard``. Tooltip: Sketchboard: Clear."""
 
+
 class WindowDockingMenu(Menu):
     """Window > Docking: ``fontlabapp.menu.window.docking``."""
-
     undock_all_tabs: Action
     """Window > Docking > Undock All Tabs. objectName ``actionUndock_All``. Tooltip: Window: Undock all tabs."""
     undock_font_tabs: Action
@@ -220,13 +209,14 @@ class WindowDockingMenu(Menu):
     window_is_dockable: Action
     """Window > Docking > Window is Dockable. objectName ``actionAllow_Docking``. Tooltip: Window: Window is dockable. Checkable: use ``.checked`` / ``.set_checked(bool)``."""
 
+
 class WindowWindowsAndTabsMenu(Menu):
     """Window > Windows & Tabs: ``fontlabapp.menu.window.windows_and_tabs``. FontLab fills this menu at run time (recent files, windows or the user's scripts); its entries are not listed here."""
     def __getattr__(self, name: str) -> Action | Menu: ...
 
+
 class WindowWorkspacesMenu(Menu):
     """Window > Workspaces: ``fontlabapp.menu.window.workspaces``."""
-
     default: Action
     """Window > Workspaces > Default. Tooltip: Workspace: Default."""
     variations: Action
@@ -244,9 +234,9 @@ class WindowWorkspacesMenu(Menu):
     manage_workspaces: Action
     """Window > Workspaces > Manage Workspaces. objectName ``actionManage_Workspaces``. Tooltip: Workspace: &Manage Workspaces...."""
 
+
 class WindowPanelsMenu(Menu):
     """Window > Panels: ``fontlabapp.menu.window.panels``."""
-
     anchors_and_pins: Action
     """Window > Panels > Anchors & Pins. objectName ``actionPinsPanel``. Tooltip: Anchors & Pins panel."""
     brush: Action
@@ -320,13 +310,14 @@ class WindowPanelsMenu(Menu):
     custom_panels: WindowPanelsCustomPanelsMenu
     """Window > Panels > Custom Panels menu (objectName ``menuCustomPanels``)."""
 
+
 class WindowPanelsCustomPanelsMenu(Menu):
     """Window > Panels > Custom Panels: ``fontlabapp.menu.window.panels.custom_panels``. FontLab fills this menu at run time (recent files, windows or the user's scripts); its entries are not listed here."""
     def __getattr__(self, name: str) -> Action | Menu: ...
 
+
 class ViewMenu(Menu):
     """View: ``fontlabapp.menu.view``."""
-
     zoom: ViewZoomMenu
     """View > Zoom menu (objectName ``menuZoom``)."""
     control_bars: ViewControlBarsMenu
@@ -390,9 +381,9 @@ class ViewMenu(Menu):
     guides_and_metrics: Action
     """View > Guides & Metrics. objectName ``actionFogSnapGuidesMetrics``. Tooltip: Snap to: Guides & metrics. Hidden in the captured session."""
 
+
 class ViewItalicAngleMenu(Menu):
     """View > Italic Angle: ``fontlabapp.menu.view.italic_angle``."""
-
     apply_to_metrics: Action
     """View > Italic Angle > Apply to Metrics. objectName ``actionItalicAngleMetrics``. Tooltip: Italic angle: Apply to metrics. Checkable: use ``.checked`` / ``.set_checked(bool)``."""
     apply_to_metrics_and_grid: Action
@@ -400,9 +391,9 @@ class ViewItalicAngleMenu(Menu):
     do_not_apply: Action
     """View > Italic Angle > Do Not Apply. objectName ``actionItalicAngleNone``. Tooltip: Italic angle: Do not apply. Checkable: use ``.checked`` / ``.set_checked(bool)``."""
 
+
 class ViewLockMenu(Menu):
     """View > Lock: ``fontlabapp.menu.view.lock``."""
-
     outline: Action
     """View > Lock > Outline. objectName ``actionLockOutline``. Tooltip: Lock: Outline. Checkable: use ``.checked`` / ``.set_checked(bool)``."""
     mask: Action
@@ -422,9 +413,9 @@ class ViewLockMenu(Menu):
     anchors_and_pins: Action
     """View > Lock > Anchors & Pins. objectName ``actionLockPins``. Tooltip: Lock: Anchors and pins. Checkable: use ``.checked`` / ``.set_checked(bool)``."""
 
+
 class ViewSuggestMenu(Menu):
     """View > Suggest: ``fontlabapp.menu.view.suggest``."""
-
     nodes: Action
     """View > Suggest > Nodes. Shortcut: Ctrl+Shift+U. objectName ``actionOrdinat_smarts``. Tooltip: Suggest: Nodes. Checkable: use ``.checked`` / ``.set_checked(bool)``."""
     handles: Action
@@ -442,9 +433,9 @@ class ViewSuggestMenu(Menu):
     distance: Action
     """View > Suggest > Distance. objectName ``actionSuggest_Distance``. Tooltip: Suggest: Distance. Checkable: use ``.checked`` / ``.set_checked(bool)``."""
 
+
 class ViewSnapMenu(Menu):
     """View > Snap: ``fontlabapp.menu.view.snap``."""
-
     outline: Action
     """View > Snap > Outline. Shortcut: Ctrl+Alt+'. objectName ``actionSnapOutline``. Tooltip: Snap to: Outline. Checkable: use ``.checked`` / ``.set_checked(bool)``."""
     mask: Action
@@ -468,9 +459,9 @@ class ViewSnapMenu(Menu):
     anchors_and_pins: Action
     """View > Snap > Anchors & Pins. objectName ``actionSnapPins``. Tooltip: Snap to: Anchors & pins. Checkable: use ``.checked`` / ``.set_checked(bool)``."""
 
+
 class ViewAnchorsAndElementsMenu(Menu):
     """View > Anchors & Elements: ``fontlabapp.menu.view.anchors_and_elements``."""
-
     anchors_and_pins: Action
     """View > Anchors & Elements > Anchors & Pins. objectName ``actionShow_Pin_Points``. Tooltip: View: Anchors & pins. Checkable: use ``.checked`` / ``.set_checked(bool)``."""
     anchor_cloud: Action
@@ -480,17 +471,17 @@ class ViewAnchorsAndElementsMenu(Menu):
     element_references: Action
     """View > Anchors & Elements > Element References. objectName ``actionShape_using``. Tooltip: View: Element references. Checkable: use ``.checked`` / ``.set_checked(bool)``."""
 
+
 class ViewMetricsAndKerningMenu(Menu):
     """View > Metrics & Kerning: ``fontlabapp.menu.view.metrics_and_kerning``."""
-
     spacing_controls: Action
     """View > Metrics & Kerning > Spacing Controls. objectName ``actionShow_Glyphs_Metrics``. Tooltip: View: Spacing controls. Checkable: use ``.checked`` / ``.set_checked(bool)``."""
     kerning_classes: Action
     """View > Metrics & Kerning > Kerning Classes. objectName ``actionShow_Kerning_Groups``. Tooltip: View: Kerning classes cloud. Checkable: use ``.checked`` / ``.set_checked(bool)``."""
 
+
 class ViewLayersAndGlyphsMenu(Menu):
     """View > Layers & Glyphs: ``fontlabapp.menu.view.layers_and_glyphs``."""
-
     mask: Action
     """View > Layers & Glyphs > Mask. objectName ``actionShowMask``. Tooltip: View: Mask. Checkable: use ``.checked`` / ``.set_checked(bool)``."""
     global_mask: Action
@@ -504,9 +495,9 @@ class ViewLayersAndGlyphsMenu(Menu):
     stickers: Action
     """View > Layers & Glyphs > Stickers. objectName ``actionShowStickers``. Tooltip: View: Stickers. Checkable: use ``.checked`` / ``.set_checked(bool)``."""
 
+
 class ViewMeasurementsMenu(Menu):
     """View > Measurements: ``fontlabapp.menu.view.measurements``."""
-
     coordinates: Action
     """View > Measurements > Coordinates. Shortcut: Meta+Alt+C. objectName ``actionShowCoordinates``. Tooltip: View: Coordinates. Checkable: use ``.checked`` / ``.set_checked(bool)``."""
     quick_measurement: Action
@@ -528,9 +519,9 @@ class ViewMeasurementsMenu(Menu):
     scoreboard: Action
     """View > Measurements > Scoreboard. objectName ``actionShowDisplay``. Tooltip: View: Scoreboard. Checkable: use ``.checked`` / ``.set_checked(bool)``."""
 
+
 class ViewContoursMenu(Menu):
     """View > Contours: ``fontlabapp.menu.view.contours``."""
-
     nodes: Action
     """View > Contours > Nodes. Shortcut: Meta+Alt+N. objectName ``actionAll_Nodes``. Tooltip: View: All nodes. Checkable: use ``.checked`` / ``.set_checked(bool)``."""
     handles: Action
@@ -546,9 +537,9 @@ class ViewContoursMenu(Menu):
     smooth_outline: Action
     """View > Contours > Smooth Outline. objectName ``actionShowSmooth_Outline``. Tooltip: View: Smooth outline. Checkable: use ``.checked`` / ``.set_checked(bool)``."""
 
+
 class ViewWidgetsMenu(Menu):
     """View > Widgets: ``fontlabapp.menu.view.widgets``."""
-
     contextual: Action
     """View > Widgets > Contextual. objectName ``actionShowInfoPanel``. Tooltip: Widgets: Contextual tool bar. Checkable: use ``.checked`` / ``.set_checked(bool)``."""
     toolbox: Action
@@ -570,9 +561,9 @@ class ViewWidgetsMenu(Menu):
     reset_location: Action
     """View > Widgets > Reset Location. objectName ``actionWidgetsResetLocation``. Tooltip: Widgets: Reset location."""
 
+
 class ViewControlBarsMenu(Menu):
     """View > Control Bars: ``fontlabapp.menu.view.control_bars``."""
-
     property_bar: Action
     """View > Control Bars > Property Bar. objectName ``actionShowPropertyBar``. Tooltip: View: Property bar. Checkable: use ``.checked`` / ``.set_checked(bool)``."""
     sidebar: Action
@@ -584,9 +575,9 @@ class ViewControlBarsMenu(Menu):
     status_bar: Action
     """View > Control Bars > Status Bar. objectName ``actionShowBottomBar``. Tooltip: View: Status bar. Checkable: use ``.checked`` / ``.set_checked(bool)``. Hidden in the captured session."""
 
+
 class ViewZoomMenu(Menu):
     """View > Zoom: ``fontlabapp.menu.view.zoom``."""
-
     zoom: Action
     """View > Zoom > Zoom. objectName ``actionZoom``. Tooltip: Zoom tool."""
     zoom_in: Action
@@ -614,18 +605,18 @@ class ViewZoomMenu(Menu):
     zoom_2_1px: Action
     """View > Zoom > Zoom 2:1px. objectName ``actionZoom2_1``. Tooltip: Zoom: 2:1px."""
 
+
 class ScriptMenu(Menu):
     """Script: ``fontlabapp.menu.script``. FontLab fills this menu at run time (recent files, windows or the user's scripts); its entries are not listed here."""
-
     refresh_scripts: Action
     """Script > Refresh Scripts. objectName ``actionRefreshScripts``. Tooltip: Script: Refresh Scripts."""
     abort_script: Action
     """Script > Abort Script. objectName ``actionAbortScript``. Tooltip: Scripts: Abort running script. Hidden in the captured session."""
     def __getattr__(self, name: str) -> Action | Menu: ...
 
+
 class ToolsMenu(Menu):
     """Tools: ``fontlabapp.menu.tools``."""
-
     free_transform: Action
     """Tools > Free Transform. Shortcut: Ctrl+T. objectName ``actionTransform``. Tooltip: Tools: Free transform."""
     transform: ToolsTransformMenu
@@ -653,9 +644,9 @@ class ToolsMenu(Menu):
     autotrace: Action
     """Tools > Autotrace. objectName ``actionFogAutotrace``. Tooltip: Autotrace image. Hidden in the captured session."""
 
+
 class ToolsToolMenu(Menu):
     """Tools > Tool: ``fontlabapp.menu.tools.tool``."""
-
     contour: Action
     """Tools > Tool > Contour. objectName ``actionNodes_tool``. Tooltip: Contour tool. Checkable: use ``.checked`` / ``.set_checked(bool)``."""
     element: Action
@@ -703,9 +694,9 @@ class ToolsToolMenu(Menu):
     empty_tool: Action
     """Tools > Tool > Empty Tool. objectName ``actionEmpty_Tool``. Tooltip: Empty tool. Checkable: use ``.checked`` / ``.set_checked(bool)``. Hidden in the captured session."""
 
+
 class ToolsRewindMenu(Menu):
     """Tools > Rewind: ``fontlabapp.menu.tools.rewind``."""
-
     record: Action
     """Tools > Rewind > Record. Shortcut: Meta+A. objectName ``actionRevisionStore``. Tooltip: Rewind: Record history."""
     rewind: Action
@@ -713,9 +704,9 @@ class ToolsRewindMenu(Menu):
     fast_forward: Action
     """Tools > Rewind > Fast Forward. Shortcut: Meta+B. objectName ``actionRevisionUp``. Tooltip: Rewind: Fast forward history."""
 
+
 class ToolsFontauditMenu(Menu):
     """Tools > FontAudit: ``fontlabapp.menu.tools.fontaudit``."""
-
     check_glyphs: Action
     """Tools > FontAudit > Check Glyphs. objectName ``actionCheck_Glyphs``. Tooltip: FontAudit: Check glyphs."""
     fix_problems: Action
@@ -723,9 +714,9 @@ class ToolsFontauditMenu(Menu):
     audit_match: Action
     """Tools > FontAudit > Audit Match. objectName ``actionCheck_Match``. Tooltip: Audit match. Hidden in the captured session."""
 
+
 class ToolsImageMenu(Menu):
     """Tools > Image: ``fontlabapp.menu.tools.image``."""
-
     crop: Action
     """Tools > Image > Crop. objectName ``actionImageCrop``. Tooltip: Image: Crop."""
     threshold: Action
@@ -737,9 +728,9 @@ class ToolsImageMenu(Menu):
     remove_image: Action
     """Tools > Image > Remove Image. objectName ``actionImageRemove``. Tooltip: Image: Remove image."""
 
+
 class ToolsHintsMenu(Menu):
     """Tools > Hints: ``fontlabapp.menu.tools.hints``."""
-
     add_horizontal_hint: Action
     """Tools > Hints > Add Horizontal Hint. Shortcut: Meta+X. objectName ``actionAdd_Horizontal_Hint``. Tooltip: Hints: Add horizontal hint."""
     add_vertical_hint: Action
@@ -753,9 +744,9 @@ class ToolsHintsMenu(Menu):
     unlink_hints: Action
     """Tools > Hints > Unlink Hints. objectName ``actionUnlink_Hints``. Tooltip: Hints: Unlink hints."""
 
+
 class ToolsGuidesMenu(Menu):
     """Tools > Guides: ``fontlabapp.menu.tools.guides``."""
-
     add_guide: Action
     """Tools > Guides > Add Guide. objectName ``actionAdd_Guide``. Tooltip: Guides: Add guide."""
     remove_element_guides: Action
@@ -773,9 +764,9 @@ class ToolsGuidesMenu(Menu):
     adjust_stem_thickness: Action
     """Tools > Guides > Adjust Stem Thickness. objectName ``actionThickness_on_anchors``. Tooltip: Adjust stem thickness. Hidden in the captured session."""
 
+
 class ToolsMaskMenu(Menu):
     """Tools > Mask: ``fontlabapp.menu.tools.mask``."""
-
     edit_mask: Action
     """Tools > Mask > Edit Mask. Shortcut: Meta+H. objectName ``actionMaskEdit``. Tooltip: Mask: Edit mask. Checkable: use ``.checked`` / ``.set_checked(bool)``."""
     copy_to_mask: Action
@@ -793,9 +784,9 @@ class ToolsMaskMenu(Menu):
     clear_global_mask: Action
     """Tools > Mask > Clear Global Mask. Shortcut: Ctrl+Shift+K. objectName ``actionMaskClearGlobal``. Tooltip: Mask: Clear global mask."""
 
+
 class ToolsTransformMenu(Menu):
     """Tools > Transform: ``fontlabapp.menu.tools.transform``."""
-
     rotate: Action
     """Tools > Transform > Rotate. objectName ``actionRotate``. Tooltip: Rotate tool. Checkable: use ``.checked`` / ``.set_checked(bool)``."""
     scale: Action
@@ -813,9 +804,9 @@ class ToolsTransformMenu(Menu):
     slant_by_italic_angle: Action
     """Tools > Transform > Slant by Italic Angle. objectName ``actionSlant_to_Italic_Angle``. Tooltip: Transform: Slant by Italic Angle."""
 
+
 class ContourMenu(Menu):
     """Contour: ``fontlabapp.menu.contour``."""
-
     power_nudge: Action
     """Contour > Power Nudge. objectName ``actionInterpolate_Nodes``. Tooltip: Contour: Power nudge. Checkable: use ``.checked`` / ``.set_checked(bool)``."""
     nodes: ContourNodesMenu
@@ -859,9 +850,9 @@ class ContourMenu(Menu):
     remove_overlap: Action
     """Contour > Remove Overlap. Shortcut: Ctrl+F10. objectName ``actionMerge_Outlines``. Tooltip: Contour: Remove overlap."""
 
+
 class ContourOverlapMenu(Menu):
     """Contour > Overlap: ``fontlabapp.menu.contour.overlap``."""
-
     subtract: Action
     """Contour > Overlap > Subtract. objectName ``actionSubtract_Contour``. Tooltip: Contour: Subtract overlap."""
     intersect: Action
@@ -871,9 +862,9 @@ class ContourOverlapMenu(Menu):
     make_overlap: Action
     """Contour > Overlap > Make Overlap. Shortcut: Ctrl+Shift+O. objectName ``actionNodeReconnect``. Tooltip: Contour: Make overlap."""
 
+
 class ContourAlignPointsMenu(Menu):
     """Contour > Align Points: ``fontlabapp.menu.contour.align_points``."""
-
     auto: Action
     """Contour > Align Points > Auto. objectName ``actionAlign_Points``. Tooltip: Align points: Auto."""
     left: Action
@@ -905,9 +896,9 @@ class ContourAlignPointsMenu(Menu):
     collapse: Action
     """Contour > Align Points > Collapse. objectName ``actionAlign_PointsCollapse``. Tooltip: Align points: Collapse."""
 
+
 class ContourCoordinatesMenu(Menu):
     """Contour > Coordinates: ``fontlabapp.menu.contour.coordinates``."""
-
     preview_rounding: Action
     """Contour > Coordinates > Preview Rounding. objectName ``actionRound_Coordinates``. Tooltip: Coordinates: Preview rounding. Checkable: use ``.checked`` / ``.set_checked(bool)``."""
     round_when_editing: Action
@@ -919,9 +910,9 @@ class ContourCoordinatesMenu(Menu):
     round_selection: Action
     """Contour > Coordinates > Round Selection. objectName ``actionRound_to_Integer``."""
 
+
 class ContourConvertMenu(Menu):
     """Contour > Convert: ``fontlabapp.menu.contour.convert``."""
-
     to_line: Action
     """Contour > Convert > To Line. objectName ``actionNodeTo_Line``. Tooltip: Node: To line."""
     to_curve: Action
@@ -941,9 +932,9 @@ class ContourConvertMenu(Menu):
     detect_element_reference: Action
     """Contour > Convert > Detect Element Reference. objectName ``actionDetectReference``. Tooltip: Convert: Detect element reference."""
 
+
 class ContourHandlesMenu(Menu):
     """Contour > Handles: ``fontlabapp.menu.contour.handles``."""
-
     retract: Action
     """Contour > Handles > Retract. objectName ``actionHandlesRetract``."""
     equalize: Action
@@ -953,9 +944,9 @@ class ContourHandlesMenu(Menu):
     superharmonize: Action
     """Contour > Handles > Superharmonize. objectName ``actionHandlesSuperharmonize``."""
 
+
 class ContourNodesMenu(Menu):
     """Contour > Nodes: ``fontlabapp.menu.contour.nodes``."""
-
     next_node: Action
     """Contour > Nodes > Next Node. objectName ``actionNext_Node``. Tooltip: Node: Next node."""
     previous_node: Action
@@ -997,9 +988,9 @@ class ContourNodesMenu(Menu):
     add_corner_element: Action
     """Contour > Nodes > Add Corner Element. objectName ``actionAdd_Corner_Element``. Tooltip: Node: Add Corner element."""
 
+
 class ElementMenu(Menu):
     """Element: ``fontlabapp.menu.element``."""
-
     new: ElementNewMenu
     """Element > New menu (objectName ``menuNew``)."""
     locked_content: Action
@@ -1047,9 +1038,9 @@ class ElementMenu(Menu):
     edit_gradient: Action
     """Element > Edit Gradient. objectName ``actionEdit_Gradient``."""
 
+
 class ElementImageMenu(Menu):
     """Element > Image: ``fontlabapp.menu.element.image``."""
-
     make_svg_editable: Action
     """Element > Image > Make SVG Editable. objectName ``actionInterprete_SVG``. Tooltip: Image: Make SVG editable."""
     crop: Action
@@ -1079,9 +1070,9 @@ class ElementImageMenu(Menu):
     remove_image: Action
     """Element > Image > Remove Image. objectName ``actionImageRemove``. Tooltip: Image: Remove image."""
 
+
 class ElementAddFilterMenu(Menu):
     """Element > Add Filter: ``fontlabapp.menu.element.add_filter``."""
-
     skin: Action
     """Element > Add Filter > Skin. objectName ``actionMake_Skin``. Tooltip: Element: Add Skin filter."""
     delta: Action
@@ -1089,9 +1080,9 @@ class ElementAddFilterMenu(Menu):
     mesh: Action
     """Element > Add Filter > Mesh. objectName ``actionMesh``."""
 
+
 class ElementBrushAndStrokeMenu(Menu):
     """Element > Brush & Stroke: ``fontlabapp.menu.element.brush_and_stroke``."""
-
     add_stroke: Action
     """Element > Brush & Stroke > Add Stroke. objectName ``actionAdd_Stroke``. Tooltip: Element: Add stroke to element."""
     make_power_brush: Action
@@ -1105,17 +1096,17 @@ class ElementBrushAndStrokeMenu(Menu):
     remove_stroke: Action
     """Element > Brush & Stroke > Remove Stroke. objectName ``actionRemove_Stroke``. Tooltip: Element: Remove stroke."""
 
+
 class ElementConvertToGlyphsMenu(Menu):
     """Element > Convert to Glyphs: ``fontlabapp.menu.element.convert_to_glyphs``."""
-
     current_element: Action
     """Element > Convert to Glyphs > Current Element. Shortcut: Meta+P. objectName ``actionPlace_Shape``. Tooltip: Convert to glyphs: Current element."""
     selected_elements: Action
     """Element > Convert to Glyphs > Selected Elements. objectName ``actionPlace_Named_Shapes``. Tooltip: Convert to glyphs: Selected elements."""
 
+
 class ElementContoursMenu(Menu):
     """Element > Contours: ``fontlabapp.menu.element.contours``."""
-
     sort_vertically: Action
     """Element > Contours > Sort Vertically. objectName ``actionSortContoursBoundingBoxV``. Tooltip: Sort contours: Vertically."""
     sort_horizontally: Action
@@ -1127,9 +1118,9 @@ class ElementContoursMenu(Menu):
     make_spiro: Action
     """Element > Contours > Make Spiro. objectName ``actionNice``. Hidden in the captured session."""
 
+
 class ElementFusionMenu(Menu):
     """Element > Fusion: ``fontlabapp.menu.element.fusion``."""
-
     none: Action
     """Element > Fusion > None. objectName ``actionFusionNone``. Tooltip: Fusion: None. Checkable: use ``.checked`` / ``.set_checked(bool)``."""
     add: Action
@@ -1141,9 +1132,9 @@ class ElementFusionMenu(Menu):
     exclude: Action
     """Element > Fusion > Exclude. objectName ``actionFusionExclude``. Tooltip: Fusion: Exclude overlaps. Checkable: use ``.checked`` / ``.set_checked(bool)``."""
 
+
 class ElementAlignMenu(Menu):
     """Element > Align: ``fontlabapp.menu.element.align``."""
-
     left: Action
     """Element > Align > Left. objectName ``actionAlignShapeLeft``. Tooltip: Align element: Left."""
     center: Action
@@ -1167,9 +1158,9 @@ class ElementAlignMenu(Menu):
     center_in_metrics: Action
     """Element > Align > Center in Metrics. objectName ``actionElement_Center``. Tooltip: Center element in glyph metrics."""
 
+
 class ElementArrangeMenu(Menu):
     """Element > Arrange: ``fontlabapp.menu.element.arrange``."""
-
     bring_to_front: Action
     """Element > Arrange > Bring to Front. Shortcut: Ctrl+Shift+]. objectName ``actionShapeToFront``. Tooltip: Element: Bring to front."""
     bring_forward: Action
@@ -1183,9 +1174,9 @@ class ElementArrangeMenu(Menu):
     previous_element: Action
     """Element > Arrange > Previous Element. objectName ``actionPrevious_Shape``. Tooltip: Element: Previous element."""
 
+
 class ElementReferenceMenu(Menu):
     """Element > Reference: ``fontlabapp.menu.element.reference``."""
-
     add_reference: Action
     """Element > Reference > Add Reference. Shortcut: Meta+I. objectName ``actionInsert_Shape``. Tooltip: Reference: Add element reference."""
     replace_reference: Action
@@ -1205,9 +1196,9 @@ class ElementReferenceMenu(Menu):
     component_to_reference: Action
     """Element > Reference > Component to Reference. objectName ``actionComponent_to_Reference``. Tooltip: Reference: Component to reference."""
 
+
 class ElementNonspacingMenu(Menu):
     """Element > Nonspacing: ``fontlabapp.menu.element.nonspacing``."""
-
     nonspacing: Action
     """Element > Nonspacing > Nonspacing. objectName ``actionNon_Spacing``. Tooltip: Element: Nonspacing. Checkable: use ``.checked`` / ``.set_checked(bool)``."""
     detect_nonspacing: Action
@@ -1215,9 +1206,9 @@ class ElementNonspacingMenu(Menu):
     clear_nonspacing: Action
     """Element > Nonspacing > Clear Nonspacing. objectName ``actionNonspacing_Clear``. Tooltip: Element: Clear nonspacing."""
 
+
 class ElementNewMenu(Menu):
     """Element > New: ``fontlabapp.menu.element.new``."""
-
     element: Action
     """Element > New > Element. Shortcut: Meta+S. objectName ``actionNewShape``. Tooltip: Element: New element."""
     pin: Action
@@ -1225,9 +1216,9 @@ class ElementNewMenu(Menu):
     text_shape: Action
     """Element > New > Text Shape. objectName ``actionAdd_Text``. Tooltip: Element: New Text shape."""
 
+
 class GlyphMenu(Menu):
     """Glyph: ``fontlabapp.menu.glyph``."""
-
     rename_glyph: Action
     """Glyph > Rename Glyph. Shortcut: Ctrl+\\. objectName ``actionRename_Glyph``. Tooltip: Glyph: Rename glyph."""
     duplicate_glyph: Action
@@ -1289,9 +1280,9 @@ class GlyphMenu(Menu):
     history_for_glyphs: Action
     """Glyph > History for Glyphs. objectName ``actionGitHubHistory_SelectedGlyphs``. Tooltip: GitHub: Browse history for selected glyphs. Hidden in the captured session."""
 
+
 class GlyphAddStickerMenu(Menu):
     """Glyph > Add Sticker: ``fontlabapp.menu.glyph.add_sticker``."""
-
     text: Action
     """Glyph > Add Sticker > Text. Shortcut: Meta+T. objectName ``actionNewSticker``. Tooltip: New sticker: Text."""
     circle: Action
@@ -1305,9 +1296,9 @@ class GlyphAddStickerMenu(Menu):
     star: Action
     """Glyph > Add Sticker > Star. objectName ``actionNewSticker_Star``. Tooltip: New sticker: Star."""
 
+
 class GlyphLayerMenu(Menu):
     """Glyph > Layer: ``fontlabapp.menu.glyph.layer``."""
-
     add: Action
     """Glyph > Layer > Add. Shortcut: Ctrl+Shift+N. objectName ``actionAdd_Layer``. Tooltip: Layer: Add layer or master."""
     remove: Action
@@ -1317,9 +1308,9 @@ class GlyphLayerMenu(Menu):
     previous: Action
     """Glyph > Layer > Previous. Shortcut: Alt+,. objectName ``actionPrevious_Layer``. Tooltip: Layer: Previous layer."""
 
+
 class GlyphFlagMenu(Menu):
     """Glyph > Flag: ``fontlabapp.menu.glyph.flag``."""
-
     none: Action
     """Glyph > Flag > None. objectName ``actionFlag_None``. Tooltip: Flag: None."""
     flag_plus10: Action
@@ -1339,9 +1330,9 @@ class GlyphFlagMenu(Menu):
     custom: Action
     """Glyph > Flag > Custom. objectName ``actionFlag_Custom``. Tooltip: Flag: Custom."""
 
+
 class FontMenu(Menu):
     """Font: ``fontlabapp.menu.font``."""
-
     new_glyph: Action
     """Font > New Glyph. Shortcut: Ctrl+Alt+N. objectName ``actionCreate_Glyphs``. Tooltip: Font: New glyph."""
     build_glyphs: Action
@@ -1385,9 +1376,9 @@ class FontMenu(Menu):
     close_font: Action
     """Font > Close Font. objectName ``actionClose_Fonts``. Tooltip: Font: Close font."""
 
+
 class FontOrganizeFontsMenu(Menu):
     """Font > Organize Fonts: ``fontlabapp.menu.font.organize_fonts``."""
-
     families_from_styling_group: Action
     """Font > Organize Fonts > Families from Styling Group. objectName ``actionFamilies_from_Styling``. Tooltip: Families from styling group."""
     families_from_postscript_name: Action
@@ -1405,9 +1396,9 @@ class FontOrganizeFontsMenu(Menu):
     build_style_names: Action
     """Font > Organize Fonts > Build Style Names. objectName ``actionBuild_Style_Names``. Tooltip: Build style names."""
 
+
 class FontRenameGlyphsMenu(Menu):
     """Font > Rename Glyphs: ``fontlabapp.menu.font.rename_glyphs``."""
-
     friendly: Action
     """Font > Rename Glyphs > Friendly. objectName ``actionRenameRobo``. Tooltip: Rename glyphs: Friendly."""
     production: Action
@@ -1421,9 +1412,9 @@ class FontRenameGlyphsMenu(Menu):
     suffix: Action
     """Font > Rename Glyphs > Suffix. objectName ``actionAddNameSuffix``. Tooltip: Rename glyphs: Suffix."""
 
+
 class FontSortGlyphsMenu(Menu):
     """Font > Sort Glyphs: ``fontlabapp.menu.font.sort_glyphs``."""
-
     current_order: Action
     """Font > Sort Glyphs > Current Order. objectName ``actionSort_Default``. Tooltip: Font: Sort glyphs by current order."""
     unicode: Action
@@ -1431,9 +1422,9 @@ class FontSortGlyphsMenu(Menu):
     name: Action
     """Font > Sort Glyphs > Name. objectName ``actionSort_Name``. Tooltip: Font: Sort glyphs by name."""
 
+
 class FontMetricsMenu(Menu):
     """Font > Metrics: ``fontlabapp.menu.font.metrics``."""
-
     autospace: Action
     """Font > Metrics > Autospace. objectName ``actionAuto_Space``. Tooltip: Metrics: Auto space."""
     import_metrics: Action
@@ -1443,9 +1434,9 @@ class FontMetricsMenu(Menu):
     remove_metrics_links: Action
     """Font > Metrics > Remove Metrics Links. objectName ``actionRemove_metrics_links``. Tooltip: Metrics: Remove metrics links."""
 
+
 class FontKerningMenu(Menu):
     """Font > Kerning: ``fontlabapp.menu.font.kerning``."""
-
     set_left_kerning_class: Action
     """Font > Kerning > Set Left Kerning Class. objectName ``actionKerning_Set_Left_Class``. Tooltip: Kerning: Set left kerning class."""
     set_right_kerning_class: Action
@@ -1475,17 +1466,17 @@ class FontKerningMenu(Menu):
     remove_pairs_and_classes: Action
     """Font > Kerning > Remove Pairs & Classes. objectName ``actionFogRemove_Pairs_Classes``. Tooltip: Remove kerning pairs & classes. Hidden in the captured session."""
 
+
 class FontLiveUpdateMenu(Menu):
     """Font > Live Update: ``fontlabapp.menu.font.live_update``."""
-
     live_metrics: Action
     """Font > Live Update > Live Metrics. objectName ``actionLiveMetrics``. Tooltip: Live update: Metrics. Checkable: use ``.checked`` / ``.set_checked(bool)``."""
     live_auto_layers: Action
     """Font > Live Update > Live Auto Layers. objectName ``actionLiveAutoLayers``. Tooltip: Live update: Auto layers. Checkable: use ``.checked`` / ``.set_checked(bool)``."""
 
+
 class TextMenu(Menu):
     """Text: ``fontlabapp.menu.text``."""
-
     back: Action
     """Text > Back. objectName ``actionTextBack``. Tooltip: Text: Back."""
     forward: Action
@@ -1519,9 +1510,9 @@ class TextMenu(Menu):
     right_to_left: Action
     """Text > Right to Left. objectName ``actionTextRTL``. Tooltip: Text: Right to left. Checkable: use ``.checked`` / ``.set_checked(bool)``."""
 
+
 class TextFramesMenu(Menu):
     """Text > Frames: ``fontlabapp.menu.text.frames``."""
-
     align_top: Action
     """Text > Frames > Align Top. objectName ``actionAlignTop``. Tooltip: Align frames: Top."""
     align_bottom: Action
@@ -1543,9 +1534,9 @@ class TextFramesMenu(Menu):
     glyphs_to_elements: Action
     """Text > Frames > Glyphs to Elements. objectName ``actionFrame2Glyph``. Tooltip: Frames: Glyphs to elements."""
 
+
 class TextWrapMenu(Menu):
     """Text > Wrap: ``fontlabapp.menu.text.wrap``."""
-
     manual: Action
     """Text > Wrap > Manual. objectName ``actionFormatText``. Tooltip: Text wrap: Manual. Checkable: use ``.checked`` / ``.set_checked(bool)``."""
     auto: Action
@@ -1555,9 +1546,9 @@ class TextWrapMenu(Menu):
     apply: Action
     """Text > Wrap > Apply. objectName ``actionFormatApply``. Tooltip: Text wrap: Apply."""
 
+
 class TextChangeCaseMenu(Menu):
     """Text > Change Case: ``fontlabapp.menu.text.change_case``."""
-
     upper_case: Action
     """Text > Change Case > UPPER CASE. objectName ``actionUPPER_CASE``. Tooltip: Text: To upper case."""
     title_case: Action
@@ -1565,9 +1556,9 @@ class TextChangeCaseMenu(Menu):
     lower_case: Action
     """Text > Change Case > lower case. objectName ``actionLower_case``. Tooltip: Text: To lower case."""
 
+
 class TextCopyTextAsMenu(Menu):
     """Text > Copy Text As: ``fontlabapp.menu.text.copy_text_as``."""
-
     unicode_text: Action
     """Text > Copy Text As > Unicode Text. objectName ``actionCopyTextUnicode``. Tooltip: Copy text: Unicode text."""
     text_and_names: Action
@@ -1583,9 +1574,9 @@ class TextCopyTextAsMenu(Menu):
     recipes: Action
     """Text > Copy Text As > Recipes. objectName ``actionCopyRecipes``. Tooltip: Copy text: Recipes."""
 
+
 class EditMenu(Menu):
     """Edit: ``fontlabapp.menu.edit``."""
-
     undo: Action
     """Edit > Undo. Shortcut: Ctrl+Z. objectName ``actionUndo``. Tooltip: Edit: Undo."""
     redo: Action
@@ -1633,9 +1624,9 @@ class EditMenu(Menu):
     more_info: Action
     """Edit > More Info. Shortcut: Ctrl+Alt+I. objectName ``actionPanel_for_Selection``. Tooltip: Edit: More info."""
 
+
 class EditEditAcrossMenu(Menu):
     """Edit > Edit Across: ``fontlabapp.menu.edit.edit_across``."""
-
     elements: Action
     """Edit > Edit Across > Elements. objectName ``actionEdit_Across_Shapes``. Tooltip: Edit: Edit across elements. Checkable: use ``.checked`` / ``.set_checked(bool)``."""
     layers: Action
@@ -1643,17 +1634,17 @@ class EditEditAcrossMenu(Menu):
     glyphs: Action
     """Edit > Edit Across > Glyphs. Shortcut: Ctrl+Alt+E. objectName ``actionEdit_Across_Glyphs``. Tooltip: Edit: Edit across glyphs. Checkable: use ``.checked`` / ``.set_checked(bool)``."""
 
+
 class EditCopyElementsMenu(Menu):
     """Edit > Copy Element's: ``fontlabapp.menu.edit.copy_elements``."""
-
     transformation: Action
     """Edit > Copy Element's > Transformation. objectName ``actionCopyTransform``. Tooltip: Edit: Copy element transformation."""
     stroke_and_fill: Action
     """Edit > Copy Element's > Stroke & Fill. objectName ``actionCopyStyle``. Tooltip: Edit: Copy stroke & fill."""
 
+
 class FileMenu(Menu):
     """File: ``fontlabapp.menu.file``."""
-
     welcome: Action
     """File > Welcome. objectName ``actionWelcome``. Tooltip: FontLab: Open Welcome dialog."""
     new_font: Action
@@ -1701,9 +1692,9 @@ class FileMenu(Menu):
     exit: Action
     """File > Exit. objectName ``actionExit``. Tooltip: FontLab: Exit."""
 
+
 class FileExportMenu(Menu):
     """File > Export: ``fontlabapp.menu.file.export``."""
-
     window_contents: Action
     """File > Export > Window Contents. objectName ``actionExportWorkspace``. Tooltip: File: Export window contents."""
     metrics: Action
@@ -1721,9 +1712,9 @@ class FileExportMenu(Menu):
     sketchboard: Action
     """File > Export > Sketchboard. objectName ``actionExportSketchboard``."""
 
+
 class FileImportMenu(Menu):
     """File > Import: ``fontlabapp.menu.file.import_``."""
-
     artwork: Action
     """File > Import > Artwork. Shortcut: Meta+D. objectName ``actionImportArtwork``. Tooltip: File: Import artwork."""
     metrics: Action
@@ -1737,13 +1728,14 @@ class FileImportMenu(Menu):
     sketchboard: Action
     """File > Import > Sketchboard. objectName ``actionImportSketchboard``."""
 
+
 class FileRecentFontsMenu(Menu):
     """File > Recent Fonts: ``fontlabapp.menu.file.recent_fonts``. FontLab fills this menu at run time (recent files, windows or the user's scripts); its entries are not listed here."""
     def __getattr__(self, name: str) -> Action | Menu: ...
 
+
 class FileOpenMenu(Menu):
     """File > Open: ``fontlabapp.menu.file.open``."""
-
     font_folder: Action
     """File > Open > Font Folder. objectName ``actionOpenFontFolder``. Tooltip: File: Open font folder."""
     fontographer_fognet_folder: Action
@@ -1754,6 +1746,7 @@ class FileOpenMenu(Menu):
     """File > Open > GitHub Fognet. objectName ``actionPullFognetFromGitHub``. Tooltip: File: Open Fontographer Fognet from GitHub read-only. Hidden in the captured session."""
     installed_fonts: Action
     """File > Open > Installed Fonts. Shortcut: Ctrl+Alt+Shift+O. objectName ``actionOpenSystemFont``. Tooltip: File: Open installed fonts."""
+
 
 ActionPath = Literal[
     "File > Welcome",
@@ -2403,9 +2396,9 @@ class Actions(Mapping[str, Action]):
     def search(self, text: str) -> list[Action]:
         """Actions whose path, objectName or tooltip contains ``text``."""
 
+
 class Panels:
     """FontLab panels: ``fontlabapp.panels.preview.show()``."""
-
     anchors_and_pins: Panel
     """Anchors & Pins panel (Window > Panels > Anchors & Pins; PanelId 13)."""
     brush: Panel
@@ -2485,9 +2478,9 @@ class Panels:
     def items(self) -> dict[str, Panel]: ...
     def __getitem__(self, name: str) -> Panel: ...
 
+
 class GlyphActions:
     """FontLab's Tools > Actions catalogue: ``fontlabapp.glyph_actions.remove_overlap(["B"])``."""
-
     add_ink_traps: GlyphAction
     """Tools > Actions: add ink traps."""
     add_nodes: GlyphAction
@@ -2633,6 +2626,7 @@ class GlyphActions:
     auto_space: GlyphAction
     """Tools > Actions: Auto Space."""
     def items(self) -> dict[str, GlyphAction]: ...
+
 
 menu: MenuBar
 """The menu bar: ``menu.file``, ``menu.glyph``, ``menu.window.panels``..."""

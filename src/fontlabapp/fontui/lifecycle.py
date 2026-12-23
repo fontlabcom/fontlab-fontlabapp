@@ -19,14 +19,8 @@ def _host_inset(parent):
         return None
     if callable(getattr(parent, "addTab", None)):
         return MARGIN
-    grand = (
-        parent.parentWidget()
-        if callable(getattr(parent, "parentWidget", None))
-        else None
-    )
-    if callable(getattr(parent, "currentIndex", None)) and callable(
-        getattr(grand, "addTab", None)
-    ):
+    grand = parent.parentWidget() if callable(getattr(parent, "parentWidget", None)) else None
+    if callable(getattr(parent, "currentIndex", None)) and callable(getattr(grand, "addTab", None)):
         return MARGIN  # the QTabWidget's internal page stack
     if _is_host(parent) or getattr(parent, "_owned_root", False):
         return 0
@@ -75,17 +69,11 @@ class Owned:
         if compact:
             _mark_root(self.widget)
             inset = _host_inset(parent)
-            compact_layout(
-                self.layout, MARGIN if inset is None else inset
-            )  # FontLab panel metrics, issue 253
-        self.connect(
-            self.widget.destroyed, lambda *args: self._destroyed(), closing=True
-        )
+            compact_layout(self.layout, MARGIN if inset is None else inset)  # FontLab panel metrics, issue 253
+        self.connect(self.widget.destroyed, lambda *args: self._destroyed(), closing=True)
         self._own_observer = self.connections[-1]
         if parent is not None:
-            self.connect(
-                parent.destroyed, lambda *args: self._parent_destroyed(), closing=True
-            )
+            self.connect(parent.destroyed, lambda *args: self._parent_destroyed(), closing=True)
             self._parent_observer = self.connections[-1]
 
     def as_tab_page(self):
@@ -138,9 +126,7 @@ class Owned:
                 if child is not None:
                     child.close()
                     if not child._close_complete:
-                        raise RuntimeError(
-                            "Child cleanup is incomplete; owner retained"
-                        )
+                        raise RuntimeError("Child cleanup is incomplete; owner retained")
                 self._child_closed = True
             for pair in reversed(tuple(self.connections)):
                 if pair is self._own_observer or pair is self._parent_observer:
@@ -148,11 +134,7 @@ class Owned:
                 signal, callback = pair
                 if signal.disconnect(callback) is False:
                     raise RuntimeError("Owned signal disconnect refused")
-                self.connections.pop(
-                    next(
-                        i for i, record in enumerate(self.connections) if record is pair
-                    )
-                )
+                self.connections.pop(next(i for i, record in enumerate(self.connections) if record is pair))
             if not self.destroying:
                 if not self._hidden:
                     if self.widget.hide() is False:
@@ -163,30 +145,17 @@ class Owned:
                         raise RuntimeError("Owned widget deletion refused")
                     self._delete_scheduled = True
             for pair in reversed(tuple(self.connections)):
-                dead = (pair is self._own_observer and self.destroying) or (
-                    pair is self._parent_observer and self._parent_dead
-                )
+                dead = (pair is self._own_observer and self.destroying) or (pair is self._parent_observer and self._parent_dead)
                 if not dead:
                     signal, callback = pair
                     if signal.disconnect(callback) is False:
                         raise RuntimeError("Owned observer disconnect refused")
-                self.connections.pop(
-                    next(
-                        i for i, record in enumerate(self.connections) if record is pair
-                    )
-                )
+                self.connections.pop(next(i for i, record in enumerate(self.connections) if record is pair))
                 if pair is self._own_observer:
                     self._own_observer = None
                 if pair is self._parent_observer:
                     self._parent_observer = None
-            if (
-                self.connections
-                or not self._child_closed
-                or (
-                    not self.destroying
-                    and not (self._hidden and self._delete_scheduled)
-                )
-            ):
+            if self.connections or not self._child_closed or (not self.destroying and not (self._hidden and self._delete_scheduled)):
                 raise RuntimeError("Owned cleanup is incomplete")
             self._close_complete = True
             self._close_error = None

@@ -6,12 +6,12 @@ this_file: generated/fontlabapp_shim/README.md
 
 This folder lives in fontlab-fontlabapp. Echopy no longer hosts it (issue 201); consumers read it from here.
 
-| File              | Content                                                                                                                                                                                                           |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `__init__.py`     | Tiny lazy facade: attribute access imports `fontlabapp.core.host` (needs `fontlab-fontlabapp` inside FontLab); dunder probes and a missing `fontlabapp` raise `AttributeError`                                    |
-| `__init__.pyi`    | Typed tree: one class per menu (73), every menu QAction (606 attributes), an `ActionPath` literal of all action keys, 38 panels, 72 Tools > Actions entries; docstrings carry path, shortcut, objectName, tooltip |
-| `provenance.json` | Capture SHA-256, generator name/version, host version and command                                                                                                                                                 |
-| `capture.json`    | Read-only capture of FontLab 9.0.9783 (English UI, 2026-10-15) the stub was generated from                                                                                                                        |
+| File | Content |
+|---|---|
+| `__init__.py` | Tiny lazy facade: attribute access imports `fontlabapp.core.host` (needs `fontlab-fontlabapp` inside FontLab); dunder probes and a missing `fontlabapp` raise `AttributeError` |
+| `__init__.pyi` | Typed tree: one class per menu (73), every menu QAction (606 attributes), an `ActionPath` literal of all action keys, 38 panels, 72 Tools > Actions entries; docstrings carry path, shortcut, objectName, tooltip |
+| `provenance.json` | Capture SHA-256, generator name/version, host version and command |
+| `capture.json` | Read-only capture of FontLab 9.0.9783 (English UI, 2026-10-15) the stub was generated from |
 
 The stub describes the objects `fontlabapp.core.host` builds at run time:
 `menu.glyph.add_component()`, `actions["Glyph > Add Component"]`, `panels.preview.show()`,
