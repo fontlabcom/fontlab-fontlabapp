@@ -15,6 +15,7 @@ from typing import Any
 from PythonQt import QtCore, QtGui
 
 from fontlabapp.proof.reports.layer_links import link_layers
+from fontlabapp.qt.properties import value
 from .open_contours import OpenContoursTab, routes as open_contour_routes
 from .snapshot_audit import SnapshotAuditTab, show_snapshots
 
@@ -129,9 +130,6 @@ def routes() -> tuple:
     )
 
 
-TABS_WIDTH = 690  # seven tabs with native padding
-
-
 def show(*, only: str | None = None, parent: Any = None) -> Any:
     """Open Geometry Audit, or only the named report's tab."""
     shell = show_snapshots(
@@ -143,5 +141,7 @@ def show(*, only: str | None = None, parent: Any = None) -> Any:
         tab_type=GeometryTab,
     )
     if only is None:
-        shell.widget.setMinimumWidth(TABS_WIDTH)
+        # Seven tabs with native padding: as wide as the current text size needs.
+        tabs = value(shell.tabs.tabBar(), "sizeHint").width()
+        shell.widget.setMinimumWidth(tabs + 24)
     return shell
