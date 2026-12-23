@@ -129,6 +129,9 @@ def routes() -> tuple:
     )
 
 
+TABS_WIDTH = 690  # seven tabs with native padding
+
+
 def show(*, only: str | None = None, parent: Any = None) -> Any:
     """Open Geometry Audit, or only the named report's tab."""
     shell = show_snapshots(
@@ -140,5 +143,5 @@ def show(*, only: str | None = None, parent: Any = None) -> Any:
         tab_type=GeometryTab,
     )
     if only is None:
-        shell.tabs.setStyleSheet("QTabBar::tab { padding: 4px 6px; }")
+        shell.widget.setMinimumWidth(TABS_WIDTH)
     return shell
