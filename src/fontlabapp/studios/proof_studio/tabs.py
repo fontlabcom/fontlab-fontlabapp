@@ -27,6 +27,8 @@ from .session import Studio, clear_canvas
 
 OPEN = "Open in Glyph tab"
 TYPED = ("text", "line")
+#: Kinds that wait for a pause when the generator reads the whole font.
+DELAYED = (*TYPED, "int")
 SEED_ERROR = "Enter a whole number or leave Seed empty for a new sample."
 
 
@@ -185,6 +187,12 @@ class GeneratorTab:
             self._typing,
             self.regenerate,
         )
+        for generator in self.generators:
+            for spec in generator.fields:
+                if generator.uses_font and spec.kind == "int":
+                    control = self.inputs[generator.key][spec.key]
+                    self.connect(control.valueChanged, self._number_typed)
+                    self.connect(control.editingFinished, self.settle)
         self._fill_choices()
         self.picker.currentIndexChanged.connect(lambda *args: self._fill_choices())
         self.choice.currentIndexChanged.connect(lambda *args: self.regenerate())
@@ -279,7 +287,7 @@ class GeneratorTab:
                     self.extras[generator.key]["custom_held"] = True
                 inputs["custom"].textChanged.connect(self._custom_changed)
         for spec in generator.fields:
-            if not (generator.uses_font and spec.kind in TYPED):
+            if not (generator.uses_font and spec.kind in DELAYED):
                 self._connect(spec, inputs[spec.key])
         return page
 
@@ -363,8 +371,12 @@ class GeneratorTab:
     def _typing(self) -> None:
         self.typed = True
 
+    def _number_typed(self) -> None:
+        self._typing()
+        self.timer.start(250)
+
     def settle(self) -> None:
-        """Bring the proof up to date with text typed in the last moment."""
+        """Bring the proof up to date with what was typed in the last moment."""
         if self.typed:
             self.regenerate()
 
@@ -566,7 +578,9 @@ class GeneratorTab:
 
     def refresh(self) -> Proof | None:
         """The Refresh button: read the font again, also for Master text comparison."""
-        self.studio.master_opening = None
+        generator = self.generator()
+        if generator and generator.key == "master-text":
+            self.studio.master_opening = None
         return self.regenerate()
 
     def regenerate(self) -> Proof | None:

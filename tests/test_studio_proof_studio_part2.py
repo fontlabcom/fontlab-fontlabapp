@@ -304,7 +304,10 @@ def _shown(ps, title):
 def _type(tab, key, field, text):
     """Type ``text`` and let the 250 ms pause after the last key pass."""
     control = tab.inputs[key][field]
-    getattr(control, "setPlainText", getattr(control, "setText", None))(text)
+    for setter in ("setPlainText", "setText", "setValue"):
+        if hasattr(control, setter):
+            getattr(control, setter)(text)
+            break
     assert tab.timer.isActive()
     tab.timer.stop()
     tab.timer.timeout.emit()
@@ -455,7 +458,7 @@ def test_word_finder_tab_when_fields_change_then_words_and_copy(ps):
     _type(tab, "word-finder", "must", "am")  # FACTS has a capital H only
     words = tab.text.toPlainText().split()
     assert words and all("a" in w and "m" in w and "h" not in w for w in words)
-    tab.inputs["word-finder"]["max_len"].setValue(4)
+    _type(tab, "word-finder", "max_len", 4)
     assert all(len(w) <= 4 for w in tab.text.toPlainText().split())
     assert (
         tab.copy() == tab.text.toPlainText() and ps.copied[-1] == tab.text.toPlainText()
@@ -493,7 +496,7 @@ def test_by_master_tab_when_master_comparison_then_presets_and_open(
     assert tab.part_caption.text() == "Master" and [
         tab.part.itemText(i) for i in range(2)
     ] == ["Light", "Bold"]
-    tab.inputs["text-by-master"]["size"].setValue(100)
+    _type(tab, "text-by-master", "size", 100)
     assert ps.preview.last_view() == [
         ("set_view", 100.0, False),
         ("set_layer", "Light"),
@@ -726,7 +729,7 @@ def test_by_master_tab_when_built_then_master_rows_with_width_range(
         "Master text comparison keeps its text preview"
     )
     view = tab.canvases["text-by-master"]
-    tab.inputs["text-by-master"]["size"].setValue(100)
+    _type(tab, "text-by-master", "size", 100)
     rows, size, upm, frame = view.content
     assert [(m, w) for m, _r, w in rows] == [
         ("Light", 6000.0),
@@ -1110,6 +1113,18 @@ def test_font_text_when_typing_then_one_read_after_the_pause(ps, monkeypatch):
     assert reads == [1, 1] and not tab.timer.isActive(), "Copy uses the typed text"
 
 
+def test_number_when_typed_then_one_read_after_the_pause(ps, monkeypatch):
+    tab = _tab(ps, "Word finder")
+    reads = []
+    monkeypatch.setattr(tab.studio, "facts", lambda: reads.append(1) or FACTS)
+    field = tab.inputs["word-finder"]["max_len"]
+    for number in (4, 5, 6):
+        field.setValue(number)
+    assert not reads and tab.timer.isActive() and tab.timer.interval() == 250
+    field.editingFinished.emit()
+    assert reads == [1] and not tab.timer.isActive()
+
+
 def test_font_text_when_tab_left_while_typing_then_updated_on_return(ps):
     tab = _shown(ps, "Waterfall")
     tab.inputs["waterfall"]["text"].setText("Ha")
@@ -1153,3 +1168,10 @@ def test_master_when_refreshed_then_reads_the_font_again_and_typing_does_not(
     opened = []
     monkeypatch.setattr(mt.proof, "open_proof", lambda o, *a, **k: opened.append(o))
     assert tab.open() and opened == [reads[1]]
+    _shown(ps, "Waterfall")
+    ps.shell.refresh_button.click()
+    _shown(ps, "By master")
+    assert tab.open() and opened == [reads[1]] * 2, "Refresh elsewhere keeps the font"
+    _pick(tab, "text-by-master")
+    ps.shell.refresh_button.click()
+    assert tab.studio.master_opening is reads[1]
