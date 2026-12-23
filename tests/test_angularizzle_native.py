@@ -731,10 +731,10 @@ def test_expiry_during_publication_retains_history_and_disables_writer(
 
     original_publish = writer.publish
 
-    def publish(*args):
+    def publish(*args, **kwargs):
         nonlocal publishing
         publishing = True
-        return original_publish(*args)
+        return original_publish(*args, **kwargs)
 
     monkeypatch.setattr(writer, "_check_deadline", expire)
     monkeypatch.setattr("fontlabapp.contours.angularizzle.native.publish", publish)
@@ -962,6 +962,32 @@ def linked_session(host):
     host.glyph.layers.append(auxiliary)
     host.occ.layer = auxiliary
     return Session(host.backend)
+
+
+def test_stale_linked_preview_refreshes_once_before_first_write(host):
+    host.layer.currentHistoryState = lambda: 5
+    session = linked_session(host)
+    original = list(host.layer.shapes)
+    calls = []
+
+    def notify(title, items, *flags):
+        calls.append((title, items, list(host.layer.shapes), flags))
+
+    host.native.flItems = lambda: NS(notifyChangesApplied=notify)
+    with pytest.raises(ValueError):
+        session.process("0", True)
+    assert not calls
+    assert session.process("100", True)
+    assert session.process("50", True)
+    assert session.cancel()
+    assert calls[0] == ("Before Angularizzle", [host.layer, host.glyph], original, ())
+    assert [call[0] for call in calls[1:]] == ["Angularizzle"] * 3
+
+
+def test_stale_cancel_before_preview_leaves_history_alone(host):
+    host.layer.currentHistoryState = lambda: 5
+    assert linked_session(host).cancel()
+    assert not host.events
 
 
 def test_linked_apply_repeat_and_cancel_preserve_fences(host):

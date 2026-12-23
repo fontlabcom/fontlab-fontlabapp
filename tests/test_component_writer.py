@@ -706,6 +706,27 @@ def test_move_editor_when_applied_then_offset_set_matrix_kept_and_read_back(
     assert history_events()[3] == ("notify", "Align", ["Aacute/L", "Aacute"], ())
 
 
+def test_move_editor_when_history_is_stale_then_notify_with_original_offset(native):
+    sys.modules["PythonQt"].QtGui = NS(QTransform=Matrix)
+    component = moved(Shape("acute"), Matrix(dx=1, dy=2))
+    glyph = Glyph("Aacute", L=[component])
+    layer = glyph.by_master["L"]
+    layer.currentHistoryState = lambda: 5
+    glyph.currentHistoryState = lambda: 3
+    calls = []
+
+    def notify(title, items):
+        calls.append((title, items, cw.offset(component)))
+
+    native.notifyChangesApplied = notify
+    work = [(glyph, layer, [(component.id, (150.0, 200.0))])]
+    cw.apply_work(work, "Align", facts(), cw.MoveEditor())
+    assert calls == [
+        ("Before Align", [layer, glyph], (1, 2)),
+        ("Align", [layer, glyph], (150, 200)),
+    ]
+
+
 def test_move_editor_when_font_keeps_old_offset_then_did_not_store(native):
     component = moved(Shape("acute"), Matrix(dx=1, dy=2))
     layer = Layer("Aacute", "L", [component])

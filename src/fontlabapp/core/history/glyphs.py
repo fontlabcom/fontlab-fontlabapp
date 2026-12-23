@@ -1,9 +1,9 @@
 # this_file: src/fontlabapp/core/history/glyphs.py
 # SPDX-License-Identifier: Apache-2.0
-"""One native Undo step for a script edit, with auto-layer refusals.
+"""Native Undo for a script edit, with auto-layer refusals.
 
-What: ``commit`` runs a script's font change as ONE FontLab Undo step, in the
-order that the reviewed App writers use:
+``commit`` records one edit step. After a font-level change it may first
+add one empty step to preserve existing element transforms for Undo.
 
 1. Refuse before any write (``ValueError``, nothing touched):
    queued native glyph updates only with ``settled=True`` (FontLab issue
@@ -15,14 +15,16 @@ order that the reviewed App writers use:
    list or among the retained objects; a glyph that the operation policy
    refuses.
 2. ``checkInitHistoryState(0)`` on every layer, then every glyph.
-3. ``mutate()``. It may return the new native objects it made (for example new
+3. If layer and owner history states differ, notify the unchanged stale
+   layers and their glyphs together as ``Before <title>``.
+4. ``mutate()``. It may return the new native objects it made (for example new
    layers); they join the notification after the declared layers.
-4. One shared UTC ``lastModified`` stamp on every glyph.
-5. ONE ``notifyChangesApplied(title, layers + created + glyphs)``. With
+5. One shared UTC ``lastModified`` stamp on every glyph.
+6. ONE ``notifyChangesApplied(title, layers + created + glyphs)``. With
    retained objects: ONE ``notifyChangesApplied(title, retain + layers +
    created + glyphs, True)``.
-6. The same stamp again: window observers re-stamp after the history capture.
-7. ``read_back()``: the caller compares the font with its plan.
+7. The same stamp again: window observers re-stamp after the history capture.
+8. ``read_back()``: the caller compares the font with its plan.
 
 Retained objects (``retain=``): a script that removes a component gives
 the ORIGINAL shape, its shapeData and the builder, read BEFORE the removal
@@ -32,7 +34,7 @@ the same (``fontlab_backend._retain_component_history`` and ``_notify``): its
 docstring says FontLab 9784 needs this to restore a removed component on Undo
 (fl#7641). Without ``retain`` the call is the two-argument call, unchanged.
 
-Steps 4 to 6 run also after a failed ``mutate``, so a partial edit stays on the
+Steps 5 to 7 run also after a failed ``mutate``, so a partial edit stays on the
 Undo stack. Every failure is collected and raised as ``PartialWriteError``
 (a ``RuntimeError``) whose text says "Native changes may remain; use Edit >
 Undo". No rollback is tried: Edit > Undo is the recovery.
@@ -314,6 +316,48 @@ def _stamp_all(glyphs: Sequence[Any], stamp: Any, errors: list[Exception]) -> No
             errors.append(error)
 
 
+def refresh_records(
+    title: str, layers: Sequence[Any], glyphs: Sequence[Any], native: Any
+) -> list[Any]:
+    """After history init, capture transforms omitted by a font-level step.
+
+    Master edits can supply several layers per glyph. Use the layer's owner
+    to select the same wrapper that was initialised for this command.
+    """
+    by_name = {str(glyph.name): glyph for glyph in glyphs}
+    by_layer = None
+    stale = []
+    owners = {}
+    for index, layer in enumerate(layers):
+        state = getattr(layer, "currentHistoryState", None)
+        if not callable(state) or getattr(layer, "autoLayer", False):
+            continue
+        owner = getattr(layer, "glyph", None)
+        if owner is not None:
+            glyph = by_name[str(owner.name)]
+        elif len(glyphs) == 1:
+            glyph = glyphs[0]
+        else:
+            if by_layer is None:
+                by_layer = {
+                    getattr(item, "id", id(item)): g
+                    for g in glyphs
+                    for item in getattr(g, "layers", ())
+                }
+            glyph = by_layer.get(getattr(layer, "id", id(layer)))
+            if glyph is None and not by_layer and len(layers) == len(glyphs):
+                glyph = glyphs[index]
+        current = getattr(glyph, "currentHistoryState", None)
+        if callable(current) and state() != current():
+            stale.append(layer)
+            owners[str(glyph.name)] = glyph
+    if stale:
+        native.flItems().notifyChangesApplied(
+            f"Before {title}", [*stale, *owners.values()]
+        )
+    return stale
+
+
 def commit(
     title: str,
     layers: Sequence[Any],
@@ -378,11 +422,12 @@ def commit(
         if stamp is None
         else stamp
     )
-    for item in (*layers, *glyphs):
-        try:
+    try:
+        for item in (*layers, *glyphs):
             item.checkInitHistoryState(0)
-        except Exception as error:  # earlier items are initialised already
-            raise PartialWriteError(title, [error]) from error
+        refresh_records(title, layers, glyphs, module)
+    except Exception as error:  # earlier items are initialised already
+        raise PartialWriteError(title, [error]) from error
     errors: list[Exception] = []
     created: tuple[Any, ...] = ()
     try:
@@ -431,6 +476,7 @@ __all__ = [
     "auto_facts",
     "commit",
     "component_history",
+    "refresh_records",
     "refusal",
     "refusals",
     "scan_auto_facts",

@@ -789,9 +789,7 @@ def test_offsets_when_copied_then_one_step_on_target_layer(opened):
         )
     ]
     assert offsets(app.pkg, "Aacute", "Bold")[1] == ("acute", 200.0, 600.0)
-    assert app.tool.status.startswith(
-        "Component Studio: copy component offsets Aacute. Moved 1 component on 1 layer"
-    )
+    assert app.tool.status == "Copied offsets for 1 component in 1 glyph."
 
 
 def test_offsets_when_left_link_restores_all_components_then_show_kept_link(opened):
@@ -908,7 +906,15 @@ def test_decompose_when_all_then_one_level_retained_and_unlocked(opened):
     assert (
         app.pkg.layer("Aring", "Bold").shapes[0].isComponent
     )  # other master untouched
-    assert "Decomposed 2 components on 1 layer" in app.tool.status
+    assert app.tool.status == "Decomposed 2 components in 1 glyph."
+
+
+def test_decompose_status_counts_only_edited_glyphs_once_across_masters(opened):
+    app = opened(selection=("Aring", "Aacute", "A"))
+    panel = app.panels["Decompose"]
+    panel.scope.setCurrentIndex(1)
+    assert panel.apply()
+    assert app.shell.status.text() == "Decomposed 8 components in 2 glyphs."
 
 
 def test_decompose_when_serif_scope_then_only_serif_bases(opened):
@@ -950,8 +956,7 @@ def test_decompose_when_named_then_subtree_flattened_on_all_masters_and_kept_row
         False,
     ]
     assert (
-        "Decomposed 1 occurrences on 1 layers; review kept rows above."
-        in app.tool.status
+        app.tool.status == "Decomposed 1 component in 1 glyph. Review kept rows above."
     )
 
 
@@ -1059,6 +1064,7 @@ def test_replace_when_typed_then_debounced_plan_and_in_place_rename(opened):
         app.pkg.layer("Aacute", "Regular").shapes[1] is shape
     )  # placement kept: same shape, renamed
     assert shape.shapeData.componentGlyph == "acute.alt" and shape.transform.dx() == 200
+    assert app.tool.status == "Replaced 1 component in 1 glyph."
 
 
 def test_replace_when_unsafe_then_original_problems(opened):
@@ -1135,7 +1141,7 @@ def test_locks_when_listed_then_read_only_and_locked_written_on_apply(opened):
         [("Aacute", "Regular")],
     )
     assert app.pkg.layer("Aacute", "Regular").shapes[1].contentLocked is True
-    assert "Changed 1 component on 1 layer" in app.tool.status
+    assert app.tool.status == "Locked 1 component in 1 glyph."
 
 
 def test_locks_when_data_disagrees_or_fails_then_unknown_or_refusal(opened):
@@ -1179,7 +1185,10 @@ def test_locations_when_reset_then_host_layer_names_on_all_masters(opened):
     assert (
         pkg.layer("Aacute", "Regular").shapes[1].shapeData.componentLayer == "Regular"
     )
-    assert "Changed 3 components; review kept rows above." in app.tool.status
+    assert (
+        app.tool.status
+        == "Reset locations for 3 components in 1 glyph. Review kept rows above."
+    )
 
 
 def test_locations_when_coordinate_edited_then_encoded_location_written(opened):
@@ -1204,6 +1213,7 @@ def test_locations_when_coordinate_edited_then_encoded_location_written(opened):
     panel.axis_table.item(0, 0).setText("400")
     assert panel.apply() is True
     assert app.history.calls[0][0] == "Component Studio: set component locations Aacute"
+    assert app.tool.status.startswith("Set locations for 1 component in 1 glyph.")
     assert (
         app.pkg.layer("Aacute", "Regular").shapes[1].shapeData.componentLayer
         == "#wt=650"
@@ -1333,7 +1343,7 @@ def test_build_when_new_glyph_and_missing_layer_then_layers_added_in_one_step_an
     ]
     assert (
         app.tool.status
-        == "Built 3 layers · added 1 empty layer · 1 master still to build: press Build again"
+        == "Built 6 components in 2 glyphs. Added 1 empty layer. Press Build again for 1 remaining master."
     )
     app.facts.value = history.auto_facts([("Aacute.sc", True, ())])
     panel.reloaded()
@@ -1343,6 +1353,27 @@ def test_build_when_new_glyph_and_missing_layer_then_layers_added_in_one_step_an
         ("=A+acute@acute[_acute]", "has auto layers"),
     )
     assert panel.count.text() == "2 of 3 layers ready · fix the listed errors"
+
+
+def test_build_status_counts_only_successful_rows_when_builder_omits_parts(opened):
+    app = opened()
+    panel = app.panels["Build"]
+    panel.recipes.setPlainText("first = A\nsecond = A + acute")
+    panel.scan()
+
+    def build(tool, **arguments):
+        if arguments["dry_run"]:
+            return FontPr.call(app.fontpr, tool, **arguments)
+        if arguments["glyph_name"] == "second":
+            return {"status": "error", "error": "Builder refused second."}
+        return {"status": "ok"}
+
+    app.fontpr.call = build
+    assert panel.apply()
+    assert (
+        app.tool.status
+        == "Built 1 layer in 1 glyph. 1 layer failed. Builder refused second."
+    )
 
 
 def test_build_when_layer_add_refused_or_check_fails_on_apply_then_nothing_built(

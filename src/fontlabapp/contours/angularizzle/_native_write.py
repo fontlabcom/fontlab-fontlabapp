@@ -9,6 +9,7 @@ geometry where possible and retain diagnosed history; they are never atomic-succ
 from typing import Any
 
 import fontlabapp.core.edit_guards as edit_guards
+from fontlabapp.core.history.glyphs import refresh_records
 
 from fontlabapp.contours.angularizzle._native_records import clone_shape, matrix, number
 from fontlabapp.contours.angularizzle.model import _check_deadline
@@ -177,7 +178,9 @@ def _placements(layer: Any, record: tuple, qt: Any, deadline: float | None) -> N
         layer.advanceWidth = record[4]
 
 
-def publish(jobs: tuple, native: Any, qt: Any, deadline: float) -> None:
+def publish(
+    jobs: tuple, native: Any, qt: Any, deadline: float, *, first_preview: bool = True
+) -> None:
     """One prepared history operation; diagnose all late failures without global Undo."""
     layers = [bound.layer for bound, _, _, _ in jobs]
     glyphs = {int(bound.glyph.id): bound.glyph for bound, _, _, _ in jobs}
@@ -188,6 +191,8 @@ def publish(jobs: tuple, native: Any, qt: Any, deadline: float) -> None:
         item.checkInitHistoryState(0)
     _check_deadline(deadline)
     stamp = qt.QtCore.QDateTime.currentDateTimeUtc()
+    if first_preview:
+        refresh_records("Angularizzle", layers, list(glyphs.values()), native)
     attempted, errors = [], []
     recovery_attempted = False
     try:

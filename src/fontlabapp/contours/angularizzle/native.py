@@ -137,6 +137,7 @@ class NativeBackend:
         self.recovery: tuple = ()
         self._source: Capture | None = None
         self._bound: dict[str, _Bound] = {}
+        self._previewed = False
 
     def _selection(self, deadline: float) -> Any:
         _check_deadline(deadline)
@@ -425,7 +426,10 @@ class NativeBackend:
             self._bound[key].backed_up = True
         self.recovery = tuple(jobs)
         try:
-            publish(tuple(jobs), native, qt, deadline)
+            publish(
+                tuple(jobs), native, qt, deadline, first_preview=not self._previewed
+            )
+            self._previewed = True
             for bound in self._bound.values():
                 fresh = self._resolve(bound, deadline)
                 planned = next(

@@ -118,6 +118,7 @@ def write(tool: Tool, title: str, work: list, editor: Any) -> dict | None:
         return None
     return {
         "edits": sum(len(edits) for _, _, edits in work),
+        "glyphs": len(glyphs),
         "layers": len(work),
         "pending_note": committed.pending_note,
         "mismatches": list(committed.mismatches),
@@ -286,12 +287,15 @@ class ComponentPanel(Panel):
         return f"{plural(plan.edits, 'component change')} on {plural(len(plan.work), 'layer')}"
 
     def done_text(self, result: dict, plan: Any) -> str:
-        """The original panel's status after a write."""
+        """Report edits across masters once per affected glyph."""
         skipped = len(plan.skipped)
         note = f" · {plural(skipped, 'auto layer')} skipped" if skipped else ""
         queued = result.get("pending_note", "")
         note += f" · {queued}" if queued else ""
-        return f"{self.DONE} {plural(result['edits'], 'component')} on {plural(result['layers'], 'layer')}{note}"
+        changes = f"{self.DONE} {plural(result['edits'], 'component')}"
+        if self.tool.app != APP:  # Component Audit keeps its layer summary.
+            return f"{self.title(plan)}. {changes} on {plural(result['layers'], 'layer')}{note}"
+        return f"{changes} in {plural(result['glyphs'], 'glyph')}.{note}"
 
     def title(self, plan: Any) -> str:
         return label(self.UNDO, (glyph.name for glyph, _, _ in plan.work))
@@ -425,7 +429,7 @@ class ComponentPanel(Panel):
             if result["mismatches"]:
                 text = f"{title}. {history.unstored_error(result['mismatches'])}"
             else:
-                text = f"{title}. {self.done_text(result, plan)}"
+                text = self.done_text(result, plan)
                 if note := links.result(result["linked"]):
                     text += "\n" + note
             self.after_apply()

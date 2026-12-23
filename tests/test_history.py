@@ -185,6 +185,97 @@ def test_scan_auto_facts_when_package_given_then_guides_records_used(monkeypatch
 
 
 # ---------------------------------------------------------------- commit protocol
+def test_commit_when_stale_then_refresh_unchanged_layers_with_their_owners_once():
+    log, layers, glyphs, native = setup()
+    a, b = glyphs
+    regular, other = layers
+    bold = Item(log, "A/Bold")
+    layers[:] = [other, regular, bold]
+    regular.glyph = bold.glyph = a
+    other.glyph = b
+    a.currentHistoryState = regular.currentHistoryState = lambda: 3
+    b.currentHistoryState = lambda: 2
+    other.currentHistoryState = lambda: 3
+    bold.currentHistoryState = lambda: 4
+    original = other.transform = object()
+
+    def notify(title, items):
+        log.append((title, items, other.transform))
+
+    def mutate():
+        log.append(("mutate",))
+        other.transform = "moved"
+
+    native.notifyChangesApplied = notify
+    run(layers, glyphs, mutate, native)
+    assert log[:5] == [("init", item.name, 0) for item in layers + glyphs]
+    assert log[5:] == [
+        ("Before Edit", [other, bold, b, a], original),
+        ("mutate",),
+        ("stamp", "A", STAMP),
+        ("stamp", "B", STAMP),
+        ("Edit", layers + glyphs, "moved"),
+        ("stamp", "A", STAMP),
+        ("stamp", "B", STAMP),
+    ]
+
+
+def test_refresh_records_when_many_layers_then_one_owner_and_no_auto_or_missing_state():
+    log, layers, glyphs, native = setup()
+    glyph = glyphs[0]
+    glyph.currentHistoryState = lambda: 1
+    layers = [layers[0], Item(log, "A/Bold"), Item(log, "A/Auto", auto=True)]
+    for layer in layers:
+        layer.currentHistoryState = lambda: 2
+    missing = Item(log, "A/Light")
+    refreshed = history.refresh_records("Move", [*layers, missing], [glyph], native)
+    assert refreshed == layers[:2]
+    assert log == [("notify", "Before Move", ["A/Regular", "A/Bold", "A"])]
+
+
+def test_commit_when_states_match_then_only_edit_notification():
+    log, layers, glyphs, native = setup()
+    for item in layers + glyphs:
+        item.currentHistoryState = lambda: 2
+    run(layers, glyphs, lambda: None, native)
+    assert [entry[1] for entry in log if entry[0] == "notify"] == ["Edit"]
+
+
+def test_refresh_records_when_no_backlink_then_use_owner_layers_before_position():
+    log, layers, glyphs, native = setup()
+    a, b = glyphs
+    a.layers, b.layers = layers[:1], layers[1:]
+    a.currentHistoryState = lambda: 1
+    for layer in layers:
+        layer.currentHistoryState = lambda: 2
+    assert history.refresh_records("Move", layers[::-1], glyphs, native) == [layers[0]]
+    assert log == [("notify", "Before Move", ["A/Regular", "A"])]
+
+
+def test_commit_when_stale_but_refused_then_no_history():
+    log, layers, glyphs, native = setup()
+    layers[0].currentHistoryState = lambda: 2
+    glyphs[0].currentHistoryState = lambda: 1
+    with pytest.raises(ValueError, match="has auto layers"):
+        run(
+            layers,
+            glyphs,
+            lambda: pytest.fail("mutated"),
+            native,
+            facts=history.auto_facts([("B", True, ())]),
+        )
+    assert not log
+
+
+def test_commit_when_refresh_fails_then_no_mutation_or_edit_notification():
+    log, layers, glyphs, native = setup(fail_notify=True)
+    layers[0].currentHistoryState = lambda: 2
+    glyphs[0].currentHistoryState = lambda: 1
+    with pytest.raises(history.PartialWriteError, match="notify refused"):
+        run(layers[:1], glyphs[:1], lambda: pytest.fail("mutated"), native)
+    assert log == [("init", "A/Regular", 0), ("init", "A", 0)]
+
+
 def test_commit_when_success_then_init_mutate_stamp_one_notify_stamp_read_back():
     log, layers, glyphs, native = setup()
     result = run(
