@@ -1186,6 +1186,17 @@ def test_transform_when_component_data_is_unknown_then_glyph_is_kept(qt_transfor
     assert not row.steps and row.note == "component data could not be read, kept"
 
 
+def test_composite_note_when_layer_is_a_background_view_then_unknown():
+    """The export describes the foreground, so it says nothing about a background."""
+    from fontlabapp.core import scripting
+
+    pkg = studio().shell.pkg
+    layer = linked_glyph(pkg)
+    object.__setattr__(layer, "isGeometryView", True)
+    note = scripting._composite_note(pkg, pkg.findName("B"), layer)
+    assert note == "component data could not be read, kept"
+
+
 def test_transform_when_locked_after_preview_then_apply_writes_nothing(qt_transform):
     s = studio()
     linked_glyph(s.shell.pkg)

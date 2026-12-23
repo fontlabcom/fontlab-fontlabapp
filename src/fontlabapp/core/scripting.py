@@ -1130,7 +1130,7 @@ def _shift_note(glyph: Any, layer: Any, package: Any = None) -> str:
 def _composite_note(package: Any, glyph: Any, layer: Any, changes: Any = None) -> str:
     """Why a whole-layer transform must leave a composite alone, or ""."""
     components = [shape for shape in layer.shapes if shape.isComponent]
-    if not components or getattr(layer, "isGeometryView", False) is True:
+    if not components:
         return ""
     for shape in components:
         base = str(shape.shapeData.componentGlyph)
