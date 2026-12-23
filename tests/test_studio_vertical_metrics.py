@@ -472,6 +472,139 @@ def test_menu_when_opened_then_selection_and_help_on_every_tab(opened, entry):
     assert app.writes == [] and font_writes(app) == []
 
 
+def calculate_tab(app):
+    panel = app.panels["Calculate"]
+    app.shell.tabs.setCurrentWidget(panel.widget)
+    return panel
+
+
+def revert(panel):
+    buttons = panel.widget.findChildren(type(apply_button(panel)))
+    next(button for button in buttons if button.text() == "Revert").click()
+
+
+@pytest.mark.parametrize("title", ["Metrics table", "Zones", "Italic angle", "Calculate"])
+def test_apply_when_other_tab_has_draft_then_refuse_before_write(opened, title):
+    app = opened()
+    metrics = app.panels["Metrics table"]
+    zones = app.panels["Zones"]
+    panel = app.panels[title]
+    other = zones if panel is metrics else metrics
+    if title in ("Metrics table", "Zones"):
+        zones.grid.set_cell(0, 2, "14")
+    if title == "Italic angle":
+        panel.spins["Regular"].setValue(-8.5)
+    metrics.grid.set_cell(0, 1, "753")
+    assert apply_button(panel).isEnabled()
+    apply_button(panel).click()
+    assert not app.writes and not font_writes(app)
+    assert "revert" in app.shell.status.text().lower()
+    assert metrics.grid.cell(0, 1) == "753"
+    assert panel.dirty() and other.dirty()
+    revert(other)
+    apply_button(panel).click()
+    assert len([w for w in app.writes if w[0] != "font window"]) == 1
+
+
+def test_angle_when_display_rounds_then_only_edited_master_is_written(opened):
+    app = opened()
+    app.pkg.angles["Bold"] = -12.34
+    app.tool.reload()
+    panel = app.panels["Italic angle"]
+    assert panel.spins["Bold"].value() == -12.3
+    assert not apply_button(panel).isEnabled()
+    panel.spins["Bold"].setValue(-13)
+    panel.spins["Bold"].setValue(-12.3)
+    assert not panel.dirty()
+    panel.spins["Regular"].setValue(-8.5)
+    assert panel.gauge.angles == [("Regular", -8.5), ("Bold", -12.34)]
+    apply_button(panel).click()
+    assert app.writes == [
+        ("angles", "Vertical Metrics: set italic angle of Regular", {"Regular": -8.5})
+    ]
+    assert app.pkg.angles["Bold"] == -12.34
+
+
+def test_calculate_when_opening_other_tabs_then_no_scan_until_first_visit(opened, monkeypatch):
+    calculate = importlib.import_module(f"{PKG}.calculate")
+    calls = []
+    scan = calculate.scan_bounds
+
+    def counted(package):
+        calls.append(package.id)
+        return scan(package)
+
+    monkeypatch.setattr(calculate, "scan_bounds", counted)
+    app = opened()
+    app.shell.tabs.setCurrentWidget(app.panels["Zones"].widget)
+    assert not calls
+    panel = calculate_tab(app)
+    assert calls == [app.pkg.id] and panel.plan
+    app.shell.tabs.setCurrentWidget(app.panels["Zones"].widget)
+    calculate_tab(app)
+    assert calls == [app.pkg.id]
+
+
+def test_calculate_when_gathering_records_then_deadline_already_applies(opened, monkeypatch):
+    app = opened()
+    calculate = importlib.import_module(f"{PKG}.calculate")
+    clock = iter((0, 3))
+    monkeypatch.setattr(calculate, "time", NS(monotonic=lambda: next(clock)))
+
+    def unexpected_lookup(name):
+        pytest.fail("Looked up a glyph after the scan deadline")
+
+    monkeypatch.setattr(type(app.pkg), "findName", lambda self, name: unexpected_lookup(name))
+    with pytest.raises(ValueError, match="too large"):
+        calculate.scan_bounds(app.pkg)
+
+
+def test_calculate_when_first_scan_fails_then_refresh_restores_subtitle(opened, monkeypatch):
+    app = opened()
+    calculate = importlib.import_module(f"{PKG}.calculate")
+
+    def failed_scan(package):
+        raise ValueError("Scan interrupted")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(calculate, "scan_bounds", failed_scan)
+        panel = calculate_tab(app)
+        assert "Scan interrupted" in panel.subtitle.text()
+        assert not panel.plan and not app.shell.apply_button.isEnabled()
+    app.shell.refresh_button.click()
+    assert panel.plan and app.shell.apply_button.isEnabled()
+    assert "Refresh after editing outlines" in panel.subtitle.text()
+
+
+def test_calculate_when_preview_pending_then_refresh_requires_revert(opened):
+    app = opened()
+    panel = calculate_tab(app)
+    app.shell.preview_button.click()
+    before = table_rows(panel.grid)
+    app.pkg.glyphs["H"].layers["Regular"].boundingBox.high = 991
+    app.shell.refresh_button.click()
+    assert table_rows(panel.grid) == before and panel.bounds["Regular"][1] == 760
+    assert "revert" in app.shell.status.text().lower()
+    revert(panel)
+    assert not panel.plan and not app.shell.apply_button.isEnabled()
+    app.shell.refresh_button.click()
+    assert panel.bounds["Regular"][1] == 991 and panel.plan[0][3] == 991
+    assert not app.writes
+
+
+def test_calculate_when_padding_overflows_then_clear_rows_and_disable_apply(opened):
+    app = opened()
+    app.pkg.glyphs["H"].layers["Regular"].boundingBox.high = 32700
+    panel = calculate_tab(app)
+    assert panel.grid.count() and app.shell.apply_button.isEnabled()
+    panel.padding.setValue(100)
+    assert "16-bit" in app.shell.status.text()
+    assert not panel.plan and not panel.grid.count()
+    assert not app.shell.apply_button.isEnabled()
+    panel.padding.setValue(10)
+    assert panel.plan[0][3] == 32710 and app.shell.apply_button.isEnabled()
+
+
 def test_refresh_when_reporting_then_keeps_other_tabs_edits(opened):
     app = opened()
     metrics = app.panels["Metrics table"]
@@ -479,6 +612,8 @@ def test_refresh_when_reporting_then_keeps_other_tabs_edits(opened):
     for title in ("Diagram", "Calculate"):
         panel = app.panels[title]
         app.shell.tabs.setCurrentWidget(panel.widget)
+        if title == "Calculate":
+            revert(panel)
         panel.grid.set_rows([])
         app.shell.refresh_button.click()
         assert panel.grid.count() > 0
@@ -583,6 +718,9 @@ def test_ported_code_when_compared_then_ast_equal_to_scriptmix(studio_qt, title)
     module = importlib.import_module(f"{PKG}.{PORTS[title]}")
     path, digest, names, source = ORIGINALS[title]
     assert len(digest) == 64 and path.startswith("Scripts/") and names
+    if title == "Calculate Vertical Metrics":
+        # The deadline now includes glyph collection, covered by the scan tests above.
+        names = [name for name in names if name != "scan_bounds"]
     if title == "Vertical Metrics Diagram":
         # Painting now includes a scrollable ruler per master. Check its geometry below.
         names = [name for name in names if name != "Diagram"]
@@ -682,7 +820,7 @@ def test_metrics_table_when_nothing_to_change_or_no_font_then_refused(opened):
 # Calculate and Reporter -----------------------------------------------------------------
 def test_calculate_when_opened_then_typo_off_hhea_win_on_current_master(opened):
     app = opened()
-    panel = app.panels["Calculate"]
+    panel = calculate_tab(app)
     assert [c.isChecked() for c in panel.group_checks] == [False, True, True]
     assert (
         panel.scope.currentIndex() == 0
@@ -700,7 +838,7 @@ def test_calculate_when_all_masters_padding_and_typo_then_one_labelled_font_info
     opened,
 ):
     app = opened()
-    panel = app.panels["Calculate"]
+    panel = calculate_tab(app)
     panel.scope.setCurrentIndex(1)
     panel.padding.setValue(10)
     panel.group_checks[0].setChecked(True)
@@ -727,7 +865,7 @@ def test_calculate_when_all_masters_padding_and_typo_then_one_labelled_font_info
 
 def test_calculate_when_bounds_exceed_limits_then_refused_and_kept(opened):
     app = opened()
-    panel = app.panels["Calculate"]
+    panel = calculate_tab(app)
     panel.padding.setValue(2000)
     assert panel.plan and panel.plan[0][3] == 2760
     panel.bounds = {"Regular": (-32000.0, 760.0, 1)}
@@ -746,6 +884,7 @@ def test_calculate_when_another_font_is_current_then_glyph_records_refuses(
     app = opened()
     calculate = importlib.import_module(f"{PKG}.calculate")
     monkeypatch.setattr(calculate, "current_package", lambda expected=None: NS(id=99))
+    calculate_tab(app)
     app.tool.reload()
     assert (
         "Activate the original font and reopen this tool."
@@ -755,7 +894,7 @@ def test_calculate_when_another_font_is_current_then_glyph_records_refuses(
 
 def test_reporter_when_compared_then_reads_every_open_font_and_writes_nothing(opened):
     app = opened()
-    panel = app.panels["Calculate"]
+    panel = calculate_tab(app)
     buttons = [
         b
         for b in panel.widget.findChildren(type(apply_button(panel)))
@@ -771,7 +910,7 @@ def test_calculate_when_no_font_then_says_so(opened):
     app = opened()
     app.shell.package = lambda: None
     app.tool.reload()
-    panel = app.panels["Calculate"]
+    panel = calculate_tab(app)
     assert panel.status.text() == "Open a font first." and panel.plan == []
     panel.clear()
     assert panel.bounds == {}
@@ -1358,11 +1497,11 @@ def test_wp03_metrics_selected_diagram_preserves_labels_cleanup_and_errors(
 
 def test_wp03_calculate_changed_master_refuses_before_writer(opened):
     app = opened()
-    panel = app.panels["Calculate"]
+    panel = calculate_tab(app)
     assert panel.plan
     app.pkg.master = "Bold"
-    with pytest.raises(ValueError, match="Master changed"):
-        panel.apply()
+    app.shell.apply_button.click()
+    assert "Master changed" in app.shell.status.text()
     assert not panel.plan and not apply_button(panel).isEnabled()
     assert font_writes(app) == []
 
@@ -1388,11 +1527,13 @@ def test_wp03_vertical_profile_diagram_refresh_and_owned_close(studio_qt):  # no
 
 def test_report_when_opened_and_refreshed_then_replaces_or_clears_comparison(opened):
     app = opened()
-    panel = app.panels["Calculate"]
+    panel = calculate_tab(app)
     assert panel.report.toPlainText() == "typoAscender 750 …"
+    app.shell.tabs.setCurrentWidget(app.panels["Zones"].widget)
     app.found.reporter.model.render = lambda report: "on entry"
     app.shell.tabs.setCurrentWidget(panel.widget)
     assert panel.report.toPlainText() == "on entry"
+    revert(panel)
     app.found.reporter.model.render = lambda report: "different"
     app.shell.refresh_button.click()
     assert panel.report.toPlainText() == "different"
@@ -1400,6 +1541,7 @@ def test_report_when_opened_and_refreshed_then_replaces_or_clears_comparison(ope
     def stale():
         raise ValueError("Open fonts changed")
 
+    revert(panel)
     app.found.reporter.native.capture = stale
     app.shell.refresh_button.click()
     assert not panel.report.toPlainText()
@@ -1409,7 +1551,7 @@ def test_report_when_opened_and_refreshed_then_replaces_or_clears_comparison(ope
 
 def test_calculate_when_bounds_changed_then_refuse_stale_preview(opened):
     app = opened()
-    panel = app.panels["Calculate"]
+    panel = calculate_tab(app)
     app.pkg.glyphs["H"].layers["Regular"].boundingBox.high = 991
     apply_button(panel).click()
     assert not app.info and not panel.plan and not panel.can_apply
@@ -1513,7 +1655,7 @@ def test_diagram_when_nine_masters_then_readable_names_and_exact_guide_endpoints
 
 def test_calculate_when_master_changes_then_refresh_targets_new_master(opened):
     app = opened()
-    panel = app.panels["Calculate"]
+    panel = calculate_tab(app)
     app.pkg.master = "Bold"
     apply_button(panel).click()
     assert not app.info
@@ -1526,7 +1668,7 @@ def test_calculate_when_master_changes_then_refresh_targets_new_master(opened):
 
 def test_calculate_when_empty_master_added_then_all_masters_plan_expires(opened):
     app = opened()
-    panel = app.panels["Calculate"]
+    panel = calculate_tab(app)
     panel.scope.setCurrentIndex(1)
     app.pkg.masters.append("Light")
     apply_button(panel).click()

@@ -448,7 +448,7 @@ class DeliverGlyphsPanel(Panel):
             line,
             "Use selection as source",
             self.contain(self.capture),
-            "Captures the glyphs selected in the current Font window as the source. Then activate a different destination font.",
+            "Uses the selected glyphs as the source. Then activate a different destination font.",
         )
         self.preview_button = button(
             self.widget,

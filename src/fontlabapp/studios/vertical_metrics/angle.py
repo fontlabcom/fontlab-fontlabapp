@@ -49,6 +49,7 @@ class AnglePanel(_shared.EditPanel):
 
         self.snapshot: Any = None
         self.spins: dict[str, Any] = {}
+        self.displayed: dict[str, float] = {}
 
     def make_gauge(self) -> None:
         if self.gauge is None:
@@ -66,7 +67,7 @@ class AnglePanel(_shared.EditPanel):
             )
 
     def clear(self) -> None:
-        self.snapshot, self.spins = None, {}
+        self.snapshot, self.spins, self.displayed = None, {}, {}
         self.view.setRowCount(0)
         if self.gauge is not None:
             self.gauge.before_draw = None
@@ -102,6 +103,7 @@ class AnglePanel(_shared.EditPanel):
             )
             self.view.setCellWidget(number, 1, box)
             self.spins[master] = box
+            self.displayed[master] = get(box.value)
         self.view.resizeRowsToContents()
         self.snapshot = snapshot
         self.gauge.before_draw = self.check_source
@@ -124,7 +126,15 @@ class AnglePanel(_shared.EditPanel):
             raise
 
     def edited(self) -> dict[str, float]:
-        return {master: float(get(box.value)) for master, box in self.spins.items()}
+        if self.snapshot is None:
+            return {}
+        # The spin box rounds to tenths. Keep the raw angle until its display changes.
+        values = dict(self.snapshot.angles)
+        for master, box in self.spins.items():
+            value = float(get(box.value))
+            if value != self.displayed[master]:
+                values[master] = value
+        return values
 
     def pending(self) -> list[str]:
         if self.snapshot is None:

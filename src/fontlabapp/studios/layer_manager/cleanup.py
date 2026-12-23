@@ -7,7 +7,7 @@ backups, alternates, others) of the selected glyphs; nothing is ticked at
 first; the "Tick" buttons tick every free row of a kind, or none; "Tick
 row" toggles the chosen row (the shared GlyphTable has no tick boxes, so
 the "Ticked" column shows the ticks; disclosed). Shown, locked and
-refused layers are listed as kept and cannot be ticked. "Delete Ticked"
+refused layers are listed as kept and cannot be ticked. "Delete ticked"
 plans again and refuses ticks that no longer match ("The layers changed.
 Check the table and tick again."). Mode "Empty layers" (Empty Layers):
 list the extra layers that hold no data, then delete them. The planning
@@ -250,9 +250,9 @@ def delete_layers(
 
 
 class TickPanel(PlanTab):
-    """Layer Cleanup: the kind Tick buttons, Tick row, the kept rows and Delete Ticked."""
+    """Layer Cleanup: the kind Tick buttons, Tick row, the kept rows and Delete ticked."""
 
-    ACTION = "Delete Ticked"
+    ACTION = "Delete ticked"
     APPLY_HELP = (
         "Deletes the ticked extra layers from the selected glyphs as one Undo step. "
         "Locked and other kept layers are left unchanged."
@@ -285,7 +285,7 @@ class TickPanel(PlanTab):
             line,
             "None",
             self.contain(lambda: self.tick_kind(None)),
-            "Clears every layer tick. Nothing is deleted until Delete Ticked.",
+            "Clears every layer tick. Nothing is deleted until Delete ticked.",
         )
         self.row_button = button(
             self.widget,

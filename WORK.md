@@ -111,6 +111,19 @@ individually in a targeted run on unchanged `03cce5e` with the same interpreter.
 
 These failures are outside group F. No native FontLab session ran.
 
+## 2026-12-23 — Issue 280, T13fixD
+
+Vertical Metrics protects drafts across tabs and retains unedited angle precision.
+Calculate measures on first use, guards Refresh, offers Revert and clears invalid proposals.
+Interpolation Doctor labels its first 32 glyphs and checks the full list on request.
+Spacing Studio keeps exact selection targets. Layer Manager uses sentence case and clearer help.
+Spacing and Transform tests simulate user edits.
+
+Focused checks passed. The single full run reported 17,793 passed, 22 skipped, 23 failed and
+8 errors. All 20 baseline IDs matched. The other 11 failures reproduced in isolation without
+importing any changed module. They concern Guide Studio wording, glyph name exports,
+identity fixtures and the connection panel. No FontLab session ran.
+
 ## 2026-12-23 — Issue 280, T15 fix round 1
 
 1. Both studios now place controls above results, followed by status and footer.
