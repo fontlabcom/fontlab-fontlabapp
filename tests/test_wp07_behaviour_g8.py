@@ -26,8 +26,9 @@ def fake_catalog(*, deadline: float | None = None) -> Any:
     return fake_catalog.result
 
 
-def fake_selection(deadline: float) -> LayerSelection:
+def fake_selection(deadline: float, *, editing: bool = False) -> LayerSelection:
     """Require the native selection deadline instead of hiding missing arguments."""
+    assert not editing, "Saving an encoding only reads glyph names"
     fake_selection.calls.append(((), {"deadline": deadline}))
     return fake_selection.result
 

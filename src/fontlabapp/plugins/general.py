@@ -53,9 +53,9 @@ class GeneralContext:
         """Put a short status message in FontLab's main window."""
         self.menus.main_window().statusBar().showMessage(f"{title}: {message}")
 
-    def snapshot(self) -> snapshot.GlyphSnapshot | None:
+    def snapshot(self, *, editing: bool = False) -> snapshot.GlyphSnapshot | None:
         """Capture the current glyph through the flWorkspace route."""
-        active = snapshot.active_glyph(self.services.fontlab)
+        active = snapshot.active_glyph(self.services.fontlab, editing=editing)
         if active is None:
             return None
         return snapshot.capture(
@@ -65,7 +65,7 @@ class GeneralContext:
 
     def edit(self, plan_fn: Any, title: str) -> Any:
         """Commit a prepared geometry plan as one App history operation."""
-        work, facts, editor = plan_fn(self.snapshot())
+        work, facts, editor = plan_fn(self.snapshot(editing=True))
         return import_module("fontlabapp.masters.layers.writer").apply_work(
             work, title, facts, editor
         )

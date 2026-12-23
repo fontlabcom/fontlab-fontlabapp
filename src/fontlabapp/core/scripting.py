@@ -12,6 +12,51 @@ from typing import Any
 from fontlabapp import _native
 
 
+def presented_layer(info: Any, *, legacy_master: str | None = None) -> Any:
+    """Return this text occurrence's layer, including an instance or a null result."""
+    try:
+        return info.activeLayer
+    except AttributeError:
+        # Older hosts only expose a symbol name and the shared glyph layer.
+        name = getattr(getattr(info, "symbol", None), "layerName", None)
+        if name or legacy_master is not None:
+            return info.glyph.findLayer(name or legacy_master)
+        return info.glyph.activeLayer
+
+
+class LayerEditRefused(ValueError):
+    """The displayed layer cannot be edited. Show the reason for each attempt."""
+
+
+def editable_layer(info: Any, *, legacy_master: str | None = None) -> Any:
+    """Refuse a read-only occurrence before an editing command can target it."""
+    layer = presented_layer(info, legacy_master=legacy_master)
+    if layer is None or getattr(layer, "isNull", False):
+        if hasattr(info, "activeLayer"):
+            raise LayerEditRefused(
+                "No layer is available at this intermediate location. "
+                "Choose a location that matches a master."
+            )
+        raise LayerEditRefused(
+            "The displayed layer disappeared. Choose a layer and try again."
+        )
+    if not getattr(info, "isEditable", True):
+        raise LayerEditRefused(
+            "The displayed layer is an instance, locked or automatic. "
+            "Choose an editable layer and try again."
+        )
+    return layer
+
+
+def set_layer_override(symbol: Any, name: str) -> None:
+    """Set a named layer and clear any location inherited from a copied symbol."""
+    override = getattr(symbol, "setLayerOverride", None)
+    if override is None:
+        symbol.layerName = name
+    else:
+        override(name)
+
+
 def current_package(expected_id: int | None = None) -> Any | None:
     """Return the current non-null package, optionally matching a scanned id.
 

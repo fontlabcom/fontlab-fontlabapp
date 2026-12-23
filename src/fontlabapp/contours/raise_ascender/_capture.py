@@ -1,6 +1,6 @@
 # this_file: src/fontlabapp/contours/raise_ascender/_capture.py
 # SPDX-License-Identifier: MIT AND Apache-2.0
-"""Resolve original target occurrences without initializing native active layers."""
+"""Resolve target occurrences without initializing legacy glyph active layers."""
 
 from typing import Any
 
@@ -11,7 +11,7 @@ from fontlabapp.contours.raise_ascender.model import check, number
 
 
 def selected(all_layers: bool, deadline: float) -> tuple:
-    """All mode needs only first parent; selected mode needs explicit slot layers."""
+    """All mode uses the first glyph's stored layers. Selected mode uses displayed layers."""
     document = selection._document(deadline)
     package, rows = document.package, []
     if document.context[2] == "font":
@@ -33,12 +33,11 @@ def selected(all_layers: bool, deadline: float) -> tuple:
                     continue
                 glyph, layer = info.glyph, None
                 if not all_layers:
-                    name = str(info.symbol.layerName)
-                    if not name:
+                    if not hasattr(info, "activeLayer") and not info.symbol.layerName:
                         raise ValueError(
-                            "Selected editor slot has no explicit layer; native mapping remains unsupported."
+                            "Selected editor slot has no explicit layer on this version of FontLab."
                         )
-                    layer = glyph.findLayer(name)
+                    layer = scripting.editable_layer(info)
                 rows.append((glyph, layer))
     for glyph, layer in rows:
         check(deadline)
@@ -53,6 +52,8 @@ def selected(all_layers: bool, deadline: float) -> tuple:
         rows = []
         for layer in glyph.layers:
             check(deadline)
+            if getattr(layer, "name", None) == "#instance":
+                continue
             if type(layer.isMaskLayer) is not bool:
                 raise ValueError("Unreadable background role.")
             if not layer.isMaskLayer:

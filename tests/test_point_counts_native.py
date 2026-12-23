@@ -60,6 +60,8 @@ def test_open_closed_cubic_quadratic_and_empty_paths(kinds, closed, expected):
 
 def test_all_foreground_layers_native_order_empty_layers_and_editor_repeats(domain):
     domain.workspace.activeFontPanel = None
+    domain.records[0].activeLayer = NS(id=17, name="#instance", isNull=False)
+    domain.records[0].isEditable = False
     auxiliary = NS(
         id=14,
         name="Auxiliary",
@@ -82,6 +84,22 @@ def test_all_foreground_layers_native_order_empty_layers_and_editor_repeats(doma
     assert groups[0].layers[0].counts == Counts(0, 0, 0, 0)
     assert groups[0].layers[-1].counts == Counts(1, 1, 1, 2)
     assert "3 points" in api.render(groups)
+
+
+def test_point_counts_names_skipped_intermediate_slots(domain) -> None:
+    domain.workspace.activeFontPanel = None
+    for name, layer in (("B", None), ("C", NS(isNull=True))):
+        slot = domain.info("Bold")
+        slot.glyph = NS(name=name, package=domain.package, isNull=False)
+        slot.activeLayer = layer
+        slot.isEditable = False
+        domain.records.append(slot)
+    assert len(api.capture()) == 3
+    assert "Skipped B, C" in domain.messages[-1]
+    assert "intermediate" in domain.messages[-1]
+    domain.records[:] = domain.records[-2:]
+    with pytest.raises(ValueError, match="All selected.*intermediate.*B, C"):
+        api.capture()
 
 
 @pytest.mark.parametrize("problem", ["invalid", "nested", "unknown", "null"])

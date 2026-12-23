@@ -138,7 +138,7 @@ def plan(height: float, expected_id: int | None = None) -> dict:
 
     if not math.isfinite(height):
         raise ValueError("Height must be a finite number.")
-    captured = selection.capture(monotonic() + 2.0)
+    captured = selection.capture(monotonic() + 2.0, editing=True)
     package = scripting.current_package()
     if (
         package is None

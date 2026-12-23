@@ -64,12 +64,17 @@ def source(monkeypatch):
         textBlocks=lambda: [block],
     )
     workspace.getActiveCanvas = lambda: canvas
-    native = NS(flWorkspace=NS(instance=lambda: workspace))
+    messages = []
+    native = NS(
+        flWorkspace=NS(instance=lambda: workspace),
+        MainWindow=lambda: NS(statusBar=lambda: NS(showMessage=messages.append)),
+    )
     lookup = lambda name: native if name == "fontlab" else NS(fl=legacy)
     monkeypatch.setattr(api, "_native", lookup)
     monkeypatch.setattr(scripting, "_native", lookup)
     return NS(
         workspace=workspace,
+        messages=messages,
         package=package,
         glyph=glyph,
         records=records,
@@ -173,3 +178,31 @@ def test_deadline_expires_during_bounded_editor_scan_without_returning_prefix(
     source.block.getGlyphAt = read
     with pytest.raises(TimeoutError):
         api.capture(2.0)
+
+
+def test_editor_uses_displayed_layer_and_refuses_uneditable_targets(source) -> None:
+    source.workspace.activeFontPanel = None
+    info = source.info()
+    source.records[:] = [info]
+    info.activeLayer = source.bold
+    info.isEditable = True
+    assert capture().occurrences[0].layer is source.bold
+    info.isEditable = False
+    assert capture().occurrences[0].layer is source.bold
+    with pytest.raises(ValueError, match="locked"):
+        api.capture(api.monotonic() + 2, editing=True)
+
+
+def test_intermediate_slot_never_falls_back_to_shared_layer(source) -> None:
+    source.workspace.activeFontPanel = None
+    slot = source.records[1]
+    slot.activeLayer = None
+    slot.isEditable = False
+    with pytest.raises(ValueError, match="intermediate location.*master"):
+        api.capture(api.monotonic() + 2, editing=True)
+    assert not source.messages
+    assert [row.index for row in capture().occurrences] == [0, 2]
+    assert "Skipped A" in source.messages[-1]
+    source.records[:] = [slot]
+    with pytest.raises(ValueError, match="All selected.*intermediate.*A"):
+        capture()

@@ -7,12 +7,7 @@ import fontlabapp.kerning.group_proof.native as native
 import fontlabapp.kerning.group_proof.model as api
 import pytest
 from fontlabapp.kerning.group_proof.selection import First
-
-
-class Symbol:
-    def __init__(self, value):
-        self.value = value
-        self.layerName = ""
+from test_master_text_proof import Symbol
 
 
 def owned(monkeypatch, *, selected=True, groups=None):
@@ -100,6 +95,7 @@ def test_complete_action_uses_first_selected_glyph_and_opposite_native_pair_side
     )
     symbols, pid, master = state.opened[0]
     assert (pid, master) == (42, "Regular")
+    assert all(s.location is None for s in symbols)
     assert [(s.value, s.layerName) for s in symbols] == [
         (v, "Regular")
         for v in [

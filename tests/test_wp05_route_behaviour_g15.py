@@ -856,7 +856,8 @@ def world(native_world: Any, monkeypatch: pytest.MonkeyPatch) -> Any:
     """Keep real App modules; provide only native selection and drawing objects."""
     import fly.ap.masters.layers.selection as selection
 
-    def capture(deadline: float) -> Any:
+    def capture(deadline: float, *, editing: bool) -> Any:
+        assert editing
         if native_world.no_font:
             return NS(occurrences=())
         return NS(
@@ -1060,7 +1061,8 @@ def test_timeout_is_contained(world: Any, monkeypatch: pytest.MonkeyPatch) -> No
     module = load()
     panel = module["main"]()
 
-    def fail(deadline: float) -> Any:
+    def fail(deadline: float, *, editing: bool) -> Any:
+        assert editing
         raise TimeoutError("selection took too long")
 
     monkeypatch.setattr(module["layer_selection"], "capture", fail)
@@ -1181,7 +1183,7 @@ def test_font_switch_and_cross_font_capture_refuse(
     monkeypatch.setattr(
         module["layer_selection"],
         "capture",
-        lambda deadline: NS(
+        lambda deadline, *, editing: NS(
             occurrences=(
                 NS(package=NS(id=99), glyph=world.glyphs["A"], layer=world.layer("A")),
             )
@@ -1321,9 +1323,10 @@ def test_capture_once_per_scan_and_not_on_controls(
     calls = []
     original = module["layer_selection"].capture
 
-    def capture(deadline: float) -> Any:
+    def capture(deadline: float, *, editing: bool) -> Any:
+        assert editing
         calls.append(deadline)
-        return original(deadline)
+        return original(deadline, editing=editing)
 
     monkeypatch.setattr(module["layer_selection"], "capture", capture)
     panel = module["main"]()
@@ -1396,7 +1399,7 @@ def test_auxiliary_editor_layer_and_live_layer_change(
     monkeypatch.setattr(
         module["layer_selection"],
         "capture",
-        lambda deadline: NS(
+        lambda deadline, *, editing: NS(
             occurrences=(NS(package=world.package, glyph=glyph, layer=active[0]),)
         ),
     )
@@ -1531,7 +1534,7 @@ def test_mixed_editor_layers_do_not_form_cross_product(
     monkeypatch.setattr(
         module["layer_selection"],
         "capture",
-        lambda deadline: NS(
+        lambda deadline, *, editing: NS(
             occurrences=tuple(
                 NS(
                     package=world.package,

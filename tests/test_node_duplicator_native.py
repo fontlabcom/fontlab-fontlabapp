@@ -234,6 +234,20 @@ def test_real_boundary_two_pass_capture_stage_and_single_history(mode, count):
     assert p.nodes()[0].nodeState == 0x1029
 
 
+def test_duplicator_requires_editable_selection(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from fontlabapp.contours.nodes.duplicator import _capture
+
+    def targets(deadline: float, *, editing: bool = False) -> NS:
+        assert editing
+        raise ValueError("locked slot")
+
+    monkeypatch.setattr(_capture, "selected_layers", targets)
+    with pytest.raises(ValueError, match="locked slot"):
+        capture("current", monotonic() + 2, native=NS())
+
+
 def test_stale_history_refuses_before_history():
     c, n, q, calls, p, provider, selected = host()
     count = [0]

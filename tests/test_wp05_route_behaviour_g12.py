@@ -1053,7 +1053,7 @@ def native_extensions(world: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         selection,
         "capture",
-        lambda deadline: NS(
+        lambda deadline, *, editing: NS(
             occurrences=[
                 NS(glyph=world.glyphs[n], layer=world.layer(n)) for n in world.selected
             ]

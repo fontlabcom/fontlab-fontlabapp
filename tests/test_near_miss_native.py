@@ -245,3 +245,30 @@ def test_true_type_two_controls_never_masquerade_as_cubic(monkeypatch):
     ]
     with pytest.raises(ValueError, match="Quadratic"):
         n.capture()
+
+
+def test_editor_reads_each_presentation_even_when_read_only(monkeypatch) -> None:
+    f = fixture(monkeypatch)
+    f.glyph.activeLayer = f.layer
+    other = S(id=6, name="Bold", glyph=f.glyph, isNull=False, isValid=True, shapes=[])
+    f.data["masters"][1]["fontMaster"]["fontStemsH"] = [{"value": 150}]
+    slots = [
+        S(glyph=f.glyph, isSelected=True, activeLayer=layer, isEditable=False)
+        for layer in (other, f.layer)
+    ]
+    f.document.context = (1, "Bold", "editor", 9)
+    f.document.blocks = (S(glyphsCount=lambda: 2, getGlyphAt=slots.__getitem__),)
+    rows = n.capture()
+    assert [row.master for row in rows] == ["Bold", "Regular"]
+    assert rows[0].horizontal == (150,) and not rows[0].paths
+    messages = []
+    window = S(statusBar=lambda: S(showMessage=messages.append))
+    monkeypatch.setattr(
+        n.selection, "_native", lambda name: S(MainWindow=lambda: window)
+    )
+    slots[0].activeLayer = None
+    assert [row.master for row in n.capture()] == ["Regular"]
+    assert "Skipped a" in messages[-1]
+    slots[1].activeLayer = S(isNull=True)
+    with pytest.raises(ValueError, match="All selected.*intermediate"):
+        n.capture()

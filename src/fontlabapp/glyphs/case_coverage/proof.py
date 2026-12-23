@@ -24,7 +24,7 @@ from fontlabapp.glyphs.case_coverage.views import (
     fresh as _fresh,
     verify as _verify,
 )
-from fontlabapp.core.scripting import current_package
+from fontlabapp.core.scripting import current_package, set_layer_override
 
 
 def _stage(native: Any, snapshot: Snapshot, sources: dict, check: Callable) -> dict:
@@ -53,7 +53,7 @@ def _stage(native: Any, snapshot: Snapshot, sources: dict, check: Callable) -> d
                     f"{name} has no exact layer {record.master}; no proof opened."
                 )
             symbol = native.fgSymbol(name)
-            symbol.layerName = record.master
+            set_layer_override(symbol, record.master)
             symbols.append(symbol)
             layers.append((name, record.master, int(layer.id)))
             expected.append((name, record.master))

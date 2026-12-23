@@ -136,6 +136,7 @@ def test_complete_route_when_backend_runs_then_only_fresh_target_and_flags_resto
         else:
             api.open_tab()
         values = named.state.populations[0][0].values
+        assert all(v.location is None for v in values if not isinstance(v, str))
         assert (
             "".join(v for v in values if isinstance(v, str))
             == "Glyphs:\n\n\nComponents:\n"

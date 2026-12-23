@@ -62,10 +62,16 @@ def test_capture_fences_complete_opening_font_master_glyph_and_unicode(monkeypat
 
 
 class Symbol:
-    def __init__(self, value):
+    def __init__(self, value: str | int) -> None:
+        self.value = value
         self.name = value if isinstance(value, str) else ""
         self.unicode = value if isinstance(value, int) else 0
         self.layerName = ""
+        self.location: dict[str, int] | None = {"wght": 725}
+
+    def setLayerOverride(self, name: str) -> None:
+        self.location = None
+        self.layerName = name
 
 
 class Symbols:
@@ -92,6 +98,7 @@ def test_stage_preserves_literal_delimiters_named_controls_and_exact_layers(
     )
     assert len(identities) == 4 and identities[0] == ("a", 10, "R", 20)
     assert proof.signature(staged, lambda: None) == expected
+    assert all(s.location is None for s in staged.symbols() if s.name)
     layers["R"].isNull = True
     with pytest.raises(ValueError, match="layer"):
         proof.stage(native, opening, source, comparison, lambda: None)

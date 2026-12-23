@@ -13,6 +13,7 @@ from typing import Any
 import fontlabapp.proof.tabs.named as named_tab  # noqa: PLR0402 - package __getattr__ routes cold from-imports to native
 from fontlabapp.masters.layers.brackets import _snapshot as snapshot
 from fontlabapp import _native
+from fontlabapp.core.scripting import set_layer_override
 from fontlabapp.masters.layers.brackets.model import Report, analyse, tab_names
 
 
@@ -41,7 +42,7 @@ def _symbols(native: Any, result: Report, master: str, deadline: float) -> Any:
         for name in names:
             snapshot.check(deadline)
             symbol = native.fgSymbol(name)
-            symbol.layerName = master
+            set_layer_override(symbol, master)
             values.append(symbol)
         if values:
             combined.append(native.fgSymbolList(values))

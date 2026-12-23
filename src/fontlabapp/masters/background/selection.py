@@ -6,6 +6,7 @@ from typing import Any
 
 import fontlabapp.masters.layers.selection as layers
 from fontlabapp import _native
+from fontlabapp.core.scripting import editable_layer
 
 
 def read(deadline: float) -> Any:
@@ -47,8 +48,7 @@ def read(deadline: float) -> Any:
             glyph = info.glyph
             if glyph is None or glyph.isNull:
                 raise ValueError("The first selected glyph is missing.")
-            name = str(info.symbol.layerName)
-            layer = glyph.findLayer(name) if name else glyph.activeLayer
+            layer = editable_layer(info)
             return layers.LayerSelection(
                 context,
                 (layers._occurrence(package, glyph, layer, int(block.id), index),),

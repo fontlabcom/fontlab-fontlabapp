@@ -359,7 +359,7 @@ class GeometryPanel(outline_panel.panel_type()):
 
     def capture_layers(self) -> Any:
         """Capture once per scan or action; never from a control-change preview."""
-        selected = layer_selection.capture(monotonic() + 2)
+        selected = layer_selection.capture(monotonic() + 2, editing=True)
         self.validate_selection(selected)
         self.layer_keys = {(i.glyph.name, i.layer.name) for i in selected.occurrences}
         self.layer_names = list(

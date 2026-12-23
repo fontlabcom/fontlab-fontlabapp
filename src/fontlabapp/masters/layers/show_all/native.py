@@ -14,6 +14,7 @@ from typing import Any
 import fontlabapp.masters.layers.selection as selection
 import fontlabapp.proof.tabs.named as tabs
 from fontlabapp import _native
+from fontlabapp.core.scripting import set_layer_override
 from fontlabapp.masters.layers.show_all.model import Group, expand
 
 
@@ -104,7 +105,7 @@ def symbols(native: Any, rows: tuple, deadline: float) -> Any:
         else:
             name, layer = row
             symbol = native.fgSymbol(name)
-            symbol.layerName = layer
+            set_layer_override(symbol, layer)
             result.append(native.fgSymbolList([symbol]))
     check(deadline)
     return result

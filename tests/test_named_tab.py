@@ -5,6 +5,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 import test_text_tab
+from test_master_text_proof import Symbol
 
 import fontlabapp.proof.tabs.named as api
 
@@ -23,7 +24,7 @@ class Symbols:
 def named(host, monkeypatch):
     host.old_block.id = 11
     host.package.master = "Regular"
-    host.native.fgSymbol = lambda name: NS(name=name)
+    host.native.fgSymbol = Symbol
     host.native.fgSymbolList = Symbols
     host.state.mode = "new"
     host.state.populations = []
@@ -88,6 +89,7 @@ def test_named_symbols_preserve_unencoded_repeats_and_final_blank_rows(named):
         "\n",
     ]
     assert all(v.layerName == "Regular" for v in values if not isinstance(v, str))
+    assert all(v.location is None for v in values if not isinstance(v, str))
     assert named.state.populations[0][1] == 0 and named.state.tabs == [""]
     assert named.shape.active is False and named.old_shape.active is True
     assert named.state.calls[-2:] == ["disconnect", "delete"]

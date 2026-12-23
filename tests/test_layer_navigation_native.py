@@ -3,8 +3,11 @@ from copy import deepcopy
 from types import SimpleNamespace as NS
 from typing import ClassVar
 
-import fontlabapp.masters.layers.navigation.native as adapter
 import pytest
+from PySide6.QtCore import QPointF
+
+import fontlabapp.masters.layers.navigation.native as adapter
+from fontlabapp.masters.layers.navigation.model import next_layer
 from fontlabapp.masters.layers.navigation.symbols import freeze, tokens
 
 
@@ -66,7 +69,16 @@ def native(monkeypatch):
         ),
     ]
     glyph = NS(id=9, activeLayer=layers[0], layers=layers)
-    package = NS(id=22, isValid=True, masters=["Regular"], master="Regular")
+    glyph.findLayer = lambda name: next(
+        (layer for layer in layers if layer.name == name), None
+    )
+    package = NS(
+        id=22,
+        isValid=True,
+        masters=["Regular"],
+        master="Regular",
+        axes=[NS(shortName="wt")],
+    )
     symbols = [
         Symbol(glyphIndex=0),
         Symbol(name="unencoded", unicode=0xFFFFFFFF, glyphIndex=1),
@@ -108,6 +120,9 @@ def native(monkeypatch):
         glyph.activeLayer = next(
             layer for layer in layers if layer.name == content.items[0].layerName
         )
+        if hasattr(active, "activeLayer"):
+            active.activeLayer = glyph.activeLayer
+            active.isEditable = not getattr(active.activeLayer, "isLocked", False)
         glyph.activeLayer.shapes[0].active = True
         canvas.viewPoint = NS(x=lambda: 99, y=lambda: 100)
 
@@ -132,6 +147,103 @@ def native(monkeypatch):
         canvas=canvas,
         calls=calls,
     )
+
+
+def test_navigation_replaces_slot_location_and_restores_shared_layer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def set_layer(symbol: Symbol, name: str) -> None:
+        for code in (96, 97, 99):
+            symbol.attrs.pop(code, None)
+        symbol.location = None
+        symbol.hasLocation = False
+        symbol.layerName = name
+
+    monkeypatch.setattr(Symbol, "setLayerOverride", set_layer, raising=False)
+    state = native(monkeypatch)
+    state.package.masters.append("Bold")
+    state.active.activeLayer = state.glyph.layers[1]
+    state.active.activeLayer.name = "Bold"
+    original = state.active.symbol
+    original.location = {"Weight": 600}
+    original.hasLocation = True
+    original.attrs.update({96: 1, 97: 2, 99: {"Weight": QPointF(600, 600)}})
+    target = deepcopy(state.glyph.layers[1])
+    target.id, target.name, target.shapes[0].id = 3, "Bold.Final", 103
+    target.isLocked = True
+    state.glyph.layers.append(target)
+    result = next_layer()
+    assert result.status == "changed", result.reason
+    assert (result.before_layer, result.after_layer) == ("2", "3")
+    assert original.location == {"Weight": 600}
+    assert state.active.symbol.attrs == {150: "private"}
+    assert state.active.symbol.location is None
+    assert state.active.symbol.layerName == "Bold.Final"
+    assert state.glyph.activeLayer.id == 1
+    assert not state.active.isEditable
+
+
+@pytest.mark.parametrize("layer", [None, NS(isNull=True)])
+def test_navigation_refuses_intermediate_location_before_writing(
+    monkeypatch: pytest.MonkeyPatch, layer: NS | None
+) -> None:
+    state = native(monkeypatch)
+    state.active.symbol.hasLocation = True
+    state.active.symbol.location = {"wt": 525}
+    state.active.activeLayer = layer
+    state.active.isEditable = False
+    result = next_layer()
+    assert result.status == "refused" and not state.calls
+    assert "intermediate location" in result.reason.lower()
+    assert "matches a master" in result.reason.lower()
+
+
+def test_navigation_refuses_stale_location_after_write(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    state = native(monkeypatch)
+    backend = adapter.Backend()
+    before = backend.capture()
+    backend.replace(before, "2")
+    state.active.symbol.hasLocation = True
+    state.active.symbol.location = {}
+    with pytest.raises(RuntimeError, match="postcondition"):
+        backend.verify(before, "2")
+
+
+def test_navigation_preserves_other_locations(monkeypatch: pytest.MonkeyPatch) -> None:
+    state = native(monkeypatch)
+    other = state.symbols[1]
+    other.hasLocation = True
+    weights = {"wt": (500, 600)}
+    other.location = type("Location", (), {"__getitem__": lambda self, k: weights[k]})()
+    other.attrs[99] = {"wt": QPointF(500, 600)}
+    backend = adapter.Backend()
+    before = backend.capture()
+    backend.replace(before, "2")
+    backend.verify(before, "2")
+    weights["wt"] = (500, 900)
+    other.attrs[99]["wt"].setY(900)
+    with pytest.raises(RuntimeError, match="postcondition"):
+        backend.verify(before, "2")
+
+
+@pytest.mark.parametrize(
+    "layer,editable,reason",
+    [
+        (NS(id=4, name="#instance"), False, "instance"),
+        (NS(id=4, name="Sketch"), True, "glyph"),
+    ],
+)
+def test_navigation_refuses_unusable_layer_before_writing(
+    monkeypatch: pytest.MonkeyPatch, layer: NS, editable: bool, reason: str
+) -> None:
+    state = native(monkeypatch)
+    state.active.activeLayer = layer
+    state.active.isEditable = editable
+    result = next_layer()
+    assert result.status == "refused" and reason in result.reason.lower()
+    assert not state.calls
 
 
 def test_native_copy_route_preserves_private_data_and_context(monkeypatch):
@@ -210,10 +322,14 @@ def test_invalid_data_profile(monkeypatch):
 
 
 def test_symbol_reserved_values_and_freeze():
-    symbol = Symbol(attrs={0: 3, 5: ["a", {"b": 2}]})
+    symbol = Symbol(attrs={0: 3, 5: ["a", {"b": 2}], 96: 1, 97: 2, 98: 4})
+    initial = tokens([symbol], 100)
+    symbol.attrs[97] = 3
+    assert tokens([symbol], 100) == initial
     assert tokens([symbol], 100)[0][-1] == (
         (0, freeze(3)),
         (5, freeze(["a", {"b": 2}])),
+        (98, freeze(4)),
     )
     with pytest.raises(ValueError):
         freeze(object())

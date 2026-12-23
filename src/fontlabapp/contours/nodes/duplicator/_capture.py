@@ -229,7 +229,11 @@ def capture(
 ) -> Capture:
     """Capture all needed source/target layers and ordered first-layer selection."""
     native = native or _native("fontlab")
-    selected = (provider or selected_layers)(deadline)
+    selected = (
+        selected_layers(deadline, editing=True)
+        if provider is None
+        else provider(deadline)
+    )
     if not selected.occurrences:
         raise ValueError("Select a glyph layer before duplicating nodes.")
     first = selected.occurrences[0]
