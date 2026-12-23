@@ -237,8 +237,8 @@ class UnicasePanel(PlanPanel):
                 name = Path(str(getattr(package, "path", "") or "")).name.strip()
             target = f'"{name}"' if name else "this font"
             message = (
-                f"Replace uppercase drawings in {target}?\n{count} glyphs, "
-                f"{count * len(package.masters)} layers.\nExisting capitals will lose their contours, components and anchors."
+                f"Replace uppercase drawings in {target}?\n{_shared.plural(count, 'glyph')}, "
+                f"{_shared.plural(count * len(package.masters), 'layer')}.\nExisting capitals will lose their contours, components and anchors."
             )
             if not confirm(self.widget, message):
                 return False

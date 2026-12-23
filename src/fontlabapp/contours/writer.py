@@ -179,6 +179,7 @@ def collect(
     all_masters: Iterable[str] = (),
     allow_bases: bool = False,
     planner_handles_locks: bool = False,
+    backgrounds: dict[tuple[str, str], Any] | None = None,
 ) -> Plan:
     """Run `planner` on every chosen layer and return the Plan.
 
@@ -200,7 +201,10 @@ def collect(
             continue
         editable = {}
         for master in every:
-            layer = layer_of(glyph, master)
+            layer = (
+                backgrounds.get((glyph.name, master))
+                if backgrounds else layer_of(glyph, master)
+            )
             if layer is None:
                 continue
             if layer.autoLayer:

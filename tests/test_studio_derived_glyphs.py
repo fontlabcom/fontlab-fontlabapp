@@ -1271,3 +1271,16 @@ def test_default_figures_when_advance_linked_then_accept_native_width(opened):
     assert panel.apply() is True
     assert layer.advanceWidth == 501
     assert "zero keeps its linked sidebearings (=H)." in app.tool.status
+
+
+def test_unicase_confirmation_one_glyph(opened, monkeypatch):
+    import fontlabapp.core.history.glyphs as history
+
+    app = opened(catalog_rows=CATALOG)
+    app.facts.value = history.auto_facts([("Aacute", True, ("A", "acute"))])
+    panel = app.panels["Unicase"]
+    asked = []
+    monkeypatch.setattr(sys.modules[f"{PKG}.unicase"], "confirm", lambda parent, text: asked.append(text))
+    panel.preview()
+    assert panel.apply() is False
+    assert asked[0].splitlines()[1] == "1 glyph, 2 layers."

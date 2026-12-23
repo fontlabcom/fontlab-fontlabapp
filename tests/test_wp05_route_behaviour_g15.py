@@ -1693,3 +1693,35 @@ def test_align_skips_attached_and_rechecks_before_history(
         panel.status.text
         == "All components are attached by anchors. Move the anchors instead."
     )
+
+
+@pytest.mark.parametrize("switch", [True, False])
+def test_embedded_background_target(world, monkeypatch, switch):
+    import fly.ap.masters.layers.selection as selection
+
+    seed(world)
+    glyph, layer = world.glyphs["A"], world.layer("A")
+    glyph.id, layer.id = next(IDS), next(IDS)
+    mask = world.layer("A", "Bold")
+    mask.name, mask.id, mask.isGeometryView = layer.name, layer.id, True
+    mask.isMaskLayer = True
+    before = world.points("A")
+    if switch:
+        panel = load()["main"]()
+    slot = selection.LayerOccurrence(world.package, glyph, mask, 1, 0)
+    monkeypatch.setattr(selection, "capture", lambda deadline, *, editing: NS(occurrences=(slot,)))
+    if not switch:
+        panel = load()["main"]()
+    if not switch:
+        panel.scope.setCurrentIndex(1)
+        assert not panel.apply_button.enabled
+        panel.scope.setCurrentIndex(0)
+    assert panel.apply_button.enabled, panel.status.text
+    press(panel)
+    assert world.points("A") == before
+    if switch:
+        assert not world.history()
+        assert "Select the foreground layer first." in panel.status.text
+    else:
+        assert world.points("A", "Bold") != before, panel.status.text
+        assert len(world.notifications()) == 1

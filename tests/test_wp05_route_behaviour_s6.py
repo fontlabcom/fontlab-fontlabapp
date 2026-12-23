@@ -1084,6 +1084,11 @@ def world(monkeypatch: pytest.MonkeyPatch) -> World:
     Dialog.registry.clear()
     Painter.log.clear()
     Painter.fail = False
+    import fly.ap.masters.layers.selection as selection
+
+    monkeypatch.setattr(
+        selection, "capture", lambda deadline, *, editing: NS(occurrences=())
+    )
     yield w
     for key in [k for k in sys.modules if k.split(".")[0] in ISOLATED]:
         del sys.modules[key]

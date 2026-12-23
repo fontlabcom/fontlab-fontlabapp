@@ -1839,3 +1839,18 @@ def test_explicit_fly_app_paths_have_no_private_names() -> None:
                 assert all(not part.startswith("_") for part in parts), (path, parts)
             if isinstance(current, ast.Name) and current.id == "fontlabapp":
                 assert all(not part.startswith("_") for part in parts), (path, parts)
+
+
+@pytest.mark.parametrize("title", ["Interpolated Nudge", "Straighten All Curves", "Curve All Straights", "Delete Close Points"])
+def test_master_action_refuses_background_switch(world, monkeypatch, title):
+    import fly.ap.masters.layers.selection as selection
+
+    panel, _ = ready(world, title)
+    assert panel.apply_button.enabled, panel.status.text
+    layer = world.layer("a")
+    before = world.points("a")
+    slot = NS(glyph=world.glyphs["a"], layer=layer, geometry_view=True)
+    monkeypatch.setattr(selection, "capture", lambda deadline, *, editing: NS(occurrences=(slot,)))
+    press(panel)
+    assert not world.history() and world.points("a") == before
+    assert "Select the foreground layer first." in panel.status.text

@@ -185,6 +185,9 @@ def env(monkeypatch):
     monkeypatch.setattr(scripting, "names_selected_names", lambda: list(state.names))
     monkeypatch.setattr(history, "scan_auto_facts", lambda package: state.facts)
     panel_module = importlib.import_module("fontlabapp.contours.panel.ui")
+    monkeypatch.setattr(
+        panel_module.layer_selection, "capture", lambda deadline, *, editing: NS(occurrences=())
+    )
     transform_module = importlib.import_module("fontlabapp.contours.transform.ui")
     yield NS(panel=panel_module, transform=transform_module), state
     for name in ("fontlabapp.contours.panel.ui", "fontlabapp.contours.transform.ui"):

@@ -915,7 +915,7 @@ def test_live_node_selection_is_replanned(world: Any, title: str) -> None:
     assert not world.history(), "no write from an old selection preview"
 
 
-@pytest.mark.parametrize("title", NAMES[:3])
+@pytest.mark.parametrize("title", NAMES)
 def test_apply_when_display_switches_to_embedded_mask_then_refuse(
     world: World, title: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1440,3 +1440,26 @@ def test_rotate_all_masters_rejects_changed_master_list(world):
     press(panel)
     assert not world.history()
     assert "master" in panel.status.text.lower()
+
+
+def test_embedded_background_target(world, monkeypatch):
+    import fly.ap.masters.layers.selection as selection
+
+    seed(world, "Overlap Nodes")
+    glyph, layer = world.glyphs["A"], world.layer("A")
+    glyph.id, layer.id = next(IDS), next(IDS)
+    mask = world.layer("A", "Bold")
+    mask.name, mask.id, mask.isGeometryView = layer.name, layer.id, True
+    mask.isMaskLayer = True
+    mask.shapes[0].contours[0].nodes()[0].selected = True
+    before = world.points("A")
+    slot = selection.LayerOccurrence(world.package, glyph, mask, 1, 0)
+    monkeypatch.setattr(
+        selection, "capture", lambda deadline, *, editing: NS(occurrences=(slot,))
+    )
+    panel = load("Overlap Nodes")["main"]()
+    assert panel.apply_button.enabled, panel.status.text
+    press(panel)
+    assert world.points("A") == before
+    assert world.points("A", "Bold") != before, panel.status.text
+    assert len(world.notifications()) == 1
