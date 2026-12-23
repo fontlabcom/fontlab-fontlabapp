@@ -1055,6 +1055,7 @@ def test_untouched_singular_component_transform_does_not_narrow_source_scope(hos
 
 def linked_session(host):
     layer = host.layer
+    layer.shapes.append(Shape())
     layer.metricsLeft = "=H"
     layer.anchors.append(NS(id=identity(), name="bottom", point=Point(22, 0)))
     layer.update()  # Settle the opening metrics before capturing a preview.
@@ -1093,13 +1094,18 @@ def test_stale_cancel_before_preview_leaves_history_alone(host):
 def test_linked_apply_repeat_and_cancel_preserve_fences(host):
     session = linked_session(host)
     layer = host.layer
-    component = layer.shapes[1]
+    component, empty = layer.shapes[1:]
 
     def positions():
-        return component.transform.tx, layer.anchors[0].point.x(), layer.advanceWidth
+        return (
+            component.transform.tx,
+            empty.transform.tx,
+            layer.anchors[0].point.x(),
+            layer.advanceWidth,
+        )
 
     opening = positions()
-    assert opening == (268, 290, 868)
+    assert opening == (268, 268, 290, 868)
     assert session.process("100", True)
     preview = session.current[session.source.layers[0].key]
     assert preview.paths[0].segments[0].points[0] == (268, 0)
@@ -1108,9 +1114,26 @@ def test_linked_apply_repeat_and_cancel_preserve_fences(host):
     second = positions()
     assert session.cancel()
     assert positions() == opening
-    assert first == second == (506, 528, 1106)
-    assert layer.shapes[1] is component and layer.mark == 280
+    assert first == second == (506, 506, 528, 1106)
+    assert layer.shapes[1:] == [component, empty] and layer.mark == 280
     assert not host.backend.poisoned
+
+
+@pytest.mark.parametrize("rounded", [True, False])
+@pytest.mark.parametrize("step,count", [("16", 52), ("80", 12)])
+def test_linked_fractional_preview_keeps_cancel_available(host, rounded, step, count):
+    if not rounded:
+        host.native.flNode = Node
+    session = linked_session(host)
+    opening = session.source.layers[0]
+    assert session.process("100", True)
+    assert len(host.layer.shapes[0].contours[0].nodes()) == 8
+    assert session.process(step, True)
+    assert len(host.layer.shapes[0].contours[0].nodes()) == count
+    assert len(session.current[opening.key].paths[0].segments) == count
+    assert not host.backend.poisoned
+    assert session.cancel()
+    assert session.current[opening.key].paths == opening.paths
 
 
 def test_linked_unsettled_opening_cannot_claim_exact_cancel(host):
@@ -1144,6 +1167,7 @@ def test_linked_repeat_failure_restores_previous_placements(host):
     with pytest.raises(NativeAdapterError, match="failed"):
         session.process("50", True)
     assert layer.shapes[1].transform.tx == 506
+    assert layer.shapes[2].transform.tx == 506
     assert layer.anchors[0].point.x() == 528
     assert layer.advanceWidth == 1106
 
@@ -1158,7 +1182,7 @@ def test_linked_anchor_edit_refuses_cancel_before_history(host):
     assert not host.events
 
 
-@pytest.mark.parametrize("damage", ["advance", "common shift"])
+@pytest.mark.parametrize("damage", ["advance", "common shift", "empty element"])
 def test_linked_cancel_verifies_opening_geometry(host, damage):
     session = linked_session(host)
     assert session.process("100", True)
@@ -1166,6 +1190,8 @@ def test_linked_cancel_verifies_opening_geometry(host, damage):
     def corrupt():
         if damage == "advance":
             host.layer.advanceWidth += 1
+        elif damage == "empty element":
+            host.layer.shapes[2].transform.tx = 506
         else:
             for shape in host.layer.shapes:
                 shape.transform.tx += 1
