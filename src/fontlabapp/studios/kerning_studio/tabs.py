@@ -16,12 +16,14 @@ from PythonQt import QtGui
 
 import fontlabapp.fontui as fontui
 
+from .._kerning_ui import NUMBER_WIDTH
 from .._kerning_ui import button as _button
 from . import model
 from .model import Pair, display
 from .session import APP, NO_FONT, Studio, pair_text
 
 NUDGES = (-10, -5, -1, 1, 5, 10)
+GRID_COLUMNS = 4  # masters in one row of value fields
 
 
 def _field(owner: Any, layout: Any, label: str, placeholder: str = "") -> Any:
@@ -91,6 +93,7 @@ class PairTab(Tab):
         self.layout.addLayout(row)
         edit = QtGui.QHBoxLayout()
         self.value_field = _field(self.widget, edit, "Value", "0")
+        self.value_field.setMaximumWidth(NUMBER_WIDTH)
         _button(self.widget, edit, "Set value on selected master", self.set_value)
         self.extra_buttons(edit)
         self.layout.addLayout(edit)
@@ -179,11 +182,15 @@ class PairTab(Tab):
         if old is not None:
             self.grid_box.removeWidget(old)
             old.deleteLater()
-        cells = QtGui.QHBoxLayout(self.grid_widget)
-        self.grid = {
-            master: _field(self.grid_widget, cells, master, "none")
-            for master in masters
-        }
+        cells = QtGui.QGridLayout(self.grid_widget)
+        cells.setContentsMargins(0, 0, 0, 0)
+        self.grid = {}
+        for index, master in enumerate(masters):
+            pair = QtGui.QHBoxLayout()
+            self.grid[master] = _field(self.grid_widget, pair, master, "none")
+            self.grid[master].setMaximumWidth(NUMBER_WIDTH)
+            pair.insertStretch(0, 1)
+            cells.addLayout(pair, *divmod(index, GRID_COLUMNS))
         self.grid_box.addWidget(self.grid_widget)
 
     def _fill_grid(self, pair: Pair) -> None:

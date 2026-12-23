@@ -56,6 +56,7 @@ def _quiet_label(parent: _Any, silent: tuple[str, ...] = ()) -> _Any:
                 _NO_FEATURES if part.startswith("features not compiled") else part
                 for part in parts
             )
+            told = told.replace(".; ", ". ")
             QtGui.QLabel.setText(self, told)
             self.setToolTip(text)
             self.show() if told else self.hide()
