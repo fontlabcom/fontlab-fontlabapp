@@ -2,6 +2,32 @@
 this_file: WORK.md
 ---
 
+## 2026-12-23 — Issue 280, T13fixF proof and reports
+
+The parent report `T13fixF.tsv` covers eight findings. Saved sample keeps its
+readable list, offers Copy JSON and clears both on edits and failed rechecks.
+Font Audit defers Unreferenced until first visit and explains the CSV scope
+reset and Overview counts. Context Proof checks all eight Refresh results
+against the original generators. Text Filter and Dangerous Offcurves use the
+requested messages. T16c already preserved the last valid filter output and
+rechecked the Unreferenced selection. The new tests cover a second invalid
+edit and deferred scans. The merged AppShell already has both shared messages.
+
+All 395 focused checks passed. The disk filled during the first full attempt.
+After recovery the same code completed the offscreen `./test.sh -q` run with
+17,783 passes, 22 skips, 22 failures and 8 errors. Nineteen of the 20 baseline
+IDs recurred. The API map check passed. All 11 additional failures reproduced
+individually in a targeted run on unchanged `03cce5e` with the same interpreter.
+
+| Additional failures | Cause on the merged branch |
+|---|---|
+| Guide Studio (1) | The test expects “discard” after the shared Refresh wording changed. |
+| Glyph names (1) | The public surface test finds three names missing from `__all__`. |
+| Identity studios (8) | The test fixture reads `package.fgId` at `tests/test_studio_feature_live.py:400`. |
+| Connection panel (1) | The test expects “Refresh” and the refusal says “Reload”. |
+
+These failures are outside group F. No native FontLab session ran.
+
 ## 2026-12-23 — Issue 280, T15 fix round 1
 
 1. Both studios now place controls above results, followed by status and footer.

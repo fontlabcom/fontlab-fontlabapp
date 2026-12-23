@@ -65,7 +65,7 @@ def reset(context: Context) -> Outcome:
     backends = _backend()
     backends.text_filter_settings.reset(context.settings)
     return Outcome(
-        "Output and character set reset. Input retained.",
+        "Output and character set reset. Your input is unchanged.",
         values={"characters": backends.text_filter.DEFAULT_CHARACTERS, "output": ""},
     )
 

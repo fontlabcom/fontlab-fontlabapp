@@ -90,6 +90,7 @@ class GeneratorTab:
         self.patterns: dict[str, tuple[int, Proof, str]] = {}
         self.closed = self.busy = False
         self.filter_proof = Proof(("",))
+        self.copy_json = None
         self.widget = QtGui.QWidget(parent)
         layout = QtGui.QVBoxLayout(self.widget)
         row = QtGui.QHBoxLayout()
@@ -239,6 +240,15 @@ class GeneratorTab:
                 )
                 if generator.key == "master-text" and action.label == "Open preset":
                     self.open_preset = button
+            if generator.key == "saved-sample":
+                self.copy_json = _button(
+                    page,
+                    row,
+                    "Copy JSON",
+                    lambda: self.clipboard(self.coverage_json),
+                    help="Copies the checked sample, glyph count and covered and missing Unicode values as JSON.",
+                )
+                inputs["sample"].textChanged.connect(lambda *args: self._report(""))
         if generator.settings is not None:
             self.settings[generator.key] = self.settings_factory(*generator.settings)
             outcome = self.studio.load(generator, self.settings[generator.key])
@@ -399,7 +409,10 @@ class GeneratorTab:
             show_report=self._report,
         )
 
-    def _report(self, text: str) -> None:
+    def _report(self, text: str, *, coverage_json: str = "") -> None:
+        if self.copy_json is not None:
+            self.coverage_json = coverage_json
+            self.copy_json.setEnabled(bool(coverage_json))
         self.report.setPlainText(text)
         self.report.setVisible(bool(text))
 
@@ -440,8 +453,10 @@ class GeneratorTab:
                 control.setText(str(value))
             control.blockSignals(False)
         if outcome.report is not None:
-            self.report.setPlainText(outcome.display or outcome.report)
-            self.report.setVisible(bool(outcome.report))
+            self._report(
+                outcome.display or outcome.report,
+                coverage_json=outcome.report if generator.key == "saved-sample" else "",
+            )
 
     # Actions -------------------------------------------------------------------
     def _fill_choices(self) -> None:
@@ -501,8 +516,7 @@ class GeneratorTab:
             self.pages.setVisible(
                 bool(generator.fields or generator.actions or generator.canvas)
             )
-        self.report.setPlainText("")
-        self.report.hide()
+        self._report("")
         if generator and generator.key == "text-filter":
             self._restore_filter()
         elif saved:
@@ -677,6 +691,8 @@ class GeneratorTab:
             outcome = self.studio.run(generator, action, context)
         finally:
             self.busy = False
+        if outcome is None and not self.closed and generator.key == "saved-sample":
+            self._report("")
         if outcome is not None and not self.closed:
             self._apply(generator, outcome)
             if generator.key == "text-filter":
