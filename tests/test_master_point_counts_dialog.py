@@ -65,7 +65,7 @@ def test_original_normal_fixed_window_and_readonly_full_text(widget):
         == "Layer: Bold\nTotal: 4 Points - 2 Handles, 2 Nodes, 1 Paths\n"
     )
     rect = dialog.output.geometry()
-    assert (rect.x(), rect.y(), rect.width(), rect.height()) == (10, 10, 380, 280)
+    assert (rect.x(), rect.y(), rect.width(), rect.height()) == (6, 6, 388, 288)
     dialog.output.selectAll()
     assert dialog.output.textCursor().hasSelection()
 

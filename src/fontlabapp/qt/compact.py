@@ -18,6 +18,7 @@ dark FontLab themes both apply.
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 from typing import Any
 
 _LOG = logging.getLogger(__name__)
@@ -151,6 +152,40 @@ def _same(left: Any, right: Any) -> bool:
         return bool(left == right)
     except Exception:  # noqa: BLE001 - wrapper comparison is optional
         return left is right
+
+
+def panel_root(dialog: Any, color: str = "") -> tuple[Any, Any]:
+    """The root layout of a small tool window and its first line, a wrapped muted note.
+
+    No heading: the title bar already names the tool.
+    """
+    gui = _qt().QtGui
+    root = gui.QVBoxLayout(dialog)
+    root.setContentsMargins(MARGIN, MARGIN, MARGIN, MARGIN)
+    root.setSpacing(SPACING)
+    note = gui.QLabel()
+    note.setWordWrap(True)
+    if color:
+        note.setStyleSheet(f"color: {color};")
+    root.addWidget(note)
+    return root, note
+
+
+def panel_footer(status: Any, secondary: Sequence[Any], main: Any, close: Any) -> Any:
+    """Status line, then one row: other buttons at the left, main action and Close at the right."""
+    gui = _qt().QtGui
+    footer = gui.QVBoxLayout()
+    footer.setSpacing(SPACING)
+    footer.addWidget(status)
+    row = gui.QHBoxLayout()
+    row.setSpacing(SPACING)
+    for button in secondary:
+        row.addWidget(button)
+    row.addStretch(1)
+    row.addWidget(main)
+    row.addWidget(close)
+    footer.addLayout(row)
+    return footer
 
 
 def _opted_out(layout: Any) -> bool:

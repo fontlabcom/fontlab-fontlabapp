@@ -191,8 +191,12 @@ def show_script_dialog(dialog_type: Callable[[Any], Any], key: str) -> Any:
     dialog.setWindowFlags(
         dialog.windowFlags() | _native("PythonQt").QtCore.Qt.WindowStaysOnTopHint
     )
+    from fontlabapp.qt.polish import focus_first, polish
+
+    polish(dialog)
     dialog.show()
     dialog.raise_()
+    focus_first(dialog)
     return dialog
 
 

@@ -178,6 +178,7 @@ STUDIO_ALLOWED = (
     "fontlabapp.fontui",
     "fontlabapp.core",
     "fontlabapp.hints",
+    "fontlabapp.qt.help",  # F1 help: every studio control needs it (issue 280)
     "fontlabapp.studios",
     "fontlab",
 )

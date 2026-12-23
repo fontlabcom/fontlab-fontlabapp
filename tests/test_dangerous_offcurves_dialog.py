@@ -61,7 +61,7 @@ def test_original_normal_fixed_window_and_readonly_full_text(widget):
     assert dialog.output.isReadOnly()
     assert dialog.output.toPlainText() == "A -- Bold\n"
     rect = dialog.output.geometry()
-    assert (rect.x(), rect.y(), rect.width(), rect.height()) == (10, 10, 600, 460)
+    assert (rect.x(), rect.y(), rect.width(), rect.height()) == (6, 6, 608, 468)
     dialog.output.selectAll()
     assert dialog.output.textCursor().hasSelection()
 

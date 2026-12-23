@@ -60,6 +60,53 @@ against the current combined cohort remains pending.
 
 See [drawing](https://github.com/fontlabcom/fontlab-fontlabapp/blob/a5a8732e4cdf2cd5a5bfb75f51f33708868cdec3/examples/drawing.py), [font browser](https://github.com/fontlabcom/fontlab-fontlabapp/blob/a5a8732e4cdf2cd5a5bfb75f51f33708868cdec3/examples/font_browser.py), [features](https://github.com/fontlabcom/fontlab-fontlabapp/blob/a5a8732e4cdf2cd5a5bfb75f51f33708868cdec3/examples/font_features.py), [native smoke](https://github.com/fontlabcom/fontlab-fontlabapp/blob/a5a8732e4cdf2cd5a5bfb75f51f33708868cdec3/examples/native_smoke.py), [Text Holder](https://github.com/fontlabcom/fontlab-fontlabapp/blob/a5a8732e4cdf2cd5a5bfb75f51f33708868cdec3/examples/text_holder.md), [Find Files](https://github.com/fontlabcom/fontlab-fontlabapp/blob/a5a8732e4cdf2cd5a5bfb75f51f33708868cdec3/examples/find_files.md), [Character Map](https://github.com/fontlabcom/fontlab-fontlabapp/blob/a5a8732e4cdf2cd5a5bfb75f51f33708868cdec3/examples/character_map.md), [Raise Ascender](https://github.com/fontlabcom/fontlab-fontlabapp/blob/a5a8732e4cdf2cd5a5bfb75f51f33708868cdec3/examples/raise_ascender.md) and [kerning proofs](https://github.com/fontlabcom/fontlab-fontlabapp/blob/a5a8732e4cdf2cd5a5bfb75f51f33708868cdec3/examples/kerning_proofs.md).
 
+## Help and layout
+
+Every window of our tools follows one standard: it opens at the size its
+content needs, uses FontLab's margins and text size, and explains each control.
+The shared code does most of it. `AppShell`, `show_script_dialog` and the
+dialogs of `fontlabapp.qt.widgets` call `polish(window)` before they show a
+window. A window you build yourself needs one line:
+
+```python
+from fontlabapp.ui import missing_help, polish, set_help
+
+polish(dialog)
+dialog.show()
+```
+
+`polish` uses 11 px text in windows wider than 700 or taller than 600 px, caps
+margins at 6 px and gaps at 4 px, hides a heading that repeats the window title,
+keeps buttons and number fields as narrow as their content, and fits table
+columns and rows. You can call it again after you add controls.
+
+Help is shown when the user presses F1 over a control. `set_help` writes it, and
+the tooltip, for the control and for its label:
+
+```python
+set_help(
+    self.lsb,
+    "Left sidebearing",
+    "Space between the left edge of the glyph and its outline, in font units.",
+)
+assert missing_help(window) == []  # in the test of the tool
+```
+
+- Write for a type designer: what the control does to the font, in at most about
+  60 words. Say what is not changed, and what to do when a button is off.
+- `set_help` raises `ValueError` for a text that only repeats the title, for `|`
+  and for a leading `@`, which FontLab treats as commands. Pass glyph, master
+  and file names through `escape_help`.
+- Studio tabs give the text to the factories of `studios/_kerning_ui.py`:
+  `button(owner, layout, "Copy table", self.copy, help="Copies ...")`; `check`,
+  `combo`, `spin`, `line_edit`, `number_field` and `row` take `help=` too.
+- `AppShell` has one footer: Refresh and Preview at the left, Apply and Close at
+  the right. It hides a button that no tab uses and greys it on tabs that do not.
+  `set_actions(panel, ..., replaces=[self.refresh_button])` hides a button of the
+  tab that does the same; `in_tab=("preview",)` leaves Preview to the tab.
+- Small dialogs start with `panel_root` and end with `panel_footer` from
+  `fontlabapp.qt.compact`.
+
 ## Module map
 
 The implementation is grouped by domain under `fontlabapp`:

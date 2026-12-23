@@ -10,6 +10,7 @@ from uuid import uuid4
 
 from fontlabapp import _native
 from fontlabapp.qt.compact import compact as _compact
+from fontlabapp.qt.polish import polish as _polish
 from fontlabapp.qt.properties import value
 
 
@@ -162,6 +163,7 @@ def _build(owned, build, compact=True):
         build(owned.content)
     if compact:
         _compact_content(owned.content)  # FontLab panel metrics, issue 253
+        _polish(owned.content)
 
 
 def _floating_priority(owned, qt):

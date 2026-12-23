@@ -23,7 +23,11 @@ __all__ = [
     "create_dialog",
     "create_panel",
     "create_widget",
+    "escape_help",
     "frameless",
+    "missing_help",
+    "polish",
+    "set_help",
     "split_view",
 ]
 _EXPORTS = {
@@ -37,6 +41,10 @@ _EXPORTS = {
     "create_dialog": "fontlabapp.qt.widgets",
     "create_panel": "fontlabapp.qt.widgets",
     "create_widget": "fontlabapp.qt.widgets",
+    "escape_help": "fontlabapp.qt.help",
+    "missing_help": "fontlabapp.qt.help",
+    "polish": "fontlabapp.qt.polish",
+    "set_help": "fontlabapp.qt.help",
 }
 
 
