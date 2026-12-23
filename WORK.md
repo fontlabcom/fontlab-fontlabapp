@@ -2,6 +2,30 @@
 this_file: WORK.md
 ---
 
+## 2026-12-23 — Issue 280, T35b Angularizzle retained elements
+
+Linked previews now reset every retained element to its opening transform
+before settlement. Shape IDs distinguish retained elements from replacement
+outlines. Cancel checks retained elements against the exact opening record.
+Failed previews still use the previous verified placements for rollback.
+
+The rounded T35 double passed Process 100 followed by 16 or 80. The original
+fractional double still failed both with a common shift discrepancy of
+2.84 × 10⁻¹⁴ units. Angularizzle now allows 1e-12 units in the linked Process
+displacement check. Cancel and ordinary readback remain exact.
+
+Four native-double tests failed before the fix. All 95 passed afterwards.
+Offscreen dialog clicks with both doubles kept Cancel enabled and returned
+the empty element from 268 through 506 and 506 to 268. The focused run
+passed 607 tests, with 96% and 98% statement coverage on the two changed
+modules. Ruff 0.14.10 F821, formatting and diff checks passed. Live FontLab
+verification remains open.
+
+Full offscreen arm64 Python 3.11 runs went from 18,279 to 18,284 passes.
+Both had 22 skips, two failures and eight setup errors. All ten test IDs
+and assertion details matched. The failures concern the lifecycle source
+hash and generated shim. The setup errors concern the UI B09 reader hash.
+
 ## 2026-12-23 — Issue 280, T35 Angularizzle on stored outlines
 
 Angularizzle compares generated segments in order and maps each position

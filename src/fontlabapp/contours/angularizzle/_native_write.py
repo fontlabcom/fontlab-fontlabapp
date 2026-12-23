@@ -165,11 +165,10 @@ def swap(
 
 def _placements(layer: Any, record: tuple, qt: Any, deadline: float | None) -> None:
     """Reset only the objects moved by a previous linked update."""
-    for index, row in enumerate(record[-1]):
+    for shape, row in zip(layer.shapes, record[-1]):
         _check_deadline(deadline)
-        if not row[2]:
+        if int(shape.id) != row[0]:
             continue
-        shape = layer.shapes[index]
         if matrix(shape.transform, editable=False) != row[4]:
             shape.transform = qt.QtGui.QTransform(*row[4])
             shape.changed()

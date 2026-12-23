@@ -62,9 +62,11 @@ def _linked_plan(bound: _Bound, shapes: list, record: tuple) -> tuple:
     opening = bound.opening
     staged = list(record[-1])
     placed = []
-    for index, shape in enumerate(shapes):
+    # Replacements have new IDs. Retained elements include contourless shapes.
+    for index, (shape, original) in enumerate(zip(shapes, opening[-1])):
+        if int(shape.id) == original[0]:
+            staged[index] = original
         if shape.isComponent:
-            staged[index] = opening[-1][index]
             m = staged[index][4]
             placed.append((shape, (m[0], m[1], m[3], m[4], m[6], m[7])))
     geometry = links.planned(
@@ -445,7 +447,8 @@ class NativeBackend:
                 )
                 if key in linked and not restore:
                     try:
-                        links.shift(linked[key], fresh.layer, tolerance=0)
+                        # Subtracting translated fractional points can lose a few ulps.
+                        links.shift(linked[key], fresh.layer, tolerance=1e-12)
                     except ValueError as error:
                         raise NativeAdapterError(
                             f"Angularizzle post-write verification failed: {error}"
