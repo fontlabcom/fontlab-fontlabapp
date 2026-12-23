@@ -973,7 +973,8 @@ def _composite_note(package: Any, glyph: Any, layer: Any, names: Any) -> str:
     """Why a whole-layer transform must leave a composite alone, or "".
 
     FontLab positions attached components from anchors and overwrites their
-    transform. A component whose base glyph is in ``names`` already follows its
+    transform. It also re-places marks (a base glyph with an anchor such as
+    ``_top``) when they change, and Undo does not bring them back. A component whose base glyph is in ``names`` already follows its
     base, so transforming it as well would apply the change twice.
     """
     components = [shape for shape in layer.shapes if shape.isComponent]
@@ -995,6 +996,8 @@ def _composite_note(package: Any, glyph: Any, layer: Any, names: Any) -> str:
             continue
         for other in base.layers:
             if str(other.name) == str(layer.name):
+                if any(str(anchor.name).startswith("_") for anchor in other.anchors):
+                    return f"component {name} is a mark that FontLab places by anchors, kept"
                 todo += [str(s.shapeData.componentGlyph) for s in other.shapes if s.isComponent]
     return ""
 

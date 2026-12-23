@@ -1145,6 +1145,15 @@ def test_transform_when_base_is_selected_too_then_composite_is_not_transformed_t
         assert row.steps and not row.note
 
 
+def test_transform_when_component_is_a_mark_then_composite_is_kept():
+    """FontLab 9.2 re-places mark components, and its Undo does not restore them."""
+    s = studio()
+    s.shell.pkg.add("ringcomb", lambda log: ([NShape([square(log)], log=log)], [("_top", 50, 90)]))
+    s.shell.pkg.add("ring", lambda log: [NShape(component=True, box=(0, 0, 10, 10), log=log, base="ringcomb")])
+    row = s.plan(scale(_model(), 90), ["ring"])[0]
+    assert not row.steps and row.note == "component ringcomb is a mark that FontLab places by anchors, kept"
+
+
 @pytest.mark.parametrize("action", ["transform", "slant"])
 def test_apply_when_link_repositions_whole_layer_then_success(action):
     s = studio()
