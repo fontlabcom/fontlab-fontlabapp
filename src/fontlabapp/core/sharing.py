@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Whether an edit to a shape's contours would change another glyph's outline.
 
-What: ``element_shared(shape, layer)`` is True only when the shape's
-``shapeData.referenceCount`` exceeds 1 plus the component shapes that use
+What: ``element_shared(shape, layer)`` is True only for a shape made from other
+elements (``includesList``) or when the shape's ``shapeData.referenceCount`` exceeds 1 plus the component shapes that use
 this glyph's same-name layer; ``sharing_operation()`` memoises the user counts
 for one scan, plan or apply pass.
 Why: FontLab counts every component shape that points at a glyph's layer in
@@ -87,12 +87,18 @@ def _component_users(package: Any, glyph_name: str, layer_name: str) -> int:
 
 
 def element_shared(shape: Any, layer: Any = None, package: Any = None) -> bool:
-    """Return True when editing ``shape``'s contours would change another glyph.
+    """Return True when editing ``shape``'s contours would change another glyph or be lost.
 
     True only when ``referenceCount`` exceeds 1 plus the component shapes that
     use this glyph's same-name layer. When ``layer``, its glyph or ``package``
     cannot be resolved, fall back to the conservative ``referenceCount > 1``.
+
+    Also True for a shape made from other elements (``includesList``), such as a
+    group: FontLab copies its contours again from those elements, which other
+    glyphs can share, so an edit of the copies does not last.
     """
+    if list(getattr(shape, "includesList", None) or ()):
+        return True
     references = int(shape.shapeData.referenceCount)
     if references <= 1:
         return False

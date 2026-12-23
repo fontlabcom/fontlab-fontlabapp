@@ -101,3 +101,12 @@ def test_operation_memoises_once_and_drops_after():
     shape.shapeData.referenceCount = 35
     assert sharing.element_shared(shape, layer)
     assert len(calls) == 68
+
+
+def test_group_of_other_elements_is_not_edited_in_place():
+    """FontLab copies the contours of a group again from its elements, so an edit there is lost."""
+    shape, layer, _ = font(refs=1, users=0)
+    assert not sharing.element_shared(shape, layer)
+    shape.includesList = [NS()]
+    assert sharing.element_shared(shape, layer)
+    assert outlines.outline_shapes(layer) == ([], ["shared outline, kept"])
