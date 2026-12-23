@@ -6,6 +6,7 @@ from typing import Any
 
 from fontlabapp.components.inspect.views import BadgeGrid
 from fontlabapp.proof.inspect.views import ProofView, QtCore, QtGui
+from fontlabapp.qt.properties import value
 
 
 class GridPreview(ProofView):
@@ -40,13 +41,14 @@ class GridPreview(ProofView):
 
     def draw(self, painter: Any) -> None:
         painter.setRenderHint(QtGui.QPainter.Antialiasing)
-        ink = QtGui.QColor(self.palette.color(QtGui.QPalette.WindowText))
+        palette = value(self, "palette")
+        ink = QtGui.QColor(palette.color(QtGui.QPalette.WindowText))
         faint = QtGui.QColor(ink)
         faint.setAlpha(40)
         glyph_ink = QtGui.QColor(ink)
         glyph_ink.setAlpha(170)
-        accent = QtGui.QColor(self.palette.color(QtGui.QPalette.Link))
-        (width, height) = (float(self.width), float(self.height))
+        accent = QtGui.QColor(palette.color(QtGui.QPalette.Link))
+        width, height = float(value(self, "width")), float(value(self, "height"))
         painter.setPen(QtGui.QPen(QtGui.QBrush(faint), 1.0))
         painter.drawRoundedRect(QtCore.QRectF(0.5, 0.5, width - 1, height - 1), 8, 8)
         (bottom, top) = self.frame

@@ -89,6 +89,61 @@ def test_transform_moves_only_masks_once_including_components_and_own_anchors(
     assert (pin.x(), pin.y()) == anchor
 
 
+def test_transform_when_shift_rounds_away_then_nothing_changed(selected):
+    items, events = selected
+    del items[1:]
+    del items[0].layer.embedded[1:]
+    nodes = items[0].layer.embedded[0].contours[0].nodes()
+    for node in nodes:
+        node.rounding = True
+    message = transform.apply(transform.preview("Shift", "0.25"))
+    assert nodes[0].x == 10 and events[-1][0] == "notify"
+    assert "nothing changed" in message.lower() and "1 background" not in message
+    assert "modification dates of" in message
+
+
+@pytest.mark.parametrize("kept", ["component", "anchor", "outline"])
+def test_transform_counts_only_changes_persisting_after_notification(
+    selected, monkeypatch, kept
+):
+    items, _ = selected
+    del items[0].layer.embedded[1:]
+    nodes = items[0].layer.embedded[0].contours[0].nodes()
+    mask = transform.masks.find(items[1].layer)
+    if kept == "anchor":
+        mask.shapes = []
+    else:
+        mask.shapes = mask.shapes[1:] if kept == "component" else mask.shapes[:1]
+        mask.anchors = []
+    native = sys.modules["fontlab"]
+    notify = native.notifyChangesApplied
+
+    def finish(*args):
+        notify(*args)
+        assert nodes[0].x == 10.25
+        for node in nodes:
+            node.x = round(node.x)
+
+    monkeypatch.setattr(native, "notifyChangesApplied", finish)
+    message = transform.apply(transform.preview("Shift", "0.25"))
+    assert "Changed 1 background in 1 glyph." in message
+    assert "Unchanged: a (Regular)" in message
+
+
+def test_transform_final_count_read_error_gives_undo_guidance(selected, monkeypatch):
+    _, events = selected
+    geometry = transform._geometry
+
+    def read(layer, mask):
+        if any(event[0] == "notify" for event in events):
+            raise RuntimeError("mask no longer readable")
+        return geometry(layer, mask)
+
+    monkeypatch.setattr(transform, "_geometry", read)
+    with pytest.raises(transform.history.PartialWriteError, match="Undo"):
+        transform.apply(transform.preview("Shift", "10"))
+
+
 def test_transform_skips_and_names_protected_targets(selected):
     items, events = selected
     items[0].layer.isLocked = True

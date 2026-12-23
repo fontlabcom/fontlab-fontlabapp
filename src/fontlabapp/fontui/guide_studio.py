@@ -11,7 +11,7 @@ from fontlabapp.guides.rewrite import studio as model
 from fontlabapp.qt.compact import frameless
 from fontlabapp.qt.help import set_help
 from fontlabapp.qt.polish import fit_columns
-from fontlabapp.studios._kerning_ui import SCOPE_HELP, combo, get, row, spin
+from fontlabapp.studios._kerning_ui import SCOPE_HELP, check, combo, get, row, spin
 
 
 class Tab(Owned):
@@ -250,27 +250,54 @@ class Clear(Tab):
 
 class Create(Tab):
     action = "Add guides"
-    help = "Adds the grid to the selected glyphs or perpendicular and centre guides to the first selected layer."
+    help = "Adds the guides shown to selected glyphs. Matching guides stay in place."
     columns = ("Glyph · master", "Guide name", "Action", "X", "Y", "Angle °")
+    grid_source = None
+
+    def _page(self) -> Any:
+        page = QtGui.QWidget(self.widget)
+        layout = QtGui.QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 0, 0)
+        self.layout.addWidget(page)
+        return page, layout
 
     def controls(self) -> None:
         self.kind = row(
             self.widget,
             self.layout,
             "Create",
-            combo(self.widget, ["Grid", "Perpendicular guides"]),
-            "Add a grid to selected glyphs or use selected nodes and component centres on the first selected layer.",
+            combo(
+                self.widget,
+                [
+                    "Grid",
+                    "Perpendicular guides",
+                    "Named guide",
+                    "Metric reference lines",
+                ],
+            ),
+            "Choose a grid, perpendicular guides on the first layer, a named glyph guide or each master's metric lines.",
         )
         super().controls()
+        self._grid_controls()
+        self._named_controls()
+        self._metric_controls()
+        self.named_page.hide()
+        self.metric_page.hide()
+        self.connect(self.kind.currentIndexChanged, self.preview)
+
+    def _grid_controls(self) -> None:
+        from fontlabapp.guides.inspect.views import GridPreview
+
+        self.grid_page, layout = self._page()
         self.lines = row(
             self.widget,
-            self.layout,
+            layout,
             "Lines",
             combo(self.widget, ["Horizontal and vertical", "Horizontal", "Vertical"]),
             "Choose which directions to add. Existing matching grid lines stay in place.",
         )
         line = QtGui.QHBoxLayout()
-        self.layout.addLayout(line)
+        layout.addLayout(line)
         self.numbers = []
         for title, low, high, default, text in (
             (
@@ -291,14 +318,150 @@ class Create(Tab):
             self.connect(field.valueChanged, self.preview)
         line.addStretch(1)
         self.connect(self.lines.currentIndexChanged, self.preview)
-        self.connect(self.kind.currentIndexChanged, self.preview)
+        view = self.grid_preview = GridPreview(self.grid_page)
+        view.setFixedHeight(150)
+        set_help(
+            view,
+            "Grid preview",
+            "Grid lines over the first selected glyph in the current master, framed by its ascender and descender.",
+        )
+        view.before_draw = self._check_grid
+        view.failure_cleanup = self._paint_failed
+        layout.addWidget(view)
+
+    def _named_controls(self) -> None:
+        page, layout = self._page()
+        self.named_page = page
+        self.font_guides = row(
+            page,
+            layout,
+            "Font guides",
+            QtGui.QLineEdit(page),
+            "Names of font guides in the current master. These stay unchanged.",
+        )
+        self.font_guides.setReadOnly(True)
+        self.guide_name = row(
+            page,
+            layout,
+            "Name",
+            QtGui.QLineEdit(page),
+            "Name for the new glyph guide. Matching guides are kept.",
+        )
+        line = QtGui.QHBoxLayout()
+        layout.addLayout(line)
+        self.direction = row(
+            page,
+            line,
+            "Direction",
+            combo(page, ["Horizontal", "Vertical"]),
+            "Horizontal guides use a Y position. Vertical guides use X.",
+        )
+        self.position = row(
+            page,
+            line,
+            "Position",
+            spin(page, -5000, 5000, 0),
+            "Guide position in font units from the glyph origin.",
+        )
+        self.connect(self.guide_name.textChanged, self.preview)
+        self.connect(self.direction.currentIndexChanged, self.preview)
+        self.connect(self.position.valueChanged, self.preview)
+
+    def _metric_controls(self) -> None:
+        page, layout = self._page()
+        self.metric_page = page
+        line = QtGui.QHBoxLayout()
+        layout.addLayout(line)
+        self.metric_checks = {}
+        for label, _ in model.guides.METRICS:
+            box = check(
+                page,
+                line,
+                label,
+                True,
+                help=f"Add a horizontal guide at {label} plus the offset for each target master.",
+            )
+            self.metric_checks[label] = box
+            self.connect(box.toggled, self.preview)
+        self.offset = row(
+            page,
+            layout,
+            "Offset",
+            spin(page, -2000, 2000, 0),
+            "Move the selected lines up or down by this many font units.",
+        )
+        self.connect(self.offset.valueChanged, self.preview)
+
+    def _check_grid(self) -> None:
+        from fontlabapp.guides.inspect.sources import shape_source
+
+        if self.grid_source is None:
+            return
+        package = self.shell.package()
+        if package is None:
+            raise ValueError("Open a font first.")
+        names = [g.name for g in model.guides.selected_glyphs(package)]
+        if self.grid_source != (
+            package.id,
+            package.master,
+            names,
+            model.guides.metric_values(package, package.master),
+            shape_source(package, names[:1], list(package.masters), geometry=True),
+        ):
+            raise ValueError("The grid source changed. Preview again.")
+
+    def _clear_preview(self) -> None:
+        self.font_guides.clear()
+        self.grid_source = None
+        if self.grid_preview.records:
+            self.grid_preview.set_content(None, 0, [], (-250, 750))
+
+    def _paint_failed(self, error: str) -> None:
+        self.accepted = None
+        self._clear_preview()
+        self.table.setRowCount(0)
+        self.shell.set_status(error)
+
+    def close(self) -> None:
+        self.grid_preview.before_draw = self.grid_preview.failure_cleanup = None
+        self._clear_preview()
+        super().close()
+
+    def run(self, expected: tuple | None = None) -> model.Plan:
+        kind = get(self.kind.currentIndex)
+        self.scope.setEnabled(kind != 1)
+        self.grid_page.setVisible(kind == 0)
+        self.named_page.setVisible(kind == 2)
+        self.metric_page.setVisible(kind == 3)
+        self._clear_preview()
+        plan = super().run(expected)
+        if plan.grid_content is not None:
+            self.grid_source = plan.grid_source
+            self.grid_preview.set_content(*plan.grid_content)
+        if kind == 2:
+            self.font_guides.setText(", ".join(plan.font_names) or "None")
+            self.font_guides.setCursorPosition(0)
+        return plan
 
     def settings(self, package: Any, masters: tuple) -> tuple:
-        perpendicular = get(self.kind.currentIndex)
-        for field in (self.scope, self.lines, *self.numbers):
-            field.setEnabled(not perpendicular)
-        if perpendicular:
+        kind = get(self.kind.currentIndex)
+        if kind == 1:
             return model.PERP, (), ()
+        if kind == 2:
+            return (
+                model.NAMED,
+                masters,
+                (
+                    get(self.direction.currentIndex),
+                    get(self.position.value),
+                    get(self.guide_name.text).strip(),
+                ),
+            )
+        if kind == 3:
+            labels = tuple(
+                name for name, box in self.metric_checks.items() if box.isChecked()
+            )
+            return model.METRIC, masters, (labels, get(self.offset.value))
         return (
             model.GRID,
             masters,

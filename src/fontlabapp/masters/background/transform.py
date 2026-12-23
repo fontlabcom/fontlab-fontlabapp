@@ -82,13 +82,13 @@ class _Editor(TransformEditor):
 
     def __init__(self, plan: Plan) -> None:
         self.plan = plan
+        self.items = {i.layer_id: i for i in plan.selection.occurrences}
 
     def check(self, prepared: list) -> list[str]:
         missed = super().check(prepared)
         matrix = _matrix(self.plan.action, self.plan.text)
-        layers_by_id = {i.layer_id: i.layer for i in self.plan.selection.occurrences}
         for name, old in zip(self.plan.targets, self.plan.geometry, strict=True):
-            mask = masks.find(layers_by_id[old.layer_id])
+            mask = masks.find(self.items[old.layer_id].layer)
             if (
                 mask is None
                 or mask.id != old.mask_id
@@ -108,6 +108,26 @@ class _Editor(TransformEditor):
             ):
                 missed.append(name)
         return missed
+
+    def result(self) -> str:
+        """Count exact differences after notification, even when checks allow rounding."""
+        changed, unchanged = [], []
+        for name, old in zip(self.plan.targets, self.plan.geometry, strict=True):
+            item = self.items[old.layer_id]
+            mask = masks.find(item.layer)
+            if mask is None or mask.id != old.mask_id:
+                raise history.unstored_error([name])
+            if _geometry(item.layer, mask) == old:
+                unchanged.append(name)
+            else:
+                changed.append(item.glyph_id)
+        if not changed:
+            return "Nothing changed."
+        count = plural(len(changed), "background")
+        message = f"Changed {count} in {plural(len(set(changed)), 'glyph')}."
+        if unchanged:
+            message += " Unchanged: " + ", ".join(unchanged)
+        return message
 
 
 def _capture(action: str, text: str) -> tuple[Plan, Work, history.AutoFacts]:
@@ -175,9 +195,13 @@ def apply(plan: Plan) -> str:
     current, work, facts = _capture(plan.action, plan.text)
     if current != plan:
         raise ValueError("The selection or a background changed. Preview again.")
-    done = apply_work(work, f"{plan.action} background", facts, _Editor(current))
-    count = len({glyph.id for glyph, _, _ in work})
-    message = f"Changed {plural(len(work), 'background')} in {plural(count, 'glyph')}."
+    editor = _Editor(current)
+    title = f"{plan.action} background"
+    done = apply_work(work, title, facts, editor)
+    try:
+        message = editor.result()
+    except Exception as error:  # The edit was already notified.
+        raise history.PartialWriteError(title, [error]) from error
     if plan.skipped:
         message += " Skipped " + ", ".join(plan.skipped)
     return append_note(message, done)
