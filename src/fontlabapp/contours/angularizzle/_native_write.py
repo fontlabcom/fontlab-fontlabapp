@@ -6,6 +6,7 @@ There is no public resetMark binding for inherited marks. Late failures restore
 geometry where possible and retain diagnosed history; they are never atomic-success.
 """
 
+from collections.abc import Iterable
 from typing import Any
 
 import fontlabapp.core.edit_guards as edit_guards
@@ -180,6 +181,25 @@ def _placements(layer: Any, record: tuple, qt: Any, deadline: float | None) -> N
         layer.advanceWidth = record[4]
 
 
+def _require_unlocked(layer: Any, owners: Iterable[int]) -> None:
+    if getattr(layer, "isLocked", False):
+        raise ValueError(f"Angularizzle target layer {layer.name} is locked.")
+    shapes = layer.shapes
+    if any(shapes[index].contentLocked for index in set(owners)):
+        raise ValueError(f"Angularizzle target shape in {layer.name} is locked.")
+
+
+def _require_writable_jobs(jobs: Iterable[tuple]) -> None:
+    for bound, replacements, _, _ in jobs:
+        owners = {i for i, old, _ in replacements if old is not None}
+        if bound.opening:
+            # _placements resets retained elements shifted by a previous preview.
+            for i, (now, old) in enumerate(zip(bound.fingerprint[-1], bound.opening[-1])):
+                if now[0] == old[0] and now[4] != old[4]:
+                    owners.add(i)
+        _require_unlocked(bound.layer, owners)
+
+
 def publish(
     jobs: tuple, native: Any, qt: Any, deadline: float, *, first_preview: bool = True
 ) -> None:
@@ -193,8 +213,8 @@ def publish(
         item.checkInitHistoryState(0)
     _check_deadline(deadline)
     stamp = qt.QtCore.QDateTime.currentDateTimeUtc()
-    if first_preview:
-        refresh_records("Angularizzle", layers, list(glyphs.values()), native)
+    if first_preview and refresh_records("Angularizzle", layers, list(glyphs.values()), native):
+        _require_writable_jobs(jobs)
     attempted, errors = [], []
     recovery_attempted = False
     try:

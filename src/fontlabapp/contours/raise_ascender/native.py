@@ -188,14 +188,26 @@ class Backend:
         native, qt = _native("fontlab"), _native("PythonQt")
         shapes, expected, work = {}, before, []
         linked = {}
-        for row, step in zip(before.rows, steps, strict=True):
+        for index, step in enumerate(steps):
             check(deadline)
-            originals = shapes.get(row.key, tuple(row.layer.shapes))
+            row = expected.rows[index]
+            # Repeated occurrences start at the stored, possibly rounded positions.
+            if row.key in shapes and step.before != row.source.points:
+                step = plan((row.source,), amount, deadline)[0]
+            originals = (
+                shapes[row.key] if row.key in shapes else tuple(row.layer.shapes)
+            )
             jobs, future = prepare(row.layer, step, originals, qt, deadline)
             shapes[row.key] = future
-            target = links.capture(row.layer, shapes=future) if jobs else None
+            if not jobs:
+                work.append((row.glyph, row.layer, (), (), expected, 0))
+                continue
+            target = links.capture(row.layer, shapes=future)
             if target is not None:
                 linked[row.name] = links.formulas(row.layer)
+                # Repeated occurrences share the pin history across separate Undo steps.
+                originals = row.linked[1] if row.linked else links._nonzero_anchors(row.layer)
+                target = (target, originals)
             points, state, _ = read(
                 row.layer, deadline, future, metadata_only=target is not None
             )
@@ -207,15 +219,14 @@ class Backend:
                     source=replace(other.source, points=points),
                     linked=target,
                 )
-                if jobs and other.key == row.key
+                if other.key == row.key
                 else other
                 for other in expected.rows
             )
             expected = replace(expected, rows=updated)
             dependants = self._dependants(row, before.dependencies, deadline)
-            work.append(
-                (row.glyph, row.layer, jobs, dependants, expected, step.changed)
-            )
+            changed = sum(a != b for a, b in zip(step.before, points, strict=True))
+            work.append((row.glyph, row.layer, jobs, dependants, expected, changed))
         if self.capture(all_layers, deadline) != before:
             raise ValueError("Source changed before history.")
         ids = edit_guards.pending_updates(native)
@@ -245,7 +256,11 @@ class Backend:
         rows = []
         for want, got in zip(expected.rows, actual.rows, strict=True):
             if want.linked is not None:
-                links.shift(want.linked, got.layer, tolerance=0.0)
+                target, originals = want.linked
+                links.shift(
+                    target, got.layer, tolerance=0.0, original_anchors=originals
+                )
+                originals.update(links._nonzero_anchors(got.layer))
                 _, state, _ = read(got.layer, deadline, metadata_only=True)
                 got = replace(
                     got,

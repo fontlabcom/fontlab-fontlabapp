@@ -499,6 +499,28 @@ def test_transform_editor_when_written_then_composes_bakes_and_moves_anchors(nat
     assert editor.check(prepared) == ["A/L: a shape", "A/L/top"]
 
 
+@pytest.mark.parametrize("dx,dy", [(1, 0), (0, -1)])
+def test_transform_editor_detects_a_missed_whole_unit_bake(native, dx, dy):
+    plain = Shape(SQUARE)
+    layer = glyph("A", {"L": [plain]}).by_master["L"]
+    rows = ot.transform_changes(layer, (1, 0, 0, 1, dx, dy), False, "")
+    plain.applyTransform = lambda: setattr(plain, "transform", Matrix())
+    editor = ot.TransformEditor()
+    editor.write(layer, [rows[0].edit])
+    assert editor.check([(layer, [rows[0].edit])]) == ["A/L: a shape"]
+
+
+@pytest.mark.parametrize("matrix", [(1, 0, 0.2, 1, 1, 0), (1.5, 0, 0, 1, 1, 0)])
+def test_transform_editor_allows_double_rounding_for_slant_and_scale(native, matrix):
+    plain = Shape(SQUARE)
+    layer = glyph("A", {"L": [plain]}).by_master["L"]
+    rows = ot.transform_changes(layer, matrix, False, "")
+    editor = ot.TransformEditor()
+    editor.write(layer, [rows[0].edit])
+    plain.contours[0].nodes()[0].x -= 0.7346
+    assert editor.check([(layer, [rows[0].edit])]) == []
+
+
 def test_transform_editor_when_baked_node_rounded_within_one_unit_then_no_alarm(
     native,
 ):

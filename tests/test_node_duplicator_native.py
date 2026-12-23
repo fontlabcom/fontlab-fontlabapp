@@ -316,13 +316,17 @@ def test_expired_deadline_is_checked():
         check(0)
 
 
-@pytest.mark.parametrize("fault", [None, "uneven", "flags", "anchor", "name"])
+@pytest.mark.parametrize("fault", [None, "uneven", "flags", "anchor", "name", "origin"])
 def test_execute_when_link_repositions_duplicates_then_only_common_shift_passes(fault):
     owned, native, qt, calls, contour, provider, _ = host()
     layer = owned.bound[30][1]
     layer.metricsLeft = "=H"
     layer.advanceWidth = 500
-    pin = NS(name="top", point=Point(20, 10))
+    pin = NS(
+        id=90,
+        name="top",
+        point=Point(-267.875, 0) if fault == "origin" else Point(20, 10),
+    )
     layer.anchors = [pin]
 
     def update():
@@ -332,7 +336,13 @@ def test_execute_when_link_repositions_duplicates_then_only_common_shift_passes(
             node.position = Point(node.position.x() + dx, node.position.y())
         layer.advanceWidth += dx
         if fault != "anchor":
-            pin.point = Point(pin.point.x() + dx, pin.point.y())
+            layer.anchors = [
+                NS(
+                    id=pin.id,
+                    name=pin.name,
+                    point=Point(pin.point.x() + dx, pin.point.y()),
+                )
+            ]
         if fault == "uneven":
             duplicate.position = Point(269, duplicate.position.y())
         elif fault == "flags":
@@ -342,7 +352,9 @@ def test_execute_when_link_repositions_duplicates_then_only_common_shift_passes(
 
     layer.update = update
     if fault:
-        with pytest.raises(WriteError):
+        with pytest.raises(
+            WriteError, match="0, 0.*Undo" if fault == "origin" else None
+        ):
             execute("current", native=native, qt=qt, provider=provider, report=False)
     else:
         result = execute(

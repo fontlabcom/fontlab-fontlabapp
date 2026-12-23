@@ -152,6 +152,7 @@ def prepare(layer: Any, step: Step, shapes: tuple, qt: Any, deadline: float) -> 
             if not invertible:
                 raise ValueError("A staged transform became singular.")
         expected = iter(zip(before, after, strict=True))
+        moved = False
         for contour in clone.contours:
             check(deadline)
             for node in contour.nodes():
@@ -161,17 +162,21 @@ def prepare(layer: Any, step: Step, shapes: tuple, qt: Any, deadline: float) -> 
                     continue
                 local = inverse.map(qt.QtCore.QPointF(point.x, point.y))
                 flags, name = node.nodeState, node.name
+                old = node.position
+                old_xy = old.x(), old.y()
                 node.position = (number(local.x()), number(local.y()))
                 node.nodeState, node.name = flags, name
                 actual = node.position
+                moved |= old_xy != (actual.x(), actual.y())
                 if not _within_node_rounding(
                     actual.x() - local.x(), actual.y() - local.y()
                 ):
                     raise ValueError(
                         "Native coordinate setter moved a node beyond rounding tolerance."
                     )
-        updated[index] = clone
-        jobs.append((index, shape, clone))
+        if moved:
+            updated[index] = clone
+            jobs.append((index, shape, clone))
     if offset != len(step.after):
         raise ValueError("Own node domain changed while staging.")
     check(deadline)

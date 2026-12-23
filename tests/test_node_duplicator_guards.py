@@ -6,7 +6,7 @@ from time import monotonic
 
 import pytest
 
-from test_node_duplicator_native import host
+from test_node_duplicator_native import Point, host
 from fontlabapp.contours.nodes.duplicator.native import capture, execute
 from fontlabapp.contours.nodes.duplicator._write import WriteError
 
@@ -93,14 +93,14 @@ def test_execute_when_all_owners_in_canvas_then_complete_original_scope_is_allow
     assert result["inserted"] == 2 and len(notifications) == 1
 
 
-@pytest.mark.parametrize("protected", ["layer", "shape", "auto"])
+@pytest.mark.parametrize("protected", ["layer", "shape", "generated-lock", "auto"])
 def test_all_skips_protected_owners_without_notifying_them(protected):
     _, native, qt, calls, contour, provider, first, second = canvas_host()
     layer = second.layers[0]
     layer.isLocked = protected == "layer"
     layer.autoLayer = protected == "auto"
-    layer.shapes[0].contentLocked = protected == "shape"
-    if layer.autoLayer:
+    layer.shapes[0].contentLocked = protected in ("shape", "generated-lock")
+    if layer.autoLayer or protected == "generated-lock":
         layer.shapes[0].shapeData.builder = NS(isNull=False)
     result = execute("all", native=native, qt=qt, provider=provider, report=False)
     assert "b/Regular" in result["skipped_layers"]
@@ -128,6 +128,68 @@ def test_all_keeps_protected_reference_and_rejects_stale_preview(auto):
     assert result["skipped_layers"] == ("a/Regular",)
     assert len(contour.nodes()) == 1 and not first.events
     assert result["inserted"] == 1 and second.events and len(calls) == 1
+
+
+@pytest.mark.parametrize("mode", ["current", "handles", "all"])
+@pytest.mark.parametrize("component", [False, True])
+def test_execute_when_unrelated_shape_locked_then_only_duplicate_selected_path(
+    mode, component
+):
+    owned, native, qt, calls, contour, provider, _ = host(mode)
+    layer = owned.bound[30][1]
+    other, _, _, _, untouched, *_ = host(mode)
+    shape = other.bound[30][1].shapes[0]
+    shape.id, shape.shapeData.id, untouched.id = 72, 73, 21
+    shape.isComponent, shape.shapeData.componentGlyph = component, "base"
+    untouched.nodes()[0].nodeState &= ~32
+    layer.shapes.append(shape)
+    expected = capture(mode, monotonic() + 2, native, provider)
+    shape.contentLocked = True
+    shape.shapeData.note = "unrelated edit"
+    untouched.nodes()[0].position = Point(22, 33)
+    if component:
+        untouched.id += 1
+        untouched.nodes()[0].id += 1000
+    result = execute(
+        mode, native=native, qt=qt, provider=provider, expected=expected, report=False
+    )
+    assert not result["skipped_layers"] and len(calls) == 1
+    assert len(contour.nodes()) == (4 if mode == "handles" else 2)
+    assert len(untouched.nodes()) == 1
+    assert untouched.nodes()[0].position.x() == 22
+
+
+@pytest.mark.parametrize("change", ["position", "owner"])
+def test_preview_still_checks_the_actual_duplicate_owner(change):
+    owned, native, qt, calls, contour, provider, _ = host()
+    expected = capture("current", monotonic() + 2, native, provider)
+    if change == "position":
+        contour.nodes()[0].position = Point(22, 33)
+    else:
+        owned.bound[30][1].shapes[0].id += 1
+    with pytest.raises(ValueError, match="preview changed"):
+        execute("current", native=native, qt=qt, provider=provider, expected=expected)
+    assert not calls and len(contour.nodes()) == 1
+
+
+@pytest.mark.parametrize("mode", ["current", "handles", "all"])
+def test_execute_when_selected_shape_locked_then_no_history(mode):
+    owned, native, qt, calls, contour, provider, _ = host(mode)
+    owned.bound[30][1].shapes[0].contentLocked = True
+    with pytest.raises(ValueError, match="a/Regular"):
+        execute(mode, native=native, qt=qt, provider=provider, report=False)
+    assert len(contour.nodes()) == 1 and not calls
+
+
+def test_all_when_index_absent_from_locked_shape_then_skip_index_only():
+    _, native, qt, calls, contour, provider, _, second = canvas_host()
+    shape = second.layers[0].shapes[0]
+    shape.contentLocked = True
+    shape.contours[0].row.clear()
+    result = execute("all", native=native, qt=qt, provider=provider, report=False)
+    assert not result["skipped_layers"]
+    assert result["skipped_labels"] == (("b", "Regular", 0, 0),)
+    assert len(contour.nodes()) == 2 and len(calls) == 1 and not second.events
 
 
 @pytest.mark.parametrize("mode", ["current", "handles", "all"])

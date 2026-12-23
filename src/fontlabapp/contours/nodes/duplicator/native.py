@@ -51,7 +51,7 @@ def execute(
     native, qt = native or _native("fontlab"), qt or _native("PythonQt")
     queued = pending_updates(native)
     before = capture(mode, deadline, native, provider)
-    if expected is not None and before != expected:
+    if expected is not None and before._preview_facts() != expected._preview_facts():
         raise ValueError("Node duplication preview changed; preview again.")
     result = plan(before.source, mode)
     layer_names = {row[0]: row[1] for row in before.metadata}
@@ -76,6 +76,9 @@ def execute(
         )
     linked = {}
     if result.operations:
+        originals = {
+            key: links._nonzero_anchors(before.bound[key][1]) for key in changed
+        }
         targets = {}
         attached = publish(before, result, staged, native, qt, deadline, linked=targets)
         try:
@@ -86,7 +89,9 @@ def execute(
                 glyph, layer = before.bound[row.key]
                 target = targets.get(row.key)
                 if target is not None:
-                    links.shift(target, layer, tolerance=0)
+                    links.shift(
+                        target, layer, tolerance=0, original_anchors=originals[row.key]
+                    )
                     linked[str(glyph.name)] = target.formulas
                 _, facts, _ = read_layer(
                     layer, glyph, deadline, reference_only=not row.target
