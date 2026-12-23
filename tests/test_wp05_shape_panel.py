@@ -93,6 +93,7 @@ def test_generator_accepts_only_reviewed_plan(opened, monkeypatch):
     with pytest.raises(ValueError, match="glyphs or settings changed"):
         panel.apply()
     assert not writes and not panel.ready()
+    assert panel.key[2][0][3] == 123, "the list shows the glyph as it is now"
     layer.advanceWidth = width
     panel.preview_plan()
     scans = len(plans)
