@@ -19,7 +19,8 @@ from ..qt.help import set_help
 from ..qt.properties import value
 from .lifecycle import Owned
 
-SIDE_WIDTH = 210  # first width of the left and right areas, px
+SIDE_WIDTH = 210  # least first width of the left and right areas, px
+_SIDE_SHARE = 0.22  # of a big window, as in FontLab's Actions dialog
 MASTER_HELP = {
     "ticks": "Tick the masters to change. Click a name to see that master in the preview.",
     "one": "Click the master to work on. The preview shows it.",
@@ -68,6 +69,13 @@ class FlyPage(Owned):
         self.splitter.setSizes(
             [middle if key == "process" else SIDE_WIDTH for key in present]
         )
+
+    def share_width(self, width: int) -> None:
+        """First widths in a big window: the side areas get a share of ``width``."""
+        side = max(SIDE_WIDTH, int(width * _SIDE_SHARE))
+        present = [key for key in _ORDER if key in self.areas]
+        middle = max(width - side * (len(present) - 1), side)
+        self.splitter.setSizes([middle if k == "process" else side for k in present])
 
     @property
     def inputs(self) -> Any:

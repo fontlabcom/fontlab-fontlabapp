@@ -782,10 +782,16 @@ def test_refresh_when_on_overview_then_help_explains_csv_scope_reset(fa):
     assert "All glyphs" in help_text and "two or more" in help_text
 
 
-def test_empty_preview_starts_small_and_splitter_remains_adjustable(studio_qt, world):
+def test_empty_preview_starts_small_and_splitter_remains_adjustable(
+    studio_qt, world, monkeypatch
+):
     from PySide6.QtWidgets import QWidget
     from fontlabapp.studios.font_audit import practical
 
+    # The offscreen display is only 800 px wide, so a 5:3 window has no spare height.
+    area = studio_qt.QtCore.QRect(0, 0, 1600, 1000)
+    windows = sys.modules["fontlabapp.fontui.fly_windows"]
+    monkeypatch.setattr(windows, "available_geometry", lambda widget: area)
     preview = QWidget()
     preview.set_text = lambda text: None
     shell = practical.show(

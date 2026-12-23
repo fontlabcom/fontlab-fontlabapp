@@ -31,6 +31,7 @@ EXPORTS = {
         "frameless": "qt.compact",
         "missing_help": "qt.help",
         "polish": "qt.polish",
+        "set_primary": "qt.polish",
         "set_help": "qt.help",
         "split_view": "qt.compact",
         "create_dialog": "qt.widgets",

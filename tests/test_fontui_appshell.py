@@ -86,8 +86,10 @@ def test_shell_when_fontlab_on_second_screen_then_first_show_uses_that_screen(
     monkeypatch.setattr(app.widget, "screen", lambda: primary)
     app.show()
     assert other.availableGeometry.contains(app.widget.frameGeometry())
-    assert app.widget.width() <= studio_qt.modules.fly_windows.WIDTH_SHARE * other.availableGeometry.width()
-    assert app.widget.height() <= studio_qt.modules.fly_windows.HEIGHT_SHARE * other.availableGeometry.height()
+    # 70% of 480 high and 5:3, unless the controls need more.
+    least = app.widget.minimumSizeHint()
+    assert app.widget.width() == max(560, least.width())
+    assert app.widget.height() == max(336, least.height())
     assert app.widget.windowType() == studio_qt.QtCore.Qt.Tool
 
     app.widget.move(120, 80)
@@ -427,12 +429,15 @@ def test_shell_when_saved_geometry_outside_display_then_clamped(
     assert rect.contains(app.widget.frameGeometry())
 
 
-def test_shell_when_splitter_initialized_then_preview_gets_equal_half(studio_qt):  # noqa: F811 - imported fixture
+def test_shell_when_splitter_initialized_then_preview_gets_its_share(studio_qt):  # noqa: F811 - imported fixture
     for kind, index in (("tglyph", 0), ("tmetrics", 0)):
         app = shell(studio_qt, "S", preview=kind)
         app.show()
         sizes = app.splitter.sizes()
-        assert sizes[index] / sum(sizes) == pytest.approx(0.5, abs=0.01)
+        windows = studio_qt.modules.fly_windows
+        least = windows.GLYPH_PREVIEW_HEIGHT if kind == "tglyph" else windows.TEXT_PREVIEW_HEIGHT
+        wanted = min(max(windows._BIG_PREVIEW * sum(sizes), least), sum(sizes) / 2)
+        assert sizes[index] == pytest.approx(wanted, abs=4)
 
 
 def test_shell_when_close_button_fails_then_button_retries(studio_qt, monkeypatch):  # noqa: F811 - imported fixture
@@ -636,10 +641,11 @@ def test_shell_when_controls_have_minima_then_fit_initial_window(
         wanted = (
             windows.TEXT_PREVIEW_HEIGHT if text else windows.GLYPH_PREVIEW_HEIGHT
         )
-        view = min(wanted, sum(sizes) // 2)
+        view = min(max(wanted, windows._BIG_PREVIEW * sum(sizes)), sum(sizes) // 2)
         assert sizes[0] == pytest.approx(view, abs=4), (
-            "the preview opens at its own size, the controls get the rest"
+            "the preview opens at its share, the controls get the rest"
         )
+        assert app.widget.height() == 1512 and app.widget.width() == 2520, "70%, 5:3"
         assert app.preview_layout.contentsMargins().left() == 0
         assert app.preview_layout.contentsMargins().top() == 0
         assert not isinstance(app.preview_box, module.QtGui.QFrame)

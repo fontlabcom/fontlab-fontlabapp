@@ -38,6 +38,9 @@ def test_shell_when_preview_disconnect_fails_then_retry_completes(
             "addTab",
             "setVisible",
             "setDrawBase",
+            "window",
+            "setAutoDefault",
+            "setDefault",
             "setExpanding",
             "setAccessibleName",
             "setHandleWidth",
@@ -64,6 +67,9 @@ def test_shell_when_preview_disconnect_fails_then_retry_completes(
         monkeypatch.setattr(fq.FakeWidget, flag, bit, raising=False)
     monkeypatch.setattr(
         fq.FakeWidget, "tabBar", lambda self: fq.FakeWidget(), raising=False
+    )
+    monkeypatch.setattr(
+        fq.FakeWidget, "findChildren", lambda self, kind: [], raising=False
     )
     monkeypatch.setattr(
         fq.FakeWidget, "indexOf", lambda self, widget: -1, raising=False

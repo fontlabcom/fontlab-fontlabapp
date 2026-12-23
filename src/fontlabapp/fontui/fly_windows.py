@@ -22,6 +22,9 @@ HEIGHT_SHARE = 0.75
 # First height of the preview, px, and the least width that shows a line of text.
 TEXT_PREVIEW_HEIGHT, GLYPH_PREVIEW_HEIGHT = 200, 260
 PREVIEW_WIDTH = 560
+# A big window opens at 5:3 and this share of the height of the screen.
+_BIG_HEIGHT, _BIG_ASPECT = 0.7, 5 / 3
+_BIG_PREVIEW = 0.4  # share of the preview, as in FontLab's Actions dialog
 
 
 def _main_window() -> Any:
@@ -48,6 +51,26 @@ def available_geometry(widget: Any) -> Any:
     return value(value(QtGui.QApplication, "primaryScreen"), "availableGeometry")
 
 
+def _screen_height(widget: Any, area: Any) -> int:
+    """Full height of the screen of ``widget``; ``area`` is its available part."""
+    screen = getattr(widget, "screen", None)
+    current = screen() if callable(screen) else screen
+    if current is not None:
+        full = value(current, "geometry") if hasattr(current, "geometry") else area
+    elif hasattr(QtGui.QApplication, "desktop"):
+        full = QtGui.QApplication.desktop().screenGeometry(widget)
+    else:
+        full = value(value(QtGui.QApplication, "primaryScreen"), "geometry")
+    return max(full.height(), area.height())
+
+
+def _big_size(widget: Any, area: Any) -> tuple[int, int]:
+    """5:3 at 70% of the screen height; smaller, still 5:3, on a narrow screen."""
+    height = min(_screen_height(widget, area) * _BIG_HEIGHT, area.height())
+    height = min(height, area.width() / _BIG_ASPECT)
+    return round(height * _BIG_ASPECT), round(height)
+
+
 def _fit(fly: Any, window: Any, area: Any) -> None:
     """Resize ``window`` to the content of ``fly`` within the screen limits."""
     polish(fly.widget)
@@ -70,6 +93,14 @@ def _fit(fly: Any, window: Any, area: Any) -> None:
             value(fly.widget, "minimumSizeHint")
         )
         width, height = max(width, whole.width()), whole.height()
+    if fly.opens_big():
+        least = value(fly.widget, "minimumSizeHint")
+        width, height = _big_size(_main_window() or window, area)
+        window.resize(
+            min(max(width, least.width()), area.width()),
+            min(max(height, least.height()), area.height()),
+        )
+        return
     window.resize(
         min(width, int(area.width() * WIDTH_SHARE)),
         min(height, int(area.height() * HEIGHT_SHARE)),
@@ -78,10 +109,16 @@ def _fit(fly: Any, window: Any, area: Any) -> None:
 
 def _split(fly: Any) -> None:
     """Give the preview its first height; both parts then grow with the window."""
+    if fly.opens_big():
+        width = value(fly.widget, "width") - 2 * MARGIN
+        for page in fly._pages.values():
+            if page is not None:
+                page.share_width(width)
     if not fly.preview_height:
         return
     extent = value(fly.splitter, "height") - value(fly.splitter, "handleWidth")
-    view = min(fly.preview_height, extent // 2)
+    share = int(extent * _BIG_PREVIEW) if fly.opens_big() else 0
+    view = min(max(fly.preview_height, share), extent // 2)
     fly.splitter.setSizes([view, extent - view])
     fly.splitter.setStretchFactor(0, 1)
     fly.splitter.setStretchFactor(1, 1)
@@ -170,9 +207,7 @@ class FlyDialog:
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(fly.widget)
         fly.close_button.setText("Cancel")
-        for button in self.window.findChildren(QtGui.QPushButton):
-            button.setAutoDefault(False)
-        fly.apply_button.setDefault(True)  # Return confirms
+        fly._update_actions()  # now Return presses the main button of the dialog
         fly.on_applied = self._applied
         fly.on_close = self.window.reject
 

@@ -99,6 +99,37 @@ def test_more_buttons_when_tab_changes_then_only_the_current_ones_show(fly):
     assert export.isHidden() and not app.refresh_button.isHidden()
 
 
+def blue(app):
+    buttons = app.widget.window().findChildren(app.apply_button.__class__)
+    return [button.text() for button in buttons if button.isDefault()]
+
+
+def test_primary_when_tab_changes_then_exactly_its_main_button_is_blue(fly):
+    app = tool(fly, "Write", "Report", "Plain")
+    export = fly.fly.QtGui.QPushButton("Export", app.widget)
+    app.set_actions(app.made[0], apply=lambda: None, apply_label="Round")
+    app.set_actions(app.made[1], more=[export], primary=export)
+    app.set_actions(app.made[2], refresh=lambda: None, primary=None)
+    assert blue(app) == ["Round"]
+    app.tabs.setCurrentIndex(1)
+    assert blue(app) == ["Export"]
+    app.tabs.setCurrentIndex(2)
+    assert blue(app) == []
+
+
+def test_set_primary_when_used_outside_a_fly_then_one_blue_button(fly):
+    from fontlabapp.qt.polish import set_primary
+
+    gui = fly.fly.QtGui
+    dialog = gui.QDialog()
+    first, second = (gui.QPushButton(text, dialog) for text in ("One", "Two"))
+    assert set_primary(first) is first and first.isDefault()
+    set_primary(second)
+    assert second.isDefault() and not first.isDefault() and not first.autoDefault()
+    set_primary(second, False)
+    assert not second.isDefault()
+
+
 def test_action_bar_when_built_then_main_action_is_last(fly):
     app = tool(fly, "One")
     order = [app.action_bar.indexOf(getattr(app, f"{n}_button"))
@@ -323,3 +354,53 @@ def test_fly_when_closed_then_preview_bar_and_pages_closed(fly):
     app, view, bar = preview(fly, "text")
     app.close()
     assert view.closed and bar.closed and app.made[0].closed and app.children == []
+
+
+# --- the first size of the window --------------------------------------------------
+@pytest.fixture
+def screen(fly, monkeypatch):
+    def use(width, height, menu_bar=0):
+        area = QtCore.QRect(0, menu_bar, width, height - menu_bar)
+        full = QtCore.QRect(0, 0, width, height)
+        windows = importlib.import_module("fontlabapp.fontui.fly_windows")
+        host = NS(screen=lambda: NS(availableGeometry=area, geometry=full))
+        monkeypatch.setattr(windows, "_main_window", lambda: host)
+        monkeypatch.setattr(windows, "available_geometry", lambda widget: area)
+
+    return use
+
+
+def opened(fly, app):
+    fly.fly_windows.FlyPalette(app).show()
+    return app.widget.width(), app.widget.height()
+
+
+def test_size_when_preview_then_5_to_3_and_70_percent_of_the_whole_screen(fly, screen):
+    screen(2560, 1440, menu_bar=40)
+    app, _view, _bar = preview(fly, "text")
+    assert opened(fly, app) == (1680, 1008)
+
+
+def test_size_when_screen_narrow_then_width_fits_and_stays_5_to_3(fly, screen):
+    screen(1080, 1920)
+    app, _view, _bar = preview(fly, "text")
+    width, height = opened(fly, app)
+    assert 1070 <= width <= 1080, "the window frame also fits on the screen"
+    assert height == 648
+
+
+def test_size_when_no_preview_then_small_unless_the_tool_says_big(fly, screen):
+    screen(2560, 1440)
+    small = tool(fly, "Round")
+    width, height = opened(fly, small)
+    assert width < 800 and height < 500, "a small tool fits its controls"
+    big = tool(fly, "Round")
+    big.big = True
+    assert opened(fly, big) == (1680, 1008)
+
+
+def test_size_when_preview_but_told_small_then_fits_the_content(fly, screen):
+    screen(2560, 1440)
+    app, _view, _bar = preview(fly, "text")
+    app.big = False
+    assert opened(fly, app)[1] < 1008

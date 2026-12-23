@@ -24,7 +24,7 @@ from PythonQt import QtCore, QtGui
 
 from ..qt.compact import MARGIN, SPACING, _compact_tab_page
 from ..qt.help import set_help
-from ..qt.polish import polish
+from ..qt.polish import polish, set_primary
 from ..qt.properties import value
 from .fly_page import FlyPage
 from .fly_windows import GLYPH_PREVIEW_HEIGHT, TEXT_PREVIEW_HEIGHT
@@ -111,6 +111,10 @@ class _Pages(QtGui.QTabWidget):
 
 class FlyWidget(Owned):
     """The inside of a script window; see the module text."""
+
+    #: True opens at 5:3 and 70% of the screen height, False fits the content.
+    #: None: big with a preview or side areas. A script may set it.
+    big: bool | None = None
 
     def __init__(
         self,
@@ -366,6 +370,13 @@ class FlyWidget(Owned):
         self._show_extras()
         self._update_actions()
 
+    def opens_big(self) -> bool:
+        """Whether the first size is the big one; see ``big``."""
+        if self.big is not None:
+            return self.big
+        pages = [page for page in self._pages.values() if page is not None]
+        return bool(self.preview_height) or any(len(p.areas) > 1 for p in pages)
+
     def _current_page(self) -> Any:
         return self._pages.get(value(self.tabs, "currentWidget"))
 
@@ -409,11 +420,14 @@ class FlyWidget(Owned):
         replaces: Sequence[Any] = (),
         in_tab: Sequence[str] = (),
         more: Sequence[Any] = (),
+        primary: Any = "apply",
     ) -> None:
         """Bind the buttons of a tab; ``ready`` must validate the accepted plan and target.
 
         ``more`` lists buttons that the script made for this tab, such as Export;
         the bar shows them before Refresh while the tab is active.
+        ``primary`` is the blue main button: ``"apply"``, ``"preview"``,
+        ``"refresh"``, one of the ``more`` buttons, or None for no blue button.
         ``replaces`` lists buttons of the tab that do the same as the bar; they
         are hidden, so the window shows each action once. ``in_tab`` names actions
         (``"preview"``) that the tab offers under its own, more exact button names;
@@ -439,6 +453,7 @@ class FlyWidget(Owned):
             "status": status,
             "in_tab": tuple(in_tab),
             "more": tuple(more),
+            "primary": primary,
         }
         for button in replaces:
             button.hide()
@@ -456,6 +471,7 @@ class FlyWidget(Owned):
             button.setVisible(_offers(actions, name))
             button.setEnabled(callable(actions.get(name)))
         self.apply_button.setText(actions.get("apply_label", "Apply Changes"))
+        self._mark_primary(actions.get("primary"))
         ready = actions.get("ready")
         try:
             self.apply_button.setEnabled(
@@ -464,6 +480,13 @@ class FlyWidget(Owned):
         except Exception as error:  # noqa: BLE001 - a stale native target must disable Apply
             self.apply_button.setEnabled(False)
             self.status.setText(f"Error: {error}")
+
+    def _mark_primary(self, primary: Any) -> None:
+        """Make the main button of the current tab blue, and only that one."""
+        button = primary
+        if isinstance(primary, str):
+            button = getattr(self, primary + "_button")
+        set_primary(button or self.apply_button, button is not None, root=self.widget)
 
     def _run_action(self, action: str) -> None:
         if action == "close":

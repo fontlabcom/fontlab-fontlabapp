@@ -286,4 +286,24 @@ def focus_first(window: Any) -> None:
         _LOG.debug("focus_first: %s", error)
 
 
-__all__ = ["fit_columns", "focus_first", "polish"]
+def set_primary(button: Any, primary: bool = True, *, root: Any = None) -> Any:
+    """Make ``button`` the blue main button of its window; return ``button``.
+
+    FontLab draws a push button blue when it is Qt's default button; its style
+    takes the blue from the application palette, so both themes match. A window
+    has one main button: the others turn gray. While the button is disabled it
+    looks like any disabled button. In a ``QDialog`` Return also presses it;
+    in other windows only the look changes. ``root`` limits "the others" to the
+    buttons inside one widget, for a tool that is embedded in another window.
+    Use a ``QPushButton``; Qt has no default state for a ``QToolButton``.
+    """
+    root = root if root is not None else value(button, "window")
+    if root is not None:
+        for other in root.findChildren(_qt().QtGui.QPushButton):
+            other.setAutoDefault(False)  # or the focused button of a dialog turns blue
+            other.setDefault(False)
+    button.setDefault(bool(primary))
+    return button
+
+
+__all__ = ["fit_columns", "focus_first", "polish", "set_primary"]

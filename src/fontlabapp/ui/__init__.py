@@ -40,6 +40,7 @@ __all__ = [
     "missing_help",
     "polish",
     "set_help",
+    "set_primary",
     "split_view",
 ]
 _EXPORTS = {
@@ -68,6 +69,7 @@ _EXPORTS = {
     "escape_help": "fontlabapp.qt.help",
     "missing_help": "fontlabapp.qt.help",
     "polish": "fontlabapp.qt.polish",
+    "set_primary": "fontlabapp.qt.polish",
     "set_help": "fontlabapp.qt.help",
 }
 
