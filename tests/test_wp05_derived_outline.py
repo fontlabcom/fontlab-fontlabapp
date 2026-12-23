@@ -381,10 +381,13 @@ def test_derived_preview_tracks_classes(opened, monkeypatch, title, name):
     actions = outline._actions(panel)
     monkeypatch.setattr(panel, "write", lambda *_: pytest.fail("stale write"))
     actions["preview"]()
-    assert actions["ready"]()
+    checks = []
+    check = panel.checked_plan
+    monkeypatch.setattr(panel, "checked_plan", lambda: checks.append(1) or check())
+    assert actions["ready"]() and not checks, "a click must not scan the font"
     app.pkg.kerning("Regular").groups["test"] = [name], "KernLeft"
-    with pytest.raises(ValueError, match="Preview"):
-        actions["apply"]()
+    actions["apply"]()
+    assert checks == [1] and "font changed" in app.tool.status
     assert not actions["ready"]()
     actions["preview"]()
     assert actions["ready"]()

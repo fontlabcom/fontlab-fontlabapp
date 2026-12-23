@@ -279,7 +279,14 @@ class GeneratorPanel(Panel):
         )
 
     def ready(self) -> bool:
-        return self.accepted is not None and self.build_plan()[2] == self.accepted
+        """Runs after every click, so it compares settings only; Apply scans the font."""
+        if self.accepted is None:
+            return False
+        _, masters, _, *settings = self.accepted
+        return self.key == self.accepted and (masters, settings) == (
+            tuple(self.tool.scope(bool(get(self.scope.currentIndex)))),
+            [self.values(), self.compatible.isChecked(), self.bases.isChecked()],
+        )
 
     def dirty(self) -> bool:
         return self.accepted is not None or self.key != self.baseline
@@ -298,6 +305,7 @@ class GeneratorPanel(Panel):
     def apply(self) -> None:
         plan, facts, key = self.build_plan()
         if key != self.accepted or plan.problems:
+            self.accepted = None
             raise ValueError("The glyphs or settings changed. Preview again.")
         self.accepted = None
         result = services.writer.apply_work(
