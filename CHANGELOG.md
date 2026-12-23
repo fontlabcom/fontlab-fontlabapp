@@ -2,6 +2,22 @@
 this_file: CHANGELOG.md
 ---
 
+## Unreleased
+
+### New
+- **One window for every tool.** `FlyWidget` holds the preview at the top, the inputs, the operation and the options below it, and one bar with all buttons at the bottom. `FlyPalette` shows it as a floating window and `FlyDialog` as a modal one. `host_fly` and `open_fly` put it into a dialog you already have. See the [guide](src_docs/md/guides/fly-windows.md).
+- **One preview.** `TText` shows a glyph with its points, a line of text, or many lines. Each line, or each glyph (`/a@Bold/a@Regular`), can use another master. Fill, outline, points, guides, anchors and spacing can be switched on and off.
+- **The main button is blue.** `set_primary(button)` does this in any window; `FlyWidget` does it on every tab.
+- Tools with a preview open at 5:3 and 70% of the screen height. You can drag the edge between the preview and the controls.
+- `show_script_tool` keeps one window for each script.
+
+### Changed
+- The studios, reports, labs and single tools use the new window. Counts and results are in the bar instead of in the tab.
+- Component Studio has the tabs Offsets and Locations instead of a Position menu. Font Audit has a Categories tab. Feature Authoring shows Alternates, Ligatures and Suffixes as tabs.
+
+### Fixed
+- FontLab could crash when its autosave ran while a tool read kerning classes ([Fontlab/fl#8771](https://github.com/Fontlab/fl/issues/8771)). The tools now stop the background save before they read.
+
 ## 1.2.44 — 2026-12-23
 
 - macOS `HotkeyManager.run()` no longer blocks by default: it installs the event tap on the running main loop and returns. Inside FontLab the nested `CFRunLoopRun()` returned at once and its cleanup removed the tap, so no hotkey ever fired. `run(block=True)` keeps the old standalone behaviour; `stop()` no longer stops a run loop it did not start.

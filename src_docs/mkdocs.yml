@@ -32,6 +32,7 @@ nav:
   - Development and limits: development-and-limits.md
   - Licence: licence.md
   - Complete maintained references:
+      - Fly windows and TText: guides/fly-windows.md
       - API map: guides/api-map.md
       - Background tools: guides/background-family.md
       - Runtime reference: guides/runtime-reference.md
