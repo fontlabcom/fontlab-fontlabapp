@@ -451,3 +451,14 @@ def test_masters_when_followed_then_none_and_all_are_kept(fly):
     assert none.names() == ["Thin", "Bold", "Black", "Wide"]
     with pytest.raises(ValueError, match="start"):
         fly.fly_page.MasterInput(None, start="all")
+
+
+def test_note_when_kerning_fails_then_a_sentence_and_the_error_in_the_tooltip(fly):
+    palette = importlib.import_module("fontlabapp.fontui._canvas_palette")
+    label = palette._quiet_label(None)
+    label.setText("kerning not compiled: <features>:551:6: too slow; unknown glyph name /x")
+    assert label.text() == (
+        "Shown without kerning: it could not be compiled. unknown glyph name /x"
+    )
+    assert "551" in label.toolTip()
+    label.close()

@@ -42,7 +42,15 @@ def _paint_hint(painter: _Any, canvas: _Any, text: str, colors: dict[str, str]) 
 
 
 # The preview still works; the tooltip keeps the compiler's own words.
-_NO_FEATURES = "Shown without OpenType features: the feature code has an error."
+_PLAIN = {
+    "features not compiled": "Shown without OpenType features: the feature code has an error.",
+    "kerning not compiled": "Shown without kerning: it could not be compiled.",
+}
+
+
+def _plain_note(note: str) -> str:
+    """The sentence for a compiler error; any other note as it is."""
+    return next((text for start, text in _PLAIN.items() if note.startswith(start)), note)
 
 
 def _quiet_label(parent: _Any, silent: tuple[str, ...] = ()) -> _Any:
@@ -52,10 +60,7 @@ def _quiet_label(parent: _Any, silent: tuple[str, ...] = ()) -> _Any:
     class QuietLabel(QtGui.QLabel):
         def setText(self, text: str) -> None:
             parts = [part for part in text.split("; ") if part not in silent]
-            told = "; ".join(
-                _NO_FEATURES if part.startswith("features not compiled") else part
-                for part in parts
-            )
+            told = "; ".join(_plain_note(part) for part in parts)
             told = told.replace(".; ", ". ")
             QtGui.QLabel.setText(self, told)
             self.setToolTip(text)
