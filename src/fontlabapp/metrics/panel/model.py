@@ -39,7 +39,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -47,6 +47,7 @@ if TYPE_CHECKING:
 
 from fontlabapp import _native
 from fontlabapp.core import linked_metrics as links
+from fontlabapp.core.sharing import sharing_operation
 
 #: Table rows shown. Larger plans still apply in full.
 MAX_ROWS = 400
@@ -143,6 +144,7 @@ def _owns_auto(glyph: Any) -> bool:
     return any(layer.autoLayer for layer in glyph.layers)
 
 
+@sharing_operation()  # one export per composite for all masters
 def survey(
     glyphs: list[Any],
     masters: list[str],
@@ -156,10 +158,13 @@ def survey(
     (``AUTO_LAYER_NOTE``); any other layer of a glyph that owns an auto layer
     (``AUTO_GLYPH_NOTE``; the geometry policy refuses such glyphs); a layer
     with a metrics link (``LINK_NOTE``); a layer the planner skips (its text).
-    A manual composite is also skipped when its base moves in this plan.
+    A composite whose outline would move is skipped when a component is locked
+    or its data cannot be read, and any composite when its base moves in this plan.
     Pass the existing whole-font component ``facts`` to follow unselected
     intermediate glyphs. Without facts, only selected layers supply edges.
     """
+    from fontlabapp.core import scripting
+
     entries: list[Entry] = []
     for glyph in glyphs:
         owner = _owns_auto(glyph)
@@ -191,16 +196,33 @@ def survey(
                         users.setdefault(
                             str(shape.shapeData.componentGlyph), set()
                         ).add(str(entry.glyph.name))
-    moving = {(str(e.glyph.name), e.master) for e in entries if e.plan and e.plan.dx}
-    affected: dict[tuple[str, str], str] = {}
-    for base, master in sorted(moving):
-        seen, todo = {base}, [base]
-        while todo:
-            for name in sorted(users.get(todo.pop(), ())):
-                if name not in seen:
-                    seen.add(name)
-                    todo.append(name)
-                    affected.setdefault((name, master), base)
+    while True:
+        moving = {
+            (str(e.glyph.name), e.master): i
+            for i, e in enumerate(entries)
+            if e.plan and e.plan.dx
+        }
+        affected: dict[tuple[str, str], str] = {}
+        for base, master in sorted(moving):
+            seen, todo = {base}, [base]
+            while todo:
+                for name in sorted(users.get(todo.pop(), ())):
+                    if name not in seen:
+                        seen.add(name)
+                        todo.append(name)
+                        affected.setdefault((name, master), base)
+        # The export is slow: ask only for composites that would still move. A
+        # kept composite is no moving base, so look again without it.
+        kept = [
+            (i, note)
+            for key, i in moving.items()
+            if key not in affected
+            and (note := scripting._shift_note(entries[i].glyph, entries[i].layer))
+        ]
+        if not kept:
+            break
+        for i, note in kept:
+            entries[i] = replace(entries[i], plan=None, note=note)
     for index, entry in enumerate(entries):
         base = affected.get((str(entry.glyph.name), entry.master))
         if entry.plan is not None and base is not None:

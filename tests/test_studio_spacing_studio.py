@@ -15,6 +15,7 @@ from types import SimpleNamespace
 import pytest
 from _contour_fakes import Native
 from _studio_qt import replace_text, studio_qt  # noqa: F401 - fixture
+from _vfj import serve_vfj
 
 TABS = "fontlabapp.studios.spacing_studio.tabs"
 SESSION = "fontlabapp.studios.spacing_studio.session"
@@ -26,6 +27,7 @@ def qt_spacing(studio_qt, monkeypatch):  # noqa: F811
     """Session and tabs import PythonQt lazily; load them on offscreen Qt, then drop them."""
     for name in (TABS, SESSION):
         monkeypatch.delitem(sys.modules, name, raising=False)
+    studio_qt.stored = serve_vfj(monkeypatch)
     yield studio_qt
     for name in [n for n in sys.modules if n.startswith("fontlabapp.studios.")]:
         sys.modules.pop(
@@ -59,7 +61,7 @@ class Box:
 class Component(SimpleNamespace):
     def __init__(self, base):
         super().__init__(
-            isComponent=True, shapeData=SimpleNamespace(componentGlyph=base)
+            isComponent=True, id=1, shapeData=SimpleNamespace(componentGlyph=base)
         )
 
 
@@ -100,6 +102,7 @@ class Layer:
         d(self, "log", log)
         d(self, "glyph", glyph)
         d(self, "master", master)
+        d(self, "name", master)
         d(self, "left", left)
         d(self, "right", right)
         d(self, "advanceWidth", width)
@@ -2240,3 +2243,40 @@ def test_apply_when_same_text_but_invalid_target_limit_then_refuse(ss):
     assert not side.staged.ready()
     ss.shell.apply_button.click()
     assert ss.commits == []
+
+
+def add_five(name, before, layer, master):
+    return _model().tune(before, "add", 5, None)
+
+
+@pytest.mark.parametrize(
+    ("group", "note"),
+    [
+        ("locked", "locked component, kept"),
+        ("unreadable", "component data could not be read, kept"),
+    ],
+)
+def test_apply_when_component_must_stay_then_composite_is_not_shifted(qt_spacing, group, note):
+    s = studio()
+    getattr(qt_spacing.stored, group).add(("Aacute", "Regular", "A") if group == "locked" else "Aacute")
+    assert s.apply("add sidebearings", add_five, ["Aacute", "H"])
+    assert shifts(s.shell.pkg) == [("shift", "H", "Regular", 5)]
+    assert {row.glyph: row.note for row in s.rows if row.plan is None} == {"Aacute": note}
+
+
+def test_plan_when_base_moves_or_only_width_changes_then_no_export(qt_spacing):
+    s, stored = studio(), qt_spacing.stored
+    s.plan(add_five, ["Aacute", "A"])
+    s.plan(lambda n, before, layer, m: _model().tune(before, "add", None, 5), ["Aacute"])
+    assert stored.calls == []
+
+
+def test_plan_when_locked_composite_is_a_base_then_its_user_moves(qt_spacing):
+    pkg = package()
+    pkg.add("Aacute.alt", {"Regular": (10, 590, 600)}, base="Aacute")
+    s, stored = studio(pkg), qt_spacing.stored
+    stored.locked.add(("Aacute", "Regular", "A"))
+    rows = {row.glyph: row for row in s.plan(add_five, ["Aacute.alt", "Aacute"])}
+    assert rows["Aacute"].note == "locked component, kept"
+    assert rows["Aacute.alt"].plan.dx == 5
+    assert sorted(stored.calls) == ["Aacute", "Aacute.alt"]

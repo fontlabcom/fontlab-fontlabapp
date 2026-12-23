@@ -1113,6 +1113,20 @@ def _kept_components(
     return kept
 
 
+def _shift_note(glyph: Any, layer: Any, package: Any = None) -> str:
+    """Why a new left sidebearing must leave a composite alone, or "".
+
+    The change moves every component of the layer. An attached one moves with
+    the anchors, so only the user's lock and unknown data stop it.
+    """
+    if not any(shape.isComponent for shape in layer.shapes):
+        return ""
+    states = _component_states(glyph.package if package is None else package, glyph, layer)
+    if states is None:
+        return UNKNOWN_NOTE
+    return LOCKED_NOTE if any(locked for *_, locked in states) else ""
+
+
 def _composite_note(package: Any, glyph: Any, layer: Any, changes: Any = None) -> str:
     """Why a whole-layer transform must leave a composite alone, or ""."""
     components = [shape for shape in layer.shapes if shape.isComponent]

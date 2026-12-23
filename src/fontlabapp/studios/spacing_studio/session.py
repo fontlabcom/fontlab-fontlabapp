@@ -21,7 +21,8 @@ from math import radians, tan
 from typing import Any, NamedTuple
 
 import fontlabapp.fontui as fontui
-from fontlabapp.core import linked_metrics as links
+from fontlabapp.core import linked_metrics as links, scripting
+from fontlabapp.core.sharing import sharing_operation
 from fontlabapp.studios._kerning_ui import get, plural
 
 from . import APP, model
@@ -208,6 +209,7 @@ class Studio:
         return chosen
 
     # Planning --------------------------------------------------------------
+    @sharing_operation()  # one export per composite for all masters
     def plan(self, planner: model.Planner, names: Sequence[str] | None = None, *, all_masters: bool = False,
              masters: Sequence[str] | None = None) -> list[Row]:  # fmt: skip
         """Plan ``planner(name, before, layer, master)`` for each glyph layer; skipped layers carry a note."""
@@ -247,7 +249,27 @@ class Studio:
                             str(shape.shapeData.componentGlyph), set()
                         ).add(name)
                 entries.append((name, master, plan, note))
-        ordered = model.order_plans(entries, users)
+        while True:
+            ordered = model.order_plans(entries, users)
+            # The export is slow: ask only for composites that would still move. A
+            # kept composite is no moving base, so order again without it.
+            kept = {
+                (name, master): note
+                for name, master, plan, _ in ordered
+                if plan is not None
+                and plan.dx
+                and (
+                    note := scripting._shift_note(
+                        self.native_glyph(name), self.layer(name, master), package
+                    )
+                )
+            }
+            if not kept:
+                break
+            entries = [
+                (*entry[:2], None, kept[entry[:2]]) if entry[:2] in kept else entry
+                for entry in entries
+            ]
         self.rows = [Row(g, m, befores[g, m], p, n) for g, m, p, n in ordered]
         return self.rows
 

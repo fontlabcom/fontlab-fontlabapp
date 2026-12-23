@@ -16,6 +16,7 @@ from pathlib import Path
 from types import SimpleNamespace as NS
 
 import pytest
+from _vfj import serve_vfj
 
 import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - from-import hits the package __getattr__
 import fontlabapp.metrics.panel.model as mp
@@ -80,6 +81,7 @@ class Layer:
 
 class Glyph:
     isNull = False
+    package = NS(id=7)
 
     def __init__(self, name, layers):
         self.name, self.layers = name, list(layers)
@@ -880,10 +882,11 @@ def test_survey_when_base_and_manual_composite_then_composite_skipped(reverse):
     assert len(mp.pending(rows)) == 1
 
 
-def test_survey_when_manual_composite_alone_then_planned():
+def test_survey_when_manual_composite_alone_then_planned(monkeypatch):
+    serve_vfj(monkeypatch)
     composite = Glyph("ntilde", [Layer("ntilde/L", 500)])
     composite.layers[0].shapes = [
-        NS(isComponent=True, shapeData=NS(componentGlyph="n"))
+        NS(isComponent=True, id=1, shapeData=NS(componentGlyph="n"))
     ]
     rows = mp.survey([composite], ["L"], lambda l, m: mp.make_plan(l, 20, 500, ()))
     assert len(mp.pending(rows)) == 1 and rows[0].note == ""
@@ -1102,3 +1105,36 @@ def test_panel_when_real_qt_history_then_preserves_uncommitted_settings_and_disc
         native.actions["actionUndo"].trigger()
         assert state.scans == scans
     sys.modules.pop("fontlabapp.metrics.panel.ui", None)
+
+
+def composite_of(name, base):
+    made = Glyph(name, [Layer(f"{name}/L", 500), Layer(f"{name}/M", 500)])
+    for layer in made.layers:
+        layer.shapes = [NS(isComponent=True, id=1, shapeData=NS(componentGlyph=base))]
+    return made
+
+
+def test_survey_when_component_locked_in_one_master_then_only_that_layer_is_skipped(monkeypatch):
+    stored = serve_vfj(monkeypatch)
+    stored.locked.add(("ntilde", "ntilde/L", "n"))
+    rows = mp.survey(
+        [composite_of("ntilde", "n"), composite_of("ntilde.alt", "ntilde")],
+        ["L", "M"],
+        lambda l, m: mp.make_plan(l, 20, 500, ()),
+    )
+    assert [(r.glyph.name, r.master, r.note) for r in rows if r.plan is None] == [
+        ("ntilde", "L", "locked component, kept"),
+        ("ntilde.alt", "M", "ntilde.alt: skipped; its base ntilde moves in this step"),
+    ]
+    assert sorted(stored.calls) == ["ntilde", "ntilde.alt"], "one export per glyph"
+
+
+def test_survey_when_component_data_is_unknown_then_only_a_shift_is_skipped(monkeypatch):
+    stored = serve_vfj(monkeypatch)
+    stored.unreadable.add("ntilde")
+    glyphs = [composite_of("ntilde", "n")]
+    (row,) = mp.survey(glyphs, ["L"], lambda l, m: mp.make_plan(l, 20, 500, ()))
+    assert row.plan is None and row.note == "component data could not be read, kept"
+    stored.calls.clear()
+    (row,) = mp.survey(glyphs, ["L"], lambda l, m: mp.make_plan(l, 0, 600, ()))
+    assert row.plan is not None and stored.calls == []
