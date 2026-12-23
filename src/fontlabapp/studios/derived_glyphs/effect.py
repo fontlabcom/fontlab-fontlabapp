@@ -55,6 +55,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from fontlabapp.core import edit_guards
+
 TITLE = "Outline Effect"
 KEY = "generate_outline_effect"
 
@@ -186,6 +188,7 @@ def outline(
             "contours": 0,
             "mismatches": [],
         }
+    edit_guards.require_foreground()
     prepared = [
         (row, ring_shape(row.layer, line)) for row in todo
     ]  # all geometry before history

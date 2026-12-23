@@ -60,6 +60,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from fontlabapp.core import edit_guards
+
 TITLE = "Shadow Copy"
 KEY = "generate_shadow"
 SHADOW = "shadow"  # element name of the added copy
@@ -170,6 +172,7 @@ def add_shadows(
             "contours": 0,
             "mismatches": [],
         }
+    edit_guards.require_foreground()
     move = qt.QtGui.QTransform(1, 0, 0, 1, dx, dy)
     prepared = [
         (row, contour_copy.copy_contours(row.layer, move)) for row in todo

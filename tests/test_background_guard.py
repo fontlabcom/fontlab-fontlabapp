@@ -93,6 +93,19 @@ def test_outline_doctor_when_edit_mask_is_on_then_fix_refused_but_reports_work(m
     assert not d.fix(fix, None, ["A"])
 
 
+@pytest.mark.parametrize(("module", "write"), [("shadow", "add_shadows"), ("effect", "outline")])
+def test_derived_outline_when_edit_mask_is_on_then_refused_before_history(mask, monkeypatch, module, write):
+    from importlib import import_module
+
+    import fontlabapp.fontui as fontui
+
+    monkeypatch.setattr(fontui, "outline_generators_backends", lambda: NS(contour_copy=None, qt=None, fontlab=None))
+    call = getattr(import_module(f"fontlabapp.studios.derived_glyphs.{module}"), write)
+    values = (10, 10) if module == "shadow" else (10,)
+    with pytest.raises(ValueError, match=TEXT):
+        call([NS(note="")], *values, None, False)
+
+
 @pytest.mark.parametrize("module", ["tool", "general"])
 def test_plugin_edit_when_edit_mask_is_on_then_planner_is_not_called(mask, module):
     from importlib import import_module
