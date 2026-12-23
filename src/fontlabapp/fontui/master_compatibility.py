@@ -72,22 +72,27 @@ class CompatibilityBrowser(MetricsInspector):
 
     def build(self, content: Any) -> None:
         from . import _construct
+        from .hosting import GlyphPane, add_browser, add_text, host_tool
         from .native import Browser
 
         gui = self.qt.QtGui
-        layout = gui.QVBoxLayout(content)
-        self.comparison, self.status = gui.QLabel(content), gui.QLabel(content)
+        host_tool(self, content, "Compatibility")
+        box = self.page.widget
+        self.comparison = gui.QLabel(box)
         self.comparison.setWordWrap(True)
-        self.status.setText(
-            "Select a glyph; structural checks are not an export certificate"
+        self.status.setText("Select a glyph")
+        add_text(
+            self,
+            self.comparison,
+            "Differences",
+            "Compares paths, nodes, components and anchors of the masters. Coordinates, "
+            "hints and transformations are not compared, so this is not an export check.",
         )
-        layout.addWidget(self.status)
-        layout.addWidget(self.comparison)
         self._wire(content)
         self.browser = _construct(
-            Browser, self.font, content, None, False, False, self.selected
+            Browser, self.font, box, None, False, False, self.selected, GlyphPane
         )
-        layout.addWidget(self.browser.widget)
+        add_browser(self, self.browser, self.refresh)
 
     def selected(self, font: Any, names: tuple[str, ...]) -> None:
         from fontlabapp.masters.layers.compatibility.model import render
@@ -131,12 +136,15 @@ def show(font: Any, parent: Any = None) -> CompatibilityBrowser:
     from fontlabapp.qt.widgets import create_dialog, OwnedWidget
     from .lifecycle import Owned
 
+    from .hosting import open_tool
+
     qt = _native("PythonQt")
     owner = CompatibilityBrowser(qt, font)
     _HANDLES.append(owner)
     try:
         host = parent if parent is not None else main_window(_native("fontlab"), qt)
-        owner.owned = create_dialog(host, "Master Compatibility Browser", owner.build)
+        owner.owned = create_dialog(host, "Master Compatibility Browser", owner.build, compact=False)
+        open_tool(owner)
     except BaseException as error:
         owner.problems.append(error)
         pending = [error]

@@ -66,11 +66,14 @@ class DetachedTransform:
         self._target_queued = False
 
     def build(self, content: Any) -> None:
+        from fontlabapp.fontui import _lab_layouts
+        from fontlabapp.fontui.hosting import host_tool
         from fontlabapp.fontui.model import FontListState
 
         self.content = content
         gui = self.qt.QtGui
-        self.layout = gui.QVBoxLayout(content)
+        host_tool(self, content, "Transform", "glyph")
+        self.layout = self.page.process
         self.target = gui.QLabel(content)
         label = (
             "No font supplied" if self.font is None else FontListState.label(self.font)
@@ -90,18 +93,10 @@ class DetachedTransform:
             gui.QComboBox(content),
         )
         self.capture_button = gui.QPushButton("Capture snapshot", content)
-        self.refresh_button = gui.QPushButton("Refresh snapshot", content)
-        self.status = gui.QLabel("Choose a layer and glyph", content)
-        for widget in (
-            self.target,
-            self.note,
-            self.layer_control,
-            self.glyph_control,
-            self.capture_button,
-            self.refresh_button,
-            self.status,
-        ):
-            self.layout.addWidget(widget)
+        self.refresh_button = self.capture_button  # a new capture is the refresh
+        self.status.setText("Choose a layer and glyph")
+        _lab_layouts.detached(self)
+        self.window_label = label
         if self.font is not None:
             self.font._check()
             self.layer_control.addItems(list(self.font._backend.layer_names()))
@@ -114,7 +109,6 @@ class DetachedTransform:
             self.glyph_control.currentIndexChanged, lambda *args: self._choose(False)
         )
         self.scope.connect(self.capture_button.clicked, lambda *args: self.capture())
-        self.scope.connect(self.refresh_button.clicked, lambda *args: self.capture())
         self.scope.connect(content.finished, self._finished, closing=True)
         self.scope.connect(
             content.destroyed, lambda *args: self._destroyed(True), closing=True
@@ -179,6 +173,8 @@ class DetachedTransform:
 
     def _retire(self) -> None:
         """Fence and clear the old target before any new target/source read."""
+        from fontlabapp.fontui import _lab_layouts
+
         self.valid, self.published_generation = False, None
         self.generation += 1
         stage = self.active
@@ -190,6 +186,7 @@ class DetachedTransform:
                 stage.before.fail(RuntimeError("Snapshot target changed"))
         finally:
             self._fence_stage(stage)
+            _lab_layouts.drop_stage(stage)
             if stage not in self.retired:
                 self.retired.append(stage)
             self.active = None
@@ -285,7 +282,7 @@ class DetachedTransform:
     def _build_stage(self, stage: Any) -> None:
         from fontlab_fontport.live import RFont
         from fontlab_fontport.memory import UFOBackend
-        from fontlabapp.fontui import transform_editor, glyph_sequence
+        from fontlabapp.fontui import glyph_sequence, _lab_layouts, transform_editor
 
         for model in stage.models:
             backend = UFOBackend(model)
@@ -305,6 +302,7 @@ class DetachedTransform:
         stage.editor.glyph_control.setEnabled(False)
         self._check_stage(stage)
         self.layout.addWidget(stage.editor.widget)
+        self._check_stage(stage)
         self._check_stage(stage)
         for index, font in enumerate(stage.fonts):
             peer = glyph_sequence(font, parent=self.content)
@@ -328,6 +326,8 @@ class DetachedTransform:
                 stage.name
             ]:
                 raise ValueError("The selected name cannot be represented by the proof")
+        _lab_layouts.detached_stage(self, stage)
+        self._check_stage(stage)
 
     def _publish(self, stage: Any, recipe: Any, glyph: Any) -> None:
         if self._closing or stage.retired or stage is not self.active:
@@ -369,7 +369,7 @@ class DetachedTransform:
                 raise ValueError("The detached result was not published")
             self.valid, self.published_generation = True, stage.generation
             self.status.setText(
-                f"Detached snapshot: {stage.layer} / {stage.name}; Refresh reads the captured font"
+                f"Detached snapshot: {stage.layer} / {stage.name}; Capture reads the font again"
             )
         except Exception as error:
             if not self._closing and not stage.after.closed:
@@ -505,6 +505,9 @@ class DetachedTransform:
         if not complete:
             return False
         self._released = True
+        from .hosting import leave_tool
+
+        leave_tool(self)
         _HANDLES.remove(self)
         self.font = self.owned = None
         return True
@@ -514,6 +517,8 @@ def show(font: Any, parent: Any = None) -> DetachedTransform:
     """Open one retained explicit-target preview over the exact borrowed font."""
     from fontlabapp import _native
     from fontlabapp.qt.safe import main_window
+    from fontlabapp.fontui import _lab_layouts
+    from fontlabapp.fontui.hosting import open_tool
     from fontlabapp.qt.widgets import create_dialog
 
     qt = _native("PythonQt")
@@ -522,7 +527,13 @@ def show(font: Any, parent: Any = None) -> DetachedTransform:
     owner._busy = 1
     try:
         host = parent if parent is not None else main_window(_native("fontlab"), qt)
-        owner.owned = create_dialog(host, "Detached Transform Preview", owner.build)
+        owner.owned = create_dialog(
+            host, "Detached Transform Preview", owner.build, compact=False
+        )
+        _lab_layouts.name_window(
+            owner, owner.owned.widget, "Detached Transform Preview", owner.window_label
+        )
+        open_tool(owner)
     except BaseException as error:
         owner.problems.append(error)
         owner._remember_failure(error)

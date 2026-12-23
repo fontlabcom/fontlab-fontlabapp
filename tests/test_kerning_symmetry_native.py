@@ -147,7 +147,7 @@ def test_public_report_has_complete_diagnostics_and_no_output_write(monkeypatch)
     )
     model.show()
     data, settings = reports_seen[0]
-    assert settings == {"title": model.TITLE, "key": model.KEY}
+    assert settings == {"title": model.TITLE, "key": model.KEY, "glyphs": True}
     assert data["applied"] and data["targets"] == list(model.TOKENS)
     assert data["masters"][0]["mismatches"][0]["requested_value"] == -17
 

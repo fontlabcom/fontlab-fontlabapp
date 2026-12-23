@@ -33,26 +33,28 @@ class _Comparison:
 
     def build(self, content: Any) -> None:
         from fontlabapp.fontui import glyph_sequence
+        from fontlabapp.fontui.hosting import add_sequence, host_tool
+        from fontlabapp.qt.help import set_help
         from fontlabapp.fontui.sequence import NativeFontBackend, RFont
 
         gui = self.qt.QtGui
-        layout = gui.QVBoxLayout(content)
         self.scope.connect(content.finished, self.release, closing=True)
         self.scope.connect(content.destroyed, self._destroyed, closing=True)
-        note = gui.QLabel(
-            "Compare registered FontLab master widths. This reads stored native "
-            "backend state, not unfinished edits held in another scripting wrapper. "
-            "Ordinary UFO fonts have no registered FontLab master identity.",
-            content,
-        )
-        note.setWordWrap(True)
-        layout.addWidget(note)
-        self.diagnostic = gui.QLabel("", content)
-        layout.addWidget(self.diagnostic)
-        self.table = gui.QTableWidget(0, 2, content)
+        host_tool(self, content, "Master widths", "text")
+        box = self.page.widget
+        self.diagnostic = self.status
+        self.table = gui.QTableWidget(0, 2, box)
         self.table.setHorizontalHeaderLabels(["Master", "Advance width"])
         self.table.setEditTriggers(gui.QAbstractItemView.NoEditTriggers)
-        layout.addWidget(self.table)
+        self.table.horizontalHeader().setStretchLastSection(True)
+        self.table.verticalHeader().setVisible(False)
+        set_help(
+            self.table,
+            "Master widths",
+            "The advance width of the glyph in each master, as stored in the open font. "
+            "Click a glyph in the preview to choose it.",
+        )
+        self.page.process.addWidget(self.table, 1)
         try:
             if not isinstance(self.font, RFont) or not isinstance(
                 self.font._backend, NativeFontBackend
@@ -68,10 +70,11 @@ class _Comparison:
         except Exception as error:
             self.diagnostic.setText(str(error))
             return
-        self.sequence = glyph_sequence(self.view, content, self.select)
+        self.sequence = glyph_sequence(self.view, box, self.select)
         if self._closing:
             raise RuntimeError("Master width comparison closed during construction")
-        layout.addWidget(self.sequence.widget)
+        add_sequence(self, self.sequence)
+        self.fly.set_actions(self.page, refresh=self.sequence.refresh, primary="refresh")
         self.sequence.on_update = self.update
         self.update(self.sequence)
 
@@ -283,6 +286,9 @@ class _Comparison:
             self.sequence = self.view = self.font = self.backend = None
             self.target = self.occurrence = None
             self._released = True
+            from .hosting import leave_tool
+
+            leave_tool(self)
             if self in _HANDLES:
                 _HANDLES.remove(self)
         return complete
@@ -292,6 +298,7 @@ def show(font: Any, parent: Any = None) -> _Comparison:
     """Borrow one explicit registered font; never switch or close its document."""
     from fontlabapp import _native
     from fontlabapp.qt.safe import main_window
+    from fontlabapp.fontui.hosting import open_tool
     from fontlabapp.qt.widgets import create_dialog, OwnedWidget
     from fontlabapp.fontui.lifecycle import Owned
 
@@ -300,7 +307,10 @@ def show(font: Any, parent: Any = None) -> _Comparison:
     _HANDLES.append(owner)
     try:
         host = parent if parent is not None else main_window(_native("fontlab"), qt)
-        owner.owned = create_dialog(host, "Master Width Comparison", owner.build)
+        owner.owned = create_dialog(
+            host, "Master Width Comparison", owner.build, compact=False
+        )
+        open_tool(owner)
     except BaseException as error:
         owner.problems.append(error)
         pending = [error]

@@ -41,6 +41,7 @@ def render(paths: tuple) -> str:
 def show() -> Any:
     """Open the shared owned Refresh/Close report through Fly/App dispatch."""
     from fontlabapp.proof.reports.specialized_ui import SvgPathCommandsDialog
-    from fontlabapp.core.scripting import show_script_dialog
+    from fontlabapp.fontui._tool_layouts import snapshot
+    from fontlabapp.fontui.hosting import show_hosted
 
-    return show_script_dialog(SvgPathCommandsDialog, SvgPathCommandsDialog.KEY)
+    return show_hosted(SvgPathCommandsDialog, SvgPathCommandsDialog.KEY, snapshot)

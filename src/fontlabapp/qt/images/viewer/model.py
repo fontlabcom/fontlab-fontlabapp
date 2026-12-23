@@ -26,11 +26,13 @@ def _show(part: int) -> Any:
         raise RuntimeError("Open reference image viewers on the main UI thread.")
     from fontlabapp import _native
     from fontlabapp.qt.images.viewer.ui import panel_type
-    from fontlabapp.core.scripting import show_script_dialog
+    from fontlabapp.fontui._tool_layouts import reference_image
+    from fontlabapp.fontui.hosting import show_hosted
 
     qt = _native("PythonQt")
-    return show_script_dialog(
-        panel_type(qt.QtCore, qt.QtGui, part), f"reference_image_{part}"
+    return show_hosted(
+        panel_type(qt.QtCore, qt.QtGui, part), f"reference_image_{part}",
+        reference_image,
     )
 
 

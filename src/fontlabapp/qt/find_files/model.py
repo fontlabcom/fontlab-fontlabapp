@@ -17,14 +17,16 @@ __all__ = ["Search", "show", "show_bytes"]
 def show() -> Any:
     """Open the decoded UTF8/incremental-table profile for real user directories."""
     from fontlabapp.qt.find_files.ui import dialog_type
-    from fontlabapp.core.scripting import show_script_dialog
+    from fontlabapp.fontui._tool_layouts import find_files
+    from fontlabapp.fontui.hosting import show_hosted
 
-    return show_script_dialog(dialog_type("text"), "find-font-files-text")
+    return show_hosted(dialog_type("text"), "find-font-files-text", find_files)
 
 
 def show_bytes() -> Any:
     """Open the exact UTF8-byte/final-table profile with query histories."""
     from fontlabapp.qt.find_files.ui import dialog_type
-    from fontlabapp.core.scripting import show_script_dialog
+    from fontlabapp.fontui._tool_layouts import find_files
+    from fontlabapp.fontui.hosting import show_hosted
 
-    return show_script_dialog(dialog_type("bytes"), "find-font-files-bytes")
+    return show_hosted(dialog_type("bytes"), "find-font-files-bytes", find_files)

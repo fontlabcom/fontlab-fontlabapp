@@ -157,7 +157,7 @@ def show() -> Any:
     except Exception as error:  # noqa: BLE001 - native errors belong in the owned result
         report = {"error": str(error)}
     try:
-        return show_report(report, title=TITLE, key=KEY)
+        return show_report(report, title=TITLE, key=KEY, glyphs=True)
     except Exception as error:
         if report.get("applied"):
             raise RuntimeError(

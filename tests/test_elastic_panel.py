@@ -4,6 +4,7 @@
 from types import SimpleNamespace as NS
 from unittest.mock import Mock
 
+from _hosting_fake import plain_hosting
 import pytest
 from fontlabapp.components.graph.elastic.ui import panel_type
 from fontlabapp.components.graph.elastic.physics import Graph, fixed
@@ -262,6 +263,7 @@ def test_public_lazy_fly_route_and_thread_guard(monkeypatch):
 
     calls = []
     monkeypatch.setattr(fontlabapp, "_native", lambda n: NS(QtCore=QtCore, QtGui=GUI))
+    plain_hosting(monkeypatch)
     monkeypatch.setattr(
         module, "panel_type", lambda *args: lambda parent, capture, part: part
     )

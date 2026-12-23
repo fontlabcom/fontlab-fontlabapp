@@ -26,22 +26,30 @@ class TabularAudit:
         self._stranded = None
 
     def build(self, content: Any) -> None:
-        from . import font_browser
+        from . import _construct
+        from .fonts import FontBrowser
+        from .hosting import GlyphPane, add_browser, add_text, host_tool
 
         gui = self.qt.QtGui
-        layout = gui.QVBoxLayout(content)
-        self.comparison, self.status = gui.QLabel(content), gui.QLabel(content)
-        self.refresh_button = gui.QPushButton("Refresh open fonts", content)
-        for widget in (self.refresh_button, self.comparison, self.status):
-            layout.addWidget(widget)
+        host_tool(self, content, "Tabular widths")
+        box = self.page.widget
+        self.comparison = gui.QLabel(box)
+        self.refresh_button = self.fly.refresh_button
+        add_text(
+            self,
+            self.comparison,
+            "Widths",
+            "The advance width of each selected glyph, compared with the first one.",
+        )
         self.scope.connect(content.finished, self._finished, closing=True)
         self.scope.connect(content.destroyed, self._destroyed, closing=True)
-        self.browser = font_browser(self.world.AllFonts(), parent=content)
+        self.browser = _construct(
+            FontBrowser, self.world.AllFonts(), box, None, True, GlyphPane
+        )
         glyphs = self.browser.browser
         glyphs.on_selection = self.selected
         glyphs.glyph_list.setSelectionMode(gui.QAbstractItemView.ExtendedSelection)
-        layout.addWidget(self.browser.widget)
-        self.scope.connect(self.refresh_button.clicked, lambda *args: self.refresh())
+        add_browser(self, self.browser, self.refresh)
         glyphs.selection_changed()
 
     def _clear(self, reason: str) -> None:
@@ -156,6 +164,9 @@ class TabularAudit:
         if not complete:
             return False
         self._released = True
+        from .hosting import leave_tool
+
+        leave_tool(self)
         self._failed_owners.clear()
         _HANDLES.remove(self)
         self.world = self.browser = self.owned = self.report = None
@@ -169,12 +180,15 @@ def show(world: Any, parent: Any = None) -> TabularAudit:
     from fontlabapp.qt.safe import main_window
     from fontlabapp.qt.widgets import create_dialog
 
+    from .hosting import open_tool
+
     qt = _native("PythonQt")
     owner = TabularAudit(qt, world)
     _HANDLES.append(owner)
     try:
         host = parent if parent is not None else main_window(_native("fontlab"), qt)
-        owner.owned = create_dialog(host, "Tabular Width Audit", owner.build)
+        owner.owned = create_dialog(host, "Tabular Width Audit", owner.build, compact=False)
+        open_tool(owner)
     except BaseException as error:
         owner.problems.append(error)
         from fontlabapp.qt.widgets import OwnedWidget

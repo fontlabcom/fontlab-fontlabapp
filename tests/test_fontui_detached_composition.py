@@ -24,13 +24,13 @@ def test_window_when_compact_then_host_margin_is_six_and_embedded_previews_are_z
 ):
     owner = capture(scene)
     stage = owner.active
-    margins = owner.layout.contentsMargins()
+    margins = owner.page.layout.contentsMargins()
     assert (margins.left(), margins.top(), margins.right(), margins.bottom()) == (
         6,
         6,
         6,
         6,
-    ), "the previews sit 6 px from the window edge, never against it"
+    ), "the controls and both proofs sit 6 px from the window edge"
     for peer in (stage.before, stage.after):
         inner = peer.widget.layout().contentsMargins()
         assert inner.left() == 0, "an embedded preview adds no second margin"

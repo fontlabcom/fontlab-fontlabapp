@@ -733,13 +733,15 @@ def test_window_when_compact_then_host_margin_is_six_and_embedded_preview_is_zer
     comparison,
 ):
     owner, _, _, _, _ = comparison
-    host = owner.sequence.widget.parentWidget().layout()
-    margins = host.contentsMargins()
+    # The preview itself touches the edge (issues/spec/fly.md); the controls do not.
+    margins = owner.page.layout.contentsMargins()
     assert (margins.left(), margins.top(), margins.right(), margins.bottom()) == (
         6,
         6,
         6,
         6,
-    ), "the preview sits 6 px from the window edge, never against it"
+    ), "the controls sit 6 px from the window edge"
+    foot = owner.sequence.text_control.parentWidget().layout().contentsMargins()
+    assert (foot.left(), foot.right()) == (6, 6), "so does the row under the preview"
     inner = owner.sequence.widget.layout().contentsMargins()
     assert inner.left() == 0, "the embedded sequence adds no second margin"

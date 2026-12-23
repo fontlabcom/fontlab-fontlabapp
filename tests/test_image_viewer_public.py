@@ -5,6 +5,7 @@ import importlib
 import sys
 from types import SimpleNamespace as NS
 from unittest.mock import Mock
+from _hosting_fake import plain_hosting
 import pytest
 import fontlabapp
 from fontlabapp.qt.images.viewer import model as image_viewer
@@ -13,6 +14,7 @@ from test_spacing_worksheet import drain, valid
 
 
 def test_public_profiles_use_existing_runtime_and_fontlab_parent(monkeypatch):
+    plain_hosting(monkeypatch)
     scripts = importlib.import_module("fontlabapp.core.scripting")
     parent = GUI.QWidget()
     native = NS(MainWindow=lambda: parent)

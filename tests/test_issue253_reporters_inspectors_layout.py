@@ -8,25 +8,13 @@ from pathlib import Path
 from types import SimpleNamespace as NS
 
 import pytest
+from _hosting_fake import fresh_modules
 from test_filter_table_dialog import APP, QtCore, QtGui, QtWidgets
 from test_fontui_glyph_metrics import owned_font
 from test_fontui_node_counts_masters import model
 from fontlabapp.qt.properties import value
 
-MODULES = tuple(
-    "fontlabapp.fontui." + name
-    for name in (
-        "lifecycle",
-        "native",
-        "preview",
-        "glyph_metrics",
-        "node_counts_masters",
-        "sequence",
-        "sequence_canvas",
-        "anchor_components",
-        "unicode_order",
-    )
-)
+PREFIXES = ("fontlabapp.fontui.", "fontlabapp.studios.")
 
 
 @pytest.fixture(
@@ -69,15 +57,12 @@ def real_qt(monkeypatch, request):
         gui.QCheckBox = Checkbox
     qt = NS(QtGui=gui, QtCore=QtCore, owners=[], shape=shape)
     monkeypatch.setitem(sys.modules, "PythonQt", qt)
-    for name in MODULES:
-        monkeypatch.delitem(sys.modules, name, raising=False)
-    yield qt, points
-    for owner, dialog in reversed(qt.owners):
-        owner.release() if hasattr(owner, "release") else owner.close()
-        dialog.deleteLater()
-    QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
-    for name in MODULES:
-        sys.modules.pop(name, None)
+    with fresh_modules(PREFIXES):
+        yield qt, points
+        for owner, dialog in reversed(qt.owners):
+            owner.release() if hasattr(owner, "release") else owner.close()
+            dialog.deleteLater()
+        QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
     APP.setFont(before)
 
 
@@ -285,8 +270,27 @@ def test_available_geometry_when_no_screen_exists_then_none_so_fit_is_skipped(sc
     assert ReportersPanel._available_geometry(owner, NS(screen=lambda: None)) is None
 
 
+def bar_controls(owner):
+    """The controls under the preview, then the buttons of the window."""
+    bar = owner.fly.bar
+    return [bar.menu_button, owner.fly.refresh_button, owner.fly.close_button]
+
+
+def assert_fly_areas(dialog, browser, tables):
+    """The preview is on top at full width; the list and the reports share the rest."""
+
+    def box(widget):
+        return QtCore.QRect(widget.mapTo(dialog, QtCore.QPoint()), widget.size())
+
+    preview, glyphs = box(browser.preview.widget), box(browser.glyph_list)
+    assert preview.width() >= dialog.width() * 0.9 and preview.height() >= 120, preview
+    assert preview.bottom() < glyphs.top()
+    for table in tables:
+        assert box(table).left() > glyphs.right() and box(table).top() > preview.bottom()
+
+
 @pytest.mark.parametrize("name", ["glyph_metrics", "node_counts_masters"])
-def test_inspector_when_small_display_then_real_preview_right_and_details_left(
+def test_inspector_when_small_display_then_preview_on_top_and_details_beside_the_list(
     real_qt, name
 ):
     qt, points = real_qt
@@ -309,24 +313,15 @@ def test_inspector_when_small_display_then_real_preview_right_and_details_left(
     APP.processEvents()
     snapshot(dialog, name + "-" + qt.shape + "-initial", points)
     preview = browser.preview
-    canvas = preview.canvas
-    assert (
-        canvas.mapTo(dialog, QtCore.QPoint()).x()
-        >= browser.glyph_list.mapTo(
-            dialog, QtCore.QPoint(browser.glyph_list.width(), 0)
-        ).x()
-    )
-    assert canvas.height >= 200
-    assert canvas.width >= dialog.width() * 0.4
+    assert_fly_areas(dialog, browser, [owner.table])
     assert dialog.width() <= 800 and dialog.height() <= 600, dialog.size()
     assert owner.table.topLevelItemCount() == (5 if name == "glyph_metrics" else 2)
-    assert preview.data is not None
+    assert preview.model.data is not None
     for widget in [
         browser.filter_control,
         browser.mode_control,
         browser.size_control,
-        *preview.zoom_buttons.values(),
-        *preview.option_controls.values(),
+        *bar_controls(owner),
     ]:
         rect = QtCore.QRect(widget.mapTo(dialog, QtCore.QPoint()), widget.size())
         assert (
@@ -353,7 +348,7 @@ def test_inspector_when_small_display_then_real_preview_right_and_details_left(
 
 
 @pytest.mark.parametrize("name", ["anchor_components", "unicode_order"])
-def test_font_ui_lab_when_reports_beside_preview_then_controls_and_records_survive(
+def test_font_ui_lab_when_reports_beside_the_list_then_controls_and_records_survive(
     real_qt,
     monkeypatch,
     name,
@@ -407,23 +402,15 @@ def test_font_ui_lab_when_reports_beside_preview_then_controls_and_records_survi
         if name == "anchor_components"
         else [owner.metadata_table]
     )
-    canvas = browser.preview.canvas
     assert dialog.width() <= 800 and dialog.height() <= 600, dialog.size()
-    canvas_x = canvas.mapTo(dialog, QtCore.QPoint()).x()
-    for table in tables:
-        right = table.mapTo(dialog, QtCore.QPoint(table.width(), 0)).x()
-        assert right <= canvas_x, "Reports must be beside the preview"
-    assert canvas.height >= 220 and canvas.width >= dialog.width() * 0.4
+    assert_fly_areas(dialog, browser, tables)
     assert browser.glyph_list.height() >= browser.glyph_list.sizeHintForRow(0)
-    assert browser.preview.data is not None
-    assert browser.preview.widget.findChildren(QtWidgets.QScrollArea) == []
+    assert browser.preview.model.data is not None
     controls = [
         browser.filter_control,
         browser.mode_control,
         browser.size_control,
-        browser.preview.zoom_control,
-        *browser.preview.zoom_buttons.values(),
-        *browser.preview.option_controls.values(),
+        *bar_controls(owner),
     ]
     browser.mode_control.setCurrentIndex(1)
     browser.mode_control.setCurrentIndex(0)
@@ -432,9 +419,6 @@ def test_font_ui_lab_when_reports_beside_preview_then_controls_and_records_survi
     assert browser.glyph_list.count() == 1
     browser.filter_control.setText("")
     assert browser.glyph_list.count() == 2
-    for text in ("+", "−", "Fit"):
-        browser.preview.zoom_buttons[text].click()
-    assert browser.preview.zoom == 1.0
     if name == "anchor_components":
         assert owner.anchor_rows == (
             ("top", 100, 700),
@@ -446,11 +430,6 @@ def test_font_ui_lab_when_reports_beside_preview_then_controls_and_records_survi
         browser.glyph_list.item(1).setSelected(True)
         assert owner.component_rows == (("A", transform),)
         assert owner.component_table.topLevelItem(0).text(1) == str(transform)
-        for checkbox in browser.preview.option_controls.values():
-            initial = checkbox.isChecked()
-            checkbox.click()
-            assert checkbox.isChecked() is not initial
-            checkbox.click()
     else:
         seq = owner.sequence
         controls += [
@@ -506,7 +485,7 @@ def test_font_ui_lab_when_reports_beside_preview_then_controls_and_records_survi
                     table.header().sectionViewportPosition(table.columnCount() - 1)
                     < table.viewport().width()
                 )
-        assert browser.preview.data is not None
+        assert browser.preview.model.data is not None
         if name == "unicode_order":
             assert owner.occurrence_index == 2 and "U+1F600" in str(owner.selected_rows)
     snapshot(dialog, name + "-" + fixture.shape + "-resized", points)

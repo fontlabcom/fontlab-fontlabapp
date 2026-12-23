@@ -7,10 +7,11 @@ from PythonQt import QtGui
 from fontlabapp.fontui.lifecycle import Owned, follow_changes
 from fontlabapp.fontui.model import FontListState
 from fontlabapp.fontui.native import Browser
+from fontlabapp.qt.help import set_help
 
 
 class FontBrowser(Owned):
-    def __init__(self, fonts=(), parent=None, on_activate=None, follow=True):
+    def __init__(self, fonts=(), parent=None, on_activate=None, follow=True, view=None):
         super().__init__(parent)
         self.state = FontListState(fonts)
         self.count_label = QtGui.QLabel(self.widget)
@@ -20,9 +21,16 @@ class FontBrowser(Owned):
         self.font_list = QtGui.QListWidget(self.widget)
         self.font_list.setAccessibleName("Fonts")
         self.layout.addWidget(self.font_list)
+        set_help(
+            sort_button, "Sort fonts by name", "Lists the open fonts in order of their names."
+        )
+        set_help(self.font_list, "Fonts", "Click a font to list its glyphs below.")
         from . import _construct
 
-        self.browser = _construct(Browser, None, self.widget, on_activate, False, False)
+        extra = () if view is None else (None, view)
+        self.browser = _construct(
+            Browser, None, self.widget, on_activate, False, False, *extra
+        )
         self.layout.addWidget(self.browser.widget)
         self.connect(sort_button.clicked, lambda *args: self.sort())
         self.connect(self.font_list.currentRowChanged, self.select)
@@ -43,7 +51,8 @@ class FontBrowser(Owned):
             )
         finally:
             self.font_list.blockSignals(False)
-        self.count_label.setText(f"{len(self.state.fonts)} fonts")
+        count = len(self.state.fonts)
+        self.count_label.setText("1 font" if count == 1 else f"{count} fonts")
         self._update_browser()
 
     def _update_browser(self):

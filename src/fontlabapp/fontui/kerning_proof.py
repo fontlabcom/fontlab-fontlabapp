@@ -25,10 +25,13 @@ class KerningProof:
 
     def build(self, content: Any) -> None:
         from . import kerning_editor
+        from . import _lab_layouts
+        from .hosting import host_tool
         from .model import FontListState
 
         gui = self.qt.QtGui
-        layout = gui.QVBoxLayout(content)
+        host_tool(self, content, "Pairs", "text")
+        box = self.page.widget
         self.target = gui.QLabel(content)
         try:
             label = (
@@ -39,18 +42,11 @@ class KerningProof:
         except Exception as error:
             label = f"Target unavailable: {error}"
         self.target.setText(label)
-        layout.addWidget(self.target)
-        note = gui.QLabel(
-            "Font captured at launch; native edits follow that font's current master. "
-            "Apply and Delete change kerning. Closing this window leaves the font open.",
-            content,
-        )
-        note.setWordWrap(True)
-        layout.addWidget(note)
+        self.window_label = label
         self.scope.connect(content.finished, self._finished, closing=True)
         self.scope.connect(content.destroyed, self._destroyed, closing=True)
-        self.editor = kerning_editor(self.font, parent=content)
-        layout.addWidget(self.editor.widget)
+        self.editor = kerning_editor(self.font, parent=box)
+        _lab_layouts.kerning(self, self.editor)
 
     def _fence(self) -> None:
         self._closing = True
@@ -109,6 +105,9 @@ class KerningProof:
         if not complete:
             return False
         self._released = True
+        from .hosting import leave_tool
+
+        leave_tool(self)
         self._failed_owners.clear()
         _HANDLES.remove(self)
         self.font = self.editor = self.owned = self.target = None
@@ -121,13 +120,22 @@ def show(font: Any, parent: Any = None) -> KerningProof:
     from fontlabapp.qt.safe import main_window
     from fontlabapp.qt.widgets import create_dialog
 
+    from . import _lab_layouts
+    from .hosting import open_tool
+
     qt = _native("PythonQt")
     owner = KerningProof(qt, font)
     _HANDLES.append(owner)
     owner._busy = 1
     try:
         host = parent if parent is not None else main_window(_native("fontlab"), qt)
-        owner.owned = create_dialog(host, "Kerning Proof Workbench", owner.build)
+        owner.owned = create_dialog(
+            host, "Kerning Proof Workbench", owner.build, compact=False
+        )
+        _lab_layouts.name_window(
+            owner, owner.owned.widget, "Kerning Proof Workbench", owner.window_label
+        )
+        open_tool(owner)
     except BaseException as error:
         owner.problems.append(error)
         from fontlabapp.qt.widgets import OwnedWidget

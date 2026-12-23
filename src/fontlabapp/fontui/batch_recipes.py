@@ -24,22 +24,14 @@ class _Workbench:
         self._dispatching = False
 
     def build(self, content: Any) -> None:
-        from fontlabapp.fontui import transform_editor, batch_panel
+        from fontlabapp.fontui import batch_panel, _lab_layouts, transform_editor
+        from fontlabapp.fontui.hosting import host_tool
 
-        gui = self.qt.QtGui
-        layout = gui.QVBoxLayout(content)
+        host_tool(self, content, "Batch", None)
+        box = self.page.widget
         self.scope.connect(content.finished, self.release, closing=True)
         self.scope.connect(content.destroyed, self._destroyed, closing=True)
-        note = gui.QLabel(
-            "Edit an affine recipe; no font or geometry preview is opened. "
-            "Choose source UFO directories, a destination and an external Python "
-            "with Fontport. Start writes new UFOs without overwriting existing "
-            "files. Cancel stops between files; completed outputs remain.",
-            content,
-        )
-        note.setWordWrap(True)
-        layout.addWidget(note)
-        self.editor = transform_editor(None, parent=content)
+        self.editor = transform_editor(None, parent=box)
         self.peers.append(("editor", self.editor))
         if self._closing:
             raise RuntimeError("Workbench closed during construction")
@@ -56,12 +48,11 @@ class _Workbench:
             *(button for key, button in self.editor.buttons.items() if key != "reset"),
         ):
             control.hide()
-        layout.addWidget(self.editor.widget)
-        self.panel = batch_panel(self.recipe, parent=content, python=self.python)
+        self.panel = batch_panel(self.recipe, parent=box, python=self.python)
         self.peers.append(("panel", self.panel))
         if self._closing:
             raise RuntimeError("Workbench closed during construction")
-        layout.addWidget(self.panel.widget)
+        _lab_layouts.batch(self)
 
     def recipe(self) -> Any:
         """Read the real controls once; a fenced workbench cannot start a run."""
@@ -159,6 +150,9 @@ class _Workbench:
             self._releasing = False
         if complete:
             self._released = True
+            from .hosting import leave_tool
+
+            leave_tool(self)
             _HANDLES.remove(self)
         return complete
 
@@ -187,6 +181,7 @@ def show(parent: Any = None, python: str | None = None) -> _Workbench:
     """Open a retained recipe-only window; Start is the only batch-write action."""
     from fontlabapp import _native
     from fontlabapp.qt.safe import main_window
+    from fontlabapp.fontui.hosting import open_tool
     from fontlabapp.qt.widgets import create_dialog
 
     qt = _native("PythonQt")
@@ -194,7 +189,10 @@ def show(parent: Any = None, python: str | None = None) -> _Workbench:
     _HANDLES.append(owner)
     try:
         host = parent if parent is not None else main_window(_native("fontlab"), qt)
-        owner.owned = create_dialog(host, "Batch UFO Recipe Workbench", owner.build)
+        owner.owned = create_dialog(
+            host, "Batch UFO Recipe Workbench", owner.build, compact=False
+        )
+        open_tool(owner)
     except BaseException as error:
         owner.problems.append(error)
         owner._remember_failure(error)

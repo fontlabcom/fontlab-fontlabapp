@@ -8,6 +8,7 @@ import sys
 from types import SimpleNamespace as NS
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+from _hosting_fake import plain_hosting
 import pytest
 from fontlabapp.masters.layers.compatibility.model import GlyphLayers, Layer
 from fontlabapp.qt.help import missing_help
@@ -101,6 +102,7 @@ def test_owned_panel_when_refresh_failure_close_then_full_lifecycle(panel):
 
 @pytest.mark.parametrize("kind", ["master_node_report", "svg_path_commands"])
 def test_show_when_fly_public_dispatch_then_shared_registry(kind, monkeypatch):
+    plain_hosting(monkeypatch)
     api = importlib.import_module(_module_name(kind))
     assert importlib.import_module("fly.ap." + kind).show is api.show
     from fontlabapp.core import scripting

@@ -16,6 +16,7 @@ from PythonQt import QtCore, QtGui
 
 from .lifecycle import Owned, follow_changes, native_ids
 from fontlabapp.qt.compact import MARGIN, compact_layout
+from fontlabapp.qt.help import set_help
 from .model import outline
 from .sequence_canvas import create_canvas, prepare, reveal
 
@@ -68,6 +69,7 @@ class Sequence(Owned):
         self.text_control = QtGui.QLineEdit(self.widget)
         label = QtGui.QLabel("Sequence text or /glyph names", self.widget)
         label.setBuddy(self.text_control)
+        self.text_label = label
         self.layout.addWidget(label)
         self.layout.addWidget(self.text_control)
         toolbar = QtGui.QHBoxLayout()
@@ -76,6 +78,23 @@ class Sequence(Owned):
         self._size_and_kerning(toolbar)
         self.diagnostic = QtGui.QLabel(self.widget)
         self.layout.addWidget(self.diagnostic)
+        for control, name, text in (
+            (
+                self.text_control,
+                "Text",
+                "The text of the preview. Write a glyph name after a slash, such as /a.sc.",
+            ),
+            (
+                self.mode_control,
+                "Text or glyph names",
+                "Text turns characters into glyphs. Glyph names expects /names only.",
+            ),
+            (self.direction_control, "Direction", "The reading direction of the text."),
+            (self.size_control, "Size", "The size of the text, in pixels for one em."),
+            (self.kerning_control, "Apply kerning", "Shows the text with or without kerning."),
+            (self.wrap_control, "Wrap lines", "Breaks a long text at the width of the view."),
+        ):
+            set_help(control, name, text)
         self.connect(self.text_control.textChanged, self.refresh)
         self.connect(self.mode_control.currentIndexChanged, self.refresh)
         self.connect(self.direction_control.currentIndexChanged, self.refresh)

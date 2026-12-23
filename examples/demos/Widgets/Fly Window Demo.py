@@ -18,6 +18,7 @@ PARTS = (
     ("fly.ap.fontui.fly", "the window content: preview, tabs, status, buttons"),
     ("fly.ap.fontui.fly_page", "the areas of one tab and its inputs"),
     ("fly.ap.fontui.fly_windows", "the floating and the modal window"),
+    ("fly.ap.fontui.hosting", "the same content in a dialog a tool already owns"),
     ("fly.ap.fontui.ttext", "the preview"),
     ("fly.ap.fontui.ttext_bar", "the controls below the preview"),
     ("fly.ap.fontui.ttext_model", "lines, style and layout of the preview"),

@@ -170,7 +170,7 @@ def test_overview_when_construction_fails_then_owner_released(
     monkeypatch.setattr(
         widgets,
         "create_dialog",
-        lambda *args: (_ for _ in ()).throw(ValueError("build")),
+        lambda *args, **kwargs: (_ for _ in ()).throw(ValueError("build")),
     )
     with pytest.raises(ValueError, match="build"):
         env.module.show(World(Font()), env.parent)
@@ -244,7 +244,7 @@ def test_overview_when_failed_cleanup_then_primary_error_and_owner_retained(
     monkeypatch.setattr(
         widgets,
         "create_dialog",
-        lambda *args: (_ for _ in ()).throw(ValueError("primary")),
+        lambda *args, **kwargs: (_ for _ in ()).throw(ValueError("primary")),
     )
     original = env.module.OpenFontsOverview.release
 

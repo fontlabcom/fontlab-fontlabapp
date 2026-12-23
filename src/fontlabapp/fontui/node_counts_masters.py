@@ -9,6 +9,8 @@ from .glyph_metrics import MetricsInspector
 
 _HANDLES = []
 
+from fontlabapp.qt.help import set_help
+
 __all__ = ("show",)
 
 
@@ -72,22 +74,26 @@ class NodeCounts(MetricsInspector):
 
     def build(self, content: Any) -> None:
         from . import _construct
+        from .hosting import GlyphPane, add_browser, host_tool
         from .native import Browser
 
         gui = self.qt.QtGui
-        layout = gui.QVBoxLayout(content)
-        details = gui.QWidget(content)
-        detail_layout = gui.QVBoxLayout(details)
-        detail_layout.setContentsMargins(0, 0, 0, 0)
-        self.comparison, self.status = gui.QLabel(details), gui.QLabel(details)
+        host_tool(self, content, "Node counts")
+        box, process = self.page.widget, self.page.process
+        self.comparison = gui.QLabel(box)
         self.comparison.setWordWrap(True)
-        self.status.setWordWrap(True)
-        self.table = gui.QTreeWidget(details)
+        self.table = gui.QTreeWidget(box)
+        set_help(
+            self.table,
+            "Node counts",
+            "Points, handles, nodes and paths of the glyph in each master. "
+            "The last column is the difference in points from the reference master.",
+        )
         self.table.setRootIsDecorated(False)
         self.table.setHeaderLabels(
             ["Master", "Points", "Handles", "Nodes", "Paths", "Δ"]
         )
-        self.chooser = gui.QComboBox(content)
+        self.chooser = gui.QComboBox(box)
         self.chooser.setAccessibleName("Reference master")
         self.masters = ()
         self.reference = None
@@ -106,19 +112,19 @@ class NodeCounts(MetricsInspector):
         except Exception as error:
             self.masters = ()
             self.status.setText(f"A registered FontLab font is required: {error}")
-        reference_row = gui.QHBoxLayout()
-        reference_row.addWidget(self.chooser)
-        reference_row.addWidget(self.comparison)
-        detail_layout.addLayout(reference_row)
-        detail_layout.addWidget(self.table)
+        self.page.process_row(
+            "Reference master",
+            self.chooser,
+            help="The other masters are compared with this one.",
+        )
+        process.addWidget(self.table, 1)
+        process.addWidget(self.comparison)
         self._wire(content)
         self.scope.connect(self.chooser.currentIndexChanged, self.choose_master)
         self.browser = _construct(
-            Browser, self.font, content, None, False, False, self.selected
+            Browser, self.font, box, None, False, False, self.selected, GlyphPane
         )
-        self.browser.selection_layout.addWidget(details, 2)
-        self.browser.layout.addWidget(self.status)
-        layout.addWidget(self.browser.widget)
+        add_browser(self, self.browser, self.refresh)
 
     def choose_master(self, index: int) -> None:
         if self._closing:
@@ -213,13 +219,16 @@ def show(font: Any, parent: Any = None) -> NodeCounts:
     from fontlabapp.qt.widgets import create_dialog, OwnedWidget
     from .lifecycle import Owned
 
+    from .hosting import open_tool
+
     qt = _native("PythonQt")
     owner = NodeCounts(qt, font)
     owner._busy = False
     _HANDLES.append(owner)
     try:
         host = parent if parent is not None else main_window(_native("fontlab"), qt)
-        owner.owned = create_dialog(host, "Node Counts Across Masters", owner.build)
+        owner.owned = create_dialog(host, "Node Counts Across Masters", owner.build, compact=False)
+        open_tool(owner)
     except BaseException as error:
         owner.problems.append(error)
         pending = [error]

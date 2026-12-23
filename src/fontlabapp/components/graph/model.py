@@ -17,12 +17,14 @@ def _show(part: int) -> Any:
     from fontlabapp import _native
     from fontlabapp.components.graph.native import capture
     from fontlabapp.components.graph.elastic.ui import panel_type
-    from fontlabapp.core.scripting import show_script_dialog
+    from fontlabapp.fontui._tool_layouts import component_graph
+    from fontlabapp.fontui.hosting import show_hosted
 
     qt = _native("PythonQt")
     panel = panel_type(qt.QtCore, qt.QtGui)
-    return show_script_dialog(
-        lambda parent: panel(parent, capture, part), "component_graph" + str(part)
+    return show_hosted(
+        lambda parent: panel(parent, capture, part), "component_graph" + str(part),
+        component_graph,
     )
 
 

@@ -1,6 +1,7 @@
 # this_file: tests/test_extrema_proof.py
 """Real read/choice/per-layer-symbol/tab pipeline through owned native surfaces."""
 
+from _hosting_fake import plain_hosting
 import pytest
 import test_layer_extrema_native as readers
 import test_named_tab
@@ -72,6 +73,7 @@ def test_empty_font_does_not_open_any_tab(scene):
 
 
 def test_public_all_layer_show_uses_shared_owned_registry(monkeypatch):
+    plain_hosting(monkeypatch)
     import sys
     from types import SimpleNamespace
 

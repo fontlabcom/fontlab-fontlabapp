@@ -62,6 +62,8 @@ def preview(actual_qt, native_model, monkeypatch):  # noqa: F811 - imported pyte
                 )
             ]
     api = importlib.import_module("fontlabapp.fontui.interpolation_preview")
+    scripting = importlib.import_module("fontlabapp.core.scripting")
+    monkeypatch.setattr(scripting, "current_package", lambda *args: None)
     owner = api.show(font, parent)
     try:
         yield owner, api, package, registry, parent

@@ -5,6 +5,8 @@
 from dataclasses import dataclass
 from typing import Any
 
+from fontlabapp.qt.help import set_help
+
 __all__ = ("GlyphRecord", "records", "show")
 _HANDLES = []
 
@@ -49,33 +51,37 @@ class UnicodeOrderExplorer:
 
     def build(self, content: Any) -> None:
         from . import _construct
+        from .hosting import GlyphPane, add_browser, flatten, host_tool
         from .native import Browser
         from .sequence import Sequence
 
         gui = self.qt.QtGui
-        layout = gui.QVBoxLayout(content)
-        details = gui.QWidget(content)
-        detail_layout = gui.QVBoxLayout(details)
-        detail_layout.setContentsMargins(0, 0, 0, 0)
-        self.metadata_table, self.status = gui.QTreeWidget(details), gui.QLabel(details)
+        host_tool(self, content, "Unicode and order")
+        box, process = self.page.widget, self.page.process
+        self.metadata_table = gui.QTreeWidget(box)
         self.metadata_table.setHeaderLabels(["Field", "Value"])
-        detail_layout.addWidget(self.metadata_table)
-        detail_layout.addWidget(self.status)
+        self.metadata_table.setRootIsDecorated(False)
+        set_help(
+            self.metadata_table,
+            "Glyph",
+            "Name, place in the font's glyph order and Unicode values of the glyph.",
+        )
         self.sequence = _construct(
-            Sequence, self.font, content, self.sequence_selected, self.sequence_updated
+            Sequence, self.font, box, self.sequence_selected, self.sequence_updated
         )
         self.sequence.layout.setContentsMargins(0, 0, 0, 0)
         self.sequence.scroll.setFrameShape(gui.QFrame.NoFrame)
-        layout.addWidget(self.sequence.widget)
+        flatten(self.sequence, self.metadata_table)
+        process.addWidget(self.sequence.widget, 2)
+        process.addWidget(self.metadata_table, 1)
         try:
             self._set_sequence(tuple(r.name for r in records(self.font)))
         except Exception as error:
             self._clear_occurrence(str(error))
         self.browser = _construct(
-            Browser, self.font, content, None, True, True, self.selected
+            Browser, self.font, box, None, True, True, self.selected, GlyphPane
         )
-        self.browser.selection_layout.addWidget(details, 2)
-        layout.addWidget(self.browser.widget)
+        add_browser(self, self.browser, self.refresh)
         self._building = False
         self._wire(content)
 
@@ -159,12 +165,18 @@ class UnicodeOrderExplorer:
 
     def _fill(self, table: Any, rows: tuple) -> None:
         table.clear()
+        rows = [
+            [", ".join(map(str, v)) if isinstance(v, tuple) else v for v in row]
+            for row in rows
+        ]
         for row in rows:
             table.addTopLevelItem(
                 self.qt.QtGui.QTreeWidgetItem(
                     ["—" if v is None else str(v) for v in row]
                 )
             )
+        for column in range(len(rows[0]) if rows else 0):
+            table.resizeColumnToContents(column)
 
     def _clear_preview(self) -> None:
         if self.browser is not None and not self.browser.closed:
@@ -238,6 +250,9 @@ class UnicodeOrderExplorer:
         if not complete or any(not c._close_complete for c in owners):
             return False
         self._released = True
+        from .hosting import leave_tool
+
+        leave_tool(self)
         self._failed_owners.clear()
         if self in _HANDLES:
             _HANDLES.remove(self)
@@ -252,14 +267,17 @@ def show(font: Any, parent: Any = None) -> UnicodeOrderExplorer:
     from fontlabapp.qt.safe import main_window
     from fontlabapp.qt.widgets import create_dialog
 
+    from .hosting import open_tool
+
     qt = _native("PythonQt")
     owner = UnicodeOrderExplorer(qt, font)
     _HANDLES.append(owner)
     try:
         host = parent if parent is not None else main_window(_native("fontlab"), qt)
         owner.owned = create_dialog(
-            host, "Unicode and Glyph Order Explorer", owner.build
+            host, "Unicode and Glyph Order Explorer", owner.build, compact=False
         )
+        open_tool(owner)
     except BaseException as error:
         owner.problems.append(error)
         from fontlabapp.qt.widgets import OwnedWidget

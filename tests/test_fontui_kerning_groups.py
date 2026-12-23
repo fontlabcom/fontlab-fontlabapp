@@ -2,6 +2,7 @@
 """Actual borrowed RFont kerning workflow and complete owned-font preservation."""
 
 from copy import deepcopy
+import sys
 import base64
 import importlib
 import pickle
@@ -788,16 +789,12 @@ def test_constructor_when_layout_fails_then_outer_cleanup_observes_four_fences(
 ):
     from fontlabapp.fontui import kerning_groups
 
-    layout = real_fonts.env.qt.QtGui.QVBoxLayout
-    original_add = fq.FakeWidget.__getattr__
     original_close = real_fonts.env.qt.QtGui.QDialog.close
     observations = []
 
-    def add(self, widget):
-        c = kerning_groups._HANDLES[-1]
-        if c.kerning is not None and widget is c.kerning.widget:
-            raise ValueError("final layout attach")
-        return original_add(self, "addWidget")(widget)
+    def attach(c):
+        assert c is kerning_groups._HANDLES[-1] and c.kerning is not None
+        raise ValueError("final layout attach")
 
     def close(self):
         c = kerning_groups._HANDLES[-1]
@@ -810,7 +807,9 @@ def test_constructor_when_layout_fails_then_outer_cleanup_observes_four_fences(
         return original_close(self)
 
     with monkeypatch.context() as patch:
-        patch.setattr(layout, "addWidget", add, raising=False)
+        patch.setattr(
+            sys.modules["fontlabapp.fontui._lab_layouts"], "kerning_groups", attach
+        )
         patch.setattr(real_fonts.env.qt.QtGui.QDialog, "close", close)
         with pytest.raises(ValueError, match="final layout attach"):
             kerning_groups.show(real_fonts.fonts[0], real_fonts.env.parent)

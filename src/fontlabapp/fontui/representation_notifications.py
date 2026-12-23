@@ -13,6 +13,7 @@ def _panel_type():
     from PythonQt import QtGui
 
     from . import _construct
+    from .hosting import GlyphPane
     from .lifecycle import Owned
     from .model import outline
     from .native import Browser
@@ -48,7 +49,7 @@ def _panel_type():
                 self.layout.addWidget(widget)
             self.connect(self.refresh_button.clicked, lambda *args: self.refresh())
             self.browser = _construct(
-                Browser, font, self.widget, None, False, False, self.selected
+                Browser, font, self.widget, None, False, False, self.selected, GlyphPane
             )
             self.layout.addWidget(self.browser.widget)
 
@@ -197,7 +198,10 @@ def show(font: Any, parent: Any = None) -> Any:
     owner = _construct(_panel_type(), font, parent)
     _HANDLES.append(owner)
     try:
-        owner.widget.show()
+        from ._lab_layouts import representations
+        from .hosting import show_owned
+
+        show_owned(owner, "Representations", representations)
     except BaseException:
         owner.close()
         raise

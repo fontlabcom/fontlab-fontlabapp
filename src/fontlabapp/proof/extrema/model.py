@@ -52,6 +52,7 @@ def show_all() -> Any:
     overwriting Output. Run Again repeats the complete scan/new-tab workflow.
     """
     from fontlabapp.proof.extrema.ui import ExtremaDialog
-    from fontlabapp.core.scripting import show_script_dialog
+    from fontlabapp.fontui._tool_layouts import snapshot
+    from fontlabapp.fontui.hosting import show_hosted
 
-    return show_script_dialog(ExtremaDialog, "highest_lowest_layers")
+    return show_hosted(ExtremaDialog, "highest_lowest_layers", snapshot)

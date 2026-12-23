@@ -47,7 +47,7 @@ def report_ui(monkeypatch):
     import os
 
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    from PySide6 import QtCore, QtGui, QtWidgets
+    from PySide6 import QtCore, QtWidgets
 
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
 
@@ -57,12 +57,9 @@ def report_ui(monkeypatch):
     class Label(QtWidgets.QLabel):
         font = property(QtWidgets.QLabel.font)
 
-    gui = SimpleNamespace(
-        **{n: getattr(QtGui, n) for n in dir(QtGui) if n.startswith("Q")}
-    )
-    gui.__dict__.update(
-        {n: getattr(QtWidgets, n) for n in dir(QtWidgets) if n.startswith("Q")}
-    )
+    from _studio_qt import gui_namespace
+
+    gui = gui_namespace()
     gui.QDialog, gui.QLabel = Dialog, Label
     parent = Dialog()
     monkeypatch.setitem(
@@ -78,7 +75,13 @@ def report_ui(monkeypatch):
             else SimpleNamespace(MainWindow=lambda: parent)
         ),
     )
-    for name in ("fontlabapp.glyphs.names.ui", "fontlabapp.proof.reports.ui"):
+    # Every module that binds Qt at import; monkeypatch restores the old ones.
+    for name in [
+        n
+        for n in sys.modules
+        if n.startswith(("fontlabapp.fontui.", "fontlabapp.studios."))
+        or n in ("fontlabapp.glyphs.names.ui", "fontlabapp.proof.reports.ui")
+    ]:
         monkeypatch.delitem(sys.modules, name, raising=False)
     mod = importlib.import_module("fontlabapp.proof.reports.ui")
     scripting = importlib.import_module("fontlabapp.core.scripting")
@@ -106,11 +109,13 @@ def test_report_window_readonly_plain_nonmodal_and_replacement_close(report_ui):
     assert "<b>مرحبا</b>" in first.editor.toPlainText()
     data["rows"].append(2)
     assert first.report["rows"] == [1]
-    assert len(first._connections) == 2
+    assert len(first._connections) == 1  # the parent; the fly owns the buttons
+    assert not first.fly.closed and first.fly.connections
     assert len(first._completion_lifetime.hooks) == 2
     assert first._release in first._completion_lifetime.on_destroyed
     second = show_report({"next": True}, key="owned-test")
     assert first._released and first._connections == []
+    assert first.fly.closed and first.fly.connections == []
     assert sys._fontlab_samples["owned-test"] is second
     second.close_button.click()
     assert second._released and second._connections == []
@@ -275,8 +280,93 @@ def test_font_audit_details_show_glyphs_and_retain_complete_json(
 
     window = show_report(report, key=key)
     assert missing_help(window) == []
-    assert window.editor.toPlainText().splitlines() == expected
+    table = window.tables[0]
+    assert window.stack.currentWidget() is table.widget
+    shown = ["  ·  ".join([row.glyph_name, *row.values]) for row in table.rows]
+    if key == "case_coverage_details":
+        shown.insert(0, window.sections[0].title)  # one part of the report for each font
+    assert shown == expected
     window.full.click()
+    assert window.stack.currentWidget() is window.editor
     assert window.editor.toPlainText() == format_report(report)
     window.full.click()
-    assert window.editor.toPlainText().splitlines() == expected
+    assert window.stack.currentWidget() is table.widget
+
+
+def test_report_window_has_one_blue_button_and_the_shared_areas(report_ui):
+    from fontlabapp.proof.reports.model import show_report
+
+    window = show_report(
+        {"count": 2, "items": [{"glyph": "a", "width": 1}]}, key="areas"
+    )
+    assert sorted(window.page.areas) == ["inputs", "process"]
+    assert [window.parts.item(i).text() for i in range(2)] == ["Summary (1)", "Items (1)"]
+    assert window.copy_button.isDefault() and not window.full.isDefault()
+    window.parts.setCurrentRow(1)
+    assert window.tables[1].columns == ("Glyph", "Width")
+    assert window.stack.currentWidget() is window.tables[1].widget
+    assert not window.fly.opens_big()
+    assert window.fly.preview is None  # nothing says whose glyphs these are
+
+
+def test_report_preview_follows_the_row_only_for_the_current_font(
+    report_ui, monkeypatch
+):
+    from _tmetrics_fakes import EditableFont
+
+    from fontlabapp.proof.reports.model import show_report
+
+    mod, _parent, _core = report_ui
+    monkeypatch.setattr(mod, "current_font", EditableFont)
+    data = {"rows": [{"glyph": "A"}, {"glyph": "V"}]}
+    assert show_report(data, key="no-preview").fly.preview is None
+    window = show_report(data, key="preview", glyphs=True)
+    assert [c.name for c in window.fly.preview.cells] == ["A"]
+    window.tables[0].select("V")
+    assert [c.name for c in window.fly.preview.cells] == ["V"]
+    assert missing_help(window) == []
+    # A report about another font keeps its table but shows no glyphs.
+    monkeypatch.setattr(mod, "current_package", lambda: SimpleNamespace(id=2))
+    other = show_report({**data, "current_id": 1}, key="other", glyphs=True)
+    assert other.fly.preview is None and len(other.tables) == 2
+
+
+def test_report_save_and_copy_give_the_complete_json(report_ui, tmp_path, monkeypatch):
+    from fontlabapp.proof.reports.model import format_report, show_report
+
+    mod, _parent, _core = report_ui
+    copied = []
+    clipboard = SimpleNamespace(setText=copied.append)
+    data = {"name": "مرحبا", "rows": [1]}
+    window = show_report(data, key="save")
+    monkeypatch.setattr(
+        mod.QtGui, "QApplication", SimpleNamespace(clipboard=lambda: clipboard)
+    )
+    window.copy_button.click()
+    assert copied == [format_report(data)]
+    window.save(str(tmp_path / "r.json"))
+    assert json.loads((tmp_path / "r.json").read_text("utf-8")) == data
+    window.save(str(tmp_path / "missing" / "r.json"))
+    assert window.status.text().startswith("Not saved:")
+
+
+def test_report_sections_when_values_nest_then_records_become_tables():
+    from fontlabapp.proof.reports.tables import sections
+
+    found = sections(
+        {
+            "applied": True,
+            "empty": [],
+            "masters": [
+                {"master": "Bold", "rows": [{"glyph_pair": ["A", "V"], "value": -5}]}
+            ],
+            "codes": ["U+0041"],
+        }
+    )
+    assert [s.title for s in found] == ["Summary", "Masters", "Bold · Rows", "Codes"]
+    assert found[0].rows == (("Applied", "yes"), ("Empty", "none"))
+    assert found[1].rows == (("Bold", 1),)
+    assert found[2].rows == (("A, V", -5),) and found[2].glyphs == (("A", "V"),)
+    assert found[3].rows == (("U+0041",),)
+    assert sections({})[0].note and sections([])[0].note
+    assert sections([[1, 2], [3]])[0].rows == ((1, 2), (3, ""))

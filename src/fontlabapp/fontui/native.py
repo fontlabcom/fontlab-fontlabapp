@@ -11,6 +11,7 @@ from fontlabapp.fontui.lifecycle import Owned, follow_changes
 from fontlabapp.fontui.model import BrowserState, outline, partition_paths, viewport
 from fontlabapp.fontui._canvas_palette import _canvas_colors
 from fontlabapp.fontui.preview import Preview
+from fontlabapp.qt.help import set_help
 from fontlabapp.qt.properties import value as qt_value
 
 # Thumbnails paint lazily: a few dozen per idle turn, only near the viewport.
@@ -34,7 +35,12 @@ class Browser(Owned):
         multiple=False,
         follow=True,
         on_selection=None,
+        view=None,
     ):
+        """``view`` replaces the built-in preview: a class called as ``view(font, None, parent)``.
+
+        The host then places ``preview.widget`` itself, as the Fly windows do.
+        """
         super().__init__(parent)
         self.layout.setContentsMargins(0, 0, 0, 0)
         body = QtGui.QHBoxLayout()
@@ -54,7 +60,10 @@ class Browser(Owned):
         self.controls_layout.addLayout(search)
         self.count_label = QtGui.QLabel(self.widget)
         display = search
-        display.addWidget(self.count_label)
+        if view is not None:  # a narrow list at the side: the display choices get a row
+            display = QtGui.QHBoxLayout()
+            self.controls_layout.addLayout(display)
+        display.addWidget(self.count_label, 1 if view is not None else 0)
         self.mode_control = QtGui.QComboBox(self.widget)
         self.mode_control.addItems(["List", "Grid"])
         display.addWidget(self.mode_control)
@@ -89,8 +98,27 @@ class Browser(Owned):
         self.controls_layout.addLayout(self.selection_layout, 1)
         from . import _construct
 
-        self.preview = _construct(Preview, font, None, self.widget, False)
-        body.addWidget(self.preview.widget, 1)
+        if view is None:
+            self.preview = _construct(Preview, font, None, self.widget, False)
+            body.addWidget(self.preview.widget, 1)
+        else:
+            self.preview = _construct(view, font, None, self.widget)
+        for control, name, text in (
+            (
+                self.filter_control,
+                "Find glyphs",
+                "Type a part of a glyph name to list only the glyphs that contain it.",
+            ),
+            (self.count_label, "Glyphs", "The number of glyphs in the list."),
+            (self.mode_control, "View", "Shows the glyphs as a list or as a grid."),
+            (self.size_control, "Cell size", "The size of a glyph in the list, in pixels."),
+            (
+                self.glyph_list,
+                "Glyph list",
+                "Click a glyph to see it in the preview and to read its values.",
+            ),
+        ):
+            set_help(control, name, text)
         self.connect(self.filter_control.textChanged, self.filter)
         self.connect(self.mode_control.currentIndexChanged, self.set_mode)
         self.connect(self.size_control.valueChanged, self.set_size)

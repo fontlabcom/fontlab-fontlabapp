@@ -11,6 +11,8 @@ import importlib
 import sys
 from collections.abc import Callable
 from types import SimpleNamespace
+
+from _hosting_fake import fake_hosting, fake_layouts
 from typing import Any
 
 SIGNALS = frozenset(
@@ -339,6 +341,9 @@ def install(monkeypatch: Any) -> SimpleNamespace:
         _forget_on_parent(name, monkeypatch)
     fake = make_pythonqt()
     monkeypatch.setitem(sys.modules, "PythonQt", fake)
+    for name, module in (("hosting", fake_hosting(fake)), ("_lab_layouts", fake_layouts())):
+        _forget_on_parent("fontlabapp.fontui." + name, monkeypatch)
+        monkeypatch.setitem(sys.modules, "fontlabapp.fontui." + name, module)
     monkeypatch.delitem(sys.modules, "fontlab", raising=False)
     return SimpleNamespace(qt=fake, load=importlib.import_module)
 

@@ -226,8 +226,10 @@ def test_open_when_read_overruns_then_preserves_report(scene, tmp_path, monkeypa
 
 
 def test_open_when_real_qt_then_button_report_and_cleanup(monkeypatch, tmp_path):
+    import importlib
     import sys
     from _feature_source_qt import owned_application, qt_namespace
+    from _hosting_fake import fresh_modules
     from PySide6 import QtWidgets
     from test_fontui_designspace_sources import fixture
     from fontlab_fontport.memory import UFOBackend
@@ -250,8 +252,9 @@ def test_open_when_real_qt_then_button_report_and_cleanup(monkeypatch, tmp_path)
     data = Font()
     data.newGlyph("A").width = 500
     backend = UFOBackend(data)
-    with owned_application() as app:
-        owner = module.show(NS(_backend=backend, _check=backend.check_open))
+    with owned_application() as app, fresh_modules(("fontlabapp.fontui", "fontlabapp.qt")):
+        fresh = importlib.import_module(module.__name__)
+        owner = fresh.show(NS(_backend=backend, _check=backend.check_open))
         try:
             owner.open_button.click()
             assert "External designspace:" in owner.report.toPlainText()

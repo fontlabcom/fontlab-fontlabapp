@@ -51,6 +51,7 @@ def show_report(
     deadline: float | None = None,
     clock: Callable = monotonic,
     cancelled: Callable = lambda: False,
+    glyphs: bool = False,
 ) -> Any:
     """Show one read-only nonmodal snapshot; replace only the same owned key.
 
@@ -58,11 +59,13 @@ def show_report(
     show call, which cannot be preempted. Overrun raises; an already opened
     complete report can remain. No active font/Output/preference API is touched.
     Existing callers retain their unbudgeted defaults and exact JSON text.
+    ``glyphs=True`` says that the "glyph" and "glyph_pair" values name glyphs of the
+    current font, so the window can preview them.
     """
     text = format_report(report, deadline=deadline, clock=clock, cancelled=cancelled)
     from fontlabapp.proof.reports.ui import show
 
     _check(deadline, clock, cancelled)
-    window = show(text, title, key)
+    window = show(text, title, key, True) if glyphs else show(text, title, key)
     _check(deadline, clock, cancelled)
     return window

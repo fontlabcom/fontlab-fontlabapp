@@ -7,6 +7,8 @@ from typing import Any
 from datetime import datetime
 from math import isfinite
 
+from fontlabapp.qt.help import set_help
+
 __all__ = ("GlyphMetrics", "metrics", "show")
 _HANDLES = []
 
@@ -57,26 +59,29 @@ class MetricsInspector:
 
     def build(self, content: Any) -> None:
         from . import _construct
+        from .hosting import GlyphPane, add_browser, host_tool
         from .native import Browser
 
         gui = self.qt.QtGui
-        layout = gui.QVBoxLayout(content)
-        details = gui.QWidget(content)
-        detail_layout = gui.QVBoxLayout(details)
-        detail_layout.setContentsMargins(0, 0, 0, 0)
-        self.table = gui.QTreeWidget(details)
+        host_tool(self, content, "Metrics")
+        box, process = self.page.widget, self.page.process
+        self.table = gui.QTreeWidget(box)
         self.table.setRootIsDecorated(False)
         self.table.setHeaderLabels(["Metric / glyph", "Value", "Width match"])
-        self.comparison, self.status = gui.QLabel(details), gui.QLabel(details)
-        self.comparison.setWordWrap(True)
-        self.status.setWordWrap(True)
-        for widget in (self.table, self.comparison, self.status):
-            detail_layout.addWidget(widget)
-        self.browser = _construct(
-            Browser, self.font, content, None, True, True, self.selected
+        set_help(
+            self.table,
+            "Metrics",
+            "Advance width, outline bounds and sidebearings of the first selected glyph. "
+            "Below them is the width of every selected glyph, compared with the first one.",
         )
-        self.browser.selection_layout.addWidget(details, 2)
-        layout.addWidget(self.browser.widget)
+        self.comparison = gui.QLabel(box)
+        self.comparison.setWordWrap(True)
+        process.addWidget(self.table, 1)
+        process.addWidget(self.comparison)
+        self.browser = _construct(
+            Browser, self.font, box, None, True, True, self.selected, GlyphPane
+        )
+        add_browser(self, self.browser, self.refresh)
         self._wire(content)
 
     def selected(self, font: Any, names: tuple[str, ...]) -> None:
@@ -211,6 +216,9 @@ class MetricsInspector:
         if not complete or any(not c._close_complete for c in owners):
             return False
         self._released = True
+        from .hosting import leave_tool
+
+        leave_tool(self)
         self._failed_owners.clear()
         if self in _HANDLES:
             _HANDLES.remove(self)
@@ -225,12 +233,15 @@ def show(font: Any, parent: Any = None) -> MetricsInspector:
     from fontlabapp.qt.safe import main_window
     from fontlabapp.qt.widgets import create_dialog
 
+    from .hosting import open_tool
+
     qt = _native("PythonQt")
     owner = MetricsInspector(qt, font)
     _HANDLES.append(owner)
     try:
         host = parent if parent is not None else main_window(_native("fontlab"), qt)
-        owner.owned = create_dialog(host, "Glyph Browser and Metrics", owner.build)
+        owner.owned = create_dialog(host, "Glyph Browser and Metrics", owner.build, compact=False)
+        open_tool(owner)
     except BaseException as error:
         owner.problems.append(error)
         from fontlabapp.qt.widgets import OwnedWidget

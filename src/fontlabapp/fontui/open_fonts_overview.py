@@ -20,22 +20,27 @@ class OpenFontsOverview(TabularAudit):
     def build(self, content: Any) -> None:
         from . import _construct
         from .fonts import FontBrowser
+        from .hosting import GlyphPane, add_browser, add_text, host_tool
 
         gui = self.qt.QtGui
-        layout = gui.QVBoxLayout(content)
-        self.comparison, self.status = gui.QLabel(content), gui.QLabel(content)
-        self.refresh_button = gui.QPushButton("Refresh open fonts and metrics", content)
-        for widget in (self.refresh_button, self.comparison, self.status):
-            layout.addWidget(widget)
+        host_tool(self, content, "Fonts")
+        box = self.page.widget
+        self.comparison = gui.QLabel(box)
+        self.refresh_button = self.fly.refresh_button
+        add_text(
+            self,
+            self.comparison,
+            "Current master",
+            "Name, location and vertical metrics of the current master of the chosen font.",
+        )
         self.scope.connect(content.finished, self._finished, closing=True)
         self.scope.connect(content.destroyed, self._destroyed, closing=True)
         self.browser = _construct(
-            FontBrowser, self.world.AllFonts(), content, None, False
+            FontBrowser, self.world.AllFonts(), box, None, False, GlyphPane
         )
         glyphs = self.browser.browser
         glyphs.on_selection = self.selected
-        layout.addWidget(self.browser.widget)
-        self.scope.connect(self.refresh_button.clicked, lambda *args: self.refresh())
+        add_browser(self, self.browser, self.refresh)
         glyphs.selection_changed()
 
     def selected(self, font: Any, names: tuple[str, ...]) -> None:
@@ -127,12 +132,15 @@ def show(font: Any, parent: Any = None) -> OpenFontsOverview:
     from fontlabapp.qt.widgets import OwnedWidget, create_dialog
     from .lifecycle import Owned
 
+    from .hosting import open_tool
+
     qt = _native("PythonQt")
     owner = OpenFontsOverview(qt, font)
     _HANDLES.append(owner)
     try:
         host = parent if parent is not None else main_window(_native("fontlab"), qt)
-        owner.owned = create_dialog(host, "Open Fonts and Master Overview", owner.build)
+        owner.owned = create_dialog(host, "Open Fonts and Master Overview", owner.build, compact=False)
+        open_tool(owner)
     except BaseException as error:
         owner.problems.append(error)
         pending = [error]

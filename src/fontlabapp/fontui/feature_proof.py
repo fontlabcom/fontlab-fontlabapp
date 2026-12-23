@@ -34,10 +34,13 @@ class FeatureProof:
 
     def _build(self, content: Any) -> None:
         from . import features_editor, glyph_sequence
+        from . import _lab_layouts
+        from .hosting import host_tool
         from .model import FontListState
 
         gui = self.qt.QtGui
-        layout = gui.QVBoxLayout(content)
+        host_tool(self, content, "Features", "text")
+        box = self.page.widget
         self.target = gui.QLabel(content)
         try:
             label = (
@@ -48,29 +51,13 @@ class FeatureProof:
         except Exception as error:
             label = f"Target unavailable: {error}"
         self.target.setText(label)
-        layout.addWidget(self.target)
-        note = gui.QLabel(
-            "Feature source is stored, not compiled. Glyph sequence uses Unicode "
-            "and kerning; OpenType substitutions/positioning are not applied. "
-            "The font is captured at launch. External changes keep dirty drafts; "
-            "explicit Apply may overwrite newer source. Revert reloads it. "
-            "Closing leaves the font open.",
-            content,
-        )
-        note.setWordWrap(True)
-        layout.addWidget(note)
+        self.window_label = label
         self.scope.connect(content.finished, self._finished, closing=True)
         self.scope.connect(content.destroyed, self._destroyed, closing=True)
-        self.editor = features_editor(self.font, parent=content)
+        self.editor = features_editor(self.font, parent=box)
         self.editor.closed = True
-        layout.addWidget(self.editor.widget)
-        self.proof = glyph_sequence(self.font, parent=content)
-        layout.addWidget(self.proof.widget)
-        self.refresh_button = gui.QPushButton("Refresh proof", content)
-        layout.addWidget(self.refresh_button)
-        self.scope.connect(
-            self.refresh_button.clicked, lambda *args: self.refresh_proof()
-        )
+        self.proof = glyph_sequence(self.font, parent=box)
+        _lab_layouts.features(self)
         if self._closing:
             self._fence()
         else:
@@ -195,6 +182,9 @@ class FeatureProof:
         if not complete:
             return False
         self._released = True
+        from .hosting import leave_tool
+
+        leave_tool(self)
         self._failed_owners.clear()
         _HANDLES.remove(self)
         self.font = self.editor = self.proof = self.owned = self.target = None
@@ -207,13 +197,22 @@ def show(font: Any, parent: Any = None) -> FeatureProof:
     from fontlabapp.qt.safe import main_window
     from fontlabapp.qt.widgets import create_dialog
 
+    from . import _lab_layouts
+    from .hosting import open_tool
+
     qt = _native("PythonQt")
     owner = FeatureProof(qt, font)
     _HANDLES.append(owner)
     owner._busy = 1
     try:
         host = parent if parent is not None else main_window(_native("fontlab"), qt)
-        owner.owned = create_dialog(host, "Feature Source and Proof", owner.build)
+        owner.owned = create_dialog(
+            host, "Feature Source and Proof", owner.build, compact=False
+        )
+        _lab_layouts.name_window(
+            owner, owner.owned.widget, "Feature Source and Proof", owner.window_label
+        )
+        open_tool(owner)
     except BaseException as error:
         owner.problems.append(error)
         owner._remember_failure(error)

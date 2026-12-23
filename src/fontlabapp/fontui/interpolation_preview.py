@@ -223,8 +223,10 @@ def show(font: Any, parent: Any = None) -> Any:
     owner = _construct(_panel_type(), font, host)
     _HANDLES.append(owner)
     try:
-        owner.widget.resize(760, 700)
-        owner.widget.show()
+        from ._lab_layouts import interpolation
+        from .hosting import show_owned
+
+        show_owned(owner, "Interpolation", interpolation)
     except BaseException:
         owner.close()
         raise

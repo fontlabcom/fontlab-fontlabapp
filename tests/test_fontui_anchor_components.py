@@ -36,7 +36,7 @@ def test_inspector_when_selection_and_clear_then_both_tables_and_preview_follow(
     c = env.modules[1].show(font, env.parent)
     choose(c.browser, ["A"])
     assert c.anchor_rows == (("top", 1, 2),)
-    assert c.browser.preview.name == "A" and c.browser.preview.options["anchors"]
+    assert c.browser.preview.name == "A"
     c.browser.filter("missing")
     assert c.anchor_rows == c.component_rows == ()
     assert c.browser.preview.name is None and font == before

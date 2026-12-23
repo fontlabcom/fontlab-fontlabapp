@@ -1,138 +1,229 @@
 # this_file: src/fontlabapp/proof/reports/ui.py
 # SPDX-License-Identifier: Apache-2.0
-"""Owned plain-text snapshots on the existing NamesDialog lifecycle."""
+"""The report window: tables and JSON text of detached values, in the Fly layout.
+
+Used by ``proof.reports.model.show_report``. The window keeps the NamesDialog lifecycle.
+"""
 
 import json
+import logging
 import sys
 from contextlib import suppress
+from pathlib import Path
 from typing import Any
 
+from fontlabapp.core.scripting import connect_guarded, current_package, show_script_dialog
+from fontlabapp.fontui import current_font
+from fontlabapp.fontui.hosting import add_preview, host_fly, open_fly
+from fontlabapp.fontui.table import GlyphRow, GlyphTable
+from fontlabapp.fontui.ttext import TText
 from fontlabapp.glyphs.names.ui import NamesDialog, QtGui
 from fontlabapp.qt.help import set_help
-from fontlabapp.core.scripting import connect_guarded, show_script_dialog
 
+from .tables import Section, case_pairs, sections, small_caps
 
-def _small_caps(report: dict) -> str:
-    """Keep the original group order and list each affected glyph by name."""
-    labels = {
-        "excluded_nonexporting": "Excluded from export",
-        "unclassified": "Unknown case",
-        "unknown_mapping": "Unknown character",
-        "missing_lowercase_smallcaps": "No small cap for lowercase",
-        "missing_uppercase_smallcaps": "No small cap for capital",
-        "orphan_smallcaps": "No capital or lowercase partner",
-        "missing_smallcap_capitals": "No capital partner",
-        "missing_smallcap_lowercase": "No lowercase partner",
-        "legacy_capitals_without_smallcaps": "No lowercase .sc partner",
-        "legacy_lowercase_without_smallcaps": "No .sc partner",
-    }
-    lines = [
-        f"{name}  ·  {label}"
-        for key, label in labels.items()
-        for name in report.get(key, ())
-    ]
-    for key, issue in (
-        ("kerning_mismatches", "Different"),
-        ("unknown_groups", "Unclear"),
-    ):
-        for row in report.get(key, ()):
-            lines.append(
-                f"{row['glyph']}  ·  {issue} {row['side']} kerning class compared with {row['capital']}"
-            )
-    return "\n".join(lines) or "No small-cap issues found."
-
-
-def _case_pairs(report: dict) -> str:
-    labels = {
-        "excluded_ligature": "skipped ligature",
-        "excluded_math": "skipped math symbol",
-        "unknown_mapping": "unknown character",
-    }
-    lines = []
-    for font in report["fonts"]:
-        lines.append(f"{font['label']} — {font['master']}")
-        for row in font["report"]["rows"]:
-            status = row["status"]
-            if status == "missing":
-                result = f"missing {row['direction']}"
-            elif status == "export_mismatch":
-                result = f"{row['counterpart']} is excluded from export"
-            elif status == "matched":
-                result = f"matched {row['counterpart']}"
-            else:
-                result = labels.get(status, status)
-            if row.get("metadata_unknown"):
-                result += "  ·  unknown category"
-            lines.append(f"{row['glyph']}  ·  {result}")
-        lines.append("")
-    return "\n".join(lines) or "No fonts to compare."
+_LOG = logging.getLogger(__name__)
+_SMALL_ROWS = 12  # a report without a longer table opens in a small window
+_NOTE = "These are the values from the last check. Run it again after you edit the font."
 
 
 class ReportDialog(NamesDialog):
-    """Display detached values, with no active-font lookup or mutation callbacks."""
+    """Display detached values, with no mutation callbacks.
 
-    def __init__(self, parent: Any, title: str, key: str, text: str) -> None:
+    ``glyphs=True`` says that the glyph names belong to the current font; then a
+    preview shows the glyphs of the selected row. Reports about other fonts leave
+    it out, because the preview would show the wrong glyphs.
+    """
+
+    def __init__(
+        self, parent: Any, title: str, key: str, text: str, glyphs: bool = False
+    ) -> None:
         super().__init__(parent, title, key)
         self._released = False
+        self.fly: Any = None
         try:
             self.report = json.loads(text)
+            self.json_text = text
             self.setModal(False)
             self.setMinimumWidth(0)
-            self.subtitle.setText("Run the check again after editing the font.")
-            self.editor = QtGui.QPlainTextEdit(self)
-            self.editor.setReadOnly(True)
-            self.root.addWidget(self.editor, 1)
-            footer = QtGui.QHBoxLayout()
-            self.root.addLayout(footer)
-            summary = None
-            help_text = "Select text to copy the results as JSON. This report keeps the values from the last check."
+            self.subtitle.hide()  # the status line of the action bar says it
             if key == "report_smallcap_consistency":
-                summary = _small_caps(self.report)
-                help_text = "Lists missing small-cap partners across the font and compares kerning classes in the checked master."
+                self.sections, glyphs = small_caps(self.report), True
             elif key == "case_coverage_details":
-                summary = _case_pairs(self.report)
-                help_text = "Lists each checked glyph and its case partner or the reason it could not be matched, grouped by font."
-            if summary is not None:
-                self.full = QtGui.QCheckBox("Full JSON", self)
-                footer.addWidget(self.full)
-                set_help(
-                    self.full,
-                    "Full JSON",
-                    "Shows all values from the same check for copying. Turn off to return to the glyph list.",
-                )
-                connect_guarded(
-                    self,
-                    self.full.toggled,
-                    lambda checked: (
-                        None
-                        if self._released
-                        else self.editor.setPlainText(text if checked else summary)
-                    ),
-                )
-            self.editor.setPlainText(summary if summary is not None else text)
-            set_help(self.editor, "Results", help_text, label=self.subtitle)
-            self.editor.setFocus()
-            footer.addStretch(1)
-            self.close_button = QtGui.QPushButton("Close", self)
-            set_help(
-                self.close_button,
-                "Close",
-                "Closes these results without closing the font or any proof tabs.",
-            )
-            footer.addWidget(self.close_button)
-            connect_guarded(
-                self,
-                self.close_button.clicked,
-                lambda *args: None if self._released else self.close(),
-            )
+                self.sections, glyphs = case_pairs(self.report), True
+            else:
+                self.sections = sections(self.report)
+            named = any(any(section.glyphs) for section in self.sections)
+            font = self._preview_font() if glyphs and named else None
+            view = None if font is None else "text"
+            longest = max(len(section.rows) for section in self.sections)
+            big = view is not None or longest > _SMALL_ROWS
+            self.fly = host_fly(self, title, view, big=big)
+            self.status, self.close_button = self.fly.status, self.fly.close_button
+            if view:
+                add_preview(self.fly, TText(font, self.fly.preview_box, text=""))
+            self._build_page()
+            self._build_actions()
+            self._open_section(font)
             self._completion_lifetime.on_destroyed.append(self._release)
             if parent is not None:
                 connect_guarded(self, parent.destroyed, lambda *args: self._release())
-            self.resize(560, 400)
         except BaseException:
             self._release()
             self.deleteLater()
             raise
+
+    def _preview_font(self) -> Any:
+        """The current font, or None when it is not the one in the report.
+
+        The report matters more than its preview, so a failed read leaves only the preview out.
+        """
+        try:
+            current = self.report.get("current_id")
+            if current is not None:
+                package = current_package()
+                if package is None or package.id != current:
+                    return None
+            return current_font()
+        except Exception as error:  # noqa: BLE001 - see above
+            _LOG.warning("report preview left out: %s", error)
+            return None
+
+    def _build_page(self) -> None:
+        """The parts of the report at the left, the table or the JSON text in the middle."""
+        self.page = page = self.fly.add_page("Report")
+        self.parts = None
+        if len(self.sections) > 1:
+            self.parts = QtGui.QListWidget(page.widget)
+            self.parts.setAccessibleName("Contents")
+            for section in self.sections:
+                self.parts.addItem(f"{section.title} ({len(section.rows)})")
+            set_help(
+                self.parts, "Contents", "Click a part of the report to see its rows."
+            )
+            page.inputs.addWidget(self.parts, 1)
+            self.parts.setCurrentRow(0)
+            self.fly.connect(self.parts.currentRowChanged, self._show_section)
+        self.stack = QtGui.QStackedWidget(page.widget)
+        self.tables = [self._make_table(section) for section in self.sections]
+        self.editor = QtGui.QPlainTextEdit(page.widget)
+        self.editor.setReadOnly(True)
+        self.editor.setPlainText(self.json_text)
+        set_help(
+            self.editor,
+            "Full JSON",
+            "The complete report with every value from the check. Select text to copy a part of it.",
+        )
+        self.stack.addWidget(self.editor)
+        page.process.addWidget(self.stack, 1)
+
+    def _make_table(self, section: Section) -> Any:
+        table = GlyphTable(section.columns, self.stack)
+        self.stack.addWidget(self.page.embed(table))
+        table.layout.setContentsMargins(0, 0, 0, 0)
+        # The last column takes the spare width; a number at its far end is hard to read.
+        table.text_columns = (len(section.columns) - 1,)
+        table.filter_box.setVisible(len(section.rows) > _SMALL_ROWS)
+        table.set_rows(
+            [
+                GlyphRow(row[0], str(number), tuple(row[1:]))  # the "layer" is the row number
+                for number, row in enumerate(section.rows)
+            ]
+        )
+        table.filter_box.setAccessibleName("Filter rows")
+        set_help(
+            table.view,
+            "Results",
+            "The values from the last check. Click a column title to sort. "
+            "When the report names glyphs of this font, click a row to see them in the preview.",
+        )
+        table.row_selected.connect(
+            lambda name, number: self._show_glyphs(section, int(number))
+        )
+        return table
+
+    def _build_actions(self) -> None:
+        """Copy, Save and the JSON switch; they never read the font."""
+        self.full = QtGui.QPushButton("Full JSON", self.fly.widget)
+        self.full.setCheckable(True)
+        self.save_button = QtGui.QPushButton("Save…", self.fly.widget)
+        self.copy_button = QtGui.QPushButton("Copy", self.fly.widget)
+        set_help(
+            self.full,
+            "Full JSON",
+            "Shows all values of this report as one text. Click again to return to the table.",
+        )
+        set_help(
+            self.save_button, "Save", "Saves the complete report as a JSON text file."
+        )
+        set_help(
+            self.copy_button,
+            "Copy",
+            "Copies the complete report to the clipboard as JSON text.",
+        )
+        self.fly.connect(self.full.toggled, lambda *args: self._show_current())
+        self.fly.connect(self.save_button.clicked, lambda *args: self.save())
+        self.fly.connect(self.copy_button.clicked, lambda *args: self.copy())
+        self.fly.set_actions(
+            self.page,
+            more=[self.full, self.save_button, self.copy_button],
+            primary=self.copy_button,
+        )
+
+    def _open_section(self, font: Any) -> None:
+        """Start with the summary, or with the first glyphs when there is a preview."""
+        first = 0
+        if font is not None:
+            first = next(i for i, s in enumerate(self.sections) if any(s.glyphs))
+        self._show_section(first)
+        if self.parts is not None:
+            self.parts.setCurrentRow(first)
+        if font is not None:
+            self.tables[first].view.selectRow(0)
+
+    def _show_section(self, number: int) -> None:
+        if number < 0:
+            return
+        self.current = number
+        self._show_current()
+
+    def _show_current(self) -> None:
+        full = self.full.isChecked()
+        if self.parts is not None:
+            self.parts.setEnabled(not full)
+        self.stack.setCurrentWidget(
+            self.editor if full else self.tables[self.current].widget
+        )
+        section = self.sections[self.current]
+        self.fly.set_status(section.note or _NOTE)
+        if self.fly.preview is not None and not full:
+            self._show_glyphs(section, 0)
+
+    def _show_glyphs(self, section: Section, number: int) -> None:
+        if self.fly.preview is None:
+            return
+        names = section.glyphs[number] if number < len(section.glyphs) else ()
+        self.fly.preview.set_text("".join("/" + name for name in names))
+
+    def copy(self) -> None:
+        QtGui.QApplication.clipboard().setText(self.json_text)
+        self.fly.set_status("Copied the report as JSON text.")
+
+    def save(self, path: str | None = None) -> None:
+        """Write the JSON text to ``path``, or ask for a file."""
+        if path is None:
+            chosen = QtGui.QFileDialog.getSaveFileName(
+                self, "Save report", "report.json", "JSON (*.json)"
+            )
+            path = chosen[0] if isinstance(chosen, (tuple, list)) else chosen
+        if not path:
+            return
+        try:
+            Path(str(path)).write_text(self.json_text, encoding="utf-8")
+        except OSError as error:
+            self.fly.set_status(f"Not saved: {error}")
+            return
+        self.fly.set_status(f"Saved {Path(str(path)).name}.")
 
     def _release(self) -> None:
         """Disconnect plain Python callbacks before parent or dialog deletion."""
@@ -143,6 +234,8 @@ class ReportDialog(NamesDialog):
             with suppress(Exception):
                 signal.disconnect(slot)
         self._connections.clear()
+        if self.fly is not None and not self.fly.closed:
+            self.fly.close()
         windows = getattr(sys, "_fontlab_samples", {})
         if windows.get(self._key) is self:
             windows.pop(self._key)
@@ -153,17 +246,20 @@ class ReportDialog(NamesDialog):
         super().closeEvent(event)
 
 
-def show(text: str, title: str, key: str) -> Any:
+def show(text: str, title: str, key: str, glyphs: bool = False) -> Any:
     """Use the common registry for replacement and native-window ownership."""
     created = []
 
     def build(parent: Any) -> ReportDialog:
-        dialog = ReportDialog(parent, title, key, text)
+        dialog = ReportDialog(parent, title, key, text, glyphs)
         created.append(dialog)
         return dialog
 
     try:
-        return show_script_dialog(build, key)
+        dialog = show_script_dialog(build, key)
+        if dialog in created:  # a refused old window stays as it is
+            open_fly(dialog.fly, dialog)
+        return dialog
     except BaseException:
         for dialog in created:
             dialog._release()

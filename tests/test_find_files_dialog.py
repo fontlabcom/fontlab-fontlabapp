@@ -6,6 +6,7 @@ import sys
 import json
 import subprocess
 from types import SimpleNamespace as NS
+from _hosting_fake import plain_hosting
 import pytest
 
 if os.environ.get("FONTLABAPP_TEST_QT5") == "1":
@@ -234,7 +235,8 @@ def test_property_bound_combo_reads_and_snapshot_histories(panel):
     assert w._search.pattern == "*"
 
 
-def test_actual_public_facades_lazily_launch_both_owned_profiles(panel):
+def test_actual_public_facades_lazily_launch_both_owned_profiles(panel, monkeypatch):
+    plain_hosting(monkeypatch)
     app, create, opened, root = panel
     import fontlabapp.qt.find_files.model as api
 

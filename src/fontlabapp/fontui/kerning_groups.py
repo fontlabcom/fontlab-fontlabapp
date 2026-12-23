@@ -34,10 +34,13 @@ class KerningGroups:
 
     def _build(self, content: Any) -> None:
         from . import groups_editor, kerning_editor
+        from . import _lab_layouts
+        from .hosting import host_tool
         from .model import FontListState
 
         gui = self.qt.QtGui
-        layout = gui.QVBoxLayout(content)
+        host_tool(self, content, "Groups", "text")
+        box = self.page.widget
         self.target = gui.QLabel(content)
         try:
             label = (
@@ -48,35 +51,25 @@ class KerningGroups:
         except Exception as error:
             label = f"Target unavailable: {error}"
         self.target.setText(label)
-        layout.addWidget(self.target)
-        note = gui.QLabel(
-            "Font captured at launch; native edits follow that font's current master. "
-            "Group actions and kerning Apply/Delete write this font. Proof uses the first members and their effective kerning, which may differ from the group row. Closing leaves the font open.",
-            content,
-        )
-        note.setWordWrap(True)
-        layout.addWidget(note)
+        self.window_label = label
         self.scope.connect(content.finished, self._finished, closing=True)
         self.scope.connect(content.destroyed, self._destroyed, closing=True)
-        self.groups = groups_editor(self.font, parent=content)
+        self.groups = groups_editor(self.font, parent=box)
         # The first editor cannot act while the second factory may unwind.
         self.groups.closed = self.groups.preview.closed = True
-        layout.addWidget(self.groups.widget)
-        self.use_left = gui.QPushButton("Use selected group as left", content)
-        self.use_right = gui.QPushButton("Use selected group as right", content)
-        layout.addWidget(self.use_left)
-        layout.addWidget(self.use_right)
+        self.use_left = gui.QPushButton("Use selected group as left", box)
+        self.use_right = gui.QPushButton("Use selected group as right", box)
         self.diagnostic = gui.QLabel(content)
-        layout.addWidget(self.diagnostic)
-        self.kerning = kerning_editor(self.font, parent=content)
-        layout.addWidget(self.kerning.widget)
+        self.kerning = kerning_editor(self.font, parent=box)
         self.scope.connect(self.use_left.clicked, lambda *args: self.use("left"))
         self.scope.connect(self.use_right.clicked, lambda *args: self.use("right"))
+        _lab_layouts.kerning_groups(self)
         if self._closing:
             self._fence()
         else:
             self.groups.closed = self.groups.preview.closed = False
             self.groups.on_apply = self._groups_applied
+            self.groups.preview_member()
 
     def use(self, side: str) -> None:
         """Stage the actual selected group through one existing inspect route."""
@@ -216,6 +209,9 @@ class KerningGroups:
         if not complete:
             return False
         self._released = True
+        from .hosting import leave_tool
+
+        leave_tool(self)
         self._failed_owners.clear()
         _HANDLES.remove(self)
         self.font = self.groups = self.kerning = self.owned = self.target = None
@@ -228,13 +224,22 @@ def show(font: Any, parent: Any = None) -> KerningGroups:
     from fontlabapp.qt.safe import main_window
     from fontlabapp.qt.widgets import create_dialog
 
+    from . import _lab_layouts
+    from .hosting import open_tool
+
     qt = _native("PythonQt")
     owner = KerningGroups(qt, font)
     _HANDLES.append(owner)
     owner._busy = 1
     try:
         host = parent if parent is not None else main_window(_native("fontlab"), qt)
-        owner.owned = create_dialog(host, "Kerning Group Explorer", owner.build)
+        owner.owned = create_dialog(
+            host, "Kerning Group Explorer", owner.build, compact=False
+        )
+        _lab_layouts.name_window(
+            owner, owner.owned.widget, "Kerning Group Explorer", owner.window_label
+        )
+        open_tool(owner)
     except BaseException as error:
         owner.problems.append(error)
         owner._remember_failure(error)

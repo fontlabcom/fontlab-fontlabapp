@@ -101,7 +101,8 @@ def capture(classify: Classifier) -> CategorySnapshot:
 def show(classify: Classifier) -> object:
     """Open the complete report with the supplied category policy; load Qt lazily."""
     from fontlabapp.features.categories.ui import dialog_type
-    from fontlabapp.core.scripting import show_script_dialog
+    from fontlabapp.fontui._tool_layouts import snapshot
+    from fontlabapp.fontui.hosting import show_hosted
 
     panel = dialog_type(classify)
-    return show_script_dialog(panel, panel.KEY)
+    return show_hosted(panel, panel.KEY, snapshot)

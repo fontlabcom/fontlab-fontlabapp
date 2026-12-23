@@ -173,7 +173,10 @@ def show(font: Any, parent: Any = None) -> Any:
     owner = _construct(Comparison, parent)
     _HANDLES.append(owner)
     try:
-        owner.widget.show()
+        from ._lab_layouts import sources
+        from .hosting import show_owned
+
+        show_owned(owner, "Sources", sources)
     except BaseException:
         owner.close()
         raise

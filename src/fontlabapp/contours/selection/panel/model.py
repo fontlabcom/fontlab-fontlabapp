@@ -48,6 +48,8 @@ How to use (a script)::
         def result_text(self, result): ...
 """
 
+from typing import Any
+
 from fontlabapp.anchors.panel.model import MAX_ROWS
 
 #: Label of the consent tick for bases of automatic composites.
@@ -114,4 +116,16 @@ def panel_type() -> type:
     return SelectionPanel
 
 
-__all__ = ["BASES_TEXT", "HOOKS", "MAX_NAMES", "MAX_ROWS", "MEMBERS", "panel_type"]
+def show(kind: type, key: str) -> Any:
+    """Open the ``SelectionPanel`` subclass ``kind`` in the Fly layout; it replaces an open one.
+
+    Same registry and errors as ``scripting.show_script_dialog``. The status line
+    shows both texts of the panel: the refusal or the glyph names, then the result.
+    """
+    from fontlabapp.fontui._tool_layouts import selection_panel
+    from fontlabapp.fontui.hosting import show_hosted
+
+    return show_hosted(kind, key, selection_panel)
+
+
+__all__ = ["BASES_TEXT", "HOOKS", "MAX_NAMES", "MAX_ROWS", "MEMBERS", "panel_type", "show"]

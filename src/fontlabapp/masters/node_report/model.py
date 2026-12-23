@@ -98,6 +98,7 @@ def render(groups: tuple[GlyphLayers, ...]) -> str:
 def show() -> Any:
     """Open the shared owned Refresh/Close report through Fly/App dispatch."""
     from fontlabapp.proof.reports.specialized_ui import MasterNodeReportDialog
-    from fontlabapp.core.scripting import show_script_dialog
+    from fontlabapp.fontui._tool_layouts import snapshot
+    from fontlabapp.fontui.hosting import show_hosted
 
-    return show_script_dialog(MasterNodeReportDialog, MasterNodeReportDialog.KEY)
+    return show_hosted(MasterNodeReportDialog, MasterNodeReportDialog.KEY, snapshot)

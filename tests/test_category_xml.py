@@ -2,6 +2,7 @@
 import plistlib
 from types import SimpleNamespace as NS
 
+from _hosting_fake import plain_hosting
 import fontlabapp.features.categories.model as api
 import pytest
 
@@ -146,6 +147,7 @@ def test_original_source_mapping_with_complete_categories():
 
 
 def test_show_lazy_shared_route(monkeypatch):
+    plain_hosting(monkeypatch)
     import sys
     from types import ModuleType
 

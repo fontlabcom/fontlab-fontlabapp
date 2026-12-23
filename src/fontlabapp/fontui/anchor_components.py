@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from typing import Any
 from math import isfinite
 
+from fontlabapp.qt.help import set_help
+
 __all__ = ("GlyphDetails", "details", "show")
 _HANDLES = []
 
@@ -57,29 +59,34 @@ class AnchorComponentInspector:
 
     def build(self, content: Any) -> None:
         from . import _construct
+        from .hosting import GlyphPane, add_browser, host_tool
         from .native import Browser
 
         gui = self.qt.QtGui
-        layout = gui.QVBoxLayout(content)
-        details = gui.QWidget(content)
-        detail_layout = gui.QVBoxLayout(details)
-        detail_layout.setContentsMargins(0, 0, 0, 0)
+        host_tool(self, content, "Anchors and components")
+        box = self.page.widget
         self.anchor_table, self.component_table = (
-            gui.QTreeWidget(details),
-            gui.QTreeWidget(details),
+            gui.QTreeWidget(box),
+            gui.QTreeWidget(box),
         )
         self.anchor_table.setHeaderLabels(["Anchor", "X", "Y"])
         self.component_table.setHeaderLabels(["Base glyph", "Transformation"])
-        self.status = gui.QLabel(details)
-        for widget in (self.anchor_table, self.component_table, self.status):
-            detail_layout.addWidget(widget)
+        for table, name, text in (
+            (self.anchor_table, "Anchors", "The anchors of the glyph, in font units."),
+            (
+                self.component_table,
+                "Components",
+                "The glyphs this glyph is built from, and how each one is scaled and moved.",
+            ),
+        ):
+            table.setRootIsDecorated(False)
+            table.setAccessibleName(name)
+            set_help(table, name, text)
+            self.page.process.addWidget(table, 1)
         self.browser = _construct(
-            Browser, self.font, content, None, False, True, self.selected
+            Browser, self.font, box, None, False, True, self.selected, GlyphPane
         )
-        self.browser.selection_layout.addWidget(details, 2)
-        layout.addWidget(self.browser.widget)
-        for option in ("anchors", "oncurve", "offcurve"):
-            self.browser.preview.set_option(option, True)
+        add_browser(self, self.browser, self.refresh)
         self._wire(content)
 
     def selected(self, font: Any, names: tuple[str, ...]) -> None:
@@ -114,6 +121,8 @@ class AnchorComponentInspector:
                     ["—" if v is None else str(v) for v in row]
                 )
             )
+        for column in range(len(rows[0]) if rows else 0):
+            table.resizeColumnToContents(column)
 
     def _clear_preview(self) -> None:
         if self.browser is not None and not self.browser.closed:
@@ -187,6 +196,9 @@ class AnchorComponentInspector:
         if not complete or any(not c._close_complete for c in owners):
             return False
         self._released = True
+        from .hosting import leave_tool
+
+        leave_tool(self)
         self._failed_owners.clear()
         if self in _HANDLES:
             _HANDLES.remove(self)
@@ -200,13 +212,17 @@ def show(font: Any, parent: Any = None) -> AnchorComponentInspector:
     from fontlabapp import _native
     from fontlabapp.qt.safe import main_window
     from fontlabapp.qt.widgets import create_dialog
+    from .hosting import open_tool
 
     qt = _native("PythonQt")
     owner = AnchorComponentInspector(qt, font)
     _HANDLES.append(owner)
     try:
         host = parent if parent is not None else main_window(_native("fontlab"), qt)
-        owner.owned = create_dialog(host, "Anchor and Component Inspector", owner.build)
+        owner.owned = create_dialog(
+            host, "Anchor and Component Inspector", owner.build, compact=False
+        )
+        open_tool(owner)
     except BaseException as error:
         owner.problems.append(error)
         from fontlabapp.qt.widgets import OwnedWidget

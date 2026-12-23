@@ -60,7 +60,11 @@ class ExtremaDialog(SnapshotTextDialog):
             "Checks the chosen layers and opens both winners in another Glyph tab.",
         )
         self._links = link_layers(
-            self.output, QtCore, QtGui, self._layers, self.status.setText
+            self.output,
+            QtCore,
+            QtGui,
+            self._layers,
+            lambda text: self.status.setText(text),  # the layout can replace the label
         )
         self.resize(460, 190)
 

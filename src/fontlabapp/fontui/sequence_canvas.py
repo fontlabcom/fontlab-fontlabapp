@@ -99,7 +99,7 @@ def prepare(owner: Any) -> None:
     owner.origin_x, owner.baseline = 20 - left * owner.scale, 20 + top * owner.scale
     owner.canvas.resize(
         max(400, ceil((right - left) * owner.scale + 40)),
-        max(220, ceil(lines * owner.line_height + 40)),
+        max(vars(owner).get("least_height", 220), ceil(lines * owner.line_height + 40)),
     )
 
 
