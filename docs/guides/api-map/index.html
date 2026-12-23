@@ -66,7 +66,7 @@
       
     
     
-      <link rel="stylesheet" href="../../stylesheets/local.css?v=ca82e07c27">
+      <link rel="stylesheet" href="../../stylesheets/local.css?v=d00f12f749">
     
     <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
@@ -756,7 +756,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 </tr>
 <tr>
 <td>internal</td>
-<td style="text-align: right;">77</td>
+<td style="text-align: right;">78</td>
 </tr>
 <tr>
 <td>menus/actions/shortcuts</td>
@@ -764,11 +764,11 @@ source inventory, not a native FontLab compatibility claim.</p>
 </tr>
 <tr>
 <td>objects</td>
-<td style="text-align: right;">339</td>
+<td style="text-align: right;">348</td>
 </tr>
 <tr>
 <td>qt</td>
-<td style="text-align: right;">25</td>
+<td style="text-align: right;">27</td>
 </tr>
 <tr>
 <td>scripting</td>
@@ -784,7 +784,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 </tr>
 <tr>
 <td>ui.dialogs</td>
-<td style="text-align: right;">61</td>
+<td style="text-align: right;">62</td>
 </tr>
 <tr>
 <td>ui.panels</td>
@@ -796,7 +796,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 </tr>
 <tr>
 <td>ui.windows/views</td>
-<td style="text-align: right;">343</td>
+<td style="text-align: right;">349</td>
 </tr>
 <tr>
 <td>plugins</td>
@@ -808,7 +808,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 </tr>
 <tr>
 <td><strong>Total</strong></td>
-<td style="text-align: right;"><strong>1030</strong></td>
+<td style="text-align: right;"><strong>1049</strong></td>
 </tr>
 </tbody>
 </table>
@@ -928,13 +928,13 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.anchors.crossfont.native</code></td>
 <td>objects</td>
-<td><code>Backend</code></td>
+<td><code>Backend</code>, <code>preview_layer</code></td>
 <td>Two-font capture/staging fences and complete post-notification verification.</td>
 </tr>
 <tr>
 <td><code>fontlabapp.anchors.crossfont.transaction</code></td>
 <td>objects</td>
-<td><code>PartialWriteError</code>, <code>clone_pin</code>, <code>pending</code>, <code>prepare</code>, <code>publish</code></td>
+<td><code>PartialWriteError</code>, <code>clone_pin</code>, <code>pending</code>, <code>plan_layer</code>, <code>prepare</code>, <code>publish</code></td>
 <td>Stage native anchor clones and notify actual destination owners exactly once.</td>
 </tr>
 <tr>
@@ -994,7 +994,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.anchors.inspect.model</code></td>
 <td>objects</td>
-<td><code>anchor_names</code>, <code>anchor_points</code>, <code>anchor_sets</code>, <code>attachment</code>, <code>attachment_layer_of</code>, <code>classify</code>, <code>cloud</code>, <code>cloud_layer_of</code>, <code>families</code>, <code>is_mismatch</code>, <code>selected_names</code>, <code>source_values</code></td>
+<td><code>anchor_names</code>, <code>anchor_points</code>, <code>anchor_sets</code>, <code>attachment</code>, <code>attachment_layer_of</code>, <code>classify</code>, <code>cloud</code>, <code>cloud_layer_of</code>, <code>cloud_panels</code>, <code>families</code>, <code>is_mismatch</code>, <code>selected_names</code>, <code>source_values</code></td>
 <td>Preserve original anchor coordinates, compatibility and attachment arithmetic.</td>
 </tr>
 <tr>
@@ -1030,7 +1030,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.anchors.writer</code></td>
 <td>objects</td>
-<td><code>Change</code>, <code>EPSILON</code>, <code>Edit</code>, <code>ORIGIN_ERROR</code>, <code>Plan</code>, <code>Planner</code>, <code>SHOWN_NAMES</code>, <code>Work</code>, <code>anchor_points</code>, <code>apply_work</code>, <code>blocked_rows</code>, <code>collect</code>, <code>duplicated</code>, <code>fmt</code>, <code>half_up</code>, <code>layer_of</code>, <code>on_origin</code>, <code>parse_names</code>, <code>plural</code>, <code>prepare</code>, <code>raw_point</code>, <code>refusal</code>, <code>require_safe</code>, <code>shown</code>, <code>unstored</code>, <code>write</code></td>
+<td><code>Change</code>, <code>EPSILON</code>, <code>Edit</code>, <code>ORIGIN_ERROR</code>, <code>Plan</code>, <code>Planner</code>, <code>SHOWN_NAMES</code>, <code>Work</code>, <code>anchor_points</code>, <code>apply_work</code>, <code>blocked_rows</code>, <code>collect</code>, <code>duplicated</code>, <code>fmt</code>, <code>half_up</code>, <code>layer_of</code>, <code>on_origin</code>, <code>parse_names</code>, <code>plural</code>, <code>prepare</code>, <code>raw_point</code>, <code>refusal</code>, <code>require_safe</code>, <code>shown</code>, <code>unstored</code>, <code>write</code>, <code>write_checks</code></td>
 <td>Shared plan and write kernel of the anchor writer scripts.</td>
 </tr>
 <tr>
@@ -1162,7 +1162,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.components.writer</code></td>
 <td>objects</td>
-<td><code>Change</code>, <code>EPSILON</code>, <code>Editor</code>, <code>EjectEditor</code>, <code>MAX_DEPTH</code>, <code>MoveEditor</code>, <code>Plan</code>, <code>Planner</code>, <code>Work</code>, <code>apply_work</code>, <code>base_of</code>, <code>blocked_rows</code>, <code>collect</code>, <code>components</code>, <code>copy_problem</code>, <code>eject</code>, <code>fmt</code>, <code>half_up</code>, <code>keep_raw_state</code>, <code>layer_of</code>, <code>offset</code>, <code>offset_text</code>, <code>part_counts</code>, <code>parts_text</code>, <code>plain_move</code>, <code>plural</code>, <code>refreshed</code>, <code>require_safe</code>, <code>settle</code>, <code>shape_index</code>, <code>shown</code></td>
+<td><code>Change</code>, <code>EPSILON</code>, <code>Editor</code>, <code>EjectEditor</code>, <code>MAX_DEPTH</code>, <code>MoveEditor</code>, <code>Plan</code>, <code>Planner</code>, <code>Work</code>, <code>apply_work</code>, <code>base_of</code>, <code>blocked_rows</code>, <code>collect</code>, <code>components</code>, <code>copy_problem</code>, <code>eject</code>, <code>fmt</code>, <code>half_up</code>, <code>keep_raw_state</code>, <code>layer_of</code>, <code>linked_offsets</code>, <code>offset</code>, <code>offset_text</code>, <code>part_counts</code>, <code>parts_text</code>, <code>plain_move</code>, <code>plural</code>, <code>refreshed</code>, <code>require_safe</code>, <code>settle</code>, <code>shape_index</code>, <code>shown</code>, <code>write_checks</code></td>
 <td>Shared plan, eject and write kernel of the component writer scripts.</td>
 </tr>
 <tr>
@@ -1186,7 +1186,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.contours.angularizzle._native_records</code></td>
 <td>objects</td>
-<td><code>MATRIX</code>, <code>clone_shape</code>, <code>frozen</code>, <code>matrix</code>, <code>number</code>, <code>read_layer</code>, <code>shape_record</code></td>
+<td><code>MATRIX</code>, <code>clone_shape</code>, <code>fixed_fields</code>, <code>frozen</code>, <code>matrix</code>, <code>number</code>, <code>read_layer</code>, <code>shape_record</code></td>
 <td>Read explicit bound native fields; never introspect arbitrary Qt properties.</td>
 </tr>
 <tr>
@@ -1540,7 +1540,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.contours.transform.model</code></td>
 <td>objects</td>
-<td><code>Affine</code>, <code>FIT_MARGIN</code>, <code>ORIGIN_NEAR</code>, <code>TransformEditor</code>, <code>XY</code>, <code>bakes</code>, <code>fit</code>, <code>layer_outline</code>, <code>mapped</code>, <code>outline_path</code>, <code>panel_type</code>, <code>transform_changes</code></td>
+<td><code>Affine</code>, <code>BAKE_NEAR</code>, <code>FIT_MARGIN</code>, <code>ORIGIN_NEAR</code>, <code>TransformEditor</code>, <code>XY</code>, <code>bakes</code>, <code>fit</code>, <code>layer_outline</code>, <code>mapped</code>, <code>outline_path</code>, <code>panel_type</code>, <code>transform_changes</code></td>
 <td>Shared transform writer and preview of Contours &gt; Transform and Slant.</td>
 </tr>
 <tr>
@@ -1612,7 +1612,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.core.edit_guards</code></td>
 <td>objects</td>
-<td><code>CANVAS_SCAN_SECONDS</code>, <code>CANVAS_TEXT</code>, <code>EDITOR_SCAN_SECONDS</code>, <code>append_note</code>, <code>canvas_glyphs</code>, <code>disclose</code>, <code>pending_note</code>, <code>pending_updates</code>, <code>require_history_scope</code>, <code>require_no_editors</code>, <code>require_selection_window</code>, <code>require_settled</code></td>
+<td><code>BACKGROUND_TEXT</code>, <code>CANVAS_SCAN_SECONDS</code>, <code>CANVAS_TEXT</code>, <code>EDITOR_SCAN_SECONDS</code>, <code>append_note</code>, <code>canvas_glyphs</code>, <code>disclose</code>, <code>pending_note</code>, <code>pending_updates</code>, <code>require_foreground</code>, <code>require_history_scope</code>, <code>require_no_editors</code>, <code>require_selection_window</code>, <code>require_settled</code></td>
 <td>Public queue disclosure and refusal guards for scripts that write to the current font.</td>
 </tr>
 <tr>
@@ -1622,10 +1622,16 @@ source inventory, not a native FontLab compatibility claim.</p>
 <td>core.history domain helpers; children load only when explicitly imported.</td>
 </tr>
 <tr>
+<td><code>fontlabapp.core.history._dependents</code></td>
+<td>objects</td>
+<td><code>dependents</code>, <code>remember</code>, <code>unrecorded</code>, <code>with_history</code></td>
+<td>Find the glyphs that share an Undo step because FontLab shifts their components.</td>
+</tr>
+<tr>
 <td><code>fontlabapp.core.history.glyphs</code></td>
 <td>objects</td>
-<td><code>AutoFacts</code>, <code>CHECK_TEXT</code>, <code>Committed</code>, <code>NOT_STORED</code>, <code>OPERATIONS</code>, <code>Operation</code>, <code>PartialWriteError</code>, <code>Record</code>, <code>SHOWN_MISMATCHES</code>, <code>STRUCTURAL</code>, <code>UNDO_HINT</code>, <code>auto_facts</code>, <code>commit</code>, <code>component_history</code>, <code>refusal</code>, <code>refusals</code>, <code>scan_auto_facts</code>, <code>unstored_error</code></td>
-<td>One native Undo step for a script edit, with auto-layer refusals.</td>
+<td><code>AutoFacts</code>, <code>CHECK_TEXT</code>, <code>Committed</code>, <code>NOT_STORED</code>, <code>OPERATIONS</code>, <code>Operation</code>, <code>PartialWriteError</code>, <code>Record</code>, <code>SHOWN_MISMATCHES</code>, <code>STRUCTURAL</code>, <code>UNDO_HINT</code>, <code>auto_facts</code>, <code>commit</code>, <code>component_history</code>, <code>refresh_records</code>, <code>refusal</code>, <code>refusals</code>, <code>scan_auto_facts</code>, <code>unstored_error</code></td>
+<td>Native Undo for a script edit, with auto-layer refusals.</td>
 </tr>
 <tr>
 <td><code>fontlabapp.core.history.masters</code></td>
@@ -1682,6 +1688,12 @@ source inventory, not a native FontLab compatibility claim.</p>
 <td>Tombstone: <code>VanillaSession</code> left App.</td>
 </tr>
 <tr>
+<td><code>fontlabapp.core.linked_metrics</code></td>
+<td>objects</td>
+<td><code>LINK_FIELDS</code>, <code>capture</code>, <code>follows</code>, <code>for_work</code>, <code>formulas</code>, <code>linked_bases</code>, <code>planned</code>, <code>preview</code>, <code>result</code>, <code>shift</code>, <code>tooltip</code></td>
+<td>Tell a sidebearing link that FontLab keeps from a failed write.</td>
+</tr>
+<tr>
 <td><code>fontlabapp.core.menu_names</code></td>
 <td>menus/actions/shortcuts</td>
 <td><code>assign_names</code>, <code>clean_label</code>, <code>object_slug</code>, <code>snake</code></td>
@@ -1702,7 +1714,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.core.scripting</code></td>
 <td>scripting</td>
-<td><code>advance_widths_backends</code>, <code>anchor_copy_api</code>, <code>anchor_copy_dialog_type</code>, <code>anchor_copy_snapshot_refresh</code>, <code>anchor_transfer_backends</code>, <code>anchors_action</code>, <code>anchors_api</code>, <code>anchors_coordinate_dialog_type</code>, <code>anchors_coordinates_api</code>, <code>anchors_dialog_type</code>, <code>anchors_snapshot_refresh</code>, <code>anchors_view_types</code>, <code>angularizzle_dialog_type</code>, <code>canvas_anchor_rings_api</code>, <code>canvas_anchor_rings_dialog_type</code>, <code>canvas_rsb_api</code>, <code>canvas_rsb_dialog_type</code>, <code>close_script_dialog</code>, <code>component_audit_backends</code>, <code>component_recipes_dialog_type</code>, <code>component_studio_backends</code>, <code>components_action</code>, <code>components_api</code>, <code>components_dialog_type</code>, <code>components_snapshot_refresh</code>, <code>components_view_types</code>, <code>connect_guarded</code>, <code>context_proof_api</code>, <code>current_package</code>, <code>derived_glyphs_backends</code>, <code>features_dialog_type</code>, <code>font_audit_backends</code>, <code>font_id</code>, <code>font_info_dialog_type</code>, <code>guide_editor_dialog_type</code>, <code>guide_rewrite_api</code>, <code>guide_rewrite_dialog_type</code>, <code>guides_api</code>, <code>guides_dialog_type</code>, <code>guides_preview_type</code>, <code>inspectors_api</code>, <code>inspectors_dialog_type</code>, <code>inspectors_snapshot_refresh</code>, <code>inspectors_view_types</code>, <code>interpolation_api</code>, <code>interpolation_view_type</code>, <code>kerning_class_lists</code>, <code>kerning_classes</code>, <code>kerning_dialog_type</code>, <code>kerning_edit_dialog_type</code>, <code>kerning_editor_api</code>, <code>kerning_editor_apply</code>, <code>kerning_editor_make_table</code>, <code>kerning_editor_refresh</code>, <code>kerning_layout</code>, <code>kerning_pair_value</code>, <code>kerning_pairs</code>, <code>kerning_persistence_api</code>, <code>kerning_persistence_dialog_type</code>, <code>kerning_proof_api</code>, <code>kerning_proof_geometry</code>, <code>kerning_selection_api</code>, <code>kerning_snapshot_refresh</code>, <code>kerning_tool_backends</code>, <code>layer_manager_backends</code>, <code>layer_selection_api</code>, <code>mark_attachment_backends</code>, <code>master_angles_api</code>, <code>master_angles_dialog_type</code>, <code>master_angles_view_types</code>, <code>master_switcher_api</code>, <code>master_switcher_dialog_type</code>, <code>masters_api</code>, <code>masters_dialog_type</code>, <code>masters_fill_table</code>, <code>masters_make_table</code>, <code>masters_snapshot_refresh</code>, <code>masters_view_types</code>, <code>names_dialog_type</code>, <code>names_font_glyphs</code>, <code>names_font_window_selection</code>, <code>names_legacy_font</code>, <code>names_muted</code>, <code>names_selected_names</code>, <code>names_snapshot_refresh</code>, <code>node_coordinates_api</code>, <code>point_counts_dialog_type</code>, <code>proof_api</code>, <code>proof_dialog_type</code>, <code>proof_snapshot_refresh</code>, <code>proof_studio_backends</code>, <code>proof_view_types</code>, <code>read_feature_blocks</code>, <code>review_action</code>, <code>review_dialog_type</code>, <code>review_snapshot_refresh</code>, <code>revision_compare_api</code>, <code>revision_compare_dialog_type</code>, <code>select_glyphs</code>, <code>show_script_dialog</code>, <code>spacing_offset_backends</code>, <code>tabular_width_dialog_type</code>, <code>unreferenced_api</code>, <code>vertical_metrics_backends</code>, <code>vertical_metrics_dialog_type</code>, <code>vertical_metrics_views</code>, <code>write_feature_blocks</code>, <code>write_font_info</code></td>
+<td><code>ALL_ATTACHED</code>, <code>ALL_KEPT</code>, <code>ALL_LOCKED</code>, <code>ATTACHED_HELP</code>, <code>ATTACHED_NOTE</code>, <code>LOCKED_NOTE</code>, <code>LayerEditRefused</code>, <code>UNKNOWN_NOTE</code>, <code>advance_widths_backends</code>, <code>anchor_copy_api</code>, <code>anchor_copy_dialog_type</code>, <code>anchor_copy_snapshot_refresh</code>, <code>anchor_duplicates_api</code>, <code>anchor_transfer_backends</code>, <code>anchors_action</code>, <code>anchors_api</code>, <code>anchors_coordinate_dialog_type</code>, <code>anchors_coordinates_api</code>, <code>anchors_dialog_type</code>, <code>anchors_snapshot_refresh</code>, <code>anchors_view_types</code>, <code>angularizzle_dialog_type</code>, <code>attached_component_ids</code>, <code>canvas_anchor_rings_api</code>, <code>canvas_anchor_rings_dialog_type</code>, <code>canvas_rsb_api</code>, <code>canvas_rsb_dialog_type</code>, <code>close_script_dialog</code>, <code>component_audit_backends</code>, <code>component_recipes_dialog_type</code>, <code>component_studio_backends</code>, <code>components_action</code>, <code>components_api</code>, <code>components_dialog_type</code>, <code>components_snapshot_refresh</code>, <code>components_view_types</code>, <code>connect_guarded</code>, <code>context_proof_api</code>, <code>current_package</code>, <code>derived_glyphs_backends</code>, <code>editable_layer</code>, <code>features_dialog_type</code>, <code>font_audit_backends</code>, <code>font_id</code>, <code>font_info_dialog_type</code>, <code>guide_editor_dialog_type</code>, <code>guide_rewrite_api</code>, <code>guide_rewrite_dialog_type</code>, <code>guides_api</code>, <code>guides_dialog_type</code>, <code>guides_preview_type</code>, <code>inspectors_api</code>, <code>inspectors_dialog_type</code>, <code>inspectors_snapshot_refresh</code>, <code>inspectors_view_types</code>, <code>interpolation_api</code>, <code>interpolation_view_type</code>, <code>kerning_class_lists</code>, <code>kerning_classes</code>, <code>kerning_dialog_type</code>, <code>kerning_edit_dialog_type</code>, <code>kerning_editor_api</code>, <code>kerning_editor_apply</code>, <code>kerning_editor_make_table</code>, <code>kerning_editor_refresh</code>, <code>kerning_layout</code>, <code>kerning_pair_value</code>, <code>kerning_pairs</code>, <code>kerning_persistence_api</code>, <code>kerning_persistence_dialog_type</code>, <code>kerning_proof_api</code>, <code>kerning_proof_geometry</code>, <code>kerning_selection_api</code>, <code>kerning_snapshot_refresh</code>, <code>kerning_tool_backends</code>, <code>layer_manager_backends</code>, <code>layer_selection_api</code>, <code>mark_attachment_backends</code>, <code>master_angles_api</code>, <code>master_angles_dialog_type</code>, <code>master_angles_view_types</code>, <code>master_structure_audit_api</code>, <code>master_switcher_api</code>, <code>master_switcher_dialog_type</code>, <code>masters_api</code>, <code>masters_dialog_type</code>, <code>masters_fill_table</code>, <code>masters_make_table</code>, <code>masters_snapshot_refresh</code>, <code>masters_view_types</code>, <code>names_dialog_type</code>, <code>names_font_glyphs</code>, <code>names_font_window_selection</code>, <code>names_legacy_font</code>, <code>names_muted</code>, <code>names_selected_names</code>, <code>names_snapshot_refresh</code>, <code>node_coordinates_api</code>, <code>point_counts_dialog_type</code>, <code>presented_layer</code>, <code>proof_api</code>, <code>proof_dialog_type</code>, <code>proof_snapshot_refresh</code>, <code>proof_studio_backends</code>, <code>proof_view_types</code>, <code>read_feature_blocks</code>, <code>review_action</code>, <code>review_dialog_type</code>, <code>review_snapshot_refresh</code>, <code>revision_compare_api</code>, <code>revision_compare_dialog_type</code>, <code>select_glyphs</code>, <code>set_layer_override</code>, <code>show_script_dialog</code>, <code>spacing_offset_backends</code>, <code>tabular_width_dialog_type</code>, <code>unreferenced_api</code>, <code>vertical_metrics_backends</code>, <code>vertical_metrics_dialog_type</code>, <code>vertical_metrics_views</code>, <code>write_feature_blocks</code>, <code>write_font_info</code></td>
 <td>Access the current native font lazily and select report results safely.</td>
 </tr>
 <tr>
@@ -1846,7 +1858,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.features.identity_tools</code></td>
 <td>objects</td>
-<td>—</td>
+<td><code>prepare</code></td>
 <td>Preserved feature source and exploration panels; implementations load lazily.</td>
 </tr>
 <tr>
@@ -1860,6 +1872,12 @@ source inventory, not a native FontLab compatibility claim.</p>
 <td>objects</td>
 <td><code>ACTION</code>, <code>Dialog</code>, <code>FeaturesDialog</code>, <code>KEY</code>, <code>SUBTITLE</code>, <code>TITLE</code>, <code>fontlab</code>, <code>main</code>, <code>qt</code>, <code>run</code></td>
 <td>Browse feature classes and their members. Filter by class name or glyph; font-wide across masters.</td>
+</tr>
+<tr>
+<td><code>fontlabapp.features.identity_tools.feature_authoring.explorer</code></td>
+<td>objects</td>
+<td><code>Reports</code></td>
+<td>Host the three read-only Feature Explorer panels in Feature Authoring.</td>
 </tr>
 <tr>
 <td><code>fontlabapp.features.identity_tools.feature_authoring.feature_code_viewer</code></td>
@@ -1966,7 +1984,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.fonts.identity_tools.font_identity.names</code></td>
 <td>objects</td>
-<td><code>Dialog</code>, <code>FIELDS</code>, <code>FontInfoDialog</code>, <code>KEY</code>, <code>TITLE</code>, <code>fontlab</code>, <code>main</code>, <code>panel_type</code>, <code>qt</code>, <code>run</code>, <code>validate_names</code>, <code>write_changes</code></td>
+<td><code>Dialog</code>, <code>FIELDS</code>, <code>FIELD_HELP</code>, <code>FontInfoDialog</code>, <code>KEY</code>, <code>TITLE</code>, <code>fontlab</code>, <code>main</code>, <code>panel_type</code>, <code>qt</code>, <code>run</code>, <code>validate_names</code>, <code>write_changes</code></td>
 <td>Edit family, style, credits and version naming for the current font.</td>
 </tr>
 <tr>
@@ -2054,6 +2072,12 @@ source inventory, not a native FontLab compatibility claim.</p>
 <td>Original studio window shell: preview pane, tabs, status line, screen-share sizing and the guarded history path for host-mode writes.</td>
 </tr>
 <tr>
+<td><code>fontlabapp.fontui.background_tools</code></td>
+<td>ui.windows/views</td>
+<td><code>Copy</code>, <code>Selection</code>, <code>Transform</code></td>
+<td>Background Tools pages share a plain-text preview and the studio footer.</td>
+</tr>
+<tr>
 <td><code>fontlabapp.fontui.category_xml</code></td>
 <td>ui.panels</td>
 <td><code>category_report</code></td>
@@ -2062,19 +2086,25 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.fontui.font_revision_comparison</code></td>
 <td>ui.windows/views</td>
-<td><code>ABOUT</code>, <code>routes</code>, <code>show</code></td>
+<td><code>ABOUT</code>, <code>RevisionTab</code>, <code>routes</code>, <code>show</code></td>
 <td>WP08 Font Revision Comparison: composite and glyph-set differences in the shared snapshot window.</td>
 </tr>
 <tr>
 <td><code>fontlabapp.fontui.geometry_audit</code></td>
 <td>ui.windows/views</td>
-<td><code>ABOUT</code>, <code>routes</code>, <code>show</code></td>
+<td><code>ABOUT</code>, <code>GeometryTab</code>, <code>routes</code>, <code>show</code></td>
 <td>WP08 Geometry Audit: five outline reports in the shared snapshot window.</td>
+</tr>
+<tr>
+<td><code>fontlabapp.fontui.guide_studio</code></td>
+<td>ui.windows/views</td>
+<td><code>Clear</code>, <code>Copy</code>, <code>Create</code>, <code>Edit</code>, <code>Tab</code></td>
+<td>Guide Studio controls and accepted previews for the shared footer.</td>
 </tr>
 <tr>
 <td><code>fontlabapp.fontui.master_structure_audit</code></td>
 <td>ui.windows/views</td>
-<td><code>ABOUT</code>, <code>routes</code>, <code>show</code></td>
+<td><code>ABOUT</code>, <code>named_slots</code>, <code>report_for</code>, <code>routes</code>, <code>selected_slots</code>, <code>show</code></td>
 <td>WP08 Master Structure Audit: node and layer compatibility reports.</td>
 </tr>
 <tr>
@@ -2106,6 +2136,12 @@ source inventory, not a native FontLab compatibility claim.</p>
 <td>ui.windows/views</td>
 <td><code>show</code></td>
 <td>Designspace controls linked to the existing two-master read-only preview.</td>
+</tr>
+<tr>
+<td><code>fontlabapp.fontui.outline_group</code></td>
+<td>ui.windows/views</td>
+<td><code>group</code></td>
+<td>Group related outline operations without sharing their previews or settings.</td>
 </tr>
 <tr>
 <td><code>fontlabapp.fontui.reference_images</code></td>
@@ -2308,7 +2344,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.fontui.identity_tools</code></td>
 <td>ui.windows/views</td>
-<td><code>EscapeGuard</code>, <code>Panel</code>, <code>Route</code>, <code>fingerprint</code>, <code>show</code>, <code>value</code>, <code>view_state</code></td>
+<td><code>EscapeGuard</code>, <code>Panel</code>, <code>Route</code>, <code>clear_warning</code>, <code>fingerprint</code>, <code>show</code>, <code>view_state</code></td>
 <td>Embed retained task panels in AppShell with explicit preview acceptance.</td>
 </tr>
 <tr>
@@ -2608,7 +2644,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.fontui.teaching_writers.copy_layers_from_font</code></td>
 <td>ui.windows/views</td>
-<td><code>MODES</code>, <code>apply_plan</code>, <code>checked_name</code>, <code>clone_shapes</code>, <code>collision</code>, <code>layer_data</code>, <code>main</code>, <code>make_plan</code>, <code>panel_type</code>, <code>registered_fonts</code>, <code>resolve</code>, <code>survey</code>, <code>usable</code></td>
+<td><code>MODES</code>, <code>apply_plan</code>, <code>checked_name</code>, <code>clone_shapes</code>, <code>collision</code>, <code>layer_data</code>, <code>main</code>, <code>make_plan</code>, <code>mask_target</code>, <code>matches</code>, <code>panel_type</code>, <code>registered_fonts</code>, <code>resolve</code>, <code>survey</code>, <code>usable</code></td>
 <td>What: Copy layers from another open font to selected current-font glyphs.</td>
 </tr>
 <tr>
@@ -2740,7 +2776,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.glyphs.case_coverage.ui</code></td>
 <td>ui.panels</td>
-<td><code>LABELS</code>, <code>panel_type</code></td>
+<td><code>HELP</code>, <code>LABELS</code>, <code>panel_type</code></td>
 <td>Owned native-theme nonmodal Case Coverage controls with exact signal lifetime.</td>
 </tr>
 <tr>
@@ -2924,6 +2960,12 @@ source inventory, not a native FontLab compatibility claim.</p>
 <td>Paste a text or a character set and compare it with the font's encoded characters.</td>
 </tr>
 <tr>
+<td><code>fontlabapp.glyphs.identity_tools.character_consistency.common</code></td>
+<td>objects</td>
+<td><code>metadata</code></td>
+<td>Verify production names for the Common Glyphs report.</td>
+</tr>
+<tr>
 <td><code>fontlabapp.glyphs.identity_tools.character_consistency.style_linker</code></td>
 <td>objects</td>
 <td><code>apply_links</code>, <code>instance_state</code>, <code>link_plan</code>, <code>link_rows</code>, <code>main</code>, <code>panel_type</code></td>
@@ -2980,7 +3022,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.glyphs.identity_tools.glyph_identity.duplicate_unicodes</code></td>
 <td>objects</td>
-<td><code>main</code></td>
+<td><code>main</code>, <code>studio_panel</code></td>
 <td>Find shared Unicode assignments across the whole current font and remove chosen pairs.</td>
 </tr>
 <tr>
@@ -2992,7 +3034,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.glyphs.identity_tools.glyph_identity.unicode_from_names</code></td>
 <td>objects</td>
-<td><code>ACCENTS</code>, <code>AGL</code>, <code>AGL_TEXT</code>, <code>KEY</code>, <code>MAX_CODE</code>, <code>OPERATION</code>, <code>SURROGATES</code>, <code>TITLE</code>, <code>U</code>, <code>UNI</code>, <code>apply_unicodes</code>, <code>code_for_name</code>, <code>hexes</code>, <code>main</code>, <code>plan_unicodes</code>, <code>unicode_write_guard</code></td>
+<td><code>ACCENTS</code>, <code>AGL</code>, <code>AGL_TEXT</code>, <code>KEY</code>, <code>MAX_CODE</code>, <code>OPERATION</code>, <code>SURROGATES</code>, <code>TITLE</code>, <code>U</code>, <code>UNI</code>, <code>apply_unicodes</code>, <code>assignments</code>, <code>code_for_name</code>, <code>hexes</code>, <code>main</code>, <code>plan_unicodes</code>, <code>unicode_write_guard</code></td>
 <td>Assign Unicode code points that the glyph names imply. Preview first.</td>
 </tr>
 <tr>
@@ -3016,7 +3058,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.glyphs.identity_tools.glyph_labels.different_colours</code></td>
 <td>objects</td>
-<td><code>Panel</code></td>
+<td><code>Panel</code>, <code>different</code></td>
 <td>Preview additive mark-colour selection using the existing native transport.</td>
 </tr>
 <tr>
@@ -3058,7 +3100,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.glyphs.names.model</code></td>
 <td>objects</td>
-<td><code>Entry</code>, <code>Facts</code>, <code>commit</code>, <code>editable</code>, <code>fresh_facts</code>, <code>refusal</code>, <code>scan</code></td>
+<td><code>Changes</code>, <code>Entry</code>, <code>Facts</code>, <code>commit</code>, <code>editable</code>, <code>fresh_facts</code>, <code>refusal</code>, <code>rename_changes</code>, <code>require_same_changes</code>, <code>scan</code></td>
 <td>Whole-font snapshot, refusals and one-Undo commit for the Names editors.</td>
 </tr>
 <tr>
@@ -3284,6 +3326,12 @@ source inventory, not a native FontLab compatibility claim.</p>
 <td>Preconstruct complete guide rewrites, retaining native guide style and hints.</td>
 </tr>
 <tr>
+<td><code>fontlabapp.guides.rewrite.studio</code></td>
+<td>internal</td>
+<td><code>CLEAR</code>, <code>COPY</code>, <code>EDIT</code>, <code>GRID</code>, <code>METRIC</code>, <code>NAMED</code>, <code>PERP</code>, <code>Plan</code>, <code>run</code></td>
+<td>Guide job lists for the existing writers. Rebuild jobs before writing.</td>
+</tr>
+<tr>
 <td><code>fontlabapp.guides.rewrite.ui</code></td>
 <td>ui.dialogs</td>
 <td><code>RewriteDialog</code></td>
@@ -3476,6 +3524,12 @@ source inventory, not a native FontLab compatibility claim.</p>
 <td>masters.background domain helpers; children load only when explicitly imported.</td>
 </tr>
 <tr>
+<td><code>fontlabapp.masters.background.broadcast</code></td>
+<td>objects</td>
+<td><code>CHANGED</code>, <code>PLAN_SECONDS</code>, <code>Plan</code>, <code>SELECT</code>, <code>TITLE</code>, <code>WRITE_SECONDS</code>, <code>WrongWindow</code>, <code>preview</code>, <code>replace_backgrounds</code></td>
+<td>Copy whole selected contours to every writable glyph background.</td>
+</tr>
+<tr>
 <td><code>fontlabapp.masters.background.capture</code></td>
 <td>objects</td>
 <td><code>Capture</code>, <code>Target</code>, <code>read</code></td>
@@ -3502,7 +3556,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.masters.background.clear.model</code></td>
 <td>objects</td>
-<td><code>Layer</code>, <code>Removal</code>, <code>Snapshot</code>, <code>automatic_dependants</code>, <code>plan</code>, <code>show_all</code>, <code>show_masters</code></td>
+<td><code>Layer</code>, <code>Removal</code>, <code>Snapshot</code>, <code>automatic_dependants</code>, <code>eligible</code>, <code>plan</code>, <code>show_all</code>, <code>show_masters</code></td>
 <td>Complete paired background-removal scopes from Pedro Arilla; see NOTICE.</td>
 </tr>
 <tr>
@@ -3518,9 +3572,15 @@ source inventory, not a native FontLab compatibility claim.</p>
 <td>Whole-font background removal with contained failures and owned Close.</td>
 </tr>
 <tr>
+<td><code>fontlabapp.masters.background.mask</code></td>
+<td>objects</td>
+<td><code>embedded</code>, <code>embedded_shapes</code>, <code>embeds</code>, <code>find</code>, <code>is_view</code>, <code>own_anchors</code>, <code>own_guides</code>, <code>owner</code>, <code>remove</code>, <code>separate</code>, <code>shared_reason</code>, <code>write_refusal</code></td>
+<td>Find, test and remove the mask (background) of a layer, in both native forms.</td>
+</tr>
+<tr>
 <td><code>fontlabapp.masters.background.model</code></td>
 <td>objects</td>
-<td><code>Transform</code>, <code>numeric</code>, <code>run</code>, <code>selected_paths</code>, <code>show</code></td>
+<td><code>Transform</code>, <code>numeric</code>, <code>run</code>, <code>selected_paths</code>, <code>show</code>, <code>skip_note</code>, <code>skip_status</code></td>
 <td>Pedro Arilla's complete background operations, independently implemented.</td>
 </tr>
 <tr>
@@ -3528,6 +3588,12 @@ source inventory, not a native FontLab compatibility claim.</p>
 <td>objects</td>
 <td><code>Backend</code></td>
 <td>Complete bounded native adapter for Pedro's three background operations.</td>
+</tr>
+<tr>
+<td><code>fontlabapp.masters.background.outline</code></td>
+<td>objects</td>
+<td><code>MODES</code>, <code>Row</code>, <code>TITLE</code>, <code>apply</code>, <code>detached_clone</code>, <code>mask_cell</code>, <code>plan</code>, <code>refusal</code>, <code>survey</code>, <code>write_masks</code></td>
+<td>Copy Outline To Mask and the common one-step writer for Background Tools.</td>
 </tr>
 <tr>
 <td><code>fontlabapp.masters.background.records</code></td>
@@ -3538,7 +3604,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.masters.background.selection</code></td>
 <td>objects</td>
-<td><code>capture</code>, <code>read</code></td>
+<td><code>background_layer</code>, <code>capture</code>, <code>read</code></td>
 <td>First selected foreground layer only for the original all-font replacement.</td>
 </tr>
 <tr>
@@ -3552,6 +3618,12 @@ source inventory, not a native FontLab compatibility claim.</p>
 <td>objects</td>
 <td><code>BackgroundWriteError</code>, <code>publish</code></td>
 <td>One scoped background history operation, explicit recovery and paint restore.</td>
+</tr>
+<tr>
+<td><code>fontlabapp.masters.background.transform</code></td>
+<td>objects</td>
+<td><code>Plan</code>, <code>apply</code>, <code>preview</code></td>
+<td>Preview and transform each selected background once, including components.</td>
 </tr>
 <tr>
 <td><code>fontlabapp.masters.background.ui</code></td>
@@ -3752,9 +3824,15 @@ source inventory, not a native FontLab compatibility claim.</p>
 <td>All stored foreground layers for each selected parent in a fresh native proof.</td>
 </tr>
 <tr>
+<td><code>fontlabapp.masters.layers.stickers</code></td>
+<td>objects</td>
+<td><code>Preview</code>, <code>Row</code>, <code>is_sticker</code>, <code>preview</code>, <code>remove</code></td>
+<td>Sticker-only preview and removal for the Start From Scratch checklist.</td>
+</tr>
+<tr>
 <td><code>fontlabapp.masters.layers.writer</code></td>
 <td>objects</td>
-<td><code>Change</code>, <code>EPSILON</code>, <code>Editor</code>, <code>Plan</code>, <code>Planner</code>, <code>SHOWN_NAMES</code>, <code>Work</code>, <code>apply_work</code>, <code>fmt</code>, <code>layer_of</code>, <code>plural</code>, <code>settle</code>, <code>shown</code></td>
+<td><code>Change</code>, <code>EPSILON</code>, <code>Editor</code>, <code>Plan</code>, <code>Planner</code>, <code>SHOWN_NAMES</code>, <code>Work</code>, <code>apply_work</code>, <code>fmt</code>, <code>layer_of</code>, <code>plural</code>, <code>settle</code>, <code>shown</code>, <code>write_checks</code></td>
 <td>Generic plan and write kernel of the layer writer scripts.</td>
 </tr>
 <tr>
@@ -3868,7 +3946,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.masters.text.ui</code></td>
 <td>ui.panels</td>
-<td><code>custom_text</code>, <code>panel_type</code></td>
+<td><code>comparison_report</code>, <code>custom_text</code>, <code>panel_type</code></td>
 <td>Owned nonmodal Master Text Comparison panel; original controls and presets.</td>
 </tr>
 <tr>
@@ -4142,6 +4220,18 @@ source inventory, not a native FontLab compatibility claim.</p>
 <td>FontLab 9.1 object JSON: parse, edit, copy, save and paste glyphs, layers, elements and contours with Undo.</td>
 </tr>
 <tr>
+<td><code>fontlabapp.studios.background_tools</code></td>
+<td>ui.windows/views</td>
+<td><code>APP</code>, <code>TAB_TITLES</code>, <code>show</code></td>
+<td>Preview outline copies, selected contours and background transforms in FontLab.</td>
+</tr>
+<tr>
+<td><code>fontlabapp.studios.guide_studio</code></td>
+<td>ui.windows/views</td>
+<td><code>APP</code>, <code>TAB_TITLES</code>, <code>show</code></td>
+<td>Copy, edit, create and clear glyph guides inside FontLab.</td>
+</tr>
+<tr>
 <td><code>fontlabapp.vfjo</code></td>
 <td>objects</td>
 <td><code>GLYPHS_UNDO_TEXT</code>, <code>KNOWN_KEYS</code>, <code>NEEDS_91</code>, <code>Node</code>, <code>Objects</code>, <code>PARTIAL_TEXT</code>, <code>PartialWriteError</code>, <code>UnknownKeyError</code>, <code>add_key</code>, <code>add_suffix</code>, <code>anchors</code>, <code>available</code>, <code>contours</code>, <code>edit_nodes</code>, <code>elements</code>, <code>format_nodes</code>, <code>from_clipboard</code>, <code>from_glyphs</code>, <code>layers</code>, <code>load</code>, <code>loads</code>, <code>move</code>, <code>parse_nodes</code>, <code>paste</code>, <code>rename</code>, <code>scale</code>, <code>set_width</code></td>
@@ -4378,7 +4468,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.proof.crossfont.model</code></td>
 <td>objects</td>
-<td><code>Font</code>, <code>Glyph</code>, <code>Snapshot</code>, <code>composite_text</code>, <code>glyph_sets_text</code>, <code>show</code></td>
+<td><code>COMPOSITES_HELP</code>, <code>Font</code>, <code>Glyph</code>, <code>SETS_HELP</code>, <code>Snapshot</code>, <code>composite_text</code>, <code>glyph_sets_text</code>, <code>show</code></td>
 <td>Jens Kutilek's complete ordered composite and glyph-set comparisons.</td>
 </tr>
 <tr>
@@ -4390,7 +4480,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.proof.crossfont.ui</code></td>
 <td>ui.dialogs</td>
-<td><code>dialog_type</code>, <code>open_report</code></td>
+<td><code>dialog_type</code>, <code>open_report</code>, <code>output_type</code></td>
 <td>Own two lazy, literal, selectable snapshot reports without changing user Output.</td>
 </tr>
 <tr>
@@ -4414,7 +4504,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.proof.inspect</code></td>
 <td>objects</td>
-<td>—</td>
+<td><code>clear_canvas</code></td>
 <td>proof.inspect domain helpers; children load only when explicitly imported.</td>
 </tr>
 <tr>
@@ -4432,7 +4522,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.proof.inspect.views</code></td>
 <td>ui.windows/views</td>
-<td><code>Grid</code>, <code>MasterRows</code>, <code>ProofView</code>, <code>WaterfallView</code></td>
+<td><code>Grid</code>, <code>MasterRows</code>, <code>MasterView</code>, <code>ProofView</code>, <code>WaterfallView</code></td>
 <td>Actual native outline painters shared by the three read-only Proof tools.</td>
 </tr>
 <tr>
@@ -4506,6 +4596,12 @@ source inventory, not a native FontLab compatibility claim.</p>
 <td>ui.dialogs</td>
 <td>—</td>
 <td>proof.reports domain helpers; children load only when explicitly imported.</td>
+</tr>
+<tr>
+<td><code>fontlabapp.proof.reports.layer_links</code></td>
+<td>ui.dialogs</td>
+<td><code>link_layers</code></td>
+<td>Format detached JSON snapshots; load the owned native report UI only on show.</td>
 </tr>
 <tr>
 <td><code>fontlabapp.proof.reports.model</code></td>
@@ -4690,7 +4786,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.qt.compact</code></td>
 <td>qt</td>
-<td><code>MARGIN</code>, <code>SIDES</code>, <code>SPACING</code>, <code>compact</code>, <code>compact_dialog</code>, <code>compact_layout</code>, <code>controls_box</code>, <code>frameless</code>, <code>split_view</code></td>
+<td><code>COMBO_MAX</code>, <code>MARGIN</code>, <code>SIDES</code>, <code>SPACING</code>, <code>compact</code>, <code>compact_dialog</code>, <code>compact_layout</code>, <code>controls_box</code>, <code>frameless</code>, <code>panel_footer</code>, <code>panel_root</code>, <code>split_view</code></td>
 <td>Native-like 6 px margins and 4 px spacing, applied by default to every window (<code>compact=False</code> opts out); frameless glyph view in the top or right half.</td>
 </tr>
 <tr>
@@ -4776,6 +4872,12 @@ source inventory, not a native FontLab compatibility claim.</p>
 <td>ui.dialogs</td>
 <td><code>dialog_type</code></td>
 <td>Nonmodal, explicitly owned Find Files windows for PythonQt.</td>
+</tr>
+<tr>
+<td><code>fontlabapp.qt.help</code></td>
+<td>qt</td>
+<td><code>escape_help</code>, <code>missing_help</code>, <code>set_help</code></td>
+<td>F1 help and tooltips for the controls of a window; lists controls without help.</td>
 </tr>
 <tr>
 <td><code>fontlabapp.qt.images</code></td>
@@ -4896,6 +4998,12 @@ source inventory, not a native FontLab compatibility claim.</p>
 <td>ui.canvas</td>
 <td><code>glyph_point</code>, <code>neighbours</code>, <code>px_per_unit</code></td>
 <td>View data for one laid-out glyph occurrence: scale, neighbours and cursor.</td>
+</tr>
+<tr>
+<td><code>fontlabapp.qt.polish</code></td>
+<td>qt</td>
+<td><code>fit_columns</code>, <code>focus_first</code>, <code>polish</code></td>
+<td>Finishes the look of a window before it opens: text size, margins, table and button widths.</td>
 </tr>
 <tr>
 <td><code>fontlabapp.qt.properties</code></td>
@@ -5146,7 +5254,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.studios._kerning_ui</code></td>
 <td>internal</td>
-<td><code>button</code>, <code>check</code>, <code>CheckTable</code>, <code>clipboard</code>, <code>combo</code>, <code>get</code>, <code>label</code>, <code>line_edit</code>, <code>Panel</code>, <code>PlanPanel</code>, <code>row</code>, <code>spin</code></td>
+<td><code>CheckTable</code>, <code>Panel</code>, <code>PlanPanel</code>, <code>button</code>, <code>check</code>, <code>clipboard</code>, <code>combo</code>, <code>debounce_text</code>, <code>get</code>, <code>label</code>, <code>line_edit</code>, <code>number_field</code>, <code>plural</code>, <code>row</code>, <code>spin</code>, <code>task_page</code></td>
 <td>Shared Kerning Browser/Batch widgets: panel base, checkable table and the dry-run plan panel whose Apply writes exactly the listed edits.</td>
 </tr>
 <tr>
@@ -5260,7 +5368,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.studios.anchor_studio.model</code></td>
 <td>internal</td>
-<td><code>APPEARANCE</code>, <code>BOUNDS_ANCHORS</code>, <code>Change</code>, <code>Facts</code>, <code>METRICS</code>, <code>Overlay</code>, <code>Pin</code>, <code>REFERENCES</code>, <code>TOLERANCE</code>, <code>bounds_changes</code>, <code>census</code>, <code>centre_changes</code>, <code>delete_changes</code>, <code>duplicate_changes</code>, <code>estimate_rings</code>, <code>expected</code>, <code>findings</code>, <code>metric_value</code>, <code>opposite_changes</code>, <code>optical_changes</code>, <code>rename_changes</code>, <code>renamer</code>, <code>rings_overlay</code>, <code>round_changes</code>, <code>snap</code>, <code>snap_changes</code>, <code>stacked</code>, <code>subject</code>, <code>verify</code></td>
+<td><code>APPEARANCE</code>, <code>BOUNDS_ANCHORS</code>, <code>bounds_changes</code>, <code>census</code>, <code>centre_changes</code>, <code>Change</code>, <code>delete_changes</code>, <code>duplicate_changes</code>, <code>estimate_rings</code>, <code>expected</code>, <code>Facts</code>, <code>findings</code>, <code>metric_value</code>, <code>METRICS</code>, <code>opposite_changes</code>, <code>optical_changes</code>, <code>Overlay</code>, <code>Pin</code>, <code>REFERENCES</code>, <code>rename_changes</code>, <code>renamer</code>, <code>rings_overlay</code>, <code>round_changes</code>, <code>snap</code>, <code>snap_changes</code>, <code>stacked</code>, <code>subject</code>, <code>verify</code></td>
 <td>Host-free anchor rules: bounds placement, centring, snapping, rounding, optical centre, renaming, clean-up, read-back checks and overlays.</td>
 </tr>
 <tr>
@@ -5284,7 +5392,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.studios.anchor_transfer._panel</code></td>
 <td>internal</td>
-<td><code>AnchorPanel</code>, <code>COLUMNS</code>, <code>MAX_ROWS</code>, <code>show_glyph</code></td>
+<td><code>AnchorPanel</code>, <code>COLUMNS</code>, <code>show_glyph</code></td>
 <td>Anchor Transfer dry-run tab base: master scope, planned-anchor table, auto-base opt-in and Apply of exactly the shown layers.</td>
 </tr>
 <tr>
@@ -5326,7 +5434,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.studios.anchor_transfer.transfer</code></td>
 <td>ui.windows/views</td>
-<td><code>ALL_MASTERS</code>, <code>ALLOW_AUTO_LABEL</code>, <code>APP</code>, <code>apply</code>, <code>attachment_in_base</code>, <code>auto_facts</code>, <code>catalog_names</code>, <code>coefficients</code>, <code>copy_changes</code>, <code>copy_planner</code>, <code>CSV_FILTER</code>, <code>csv_glyphs</code>, <code>CSV_INFO</code>, <code>csv_planner</code>, <code>CSV_TITLE</code>, <code>derive_planner</code>, <code>derived_points</code>, <code>Dry</code>, <code>dry_run</code>, <code>file_table</code>, <code>find_glyphs</code>, <code>fingerprint</code>, <code>font_label</code>, <code>font_options</code>, <code>font_rows</code>, <code>fonts_apply</code>, <code>fonts_preview</code>, <code>FontsPlan</code>, <code>import_changes</code>, <code>layer_evidence</code>, <code>load_table</code>, <code>Matrix</code>, <code>mirror_changes</code>, <code>mirror_planner</code>, <code>mirror_targets</code>, <code>MODES</code>, <code>NO_TARGETS</code>, <code>ONE_MASTER</code>, <code>ONLY_MISSING</code>, <code>parse_table</code>, <code>point_text</code>, <code>rebuild_note</code>, <code>ROUNDING_NOTE</code>, <code>SAME_FONT</code>, <code>SCALE_LABEL</code>, <code>STALE</code>, <code>subject</code></td>
+<td><code>ALL_MASTERS</code>, <code>ALLOW_AUTO_LABEL</code>, <code>APP</code>, <code>apply</code>, <code>attachment_in_base</code>, <code>auto_facts</code>, <code>catalog_names</code>, <code>catalog_rows</code>, <code>check_source</code>, <code>coefficients</code>, <code>copy_changes</code>, <code>copy_planner</code>, <code>CSV_FILTER</code>, <code>csv_glyphs</code>, <code>CSV_INFO</code>, <code>csv_planner</code>, <code>CSV_TITLE</code>, <code>derive_planner</code>, <code>derived_points</code>, <code>Dry</code>, <code>dry_run</code>, <code>file_table</code>, <code>find_glyphs</code>, <code>fingerprint</code>, <code>font_label</code>, <code>font_options</code>, <code>font_rows</code>, <code>fonts_apply</code>, <code>fonts_preview</code>, <code>FontsPlan</code>, <code>glyph_snapshot</code>, <code>import_changes</code>, <code>layer_evidence</code>, <code>load_table</code>, <code>Matrix</code>, <code>mirror_changes</code>, <code>mirror_planner</code>, <code>mirror_targets</code>, <code>MODES</code>, <code>MYANMAR</code>, <code>myanmar_planner</code>, <code>NO_TARGETS</code>, <code>ONE_MASTER</code>, <code>ONLY_MISSING</code>, <code>parse_table</code>, <code>point_text</code>, <code>rebuild_note</code>, <code>ROUNDING_NOTE</code>, <code>route_names</code>, <code>SCALE_LABEL</code>, <code>STALE</code>, <code>subject</code></td>
 <td>Anchor Transfer plans (Qt-free): Scriptmix planners and parsers, dry-run fingerprint, stale refusal, the labelled AppShell.history write and the crossfont copy.</td>
 </tr>
 <tr>
@@ -5338,7 +5446,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.studios.character_consistency.app</code></td>
 <td>ui.windows/views</td>
-<td><code>show</code></td>
+<td><code>PROOF_LIMIT</code>, <code>show</code></td>
 <td>Case, character coverage and instance style links in one studio.</td>
 </tr>
 <tr>
@@ -5350,7 +5458,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.studios.component_audit._shared</code></td>
 <td>internal</td>
-<td><code>APP</code>, <code>AuditPanel</code>, <code>backends</code>, <code>hline</code>, <code>INCOMPLETE</code>, <code>label</code>, <code>MASTERS_CHANGED</code>, <code>NOT_CURRENT</code>, <code>ORDER_CHANGED</code>, <code>plural</code>, <code>SOURCE_CHANGED</code>, <code>subject</code></td>
+<td><code>APP</code>, <code>AuditPanel</code>, <code>INCOMPLETE</code>, <code>MASTERS_CHANGED</code>, <code>NOT_CURRENT</code>, <code>ORDER_CHANGED</code>, <code>SOURCE_CHANGED</code>, <code>SOURCE_DURING</code>, <code>backends</code>, <code>clear_button</code>, <code>hline</code>, <code>label</code>, <code>plural</code>, <code>subject</code></td>
 <td>Component Audit tab plumbing: backends, Undo labels and the read-only snapshot panel with the original stale refusals.</td>
 </tr>
 <tr>
@@ -5374,7 +5482,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.studios.component_audit.graph</code></td>
 <td>ui.windows/views</td>
-<td><code>GraphPanel</code>, <code>INTRO</code></td>
+<td><code>graph_button</code></td>
 <td>Graph tab (Component Graph): opens the shared read-only elastic component graph.</td>
 </tr>
 <tr>
@@ -5416,7 +5524,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.studios.component_studio.build</code></td>
 <td>ui.windows/views</td>
-<td><code>ATTACH</code>, <code>build</code>, <code>BuildPanel</code>, <code>check_lines</code>, <code>data_tool</code>, <code>dump_text</code>, <code>EXAMPLE</code>, <code>GLYPH_NAME</code>, <code>LAYER_MISSING</code>, <code>Line</code>, <code>parse</code>, <code>Result</code>, <code>UNSAFE_TEXT</code></td>
+<td><code>ATTACH</code>, <code>build</code>, <code>BuildPanel</code>, <code>check_lines</code>, <code>data_tool</code>, <code>dump_text</code>, <code>EXAMPLE</code>, <code>GLYPH_NAME</code>, <code>LAYER_MISSING</code>, <code>Line</code>, <code>parse</code>, <code>protect_locked</code>, <code>Result</code>, <code>UNSAFE_TEXT</code></td>
 <td>Build tab (Build From Recipes, Dump Component Recipes): FontLab builder dry run and build, read-only Dump from selection.</td>
 </tr>
 <tr>
@@ -5434,7 +5542,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.studios.component_studio.locks</code></td>
 <td>ui.windows/views</td>
-<td><code>data_tool</code>, <code>element_name</code>, <code>Entries</code>, <code>explicit_locks</code>, <code>lock_changes</code>, <code>lock_states</code>, <code>LockEditor</code>, <code>LocksPanel</code>, <code>word</code></td>
+<td><code>data_tool</code>, <code>Entries</code>, <code>explicit_locks</code>, <code>lock_changes</code>, <code>lock_states</code>, <code>LockEditor</code>, <code>LocksPanel</code>, <code>word</code></td>
 <td>Locks tab (Unlock Lock): read-only lock listing; lock or unlock components as one Undo step.</td>
 </tr>
 <tr>
@@ -5518,7 +5626,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.studios.encoding_order.app</code></td>
 <td>ui.windows/views</td>
-<td><code>show</code></td>
+<td><code>PROOF_LIMIT</code>, <code>show</code></td>
 <td>Encoding and Order previews all encodings and exports explicit order files.</td>
 </tr>
 <tr>
@@ -5530,7 +5638,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.studios.feature_authoring.app</code></td>
 <td>ui.windows/views</td>
-<td><code>ROUTES</code>, <code>SIGNALS</code>, <code>build</code>, <code>show</code></td>
+<td><code>APPLY_HELP</code>, <code>PREVIEW_HELP</code>, <code>REFRESH_HELP</code>, <code>ROUTES</code>, <code>SIGNALS</code>, <code>TAB_NAMES</code>, <code>build</code>, <code>show</code></td>
 <td>Assemble the preserved native feature panels in the shared App shell.</td>
 </tr>
 <tr>
@@ -5542,7 +5650,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.studios.feature_explorer.app</code></td>
 <td>ui.windows/views</td>
-<td><code>ROUTES</code>, <code>SIGNALS</code>, <code>build</code>, <code>show</code></td>
+<td><code>REFRESH_HELP</code>, <code>ROUTES</code>, <code>SIGNALS</code>, <code>TAB_NAMES</code>, <code>build</code>, <code>show</code></td>
 <td>Assemble the preserved native feature panels in the shared App shell.</td>
 </tr>
 <tr>
@@ -5572,7 +5680,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.studios.font_audit.practical</code></td>
 <td>ui.windows/views</td>
-<td><code>ROUTES</code>, <code>captured_package</code>, <code>guarded</code>, <code>report_tab</code>, <code>show</code></td>
+<td><code>ROUTES</code>, <code>captured_package</code>, <code>glyph_reports</code>, <code>guarded</code>, <code>report_tab</code>, <code>show</code></td>
 <td>WP08 source-named report routes over the existing Font Audit owners.</td>
 </tr>
 <tr>
@@ -5662,7 +5770,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.studios.interpolation_doctor.tabs</code></td>
 <td>ui.windows/views</td>
-<td><code>CHECK_COLUMNS</code>, <code>CHECK_KINDS</code>, <code>CHECK_TITLES</code>, <code>CheckTab</code>, <code>FIX_COLUMNS</code>, <code>FixTab</code>, <code>GHOST_LABEL</code>, <code>NODE_COLUMNS</code>, <code>NodeTab</code>, <code>ONLY_BAD_LABEL</code>, <code>ONLY_FLAGGED_LABEL</code>, <code>PREVIEW_COLUMNS</code>, <code>PreviewTab</code>, <code>READ_ONLY_NOTE</code>, <code>ReadTab</code>, <code>TAB_CLASSES</code>, <code>WHAT</code>, <code>WHOLE_FONT_LABEL</code>, <code>fix_records</code></td>
+<td><code>CHECK_COLUMNS</code>, <code>CHECK_KINDS</code>, <code>CHECK_TITLES</code>, <code>CheckTab</code>, <code>DoctorTab</code>, <code>FIX_COLUMNS</code>, <code>FixTab</code>, <code>GHOST_LABEL</code>, <code>NODE_COLUMNS</code>, <code>NodeTab</code>, <code>ONLY_BAD_LABEL</code>, <code>ONLY_FLAGGED_LABEL</code>, <code>OPENING_LIMIT</code>, <code>PREVIEW_COLUMNS</code>, <code>PreviewTab</code>, <code>READ_ONLY_NOTE</code>, <code>ReadTab</code>, <code>TAB_CLASSES</code>, <code>WHAT</code>, <code>WHOLE_FONT_LABEL</code>, <code>fix_records</code></td>
 <td>Interpolation Doctor tab panels: check choice and scope, report buttons, Make Compatible with bases and hint opt-ins, two-master slider.</td>
 </tr>
 <tr>
@@ -5866,7 +5974,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.studios.kerning_studio.tabs</code></td>
 <td>ui.windows/views</td>
-<td><code>GlyphPairsTab</code>, <code>GroupsTab</code>, <code>NUDGES</code>, <code>PairTab</code>, <code>TAB_CLASSES</code>, <code>Tab</code>, <code>TextPairsTab</code>, <code>TightenTab</code></td>
+<td><code>GLYPH_HELP</code>, <code>GRID_WIDTH</code>, <code>GlyphPairsTab</code>, <code>GroupsTab</code>, <code>NUDGES</code>, <code>PairTab</code>, <code>TAB_CLASSES</code>, <code>Tab</code>, <code>TextPairsTab</code>, <code>TightenTab</code></td>
 <td>Kerning Studio tab panels over the shared session.</td>
 </tr>
 <tr>
@@ -5908,13 +6016,13 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.studios.layer_manager._shared</code></td>
 <td>internal</td>
-<td><code>APP</code>, <code>STALE</code>, <code>Modules</code>, <code>PlanTab</code>, <code>Qt</code>, <code>append_note</code>, <code>apply_editor</code>, <code>backends</code>, <code>commit</code>, <code>hline</code>, <code>ident</code>, <code>label</code>, <code>result_dict</code>, <code>subject</code></td>
+<td><code>APP</code>, <code>FactPlanTab</code>, <code>Modules</code>, <code>PlanTab</code>, <code>Qt</code>, <code>STALE</code>, <code>append_note</code>, <code>apply_editor</code>, <code>backends</code>, <code>commit</code>, <code>hline</code>, <code>ident</code>, <code>label</code>, <code>result_dict</code>, <code>subject</code>, <code>user_text</code></td>
 <td>Layer Manager tab plumbing: backends, Undo labels, AppShell.history commits and the dry-run plan tab with the stale-plan refusal.</td>
 </tr>
 <tr>
 <td><code>fontlabapp.studios.layer_manager._use_master</code></td>
 <td>internal</td>
-<td><code>STAMP_FORMAT</code>, <code>TITLE</code>, <code>UseMasterPanel</code>, <code>apply_renames</code>, <code>candidates</code>, <code>mask_name_for</code>, <code>plan_layers</code>, <code>plan_swap</code></td>
+<td><code>STAMP_FORMAT</code>, <code>TITLE</code>, <code>UseMasterPanel</code>, <code>apply_renames</code>, <code>candidates</code>, <code>mask_name_for</code>, <code>master_of</code>, <code>plan_layers</code>, <code>plan_swap</code></td>
 <td>Backups mode Use as master (Use Layer As Master): a chosen layer swaps names with its master layer in one step.</td>
 </tr>
 <tr>
@@ -5938,7 +6046,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.studios.layer_manager.copy_masters</code></td>
 <td>ui.windows/views</td>
-<td><code>LINK_FIELDS</code>, <code>TITLE</code>, <code>CopyMastersPanel</code>, <code>Pair</code>, <code>clone_shape</code>, <code>contours_in</code>, <code>copy_pairs</code>, <code>has_metrics_link</code>, <code>outline_shapes</code>, <code>plan_anchors</code>, <code>plan_pair</code>, <code>replace_outline</code>, <code>survey</code></td>
+<td><code>CopyMastersPanel</code>, <code>CopyPanel</code>, <code>LINK_FIELDS</code>, <code>Pair</code>, <code>TITLE</code>, <code>clone_shape</code>, <code>contours_in</code>, <code>copy_pairs</code>, <code>has_metrics_link</code>, <code>outline_shapes</code>, <code>plan_anchors</code>, <code>plan_pair</code>, <code>replace_outline</code>, <code>survey</code></td>
 <td>Copy between masters tab (Copy Layer Between Masters): outline, anchors and width from one master to ticked masters.</td>
 </tr>
 <tr>
@@ -5968,7 +6076,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.studios.mark_attachment._shared</code></td>
 <td>internal</td>
-<td><code>AnchorEdit</code>, <code>APP</code>, <code>apply</code>, <code>backends</code>, <code>COLUMNS</code>, <code>Dry</code>, <code>dry_run</code>, <code>find_glyphs</code>, <code>label</code>, <code>MAX_ROWS</code>, <code>Modules</code>, <code>MoveEdit</code>, <code>PlanPanel</code>, <code>plural</code>, <code>STALE</code>, <code>subject</code></td>
+<td><code>AnchorEdit</code>, <code>APP</code>, <code>apply</code>, <code>backends</code>, <code>COLUMNS</code>, <code>Dry</code>, <code>dry_run</code>, <code>find_glyphs</code>, <code>label</code>, <code>Modules</code>, <code>MoveEdit</code>, <code>PlanPanel</code>, <code>plural</code>, <code>STALE</code>, <code>subject</code></td>
 <td>Mark Attachment shared dry run, stale check and one labelled AppShell.history Apply over planned layers.</td>
 </tr>
 <tr>
@@ -6046,13 +6154,13 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.studios.outline_doctor.session</code></td>
 <td>internal</td>
-<td><code>ALL_GLYPHS_NOTE</code>, <code>Doctor</code>, <code>Row</code>, <code>after_overlay</code></td>
+<td><code>ALL_GLYPHS_NOTE</code>, <code>Doctor</code>, <code>Row</code>, <code>after_overlay</code>, <code>linked_preview</code></td>
 <td>Outline Doctor state: read-only scan, guarded plans, before/after ghost and one labelled Undo step per fix.</td>
 </tr>
 <tr>
 <td><code>fontlabapp.studios.outline_doctor.tabs</code></td>
 <td>ui.windows/views</td>
-<td><code>COLUMNS</code>, <code>COMPATIBLE_LABEL</code>, <code>CheckTab</code>, <code>FixTab</code>, <code>ScanTab</code>, <code>TAB_CLASSES</code>, <code>WHOLE_FONT_LABEL</code>, <code>records</code></td>
+<td><code>CHECK_HELP</code>, <code>COLUMNS</code>, <code>COMPATIBLE_HELP</code>, <code>COMPATIBLE_LABEL</code>, <code>CONVERSION_HELP</code>, <code>CheckTab</code>, <code>FixTab</code>, <code>LISTED_GLYPHS</code>, <code>OPTION_HELP</code>, <code>ScanTab</code>, <code>TAB_CLASSES</code>, <code>WHOLE_FONT_LABEL</code>, <code>records</code></td>
 <td>Outline Doctor tab panels: check choice, options, scope and Scan/Preview/Apply.</td>
 </tr>
 <tr>
@@ -6202,7 +6310,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.studios.spacing_studio.staged</code></td>
 <td>internal</td>
-<td><code>ACTIONS</code>, <code>Staged</code>, <code>bind</code>, <code>buttons</code>, <code>capture</code>, <code>open_raw</code>, <code>open_window</code>, <code>selected_offset</code>, <code>show_layer</code>, <code>update_offset</code>, <code>value</code></td>
+<td><code>ACTIONS</code>, <code>DISCARD_HELP</code>, <code>PREVIEW_HELP</code>, <code>RAW_HELP</code>, <code>SELECTED_HELP</code>, <code>Staged</code>, <code>bind</code>, <code>buttons</code>, <code>capture</code>, <code>open_raw</code>, <code>open_window</code>, <code>selected_offset</code>, <code>show_layer</code>, <code>update_offset</code>, <code>value</code></td>
 <td>Stage the existing spacing actions for the shared shell's explicit Apply.</td>
 </tr>
 <tr>
@@ -6226,13 +6334,13 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.studios.transform_studio.geometry</code></td>
 <td>internal</td>
-<td><code>Affine</code>, <code>Change</code>, <code>Contour</code>, <code>EPS</code>, <code>IDENTITY</code>, <code>Layer</code>, <code>MATRIX_TOLERANCE</code>, <code>NODE_TOLERANCE</code>, <code>Node</code>, <code>ORIGIN_ERROR</code>, <code>Overlay</code>, <code>OverlayContour</code>, <code>OverlayPoint</code>, <code>Shape</code>, <code>about</code>, <code>anchor_steps</code>, <code>apply</code>, <code>concat</code>, <code>corners</code>, <code>finite</code>, <code>ghost</code>, <code>glyph_points</code>, <code>ink_box</code>, <code>invert</code>, <code>is_identity</code>, <code>is_translation</code>, <code>layer_ink</code>, <code>plural</code>, <code>rotation</code>, <code>simulate</code>, <code>subject</code>, <code>transform_changes</code>, <code>translate</code>, <code>verify</code></td>
+<td><code>Affine</code>, <code>Change</code>, <code>Contour</code>, <code>EPS</code>, <code>IDENTITY</code>, <code>Layer</code>, <code>NODE_TOLERANCE</code>, <code>Node</code>, <code>ORIGIN_ERROR</code>, <code>Overlay</code>, <code>OverlayContour</code>, <code>OverlayPoint</code>, <code>Shape</code>, <code>about</code>, <code>anchor_steps</code>, <code>apply</code>, <code>concat</code>, <code>corners</code>, <code>finite</code>, <code>ghost</code>, <code>glyph_points</code>, <code>ink_box</code>, <code>invert</code>, <code>is_identity</code>, <code>is_translation</code>, <code>layer_ink</code>, <code>plural</code>, <code>rotation</code>, <code>simulate</code>, <code>subject</code>, <code>transform_changes</code>, <code>translate</code>, <code>verify</code></td>
 <td>Host-free affine helpers, layer snapshots, edit steps, simulation, ghost overlays and read-back checks.</td>
 </tr>
 <tr>
 <td><code>fontlabapp.studios.transform_studio.model</code></td>
 <td>internal</td>
-<td><code>EMPTY_NOTE</code>, <code>FINITE_ANGLE</code>, <code>FLATTEN_ERROR</code>, <code>MOVE_RANGE</code>, <code>ORIGINS</code>, <code>PIVOTS</code>, <code>PRESETS</code>, <code>REFLECTIONS</code>, <code>ROTATE_DEFAULT</code>, <code>ROTATE_RANGE</code>, <code>SCALE_RANGE</code>, <code>SKEW_RANGE</code>, <code>SLANT_DEFAULT</code>, <code>SLANT_ERROR</code>, <code>SLANT_RANGE</code>, <code>SMART_ERROR</code>, <code>SMART_RANGE</code>, <code>layer_box</code>, <code>linear</code>, <code>mapper</code>, <code>origin_of</code>, <code>rotation_linear</code>, <code>selection_changes</code>, <code>selection_matrix</code>, <code>slant_changes</code>, <code>slant_matrix</code>, <code>smart_changes</code>, <code>smart_check</code>, <code>transform_planner_changes</code></td>
+<td><code>EMPTY_NOTE</code>, <code>FINITE_ANGLE</code>, <code>FLATTEN_ERROR</code>, <code>MOVE_RANGE</code>, <code>ORIGINS</code>, <code>PIVOTS</code>, <code>PRESETS</code>, <code>REFLECTIONS</code>, <code>ROTATE_DEFAULT</code>, <code>ROTATE_RANGE</code>, <code>SCALE_RANGE</code>, <code>SKEW_RANGE</code>, <code>SLANT_DEFAULT</code>, <code>SLANT_ERROR</code>, <code>SLANT_RANGE</code>, <code>SMART_ERROR</code>, <code>SMART_RANGE</code>, <code>extent_changed</code>, <code>layer_box</code>, <code>linear</code>, <code>mapper</code>, <code>origin_of</code>, <code>rotation_linear</code>, <code>selection_changes</code>, <code>selection_matrix</code>, <code>selection_plan</code>, <code>slant_changes</code>, <code>slant_matrix</code>, <code>smart_changes</code>, <code>smart_check</code>, <code>transform_planner_changes</code></td>
 <td>Host-free transform rules: scale/skew/rotate/move about an origin, slant, smart slant and selection rotate/reflect.</td>
 </tr>
 <tr>
@@ -6244,7 +6352,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.studios.transform_studio.session</code></td>
 <td>internal</td>
-<td><code>AUTO_NOTE</code>, <code>ERRORS</code>, <code>HINT_NOTE</code>, <code>MISSING_NOTE</code>, <code>NO_FONT</code>, <code>NO_GLYPHS</code>, <code>Planner</code>, <code>ROUNDING_NOTE</code>, <code>Row</code>, <code>Studio</code></td>
+<td><code>AUTO_NOTE</code>, <code>ERRORS</code>, <code>HINT_NOTE</code>, <code>MISSING_NOTE</code>, <code>NO_FONT</code>, <code>NO_GLYPHS</code>, <code>Planner</code>, <code>ROUNDING_NOTE</code>, <code>Row</code>, <code>Studio</code>, <code>no_change</code></td>
 <td>Transform Studio state: per-layer plans, hinted/auto guards, ghost preview and one labelled history step per action, with read-back.</td>
 </tr>
 <tr>
@@ -6290,6 +6398,12 @@ source inventory, not a native FontLab compatibility claim.</p>
 <td>Diagram tab (Scriptmix Vertical Metrics Diagram, Nodes Near Zones): read-only metric lines per master and near-miss nodes.</td>
 </tr>
 <tr>
+<td><code>fontlabapp.studios.vertical_metrics.overview</code></td>
+<td>ui.windows/views</td>
+<td><code>OverviewPanel</code></td>
+<td>Compare master locations, heights and italic angles in font order and activate a master after checking the displayed values.</td>
+</tr>
+<tr>
 <td><code>fontlabapp.studios.vertical_metrics.table</code></td>
 <td>ui.windows/views</td>
 <td><code>MASTER_FIELDS</code>, <code>master_values</code>, <code>MetricsTablePanel</code>, <code>plan</code>, <code>validate_metrics</code>, <code>write_changes</code></td>
@@ -6304,7 +6418,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.ui</code></td>
 <td>ui.widgets</td>
-<td><code>OwnedWidget</code>, <code>compact</code>, <code>compact_dialog</code>, <code>compact_layout</code>, <code>controls_box</code>, <code>create_dialog</code>, <code>create_panel</code>, <code>create_widget</code>, <code>frameless</code>, <code>split_view</code></td>
+<td><code>OwnedWidget</code>, <code>compact</code>, <code>compact_dialog</code>, <code>compact_layout</code>, <code>controls_box</code>, <code>create_dialog</code>, <code>create_panel</code>, <code>create_widget</code>, <code>escape_help</code>, <code>frameless</code>, <code>missing_help</code>, <code>polish</code>, <code>set_help</code>, <code>split_view</code></td>
 <td>Owned UI factories and compact native-like layout helpers.</td>
 </tr>
 <tr>
@@ -6586,7 +6700,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.fontui.contour_selection</code></td>
 <td>ui.windows/views</td>
-<td><code>MODES</code>, <code>SelectionTab</code>, <code>selected</code>, <code>show</code></td>
+<td><code>DIRECTIONS</code>, <code>MODES</code>, <code>SelectionTab</code>, <code>selected</code>, <code>show</code></td>
 <td>Three staged contour-selection tools sharing the existing guarded native writer.</td>
 </tr>
 <tr>
@@ -6904,7 +7018,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.studios.derived_glyphs.outline</code></td>
 <td>ui.windows/views</td>
-<td><code>PANELS</code>, <code>TITLES</code>, <code>bind</code>, <code>glyph_preview</code>, <code>outline_generators</code>, <code>show</code>, <code>signature</code></td>
+<td><code>TITLES</code>, <code>bind</code>, <code>glyph_preview</code>, <code>outline_generators</code>, <code>show</code>, <code>signature</code></td>
 <td>The six outline-derived glyph tasks in one read-only TGlyph workspace.</td>
 </tr>
 <tr>
@@ -6982,7 +7096,7 @@ source inventory, not a native FontLab compatibility claim.</p>
 <tr>
 <td><code>fontlabapp.studios.shape_generators.panel</code></td>
 <td>ui.windows/views</td>
-<td><code>GeneratorPanel</code>, <code>SETTINGS</code>, <code>services</code></td>
+<td><code>FIELD_HELP</code>, <code>GeneratorPanel</code>, <code>SETTINGS</code>, <code>services</code></td>
 <td>Host the original Comb, Sandblast and Sansomatic planners in sortable tabs.</td>
 </tr>
 <tr>

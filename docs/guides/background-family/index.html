@@ -66,7 +66,7 @@
       
     
     
-      <link rel="stylesheet" href="../../stylesheets/local.css?v=ca82e07c27">
+      <link rel="stylesheet" href="../../stylesheets/local.css?v=d00f12f749">
     
     <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
@@ -626,25 +626,39 @@ background own path nodes about the origin, and leaves components untouched.
 Shift takes a finite x offset, moves every background own path node and
 component position, and preserves y and the component linear transform.
 Both process selected layers in order; a repeated layer receives the operation
-again. The dialog captures selection when Apply is pressed and closes on success.
+again. The dialog reads the selection when you press Scale or Shift.
+If some targets are protected, it lists the skips before writing. Press
+the button again to apply to the remaining targets.
 Invalid input leaves the field and dialog open for correction.</p>
-<p>Selection to All the Backgrounds runs immediately. It uses only the first
+<p>App's <code>show("replace")</code> runs immediately. It uses only the first
 selected layer, copies each whole path whose every node is selected (including
 an empty contour), and excludes components. It replaces that layer background
-and the selected-master background of <strong>every glyph in font order</strong>. The first
+and each eligible selected-master background in font order. The first
 layer may be auxiliary, so its background is an additional destination. No
 selected whole paths means clear all those backgrounds. Later selected layers
 are not read. Existing mask custom metadata, identity, width and inherited mark
 state remain attached while old shapes, anchors and nonhint guides are replaced.</p>
-<p>FontLab mapping uses native mask layers. Foreign, automatic or hint-bearing
-replacement masks and missing selected-master foregrounds diagnose the whole
-operation before history; no subset is reported as success. Existing background
+<p>Scale, Shift, Replace and both Clear commands skip locked and automatic
+foregrounds and masks. A protected layer also protects its shared mask,
+even if that layer is outside the selection or the current master.
+For example, if Regular shares a background with locked Bold, the report
+names both layers and explains why Regular was skipped.
+Clear previews the eligible removals and skips before you confirm. It also
+keeps backgrounds needed by automatic dependants. With one protected target,
+the command names it and refuses. With no eligible targets it writes nothing.
+Batch results with skips include <code>skipped_count</code>, all <code>skipped</code> descriptions
+and a <code>skip_note</code> with the first three names, layers and reasons.</p>
+<p>Foreign masks, hint-bearing separate replacement masks and missing
+selected-master foregrounds stop the operation before history. Existing background
 metadata remains in place. Copies preserve notes, raw node states, open/closed
 and cubic/quadratic topology. Originals are never executed or packaged.</p>
 <p>A changed selection, document, master, complete destination inventory or
 background content refuses before mutation. Copies are staged before history.
-Attachment failures attempt scoped geometry recovery, retain all errors and
-poison the adapter; late history/cache failures may retain changes. Reopen only
+One history notification covers the changed glyphs. If the active Glyph
+window cannot undo the entire batch, use the Font window. On a write failure
+App attempts to restore the original backgrounds and modification dates.
+Recovery can itself fail. If notification or the final date update fails,
+one Undo step without effect may remain. Inspect any recovery errors. Reopen only
 after reviewing native history. No global Undo, UpdateAll, preference writer,
 Output clearing or event pump is used. Paint updates restore their prior state.</p>
 <p>This is a source and installed-artifact candidate. Native acceptance is pending:

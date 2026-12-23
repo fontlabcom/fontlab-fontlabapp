@@ -64,7 +64,7 @@
       
     
     
-      <link rel="stylesheet" href="stylesheets/local.css?v=ca82e07c27">
+      <link rel="stylesheet" href="stylesheets/local.css?v=d00f12f749">
     
     <script>__md_scope=new URL(".",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
@@ -689,17 +689,17 @@
 <p><code>fontlab-fontlabapp</code> provides the <code>fontlabapp</code> package: shared FontLab application, UI, drawing, reporting and guarded editing helpers. It supplies reusable mechanics for Fly, Fontport, Glyport and FontLab scripts. Python 3.11 arm64 is the host target. The package declares Python &gt;=3.11 and requires fontlab-python-pens&gt;=1.0.0. Fontport remains optional through the fontport extra.</p>
 <p>The host-free <code>smallcap_consistency</code> engine reports exporting case counts, missing and orphan smallcaps, legacy capital/lowercase coverage and two-sided kerning-group differences. The <code>legacy_lowercase_without_smallcaps</code> section independently requires an exporting <code>.sc</code> glyph even when modern <code>.smcp</code> coverage passes. <code>smallcap_capture.current_report()</code> lazily captures the current font and master within a shared three-second budget. Export scope is explicitly the <code>public.skipExportGlyphs</code> compatibility policy; unknown mappings and ambiguous groups are disclosed. Native qualification remains pending.</p>
 <p>Pure utility modules load outside FontLab. Native operations require FontLab's <code>fontlab</code>, <code>FL</code>, <code>fontgate</code>, <code>fontpr</code> and PythonQt APIs as used by each operation. Native modules and panels load on demand. General UI belongs here; FontParts/UFO adapters belong in Fontport; Glyphs.app compatibility belongs in Glyport. App never imports Glyport. Optional Fontport imports are confined to <code>fontui</code>;
-base App still installs without Fontport. Scriptmix scripts and App's own <code>Scripts/</code> access App through <code>fly.ap</code>.</p>
+base App still installs without Fontport. Scriptmix scripts and App's <code>examples/demos/</code> access App through <code>fly.ap</code>.</p>
 <h2 id="find-the-right-surface">Find the right surface</h2>
 <ul>
 <li><a href="installation/">Install and use App</a> with the host interpreter and lazy imports.</li>
 <li><a href="domains-and-usage/">Domains and shared UI</a> separates App, Fontport and Glyport responsibilities.</li>
 <li><a href="plugmix/">Plugmix</a> retains all 39 reporter descriptions and four other plugin kinds.</li>
-<li><a href="guides/api-map/">Complete API map</a> lists all 1025 modules and their public names.</li>
-<li><a href="guides/runtime-reference/">Complete runtime reference</a> retains every usage, migration and writer qualification from the maintained README.</li>
-<li><a href="guides/background-family/">Background tools</a> retain their explicit N86 HOLD and N92 source-review blocker.</li>
+<li><a href="guides/api-map/">Complete API map</a> lists all 1049 modules and their public names.</li>
+<li><a href="guides/runtime-reference/">Complete runtime reference</a> covers usage, migration and writer limitations.</li>
+<li><a href="guides/background-family/">Background tools</a> describes the rich-copy hold and remaining native checks.</li>
 </ul>
-<p>Source and ordinary Qt checks do not establish native FontLab behavior. Private Pages configuration and publication remain owner-held.</p>
+<p>Source and ordinary Qt checks do not establish native FontLab behavior.</p>
 
 
 
