@@ -23,8 +23,12 @@ from typing import Any
 
 from PythonQt import QtCore, QtGui
 
-from fontlabapp.core.scripting import current_package, select_glyphs
-
+from fontlabapp.core.scripting import (
+    current_package,
+    masters_api,
+    names_font_window_selection,
+    select_glyphs,
+)
 from fontlabapp.qt.help import set_help
 
 from .._kerning import Tool
@@ -153,7 +157,20 @@ class Diagram(QtGui.QWidget):
         """Keep the owner panel, which holds the data to draw."""
         QtGui.QWidget.__init__(self)
         self.owner = owner
+        self.ruler = LABEL_WIDTH
         self.paint_error = ""
+
+    def fit_columns(self) -> None:
+        """Reserve room for each full master name and a ruler beside its outlines."""
+        metrics = QtGui.QFontMetrics(get(self.font))
+        longest = max(
+            (metrics.boundingRect(m).width() for m in self.owner.masters), default=0
+        )
+        self.ruler = max(120, metrics.boundingRect("Descender −32768").width() + 24)
+        self.setMinimumSize(
+            len(self.owner.masters) * max(longest + 24, self.ruler + 200), 168
+        )
+        self.update()
 
     def paintEvent(self, event: Any) -> None:
         """Draw. An error is kept, never raised; the painter always ends."""
@@ -183,8 +200,13 @@ class Diagram(QtGui.QWidget):
             )
             return
         painter.setRenderHint(QtGui.QPainter.Antialiasing, True)
+        # Keep one scale across all columns, excluding each column's ruler.
+        column = width / len(masters)
         area = frame(
-            width, height, [owner.metrics[m] for m in masters], owner.sample_width
+            width - len(masters) * self.ruler + LABEL_WIDTH,
+            height,
+            [owner.metrics[m] for m in masters],
+            owner.sample_width,
         )
         ink = QtGui.QColor(palette.color(QtGui.QPalette.WindowText))
         guide = QtGui.QColor(palette.color(QtGui.QPalette.Mid))
@@ -192,54 +214,57 @@ class Diagram(QtGui.QWidget):
         small.setPointSizeF(max(small.pointSizeF() * 0.85, 8))
         painter.setFont(small)
         for index, master in enumerate(masters):
-            self.draw_column(painter, area, index, master, ink, guide)
+            painter.save()
+            try:
+                painter.translate(index * column, 0)
+                self.draw_column(painter, area, column, master, ink, guide)
+            finally:
+                painter.restore()
 
     def draw_column(
-        self, painter: Any, area: Frame, index: int, master: str, ink: Any, guide: Any
+        self,
+        painter: Any,
+        area: Frame,
+        column: float,
+        master: str,
+        ink: Any,
+        guide: Any,
     ) -> None:
-        """Master name, metric lines, the sample outlines; line names in column 0."""
+        """Connect each label to its exact metric, even when two guides coincide."""
         values = self.owner.metrics[master]
-        left = area.x(index, 0)
+        left = self.ruler
         painter.setPen(ink)
         painter.drawText(
-            QtCore.QRectF(left, 0, area.column, HEAD),
-            int(QtCore.Qt.AlignCenter),
-            master,
+            QtCore.QRectF(0, 0, column, HEAD), int(QtCore.Qt.AlignCenter), master
         )
         lines = [("Baseline", 0.0)] + [(label, values[key]) for label, key in FIELDS]
-        painter.setPen(QtGui.QPen(QtGui.QBrush(guide), 1.0))
-        for _, units in lines:
-            painter.drawLine(
-                QtCore.QPointF(left + 6, area.y(units)),
-                QtCore.QPointF(left + area.column - 6, area.y(units)),
+        lines.sort(key=lambda pair: -pair[1])
+        ys = [area.y(units) for _, units in lines]
+        centers = masters_api().spread(
+            [max(HEAD + LABEL_GAP / 2, y) for y in ys], LABEL_GAP
+        )
+        for (label, units), y, center in zip(lines, ys, centers, strict=True):
+            painter.setPen(QtGui.QPen(QtGui.QBrush(guide), 1.0))
+            start = QtCore.QPointF(left, y)
+            painter.drawLine(start, QtCore.QPointF(column - 6, y))
+            painter.drawLine(QtCore.QPointF(left - 14, center), start)
+            painter.setPen(ink)
+            painter.drawText(
+                QtCore.QRectF(0, center - LABEL_GAP / 2, left - 18, LABEL_GAP),
+                int(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter),
+                f"{label} {units:g}",
             )
-        if index == 0:
-            self.draw_labels(painter, [(area.y(u), label) for label, u in lines])
         line = self.owner.samples.get(master, [])
         pen = line_start(area, sum(advance for _, _, advance in line))
         painter.setPen(QtCore.Qt.NoPen)
         painter.setBrush(QtGui.QBrush(ink))
         for _, path, advance in line:
             painter.save()
-            painter.translate(area.x(index, pen), area.baseline)
+            painter.translate(left + pen * area.scale, area.baseline)
             painter.scale(area.scale, -area.scale)
             painter.drawPath(path)
             painter.restore()
             pen += advance
-
-    def draw_labels(self, painter: Any, labels: list[tuple[float, str]]) -> None:
-        """Line names right-aligned in the margin, pushed apart when lines are close."""
-        painter.setPen(QtGui.QColor(metrics_panel.muted(self)))
-        last = None
-        for y, label in sorted(labels):
-            if last is not None and y < last + LABEL_GAP:
-                y = last + LABEL_GAP
-            painter.drawText(
-                QtCore.QRectF(0, y - 9, LABEL_WIDTH - 6, 18),
-                int(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter),
-                label,
-            )
-            last = y
 
 
 def master_metrics(package: Any, master: Any) -> Any:
@@ -312,8 +337,16 @@ class DiagramPanel(Panel):
         self.samples: dict[str, list] = {}
         self.sample_width = 0.0
         self.diagram = Diagram(self)
-        self.diagram.setParent(self.widget)
-        self.layout.addWidget(self.diagram, 2)
+        self.scroll = QtGui.QScrollArea(self.widget)
+        self.scroll.setMinimumHeight(192)
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setWidget(self.diagram)
+        set_help(
+            self.scroll,
+            "Master columns",
+            "Scroll to compare the remaining masters at the same scale.",
+        )
+        self.layout.addWidget(self.scroll, 2)
         self.notes = text_label(self.widget, self.layout)
         set_help(
             self.diagram,
@@ -325,7 +358,7 @@ class DiagramPanel(Panel):
         self.scope = combo(
             self.widget,
             ["Selected glyphs", "All glyphs"],
-            _shared.keep(self, self.rescan),
+            self.contain(self.rescan),
         )
         row(
             self.widget,
@@ -333,13 +366,13 @@ class DiagramPanel(Panel):
             "Glyphs",
             self.scope,
             "Checks the Font window selection or the whole font in every master. "
-            "When nothing is selected the scan starts with all glyphs.",
+            "Each scan uses all glyphs if the selection is empty.",
         )
         self.tolerance = spin(
             self.widget,
             *TOLERANCE,
             suffix=" units",
-            slot=_shared.keep(self, self.rescan),
+            slot=self.contain(self.rescan),
         )
         row(
             self.widget,
@@ -350,11 +383,14 @@ class DiagramPanel(Panel):
             "Skips components and nodes exactly on the line.",
         )
         self.grid = _shared.MasterTable(self.widget, self.layout, ["Glyph · master", "Metric", "Node", "y", "Off by"],
-                                        chosen=_shared.keep(self, self.show_row))  # fmt: skip
+                                        chosen=self.contain(self.show_row))  # fmt: skip
+        tool.shell.connect(
+            self.grid.view.cellDoubleClicked, self.contain(self.select_hit)
+        )
         set_help(
             self.grid.view,
             "Nodes near metric lines",
-            "Select a row to preview its glyph and master. Off by is the vertical distance "
+            "Double-click to select one glyph in the Font window. Off by is the vertical distance "
             "in font units, positive above the line and negative below.",
         )
         self.status = text_label(self.widget, self.layout)
@@ -362,26 +398,28 @@ class DiagramPanel(Panel):
             self.widget,
             filters,
             "Select glyphs",
-            lambda: self.run(self.select_rows),
+            self.contain(self.select_rows),
             "Selects the highlighted glyphs in the Font window. With no rows highlighted, "
             "selects every listed glyph.",
         )
         self.rows: list[tuple] = []
         self.package_id: int | None = None
+        self.preview_id: int | None = None
         # A full reload would discard edits in the other tabs.
-        tool.shell.set_actions(self.widget, refresh=lambda: self.run(self.reload_view))
+        tool.shell.set_actions(self.widget, refresh=self.reload_view)
 
     def clear(self) -> None:
         self.masters, self.metrics, self.samples, self.sample_width = [], {}, {}, 0.0
         self.rows, self.package_id = [], None
+        self.status.setText("")
+        self.notes.setText("")
         self.grid.set_rows([])
         self.select_button.setEnabled(False)
         self.diagram.update()
 
     def refresh(self) -> None:
         self.clear()
-        package = self.tool.package
-        self.notes.setText("")
+        package = current_package() if self.tool.package is not None else None
         if package is None:
             self.subtitle.setText("Open a font first.")
             self.status.setText("")
@@ -389,7 +427,7 @@ class DiagramPanel(Panel):
         self.masters = list(package.masters)
         self.metrics = read_metrics(package, self.masters)
         self.samples, self.sample_width, notes = collect(package, self.masters)
-        self.diagram.update()
+        self.diagram.fit_columns()
         found = sum(
             1 for name in SAMPLE if not any(n.startswith(f"{name}: not") for n in notes)
         )
@@ -397,35 +435,48 @@ class DiagramPanel(Panel):
             f"{_shared.plural(len(self.masters), 'master')} · "
             f"{found} of {len(SAMPLE)} sample glyphs"
         )
+        if self.preview_id is None:
+            self.preview_id = self.tool.package.id
+        if self.preview_id != package.id:
+            notes.insert(
+                0,
+                "Diagram and nodes follow the active font. Preview and edits stay with the original font.",
+            )
         self.notes.setText(" · ".join(notes))
-        if not self.tool.selected_names():
-            self.scope.blockSignals(True)
-            self.scope.setCurrentIndex(1)
-            self.scope.blockSignals(False)
-        self.rescan()
+        self.rescan(package)
 
     def names(self) -> list[str]:
         if get(self.scope.currentIndex) == 0:
-            return self.tool.selected_names()
+            selected = names_font_window_selection()
+            if selected:
+                return selected
         return [
             g.name for g in fontlab.CurrentFont().glyphs
         ]  # the original's All glyphs
 
-    def rescan(self) -> None:
+    def rescan(self, package: Any = None) -> None:
         """Nodes Near Zones: scan the chosen glyphs of the current font."""
+        if package is None:
+            package = current_package() if self.tool.package is not None else None
+            if package is None or package.id != self.package_id:
+                self.refresh()
+                return
         self.rows, self.package_id = [], None
         self.select_button.setEnabled(False)
-        package = self.tool.package
-        if package is None:
-            self.grid.set_rows([])
-            return
+        self.grid.set_rows([])
         names = self.names()
         tolerance = get(self.tolerance.value)
         result = scan(package, names, tolerance)
+        active = current_package()
+        if active is None or active.id != package.id:
+            raise ValueError("The active font changed. Refresh the report.")
         glyphs = sorted({r[0] for r in result})
         self.grid.set_rows([(f"{name} · {master}", f"{text} {value:g}", f"{x:g}, {y:g}", f"{y:g}", f"{y - value:+g}")
                             for name, master, text, value, x, y in result],
                            keys=[f"{r[0]}\t{r[1]}" for r in result])  # fmt: skip
+        alert = QtGui.QBrush(QtGui.QColor("#d33"))
+        for index in range(len(result)):
+            self.grid.view.item(index, 4).setForeground(alert)
         self.rows, self.package_id = result, package.id
         self.select_button.setEnabled(bool(result))
         self.status.setText(f"{_shared.plural(len(names), 'glyph')} × {_shared.plural(len(package.masters), 'master')} checked · "
@@ -435,9 +486,13 @@ class DiagramPanel(Panel):
     def show_row(self, key: str) -> None:
         name, master = key.split("\t")
         preview = self.tool.preview
-        if preview is not None:
+        if preview is not None and self.preview_id == self.package_id:
             preview.set_text(f"/{name}")
             preview.set_layer(master)
+
+    def select_hit(self, row: int, column: int) -> None:
+        item = self.grid.view.item(row, column)
+        self.select_rows([int(item.data(QtCore.Qt.UserRole))])
 
     def select_rows(self, rows: list[int] | None = None) -> None:
         """Select the listed glyphs (or the chosen rows) only in the font that produced them."""

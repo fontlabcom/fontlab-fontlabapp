@@ -28,6 +28,7 @@ from .._kerning_ui import get, row as form_row, spin
 from ._shared import (
     Modules,
     PlanTab,
+    append_note,
     commit,
     ident,
     label as undo_label,
@@ -353,7 +354,7 @@ class IntermediatePanel(PlanTab):
         text = f"Added {result['layers']} intermediate layer(s)"
         if result.get("kept"):
             text += "; " + "; ".join(result["kept"])
-        return text
+        return append_note(text, result)
 
 
 __all__ = ["TITLE", "IntermediatePanel", "IntermediateRow", "keep_reason", "location_values", "position_matches",

@@ -26,7 +26,16 @@ APP_LABEL = "Interpolation Doctor"
 def qt_doctor(studio_qt, monkeypatch):  # noqa: F811
     for name in [n for n in sys.modules if n.startswith("fontlabapp.studios.")]:
         monkeypatch.delitem(sys.modules, name, raising=False)
-    monkeypatch.setitem(sys.modules, "fontlab", SimpleNamespace(FontMetrics=Metrics))
+    monkeypatch.setitem(
+        sys.modules,
+        "fontlab",
+        SimpleNamespace(
+            FontMetrics=Metrics,
+            flWorkspace=SimpleNamespace(
+                instance=lambda: SimpleNamespace(activeFontPanel=object())
+            ),
+        ),
+    )
     monkeypatch.setattr("fontlabapp.hints.postscript.hint_counts", hint_counts)
     yield studio_qt
     for name in [n for n in sys.modules if n.startswith("fontlabapp.studios.")]:
@@ -358,9 +367,9 @@ def test_report_master_points_when_extra_layers_then_master_layers_only():
     extra_layer(glyph, "Light", [OShape([tri([])])], master=True)
     d = doctor(pkg)
     assert d.report("master points", ["E"]) == (
-        "Layer: Regular\nTotal: 4 Points - 0 Handles, 4 Nodes, 1 Paths\n\n"
-        "Layer: Bold\nTotal: 6 Points - 2 Handles, 4 Nodes, 1 Paths\n\n"
-        "Layer: Light\nTotal: 3 Points - 0 Handles, 3 Nodes, 1 Paths\n"
+        "E — Regular\nTotal: 4 Points - 0 Handles, 4 Nodes, 1 Paths\n\n"
+        "E — Bold\nTotal: 6 Points - 2 Handles, 4 Nodes, 1 Paths\n\n"
+        "E — Light\nTotal: 3 Points - 0 Handles, 3 Nodes, 1 Paths\n"
     )
     assert untouched(d, pkg)
     with pytest.raises(ValueError, match="Unknown report"):
@@ -510,7 +519,11 @@ def test_make_compatible_when_line_vs_cubic_then_one_labelled_step_on_explicit_l
     ]
     assert d.make_compatible(["E", "B"])
     assert d.shell.calls == [
-        ("Interpolation Doctor: make compatible E", ["E"], [("E", "Regular")])
+        (
+            "Interpolation Doctor: make compatible E",
+            ["E"],
+            [(pkg.findName("E"), "Regular")],
+        )
     ]
     assert d.shell.allowed == [False]
     assert pkg.writes() == [("curve",)]
@@ -527,7 +540,9 @@ def test_make_compatible_when_current_master_only_and_bases_opt_in_then_passed()
     assert d.status == "Interpolation Doctor: no change." and d.shell.calls == []
     d.master = "Regular"
     assert d.make_compatible(["E"], all_masters=False, allow_bases=True)
-    assert d.shell.calls[0][2] == [("E", "Regular")] and d.shell.allowed == [True]
+    assert d.shell.calls[0][2] == [
+        (pkg.findName("E"), "Regular")
+    ] and d.shell.allowed == [True]
 
 
 def test_make_compatible_when_hinted_then_refused_until_opt_in():
@@ -541,7 +556,11 @@ def test_make_compatible_when_hinted_then_refused_until_opt_in():
     assert "Tick Edit hinted layers anyway" in d.status
     assert d.make_compatible(["H"], allow_hinted=True)
     assert d.shell.calls == [
-        ("Interpolation Doctor: make compatible H", ["H"], [("H", "Regular")])
+        (
+            "Interpolation Doctor: make compatible H",
+            ["H"],
+            [(pkg.findName("H"), "Regular")],
+        )
     ]
 
 
@@ -649,7 +668,7 @@ def ss(studio_qt, monkeypatch):  # noqa: F811
     commits = []
 
     def commit(title, layers, glyphs, mutate, **kwargs):
-        commits.append((title, [(lay.glyph, lay.master) for lay in layers], [g.name for g in glyphs],
+        commits.append((title, [(lay.glyph.name, lay.master) for lay in layers], [g.name for g in glyphs],
                         kwargs.get("allow_bases")))  # fmt: skip
         mutate()
         problems = tuple(kwargs["read_back"]()) if kwargs.get("read_back") else ()
@@ -660,7 +679,9 @@ def ss(studio_qt, monkeypatch):  # noqa: F811
         history, "scan_auto_facts", lambda package: SimpleNamespace(users={})
     )
     monkeypatch.setattr(history, "commit", commit)
-    monkeypatch.setattr(scripting, "names_selected_names", lambda: ["A", "B"])
+    monkeypatch.setattr(
+        scripting, "names_font_window_selection", lambda **_: ["A", "B"]
+    )
 
     class QtPreview(QWidget, Preview):
         def __init__(self):
@@ -709,7 +730,7 @@ def test_show_when_built_then_four_tabs(ss):
     assert len(ss.studio.views) == 4
     assert mod("app").studio_for(ss.shell) is ss.studio
     assert importlib.import_module(PKG).studio_for(ss.shell) is ss.studio
-    assert ss.shell.about.text() == (
+    assert ss.shell.about.text().startswith(
         "Credits: FontLab App contributors.\n"
         "Licence: Apache-2.0; see the package NOTICE and source licences."
     )
@@ -781,12 +802,12 @@ def test_node_tab_when_count_then_rows_reports_and_select(ss):
     click(t, "Point report")
     assert t.report_box.toPlainText().startswith("---------- E ----------")
     click(t, "Master point report")
-    assert t.report_box.toPlainText().startswith("Layer: Regular\nTotal: 4 Points")
+    assert t.report_box.toPlainText().startswith("E — Regular\nTotal: 4 Points")
     assert ss.commits == [] and ss.pkg.writes() == []
     t.found = None
     t.glyphs_field.setText("A")
     click(t, "Select flagged")
-    assert "No flagged glyphs to select" in ss.studio.status
+    assert "changed" in ss.studio.status and ss.selected == [["B", "E"]]
 
 
 def test_fix_tab_when_preview_then_apply_one_labelled_commit(ss):
@@ -911,7 +932,7 @@ def test_studio_for_when_new_shell_then_created_once():
     assert app.studio_for(shell) is first and shell.interpolation_doctor is first
 
 
-def test_check_tab_when_kind_switched_after_check_then_select_uses_new_kind(ss):
+def test_check_tab_when_kind_switched_after_check_then_require_new_check(ss):
     t = tab(ss, 0)
     t.glyphs_field.setText("A B C D E")
     click(t, "Check")
@@ -922,6 +943,9 @@ def test_check_tab_when_kind_switched_after_check_then_select_uses_new_kind(ss):
         "E",
     }
     t.check_box.setCurrentIndex(2)
+    click(t, "Select mismatches")
+    assert not ss.selected
+    click(t, "Check")
     click(t, "Select mismatches")
     assert ss.selected == [["C"]]
     assert ss.commits == [] and ss.pkg.writes() == []
@@ -991,3 +1015,230 @@ def test_open_selection_when_selection_read_fails_then_window_stays_usable(ss):
     assert ss.studio.status.startswith(
         "Interpolation Doctor: Could not read the Font window selection."
     )
+
+
+@pytest.mark.parametrize("kind", [0, 1, 2])
+def test_select_when_displayed_source_changes_then_refuse(ss, kind):
+    t = tab(ss, 0)
+    t.check_box.setCurrentIndex(kind)
+    click(t, "Check")
+    if kind == 2:
+        ss.pkg.layer("C").shapes.reverse()
+    else:
+        ss.pkg.layer("A").anchors.clear()
+    click(t, "Select mismatches")
+    assert not ss.selected and not t.records and "changed" in ss.studio.status
+
+
+@pytest.mark.parametrize(
+    "attr, value", [("id", -1), ("master", "Bold"), ("masters", ["Bold", "Regular"])]
+)
+def test_select_when_open_font_or_master_changes_then_refuse(ss, attr, value):
+    setattr(ss.pkg, attr, value)
+    click(tab(ss, 0), "Select mismatches")
+    assert not ss.selected and "changed" in ss.studio.status
+
+
+def test_select_when_filtered_then_only_visible_results_and_double_click(ss):
+    t = tab(ss, 0)
+    t.check_box.setCurrentIndex(1)
+    click(t, "Check")
+    t.table.filter_box.setText("bottom")
+    t.table.view.doubleClicked.emit(t.table.proxy.index(0, 0))
+    assert ss.selected == [["D"]]
+    t.table.filter_box.setText("Regular")
+    click(t, "Select mismatches")
+    assert ss.selected == [["D"], ["D"]]
+    t.table.filter_box.setText("xyz")
+    click(t, "Select mismatches")
+    assert ss.selected == [["D"], ["D"]]
+
+
+def test_count_tie_when_reversed_then_same_smallest_value():
+    assert mod("model").most_common([4, 3]) == mod("model").most_common([3, 4]) == 3
+
+
+def test_reports_when_repeated_then_preserved_and_independently_refreshable(ss):
+    ss.studio._selection = lambda: ["B", "B"]
+    for index, label, title in (
+        (0, "Explain incompatibility", "B is not compatible"),
+        (2, "Point report", "---------- B ----------"),
+        (2, "Master point report", "B — Regular"),
+    ):
+        t = tab(ss, index)
+        click(t, "Use font selection")
+        click(t, label)
+        assert t.report_box.toPlainText().count(title) == 2
+    t = tab(ss, 0)
+    click(t, "Master node report")
+    assert t.report_box.toPlainText().count("🔠 Glyph: B") == 1
+    assert t.reports["why"].toPlainText().count("B is not compatible") == 2
+    assert (
+        "Simon Cozens" in ss.shell.about.text()
+        and "Reset Type Studio" in ss.shell.about.text()
+    )
+
+
+@pytest.mark.parametrize(
+    "index,label",
+    [
+        (0, "Explain incompatibility"),
+        (0, "Master node report"),
+        (2, "Point report"),
+        (2, "Master point report"),
+    ],
+)
+def test_reports_when_invalid_generated_or_changed_selection_then_clear(
+    ss, index, label
+):
+    t = tab(ss, index)
+    click(t, "Use font selection")
+    click(t, label)
+    assert t.report_box.toPlainText()
+    ss.pkg.layer("A").shapes[0].isComposite = True
+    click(t, label)
+    assert not t.report_box.toPlainText() and "enerated" in ss.studio.status
+    ss.pkg.layer("A").shapes[0].isComposite = False
+    ss.studio._selection = lambda: ["B"]
+    click(t, label)
+    assert not t.report_box.toPlainText() and "changed" in ss.studio.status
+    click(t, "Use font selection")
+    click(t, label)
+    assert t.report_box.toPlainText()
+
+
+def test_reports_when_empty_or_invalid_master_then_empty_or_refuse():
+    pkg = font()
+    d = doctor(pkg)
+    assert d.report("master points", []) == ""
+    pkg.layer("A").isMasterLayer = "yes"
+    with pytest.raises(ValueError):
+        d.report("master points", ["A"])
+
+
+def test_preview_when_changed_during_read_then_clear_both_views(ss, monkeypatch):
+    t = tab(ss, 3)
+    ss.shell.tabs.setCurrentIndex(3)
+    click(t, "Show blend")
+    assert [path[0][2][0] for path in (t.view.a, t.view.mix, t.view.b)] == [
+        100,
+        150,
+        200,
+    ]
+    t.view.grab()
+    assert not t.view.paint_error
+    model = mod("model")
+    read = model.outline
+
+    def changing(layer):
+        result = read(layer)
+        layer.shapes[0].contours[0].nodes()[0].x += 1
+        return result
+
+    monkeypatch.setattr(model, "outline", changing)
+    t.slider.setValue(20)
+    assert not (t.view.a or t.view.b or t.view.mix or t.current or t.records)
+    assert ss.preview.calls[-1] == ("set_overlay", None)
+    assert "changed" in ss.studio.status
+
+
+def test_reports_when_font_selection_empty_then_no_current_glyph_fallback(
+    ss, monkeypatch
+):
+    from fontlabapp.core import scripting
+
+    monkeypatch.setattr(scripting, "names_font_window_selection", lambda **_: [])
+    monkeypatch.setattr(scripting, "names_selected_names", lambda: ["B"])
+    t = tab(ss, 2)
+    click(t, "Use font selection")
+    click(t, "Master point report")
+    assert not t.glyphs_field.text() and not t.report_box.toPlainText()
+
+
+def test_reports_when_editor_slot_changes_layer_then_refuse_even_with_same_name(
+    ss, monkeypatch
+):
+    from fontlabapp.masters.layers import selection
+
+    monkeypatch.setattr(
+        sys.modules["fontlab"].flWorkspace,
+        "instance",
+        lambda: SimpleNamespace(activeFontPanel=None),
+    )
+    master = ["Bold"]
+
+    def capture(deadline):
+        glyph = ss.pkg.findName("A")
+        rows = tuple(
+            selection.LayerOccurrence(ss.pkg, glyph, glyph.findLayer(name), 7, index)
+            for index, name in enumerate(("Regular", master[0]))
+        )
+        return selection.LayerSelection((ss.pkg.id, ss.pkg.master, "editor"), rows)
+
+    monkeypatch.setattr(selection, "capture", capture)
+    t = tab(ss, 2)
+    click(t, "Use font selection")
+    click(t, "Point report")
+    assert t.report_box.toPlainText().count("---------- A ----------") == 2
+    master[0] = "Regular"
+    click(t, "Point report")
+    assert not t.report_box.toPlainText() and "changed" in ss.studio.status
+
+
+def test_preview_when_sources_change_before_repaint_then_discard(ss):
+    t = tab(ss, 3)
+    ss.shell.tabs.setCurrentIndex(3)
+    click(t, "Show blend")
+    ss.pkg.layer("A").shapes.clear()
+    t.view.grab()
+    assert not t.view.mix and not t.view.a and not t.view.b
+    assert "changed" in ss.studio.status
+
+
+def test_select_when_row_changes_but_counts_match_then_refuse(ss):
+    for master in ss.pkg.masters:
+        object.__setattr__(ss.pkg.layer("A", master).anchors[0], "name", "replaced")
+    click(tab(ss, 0), "Select mismatches")
+    assert not ss.selected and "changed" in ss.studio.status
+
+
+@pytest.mark.parametrize("reason", ["layer", "shape", "geometry", "hidden", "names"])
+def test_fix_when_protected_filtered_or_preview_changes_then_no_writes(ss, reason):
+    t = tab(ss, 1)
+    t.glyphs_field.setText("E B")
+    layer = ss.pkg.layer("E")
+    if reason == "layer":
+        object.__setattr__(layer, "isLocked", True)
+    elif reason == "shape":
+        layer.shapes[0].contentLocked = True
+    click(t, "Preview")
+    if reason == "geometry":
+        object.__setattr__(layer.shapes[0].contours[0].nodes()[0], "x", 123)
+    elif reason == "hidden":
+        t.table.filter_box.setText("Bold")
+    elif reason == "names":
+        t.glyphs_field.setText("E")
+    click(t, "Make compatible")
+    assert not ss.commits and not ss.pkg.writes()
+
+
+def test_fix_when_duplicate_names_then_only_one_layer_committed(ss):
+    t = tab(ss, 1)
+    t.glyphs_field.setText("E E")
+    click(t, "Preview")
+    click(t, "Make compatible")
+    assert ss.commits == [
+        ("Interpolation Doctor: make compatible E", [("E", "Regular")], ["E"], False)
+    ]
+
+
+def test_node_counts_when_filtered_or_changed_then_select_only_displayed_flags(ss):
+    t = tab(ss, 2)
+    t.whole_font.setChecked(True)
+    click(t, "Count")
+    t.table.filter_box.setText("1 / 6")
+    click(t, "Select flagged")
+    assert ss.selected == [["E"]]
+    ss.pkg.layer("A").shapes.clear()
+    click(t, "Select flagged")
+    assert ss.selected == [["E"]] and not t.records and "changed" in ss.studio.status

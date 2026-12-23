@@ -23,6 +23,15 @@ from . import widths
 SHOWN_NAMES = widths.metrics_panel.MAX_NAMES
 
 
+def check_source(tool: Tool) -> None:
+    """Verify the bound font and the master scope last read by Refresh."""
+    package = tool.shell.package()
+    if package is not None and (
+        list(package.masters) != tool.masters or package.master != tool.current
+    ):
+        raise ValueError("Masters changed. Press Refresh.")
+
+
 def show_glyph(tool: Tool, name: str, master: Any) -> None:
     """Preview ``name`` on ``master`` in the read-only TMetrics."""
     if tool.preview is None or not name:
@@ -79,6 +88,7 @@ class LayerPanel(Panel):
         self.work: list[Any] = []
         self.shown: tuple = ()
         self.note = ""
+        self.dependants: list[str] = []
         self.override_for: frozenset[str] = frozenset()
         self.show_mode()
 
@@ -127,6 +137,16 @@ class LayerPanel(Panel):
         self.count.setText("")
         self.sync()
 
+    def _survey(self, glyphs: list[Any]) -> tuple[list[Any], list[Any], list[str]]:
+        masters = self.tool.scope(get(self.scope.currentIndex) == 1)
+        facts = widths.auto_facts(self.tool.package)
+        entries = widths.survey(glyphs, masters, self.planner(glyphs, masters), facts)
+        work = widths.pending(entries)
+        dependants = widths.metrics_panel.auto_dependants(
+            facts, (e.glyph.name for e in work)
+        )
+        return entries, work, dependants
+
     def refresh(self) -> None:
         tool = self.tool
         self.show_mode()
@@ -139,18 +159,14 @@ class LayerPanel(Panel):
         if not glyphs:
             self.subtitle.setText(self.empty_message())
             return
-        masters = tool.scope(get(self.scope.currentIndex) == 1)
-        facts = widths.auto_facts(tool.package)
-        self.entries = widths.survey(
-            glyphs, masters, self.planner(glyphs, masters), facts
-        )
-        work = widths.pending(self.entries)
+        self.entries, work, dependants = self._survey(glyphs)
         shown = widths.fingerprint(work)
         names = frozenset(e.glyph.name for e in work)
-        self.note = widths.rebuild_note(facts, names)
-        if names != self.override_for:
+        if names != self.override_for or dependants != self.dependants:
+            self.dependants = dependants
             self.allow.setChecked(False)
             self.override_for = names
+        self.note = widths.metrics_panel.rebuild_note(dependants)
         listed = list(dict.fromkeys(g.name for g in glyphs))
         more = " …" if len(listed) > SHOWN_NAMES else ""
         self.subtitle.setText(

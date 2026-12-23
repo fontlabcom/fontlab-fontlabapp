@@ -2,6 +2,40 @@
 this_file: WORK.md
 ---
 
+## 2026-12-23 — Issue 280, T16 group b
+
+Reviewed 34 commands against Scriptmix `904edba6` and App `eded8df`.
+The accompanying `T16-b.tsv` recommends 29 removals and five retained
+scripts. No menu entries changed.
+
+- Interpolation Doctor checks visible results and repeated editor slots,
+  keeps reports separate, and draws both masters with the blend.
+- Layer Manager checks the opening font, displayed layers, masks, filtered
+  rows and the current whole-font list before editing.
+- Advance Widths compares ink areas and rechecks captured marks.
+  Spacing Studio reports read-back differences and rounds fractional
+  bearings. Both tools respect locks set after preview.
+- Vertical Metrics adds Overview, rechecks bounds and italic angles,
+  preserves manual zone edits and follows the active font for node scans.
+  The nine-master offscreen drawing test checks 45 guides and their
+  labels against the sample outlines.
+
+Python 3.11 focused runs passed 913 checks plus six isolated import
+checks. Ten optional checkout-hash checks skipped. The single Python
+3.14 `./test.sh -q` run returned 17,529 passes, 22 skips, 14 failures
+and eight errors. The supplied baseline accounts for 12 failures and
+all eight errors. Hatch build hooks were disabled for read-only peers.
+
+Restored the original Master Structure Audit import after the full run
+exposed a missing `show_snapshots` binding. The affected 229 checks
+passed on both Python versions. The API map now includes Overview and
+the added public names. Its remaining missing module,
+`proof.reports.layer_links`, also fails on an untouched export of
+`eded8df`. That entry and the existing Geometry Audit name mismatch
+belong to other tools. The full gate was not repeated. Ruff F821 and
+`git diff --check` passed. Native FontLab, Undo and saved fonts remain
+unverified.
+
 ## 2026-12-23 — Issue 280, T06 shared masks
 
 Scale, Shift and Replace check all owners of a separate mask, including

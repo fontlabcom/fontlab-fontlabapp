@@ -16,8 +16,11 @@ from typing import Any
 from PythonQt import QtCore, QtGui
 
 from fontlabapp.qt.help import set_help
+from fontlabapp.fontui import layer_is_hinted
+from fontlabapp.core.scripting import interpolation_view_type
 
 from .._kerning_ui import button, check
+from ..transform_studio.native import snapshot
 from ..transform_studio.tabs import Tab, _combo, _get, _index, _on
 from .session import Doctor, Fix, Found
 
@@ -125,7 +128,19 @@ def fix_records(fixes: list[Fix]) -> list[tuple[str, str | None, tuple[Any, ...]
     return out
 
 
-class ReadTab(Tab):
+class DoctorTab(Tab):
+    def guard(self, action: Any) -> Any:
+        try:
+            return action()
+        except Exception as error:  # Keep native exceptions inside the Qt callback.
+            self.studio.say(f"{self.app}: {error}")
+            return False
+
+    def use_selection(self) -> Any:
+        return self.guard(super().use_selection)
+
+
+class ReadTab(DoctorTab):
     """A read-only tab: hides All masters, the bases consent and the hinted-layer row."""
 
     BASES = False
@@ -134,6 +149,7 @@ class ReadTab(Tab):
     def __init__(self, studio: Doctor) -> None:
         super().__init__(studio)
         _shared_help(self)
+        self.found = None
         self.all_masters.setVisible(False)
         hints = self.layout.itemAt(self.layout.count() - 2).layout()
         for i in range(hints.count()):
@@ -145,26 +161,81 @@ class ReadTab(Tab):
         super().refresh()
         self.write_note.setText(READ_ONLY_NOTE)
 
-    def text_box(self) -> Any:
+    def set_selection(self, names: list[str]) -> None:
+        snapshot = self.studio.selection_snapshot
+        self.glyphs_field.setText(" ".join(snapshot[0] if snapshot else names))
+        self.selected = snapshot
+
+    def use_selection(self) -> Any:
+        def read() -> None:
+            self.set_selection(self.studio.use_selection())
+            if self.names():
+                self.studio.show_glyph(self.names()[0])
+            else:
+                self.studio.say("Select glyphs first.")
+
+        return self.guard(read)
+
+    def report_tabs(self, labels: dict[str, str]) -> None:
+        self.selected = None
+        self.glyphs_field.textChanged.connect(
+            lambda *_: setattr(self, "selected", None)
+        )
+        self.pages = QtGui.QTabWidget(self.widget)
+        set_help(
+            self.pages,
+            "Reports",
+            "Switch between the last snapshots. Press the corresponding report button to refresh one.",
+        )
+        self.layout.addWidget(self.pages)
+        self.reports = {kind: self.text_box(label) for kind, label in labels.items()}
+
+    def text_box(self, label: str) -> Any:
         box = QtGui.QPlainTextEdit(self.widget)
         box.setReadOnly(True)
         box.setAccessibleName("Report")
         box.setPlaceholderText(
             "Choose a report above to see details for the names in Glyphs."
         )
-        self.layout.addWidget(box)
-        self.report_box = box
         set_help(
             box,
             "Report",
             "Shows the detailed text report for the chosen glyphs. You can select and copy its text.",
         )
+        self.pages.addTab(box, label)
         return box
 
     def show_report(self, kind: str) -> str:
-        text = self.studio.report(kind, self.names())
+        self.report_box = self.reports[kind]
+        self.pages.setCurrentWidget(self.report_box)
+        self.report_box.clear()
+        text = self.studio.report(kind, self.names(), expected=self.selected)
         self.report_box.setPlainText(text)
         return text
+
+    def clear(self) -> None:
+        self.found = None
+        self.records = []
+        self.table.set_rows([])
+
+    def verified(self, read: Any) -> Found:
+        try:
+            if read() != self.found:
+                raise ValueError("The source changed. Check or count again.")
+            return self.found
+        except Exception:
+            self.clear()
+            raise
+
+    def select_visible(self, found: Found, what: str) -> list[str]:
+        visible = {
+            row.glyph_name
+            for i, row in enumerate(self.table.rows)
+            if self.table.proxy.mapFromSource(self.table.model.index(i, 0)).isValid()
+        }
+        return self.studio.select(
+            [name for name in found.flagged if name in visible], what
+        )
 
     def show_found(self, found: Found) -> Found:
         self.found = found
@@ -179,8 +250,15 @@ class CheckTab(ReadTab):
     COLUMNS = CHECK_COLUMNS
     TABLE_HELP = (
         "Compares each glyph across masters. Select a master row to see the layer "
-        "and highlight the first mismatched contour in a compatibility check."
+        "and highlight the first mismatched contour in a compatibility check. Double-click to select the glyph in the Font window."
     )
+
+    def __init__(self, studio: Doctor) -> None:
+        super().__init__(studio)
+        self.table.connect(
+            self.table.view.doubleClicked,
+            lambda index: self.guard(lambda: self.activate(index)),
+        )
 
     def controls(self) -> None:
         top = self.line()
@@ -218,7 +296,7 @@ class CheckTab(ReadTab):
             actions,
             "Select mismatches",
             lambda: self.guard(self.select_bad),
-            help="Selects the glyphs with differences in the Font window after checking them again.",
+            help="Selects visible mismatches in the Font window if the displayed results are still current.",
         )
         button(
             self.widget,
@@ -234,7 +312,7 @@ class CheckTab(ReadTab):
             lambda: self.guard(lambda: self.show_report("node")),
             help="Compares contours and nodes across masters for the names in Glyphs. Whole font does not affect this report.",
         )
-        self.text_box()
+        self.report_tabs({"why": "Explanation", "node": "Master nodes"})
         self.check_changed()
 
     def kind(self) -> str:
@@ -247,17 +325,31 @@ class CheckTab(ReadTab):
         self.only_bad.setVisible(kind != "masters")
         self.only_bad.setChecked(False)
 
-    def run_check(self) -> Found:
+    def _checked(self) -> Found:
         whole = _on(self.whole_font)
         names = [] if whole else self.names()
         self.studio.set_glyphs(names)
-        return self.show_found(self.studio.check(self.kind(), names or None, whole_font=whole,
-                                                 only_bad=_on(self.only_bad)))  # fmt: skip
+        return self.studio.check(
+            self.kind(),
+            list(dict.fromkeys(names)),
+            whole_font=whole,
+            only_bad=_on(self.only_bad),
+        )
+
+    def run_check(self) -> Found:
+        self.clear()
+        return self.show_found(self._checked())
 
     def select_bad(self) -> list[str]:
-        """Re-run the chosen check first, so a stale result never drives the selection."""
-        found = self.run_check()
-        return self.studio.select(found.flagged, WHAT[self.kind()])
+        return self.select_visible(self.verified(self._checked), WHAT[self.kind()])
+
+    def activate(self, index: Any) -> list[str]:
+        self.verified(self._checked)
+        source = self.table.proxy.mapToSource(index)
+        if not source.isValid():
+            raise ValueError("Choose a visible glyph.")
+        name = self.table.rows[source.row()].glyph_name
+        return self.studio.select([name], "selected")
 
     def row_chosen(self, name: str, layer: Any = None) -> None:
         """Load the row's glyph and highlight the first mismatching contour; never writes."""
@@ -306,7 +398,7 @@ class NodeTab(ReadTab):
             actions,
             "Select flagged",
             lambda: self.guard(self.select_flagged),
-            help="Selects glyphs with different contour or node counts in the Font window after counting them again.",
+            help="Selects visible glyphs with different counts if the displayed results are still current.",
         )
         button(
             self.widget,
@@ -322,22 +414,25 @@ class NodeTab(ReadTab):
             lambda: self.guard(lambda: self.show_report("master points")),
             help="Counts points and handles in each master layer for the names in Glyphs. Whole font does not affect this report.",
         )
-        self.text_box()
+        self.report_tabs({"points": "All layers", "master points": "Master layers"})
 
-    def count(self) -> Found:
+    def _counted(self) -> Found:
         whole = _on(self.whole_font)
         names = [] if whole else self.names()
         self.studio.set_glyphs(names)
-        return self.show_found(self.studio.node_counts(names or None, whole_font=whole,
-                                                       only_flagged=_on(self.only_flagged)))  # fmt: skip
+        return self.studio.node_counts(
+            names, whole_font=whole, only_flagged=_on(self.only_flagged)
+        )
+
+    def count(self) -> Found:
+        self.clear()
+        return self.show_found(self._counted())
 
     def select_flagged(self) -> list[str]:
-        """Re-count first, so a stale result never drives the selection."""
-        found = self.count()
-        return self.studio.select(found.flagged, "flagged")
+        return self.select_visible(self.verified(self._counted), "flagged")
 
 
-class FixTab(Tab):
+class FixTab(DoctorTab):
     """Make Compatible: Preview (no writes) and one Undo step on the chosen glyphs."""
 
     COLUMNS = FIX_COLUMNS
@@ -350,6 +445,7 @@ class FixTab(Tab):
 
     def __init__(self, studio: Doctor) -> None:
         super().__init__(studio)
+        self.accepted = None
         self.write_note.setWordWrap(True)
         masters = self.layout.itemAt(1).layout()
         masters.removeWidget(self.allow_bases)
@@ -382,14 +478,64 @@ class FixTab(Tab):
         self.records = fix_records(fixes)
         self.table.set_rows(self.records)
 
+    def signature(self) -> tuple:
+        """Check all reference masters, even for a single-master conversion."""
+        facts = []
+        for name in dict.fromkeys(self.names()):
+            for master in self.studio.masters:
+                layer = self.studio.layer(name, master)
+                if layer is None:
+                    facts.append((name, master, None))
+                    continue
+                if layer.isLocked or any(shape.contentLocked for shape in layer.shapes):
+                    raise ValueError(f"{name} in {master} has a locked layer or shape.")
+                facts.append(
+                    (
+                        name,
+                        master,
+                        layer.id,
+                        layer.autoLayer,
+                        layer_is_hinted(layer),
+                        snapshot(layer),
+                    )
+                )
+        return (
+            self.every_master(),
+            self.studio.master,
+            self.hinted_allowed(),
+            self.bases_allowed(),
+            facts,
+        )
+
+    def verify_display(self) -> None:
+        if _get(self.table.filter_box.text):
+            raise ValueError("Clear the results filter before editing.")
+        current = self.signature()
+        if self.records and self.accepted != current:
+            raise ValueError("Inputs or outlines changed. Preview the changes again.")
+
+    def remove_hints(self) -> Any:
+        def remove() -> int:
+            self.verify_display()
+            return super(FixTab, self).remove_hints()
+
+        return self.guard(remove)
+
     def preview_fixes(self) -> list[Fix]:
+        self.accepted = None
+        before = self.signature()
         names = self.names()
         self.studio.set_glyphs(names)
         fixes = self.studio.plan_compatible(
             names, all_masters=self.every_master(), allow_hinted=self.hinted_allowed()
         )
+        if before != self.signature():
+            raise ValueError(
+                "Outlines changed during preview. Preview the changes again."
+            )
         self.show_fixes(fixes)
-        edits = sum(len(fix.edits) for fix in fixes)
+        self.accepted = before
+        edits = sum(len(fix.edits) for fix in fixes if not fix.note)
         self.studio.say(
             f"{self.app}: {edits} change{'s' if edits != 1 else ''} in "
             f"{len(fixes)} layer{'s' if len(fixes) != 1 else ''} checked. Nothing changed in the font."
@@ -399,6 +545,8 @@ class FixTab(Tab):
         return fixes
 
     def apply_fixes(self) -> bool:
+        self.verify_display()
+        self.accepted = None
         names = self.names()
         self.studio.set_glyphs(names)
         done = self.studio.make_compatible(names, all_masters=self.every_master(), allow_hinted=self.hinted_allowed(),
@@ -462,6 +610,18 @@ class PreviewTab(ReadTab):
         )
         self._masters: list[str] = []
         self.current = ""
+        self.view = self.studio.blend_view = interpolation_view_type()(self.widget)
+        self.view.on_error = self.studio.say
+        self.view.failure_cleanup = lambda message: (
+            self.clear() if self.current else None
+        )
+        set_help(
+            self.view,
+            "Read-only blend",
+            "Dashed lines show both masters. The filled outline shows their blend.",
+        )
+        self.layout.addWidget(self.view, 1)
+        self.glyphs_field.textChanged.connect(lambda *_: self.guard(self.clear))
         for signal in (
             self.first.currentIndexChanged,
             self.second.currentIndexChanged,
@@ -483,6 +643,12 @@ class PreviewTab(ReadTab):
             box.setCurrentIndex(max(0, index))
             box.blockSignals(False)
 
+    def clear(self) -> None:
+        self.current = ""
+        self.records = []
+        self.table.set_rows([])
+        self.studio.clear_overlay()
+
     def show(self) -> Any:
         names = self.names()
         if not names:
@@ -498,9 +664,13 @@ class PreviewTab(ReadTab):
         )
         value = int(_get(self.slider.value))
         self.current = name
-        return self.studio.blend(
-            name, first, second, value, ghost_second=_on(self.ghost_second)
-        )
+        try:
+            return self.studio.blend(
+                name, first, second, value, ghost_second=_on(self.ghost_second)
+            )
+        except Exception:
+            self.clear()
+            raise
 
     def update(self) -> Any:
         return self.blend(self.current) if self.current else None

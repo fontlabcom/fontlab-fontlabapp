@@ -19,21 +19,22 @@ Mode "Copy layers from font": ``_from_font``.
 """
 
 import math
-from time import monotonic
 from typing import Any
 
 import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
 
 from .._kerning import Tool
 from .._kerning_ui import Panel, button, check, label as text_label
-from ._from_font import FromFontPanel
+from ._from_font import FromFontPanel, registered_fonts
 from ._modes import ModesPanel
 from ._shared import (
     Modules,
     apply_editor,
+    displayed_selection,
     hline,
     label as undo_label,
     refusal_text,
+    require_visible,
     user_text,
 )
 
@@ -43,9 +44,7 @@ glyph_copies = Modules("copies")
 glyph_creation = Modules("creation")
 outlines = Modules("outlines")
 scripting = Modules("scripting")
-selection = Modules("selection")
 contour_copy = Modules("contour_copy")
-fl = Modules("fontlab")
 
 
 TITLE, KEY = "Deliver Glyphs", "masters_deliver_glyphs"
@@ -133,7 +132,7 @@ def delivery_plan(
 ) -> list[dict[str, Any]]:
     """List each selected glyph as deliverable or kept; make no font changes."""
 
-    if int(source.fgId) == int(target.fgId):
+    if int(source.id) == int(target.id):
         raise ValueError("Activate a different destination font.")
     if float(source.info.unitsPerEm) != float(target.info.unitsPerEm):
         raise ValueError(
@@ -241,7 +240,7 @@ def deliver(
     """
 
     current = scripting.current_package()
-    if current is None or int(current.fgId) != int(target.fgId):
+    if current is None or int(current.id) != int(target.id):
         raise ValueError("Activate the destination Font window first.")
     # This guard explicitly takes an object id, not a fontpr/workspace font id.
     guards.require_selection_window(int(current.id))
@@ -477,14 +476,16 @@ class DeliverGlyphsPanel(Panel):
             package = self.tool.shell.package()
             if package is None:
                 raise ValueError("Select glyphs in the source font first.")
-            capture = selection.capture(monotonic() + 2.0, names_only=True)
-            self.source_names = list(dict.fromkeys(capture.glyph_names))
+            self.source_names, skipped = displayed_selection(package)
             if not self.source_names:
-                raise ValueError("Select glyphs in the source font, then press Use selection as source.")
-            self.source_id, self.fallback = int(package.fgId), str(package.master)
-            self.subtitle.setText(
-                f"{len(self.source_names)} source glyphs · activate a destination Font window, then Preview"
-            )
+                raise ValueError(
+                    skipped
+                    or "Select glyphs in the source font, then press Use selection as source."
+                )
+            self.source_id, self.fallback = int(package.id), str(package.master)
+            self.status.setText("")
+            text = f"{len(self.source_names)} source glyphs · activate a destination Font window, then Preview"
+            self.subtitle.setText(f"{text} · {skipped}" if skipped else text)
         except (ValueError, RuntimeError, TimeoutError) as error:
             self.subtitle.setText("")
             self.status.setText(user_text(error))
@@ -504,9 +505,10 @@ class DeliverGlyphsPanel(Panel):
         """Require both fonts to remain open and a distinct current target."""
         if self.source_id is None:
             raise ValueError("Select glyphs in the source font, then press Use selection as source.")
-        source = fl.flWorkspace.instance().findPackageId(self.source_id)
+        packages = {int(p.id): p for _, p in registered_fonts().values()}
+        source = packages.get(self.source_id)
         target = scripting.current_package()
-        if source is None or source.isNull or target is None:
+        if source is None or target is None or int(target.id) not in packages:
             raise ValueError("The source or destination font is closed.")
         return target, delivery_plan(source, target, self.source_names, self.fallback,
                                      bool(self.replace_box.isChecked()))  # fmt: skip
@@ -520,7 +522,7 @@ class DeliverGlyphsPanel(Panel):
             f"{name}: {glyph_creation.rebuild_note(owners)}"
             for name, owners in candidates.items()
         ]
-        return (int(target.fgId), tuple(rows), tuple(warnings)), rows, warnings
+        return (int(target.id), tuple(rows), tuple(warnings)), rows, warnings
 
     def preview(self) -> None:
         """Display every master mapping, plus any automatic rebuild warning."""
@@ -558,6 +560,7 @@ class DeliverGlyphsPanel(Panel):
         """Check target and mapping against preview, then write current font."""
         try:
             target, jobs = self.fresh_plan()
+            require_visible(self.grid)
             token, _, _ = self.token(target, jobs)
             if self.preview_token != token:
                 raise ValueError("The delivery changed; click Preview again.")

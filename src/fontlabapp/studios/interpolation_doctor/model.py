@@ -116,8 +116,8 @@ def foreground_layers(glyph: Any, masters: Sequence[str]) -> list[Any]:
 
 
 def most_common(values: Sequence[Any]) -> Any:
-    """Scriptmix ``max(set(values), key=values.count)`` with a stable tie-break (first seen)."""
-    return max(dict.fromkeys(values), key=list(values).count)
+    """Prefer the smaller count on a tie, independent of master order."""
+    return max(sorted(set(values)), key=list(values).count)
 
 
 # Masters > Compatibility Check --------------------------------------------------
@@ -212,7 +212,7 @@ def odd_cells(cells: Mapping[str, Any]) -> list[str]:
     values = [v for v in cells.values() if v is not None]
     if len(set(values)) < 2:
         return []
-    common = most_common(values)
+    common = max(dict.fromkeys(values), key=values.count)
     return [m for m, v in cells.items() if v is not None and v != common]
 
 

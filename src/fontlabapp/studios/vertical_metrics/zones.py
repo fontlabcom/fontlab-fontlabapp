@@ -295,14 +295,18 @@ class ZonesPanel(_shared.EditPanel):
         )
         suggestions = QtGui.QHBoxLayout()
         self.layout.addLayout(suggestions)
-        self.scope = combo(self.widget, ["Current master", "All masters"])
+        self.scope = combo(
+            self.widget,
+            ["Current master", "All masters"],
+            self.contain(self.discard_merge),
+        )
         row(
             self.widget,
             suggestions,
             "Measure",
             self.scope,
             "Measure the master active in the font at the last refresh, or all masters. "
-            "The Master menu above only changes which zones you see and edit.",
+            "Changing scope discards measured suggestions and keeps manual edits.",
         )
         button(
             self.widget,
@@ -331,18 +335,24 @@ class ZonesPanel(_shared.EditPanel):
         self.editor: Any = None
         self.current = ""
         self.measured: dict[str, dict] = {}
+        self.replacements: dict[str, list[tuple[bool, Zone, Zone | None]]] = {}
+        self.invalid = False
         self.locked = False
 
     # Reading -------------------------------------------------------------------
+    def dirty(self) -> bool:
+        return self.invalid or bool(self.editor and self.editor.pending())
+
     def clear(self) -> None:
         self.editor, self.measured = None, {}
+        self.invalid = False
+        self.replacements.clear()
         self.grid.set_rows([])
         self.suggested.set_rows([])
         self.can_apply = False
 
     def refresh(self) -> None:
-        self.editor, self.measured = None, {}
-        self.suggested.set_rows([])
+        self.clear()
         if self.locked:
             raise ValueError(LOCKED)
         tool = self.tool
@@ -369,11 +379,15 @@ class ZonesPanel(_shared.EditPanel):
 
     def fill(self) -> None:
         rows = self.editor.rows(self.current)
+        # Staging sorts zones by position, but the grid retains its original row IDs.
+        self.origins = self.editor.origins(self.current)
         self.grid.set_rows([tuple(f"{v:g}" if isinstance(v, float | int) else v for v in r) for r in rows],
                            keys=[self.current] * len(rows))  # fmt: skip
         self.show_status()
 
     def show_status(self) -> None:
+        self.invalid = False
+        self.scope.setEnabled(True)
         pending = self.editor.pending() if self.editor is not None else ()
         count = len(self.editor.rows(self.current)) if self.editor is not None else 0
         note = " · unsaved: " + ", ".join(pending) if pending else ""
@@ -395,14 +409,20 @@ class ZonesPanel(_shared.EditPanel):
             for r in range(self.grid.count())
         )
 
-    def store(self) -> None:
+    def store(self, remove: tuple[int, ...] = ()) -> None:
         """Stage the edited table; an invalid cell refuses and keeps the previous stage."""
         editor = self.require()
         try:
             self.editor = editor.stage(
-                self.current, self.texts(), origins=editor.origins(self.current)
+                self.current,
+                (row for i, row in enumerate(self.texts()) if i not in remove),
+                origins=(
+                    origin for i, origin in enumerate(self.origins) if i not in remove
+                ),
             )
         except ValueError:
+            self.invalid = True
+            self.scope.setEnabled(False)
             self.can_apply = False
             raise
         self.show_status()
@@ -417,7 +437,7 @@ class ZonesPanel(_shared.EditPanel):
         self.fill()
 
     def remove(self) -> None:
-        self.editor = self.require().remove(self.current, self.grid.selected())
+        self.store(tuple(self.grid.selected()))
         self.fill()
 
     def suggest(self) -> None:
@@ -427,9 +447,35 @@ class ZonesPanel(_shared.EditPanel):
             editor.snapshot, self.current
         )
         self.editor = editor.suggest(self.current, lower, upper)
+        self.replacements.pop(self.current, None)
+        self.measured.pop(self.current, None)
         self.fill()
 
     # Suggest Zones From Overshoots ---------------------------------------------------
+    def discard_merge(self) -> None:
+        """Undo only untouched suggestions, retaining manual edits on either side of a merge."""
+        if not self.suggested.count() and not self.measured:
+            return
+        editor = self.require()
+        for master, replacements in self.replacements.items():
+            zones = editor.zones(master)
+            kinds = {True: list(zones.top), False: list(zones.bottom)}
+            for top, new, old in reversed(replacements):
+                pool = kinds[top]
+                if new in pool:
+                    pool.remove(new)
+                    if old is not None:
+                        pool.append(old)
+            editor = stage(
+                editor, master, Zones(tuple(kinds[True]), tuple(kinds[False]))
+            )
+        self.editor = editor
+        self.replacements.clear()
+        self.measured.clear()
+        self.suggested.set_rows([])
+        self.fill()
+        self.tool.say("Measured suggestions cleared. Manual edits kept.")
+
     def chosen_masters(self) -> list[str]:
         editor = self.require()
         if get(self.scope.currentIndex):
@@ -438,8 +484,10 @@ class ZonesPanel(_shared.EditPanel):
 
     def overshoots(self) -> None:
         """Measure the four glyphs and stage the merged suggestions; list each with the zone it replaces."""
+        self.discard_merge()
         editor = self.require()
         rows, skipped, measured = [], [], {}
+        replacements = {}
         for master in self.chosen_masters():
             unreadable: dict[str, str] = {}
             extents = measure(self.tool.package, master, unreadable)
@@ -447,16 +495,18 @@ class ZonesPanel(_shared.EditPanel):
             skipped += [
                 f"{name} in {master} ({reason})" for name, reason in unreadable.items()
             ]
-            proposed = suggestions(extents)
-            zones, replaced = merge(editor.zones(master), proposed)
+            zones = editor.zones(master)
+            replacements[master] = []
+            for item in suggestions(extents):
+                zones, (old,) = merge(zones, [item])
+                new = (zones.top if item.top else zones.bottom)[-1]
+                replacements[master].append((item.top, new, old))
+                rows.append(preview_row(master, item, old))
             editor = stage(editor, master, zones)
-            rows += [
-                preview_row(master, *pair)
-                for pair in zip(proposed, replaced, strict=True)
-            ]
             skipped += [f"{name} in {master}" for name in missing(extents)]
         self.editor = editor
-        self.measured.update(measured)
+        self.measured = measured
+        self.replacements = replacements
         self.suggested.set_rows([tuple(r) for r in rows])
         self.fill()
         note = f" · not measured: {', '.join(skipped)}" if skipped else ""
@@ -468,6 +518,7 @@ class ZonesPanel(_shared.EditPanel):
         editor = self.require()
         package = self.tool.package
         if any(measure(package, m) != e for m, e in self.measured.items()):
+            self.discard_merge()
             raise ValueError(CHANGED)
         changes = editor.plan()
         if not changes:
@@ -478,6 +529,17 @@ class ZonesPanel(_shared.EditPanel):
         try:
             after = backend.apply(editor.snapshot, changes)
         except ValueError as error:
+            if type(error) is ValueError and str(error) == getattr(
+                found.zone_native, "STALE_TEXT", None
+            ):
+                self.discard_merge()
+                self.can_apply = False
+                action = (
+                    "Revert the draft to reload." if self.dirty() else "Press Refresh."
+                )
+                raise ValueError(
+                    f"The font, its masters or its zones changed. {action}"
+                ) from error
             if not unchanged(error, found):
                 self.locked = True
             raise

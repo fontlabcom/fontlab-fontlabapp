@@ -115,7 +115,6 @@ class MasterTable:
         self.view = QtGui.QTableWidget(0, len(columns), owner)
         self.view.setHorizontalHeaderLabels(columns)
         self.view.setAccessibleName(columns[0])
-        self.view.horizontalHeader().setStretchLastSection(True)
         self.view.horizontalHeader().setSectionResizeMode(QtGui.QHeaderView.Interactive)
         self.view.setSortingEnabled(True)
         self.view.sortItems(0, QtCore.Qt.AscendingOrder)

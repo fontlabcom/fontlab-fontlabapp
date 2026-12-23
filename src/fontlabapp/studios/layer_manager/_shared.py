@@ -9,15 +9,15 @@ their module names. ``label`` builds ``"Layer Manager: <action> <subject>"``.
 explicit live layers (None when refused; the shell status says why).
 ``PlanTab`` is the host-mode form of the originals' panels: the tab's
 controls, a sortable ``GlyphTable`` dry run (a row choice shows that glyph
-and layer in the TGlyph preview), a status line, "Use selection" (rebinds
-the tab to the current font and its Font-window selection, as the
-originals' button and their open did) and one explicit verb button. Apply
+and layer in the TGlyph preview), a status line, "Use selection" (reads
+the selection of the opening font) and one explicit verb button. Apply
 plans again from the bound font and refuses a plan that differs from the
 list on screen (``STALE``), then writes. Used by
 ``fontlabapp.studios.layer_manager``.
 """
 
 from collections.abc import Callable, Iterable, Sequence
+from time import monotonic
 from typing import Any
 
 from PythonQt import QtCore, QtGui
@@ -172,6 +172,52 @@ def append_note(text: str, result: dict[str, Any]) -> str:
     return backends().guards.append_note(text, result)
 
 
+def font_selection(package: Any, deadline: float) -> list[str]:
+    """Use the FontGate carrier guard only when the host exposes that ID."""
+    scripting = backends().scripting
+    try:
+        carrier = scripting.font_id(package)
+    except AttributeError:
+        carrier = None
+    names = scripting.names_font_window_selection(
+        expected_fg_id=carrier, deadline=deadline
+    )
+    if ident(scripting.current_package()) != ident(package):
+        raise ValueError("The font changed while reading the selection.")
+    return names
+
+
+def displayed_selection(package: Any) -> tuple[list[str], str]:
+    """Only displayed occurrences are sources, even if a skipped slot has a name."""
+    selection = backends().selection
+    deadline = monotonic() + 2.0
+    context = selection.document_context(deadline)
+    if context[0] != package.id:
+        raise ValueError("The font changed while reading the selection.")
+    if context[2] == "font":
+        names = font_selection(package, deadline)
+        if selection.document_context(deadline) != context:
+            raise ValueError(
+                "The font window or master changed while reading the selection."
+            )
+        return list(dict.fromkeys(names)), ""
+    capture = selection.capture(deadline, names_only=True)
+    if capture.context != context:
+        raise ValueError("The font changed while reading the selection.")
+    names = list(dict.fromkeys(row.glyph_name for row in capture.occurrences))
+    if not capture.skipped:
+        return names, ""
+    skipped = ", ".join(dict.fromkeys(capture.skipped))
+    return names, f"Skipped {skipped} because no layer is displayed."
+
+
+def require_visible(grid: Any) -> None:
+    if grid.proxy.rowCount() != len(grid.rows):
+        raise ValueError(
+            "Clear the filter and review all rows before applying changes."
+        )
+
+
 def hline(layout: Any) -> Any:
     line = QtGui.QHBoxLayout()
     layout.addLayout(line)
@@ -272,10 +318,14 @@ class PlanTab(Panel):
 
     # binding -----------------------------------------------------------------
     def bind(self) -> None:
-        """Bind to the current font and its selection (the original's open / Use selection)."""
+        """Use selection stays with the first font even after a failed read."""
         package = self.tool.shell.package()
-        self.package_id = None if package is None else package.id
-        self.names = [] if package is None else list(self.selection())
+        if package is None:
+            raise ValueError(self.NO_FONT_TEXT)
+        if self.package_id is not None and package.id != self.package_id:
+            raise ValueError(self.CHANGED_TEXT)
+        self.package_id = package.id
+        self.names = list(self.selection())
 
     def bound(self) -> Any:
         """The bound font; refuse a closed or switched font (the original's texts)."""
@@ -297,15 +347,11 @@ class PlanTab(Panel):
             self.redraw()
 
     def reselect(self) -> None:
-        """Use selection: bind to the current font and selection again, then plan.
-
-        A selection that cannot be read (changed while read, timed out)
-        unbinds the tab and shows why.
-        """
+        """Read the selection again and clear the plan on failure."""
         try:
             self.bind()
         except ERRORS as error:
-            self.package_id, self.names = None, []
+            self.names = []
             self.clear()
             self.subtitle.setText(user_text(error))
             self.status.setText("")
@@ -353,6 +399,7 @@ class PlanTab(Panel):
         return items
 
     def apply(self) -> None:
+        require_visible(self.grid)
         items = self.checked()
         text = self.write(items)
         self.redraw()

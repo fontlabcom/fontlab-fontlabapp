@@ -103,6 +103,7 @@ class Layer:
         d(self, "right", right)
         d(self, "advanceWidth", width)
         d(self, "autoLayer", auto)
+        d(self, "isLocked", False)
         d(self, "hasHints", hinted)
         d(self, "metricsLeft", "")
         d(
@@ -223,7 +224,7 @@ class Shell:
             self.set_status("Partly applied: " + "; ".join(problems))
             return None
         self.set_status(f"{label}.")
-        return SimpleNamespace(pending_note="")
+        return SimpleNamespace(pending_note="", mismatches=())
 
 
 def studio(pkg=None, *, users=None, selection=None, font=None):
@@ -311,13 +312,22 @@ def test_synced_when_proportional_then_scaled_by_ink():
     m = _model()
     before = m.measure((100, 1100), 1300)
     ref = m.measure((50, 550), 600)
-    assert m.synced(before, ref, True) == m.Plan(0, 1300, 100, 100, True) or True
     plan = m.synced(before, ref, True)
-    assert (plan.lsb, plan.rsb) == (100, 100)
+    assert plan == m.Plan(0, 1200, 100, 100, True)
     plan = m.synced(before, ref, False)
     assert (plan.lsb, plan.rsb, plan.dx) == (50, 50, -50)
     flat = m.measure((0, 0.0), 0)
     assert m.synced(before, flat, True).lsb == 0
+
+
+def test_synced_when_fractional_then_round_bearings_and_both_ink_edges():
+    m = _model()
+    ref = m.measure((35, 435), 432)
+    assert m.synced(m.measure((40, 640), 660), ref, True) == m.Plan(
+        13, 649, 53, -4, True
+    )
+    before = m.measure((35.25, 435.5), 432.5)
+    assert m.synced(before, ref, False) == m.Plan(0, 433, 35, -3, True)
 
 
 def test_italic_when_add_and_set_then_shift_and_width():
@@ -546,6 +556,16 @@ def test_remove_hints_when_hinted_then_one_labelled_step_per_layer(monkeypatch):
     assert s.shell.statuses[-1] == "Spacing Studio: Glyph Zed is not in the font."
 
 
+def test_remove_hints_when_locked_then_no_history_or_hint_loss():
+    pkg = package()
+    glyph = pkg.add("Hh", {"Regular": (50, 550, 600)}, hinted=True)
+    layer = glyph.findLayer("Regular")
+    layer.isLocked = True
+    s = studio(pkg)
+    assert s.remove_hints(["Hh"]) == 0
+    assert layer.hasHints and not s.shell.calls
+
+
 def test_apply_when_read_back_differs_then_partial_status():
     s = studio()
     layer = s.shell.pkg.glyphs["H"].findLayer("Regular")
@@ -642,6 +662,18 @@ def test_sync_planner_when_reference_master_then_other_masters_follow():
     s.choose_master("Bold")
     assert not s.apply("sync", s.sync_planner("Regular", True), ["b"])
     assert s.rows[0].note == "no layer in the reference master"
+
+
+def test_sync_planner_when_reference_empty_then_distinguishes_absent_layer():
+    s = studio()
+    s.shell.pkg.add("b", {"Regular": (0, 0, 40), "Bold": (10, 20, 40)})
+    s.shell.pkg.add("c", {"Bold": (10, 20, 40)})
+    rows = s.plan(s.sync_planner("Regular", False), ["b", "c"], masters=["Bold"])
+    assert [row.note for row in rows] == [
+        "reference has no outline",
+        "no layer in the reference master",
+    ]
+    assert all(row.plan is None for row in rows)
 
 
 def test_italic_planner_when_slanted_then_deslanted_edges_drive_plan():
@@ -760,7 +792,7 @@ def ss(studio_qt, monkeypatch):  # noqa: F811
         mutate()
         problems = kwargs["read_back"]() if kwargs.get("read_back") else []
         assert problems == [], problems
-        return SimpleNamespace(pending_note="")
+        return SimpleNamespace(pending_note="", mismatches=())
 
     monkeypatch.setattr(guards, "require_history_scope", lambda glyphs, **k: None)
     monkeypatch.setattr(
@@ -922,6 +954,52 @@ def test_reference_tab_when_copy_and_sync_then_reference_excluded_and_labels(ss)
         [("H", "Regular")],
         ["H"],
     )
+
+
+@pytest.mark.parametrize("before_preview", [True, False])
+def test_sync_when_locked_then_no_write_even_if_lock_is_new(ss, before_preview):
+    ss.shell.tabs.setCurrentIndex(1)
+    ref = tab(ss, 1)
+    ref.glyphs_field.setText("H")
+    ref.sync_master.setCurrentIndex(1)
+    ref.sync_rule.setCurrentIndex(1)
+    target = ss.pkg.glyphs["H"].findLayer("Regular")
+    target.isLocked = before_preview
+    ref.staged.choose(ref.sync)
+    if before_preview:
+        assert "locked" in ref.table.rows[0].values[-1]
+    else:
+        assert ss.shell.apply_button.isEnabled()
+        target.isLocked = True
+        ss.shell.apply_button.click()
+        assert "changed since preview" in ss.shell.status.text()
+    assert not ss.shell.apply_button.isEnabled()
+    assert ss.commits == [] and target.left == 50 and target.advanceWidth == 600
+
+
+def test_sync_when_commit_differs_then_report_mismatch_and_pending_note(
+    ss, monkeypatch
+):
+    import fontlabapp.core.history.glyphs as history
+
+    def commit(title, layers, glyphs, mutate, **kwargs):
+        mutate()
+        layers[0].advanceWidth += 1
+        return history.Committed((), tuple(kwargs["read_back"]()), (7,), "Queued 7")
+
+    monkeypatch.setattr(history, "commit", commit)
+    ss.shell.tabs.setCurrentIndex(1)
+    ref = tab(ss, 1)
+    ref.glyphs_field.setText("H space")
+    ref.sync_master.setCurrentIndex(1)
+    ref.sync_rule.setCurrentIndex(1)
+    ref.staged.choose(ref.sync)
+    assert ss.shell.apply_button.isEnabled()
+    ss.shell.apply_button.click()
+    status = ss.shell.status.text()
+    assert "H (Regular): advance 621, planned 620" in status
+    assert "Queued 7" in status and "empty (no outline)" in status
+    assert not ss.shell.apply_button.isEnabled()
 
 
 def test_reference_tab_when_compare_then_read_only_table_and_clipboard(ss):
@@ -1090,7 +1168,7 @@ def _refusing_commit(monkeypatch, commits):
             (title, [(layer.glyph, layer.master) for layer in layers], allow_bases)
         )
         mutate()
-        return SimpleNamespace(pending_note="")
+        return SimpleNamespace(pending_note="", mismatches=())
 
     monkeypatch.setattr(history, "commit", commit)
 
