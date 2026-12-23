@@ -2143,10 +2143,7 @@ def test_in_place_panel_when_opened_then_preview_scope_bases_and_apply_once(
     assert "base of auto Oacute" in panel.table.texts(1)[-1]
     panel.scope.pick(1)
     assert panel.table.rowCount == 4
-    assert (
-        panel.CONSENT
-        == "Edit bases of auto glyphs anyway (FontLab rebuilds those auto glyphs)"
-    )
+    assert panel.CONSENT == "Edit bases of automatic glyphs"
     panel.consent.tick(True)
     assert "base of auto" not in " ".join(panel.table.texts(3))
     panel.scope.pick(0)

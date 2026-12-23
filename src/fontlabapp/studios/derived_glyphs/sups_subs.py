@@ -109,12 +109,32 @@ class SupsSubsPanel(CopiesPanel):
             -1000,
             1000,
             KINDS[0][2],
-            suffix=" units",
+            suffix=" u",
             slot=self.contain(self.refresh),
         )
-        form_row(self.widget, form, "Kind", self.kind)
-        form_row(self.widget, form, "Scale", self.factor)
-        form_row(self.widget, form, "Vertical shift", self.shift)
+        line = qt.QtGui.QHBoxLayout()
+        form.addLayout(line)
+        form_row(
+            self.widget,
+            line,
+            "Kind",
+            self.kind,
+            "Make superior or inferior copies of the selected figures on all masters. Choosing a kind resets the shift to 350 or −150 units.",
+        )
+        form_row(
+            self.widget,
+            line,
+            "Scale",
+            self.factor,
+            "Scale both the outline and advance by this percentage before shifting the figure.",
+        )
+        form_row(
+            self.widget,
+            line,
+            "Shift Y",
+            self.shift,
+            "Move the scaled figures vertically by this many font units. Positive values raise them and negative values lower them.",
+        )
 
     @property
     def UNDO(self) -> str:  # noqa: N802 - the PlanPanel attribute

@@ -104,7 +104,7 @@ def test_raise_tab_when_captured_font_changes_then_no_backend_action(panel):
     view.studio.package = lambda: object()
     shell.preview_button.click()
     assert not backend.calls
-    assert "captured font" in shell.status.text()
+    assert "active font" in shell.status.text()
 
 
 def test_raise_tab_when_row_selected_then_captured_layer_preview(panel):
@@ -121,7 +121,7 @@ def test_raise_tab_when_row_context_is_stale_then_contains_refusal(panel):
     view, backend, shell, state = panel
     view.studio.package = lambda: None
     view.row_chosen("A", "Regular")
-    assert "captured font" in shell.status.text()
+    assert "active font" in shell.status.text()
 
 
 def test_raise_tab_when_direct_apply_without_preview_then_refuse(panel):

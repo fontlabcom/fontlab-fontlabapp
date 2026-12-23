@@ -26,6 +26,7 @@ from typing import Any
 from PythonQt import QtGui
 
 import fontlabapp.core.edit_guards as edit_guards
+from fontlabapp.qt.help import set_help
 
 from .._kerning_ui import get, row as form_row, spin
 from . import _shared
@@ -291,6 +292,11 @@ class PlaceholdersPanel(PlanPanel):
     """Names, advance width, rebuild consent, live list, Create glyphs."""
 
     ACTION = "Create glyphs"
+    APPLY_HELP = (
+        "Create empty glyphs on every master, one Undo step per glyph. "
+        "To assign Unicode values, close all Glyph windows and activate the Font window."
+    )
+    TABLE_HELP = "Shows which names will be created and which Unicode values are free. Existing, repeated and invalid names are skipped."
     HEADERS = ("Glyph", "Unicode", "Action")
     SELECTION = False
 
@@ -304,9 +310,20 @@ class PlaceholdersPanel(PlanPanel):
         self.text.setMaximumHeight(90)
         self.text.setAccessibleName("Glyph names or characters")
         form.addWidget(self.text)
+        set_help(
+            self.text,
+            "Glyph names or characters",
+            "Separate names or characters with spaces, commas or new lines. A character such as Ω becomes uni03A9. Editing the list clears permission to rebuild automatic glyphs.",
+        )
         self.text.textChanged.connect(lambda *_: self.contain(self.text_changed)())
-        self.advance = spin(self.widget, 0, 4000, 600, suffix=" units")
-        form_row(self.widget, form, "Advance width", self.advance)
+        self.advance = spin(self.widget, 0, 4000, 600, suffix=" u")
+        form_row(
+            self.widget,
+            form,
+            "Width",
+            self.advance,
+            "The advance width in font units for each new glyph on every master.",
+        )
 
     def text_changed(self) -> None:
         """New text: clear the rebuild consent, then plan again."""
@@ -346,6 +363,8 @@ class PlaceholdersPanel(PlanPanel):
         return (row.name, None, (row.note, action))
 
     def intro(self) -> str:
+        if not self.rows:
+            return "Enter names or characters for the new glyphs."
         return f"Creates empty glyphs on all {len(self.masters)} masters. Existing glyphs are never overwritten."
 
     def pending(self, todo: list[Any]) -> str:

@@ -55,6 +55,8 @@ Apache-2.0. Adapted for the current FontLab 9 API.
 import math
 from typing import Any
 
+from fontlabapp.qt.help import set_help
+
 import fontlabapp.contours.affine as affine  # noqa: PLR0402 - fontlabapp.__getattr__ is native
 import fontlabapp.contours.transform.model as outline_transform  # noqa: PLR0402 - fontlabapp.__getattr__ is native
 import fontlabapp.contours.writer as outline_writer  # noqa: PLR0402 - fontlabapp.__getattr__ is native
@@ -141,6 +143,46 @@ class TransformOutlines(outline_transform.panel_type()):
         self.anchors.setChecked(True)
         self.add_row("", self.anchors)
         self.watch(self.anchors.toggled)
+        set_help(
+            self.scale_x,
+            "Scale x",
+            "Width of the drawing as a percentage of its current width. The advance stays the same.",
+        )
+        set_help(
+            self.scale_y,
+            "Scale y",
+            "Height of the drawing as a percentage of its current height.",
+        )
+        set_help(
+            self.skew,
+            "Skew",
+            "Slants the scaled drawing in degrees. Positive angles lean right.",
+        )
+        set_help(
+            self.turn,
+            "Rotate",
+            "Turns the drawing about the chosen origin after skewing. Positive angles turn counterclockwise in degrees.",
+        )
+        set_help(
+            self.move_x,
+            "Move x",
+            "Shifts the drawing horizontally in font units after rotation. Positive values move right.",
+        )
+        set_help(
+            self.move_y,
+            "Move y",
+            "Shifts the drawing vertically in font units after rotation. Positive values move up.",
+        )
+        set_help(
+            self.origin,
+            "Origin",
+            "The point that stays fixed during scaling, skewing and rotation. Each layer has its own origin.",
+        )
+        set_help(
+            self.anchors,
+            "Move anchors too",
+            "Transforms anchors along with the drawing. An anchor landing at the origin blocks the change.",
+        )
 
     def params(self) -> Params:
         boxes = (

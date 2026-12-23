@@ -53,6 +53,8 @@ Adapted for the current FontLab 9 API.
 import math
 from typing import Any
 
+from fontlabapp.qt.help import set_help
+
 import fontlabapp.contours.transform.model as outline_transform  # noqa: PLR0402 - fontlabapp.__getattr__ is native
 import fontlabapp.contours.writer as outline_writer  # noqa: PLR0402 - fontlabapp.__getattr__ is native
 import fontlabapp.core.scripting as scripting  # noqa: PLR0402 - fontlabapp.__getattr__ is native
@@ -62,7 +64,7 @@ QtGui = qt.QtGui
 fontlab = ap.fontlab
 TITLE = "Slant"
 KEY = "outlines_slant"
-PIVOTS = ("Baseline", "Half x-height (keeps the glyph centred)")
+PIVOTS = ("Baseline", "Half x-height")
 
 
 # ---------------------------------------------------------------- slant logic
@@ -97,24 +99,44 @@ class SlantOutlines(outline_transform.panel_type()):
 
     def build_controls(self) -> None:
         self.angle = self.spin(-45, 45, 10, "°", decimals=1)
-        self.italic = QtGui.QPushButton("Current master’s italic angle")
+        self.italic = QtGui.QPushButton("Italic angle")
         self.add_row("Angle", self.angle, self.italic)
         self.watch(self.italic.clicked, self.use_italic)
         self.pivots = QtGui.QComboBox()
         for text in PIVOTS:
             self.pivots.addItem(text)
         self.pivots.setCurrentIndex(1)
-        self.add_row("About", self.pivots)
+        self.add_row("Pivot", self.pivots)
         self.watch(self.pivots.currentIndexChanged)
         self.anchors = QtGui.QCheckBox("Slant anchors too")
         self.anchors.setChecked(True)
         self.add_row("", self.anchors)
         self.watch(self.anchors.toggled)
+        set_help(
+            self.angle,
+            "Angle",
+            "Slants each drawing in degrees. Positive angles lean right. The advance stays the same.",
+        )
+        set_help(
+            self.italic,
+            "Italic angle",
+            "Copies the current master’s italic angle for use in all chosen masters. The sign is reversed so positive angles lean right.",
+        )
+        set_help(
+            self.pivots,
+            "Pivot",
+            "Leaves points on the baseline or halfway up the x-height in place. Each master uses its own x-height.",
+        )
+        set_help(
+            self.anchors,
+            "Slant anchors too",
+            "Slants the anchors around the same pivot as the drawing.",
+        )
 
     def on_reload(self) -> None:
         """Show the font's italic angle on the button; off when it is 0."""
         angle = italic_angle(self.package) if self.package is not None else 0.0
-        self.italic.setText(f"Current master’s italic angle ({angle:g}°)")
+        self.italic.setText(f"Italic angle ({angle:g}°)")
         self.italic.setEnabled(bool(angle))
 
     def use_italic(self) -> None:

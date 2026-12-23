@@ -37,6 +37,8 @@ import math
 from time import monotonic
 from typing import Any
 
+from fontlabapp.qt.help import set_help
+
 import fontlabapp.contours.affine as affine  # noqa: PLR0402
 import fontlabapp.masters.layers.selection as layer_selection  # noqa: PLR0402
 import fontlabapp.contours.panel.model as outline_panel  # noqa: PLR0402
@@ -254,13 +256,24 @@ class SelectionPanel(outline_panel.panel_type()):
 
         self.degrees = self.spin(-360, 360, 10, "°", decimals=2)
         self.add_row("Angle (+ CCW, − CW)", self.degrees)
+        set_help(
+            self.degrees,
+            "Angle",
+            "Rotates selected nodes and components about their shared centre in degrees. Positive angles turn counterclockwise.",
+        )
         for direction, sign in (("CCW", 1), ("CW", -1)):
             buttons = []
             for amount in (1, 10, 45):
                 button = qt.QtGui.QPushButton(f"{amount}° {direction}")
                 self.watch(button.clicked, lambda v=sign * amount: self.apply_preset(v))
+                turn = "clockwise" if sign < 0 else "counterclockwise"
+                set_help(
+                    button,
+                    f"{amount}° {direction}",
+                    f"Sets a {amount}° {turn} turn of selected nodes and components about their shared centre. Applies it immediately if this angle and selection have already been previewed.",
+                )
                 buttons.append(button)
-            self.add_row(direction, *buttons)
+            self.add_row("", *buttons)
 
     def apply_preset(self, value: float) -> None:
         """Set the signed angle and apply one rotation with the normal guards."""

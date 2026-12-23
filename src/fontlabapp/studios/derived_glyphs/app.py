@@ -5,12 +5,75 @@
 from typing import Any
 
 import fontlabapp.fontui as fontui
-from fontlabapp.studios import tabs
+from fontlabapp.qt.help import set_help
+from fontlabapp.studios import TabSpec, tabs
 
 from .._kerning import Tool
+from .._kerning_ui import combo, get, row
 from . import APP, register_tabs
 
 ATTRIBUTE = "derived_glyphs_tool"
+CREDITS = (
+    "FontLab samples by Adam Twardoch (Apache-2.0).\n"
+    "Unicase after Pedro Arilla and Georg Seifert.\n"
+    "https://github.com/fontlabcom/fontlab-python-scriptmix"
+)
+
+
+def add_tasks(shell: Any, title: str, tasks: dict[str, Any], actions: Any) -> None:
+    """Keep each task's controls and preview when switching a shared tab."""
+    from PythonQt import QtGui
+
+    panels = list(tasks.values())
+    bindings = [actions(panel) for panel in panels]
+    for panel in panels:
+        panel.apply_button.hide()
+    page = panels[0].widget
+    if len(panels) > 1:
+        page = QtGui.QWidget()
+        layout = QtGui.QVBoxLayout(page)
+        selector = combo(page, list(tasks))
+        selector.setObjectName("Task")
+        row(
+            page,
+            layout,
+            "Task",
+            selector,
+            "Choose which copies to create from the selected glyphs. Each task keeps its own settings."
+            if title == "Copies"
+            else "Add a shadow or replace the drawings with hollow outlines. Each effect keeps its own settings.",
+        )
+        stack = QtGui.QStackedWidget(page)
+        for panel in panels:
+            stack.addWidget(panel.widget)
+        layout.addWidget(stack, 1)
+
+    shell.add_tab(TabSpec(title, lambda owner: page))
+
+    def apply_help(*_: Any) -> None:
+        if get(shell.tabs.currentWidget) == page:
+            panel = panels[get(selector.currentIndex) if len(panels) > 1 else 0]
+            set_help(shell.apply_button, panel.ACTION, panel.APPLY_HELP)
+
+    def activate(*_: Any) -> None:
+        index = get(selector.currentIndex) if len(panels) > 1 else 0
+        if len(panels) > 1:
+            stack.setCurrentIndex(index)
+        shell.set_actions(page, apply_label=panels[index].ACTION, **bindings[index])
+        apply_help()
+
+    if panels[0].tool.app == APP:
+        shell.connect(shell.tabs.currentChanged, apply_help)
+    if len(panels) > 1:
+        shell.connect(selector.currentIndexChanged, activate)
+    activate()
+
+
+def _direct_actions(panel: Any) -> dict:
+    """The text-preview window keeps the original panels' Apply checks."""
+    return dict(
+        apply=lambda: panel.run(panel.apply), ready=panel.apply_button.isEnabled
+    )
 
 
 def tool_for(shell: Any) -> Tool:
@@ -39,11 +102,25 @@ def show(
         if tool.preview is not None:
             shell.set_preview(tool.preview)
         register_tabs()
-        for spec in tabs(APP):
-            shell.add_tab(spec)
+        built = {spec.title: spec.build(shell) for spec in tabs(APP)}
+        panels = {view.__self__.widget: view.__self__ for view in tool.views}
+        copies = {
+            title: panels[built.pop(title)]
+            for title in ("Small caps", "Sups & subs", "Tabular figures")
+        }
+        add_tasks(shell, "Copies", copies, _direct_actions)
+        for title, widget in built.items():
+            if widget in panels:
+                add_tasks(shell, title, {title: panels[widget]}, _direct_actions)
+            else:
+                shell.add_tab(TabSpec(title, lambda owner, widget=widget: widget))
+        shell.set_about(CREDITS)
         tool.reload()
         if tool.current and tool.preview is not None:
             tool.preview.set_layer(tool.current)
+            names = tool.selected_names()[:60]
+            if names:
+                tool.preview.set_text("/" + "/".join(names))
         shell.show()
     except BaseException:
         shell.close()

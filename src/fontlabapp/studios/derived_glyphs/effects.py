@@ -5,6 +5,8 @@
 from importlib import import_module
 from typing import Any
 
+from PythonQt import QtGui
+
 from fontlabapp.fontui import outline_generators_backends
 
 from .._kerning_ui import combo, get, spin
@@ -18,7 +20,12 @@ outline_generators = outline_generators_backends()
 class EffectsPanel(PlanPanel):
     """Stage the selected layers and settings before an explicit write."""
 
-    HEADERS = ("Glyph", "Contours / action")
+    HEADERS = ("Glyph", "Master", "Contours or skip")
+    TABLE_HELP = "Shows the contour count or why a layer will be skipped. Choose a row to see the original glyph on that master."
+    CONSENT_HELP = (
+        "Edit base glyphs even when FontLab will rebuild their automatic composites. "
+        "The composites can lose anchors and locks that Undo will not restore."
+    )
     CONSENT = outline_generators.selection_panel.BASES_TEXT
 
     def __init__(self, tool: Any, mode: str) -> None:
@@ -27,30 +34,50 @@ class EffectsPanel(PlanPanel):
         self.mode = mode
         self.model = import_module(f"{__package__}.{mode}")
         self.ACTION = "Add Shadow" if mode == "shadow" else "Outline"
+        self.APPLY_HELP = (
+            "Add a shifted copy behind the original as a separate shadow element. "
+            "Existing shadows, components and locked layers are skipped. Undo all added shadows in one step."
+            if mode == "shadow"
+            else "Replace the selected drawings with hollow outlines in one Undo step. "
+            "Widths stay the same, but element names and notes are lost. Layers with components or locks are skipped."
+        )
         super().__init__(tool)
 
     def build_controls(self, form: Any) -> None:
         self.controls = []
         settings = (
-            (("Offset x", -1000, 1000, 40), ("Offset y", -1000, 1000, -40))
+            (("Offset X", -1000, 1000, 40), ("Offset Y", -1000, 1000, -40))
             if self.mode == "shadow"
             else (("Line width", 2, 400, 30),)
         )
+        line = QtGui.QHBoxLayout()
+        form.addLayout(line)
+        tips = {
+            "Offset X": "Move the shadow horizontally in font units. Positive values move it right.",
+            "Offset Y": "Move the shadow vertically in font units. Negative values move it down.",
+            "Line width": "The stroke width in font units, centred on the old contours. Corners and caps are rounded.",
+        }
         for title, low, high, value in settings:
             control = spin(
                 self.widget,
                 low,
                 high,
                 value,
-                suffix=" units",
+                suffix=" u",
                 slot=self.contain(self.refresh),
             )
-            form_row(self.widget, form, title, control)
+            form_row(self.widget, line, title, control, tips[title])
             self.controls.append(control)
         self.scope = combo(
             self.widget, ["Current master", "All masters"], self.contain(self.refresh)
         )
-        form_row(self.widget, form, "Masters", self.scope)
+        form_row(
+            self.widget,
+            form,
+            "Masters",
+            self.scope,
+            "Change the selected glyphs on the master active when this window opened, or on every master.",
+        )
 
     def settings(self) -> tuple[int, ...]:
         return tuple(int(get(control.value)) for control in self.controls)
@@ -78,7 +105,7 @@ class EffectsPanel(PlanPanel):
         )
 
     def cells(self, row: Any) -> tuple:
-        return row.glyph.name, row.master, (row.note or row.contours,)
+        return row.glyph.name, row.master, (row.master, row.note or row.contours)
 
     def row_name(self, row: Any) -> str:
         return row.glyph.name

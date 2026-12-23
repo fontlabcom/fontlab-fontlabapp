@@ -343,8 +343,15 @@ def unchanged(app):
 
 
 # ---------------------------------------------------------------- shell, registry, backends
-def test_show_when_opened_then_six_tabs_tmetrics_preview_and_masters(opened):
+def test_show_when_opened_then_six_tasks_tmetrics_preview_and_masters(opened):
+    from fontlabapp.qt.help import missing_help
+
     app = opened()
+    assert app.shell.tabs.count() <= 6
+    assert app.preview.calls[-1] == ("text", "/A/H/Aacute/acute")
+    for index in range(app.shell.tabs.count()):
+        app.shell.tabs.setCurrentIndex(index)
+        assert missing_help(app.shell.widget) == []
     assert app.studio.TAB_TITLES == (
         "Small caps",
         "Sups & subs",
@@ -519,7 +526,7 @@ def test_label_when_one_or_many_glyphs_then_name_or_count():
     many = {"mismatches": [str(n) for n in range(7)], "pending_note": "queued"}
     assert (
         shared.result_note("Done", many)
-        == "Done · did not read back as planned: 0; 1; 2; 3; 4 · queued"
+        == "Done · differences after applying changes: 0; 1; 2; 3; 4 · queued"
     )
     assert (
         shared.result_note("Done · queued", {"pending_note": "queued"})
@@ -707,7 +714,7 @@ def test_default_figures_when_opened_then_ten_cells_planned_read_only(opened):
     assert rows(panel)[0] == ("zero.lf", ("zero", "replace components; keep contours"))
     assert len(rows(panel)) == 10 and text(panel.status) == "10 rows ready"
     assert text(panel.subtitle).startswith(
-        "Source advances and kerning memberships are copied; existing anchors stay."
+        "Copies widths and kerning classes from the chosen set. Existing anchors stay."
     )
     panel.replace_contours.setChecked(True)
     assert rows(panel)[0] == ("zero.lf", ("zero", "replace contours and components"))
@@ -828,7 +835,7 @@ def test_unicase_when_opened_then_survey_listed_and_apply_waits_for_preview(open
     assert not panel.apply_button.isEnabled() and text(panel.status) == "2 rows ready"
     assert (
         panel.apply() is False
-        and app.tool.status == "The plan changed. Press Preview before Apply."
+        and app.tool.status == "The glyphs changed. Press Preview before Apply."
     )
     panel.preview_button.click()
     assert (
@@ -852,7 +859,7 @@ def test_unicase_when_confirmed_then_one_labelled_commit_replaces_drawings(
     panel.preview()
     assert panel.apply() is True
     assert asked == [
-        'Replace uppercase drawings in "Demo Sans"?\n2 glyphs, 4 layers.\n0 targets created; 2 targets replaced.'
+        'Replace uppercase drawings in "Demo Sans"?\n2 glyphs, 4 layers.\nExisting capitals will lose their contours, components and anchors.'
     ]
     [commit] = [w for w in app.writes if w[0] == "commit"]
     assert commit == ("commit", "Derived Glyphs: make unicase 2 glyphs", ["A", "B"],
@@ -883,7 +890,8 @@ def test_unicase_when_declined_or_changed_then_no_write(opened, monkeypatch):
     monkeypatch.setattr(module, "confirm", change)
     assert panel.apply() is False
     assert (
-        app.tool.status == "The plan changed during confirmation. Press Preview again."
+        app.tool.status
+        == "The glyphs changed during confirmation. Press Preview again."
         and app.writes == []
     )
     panel.preview()
@@ -892,7 +900,7 @@ def test_unicase_when_declined_or_changed_then_no_write(opened, monkeypatch):
     )
     assert (
         panel.apply() is False
-        and app.tool.status == "The plan changed. Press Preview before Apply."
+        and app.tool.status == "The glyphs changed. Press Preview before Apply."
     )
     assert app.writes == []
 

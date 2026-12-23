@@ -413,7 +413,7 @@ def test_panel_when_applied_then_one_write_from_a_fresh_plan_and_result_text(wor
         ("write", ["A/L"]),
         ("on_result", 1),
     ]
-    assert panel.status.text == "Did 1 · did not read back as planned: A · L: x"
+    assert panel.status.text == "Did 1 · FontLab stored different values: A · L: x"
     assert panel.last_result["layers"] == 1
 
 

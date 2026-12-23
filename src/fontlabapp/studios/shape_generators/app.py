@@ -7,8 +7,10 @@ from typing import Any
 import fontlabapp.fontui as fontui  # noqa: PLR0402 - avoid native parent fallback
 from fontlabapp.core.scripting import current_package
 from fontlabapp.studios import TabSpec
+from fontlabapp.qt.help import set_help
 
 from .._kerning import Tool
+from .._kerning_ui import get
 from ..derived_glyphs.outline import bind
 from .angular import AngularPanel
 from .medial import MedialPanel
@@ -80,14 +82,40 @@ def show(
             shell.add_tab(TabSpec(title, lambda owner, panel=panel: panel.widget))
             panel.refresh()
         medial = MedialPanel(tool)
-        bind(shell, tool, medial, "Myanmar Medial Ra")
+        bind(shell, tool, medial, "Medial ra")
+        set_help(
+            shell.refresh_button,
+            "Refresh",
+            "Checks the same glyphs again. On Angularizzle this shows the opening "
+            "contour counts. To work on other glyphs, choose Use selection or reopen Angularizzle.",
+        )
+
+        actions = {
+            "Medial ra": "Creates medial ra variants in every master. "
+            "Each new glyph takes one Undo step, then all the outlines take one more.",
+            "Angularizzle": "Replaces first-master outlines with straight segments and marks those layers in one Undo step. "
+            "For a single glyph each pass starts from the original selected layer. "
+            "A batch uses first-master outlines and ends the session.",
+            "Comb": "Replaces the listed ribbons with strips in one Undo step. "
+            "The strips have new nodes.",
+            "Sandblast": "Cuts the listed holes in the selected glyphs in one Undo step. "
+            "The holes are editable contours.",
+            "Sansomatic": "Builds geometric capitals in empty layers and sets their advances "
+            "in one Undo step. Supports A E F H I L N O S T V X Y Z. "
+            "Existing drawings stay as they are.",
+        }
+
+        def apply_help(index: int) -> None:
+            text = actions.get(shell.tabs.tabText(index))
+            if text:
+                set_help(shell.apply_button, get(shell.apply_button.text), text)
+
+        shell.connect(shell.tabs.currentChanged, apply_help)
+        apply_help(0)
         shell.set_about(
-            "Shape Generators\nChoose a captured glyph and master, review the live plan, then Apply. "
-            "Angularizzle preserves opening paths for repeated Process; Restore opening paths keeps its colour mark. "
-            "Comb retains cubic ribbon edges; Sandblast uses bounded seeded placements; Sansomatic builds only empty layers; "
-            "Myanmar medial-ra creates all-master variants with separate Add Glyph history steps.\n"
-            "Credits: NaN Angularizzle; independent rewrites after Simon Cozens (MIT), "
-            "https://github.com/simoncozens/GlyphsScripts . App integration: Apache-2.0."
+            "Angularizzle by Luke Prowse, NaN (Apache-2.0 and MIT). Other generators after Simon Cozens (MIT).\n"
+            "https://github.com/simoncozens/GlyphsScripts\n"
+            "FontLab App integration (Apache-2.0)."
         )
         shell.show()
     except BaseException as error:

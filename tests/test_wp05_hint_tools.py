@@ -161,10 +161,23 @@ def test_hint_window_actions_and_owned_close(studio_qt, monkeypatch):  # noqa: F
     studio_qt.owned.append(shell)
     assert [shell.tabs.tabText(i) for i in range(shell.tabs.count())] == [
         "Autohint",
-        "Remove PostScript hints",
+        "Remove hints",
         "About",
     ]
     tab = next(child for child in shell.children if isinstance(child, app.HintTab))
+    from fontlabapp.qt.help import missing_help
+
+    assert shell.widget.width() <= 640
+    for index in range(shell.tabs.count()):
+        shell.tabs.setCurrentIndex(index)
+        assert missing_help(shell.widget) == []
+        if index < 2:
+            assert shell.apply_button.statusTip().startswith(
+                f"**{shell.apply_button.text()}**"
+            )
+    shell.tabs.setCurrentIndex(0)
+    assert tab.table.rows[0].glyph_name == "A"
+    assert tab.session.accepted is None
     row = NS(glyph=NS(name="A"), master="R", before=(2, 3), note="", layer=object())
     monkeypatch.setattr(tab.session, "preview", lambda *o: [row])
     monkeypatch.setattr(tab.session, "apply", lambda *o: {"layers": 1})
@@ -195,6 +208,7 @@ def test_hint_window_actions_and_owned_close(studio_qt, monkeypatch):  # noqa: F
 
     other = show(package=lambda: package, selection=lambda: [], font=lambda: object())
     studio_qt.owned.append(other)
+    assert "Select glyphs" in other.status.text()
 
 
 def test_failed_preview_revokes_previous_acceptance(monkeypatch):

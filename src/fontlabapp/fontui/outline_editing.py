@@ -6,20 +6,25 @@ from importlib import import_module
 from time import monotonic
 from typing import Any
 
-from PythonQt import QtGui
-
 import fontlabapp.fontui as fontui  # noqa: PLR0402 - native package lookup
 from fontlabapp.core.scripting import current_package
 from fontlabapp.masters.layers import selection as layer_selection
+from fontlabapp.qt.help import set_help
 from fontlabapp.qt.widgets import _cleanup_failure
 from fontlabapp.studios import TabSpec
 from fontlabapp.studios.outline_doctor.checks import by_key
 from fontlabapp.studios.outline_doctor.model import Check, Issue, Option
 from fontlabapp.studios.outline_doctor.session import Doctor
-from fontlabapp.studios.outline_doctor.tabs import FixTab
+from fontlabapp.studios.outline_doctor.tabs import (
+    CHECK_HELP,
+    COMPATIBLE_HELP,
+    COMPATIBLE_LABEL,
+    FixTab,
+)
 from fontlabapp.studios.transform_studio.native import snapshot
 from fontlabapp.studios.transform_studio.tabs import _button, _check
 
+from .outline_group import group
 from . import outline_order as order
 from . import outline_simplify as simplify
 
@@ -111,7 +116,7 @@ def checks(title: str) -> tuple[Check, ...]:
             options=(
                 Option(
                     "match",
-                    "Match current master (keeps masters compatible)",
+                    "Match preview master",
                     "tick",
                     True,
                 ),
@@ -222,14 +227,18 @@ class OperationTab(FixTab):
     def __init__(self, studio: Doctor, check: Check):
         self.operation, self.accepted = check, None
         super().__init__(studio)
-        for button in self.widget.findChildren(QtGui.QPushButton):
-            label = button.text() if callable(button.text) else button.text
-            if label == "Remove PostScript hints":
-                button.setEnabled(False)
-                button.hide()
-        studio.shell.set_actions(
-            self.widget,
-            refresh=studio.reload,
+        self.remove_hints_button.setEnabled(False)
+        self.remove_hints_button.hide()
+        set_help(
+            self.table.view,
+            "Changes",
+            CHECK_HELP[check.key] + " Choose a row to see its glyph and master.",
+        )
+
+    def bind_actions(self, page: Any) -> None:
+        self.studio.shell.set_actions(
+            page,
+            refresh=self.studio.reload,
             preview=self.preview_changes,
             apply=self.apply_changes,
             ready=self.ready,
@@ -260,24 +269,32 @@ class OperationTab(FixTab):
 
     def controls(self) -> None:
         check = self.check()
+        line = self.line()
         self.compatible = _check(
-            self.widget, self.line(), "Keep masters compatible", True
+            self.widget, line, COMPATIBLE_LABEL, True, help=COMPATIBLE_HELP
         )
         self.compatible.setVisible(check.structural)
-        self.inputs = {
-            check.key: {
-                option.key: self.option(self.line(), option) for option in check.options
-            }
-        }
         self.all_masters.setChecked(check.scope == "all")
         self.allow_bases.setVisible(check.bases)
-        _button(self.widget, self.line(), "Discard Preview", self.discard)
+        line.addStretch(1)
+        _button(
+            self.widget,
+            line,
+            "Discard preview",
+            self.discard,
+            help="Clears the preview for this action. Its settings and the font stay unchanged.",
+        )
+        options = self.line() if check.options else None
+        self.inputs = {
+            check.key: {o.key: self.option(options, o) for o in check.options}
+        }
 
     def discard(self) -> None:
         self.accepted = None
         self.show_rows([])
         if self.studio.preview is not None:
             self.studio.preview.set_overlay(None)
+        self.studio.say("Preview cleared. The font is unchanged.")
 
     def signature(self) -> tuple:
         """Read all masters used by compatibility checks; hold locked shapes/layers."""
@@ -387,17 +404,56 @@ def show(
         studio.preview = (preview or _preview)(shell, studio)
         if studio.preview is not None:
             shell.set_preview(studio.preview)
-        shell.operation_tabs = []
-        for check in operations:
-            tab = OperationTab(studio, check)
-            shell.add_tab(TabSpec(check.title, lambda owner, tab=tab: tab.widget))
-            shell.operation_tabs.append(tab)
+        shell.operation_tabs = [OperationTab(studio, check) for check in operations]
+        if title == "Outline Doctor":
+            tasks = {tab.check().key: tab for tab in shell.operation_tabs}
+            for label, keys in (
+                ("Nodes", ("add_extremes", "delete_close_points", "round_coordinates")),
+                ("Contours", ("correct_direction", "optimize_start_points")),
+                (
+                    "Clean up",
+                    (
+                        "delete_duplicate_contours",
+                        "delete_small_contours",
+                        "remove_overlap",
+                    ),
+                ),
+            ):
+                choices = [(tasks[key].check().title, tasks[key]) for key in keys]
+                page = group(
+                    shell,
+                    choices,
+                    "Choose a fix for the listed glyphs. Each action keeps its own settings and preview.",
+                )
+                shell.add_tab(TabSpec(label, lambda owner, page=page: page))
+            singles = [("Zero handles", tasks["fix_zero_handles"])]
+        else:
+            singles = zip(
+                ("To curves", "To lines", "Short curves", "Retract", "Simplify"),
+                shell.operation_tabs,
+                strict=True,
+            )
+        for label, tab in singles:
+            tab.bind_actions(tab.widget)
+            shell.add_tab(TabSpec(label, lambda owner, tab=tab: tab.widget))
         studio.reload()
+        set_help(
+            shell.refresh_button,
+            "Refresh",
+            "Reads the masters again. Choose Use font selection to replace the glyph names.",
+        )
+        set_help(
+            shell.preview_button,
+            "Preview Changes",
+            "Lists changes for the named glyphs in the chosen masters. Unlock all their layers and elements first.",
+        )
+        set_help(
+            shell.apply_button,
+            "Apply Changes",
+            "Applies the previewed fix to the named glyphs in one Undo step. Preview again if the glyphs or settings change.",
+        )
         shell.set_about(
-            title
-            + "\nPreview each task before Apply Changes. Discard Preview before Refresh.\n"
-            "Geometry changes use the original guarded native strategies and one history step.\n"
-            "FontLab App contributors (Apache-2.0); independent adaptations after Simon Cozens "
+            "FontLab App contributors (Apache-2.0). Independent adaptations after Simon Cozens "
             "(MIT) and Pedro Arilla (Apache-2.0).\n"
             "Sources: github.com/fontlabcom/fontlab-python-scriptmix, "
             "github.com/simoncozens/GlyphsScripts, github.com/pedroarilla/glyphs-scripts.\n"

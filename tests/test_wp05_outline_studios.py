@@ -25,6 +25,7 @@ def composition(studio_qt, monkeypatch):  # noqa: F811
 
     for key in (
         "fontlabapp.fontui.outline_studios",
+        "fontlabapp.fontui.outline_group",
         "fontlabapp.fontui.raise_ascender",
     ):
         monkeypatch.delitem(sys.modules, key, raising=False)
@@ -140,8 +141,7 @@ def test_native_task_when_inputs_target_or_font_change_then_refuse(composition):
     c.current[0] = Package()
     c.shell.preview_button.click()
     assert (
-        "captured font" in c.shell.status.text()
-        or "Open a font" in c.shell.status.text()
+        "active font" in c.shell.status.text() or "Open a font" in c.shell.status.text()
     )
 
 
@@ -195,13 +195,36 @@ def test_native_composition_when_transform_then_all_seven_exact_tasks(compositio
     assert [shell.tabs.tabText(i) for i in range(shell.tabs.count())] == [
         "Transform",
         "Slant",
-        "Smart Slant",
+        "Smart slant",
+        "Rotate && reflect",
+        "Ascenders",
+        "About",
+    ]
+    shell.tabs.setCurrentIndex(3)
+    action = shell.tabs.currentWidget().findChild(c.module.QtGui.QComboBox, "operation")
+    assert [action.itemText(i) for i in range(action.count())] == [
         "Rotate Selection",
         "Reflect Horizontally",
         "Reflect Vertically",
-        "Raise Ascender",
-        "About",
     ]
+    tasks = [
+        child for child in shell.children if isinstance(child, c.module.OutlineTask)
+    ]
+    assert len(tasks) == 6
+    for i, task in enumerate(tasks[3:]):
+        action.setCurrentIndex(i)
+        assert not shell.apply_button.isEnabled()
+        shell.preview_button.click()
+        assert task.ready()
+    action.setCurrentIndex(1)
+    shell.apply_button.click()
+    assert tasks[3].ready() and not tasks[4].ready() and tasks[5].ready()
+    shell.tabs.setCurrentIndex(4)
+    assert (
+        "Each layer selection has its own Undo step" in shell.apply_button.statusTip()
+    )
+    shell.tabs.setCurrentIndex(0)
+    assert "one Undo step" in shell.apply_button.statusTip()
 
 
 def test_native_composition_when_constructor_fails_then_shell_closed(
@@ -255,3 +278,74 @@ def test_native_preview_when_panel_refuses_or_contains_error_then_not_accepted(
     c.shell.preview_button.click()
     assert not c.task.ready()
     assert "native planner refused" in c.shell.status.text()
+
+
+@pytest.mark.parametrize("title", ["Align and Nudge", "Transform Studio"])
+def test_menu_when_opened_then_real_panel_controls_have_help(
+    composition, monkeypatch, title
+):
+    from fontlabapp.qt.help import missing_help
+    import fontlabapp.core.scripting as scripting
+
+    c = composition
+    gui = c.module.QtGui
+
+    class Dialog(gui.QDialog):
+        palette = property(gui.QDialog.palette)
+
+    class Combo(gui.QComboBox):
+        currentIndex = property(gui.QComboBox.currentIndex)
+
+    monkeypatch.setattr(gui, "QDialog", Dialog)
+    monkeypatch.setattr(gui, "QComboBox", Combo)
+    monkeypatch.setitem(
+        sys.modules, "fly", NS(ap=NS(fontlab=NS()), qt=sys.modules["PythonQt"])
+    )
+    monkeypatch.setattr(scripting, "current_package", lambda *args: None)
+    modules = [
+        "fontlabapp.contours.panel.ui",
+        "fontlabapp.contours.transform.ui",
+        "fontlabapp.fontui.superaligner",
+    ]
+    modules.extend(
+        f"fontlabapp.fontui.outline_routes.{name}"
+        for _, name, _ in c.module.PANELS[title]
+        if name
+    )
+    for key in modules:
+        monkeypatch.delitem(sys.modules, key, raising=False)
+    try:
+        shell = c.module.show(
+            title, package=lambda: c.pkg, font=lambda: object(), preview=lambda *a: None
+        )
+        c.qt.owned.append(shell)
+        for index in range(shell.tabs.count()):
+            shell.tabs.setCurrentIndex(index)
+            assert missing_help(shell.widget) == []
+            for label in shell.tabs.currentWidget().findChildren(gui.QLabel):
+                if label.text() in {
+                    "Action",
+                    "Raise by",
+                    "Layers",
+                    "Angle",
+                    "Masters",
+                    "Origin",
+                    "Operation",
+                    "Geometry",
+                    "Align to",
+                    "Pivot",
+                    "Nudge x, y",
+                    "Scale x, y",
+                    "Move x, y",
+                    "Skew, rotate",
+                }:
+                    assert label.statusTip(), label.text()
+        assert shell.tabs.count() <= 6
+        assert all(
+            child.panel.subtitle.text()
+            for child in shell.children
+            if isinstance(child, c.module.OutlineTask)
+        )
+    finally:
+        for key in modules:
+            sys.modules.pop(key, None)

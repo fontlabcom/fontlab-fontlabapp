@@ -36,6 +36,11 @@ def show(
             shell.set_preview(studio.preview)
         for spec in tabs(APP):
             shell.add_tab(spec)
+        shell.set_about(
+            "Outline Doctor · FontLab App contributors (Apache-2.0)\n"
+            "Adapted in part from scripts by Simon Cozens (MIT) and Pedro Arilla (Apache-2.0). "
+            "See NOTICE for sources and licences."
+        )
         studio.reload()
         shell.show()
     except BaseException:

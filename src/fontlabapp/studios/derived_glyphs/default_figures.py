@@ -19,7 +19,7 @@ from typing import Any
 
 from PythonQt import QtCore, QtGui
 
-from .._kerning_ui import button, combo, get, row as form_row
+from .._kerning_ui import button, check, combo, get, row as form_row
 from . import _shared
 from ._component_sets import Pair, component_rows, write_components
 from ._shared import PlanPanel, label
@@ -118,8 +118,13 @@ class DefaultFiguresPanel(PlanPanel):
     """Family, Replace own contours, rebuild consent, dry run, Apply to default figures."""
 
     ACTION = "Apply to default figures"
+    APPLY_HELP = (
+        "Use this set as components in the ten default digits on all masters. "
+        "Each new glyph has its own Undo step. Changes to existing digits and kerning classes take one more."
+    )
+    TABLE_HELP = "Compare each source with the default digit it will change. Choose a row to see the source. Locked digits are skipped."
     UNDO = "set default figures"
-    HEADERS = ("Figure source", "Default cell", "Action")
+    HEADERS = ("Source", "Default digit", "Action")
     SELECTION = False
 
     def __init__(self, tool: Any) -> None:
@@ -150,14 +155,31 @@ class DefaultFiguresPanel(PlanPanel):
         self.figure_family.currentIndexChanged.connect(
             lambda *_: self.contain(self.family_changed)()
         )
-        self.replace_contours = QtGui.QCheckBox("Replace own contours")
-        form_row(self.widget, form, "Family", self.figure_family)
-        form.addWidget(self.replace_contours)
-        self.replace_contours.toggled.connect(lambda *_: self.contain(self.refresh)())
+        line = QtGui.QHBoxLayout()
+        form.addLayout(line)
+        form_row(
+            self.widget,
+            line,
+            "Figure set",
+            self.figure_family,
+            "Choose a complete set from zero to nine for the whole font. FontLab remembers this choice.",
+        )
+        self.replace_contours = check(
+            self.widget,
+            line,
+            "Remove contours",
+            False,
+            self.contain(self.refresh),
+            "Remove the default digits’ own contours when replacing their components. Leave this off to keep the contours alongside the new components. Anchors stay either way.",
+        )
 
     def add_buttons(self, footer: Any) -> None:
         self.check_button = button(
-            self.widget, footer, "Check again", self.contain(self.rescan)
+            self.widget,
+            footer,
+            "Check again",
+            self.contain(self.rescan),
+            "Read the whole font again to check the chosen figures and their automatic composites.",
         )
 
     def rescan(self) -> None:
@@ -189,16 +211,7 @@ class DefaultFiguresPanel(PlanPanel):
         return (row.source, None, (row.target, row.note or action))
 
     def intro(self) -> str:
-        package = self.package
-        filled = any(
-            not row.note and package.findName(row.target) is not None
-            for row in self.rows
-        )
-        return (
-            "Source advances and kerning memberships are copied; existing anchors stay. "
-            + glyph_creation.undo_text(filled)
-            + " Changed kerning memberships are recorded in the same Undo step, or as one more Undo step when no outlines are filled."
-        )
+        return "Copies widths and kerning classes from the chosen set. Existing anchors stay."
 
     def pending(self, todo: list[Any]) -> str:
         return f"{_shared.plural(len(todo), 'row')} ready"

@@ -32,6 +32,8 @@ Apache-2.0 declared in README.md; no separate LICENSE file. No code copied.
 import math
 from typing import Any
 
+from fontlabapp.qt.help import set_help
+
 import fontlabapp.contours.affine as affine  # noqa: PLR0402
 import fontlabapp.contours.transform.model as outline_transform  # noqa: PLR0402
 import fontlabapp.contours.writer as outline_writer  # noqa: PLR0402
@@ -188,10 +190,25 @@ class SmartPanel(outline_transform.panel_type()):
         self.move_pins = qt.QtGui.QCheckBox("Slant anchors too")
         self.move_pins.setChecked(True)
         self.add_row("Angle", self.slant_degrees)
-        self.add_row("Spacing", self.keep_margins)
+        self.add_row("", self.keep_margins)
         self.add_row("", self.move_pins)
         self.watch(self.keep_margins.toggled)
         self.watch(self.move_pins.toggled)
+        set_help(
+            self.slant_degrees,
+            "Angle",
+            "Slants the drawing in degrees and adjusts its spacing. Positive angles lean right.",
+        )
+        set_help(
+            self.keep_margins,
+            "Keep sidebearings",
+            "Adjusts the advance to keep both sidebearings. Turn off to keep the advance and the centre of the drawing instead.",
+        )
+        set_help(
+            self.move_pins,
+            "Slant anchors too",
+            "Moves anchors along with the drawing, including the spacing adjustment.",
+        )
 
     def planner(self) -> outline_writer.Planner:
         angle = float(self.slant_degrees.value)

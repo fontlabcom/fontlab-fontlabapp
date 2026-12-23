@@ -27,6 +27,8 @@ https://github.com/simoncozens/GlyphsScripts . No source code was copied.
 import math
 from typing import Any
 
+from fontlabapp.qt.help import set_help
+
 import fontlabapp.contours.panel.model as outline_panel  # noqa: PLR0402 - native package lookup
 import fontlabapp.contours.writer as writer
 import fontlabapp.core.scripting as scripting  # noqa: PLR0402 - native package lookup
@@ -134,8 +136,17 @@ class ToolPanel(outline_panel.panel_type()):
         """Build only the controls that this outline operation needs."""
         self.horizontal = self.spin(-1000, 1000, 0, " units", 2)
         self.vertical = self.spin(-1000, 1000, 10, " units", 2)
-        self.add_row("X nudge", self.horizontal)
-        self.add_row("Y nudge", self.vertical)
+        self.add_row("Nudge x, y", self.horizontal, self.vertical)
+        set_help(
+            self.horizontal,
+            "X nudge",
+            "Moves selected on-curve nodes horizontally in font units. Adjacent handles adjust with the curve.",
+        )
+        set_help(
+            self.vertical,
+            "Y nudge",
+            "Moves selected on-curve nodes vertically in font units. Check smooth joins after nudging.",
+        )
 
     def refresh(self) -> None:
         """Contain planner timeouts during control changes."""

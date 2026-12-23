@@ -139,7 +139,7 @@ def test_scan_when_open_contour_whole_font_then_rows_and_no_history():
         (g, m, n, v[:9]) for g, m, n, v in found
     ] or found
     assert {r.glyph for r in rows if r.issues} == {"A"}
-    assert "nothing written" in d.status and "whole font" in d.status
+    assert "The font is unchanged" in d.status and "whole font" in d.status
 
 
 def test_scan_when_fix_check_then_lists_without_writing():
@@ -290,7 +290,7 @@ def test_fix_when_nothing_to_do_or_errors_then_reported():
     d2 = doctor(pkg2)
     assert (
         d2.fix(boom, names=["A"], all_masters=True) is False
-        and "use Edit > Undo" in d2.status
+        and "Use Edit > Undo" in d2.status
     )
 
 
@@ -624,6 +624,9 @@ def ss(studio_qt, monkeypatch):  # noqa: F811
             )
         ]
 
+    import fontlabapp.core.scripting as scripting
+
+    monkeypatch.setattr(scripting, "names_selected_names", lambda: ["A"])
     pkg, preview = font(A=same_small, B=open_one), QtPreview()
     shell = studios.show(
         package=lambda: pkg,
@@ -676,7 +679,7 @@ def test_scan_tab_when_whole_font_report_then_rows_and_no_commit(ss):
     assert not t.whole_font.isChecked() and not t.all_masters.isChecked()
     t.glyphs_field.setText("A")
     click(t, "Scan")
-    assert ss.commits == [] and "nothing written" in ss.studio.status
+    assert ss.commits == [] and "The font is unchanged" in ss.studio.status
 
 
 def test_scan_tab_when_row_chosen_then_glyph_loaded_and_issue_highlighted(ss):
@@ -702,8 +705,8 @@ def test_fix_tab_when_preview_then_ghost_and_apply_one_labelled_commit(ss):
     click(t, "Preview")
     assert ss.commits == [] and ss.pkg.writes() == []
     assert any(c[0] == "set_overlay" and c[1] is not None for c in ss.preview.calls)
-    assert "2 change(s) planned on 2 layer(s); nothing written." in ss.studio.status
-    click(t, "Apply to chosen glyphs")
+    assert "Preview shows 2 changes across 2 layers. The font is unchanged." in ss.studio.status
+    click(t, "Apply")
     assert ss.commits == [
         (
             "Outline Doctor: delete small contours A",
@@ -720,7 +723,7 @@ def test_fix_tab_when_current_master_check_then_compatible_hidden_and_options_re
     assert not t.all_masters.isChecked() and t.compatible.isHidden()
     assert t.options() == {"grid": 1.0, "anchors": True, "offsets": True}
     t.glyphs_field.setText("A")
-    click(t, "Apply to chosen glyphs")
+    click(t, "Apply")
     assert ss.commits == [] and "no change" in ss.studio.status
 
 
@@ -936,3 +939,21 @@ def test_fix_tab_when_check_changes_then_bases_tick_follows_original(ss):
             key
         )
         assert t._kwargs()["allow_bases"] is False, key
+
+
+def test_scan_doctor_help_covers_every_check_and_option(ss):
+    from fontlabapp.qt.help import missing_help
+
+    assert tab(ss, 0).allow_hinted.isHidden()
+    assert tab(ss, 0).hint_note.text() == "Scan includes hinted layers."
+    for index in range(ss.shell.tabs.count()):
+        ss.shell.tabs.setCurrentIndex(index)
+        assert missing_help(ss.shell.widget) == []
+    for index in range(5):
+        panel = tab(ss, index)
+        assert panel.names() == ["A"]
+        assert panel.table.rows[0].glyph_name == "A"
+        for check in panel.checks:
+            choose(panel, check.key)
+            assert panel.check_box.statusTip()
+            assert all(box.statusTip() for box in panel.inputs[check.key].values())

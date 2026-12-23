@@ -19,7 +19,6 @@ import fontlabapp.glyphs.copies as glyph_copies  # noqa: PLR0402 - the package _
 import fontlabapp.glyphs.creation as glyph_creation  # noqa: PLR0402 - the package __getattr__ is native
 import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
 import fontlabapp.core.scripting as scripting  # noqa: PLR0402 - the package __getattr__ is native
-import fontlabapp.core.edit_guards as edit_guards
 
 from fontlabapp import _native
 from fontlabapp.masters.layers.writer import plural
@@ -67,7 +66,6 @@ class SelectionPanel(QtGui.QDialog):
         self.last_result: dict[str, Any] = {}
         self.form_row = 0
         self.setWindowTitle(self.TITLE)
-        self.setMinimumWidth(self.WIDTH)
         self.build()
         try:
             package = scripting.current_package()
@@ -84,7 +82,8 @@ class SelectionPanel(QtGui.QDialog):
         """Create every widget before any font data is read."""
         root, self.subtitle = panel_root(self)
         self.grid = QtGui.QGridLayout()
-        self.grid.setHorizontalSpacing(6)
+        self.grid.setHorizontalSpacing(4)
+        self.grid.setVerticalSpacing(4)
         self.build_controls()
         self.scope: Any = None
         if self.SCOPE:
@@ -104,7 +103,6 @@ class SelectionPanel(QtGui.QDialog):
         self.table.verticalHeader().setVisible(False)
         self.table.setEditTriggers(QtGui.QAbstractItemView.NoEditTriggers)
         self.table.horizontalHeader().setSectionResizeMode(QtGui.QHeaderView.Stretch)
-        self.table.setMinimumHeight(self.TABLE_HEIGHT)
         root.addWidget(self.table, 1)
         self.status = QtGui.QLabel("")
         self.status.setWordWrap(True)
@@ -282,7 +280,7 @@ class SelectionPanel(QtGui.QDialog):
         self.refresh()
         text = self.result_text(result)
         if result.get("mismatches"):
-            text += " · did not read back as planned: " + "; ".join(
+            text += " · FontLab stored different values: " + "; ".join(
                 result["mismatches"][:5]
             )
         note = result.get("pending_note", "")

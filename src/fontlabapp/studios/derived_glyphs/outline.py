@@ -1,35 +1,30 @@
 # this_file: src/fontlabapp/studios/derived_glyphs/outline.py
 # SPDX-License-Identifier: Apache-2.0
-"""The six outline-derived glyph tasks in one read-only TGlyph workspace."""
+"""The eight outline-derived glyph tasks in one read-only TGlyph workspace."""
 
 from typing import Any
 
 import fontlabapp.fontui as fontui  # noqa: PLR0402 - avoid native parent fallback
 from fontlabapp.core.scripting import current_package
 from fontlabapp.fontui import outline_generators_backends
-from fontlabapp.studios import TabSpec
+from fontlabapp.qt.help import set_help
 
 from .._kerning import Tool
 from .._kerning_ui import button, get
 from ..transform_studio.native import snapshot
 from . import APP
+from .app import CREDITS, add_tasks
+from .default_figures import DefaultFiguresPanel
 from .effects import EffectsPanel
 from .placeholders import PlaceholdersPanel
 from .small_caps import SmallCapsPanel
 from .sups_subs import SupsSubsPanel
 from .tabular import TabularPanel
+from .unicase import UnicasePanel
 
 outline_generators = outline_generators_backends()
 
-TITLES = (
-    "Placeholders",
-    "Tabular figures",
-    "Sups & subs",
-    "Small caps",
-    "Shadow Copy",
-    "Outline Effect",
-)
-PANELS = (PlaceholdersPanel, TabularPanel, SupsSubsPanel, SmallCapsPanel)
+TITLES = ("Copies", "Default figures", "Unicase", "Placeholders", "Effects")
 
 
 def glyph_preview(shell: Any, tool: Any) -> Any:
@@ -48,8 +43,39 @@ def glyph_preview(shell: Any, tool: Any) -> Any:
     )
 
 
+def _figure_drawing(panel: Any, name: str) -> tuple:
+    """Distinguish a missing digit from one a designer added or edited after Preview."""
+    glyph = panel.package.findName(name)
+    if glyph is None:
+        return name, None
+    layers = tuple(
+        (
+            master,
+            getattr(layer, "id", id(layer)),
+            tuple(shape.id for shape in layer.shapes),
+            snapshot(layer),
+        )
+        for master in panel.masters
+        if (layer := glyph.findLayer(master)) is not None and not layer.isNull
+    )
+    return name, getattr(glyph, "id", getattr(glyph, "fgGlyphId", id(glyph))), layers
+
+
 def signature(panel: Any, rows: Any = None) -> tuple:
     """Settings and exact source layers underlying the visible staged plan."""
+    if isinstance(panel, DefaultFiguresPanel):
+        drawings = tuple(
+            _figure_drawing(panel, name)
+            for row in (rows or ())
+            if not row.note
+            for name in (row.source, row.target)
+        )
+        return (
+            panel.key,
+            panel.replace_contours.isChecked(),
+            panel.consented(),
+            drawings,
+        )
     controls = tuple(
         (name, get(getattr(panel, name).value))
         for name in ("advance", "extra", "factor", "shift", "x_scale", "y_scale")
@@ -63,8 +89,9 @@ def signature(panel: Any, rows: Any = None) -> tuple:
     return panel.key, controls, panel.consented(), layers
 
 
-def bind(shell: Any, tool: Any, panel: Any, title: str) -> None:
+def _actions(panel: Any) -> dict:
     """Require explicit Preview before Apply; keep drafts across tabs and Refresh."""
+    tool = panel.tool
     captured_layer = tool.current
 
     def chosen(name: str, layer: Any = None) -> None:
@@ -79,6 +106,8 @@ def bind(shell: Any, tool: Any, panel: Any, title: str) -> None:
     state = {"accepted": None, "baseline": signature(panel)}
 
     def refresh() -> None:
+        if isinstance(panel, UnicasePanel):
+            panel.preview_key = None
         panel.facts = None
         panel.refresh()
         state["accepted"] = None
@@ -86,35 +115,46 @@ def bind(shell: Any, tool: Any, panel: Any, title: str) -> None:
 
     def preview() -> None:
         state["accepted"] = None
+        if isinstance(panel, UnicasePanel):
+            panel.preview()
+            if panel.preview_key is not None:
+                state["accepted"] = signature(panel)
+            return
         _, _, fresh = panel.checked_plan()
         state["accepted"] = signature(panel, fresh)
-        panel.say(
-            "Preview accepted. Apply writes this plan; changing controls requires another Preview."
-        )
+        panel.say("Preview ready. Preview again if you change the settings.")
 
     def ready() -> bool:
+        if state["accepted"] is None or not panel.apply_button.isEnabled():
+            return False
         _, _, fresh = panel.checked_plan()
-        return (
-            state["accepted"] is not None
-            and state["accepted"] == signature(panel, fresh)
-            and panel.apply_button.isEnabled()
-        )
+        return state["accepted"] == signature(panel, fresh)
 
     original_apply = panel.apply
 
     def apply() -> None:
         if not ready():
-            raise ValueError("Preview the unchanged plan before Apply.")
+            raise ValueError("Preview the changes again before applying them.")
+        previous = state["accepted"]
         state["accepted"] = None
         original_apply()
+        if isinstance(panel, UnicasePanel) and panel.preview_key is not None:
+            state["accepted"] = previous  # Declining confirmation keeps the preview.
         state["baseline"] = signature(panel)
 
     panel.apply = apply
-    panel.apply_button.hide()
-    button(panel.widget, panel.layout, "Discard staged plan", refresh)
-    shell.add_tab(TabSpec(title, lambda owner: panel.widget))
-    shell.set_actions(
+    if isinstance(panel, UnicasePanel):
+        panel.preview_button.hide()
+    if isinstance(panel, DefaultFiguresPanel):
+        panel.check_button.hide()
+    button(
         panel.widget,
+        panel.buttons,
+        "Discard preview",
+        panel.contain(refresh),
+        "Clear this preview and read the glyphs again. Your settings stay as they are.",
+    )
+    return dict(
         refresh=refresh,
         preview=preview,
         apply=apply,
@@ -122,14 +162,18 @@ def bind(shell: Any, tool: Any, panel: Any, title: str) -> None:
             state["accepted"] is not None or signature(panel) != state["baseline"]
         ),
         ready=ready,
-        apply_label=panel.ACTION,
     )
+
+
+def bind(shell: Any, tool: Any, panel: Any, title: str) -> None:
+    """Add a single task, also used by Shape Generators."""
+    add_tasks(shell, title, {title: panel}, _actions)
 
 
 def show(
     parent: Any = None, *, package: Any = None, font: Any = None, preview: Any = None
 ) -> Any:
-    """Open all six S18 routes without opening secondary dialogs."""
+    """Open all eight tasks in the captured font."""
     getter = package or current_package
     captured = getter()
     captured_id = None if captured is None else captured.id
@@ -151,17 +195,38 @@ def show(
         tool.preview = (preview or glyph_preview)(shell, tool)
         if tool.preview is not None:
             shell.set_preview(tool.preview)
-        panels = [factory(tool) for factory in PANELS]
-        panels += [EffectsPanel(tool, mode) for mode in ("shadow", "effect")]
-        for panel, title in zip(panels, TITLES):
-            bind(shell, tool, panel, title)
-        shell.set_about(
-            "Derived Glyphs\nPreview the selected source glyph and layer, inspect the plan, then Apply. "
-            "New glyphs use separate Add Glyph history steps; their outlines use another step. "
-            "Shadow Copy and Outline Effect edit existing outlines.\n"
-            "Sources: FontLab samples by Adam Twardoch (Apache-2.0). "
-            "https://github.com/fontlabcom/fontlab-python-scriptmix"
+        placeholders = PlaceholdersPanel(tool)
+        tabular = TabularPanel(tool)
+        sups = SupsSubsPanel(tool)
+        small_caps = SmallCapsPanel(tool)
+        add_tasks(
+            shell,
+            "Copies",
+            {
+                "Small caps": small_caps,
+                "Tabular figures": tabular,
+                "Sups & subs": sups,
+            },
+            _actions,
         )
+        bind(shell, tool, DefaultFiguresPanel(tool), "Default figures")
+        bind(shell, tool, UnicasePanel(tool), "Unicase")
+        bind(shell, tool, placeholders, "Placeholders")
+        add_tasks(
+            shell,
+            "Effects",
+            {
+                "Shadow": EffectsPanel(tool, "shadow"),
+                "Outline": EffectsPanel(tool, "effect"),
+            },
+            _actions,
+        )
+        set_help(
+            shell.refresh_button,
+            "Refresh",
+            "Check the same glyphs again. Discard the preview first if you changed settings. Use selection reads a new Font window selection.",
+        )
+        shell.set_about(CREDITS)
         shell.show()
     except BaseException as error:
         outline_generators.cleanup_failure(shell, error)

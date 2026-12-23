@@ -207,3 +207,16 @@ def test_preview_creation_failure_preserves_original_error_after_clean_close(
     with pytest.raises(ValueError, match="preview unavailable"):
         studio.mod.show(font=lambda: object(), preview=fail_preview)
     assert shells[0]._close_complete
+
+
+def test_selection_opens_with_node_counts_and_help_on_every_tab(studio):
+    from fontlabapp.qt.help import missing_help
+
+    shell = studio.shell
+    for index in range(shell.tabs.count()):
+        shell.tabs.setCurrentIndex(index)
+        assert missing_help(shell.widget) == []
+    for tab in shell.selection_tabs:
+        assert [row.values[2] for row in tab.table.rows] == [2, 0]
+        assert tab.target is None
+    assert "Undo" in shell.apply_button.statusTip()

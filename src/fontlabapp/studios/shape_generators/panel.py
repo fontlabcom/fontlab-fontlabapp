@@ -6,9 +6,13 @@ from importlib import import_module
 from types import SimpleNamespace
 from typing import Any
 
+from PythonQt import QtGui
+
 from fontlabapp.fontui import outline_generators_backends
+from fontlabapp.qt.help import set_help
 
 from .._kerning_ui import Panel, button, check, combo, get, row, spin
+from ..derived_glyphs._shared import plural
 from ..transform_studio.native import snapshot
 
 services = outline_generators_backends()
@@ -26,6 +30,26 @@ SETTINGS = {
         ("Horizontal stroke", 1, 5000, 55, 0),
         ("Side space", 0, 5000, 45, 0),
     ),
+}
+FIELD_HELP = {
+    "Strips": "Replaces each closed ribbon with this many strips. "
+    "The ribbon needs two straight ends and matching segments on both sides.",
+    "Filled %": "Percentage of each strip left filled. "
+    "At 50%, the strip and its gap are equally wide.",
+    "Holes": "Maximum number of holes to cut in each closed element. "
+    "Fewer may fit between edges and counters.",
+    "Radius": "Maximum radius of each irregular hole in font units.",
+    "Seed": "Change this number to scatter holes differently. "
+    "The same outline, settings and seed give the same pattern.",
+    "Height": "Cap height above the baseline in font units. "
+    "Only empty layers of the selected capitals are built.",
+    "Width": "Design width in font units, excluding sidebearings. "
+    "The capital I uses the vertical stroke width instead.",
+    "Vertical stroke": "Thickness of stems and diagonals in font units. "
+    "Use less than half the design width.",
+    "Horizontal stroke": "Thickness of horizontal strokes in font units. "
+    "Use less than half the cap height.",
+    "Side space": "Space in font units added to each side of the design width to set the advance.",
 }
 
 
@@ -45,7 +69,11 @@ class GeneratorPanel(Panel):
         self.plan = None
         self.baseline = None
         self.cache = {}
-        for title, low, high, value, decimals in SETTINGS[mode]:
+        per_row = 2 if mode == "sansomatic" else 3
+        for index, (title, low, high, value, decimals) in enumerate(SETTINGS[mode]):
+            if index % per_row == 0:
+                line = QtGui.QHBoxLayout()
+                self.layout.addLayout(line)
             control = spin(
                 self.widget,
                 low,
@@ -54,38 +82,73 @@ class GeneratorPanel(Panel):
                 decimals=decimals,
                 slot=self.contain(self.refresh),
             )
+            control.setMaximumWidth(90 if title == "Seed" else 80)
             self.controls.append(control)
-            row(self.widget, self.layout, title, control)
+            row(self.widget, line, title, control, FIELD_HELP[title])
+        scope = QtGui.QHBoxLayout()
+        self.layout.addLayout(scope)
         self.scope = combo(
             self.widget, ["Current master", "All masters"], self.contain(self.refresh)
         )
         self.scope.setCurrentIndex(1)
-        row(self.widget, self.layout, "Masters", self.scope)
+        row(
+            self.widget,
+            scope,
+            "Masters",
+            self.scope,
+            "Changes the selected glyphs in the master active when the window opened, "
+            "or in every master.",
+        )
         self.compatible = check(
             self.widget,
-            self.layout,
+            scope,
             services.writer.COMPATIBLE_LABEL,
             True,
             self.contain(self.refresh),
+            "Skips a glyph if structural changes would differ between masters. "
+            "Use All masters to change the same contours throughout the font.",
         )
         self.bases = check(
             self.widget,
             self.layout,
-            services.writer.BASES_LABEL,
+            "Edit composite bases",
             False,
             self.contain(self.refresh),
+            "Also edits bases of automatic composites. Rebuilding these composites "
+            "can lose anchors or locks that Undo cannot restore.",
         )
         self.grid = self.table(
-            ["Glyph", "Item", "Now", "After"], self.contain(self.chosen)
+            ["Glyph", "Master", "Item", "Now", "After"], self.contain(self.chosen)
+        )
+        self.grid.layer_column = True
+        set_help(
+            self.grid.filter_box,
+            "Filter",
+            "Shows only rows containing this text. Changes still apply to hidden rows.",
+        )
+        set_help(
+            self.grid.view,
+            "Changes",
+            "Compare the outlines before and after the change, or see why a layer "
+            "will be skipped. Select a row to see its glyph in that master.",
+        )
+        actions = QtGui.QHBoxLayout()
+        self.layout.addLayout(actions)
+        button(
+            self.widget,
+            actions,
+            "Use selection",
+            self.contain(self.reselect),
+            "Replaces this list with the glyphs selected in the Font window. "
+            "Discards the preview and turns off editing of composite bases.",
         )
         button(
             self.widget,
-            self.layout,
-            "Use selection (discard plan)",
-            self.contain(self.reselect),
-        )
-        button(
-            self.widget, self.layout, "Discard staged plan", self.contain(self.discard)
+            actions,
+            "Discard preview",
+            self.contain(self.discard),
+            "Reads the same glyphs again with your current settings. "
+            "Preview again before applying.",
         )
         self.tool.shell.set_actions(
             self.widget,
@@ -165,18 +228,19 @@ class GeneratorPanel(Panel):
         self.grid.set_rows(
             [
                 (
-                    identities.get(label, (label, self.tool.current))[0],
-                    identities.get(label, (label, self.tool.current))[1],
+                    *identities.get(label, (label, self.tool.current)),
                     (change.name, change.old, change.problem or change.new),
                 )
                 for label, change in self.plan.rows
             ]
         )
-        self.subtitle.setText(
-            self.plan.problems[0]
-            if self.plan.problems
-            else f"{self.plan.edits} planned edits"
-        )
+        if not self.names:
+            summary = "Select glyphs in the Font window and press Use selection."
+        elif self.plan.problems:
+            summary = self.plan.problems[0]
+        else:
+            summary = f"{plural(self.plan.edits, 'change')} for {plural(len(self.names), 'selected glyph')}"
+        self.subtitle.setText(summary)
         if self.baseline is None:
             self.baseline = self.key
 
@@ -188,7 +252,7 @@ class GeneratorPanel(Panel):
                 self.plan.problems[0] if self.plan.problems else "Nothing to apply."
             )
         self.accepted = self.key
-        self.tool.say("Preview accepted. Apply writes the displayed plan.")
+        self.tool.say("Ready to apply the listed changes.")
 
     def ready(self) -> bool:
         _, _, key = self.build_plan()
@@ -211,7 +275,7 @@ class GeneratorPanel(Panel):
     def apply(self) -> None:
         plan, facts, key = self.build_plan()
         if key != self.accepted or plan.problems:
-            raise ValueError("The plan changed. Preview before Apply.")
+            raise ValueError("The glyphs or settings changed. Preview again.")
         self.accepted = None
         result = services.writer.apply_work(
             plan.work,
@@ -222,7 +286,8 @@ class GeneratorPanel(Panel):
         )
         self.discard()
         self.tool.say(
-            f"Changed {result['edits']} edits on {result['layers']} layers. {result.get('pending_note', '')}"
+            f"Made {plural(result['edits'], 'change')} on {plural(result['layers'], 'layer')}. "
+            f"{result.get('pending_note', '')}"
         )
 
     def chosen(self, name: str, layer: Any) -> None:

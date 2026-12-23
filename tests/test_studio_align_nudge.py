@@ -332,6 +332,7 @@ def ss(studio_qt, monkeypatch):  # noqa: F811
         def highlight(self, **kwargs):
             self.calls.append(("highlight", kwargs))
 
+    monkeypatch.setattr("fontlabapp.core.scripting.names_selected_names", lambda: ["A"])
     pkg, preview = package(), QtPreview()
     shell = studios.show(
         package=lambda: pkg,
@@ -561,3 +562,17 @@ def test_registry_when_imported_then_four_tabs_registered_once():
     assert [spec.title for spec in studios.tabs(APP_LABEL)] == titles
     importlib.reload(sys.modules[PKG])
     assert len(studios.tabs(APP_LABEL)) == 4
+
+
+def test_tabs_when_opened_then_selection_and_help_on_every_page(ss):
+    from fontlabapp.qt.help import missing_help
+
+    for page in range(ss.shell.tabs.count()):
+        ss.shell.tabs.setCurrentIndex(page)
+        assert missing_help(ss.shell.widget) == []
+    for view in ss.studio.views:
+        assert view.__self__.glyphs_field.text() == "A"
+    first = tab(ss, 0)
+    first.glyphs_field.setText("O")
+    ss.studio.reload()
+    assert first.names() == ["O"]

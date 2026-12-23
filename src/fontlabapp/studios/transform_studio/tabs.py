@@ -22,59 +22,44 @@ from PythonQt import QtGui
 
 import fontlabapp.fontui as fontui
 
+from fontlabapp.qt.help import set_help
 from .._kerning_ui import button as _button
+from .._kerning_ui import check as _check
+from .._kerning_ui import combo, line_edit, row
 from . import model
+from .geometry import plural
 from .session import NO_FONT, Planner, Row, Studio
 
 PLAN_COLUMNS = ("Glyph", "Master", "Item", "Before", "After", "Note")
-ALLOW_BASES_LABEL = "Edit bases of auto glyphs anyway"  # Scriptmix "Also edit bases of automatic composites", off
+ALLOW_BASES_LABEL = (
+    "Edit base glyphs"  # Scriptmix "Also edit bases of automatic composites", off
+)
 ALLOW_HINTED_LABEL = "Edit hinted layers anyway"
 
 
-def _field(
-    owner: Any, layout: Any, label: str, placeholder: str = "", text: str = ""
-) -> Any:
-    layout.addWidget(QtGui.QLabel(label, owner))
-    field = QtGui.QLineEdit(owner)
-    field.setPlaceholderText(placeholder)
-    field.setAccessibleName(label)
-    field.setText(text)
-    layout.addWidget(field)
-    return field
-
-
 def _combo(
-    owner: Any, layout: Any, label: str, items: Sequence[str], index: int = 0
+    owner: Any,
+    layout: Any,
+    label: str,
+    items: Sequence[str],
+    index: int = 0,
+    help: str = "",
 ) -> Any:
-    layout.addWidget(QtGui.QLabel(label, owner))
-    box = QtGui.QComboBox(owner)
-    box.setAccessibleName(label)
-    box.addItems(list(items))
+    box = combo(owner, items)
     box.setCurrentIndex(index)
-    layout.addWidget(box)
-    return box
+    return row(owner, layout, label, box, help)
 
 
 def _dspin(owner: Any, layout: Any, label: str, bounds: tuple[float, float], value: float,
-           decimals: int = 2, suffix: str = "") -> Any:  # fmt: skip
-    layout.addWidget(QtGui.QLabel(label, owner))
+           decimals: int = 2, suffix: str = "", help: str = "") -> Any:  # fmt: skip
     spin = QtGui.QDoubleSpinBox(owner)
-    spin.setAccessibleName(label)
     spin.setDecimals(decimals)
     spin.setRange(*bounds)
     spin.setValue(value)
+    spin.setMaximumWidth(105 if suffix else 85)
     if suffix:
         spin.setSuffix(suffix)
-    layout.addWidget(spin)
-    return spin
-
-
-def _check(owner: Any, layout: Any, label: str, on: bool) -> Any:
-    box = QtGui.QCheckBox(label, owner)
-    box.setAccessibleName(label)
-    box.setChecked(on)
-    layout.addWidget(box)
-    return box
+    return row(owner, layout, label, spin, help)
 
 
 def _get(value: Any) -> Any:
@@ -137,30 +122,76 @@ class Tab:
         self.widget = QtGui.QWidget()
         self.layout = QtGui.QVBoxLayout(self.widget)
         self.records: list[tuple[str, str | None, tuple[Any, ...]]] = []
-        glyphs = QtGui.QHBoxLayout()
-        self.glyphs_field = _field(self.widget, glyphs, "Glyphs", "A B /Aacute")
-        _button(self.widget, glyphs, "Use font selection", self.use_selection)
-        self.layout.addLayout(glyphs)
-        masters = QtGui.QHBoxLayout()
-        masters.addWidget(QtGui.QLabel("Preview master", self.widget))
-        self.master_box = QtGui.QComboBox(self.widget)
-        self.master_box.setAccessibleName("Preview master")
+        glyphs = self.line()
+        if not studio.views and studio.shell.package() is not None:
+            try:
+                studio.use_selection()
+            except (RuntimeError, ValueError, TimeoutError):
+                studio.say("Could not read the selection. Type the glyph names here.")
+        self.glyphs_field = row(
+            self.widget,
+            glyphs,
+            "Glyphs",
+            line_edit(
+                self.widget, " ".join(studio.glyphs), "Select glyphs or type names"
+            ),
+            "Enter the glyphs to work on. Separate names with spaces, commas or slashes.",
+        )
+        _button(
+            self.widget,
+            glyphs,
+            "Use font selection",
+            self.use_selection,
+            help="Replaces the names here with the Font window selection or the current glyph.",
+        )
+        masters = self.line()
+        self.master_box = _combo(
+            self.widget,
+            masters,
+            "Preview master",
+            [],
+            help="Shows this master in the preview. The tab works on this master unless All masters is on.",
+        )
         self.master_box.currentIndexChanged.connect(
             lambda *args: self._master_changed()
         )
-        masters.addWidget(self.master_box)
-        self.all_masters = _check(self.widget, masters, "All masters", False)
-        self.allow_bases = _check(self.widget, masters, ALLOW_BASES_LABEL, False)
+        self.all_masters = _check(
+            self.widget,
+            masters,
+            "All masters",
+            False,
+            help="Works on the named glyphs in every master of this font.",
+        )
+        self.allow_bases = _check(
+            self.widget,
+            masters,
+            ALLOW_BASES_LABEL,
+            False,
+            help="Also edits bases of automatic glyphs. FontLab may rebuild those glyphs, so check their anchors afterwards.",
+        )
         self.allow_bases.setVisible(self.BASES)
         self.write_note = QtGui.QLabel("", self.widget)
-        masters.addWidget(self.write_note, 1)
-        self.layout.addLayout(masters)
+        self.write_note.setWordWrap(True)
+        self.layout.addWidget(self.write_note)
         self.controls()
-        hints = QtGui.QHBoxLayout()
-        hints.addWidget(QtGui.QLabel("Hinted layers are skipped.", self.widget), 1)
-        self.allow_hinted = _check(self.widget, hints, ALLOW_HINTED_LABEL, False)
-        _button(self.widget, hints, "Remove PostScript hints", self.remove_hints)
-        self.layout.addLayout(hints)
+        hints = self.line()
+        self.hint_note = QtGui.QLabel("Hinted layers are skipped.", self.widget)
+        self.hint_note.setWordWrap(True)
+        hints.addWidget(self.hint_note, 1)
+        self.allow_hinted = _check(
+            self.widget,
+            hints,
+            ALLOW_HINTED_LABEL,
+            False,
+            help="Include layers with PostScript hints. Check how the hints fit the edited outlines afterwards.",
+        )
+        self.remove_hints_button = _button(
+            self.widget,
+            hints,
+            "Remove PostScript hints",
+            self.remove_hints,
+            help="Removes PostScript hints immediately from the named glyphs in the chosen masters. Each layer has its own Undo step.",
+        )
         self.table = fontui.glyph_table(list(self.COLUMNS), self.widget)
         self.table.row_selected.connect(self.row_chosen)
         self.layout.addWidget(studio.shell.embed(self.table), 1)
@@ -208,7 +239,7 @@ class Tab:
             self.write_note.setText(NO_FONT)
         else:
             self.write_note.setText(
-                f"Writes go to {studio.master} unless All masters is on."
+                f"Only {studio.master} changes unless All masters is on."
             )
         self.table.set_rows(self.records)
 
@@ -244,7 +275,7 @@ class Tab:
         self.show_rows(rows)
         changes = sum(1 for row in rows for change in row.changes if change.edit)
         self.studio.say(
-            f"{self.app}: {changes} change(s) planned on {len(rows)} layer(s); nothing written."
+            f"{self.app}: {plural(changes, 'proposed change')} across {plural(len(rows), 'layer')}."
         )
         if names:
             self.studio.show_glyph(names[0])
@@ -290,12 +321,14 @@ class Tab:
             layout,
             f"Preview {subject}",
             lambda: self.guard(lambda: self.preview(planner())),
+            help=f"Shows the proposed {subject} in the table and on the preview glyph. The font stays unchanged.",
         )
         _button(
             self.widget,
             layout,
             action[0].upper() + action[1:],
             lambda: self.guard(lambda: self.run(action, planner())),
+            help=f"Applies the {subject} to the named glyphs in the chosen masters as one Undo step.",
         )
 
 
@@ -315,8 +348,47 @@ class TransformTab(Tab):
         line = self.line()
         self.move_x = _dspin(self.widget, line, "Move x", model.MOVE_RANGE, 0.0)
         self.move_y = _dspin(self.widget, line, "Move y", model.MOVE_RANGE, 0.0)
+        line = self.line()
         self.origin = _combo(self.widget, line, "Origin", model.ORIGINS, 0)
         self.anchors = _check(self.widget, line, "Move anchors too", True)
+        set_help(
+            self.scale_x,
+            "Scale x",
+            "Width as a percentage of the original drawing. The advance stays the same.",
+        )
+        set_help(
+            self.scale_y, "Scale y", "Height as a percentage of the original drawing."
+        )
+        set_help(
+            self.skew,
+            "Skew",
+            "Horizontal slant in degrees, after scaling. Positive angles lean right.",
+        )
+        set_help(
+            self.rotate,
+            "Rotate",
+            "Turns the scaled and skewed layer around the origin in degrees. Positive angles turn counterclockwise.",
+        )
+        set_help(
+            self.move_x,
+            "Move x",
+            "Horizontal shift in font units after rotation. Positive values move right.",
+        )
+        set_help(
+            self.move_y,
+            "Move y",
+            "Vertical shift in font units after rotation. Positive values move up.",
+        )
+        set_help(
+            self.origin,
+            "Origin",
+            "The point that stays fixed during scaling, skewing and rotation. Each layer has its own origin.",
+        )
+        set_help(
+            self.anchors,
+            "Move anchors too",
+            "Applies the same transformation to anchors in each layer.",
+        )
         self.pair(self.line(), "transform", self.planner, "transform")
 
     def planner(self) -> Planner:
@@ -344,9 +416,8 @@ class SlantTab(Tab):
         self.angle = _dspin(
             self.widget, line, "Slant angle °", model.SLANT_RANGE, model.SLANT_DEFAULT
         )
-        self.italic = _button(
-            self.widget, line, "Current master’s italic angle", self.use_italic
-        )
+        self.italic = _button(self.widget, line, "Italic angle", self.use_italic)
+        line = self.line()
         self.pivot = _combo(self.widget, line, "Pivot", model.PIVOTS, 1)
         self.anchors = _check(self.widget, line, "Slant anchors too", True)
         self.pair(self.line(), "slant", self.planner, "slant")
@@ -358,11 +429,47 @@ class SlantTab(Tab):
             model.SMART_RANGE,
             model.SLANT_DEFAULT,
         )
+        line = self.line()
         self.sidebearings = _check(
             self.widget, line, "Keep sidebearings (adjust advance)", True
         )
         self.smart_anchors = _check(
             self.widget, line, "Slant anchors too (smart)", True
+        )
+        set_help(
+            self.angle,
+            "Slant angle",
+            "Slants each drawing by this many degrees. Positive angles lean right and the advance stays the same.",
+        )
+        set_help(
+            self.italic,
+            "Italic angle",
+            "Uses the current master’s italic angle for all chosen masters. Reverses the sign so positive angles lean right.",
+        )
+        set_help(
+            self.pivot,
+            "Pivot",
+            "Leave points on the baseline or halfway up the master’s x-height in place.",
+        )
+        set_help(
+            self.anchors,
+            "Slant anchors too",
+            "Moves anchors with the drawing around the chosen pivot.",
+        )
+        set_help(
+            self.smart_angle,
+            "Smart slant angle",
+            "Slants the drawing in degrees and adjusts its spacing. Positive angles lean right.",
+        )
+        set_help(
+            self.sidebearings,
+            "Keep sidebearings",
+            "Adjusts the advance to keep both sidebearings. Turn off to keep the advance and the centre of the drawing instead.",
+        )
+        set_help(
+            self.smart_anchors,
+            "Slant anchors too",
+            "Moves anchors with the drawing, including the spacing adjustment.",
         )
         self.pair(self.line(), "smart slant", self.smart_planner, "smart slant")
 
@@ -372,7 +479,7 @@ class SlantTab(Tab):
             angle = self.studio.italic_angle()
         except ValueError:
             angle = 0.0
-        self.italic.setText(f"Current master’s italic angle ({angle:g}°)")
+        self.italic.setText(f"Italic angle ({angle:g}°)")
         self.italic.setEnabled(bool(angle))
 
     def use_italic(self) -> float:
@@ -425,6 +532,11 @@ class RotateTab(Tab):
             model.ROTATE_RANGE,
             model.ROTATE_DEFAULT,
         )
+        set_help(
+            self.angle,
+            "Angle",
+            "Rotates selected nodes and components about their shared centre in degrees. Positive angles turn counterclockwise.",
+        )
         self.pair(line, "rotation", self.planner, "rotate")
         line = self.line()
         for degrees in model.PRESETS:
@@ -434,11 +546,11 @@ class RotateTab(Tab):
                     line,
                     f"{degrees}° {word}",
                     lambda value=sign * degrees: self.preset(value),
+                    help=f"Immediately rotates selected nodes and components {degrees}° {'clockwise' if sign < 0 else 'counterclockwise'} about their shared centre. Use Edit > Undo to reverse the rotation.",
                 )
-        line = self.line()
         for axis in model.REFLECTIONS:
             self.pair(
-                line,
+                self.line(),
                 f"{axis} reflection",
                 lambda axis=axis: self.reflect_planner(axis),
                 f"reflect {axis}",
