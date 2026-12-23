@@ -16,6 +16,7 @@ from itertools import chain
 from typing import Any
 
 from fontlabapp import _native
+from fontlabapp.core.edit_guards import stop_background_save
 from fontlabapp.kerning.edit.model import whole_value
 from fontlabapp.kerning.identity import Edits, Pair, Pairs, native_side, pair_key
 from fontlabapp.core.scripting import current_package, kerning_pairs
@@ -69,6 +70,7 @@ def snapshot_kerning(package: Any, *, typed: bool = False) -> KerningSnapshot:
     """Read every named master without changing the active master; refuse stale fonts."""
     if package is None or current_package(package.id) is None:
         raise ValueError("The original font is no longer current; reopen this tool.")
+    stop_background_save()
     masters = tuple(package.masters)
     pairs, groups, unresolved = {}, {}, {}
     for master in masters:

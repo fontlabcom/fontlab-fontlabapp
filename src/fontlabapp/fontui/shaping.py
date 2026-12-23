@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from io import BytesIO
 from typing import Any
 
+from ..core.edit_guards import stop_background_save
 from ._fontport import require_fontport
 
 __all__ = ["GlyphRunResult", "PlacedGlyph", "clear_cache", "shape", "shape_names"]
@@ -105,6 +106,7 @@ def _snapshot(font: Any) -> dict[str, Any]:
         ]
     else:
         glyphs = [(n, *rows.get(n, ((), 0))) for n in order]
+    stop_background_save()
     groups = {k: tuple(v) for k, v in font.groups.items()}
     return {
         "upm": _units_per_em(font),

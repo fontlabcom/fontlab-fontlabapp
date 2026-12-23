@@ -67,6 +67,8 @@ def font_double(monkeypatch):
     state.package = package
 
     def checkpoint(name, objects):
+        if objects == []:
+            return  # only stops the autosave (Fontlab/fl#8771)
         assert objects == [package, "masters", "kerning"], (
             "Only package/containers may enter history"
         )

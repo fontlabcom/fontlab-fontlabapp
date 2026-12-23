@@ -199,3 +199,29 @@ def test_append_note_uses_stored_note_once_and_has_no_empty_separator(capsys):
         capsys.readouterr().out.strip()
         == "Queued glyph ids: (4,) · " + result["pending_note"]
     )
+
+
+def test_stop_background_save_when_native_then_one_empty_notification():
+    seen = []
+    guards.stop_background_save(
+        NS(flItems=NS(notifyChangesApplied=lambda *args: seen.append(args)))
+    )
+    assert seen == [("Read kerning", [])], "an object here would add an Undo step"
+
+
+def test_stop_background_save_when_outside_fontlab_then_nothing(monkeypatch):
+    monkeypatch.setitem(sys.modules, "fontlab", None)
+    assert guards.stop_background_save() is None
+
+
+def test_kerning_snapshot_when_read_then_autosave_stops_before_the_classes(monkeypatch):
+    from test_kerning_batch import font_double
+
+    batch = importlib.import_module("fontlabapp.kerning.batch")
+    package, *_ = font_double(monkeypatch)
+    order = []
+    monkeypatch.setattr(batch, "stop_background_save", lambda: order.append("stop"))
+    read = package.kerning
+    package.kerning = lambda master: order.append("read") or read(master)
+    batch.snapshot_kerning(package)
+    assert order[0] == "stop" and "read" in order

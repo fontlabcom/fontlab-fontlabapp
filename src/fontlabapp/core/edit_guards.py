@@ -97,6 +97,26 @@ def require_no_editors(
     implementation(module, limit, action)
 
 
+def stop_background_save(native: Any = None) -> None:
+    """Stop a running autosave and wait for it, before a script reads kerning classes.
+
+    The autosave thread of FontLab 9.2 reads the live font. Reading a kerning
+    class rebuilds a list that this thread also uses, and FontLab crashes
+    (Fontlab/fl#8771). An empty notification only stops the save: it adds no
+    Undo step. A new autosave starts only when events run, so do not process
+    events between this call and the end of the read. FontLab gives up waiting
+    after 10 seconds. Outside FontLab this does nothing.
+    """
+    try:
+        module = _native("fontlab") if native is None else native
+    except RuntimeError:  # not in FontLab
+        return
+    items = getattr(module, "flItems", None)
+    notify = getattr(items, "notifyChangesApplied", None)
+    if callable(notify):
+        notify("Read kerning", [])
+
+
 def pending_updates(native: Any = None) -> tuple[int, ...]:
     """Read the native queue once before a write; never clear or deliver it.
 
@@ -294,4 +314,5 @@ __all__ = [
     "require_no_editors",
     "require_selection_window",
     "require_settled",
+    "stop_background_save",
 ]
