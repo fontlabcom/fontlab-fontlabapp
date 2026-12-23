@@ -15,8 +15,9 @@ from typing import Any
 
 from PythonQt import QtGui
 
+
 from .._kerning import counts, pair_text
-from .._kerning_ui import PlanPanel, get, row, spin
+from .._kerning_ui import PlanPanel, get, plural, row, spin
 
 TITLE = "Remove Small Kerning"
 
@@ -82,7 +83,7 @@ class RemoveSmallPanel(PlanPanel):
         return edits, rows, status
 
     def result(self, edits: dict) -> str:
-        return f"Removed {sum(len(c) for c in edits.values())} pairs ({counts({m: len(c) for m, c in edits.items()})})"
+        return f"Removed {plural(sum(len(c) for c in edits.values()), 'pair')} ({counts({m: len(c) for m, c in edits.items()})})"
 
 
 __all__ = ["TITLE", "RemoveSmallPanel", "small_rows"]

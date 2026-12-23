@@ -21,7 +21,16 @@ from fontlabapp.core.scripting import kerning_pairs
 from fontlabapp.qt.help import set_help
 
 from .._kerning import Tool
-from .._kerning_ui import Panel, button, clipboard, combo, get, line_edit, row
+from .._kerning_ui import (
+    Panel,
+    button,
+    clipboard,
+    combo,
+    debounce_text,
+    get,
+    line_edit,
+    row,
+)
 
 TITLE = "Missing Kerning Pairs"
 
@@ -88,24 +97,14 @@ class MissingPanel(Panel):
             self.widget,
             controls,
             "Left",
-            line_edit(
-                self.widget,
-                "AFLPTVWY",
-                "Glyphs or @class",
-                self.contain(self.show_rows),
-            ),
+            line_edit(self.widget, "AFLPTVWY", "Glyphs or @class"),
             help="Tests each left glyph against every glyph on the right. Separate glyph names, characters or @class names with spaces.",
         )
         self.right_text = row(
             self.widget,
             controls,
             "Right",
-            line_edit(
-                self.widget,
-                "aeosuy",
-                "Glyphs or @class",
-                self.contain(self.show_rows),
-            ),
+            line_edit(self.widget, "aeosuy", "Glyphs or @class"),
             help="Tests each right glyph against every glyph on the left. Separate glyph names, characters or @class names with spaces.",
         )
         self.master = row(
@@ -132,6 +131,12 @@ class MissingPanel(Panel):
         self.rights: list[str] = []
         self.missing: list[tuple[str, str]] = []
         self.snapshot: Any = None
+        self.timer = debounce_text(
+            tool.shell,
+            (self.left_text, self.right_text),
+            self.contain(self.clear),
+            self.contain(self.show_rows),
+        )
 
     def chosen(self) -> str:
         index = get(self.master.currentIndex)
@@ -150,6 +155,7 @@ class MissingPanel(Panel):
         self.show_rows()
 
     def show_rows(self) -> None:
+        self.timer.stop()
         tool, master = self.tool, self.chosen()
         if tool.package is None:
             self.subtitle.setText("Open a font first.")
@@ -157,11 +163,12 @@ class MissingPanel(Panel):
             self.grid.set_rows([])
             self.copy_button.setEnabled(False)
             return
-        self.snapshot = fontui.kerning_snapshot(tool.package)
-        _, _, members = class_lists(tool.package, master)
-        self.lefts = parse_glyphs(get(self.left_text.text), tool.package, members)
-        self.rights = parse_glyphs(get(self.right_text.text), tool.package, members)
-        self.missing = missing(tool.package, master, self.lefts, self.rights)
+        package = tool.shell.package()
+        self.snapshot = fontui.kerning_snapshot(package)
+        _, _, members = class_lists(package, master)
+        self.lefts = parse_glyphs(get(self.left_text.text), package, members)
+        self.rights = parse_glyphs(get(self.right_text.text), package, members)
+        self.missing = missing(package, master, self.lefts, self.rights)
         combos = len(self.lefts) * len(self.rights)
         self.subtitle.setText(
             f"{master}: {len(self.missing)} of {combos} combinations have no glyph or class kerning."

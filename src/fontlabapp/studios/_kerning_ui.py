@@ -41,6 +41,11 @@ SCOPE_HELP = (
 )
 
 
+def plural(count: int, word: str) -> str:
+    """Format a count with a regular plural, such as 1 glyph or 2 glyphs."""
+    return f"{count} {word}{'' if count == 1 else 's'}"
+
+
 def get(value: Any) -> Any:
     """PythonQt exposes some getters as properties, PySide6 as methods."""
     return value() if callable(value) else value
@@ -167,6 +172,33 @@ def line_edit(
     if slot is not None:
         edit.textChanged.connect(lambda *args: slot())
     return helped(edit, title, help)
+
+
+def debounce_text(
+    owner: Any,
+    fields: Sequence[Any],
+    invalidate: Callable[[], None],
+    refresh: Callable[[], None],
+) -> Any:
+    """Disarm the old plan immediately. Rebuild once after typing or on Return."""
+    timer = QtCore.QTimer(owner.widget)
+    timer.setSingleShot(True)
+
+    def edited(*args: Any) -> None:
+        invalidate()
+        timer.start(250)
+
+    def finish(*args: Any) -> None:
+        if timer.isActive():
+            timer.stop()
+            refresh()
+
+    owner.connect(timer.timeout, refresh)
+    for field in fields:
+        owner.connect(field.textChanged, edited)
+        if hasattr(field, "editingFinished"):
+            owner.connect(field.editingFinished, finish)
+    return timer
 
 
 class GlyphTargets:
@@ -601,10 +633,12 @@ __all__ = [
     "check",
     "clipboard",
     "combo",
+    "debounce_text",
     "get",
     "label",
     "line_edit",
     "number_field",
+    "plural",
     "row",
     "spin",
     "task_page",

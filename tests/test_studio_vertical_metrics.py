@@ -770,7 +770,7 @@ def test_metrics_table_when_edited_then_dry_run_and_one_labelled_write(opened):
         app.pkg.values["Bold"]["capsHeight_value"] == 720.0 and app.history.calls == []
     )
     assert app.tool.status.startswith(
-        "Vertical Metrics: set metrics of Bold. Changed 1 metric field"
+        "Changed 1 metric field"
     )
     assert table_rows(panel.dry) == []
 
@@ -857,7 +857,7 @@ def test_calculate_when_all_masters_padding_and_typo_then_one_labelled_font_info
         and app.history.calls == []
     )
     assert (
-        app.tool.status == f"{label}. Applied 12 metric fields"
+        app.tool.status == "Applied 12 metric fields"
     )  # the 4 line gaps stay 0
 
 
@@ -956,7 +956,7 @@ def test_zones_when_overshoots_all_masters_then_staged_listed_and_one_labelled_w
         10,
         b"tags-and-lock",
     )  # tags and lock kept
-    assert app.history.calls == [] and "Wrote 6 zones in 2 masters" in app.tool.status
+    assert app.history.calls == [] and app.tool.status == "Wrote 6 zones in 2 masters"
     assert panel.editor.pending() == ()
 
 
@@ -1129,7 +1129,7 @@ def test_angle_when_edited_then_gauge_status_and_one_labelled_write(opened):
         ("angles", "Vertical Metrics: set italic angle of Regular", {"Regular": -8.5})
     ]
     assert app.history.calls == [] and app.pkg.angles["Regular"] == -8.5
-    assert app.tool.status.endswith("Set the italic angle of 1 master")
+    assert app.tool.status == "Set the italic angle of 1 master"
 
 
 def test_angle_when_stale_or_nothing_then_refused(opened):

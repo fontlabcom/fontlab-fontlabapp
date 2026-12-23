@@ -497,6 +497,20 @@ def test_scale_when_all_masters_then_existing_zero_kept_and_label(opened):
         assert {p: app.pkg.values(master).get(p) for p in changes} == changes
 
 
+@pytest.mark.parametrize(
+    "tab, message",
+    [
+        ("Round", "Changed 1 pair (Regular 1)"),
+        ("Remove small", "Removed 1 pair (Regular 1)"),
+        ("Clamp", "Changed 1 pair in Regular to fit -250 through 100 units."),
+        ("Punctuation", "Added 1 exception. Classes kept."),
+    ],
+)
+def test_batch_result_when_one_edit_uses_singular(opened, tab, message):
+    panel = opened("kerning_batch").panels[tab]
+    assert panel.result({"Regular": {("A", "V"): -50}}) == message
+
+
 def test_remove_small_when_threshold_then_listed_pairs_deleted(opened):
     app = opened("kerning_batch")
     panel = app.panels["Remove small"]
@@ -709,6 +723,83 @@ def test_batch_row_when_chosen_then_pair_previewed_on_master(opened):
 
 
 # Kerning Browser --------------------------------------------------------------------
+def test_pair_filter_uses_captured_rows_but_rechecks_before_export(
+    opened, monkeypatch, tmp_path
+):
+    app = opened("kerning_browser")
+    panel = app.panels["Pairs"]
+    calls = []
+    read = app.pkg.kerning
+
+    def counted(master):
+        calls.append(master)
+        return read(master)
+
+    monkeypatch.setattr(app.pkg, "kerning", counted)
+    app.pkg.kerns["Regular"].values[("A", "W")] = -10
+    panel.filter.setText("=")
+    panel.filter.setText("=A")
+    assert not calls and panel.rows[-1] == ("A", "W", -43)
+    with pytest.raises(ValueError, match="stale"):
+        panel.write(tmp_path / "pairs.csv")
+    assert calls and not (tmp_path / "pairs.csv").exists()
+    panel.refresh()
+    assert panel.rows[-1] == ("A", "W", -10)
+
+
+def test_browser_searches_delay_native_reads_and_disarm_old_results(
+    opened, monkeypatch
+):
+    from PySide6.QtTest import QTest
+
+    app = opened("kerning_browser")
+    missing, classes = app.panels["Missing"], app.panels["Classes"]
+    calls = []
+    read = Kern.items
+
+    def counted(kern):
+        calls.append(kern)
+        return read(kern)
+
+    monkeypatch.setattr(Kern, "items", counted)
+    for text in ("V", "Va", "W"):
+        missing.left_text.setText(text)
+        missing.right_text.setText(text)
+        classes.filter.setText(text)
+    assert not calls
+    assert not classes.select_button.isEnabled() and classes.selected is None
+    assert not missing.copy_button.isEnabled()
+    with pytest.raises(ValueError, match="stale"):
+        missing.copy()
+    QTest.qWait(350)
+    assert calls.count(app.pkg.kerns["Bold"]) == 2  # one read for each search
+    assert classes.selected == "V" and classes.select_button.isEnabled()
+    assert missing.copy() == "W W"
+    app.pkg.kerns["Bold"].values[("W", "W")] = 17
+    with pytest.raises(ValueError, match="stale"):
+        missing.copy()
+
+
+def test_missing_checks_bound_font_before_delayed_read(opened, monkeypatch):
+    app = opened("kerning_browser")
+    panel = app.panels["Missing"]
+    panel.left_text.setText("W")
+    monkeypatch.setattr(app.shell, "package", fail)
+    panel.left_text.editingFinished.emit()
+    assert panel.snapshot is None and not panel.copy_button.isEnabled()
+    assert FAILURE in panel.subtitle.text()
+
+
+def test_class_filter_checks_bound_font_before_delayed_read(opened, monkeypatch):
+    app = opened("kerning_browser")
+    panel = app.panels["Classes"]
+    panel.filter.setText("W")
+    monkeypatch.setattr(app.shell, "package", fail)
+    panel.filter.editingFinished.emit()
+    assert panel.selected is None and not panel.select_button.isEnabled()
+    assert FAILURE in panel.subtitle.text()
+
+
 def test_browser_read_only_tabs_when_used_then_no_writes_or_history(
     opened, tmp_path, monkeypatch
 ):
@@ -747,6 +838,7 @@ def test_browser_read_only_tabs_when_used_then_no_writes_or_history(
     assert selected == [(["A", "Aacute"], 7)]
     missing.left_text.setText("A T")
     missing.right_text.setText("@V o")
+    missing.right_text.editingFinished.emit()
     assert missing.missing == [("A", "o"), ("T", "V"), ("T", "W")]
     masters.only_flagged.setChecked(True)
     energy.refresh()
@@ -780,6 +872,7 @@ def test_classes_tab_when_filtered_then_items_detail_and_status(opened):
         == "4 classes: 1 left, 2 right, 1 both sides. Values are shown for all 2 masters."
     )
     classes.filter.setText("W")
+    classes.filter.editingFinished.emit()
     assert classes.names == ["V"] and classes.list.item(0).text() == "@V   right · 2"
     assert classes.title.text() == "@V · right side" and classes.members.text() == "V W"
     assert (
@@ -789,6 +882,7 @@ def test_classes_tab_when_filtered_then_items_detail_and_status(opened):
     assert statuses(app) == "@V: 2 members, used in 1 pair"
     classes.pair_chosen(0)
     classes.filter.setText("zzz")
+    classes.filter.editingFinished.emit()
     assert classes.title.text() == "No class" and not classes.select_button.isEnabled()
 
 
@@ -797,8 +891,10 @@ def test_missing_tab_when_zero_pair_then_covered(opened):
     missing = app.panels["Missing"]
     missing.left_text.setText("A")
     missing.right_text.setText("O")
+    missing.right_text.editingFinished.emit()
     assert missing.missing == []  # ("A", "O") is stored with zero: covered
     missing.right_text.setText("x")
+    missing.right_text.editingFinished.emit()
     assert (
         missing.missing == [("A", "x")]
         and statuses(app) == "1 of 1 combinations unkerned (100 %)"
@@ -935,6 +1031,7 @@ def test_browser_refresh_when_reads_fail_then_contained_and_later_tabs_refreshed
         "V",
     ]  # later tab still refreshed
     p["Pairs"].subtitle.setText("")
+    monkeypatch.setattr(tabs["pairs"], "filtered", fail)
     p["Pairs"].filter.setText("A")  # a widget slot is contained too
     assert p["Pairs"].subtitle.text() == text
     assert app.pkg.writes == [] and app.pkg.history == []

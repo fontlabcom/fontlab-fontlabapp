@@ -295,7 +295,7 @@ class MetricsTablePanel(_shared.EditPanel):
             refresh_error = f" · Refresh failed: {error}"
         note = f" · {result['pending_note']}" if result.get("pending_note") else ""
         self.tool.say(
-            f"{title}. Changed {_shared.plural(result['changed'], 'metric field')}{note}{refresh_error}"
+            f"Changed {_shared.plural(result['changed'], 'metric field')}{note}{refresh_error}"
         )
 
 

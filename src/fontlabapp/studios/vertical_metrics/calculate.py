@@ -359,7 +359,7 @@ class CalculatePanel(_shared.EditPanel):
             refresh_error = f" · Refresh failed: {error}"
         note = f" · {result['pending_note']}" if result.get("pending_note") else ""
         self.tool.say(
-            f"{title}. Applied {result['changed']} metric fields{note}{refresh_error}"
+            f"Applied {_shared.plural(result['changed'], 'metric field')}{note}{refresh_error}"
         )
 
     def compare(self) -> None:

@@ -28,7 +28,7 @@ from PythonQt import QtGui
 import fontlabapp.core.edit_guards as edit_guards
 from fontlabapp.qt.help import set_help
 
-from .._kerning_ui import get, row as form_row, spin
+from .._kerning_ui import debounce_text, get, row as form_row, spin
 from . import _shared
 from ._shared import PlanPanel, plural
 
@@ -315,7 +315,12 @@ class PlaceholdersPanel(PlanPanel):
             "Glyph names or characters",
             "Separate names or characters with spaces, commas or new lines. A character such as Ω becomes uni03A9. Editing the list clears permission to rebuild automatic glyphs.",
         )
-        self.text.textChanged.connect(lambda *_: self.contain(self.text_changed)())
+        self.timer = debounce_text(
+            self.tool.shell,
+            (self.text,),
+            self.contain(self.text_changed),
+            self.contain(self.refresh),
+        )
         self.advance = spin(self.widget, 0, 4000, 600, suffix=" u")
         form_row(
             self.widget,
@@ -326,12 +331,18 @@ class PlaceholdersPanel(PlanPanel):
         )
 
     def text_changed(self) -> None:
-        """New text: clear the rebuild consent, then plan again."""
+        """Invalidate the old plan and rebuild consent before the delayed scan."""
         if self.consent is not None:
             self.consent.blockSignals(True)
             self.consent.setChecked(False)
             self.consent.blockSignals(False)
-        self.refresh()
+        self.key = None
+        self.apply_button.setEnabled(False)
+        self.status.setText("Updating preview…")
+
+    def refresh(self) -> None:
+        self.timer.stop()
+        super().refresh()
 
     def plan(self, package: Any, facts: Any) -> list[Any]:
         entries = parse(self.text.toPlainText())

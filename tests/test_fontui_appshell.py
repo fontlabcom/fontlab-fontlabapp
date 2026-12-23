@@ -259,7 +259,7 @@ def test_history_when_allowed_then_one_named_commit_on_explicit_layers(
         "facts",
         "pkg",
     )
-    assert app.status.text() == "Kerning Studio: width A. Pending."
+    assert app.status.text() == "Updated 1 glyph. Pending."
     assert (
         seen["kwargs"]["allow_bases"] is False
     )  # default: bases of auto glyphs stay refused

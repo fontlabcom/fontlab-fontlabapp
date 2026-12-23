@@ -19,7 +19,7 @@ from fontlabapp.core.scripting import kerning_classes, kerning_pairs
 from fontlabapp.qt.help import set_help
 
 from .._kerning import Tool
-from .._kerning_ui import Panel, SortItem, button, get, label, line_edit
+from .._kerning_ui import Panel, SortItem, button, debounce_text, get, label, line_edit
 
 TITLE = "Kerning Classes"
 SIDES = {"KernLeft": "left", "KernRight": "right", "KernBothSide": "both"}
@@ -47,7 +47,6 @@ class ClassesPanel(Panel):
         self.filter = line_edit(
             self.widget,
             placeholder="Filter by class name or member glyph",
-            slot=self.contain(self.show_list),
             title="Find a class",
             help="Matches part of a class name in any case, or a complete member glyph name with its exact capitalisation.",
         )
@@ -105,8 +104,15 @@ class ClassesPanel(Panel):
         self.names: list[str] = []
         self.selected: str | None = None
         self.pair_rows: list[tuple[str, str]] = []
+        self.timer = debounce_text(
+            tool.shell,
+            (self.filter,),
+            self.contain(self.clear_list),
+            self.contain(self.show_list),
+        )
 
     def refresh(self) -> None:
+        self.timer.stop()
         tool = self.tool
         self.classes = (
             kerning_classes(tool.package, tool.current)
@@ -136,14 +142,12 @@ class ClassesPanel(Panel):
         for name in self.names:
             members, side = self.classes[name]
             self.list.addItem(f"@{name}   {side} · {len(members)}")
+        if self.names:
+            self.list.setCurrentRow(0)
         self.list.blockSignals(False)
         if tool.package is not None:
             tool.say(f"{len(self.names)} of {len(self.classes)} classes")
-        if self.names:
-            self.list.setCurrentRow(0)
-            self.show_class(0)
-        else:
-            self.show_class(-1)
+        self.show_class(0 if self.names else -1)
 
     def show_class(self, number: int) -> None:
         """Show the class members and every master's pair values."""
@@ -161,7 +165,7 @@ class ClassesPanel(Panel):
         self.title.setText(f"@{name} · {side} side")
         self.members.setText(" ".join(members))
         self.members.setCursorPosition(0)
-        rows = pairs_using(tool.package, tool.masters, name)
+        rows = pairs_using(tool.shell.package(), tool.masters, name)
         self.pair_rows = sorted(rows)
         self.pairs.setSortingEnabled(False)
         self.pairs.setColumnCount(1 + len(tool.masters))
@@ -183,7 +187,11 @@ class ClassesPanel(Panel):
         )
 
     def clear(self) -> None:
-        self.classes, self.names = {}, []
+        self.classes = {}
+        self.clear_list()
+
+    def clear_list(self) -> None:
+        self.names = []
         self.list.clear()
         self.show_class(-1)
 

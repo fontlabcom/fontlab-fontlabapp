@@ -23,7 +23,7 @@ from typing import Any, NamedTuple
 
 import fontlabapp.fontui as fontui
 from fontlabapp.core import linked_metrics as links
-from fontlabapp.studios._kerning_ui import get
+from fontlabapp.studios._kerning_ui import get, plural
 
 from . import APP, model
 from .model import Change, Facts, Pin
@@ -522,16 +522,27 @@ class Studio:
         mismatches = list(getattr(committed, "mismatches", ()) or ())
         if mismatches:
             self.say(
-                f"Partly applied: {label}. "
+                "Partly applied: "
                 + "; ".join(mismatches)
                 + f". {ROUNDING_NOTE}"
             )
         else:
             count = sum(len(row.edits) for row in pending)
-            text = self.shell_status()
+            verb = {
+                "place anchors": "Placed",
+                "centre anchors": "Centred",
+                "snap anchors": "Snapped",
+                "round anchors": "Rounded",
+                "align top optically": "Optically aligned",
+                "rename anchors": "Renamed",
+                "delete anchors": "Deleted",
+                "remove extraneous anchors": "Removed",
+            }.get(action, "Changed")
+            text = f"{verb} {plural(count, 'anchor')} on {plural(len(pending), 'layer')}."
+            if note := getattr(committed, "pending_note", ""):
+                text += " " + note
             if skipped:
                 text += " Skipped: " + " ".join(skipped)
-            text += f" Changed {count} anchors on {len(pending)} layer{'s' if len(pending) != 1 else ''}."
             if automatic:
                 text += f" Skipped automatic layer{'s' if len(automatic) != 1 else ''}: "
                 text += ", ".join(automatic) + "."

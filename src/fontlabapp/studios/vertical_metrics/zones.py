@@ -552,7 +552,7 @@ class ZonesPanel(_shared.EditPanel):
             self.locked = True
             raise
         zones = sum(len(c.after.top) + len(c.after.bottom) for c in changes)
-        success = f"{title}. Wrote {_shared.plural(zones, 'zone')} in {_shared.plural(len(changes), 'master')}"
+        success = f"Wrote {_shared.plural(zones, 'zone')} in {_shared.plural(len(changes), 'master')}"
         self.clear()
         # Panel reloads normally report read failures through Tool.say.
         self.tool.say(success)

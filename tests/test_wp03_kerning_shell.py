@@ -231,10 +231,12 @@ def test_persistence_when_explicit_zero_risk_and_master_filter_then_exact_rows(
         assert panel.rows[("A  W", "Regular")].at_risk
         panel.scope.setCurrentIndex(1)
         assert len(panel.rows) == 3
+        seen.clear()
         panel.search.setText("Bold")
+        assert not seen, "typing filters the captured audit"
         assert list(panel.rows) == [("A  V", "Bold")]
         panel.row_chosen("A  V", "Bold")
-        assert seen[-1] == ("A", "V", "Bold")
+        assert seen == [snapshot, ("A", "V", "Bold")]
         panel.row_chosen("missing", "Bold")
         assert seen[-1] == ("A", "V", "Bold")
         monkeypatch.setattr(
@@ -322,15 +324,26 @@ def test_staged_studio_when_action_selected_then_preview_before_writer(
     monkeypatch.setattr(
         fontui, "write_kerning", lambda *args, **kw: calls.append((args, kw)) or True
     )
-    studio.reload = lambda: calls.append("reload")
+    studio.reload = lambda: calls.append("reload") or True
     assert studio.write("Set", "A V", lambda: {"Regular": {("A", "V"): 0}})
     assert not any(isinstance(c, tuple) for c in calls)
     assert studio.ready()
     assert studio.preview_changes() == {"Regular": {("A", "V"): 0}}
+    assert calls[-1] == "Preview only. Regular: A V → 0"
     assert studio.apply_changes()
-    assert calls[-2][0][1] == {"Regular": {("A", "V"): 0}}
-    assert calls[-2][1] == {"expected": "snapshot"}
+    assert calls[-3][0][1] == {"Regular": {("A", "V"): 0}}
+    assert calls[-3][1] == {"expected": "snapshot"}
+    assert calls[-1] == "Updated kerning for A V on Regular."
     assert not studio.ready()
+
+    def fail_reload():
+        studio.say("Font closed during refresh.")
+        return False
+
+    studio.reload = fail_reload
+    assert studio.write("Set", "A V", lambda: {"Regular": {("A", "V"): -20}})
+    assert studio.apply_changes()
+    assert "Font closed during refresh." in calls[-1]
 
 
 def test_staged_studio_when_refused_or_failed_then_no_accepted_write(

@@ -319,15 +319,18 @@ def apply(
         return False
     if committed.mismatches:
         tool.say(
-            f"Partly applied: {label}. "
+            "Partly applied: "
             + "; ".join(committed.mismatches)
             + f". {ROUNDING_NOTE}"
         )
         return True
     note = f" · {committed.pending_note}" if committed.pending_note else ""
-    tool.say(
-        f"{label}. Changed {plural(len(work), 'layer')} in {plural(len(glyphs), 'glyph')}{note}"
-    )
+    done = {
+        "round advances": "Rounded advances",
+        "scale advances": "Scaled advances",
+        "set tabular width": "Set tabular widths",
+    }.get(action, "Updated advances")
+    tool.say(f"{done} on {plural(len(work), 'layer')} in {plural(len(glyphs), 'glyph')}.{note}")
     return True
 
 

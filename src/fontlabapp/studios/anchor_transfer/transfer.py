@@ -719,6 +719,18 @@ def dry_run(
                fingerprint(plan.work))  # fmt: skip
 
 
+def check_source(tool: Any) -> None:
+    """Keep delayed previews and writes on the captured font and master."""
+    package = tool.shell.package()
+    if (
+        package is None
+        or tool.package is None
+        or package.id != tool.package.id
+        or str(package.master) != tool.current
+    ):
+        raise ValueError(STALE)
+
+
 def apply(
     tool: Any,
     action: str,
@@ -740,14 +752,8 @@ def apply(
         raise ValueError(dry.problem)
     if dry.bases and not allow_bases:
         raise ValueError(f'{dry.note}. Tick "{ALLOW_AUTO_LABEL}" to go on.')
-    package = tool.shell.package()
-    if (
-        package is None
-        or package.id != tool.package.id
-        or str(package.master) != tool.current
-    ):
-        raise ValueError(STALE)
-    live = replan() if tool.package is not None else None
+    check_source(tool)
+    live = replan()
     if (
         live is None
         or live.shown != dry.shown
@@ -778,7 +784,7 @@ def apply(
         return False
     if committed.mismatches:
         tool.say(
-            f"Partly applied: {label}. "
+            "Partly applied: "
             + "; ".join(committed.mismatches)
             + f". {ROUNDING_NOTE}"
         )
@@ -789,9 +795,18 @@ def apply(
     if linked:
         note += "\n" + links.result(linked)
     links.tooltip(getattr(tool.shell, "status", None), linked)
-    tool.say(
-        f"{label}. Changed {plural(live.anchors, 'anchor')} on {plural(len(work), 'layer')}{note}"
-    )
+    verb = {
+        "copy anchors": "Copied",
+        "copy Myanmar anchors": "Copied",
+        "derive anchors": "Derived",
+        "mirror anchors": "Mirrored",
+        "import anchors": "Imported",
+    }.get(action, "Changed")
+    removed = sum(op == "remove_last" for _, _, edits in work for op, _, _ in edits)
+    text = f"{verb} {plural(live.anchors - removed, 'anchor')}"
+    if removed:
+        text += f" and removed {plural(removed, 'anchor')}"
+    tool.say(f"{text} on {plural(len(work), 'layer')}{note}")
     return True
 
 
@@ -847,10 +862,12 @@ def fonts_preview(
     destination_layer: str,
     only_selected: bool,
     options: Any,
+    *,
+    previous: FontsPlan | None = None,
 ) -> FontsPlan:
     """List the exact destination names after native collision handling."""
     args = (source, destination, source_layer, destination_layer, only_selected)
-    snapshot = _capture(args)
+    snapshot = previous.snapshot if previous and previous.args == args else _capture(args)
     rows, names, anchors, problem = [], [], 0, ""
     details = list(snapshot.skipped)
     deadline = monotonic() + 3
@@ -908,16 +925,17 @@ def fonts_apply(tool: Any, plan: FontsPlan, source_label: str) -> bool:
             *plan.args, plan.options, title=label, expected=plan.snapshot
         )
     except crossfont.transaction.PartialWriteError as error:
-        tool.say(f"Partly applied: {label}. {error}")
+        tool.say(f"Partly applied: Copying anchors from {source_label}. {error}")
         return True
     lines = list(result["skipped"]) + [
         f"Zero source advance: {name}/{anchor}; used absolute x."
         for name, anchor in result["zero_advance"]
     ]
-    summary = f"Copied {result['anchors']} anchors across {result['layers']} layers."
+    plural = anchor_writer.plural
+    summary = f"Copied {plural(result['anchors'], 'anchor')} from {source_label} to {plural(result['layers'], 'layer')}."
     if not result["anchors"]:
         summary = "Nothing to process! " + summary
-    text = f"{label}. {summary}" + (" " + " ".join(lines) if lines else "")
+    text = summary + (" " + " ".join(lines) if lines else "")
     linked = result.get("linked", {})
     if linked:
         text += "\n" + links.result(linked)
@@ -949,6 +967,7 @@ __all__ = [
     "auto_facts",
     "catalog_names",
     "catalog_rows",
+    "check_source",
     "coefficients",
     "copy_changes",
     "copy_planner",

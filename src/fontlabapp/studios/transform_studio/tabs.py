@@ -363,7 +363,7 @@ class Tab:
         removed = self.studio.remove_hints(names, all_masters=self.every_master())
         if removed:
             self.studio.say(
-                f"{self.app}: removed PostScript hints from {removed} layer(s)."
+                f"Removed PostScript hints from {removed} layer{'s' if removed != 1 else ''}."
             )
         return removed
 

@@ -273,6 +273,50 @@ def test_grid_rejects_master_switch_between_plan_and_paint(studio, monkeypatch):
     assert view.path is None and not studio.shell.apply_button.isEnabled()
 
 
+@pytest.mark.parametrize("index", [2, 3])
+def test_guide_text_waits_for_typing_before_scanning_dependencies(
+    studio, monkeypatch, index
+):
+    from fontlabapp.guides.inspect import model
+
+    shell = studio.shell
+    shell.tabs.setCurrentIndex(index)
+    tab = shell.children[index]
+    if index == 2:
+        tab.kind.setCurrentIndex(2)
+        field = tab.guide_name
+    else:
+        field = tab.name
+    scans = []
+    read = model.dependency_values
+
+    def scan(package):
+        scans.append(package.id)
+        return read(package)
+
+    monkeypatch.setattr(model, "dependency_values", scan)
+    for char in "Stem":
+        field.insert(char)
+    assert not scans and not shell.apply_button.isEnabled()
+    field.editingFinished.emit()
+    assert scans == [studio.font.id] and shell.apply_button.isEnabled()
+    field.insert("s")
+    assert not shell.apply_button.isEnabled()
+    tab.apply()
+    assert not studio.history
+
+
+def test_guide_delayed_preview_does_not_follow_a_font_switch(studio):
+    shell = studio.shell
+    shell.tabs.setCurrentIndex(3)
+    tab = shell.children[3]
+    tab.name.setText("Stem")
+    studio.font.id += 1
+    tab.name.editingFinished.emit()
+    assert not shell.apply_button.isEnabled() and not tab.table.rowCount()
+    assert "font changed" in shell.status.text()
+
+
 def test_named_guide_lists_font_guides_and_adds_once_per_target(studio):
     shell = studio.shell
     shell.tabs.setCurrentIndex(2)
@@ -362,6 +406,7 @@ def test_create_skips_locked_layers_and_rechecks_after_unlock(studio, kind):
     tab.kind.setCurrentIndex(kind)
     if kind == 2:
         tab.guide_name.setText("Bar")
+        tab.guide_name.editingFinished.emit()
     assert tab.table.item(0, 2).text() == "Locked layer, skipped"
     layer.isLocked = False
     shell.apply_button.click()
@@ -415,6 +460,7 @@ def test_clear_matches_name_direction_and_keeps_hints(studio):
     tab = shell.children[3]
     tab.direction.setCurrentIndex(2)
     tab.name.setText("STe")
+    tab.name.editingFinished.emit()
     shell.apply_button.click()
     assert [title for title, _ in studio.history] == ["Clear Glyph Guides"]
     for glyph in studio.selected:

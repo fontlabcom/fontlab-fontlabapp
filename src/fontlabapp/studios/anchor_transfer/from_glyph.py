@@ -14,7 +14,7 @@ from typing import Any
 
 from PythonQt import QtCore, QtGui
 
-from .._kerning_ui import SCOPE_HELP, check, combo, get, line_edit, row
+from .._kerning_ui import SCOPE_HELP, check, combo, debounce_text, get, line_edit, row
 from . import transfer
 from ._panel import SCALE_HELP, AnchorPanel
 
@@ -37,7 +37,7 @@ class FromGlyphPanel(AnchorPanel):
             self.widget,
             source,
             "Source glyph",
-            line_edit(self.widget, "", "e.g. n", refresh),
+            line_edit(self.widget, "", "e.g. n"),
             help="Type the name of the glyph whose anchors you want to copy. "
             "The source stays unchanged even if selected.",
         )
@@ -47,6 +47,9 @@ class FromGlyphPanel(AnchorPanel):
         self.completer.setCaseSensitivity(QtCore.Qt.CaseInsensitive)
         self.completer.setFilterMode(QtCore.Qt.MatchContains)
         self.source.setCompleter(self.completer)
+        self._timer = debounce_text(
+            self.tool.shell, (self.source,), self.contain(self.clear), refresh
+        )
         self.scope_plain = False
         self.scope = row(
             self.widget,
@@ -108,14 +111,23 @@ class FromGlyphPanel(AnchorPanel):
 
     def refresh(self, reselect: bool = True) -> None:
         """Only an explicit/shared Refresh adopts a new Font-window selection."""
+        self._timer.stop()
+        if not reselect and self.tool.package is not None:
+            transfer.check_source(self.tool)
         if reselect or not hasattr(self, "selection_names"):
+            self._facts = None
             self.selection_names = tuple(self.tool.selected_names())
+            self.completion_model.setStringList(
+                transfer.catalog_names() if self.tool.package is not None else []
+            )
         super().refresh()
+
+    def apply(self) -> bool:
+        self._facts = None
+        return super().apply()
 
     def plan(self) -> transfer.Dry | None:
         self.fill_scope(self.scope)
-        if self.tool.package is not None:
-            self.completion_model.setStringList(transfer.catalog_names())
         manual = not self.myanmar_mode()
         for control in (self.source, self.scope, self.mode, self.scale):
             control.setEnabled(manual)
@@ -150,7 +162,7 @@ class FromGlyphPanel(AnchorPanel):
                 else self.empty_message()
             )
             return None
-        dry = super().plan()
+        dry = super().plan(reuse_facts=True)
         source = self.source_glyph()
         if dry is not None and source is not None:
             masters = self.masters()

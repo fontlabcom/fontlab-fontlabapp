@@ -22,7 +22,7 @@ from typing import Any, NamedTuple
 
 import fontlabapp.fontui as fontui
 from fontlabapp.core import linked_metrics as links
-from fontlabapp.studios._kerning_ui import get
+from fontlabapp.studios._kerning_ui import get, plural
 
 from . import APP, model
 from .model import Metrics, Plan
@@ -328,18 +328,31 @@ class Studio:
             read_back=read_back,
             allow_bases=allow_bases,
         )
-        if committed is not None and committed.mismatches:
-            self.say(
-                "Read-back differs from preview: "
-                + "; ".join(committed.mismatches)
-                + f". {self.shell_status()}"
-            )
-        if committed is not None and skipped:
-            self.say(
-                f"{self.shell_status()} Skipped: " + " ".join(dict.fromkeys(skipped))
-            )
+        if committed is None:
+            self._refresh()
+            return False
+        if committed.mismatches:
+            text = "Read-back differs from preview: " + "; ".join(committed.mismatches) + "."
+        else:
+            done = {
+                "add sidebearings": "Adjusted sidebearings",
+                "set sidebearings": "Set sidebearings",
+                "scale sidebearings": "Scaled sidebearings",
+                "equalize sidebearings": "Equalized sidebearings",
+                "sync sidebearings": "Synchronized sidebearings",
+                "italic spacing": "Adjusted italic spacing",
+                "centre": "Centred outlines",
+            }.get(action, "Updated spacing")
+            if action.startswith("copy metrics from "):
+                done = "Copied metrics from " + action.removeprefix("copy metrics from ").removesuffix(" to")
+            text = f"{done} on {plural(len(layers), 'layer')} in {plural(len(glyphs), 'glyph')}."
+        if note := getattr(committed, "pending_note", ""):
+            text += " " + note
+        if skipped:
+            text += " Skipped: " + " ".join(dict.fromkeys(skipped))
+        self.say(text)
         self._refresh()
-        return committed is not None
+        return True
 
     def shell_status(self) -> str:
         status = getattr(self.shell, "status", None)

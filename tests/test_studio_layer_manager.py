@@ -877,7 +877,7 @@ def test_twins_when_copied_then_one_step_retains_removed_components(
     assert call.layers == [("D", "Bold")] and call.retain == [("kept", removed.id)]
     target = pkg.layer("D", "Bold")
     assert [s.cloned_from for s in target.shapes] == pkg.layer("D", "Regular").shapes
-    assert text(panel.status) == "Copied 1 layers."
+    assert text(panel.status) == "Copied 1 layer."
     assert len(pkg.layer("D", "Regular").shapes) == 1
 
 
@@ -969,6 +969,64 @@ def backups(app, mode):
     return tab.current()
 
 
+def test_suffix_burst_reuses_facts_and_checks_again_before_backup(opened, monkeypatch):
+    import fontlabapp.core.history.glyphs as history
+    from PySide6.QtTest import QTest
+
+    app = opened(selection=["A"])
+    panel = backups(app, "Back up")
+    scans, plans = [], []
+    plan = panel.plan
+
+    def scan(pkg):
+        scans.append(pkg.id)
+        return app.facts.value
+
+    def count_plan():
+        plans.append(text(panel.suffix))
+        return plan()
+
+    monkeypatch.setattr(history, "scan_auto_facts", scan)
+    monkeypatch.setattr(panel, "plan", count_plan)
+    panel.reselect()
+    plans.clear()
+    panel.suffix.selectAll()
+    for char in "abcdef":
+        panel.suffix.insert(char)
+    assert scans == [app.pkg.id] and not plans
+    assert not panel.apply_button.isEnabled() and panel.shown is None
+    QTest.qWait(350)
+    assert plans == ["abcdef"] and scans == [app.pkg.id]
+    assert rows(panel)[0][2][1] == "Regular backup abcdef"
+    assert panel.apply_button.isEnabled()
+    app.facts.value = history.auto_facts([("A", True, ())])
+    panel.apply_button.click()
+    assert scans == [app.pkg.id] * 2 and not app.history.calls
+    assert text(panel.status) == shared_stale()
+
+
+def test_suffix_finish_or_explicit_refresh_cancels_pending_redraw(opened, monkeypatch):
+    from PySide6.QtTest import QTest
+
+    app = opened(selection=["A"])
+    panel = backups(app, "Back up")
+    plans = []
+    plan = panel.plan
+
+    def counted():
+        plans.append(text(panel.suffix))
+        return plan()
+
+    monkeypatch.setattr(panel, "plan", counted)
+    panel.suffix.setText("first")
+    panel.suffix.editingFinished.emit()
+    assert plans == ["first"]
+    panel.suffix.setText("second")
+    panel.refresh()
+    QTest.qWait(350)
+    assert plans == ["first", "second"]
+
+
 def displayed_backups(opened, pkg, slots):
     from fontlabapp.masters.layers.selection import LayerOccurrence, LayerSelection
 
@@ -985,6 +1043,7 @@ def displayed_backups(opened, pkg, slots):
     app = opened(pkg, selection=["A"], extra={"selection": selection})
     panel = backups(app, "Back up")
     replace_text(panel.suffix, "v1")
+    panel.suffix.editingFinished.emit()
     return app, panel
 
 
@@ -1081,7 +1140,7 @@ def test_backups_when_backed_up_then_new_layers_not_master_not_auto_one_step(ope
         and made.isMasterLayer is False
         and made.autoLayer is False
     )
-    assert text(panel.status) == "Created 4 backup layer(s)"
+    assert text(panel.status) == "Created 4 backup layers"
     assert len(pkg.layer("A", "Bold").shapes) == 1
 
 
@@ -1089,6 +1148,7 @@ def test_backups_when_suffix_invalid_or_no_selection_then_shared_refusals(opened
     app = opened(selection=["A"], history_type=lambda shell: Forbidden())
     panel = backups(app, "Back up")
     panel.suffix.setText("a@b")
+    panel.suffix.editingFinished.emit()
     assert text(panel.subtitle) == "Backup names must not contain @, # or |temp|."
     app.selection.clear()
     panel.reselect()
@@ -1162,7 +1222,7 @@ def test_backups_when_restore_backup_shown_then_kept_and_counted(opened):
     assert backup in glyph.layers
     assert (
         text(panel.status)
-        == "Restored 1 master layer in 1 glyph · kept 1 shown or protected backup(s)"
+        == "Restored 1 master layer in 1 glyph · kept 1 shown or protected backup"
     )
 
 
@@ -1261,7 +1321,7 @@ def test_intermediate_when_added_then_location_layers_in_one_step_not_master(ope
     )
     assert (
         text(panel.status)
-        == "Added 2 intermediate layer(s); B: kept: locked, service or image master layer"
+        == "Added 2 intermediate layers; B: kept: locked, service or image master layer"
     )
     panel.redraw()
     assert rows(panel)[0][2][1] == "kept: layer already exists"
@@ -1485,7 +1545,7 @@ def test_deliver_when_previewed_and_delivered_then_only_destination_written_in_o
     assert [len(la.shapes) for la in delivered.layers] == [2, 1]
     assert [la.advanceWidth for la in delivered.layers] == [600, 650]
     assert delivered.unicode == 0x41
-    assert text(panel.status) == "Delivered 1 glyphs in 2 layers; 1 added."
+    assert text(panel.status) == "Delivered 1 glyph in 2 layers; 1 added."
 
 
 @pytest.mark.parametrize("lose_unicode", [False, True])
@@ -1541,8 +1601,8 @@ def test_deliver_when_no_source_selection_then_original_refusal(opened):
     assert text(panel.status) == "Select glyphs in the source font, then press Use selection as source."
 
 
-def from_font_app(opened):
-    app = opened(selection=["A", "B"])
+def from_font_app(opened, selection=("A", "B")):
+    app = opened(selection=list(selection))
     source = package()
     source.layer("A", "Regular").shapes = outline(3)
     source.layer("A", "Regular").advanceWidth = 610
@@ -1590,13 +1650,14 @@ def test_from_font_when_copied_then_one_destination_step_with_window_guard(opene
 
 
 def test_from_font_when_incoming_suffix_then_new_layer_is_not_master_or_auto(opened):
-    app, source, panel = from_font_app(opened)
+    app, source, panel = from_font_app(opened, ("A",))
     panel.mode_picker.setCurrentIndex(1)
     panel.guarded(panel.preview_copy)()
     assert rows(panel)[0] == ("A", "Regular.copy", ("Regular", "Regular.copy", "Copy"))
     panel.confirm_box.setChecked(True)
     panel.guarded(panel.copy_rows)()
     (call,) = app.history.calls
+    assert text(panel.status) == "Copied 1 layer; kept 0. One Undo step."
     assert call.layers == [], "a new layer is created inside the step"
     made = app.pkg.layer("A", "Regular.copy")
     assert made.isMasterLayer is False and made.autoLayer is False
@@ -1931,6 +1992,7 @@ def _rewrap_setup(app, tab):
     if tab == "Back up":
         panel = backups(app, "Back up")
         panel.suffix.setText("v1")
+        panel.suffix.editingFinished.emit()
         return panel
     if tab == "Restore":
         glyph = app.pkg.glyphs["A"]

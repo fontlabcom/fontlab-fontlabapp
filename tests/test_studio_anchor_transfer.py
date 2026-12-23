@@ -224,6 +224,7 @@ def rows(panel):
 def type_source(app, name):
     panel = app.panels["From glyph"]
     panel.source.setText(name)
+    panel.source.editingFinished.emit()
     return panel
 
 
@@ -354,6 +355,40 @@ def test_constants_when_compared_then_short_labels_and_original_defaults(studio_
 
 
 # ---------------------------------------------------------------- From glyph
+def test_delayed_source_preview_refuses_closed_font(opened, monkeypatch):
+    app = opened()
+    panel = app.panels["From glyph"]
+    panel.source.setText("n")
+    monkeypatch.setattr(app.shell, "package", lambda: None)
+    panel.source.editingFinished.emit()
+    assert not panel.dry.work and not panel.apply_button.isEnabled()
+
+
+def test_source_typing_reuses_catalog_and_auto_facts_then_rechecks_on_copy(
+    opened, monkeypatch
+):
+    import fontlabapp.core.history.glyphs as history
+
+    app = opened()
+    panel = type_source(app, "n")
+    calls = []
+    monkeypatch.setattr(
+        app.transfer, "catalog_names", lambda: calls.append("catalog") or []
+    )
+    monkeypatch.setattr(
+        app.transfer, "auto_facts", lambda pkg: calls.append("scan") or app.facts.value
+    )
+    for name in ("ng", "nga", "ng", "n"):
+        panel.source.setText(name)
+    assert not calls
+    assert not panel.dry.work and not app.shell.apply_button.isEnabled()
+    panel.source.editingFinished.emit()
+    assert not calls and app.shell.apply_button.isEnabled()
+    app.facts.value = history.AutoFacts(frozenset({"m"}), {})
+    assert not panel.apply() and not app.history.calls
+    assert calls == ["scan"]
+
+
 def test_from_glyph_when_add_mode_then_original_rounded_read_and_one_labelled_undo(
     opened,
 ):
@@ -390,7 +425,7 @@ def test_from_glyph_when_add_mode_then_original_rounded_read_and_one_labelled_un
         "top": (400, 700),
         "bottom": (400, 0),
     }
-    assert "Changed 3 anchors on 2 layers" in app.tool.status
+    assert "Copied 3 anchors on 2 layers" in app.tool.status
 
 
 def get_checked(box):
@@ -408,6 +443,7 @@ def test_from_glyph_when_replace_all_masters_then_removals_and_bold(opened):
     assert app.history.calls[0][0] == "Anchor Transfer: copy anchors m"
     assert app.history.calls[0][2] == [("m", "Regular"), ("m", "Bold")]
     assert "ogonek" not in app.pkg.layer("m", "Regular").points()
+    assert "removed 1 anchor" in app.tool.status
 
 
 def test_from_glyph_when_no_or_unknown_source_then_original_status_and_no_apply(opened):
@@ -599,7 +635,7 @@ def test_apply_when_read_back_mismatch_then_partly_applied_with_rounding_note(op
     panel = type_source(app, "n")
     panel.apply()
     assert app.tool.status.startswith(
-        "Partly applied: Anchor Transfer: copy anchors m. m/top"
+        "Partly applied: m/top"
     )
     assert app.tool.status.endswith("Check Preferences > Rounding.")
 
@@ -914,6 +950,32 @@ def fonts_setup(monkeypatch, snapshot, result=None, error=None):
     return setup, snap, copies
 
 
+def test_fonts_typing_uses_one_snapshot_until_copy(opened, monkeypatch):
+    snapshot = {}
+    setup, snap, copies = fonts_setup(monkeypatch, snapshot)
+    snapshot["value"] = snap()
+    app = opened(setup=setup)
+    panel = app.panels["Between fonts"]
+    app.shell.tabs.setCurrentWidget(panel.widget)
+    panel.which.setCurrentIndex(1)
+    calls = []
+    monkeypatch.setattr(
+        app.transfer, "_capture", lambda args: calls.append(args) or snapshot["value"]
+    )
+    for name in ("t", "to", "top"):
+        panel.anchor_names.setText(name)
+    panel.suffix.setText(".old")
+    assert not calls and panel.plan is None and not app.shell.apply_button.isEnabled()
+    panel.suffix.editingFinished.emit()
+    assert (
+        not calls
+        and panel.plan.options == panel.options()
+        and app.shell.apply_button.isEnabled()
+    )
+    snapshot["value"] = snap(automatic=True)
+    assert not panel.apply() and len(calls) == 1 and not copies
+
+
 def test_fonts_when_two_fonts_then_dry_run_and_one_destination_undo(
     opened, monkeypatch
 ):
@@ -947,7 +1009,7 @@ def test_fonts_when_two_fonts_then_dry_run_and_one_destination_undo(
         )
     ]
     assert app.history.calls == []
-    assert "Copied 1 anchors across 1 layers." in app.tool.status
+    assert "Copied 1 anchor from A.vfc to 1 layer." in app.tool.status
 
 
 def test_fonts_when_changed_or_automatic_then_refused(opened, monkeypatch):
@@ -978,7 +1040,7 @@ def test_fonts_when_partial_write_then_partly_applied(opened, monkeypatch):
     app = opened(setup=setup)
     app.panels["Between fonts"].apply()
     assert app.tool.status.startswith(
-        "Partly applied: Anchor Transfer: copy anchors from A.vfc to n."
+        "Partly applied: Copying anchors from A.vfc."
     )
 
 

@@ -167,7 +167,7 @@ class AnglePanel(_shared.EditPanel):
             raise
         self.tool.reload()
         self.tool.say(
-            f"{title}. Set the italic angle of {_shared.plural(len(changed), 'master')}"
+            f"Set the italic angle of {_shared.plural(len(changed), 'master')}"
         )
 
 

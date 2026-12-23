@@ -22,10 +22,10 @@ from typing import Any
 
 import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
 
-from .._kerning_ui import combo, get, line_edit, row
+from .._kerning_ui import combo, debounce_text, get, line_edit, plural, row
 from ._shared import (
+    FactPlanTab,
     Modules,
-    PlanTab,
     append_note,
     commit,
     ident,
@@ -208,7 +208,7 @@ def duplicate(
 SCOPES = ("Displayed layers", "All masters", "Current master")
 
 
-class DuplicatePanel(PlanTab):
+class DuplicatePanel(FactPlanTab):
     """Master scope and Suffix, the backup table (with the existing backups), Use selection and Back up."""
 
     ACTION = "Back up"
@@ -234,14 +234,21 @@ class DuplicatePanel(PlanTab):
             self.widget,
             form,
             "Suffix",
-            line_edit(
-                self.widget,
-                masters_api.default_suffix(datetime.now().astimezone()),
-                "",
-                self.contain(self.redraw),
-            ),
+            line_edit(self.widget, masters_api.default_suffix(datetime.now().astimezone())),
             "Added to each master name to form the backup layer name. Existing backup layers are kept.",
         )
+        self.timer = debounce_text(
+            self.tool.shell, (self.suffix,), self.contain(self._editing), self.contain(self.redraw)
+        )
+
+    def _editing(self) -> None:
+        self.shown = None
+        self.apply_button.setEnabled(False)
+        self.status.setText("Updating preview…")
+
+    def redraw(self) -> None:
+        self.timer.stop()
+        super().redraw()
 
     def displayed(self) -> Any:
         deadline = monotonic() + DEADLINE_SECONDS
@@ -273,8 +280,10 @@ class DuplicatePanel(PlanTab):
         if not self.names:
             raise ValueError("Select a glyph first.")
         displayed = self.snapshot if get(self.scope_choice.currentIndex) == 0 else None
+        if self.facts is None:
+            self.facts = history.scan_auto_facts(package)
         return plan_rows(package, self.names, self.masters(package), str(get(self.suffix.text)),
-                         history.scan_auto_facts(package), displayed)  # fmt: skip
+                         self.facts, displayed)  # fmt: skip
 
     def checked(self) -> list[Any]:
         items = super().checked()
@@ -296,7 +305,7 @@ class DuplicatePanel(PlanTab):
     def summary(self, items: list[Any]) -> str:
         count = sum(layer is not None and not note for _, layer, _, note in items)
         return (
-            f"{count} backup layer(s) will be created"
+            f"{plural(count, 'backup layer')} will be created"
             if count
             else "Nothing to back up"
         )
@@ -315,7 +324,7 @@ class DuplicatePanel(PlanTab):
         )
         if result is None:
             return None
-        return append_note(f"Created {result['layers']} backup layer(s)", result)
+        return append_note(f"Created {plural(result['layers'], 'backup layer')}", result)
 
 
 __all__ = [

@@ -26,7 +26,7 @@ import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package 
 from fontlabapp.core import linked_metrics as links
 
 from .._kerning import Tool
-from .._kerning_ui import Panel, button, check, label as text_label
+from .._kerning_ui import Panel, button, check, label as text_label, plural
 from ._from_font import FromFontPanel, registered_fonts
 from ._modes import ModesPanel
 from ._shared import (
@@ -594,7 +594,7 @@ class DeliverGlyphsPanel(Panel):
             result = deliver(self.tool, target, jobs, bool(self.consent_box.isChecked()),
                              undo_label("deliver glyphs", names))  # fmt: skip
             self.preview()
-            text = f"Delivered {result['glyphs']} glyphs in {result['layers']} layers; {result['created']} added." + (
+            text = f"Delivered {plural(result['glyphs'], 'glyph')} in {plural(result['layers'], 'layer')}; {result['created']} added." + (
                 " · " + result["pending_note"] if result.get("pending_note") else "")  # fmt: skip
             linked = result.get("linked", {})
             links.tooltip(self.status, linked)

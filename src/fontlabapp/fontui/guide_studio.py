@@ -11,7 +11,15 @@ from fontlabapp.guides.rewrite import studio as model
 from fontlabapp.qt.compact import frameless
 from fontlabapp.qt.help import set_help
 from fontlabapp.qt.polish import fit_columns
-from fontlabapp.studios._kerning_ui import SCOPE_HELP, check, combo, get, row, spin
+from fontlabapp.studios._kerning_ui import (
+    SCOPE_HELP,
+    check,
+    combo,
+    debounce_text,
+    get,
+    row,
+    spin,
+)
 
 
 class Tab(Owned):
@@ -20,6 +28,8 @@ class Tab(Owned):
     accepted = None
     scope = None
     editing = False
+    text_timer = None
+    text_origin = None
 
     def __init__(self, shell: Any) -> None:
         super().__init__(shell.tabs)
@@ -91,6 +101,11 @@ class Tab(Owned):
         package = self.shell.package()
         if package is None:
             raise ValueError("Open a font first.")
+        if self.text_timer is not None:
+            origin = (package.id, package.master)
+            if self.text_origin is not None and self.text_origin != origin:
+                raise ValueError("The font changed. Refresh the preview.")
+            self.text_origin = origin
         masters = tuple(package.masters)
         if self.scope is not None:
             self.scope.setItemText(0, f"Current master ({package.master})")
@@ -99,7 +114,22 @@ class Tab(Owned):
                 masters = (package.master,)
         return model.run(package, *self.settings(package, masters), expected)
 
-    def preview(self, *args: Any) -> None:
+    def watch_text(self, field: Any) -> None:
+        def invalidate() -> None:
+            self.accepted = None
+            self.shell.set_status("Updating preview…")
+
+        def refresh() -> None:
+            if get(self.shell.tabs.currentWidget) == self.widget:
+                self.preview(typing=True)
+
+        self.text_timer = debounce_text(self, (field,), invalidate, refresh)
+
+    def preview(self, *args: Any, typing: bool = False) -> None:
+        if self.text_timer is not None:
+            self.text_timer.stop()
+            if not typing:
+                self.text_origin = None
         self.accepted = None
         try:
             plan = self.run()
@@ -238,7 +268,7 @@ class Clear(Tab):
             "Matches any part of the guide name, ignoring case. Leave blank for all names.",
         )
         self.connect(self.direction.currentIndexChanged, self.preview)
-        self.connect(self.name.textChanged, self.preview)
+        self.watch_text(self.name)
 
     def settings(self, package: Any, masters: tuple) -> tuple:
         return (
@@ -363,7 +393,7 @@ class Create(Tab):
             spin(page, -5000, 5000, 0),
             "Guide position in font units from the glyph origin.",
         )
-        self.connect(self.guide_name.textChanged, self.preview)
+        self.watch_text(self.guide_name)
         self.connect(self.direction.currentIndexChanged, self.preview)
         self.connect(self.position.valueChanged, self.preview)
 

@@ -24,7 +24,7 @@ import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package 
 from fontlabapp.qt.help import set_help
 
 from .._kerning import Tool
-from .._kerning_ui import Panel, button, combo, get, line_edit, row as form_row
+from .._kerning_ui import Panel, button, combo, get, line_edit, plural, row as form_row
 from ._shared import (
     Modules,
     Qt,
@@ -723,7 +723,7 @@ class FromFontPanel(Panel):
             names = [r["name"] for r in self.plan_data["rows"] if not r["note"]]
             result = apply_plan(self.tool, self.plan_data, bool(self.confirm_box.isChecked()),
                                 undo_label("copy layers from font", names))  # fmt: skip
-            text = f"Copied {result['changed']} layers; kept {result['kept']}. One Undo step." + (
+            text = f"Copied {plural(result['changed'], 'layer')}; kept {result['kept']}. One Undo step." + (
                 " · " + result["pending_note"] if result.get("pending_note") else "")  # fmt: skip
             self.status.setText(text)
             self.tool.say(text)
