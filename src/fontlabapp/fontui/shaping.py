@@ -25,7 +25,7 @@ from ._fontport import require_fontport
 
 __all__ = ["GlyphRunResult", "PlacedGlyph", "clear_cache", "shape", "shape_names"]
 
-FALLBACK_NOTE = "unshaped: uharfbuzz not available"
+FALLBACK_NOTE = "OpenType features are not shown: the uharfbuzz package is missing."
 CACHE_SIZE = 16
 # Every glyph also gets a cmap entry here so "/name" runs can be fed to
 # HarfBuzz as codepoints without depending on the glyph's real unicodes.
@@ -438,7 +438,7 @@ def shape(
             font, text, direction=direction, kerning=kerning, names_run=names_run
         )
     if other_master:
-        note = f"unshaped: OpenType shaping uses the default master, and the active master is {other_master}"
+        note = f"OpenType features show only in the default master. Current master: {other_master}."
         return _shape_fallback(
             font,
             text,

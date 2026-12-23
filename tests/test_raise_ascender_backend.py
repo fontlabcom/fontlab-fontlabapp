@@ -259,7 +259,7 @@ def test_pending_queue_is_read_once_and_disclosed_without_blocking(
         "pending_updates": (99, 100),
         "pending_note": result["pending_note"],
     }
-    assert "8537" in result["pending_note"] and calls == ["read"]
+    assert "modification dates of" in result["pending_note"] and calls == ["read"]
 
 
 def test_queue_change_during_staging_is_disclosed_not_source_drift(monkeypatch):
@@ -290,13 +290,16 @@ def test_partial_failure_keeps_disclosure_and_next_noop_resets_it(monkeypatch, c
     with pytest.raises(RuntimeError, match="1 completed"):
         backend.execute("10", False, disclosure=disclosure)
     assert (
-        disclosure["pending_updates"] == (99,) and "8537" in disclosure["pending_note"]
+        disclosure["pending_updates"] == (99,)
+        and "modification dates of" in disclosure["pending_note"]
     )
     assert backend.execute("0", False, disclosure=disclosure)["pending_note"] == ""
     assert disclosure == {"pending_updates": (), "pending_note": ""}
     backend, _, _, _ = setup(monkeypatch, queue=(99,))
     backend.execute("10", False)
-    assert "8537" in capsys.readouterr().out, "CLI callers need the same caveat"
+    assert "modification dates of" in capsys.readouterr().out, (
+        "CLI callers need the same caveat"
+    )
 
 
 def test_early_failure_resets_disclosure_before_any_history(monkeypatch):
@@ -321,5 +324,5 @@ def test_cli_partial_failure_prints_queue_warning_before_undo_diagnosis(
     native.flItems = lambda: NS(notifyChangesApplied=notify)
     with pytest.raises(RuntimeError, match="1 completed"):
         backend.execute("10", False)
-    assert capsys.readouterr().out.count("8537") == 1
+    assert capsys.readouterr().out.count("modification dates of") == 1
     assert events.count("notify") == 1, "Do not continue after partial failure"

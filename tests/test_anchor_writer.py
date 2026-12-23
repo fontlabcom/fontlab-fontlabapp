@@ -269,7 +269,7 @@ def test_require_safe_when_updates_queued_then_writes_discloses_and_keeps_queue(
 
     guards.disclose(result)
     output = capsys.readouterr().out
-    assert result["pending_note"] in output and "8537" in output
+    assert result["pending_note"] in output and "modification dates of" in output
 
 
 def test_require_safe_when_set_name_repeats_then_refuses_but_remove_and_rename_pass(

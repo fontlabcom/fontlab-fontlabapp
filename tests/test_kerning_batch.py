@@ -32,8 +32,10 @@ def font_double(monkeypatch):
         def set(self, key, value):
             if self.fail:
                 raise RuntimeError("setter failed")
-            if value != 0:  # Native zero setter deliberately drops zero.
+            if value:
                 self.values[decode(key)] = value
+            else:
+                self.remove(key)
 
         def remove(self, key):
             self.values.pop(decode(key), None)
@@ -544,3 +546,52 @@ def test_stale_class_member_in_edited_pair_still_refused(monkeypatch):
     with pytest.raises(ValueError, match="Unknown glyph: Gone"):
         batch.write_kerning(font, {"Light": {("@L_A", "V"): 3}}, "Edit")
     assert history == []
+
+
+def test_unresolved_when_changed_then_stale_and_readback_guards_still_apply(
+    monkeypatch,
+):
+    font, kerns, history, _ = font_double(monkeypatch)
+    light = kerns["Light"]
+    broken = ("@Lost", "V")
+    light.values[broken] = -12
+    before = batch.snapshot_kerning(font)
+    edits = {"Light": {("A", "V"): -20}}
+    light.values[broken] = -13
+    with pytest.raises(ValueError, match="stale"):
+        batch.write_kerning(font, edits, "Edit", expected=before)
+    assert not history
+    light.scale = lambda factor: light.values.pop(broken)
+    with pytest.raises(RuntimeError, match="Undo.*readback"):
+        batch.write_kerning(font, edits, "Edit")
+
+
+def test_unresolved_when_new_zero_would_scale_master_then_refuse_before_history(
+    monkeypatch,
+):
+    font, kerns, history, _ = font_double(monkeypatch)
+    kerns["Bold"].values["A", "@Lost"] = -12
+    with pytest.raises(ValueError, match="zero.*Bold.*A @Lost"):
+        batch.write_kerning(
+            font, {"Light": {("T", "V"): 5}, "Bold": {("T", "V"): 0}}, "Edit"
+        )
+    assert not history and kerns["Bold"].values["A", "@Lost"] == -12
+    assert batch.write_kerning(font, {"Light": {("A", "V"): 0}}, "Edit")
+
+
+def test_edit_plans_ignore_unresolved_classes_on_either_side(monkeypatch):
+    font, kerns, history, _ = font_double(monkeypatch)
+    broken = {("@Lost", "V"): -3, ("T", "@L_A"): 2}
+    kerns["Light"].values.update(broken)
+    assert edit.round_plan(font, ["Light"], 5, False) == {"Light": {}}
+    assert edit.scale_plan(font, ["Light"], 50, True) == {
+        "Light": {("A", "V"): (-10, -5)}
+    }
+    assert edit.remove_run(font, ["Light"], 5, undo_name="Remove") == {"Light": 1}
+    kerns["Bold"].groups["Lost"] = (["A"], "KernLeft")
+    kerns["Bold"].values["@Lost", "V"] = -77
+    assert edit.copy_run(font, "Light", ["Bold"], "replace", 100, undo_name="Copy") == {
+        "Bold": (0, 1, 1)
+    }
+    assert history[-1]["Light"] == {("A", "V"): -10, **broken}
+    assert history[-1]["Bold"] == {("A", "V"): -10, ("@Lost", "V"): -77}

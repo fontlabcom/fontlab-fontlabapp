@@ -7,7 +7,7 @@ Native full-font history/cache/save/reopen qualification remains separate.
 """
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from time import monotonic
 from typing import Any
 
@@ -58,9 +58,7 @@ def capture(package: Any, check: Callable[[], None]) -> Capture:
     ordered = tuple(
         (master, tuple(values.items())) for master, values in groups.items()
     )
-    facts = KerningSnapshot(
-        before.package_id, before.masters, before.pairs, groups, typed=before.typed
-    )
+    facts = replace(before, groups=groups)
     return Capture(facts, tuple(bindings), ordered)
 
 

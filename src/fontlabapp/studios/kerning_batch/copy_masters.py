@@ -17,6 +17,7 @@ displayed plan as one ``Kerning Batch: Copy kerning from <source> to
 Used by ``fontlabapp.studios.kerning_batch`` (tab builder).
 """
 
+from collections.abc import Collection
 from typing import Any
 
 from PythonQt import QtGui
@@ -41,11 +42,20 @@ MODE_LABELS = {
 
 
 def copy_edits(
-    edit: Any, pairs: dict, source: str, targets: list[str], mode: str, percent: float
+    edit: Any,
+    pairs: dict,
+    source: str,
+    targets: list[str],
+    mode: str,
+    percent: float,
+    *,
+    unresolved: Collection[tuple] = (),
 ) -> dict:
     """``{target: {pair: value or None}}`` for each ticked target, from one snapshot's pairs."""
     return {
-        target: edit.copy_plan(pairs[source], pairs[target], mode, percent)
+        target: edit.copy_plan(
+            pairs[source], pairs[target], mode, percent, unresolved=unresolved
+        )
         for target in targets
     }
 
@@ -196,6 +206,7 @@ class CopyPanel(Panel):
                 chosen,
                 self.mode_key(),
                 get(self.percent.value),
+                unresolved=snapshot.unresolved.get(source, ()),
             )
             self.subtitle.setText(
                 f"{source} has {len(snapshot.pairs[source])} pairs. Tick the masters that receive them."
@@ -226,6 +237,7 @@ class CopyPanel(Panel):
         n = len(chosen)
         self.count.setText(
             f"{total} pair edits in {n} master{'s' if n != 1 else ''}"
+            + snapshot.ignored_note([source, *chosen])
             if chosen
             else "Tick at least one target master"
         )
@@ -256,6 +268,7 @@ class CopyPanel(Panel):
             self.tool.say(
                 "Copied: "
                 + " · ".join(f"{m} +{a} ~{c} −{r}" for m, (a, c, r) in result.items())
+                + snapshot.ignored_note([source, *edits])
                 if done
                 else f"{self.tool.app}: nothing changed."
             )

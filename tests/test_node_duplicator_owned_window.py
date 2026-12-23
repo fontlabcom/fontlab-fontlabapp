@@ -30,13 +30,13 @@ def test_result_when_queue_disclosed_then_owned_parent_priority_close_and_reopen
         "skipped": (),
         "no_selection_message": False,
         "pending_updates": (919, 920),
-        "pending_note": "FontLab issue 8537: dates may change.",
+        "pending_note": "FontLab may also update the modification dates of 2 other glyphs.",
     }
     first = ui.show_result(outcome)
     assert first.parent() is owner and not first.isModal()
     assert first.windowFlags() & QtCore.Qt.WindowStaysOnTopHint
     text = first.findChild(QtWidgets.QLabel).text()
-    assert "919, 920" in text and "8537" in text
+    assert "919, 920" in text and outcome["pending_note"] in text
     assert first.findChild(QtWidgets.QLabel).wordWrap()
     first.findChild(QtWidgets.QPushButton).click()
     QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)

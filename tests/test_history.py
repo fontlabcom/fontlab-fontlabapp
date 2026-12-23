@@ -291,7 +291,7 @@ def test_commit_when_default_then_pending_queue_disclosed_without_clearing(capsy
 
     guards.disclose(result)
     output = capsys.readouterr().out
-    assert result["pending_note"] in output and "8537" in output
+    assert result["pending_note"] in output and "modification dates of" in output
 
 
 def test_commit_when_window_given_then_unicode_guards_run_first(monkeypatch):
@@ -626,4 +626,4 @@ def test_commit_reads_queue_once_before_mutation_and_returns_named_disclosure(id
     assert reads == [ids] and native.pending == [*ids, 99]
     assert bool(result["pending_note"]) == bool(ids)
     if ids:
-        assert "8537" in result["pending_note"] and "2 glyphs" in result["pending_note"]
+        assert "modification dates of 2 other glyphs." in result["pending_note"]

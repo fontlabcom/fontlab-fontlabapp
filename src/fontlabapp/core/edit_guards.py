@@ -104,11 +104,9 @@ def pending_note(ids: Sequence[int]) -> str:
     """Explain queued ids and their date caveat, or return empty text."""
     if not ids:
         return ""
+    # FontLab issue 8537: an edit can also flush queued glyph updates.
     noun = "glyph" if len(ids) == 1 else "glyphs"
-    return (
-        f"FontLab had queued updates for {len(ids)} {noun}; FontLab may also "
-        "change their modification dates (FontLab issue 8537)."
-    )
+    return f"FontLab may also update the modification dates of {len(ids)} other {noun}."
 
 
 def append_note(text: str, result: Mapping[str, Any]) -> str:

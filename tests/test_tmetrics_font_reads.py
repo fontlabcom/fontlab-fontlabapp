@@ -770,6 +770,75 @@ def _kerns(window):
     return [cell.kern for cell in window.model.cells]
 
 
+@pytest.mark.parametrize("controls", [True, False])
+def test_missing_classes_keep_good_kerning_editable_and_show_one_line(tm_mod, controls):
+    font = TwoLayerFont()
+    omitted = [
+        NS(left=name, right="V", left_mode="groupMode", right_mode="glyphMode")
+        for name in ("Gone", "Missing", "Lost")
+    ]
+    calls = []
+
+    def unresolved(master=None):
+        calls.append(master)
+        return tuple(omitted)
+
+    font.kerning.unresolved = unresolved
+    window = tm_mod.TMetrics(font, controls=controls, host=Host(), text="AV")
+    assert _kerns(window) == [-80, 0]
+    note = window.kerning_note
+    assert note.shown
+    assert note.text == "3 kerning pairs name a missing class and are ignored."
+    assert note.calls[-1] == ("setToolTip", ("@Gone V\n@Missing V\n@Lost V",))
+    window.set_text("AVA")
+    assert calls == [None], "typing must reuse the master scan"
+    assert window.highlight_pair("A", "V")
+    assert window.commit("kerning", "-57"), window.diagnostic.text
+    assert _kerns(window)[0] == -57
+    assert note.shown and "3 kerning pairs" in note.text
+    omitted.clear()
+    window.follow()
+    assert not note.shown, "a repair alone must invalidate the last write's echo"
+
+
+@pytest.mark.parametrize(
+    "error", [KeyError("Bold"), NotImplementedError("unavailable")]
+)
+def test_failed_missing_class_lookup_keeps_readable_kerning(tm_mod, error):
+    font = TwoLayerFont()
+
+    def unresolved(master=None):
+        raise error
+
+    font.kerning.unresolved = unresolved
+    window = tm_mod.TMetrics(font, controls=False, host=Host(), text="AV")
+    assert window._refresh_generation and _kerns(window) == [-80, 0]
+    assert not window.kerning_note.shown
+    assert not window.diagnostic.text.startswith("Error")
+
+
+def test_missing_class_notice_tracks_preview_master_and_older_fontport(
+    tm_mod, monkeypatch
+):
+    window, package, _, font = _kern_setup(tm_mod, monkeypatch)
+    assert not window.kerning_note.shown
+    broken = NS(left="A", right="Lost", left_mode="glyphMode", right_mode="groupMode")
+    font.kerning.unresolved = lambda master=None: (broken,) if master == "Bold" else ()
+    package.master = "Bold"
+    window.follow()
+    assert _kerns(window) == [-122, 0]
+    note = window.kerning_note
+    assert note.text == "1 kerning pair names a missing class and is ignored."
+    assert note.calls[-1] == ("setToolTip", ("A @Lost",))
+    window.set_view(kerning=False)
+    assert not note.shown
+    window.set_view(kerning=True)
+    assert note.shown
+    package.master = "public.default"
+    window.follow()
+    assert not note.shown
+
+
 def test_kerning_when_master_switched_then_active_masters_pairs_shown_and_switch_back(
     tm_mod, monkeypatch
 ):
@@ -838,7 +907,7 @@ def test_shaping_when_master_not_default_then_unshaped_with_its_kerning_and_exac
     assert _kerns(window) == [-122.0, 0.0]
     assert window.model.result.shaped is False
     assert window.diagnostic.text.startswith(
-        "unshaped: OpenType shaping uses the default master, and the active master is Bold"
+        "OpenType features show only in the default master. Current master: Bold."
     ), window.diagnostic.text
     assert "uharfbuzz not available" not in window.diagnostic.text
     assert calls == [], "no shaping font is compiled on a non-default master"
@@ -873,7 +942,7 @@ def test_shaping_when_uharfbuzz_missing_on_other_master_then_old_status_text(
     monkeypatch.setattr(shaping, "_load_harfbuzz", lambda: None)
     window, package, masters, _ = _kern_setup(tm_mod, monkeypatch, master="Bold")
     window.follow()
-    assert "unshaped: uharfbuzz not available" in window.diagnostic.text
+    assert "OpenType features are not shown: the uharfbuzz package is missing." in window.diagnostic.text
     assert "active master is" not in window.diagnostic.text
 
 
