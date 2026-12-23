@@ -77,6 +77,16 @@ class OutlineTask(Owned):
                 except (ValueError, RuntimeError, TimeoutError) as error:
                     owner.studio.shell.set_status(str(error))
 
+            def apply_preset(self, angle: float) -> None:
+                """Quick angle buttons: plan the angle for the live selection, then apply."""
+                self.degrees.setValue(angle)
+                try:
+                    owner.preview()
+                    if owner.accepted is not None:
+                        owner.apply()
+                except (ValueError, RuntimeError, TimeoutError) as error:
+                    owner.studio.shell.set_status(str(error))
+
         self.panel_class = panel_class
         self.panel = fontui._construct(Embedded, self.widget)
         self.panel.setWindowFlags(QtCore.Qt.Widget)

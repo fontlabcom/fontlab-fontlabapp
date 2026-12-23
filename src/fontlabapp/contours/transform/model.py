@@ -69,6 +69,8 @@ XY = tuple[float, float]
 #: Units. An anchor or a baked node this close to the plan counts as stored,
 #: and an anchor this close to 0, 0 counts as on the origin.
 ORIGIN_NEAR = 0.5
+#: FontLab rounds twice when it folds a shape transform into the nodes: 0.73 off seen in 9.2.9835.
+BAKE_NEAR = 1.0
 #: Preview margin in pixels.
 FIT_MARGIN = 24
 
@@ -192,8 +194,8 @@ class TransformEditor(Editor):
                     if bake and not off and probe is not None:  # FontLab may round
                         node, (x, y) = probe
                         off = (
-                            abs(node.x - x) > ORIGIN_NEAR
-                            or abs(node.y - y) > ORIGIN_NEAR
+                            abs(node.x - x) > BAKE_NEAR
+                            or abs(node.y - y) > BAKE_NEAR
                         )
                     if off:
                         missed.append(f"{layer.name}: a shape")
@@ -257,6 +259,7 @@ def panel_type() -> type:
 
 __all__ = [
     "FIT_MARGIN",
+    "BAKE_NEAR",
     "ORIGIN_NEAR",
     "XY",
     "Affine",

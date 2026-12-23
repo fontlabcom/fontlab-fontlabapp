@@ -163,8 +163,8 @@ class SlantEditor(outline_transform.TransformEditor):
                 if kind == "verify" and any(
                     not math.isfinite(n.x)
                     or not math.isfinite(n.y)
-                    or abs(n.x - x) > 0.5
-                    or abs(n.y - y) > 0.5
+                    or abs(n.x - x) > outline_transform.BAKE_NEAR
+                    or abs(n.y - y) > outline_transform.BAKE_NEAR
                     for n, x, y in values
                 ):
                     missed.append(f"{layer.name}: node coordinates")

@@ -273,7 +273,7 @@ class SelectionPanel(outline_panel.panel_type()):
                 set_help(
                     button,
                     f"{amount}° {direction}",
-                    f"Sets a {amount}° {turn} turn of selected nodes and components about their shared centre. Applies it immediately if this angle and selection have already been previewed.",
+                    f"Sets a {amount}° {turn} turn of selected nodes and components about their shared centre. Applies at once; use Edit > Undo to go back.",
                 )
                 buttons.append(button)
             self.add_row("", *buttons)

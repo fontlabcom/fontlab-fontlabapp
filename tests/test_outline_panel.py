@@ -678,3 +678,14 @@ def test_qt_modules_when_parsed_then_shared_calls_go_through_modules(source):
         for alias in n.names
     }  # fmt: skip
     assert imported == set(), "a copied name would ignore a replaced function"
+
+
+def test_panel_when_every_row_is_a_note_then_status_names_the_reason(env):
+    modules, state = env
+    square_glyph(state)
+    panel = shift_panel(modules.panel)()
+    from fontlabapp.masters.layers.writer import Change, Plan
+
+    plan = Plan(rows=[("A", Change("1 shape", "", "select on-curve nodes"))])
+    panel.all_attached = lambda plan: False
+    assert panel.summary(plan) == "Nothing to change: select on-curve nodes"

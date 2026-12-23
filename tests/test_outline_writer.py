@@ -479,7 +479,7 @@ def test_transform_editor_when_written_then_composes_bakes_and_moves_anchors(nat
     assert editor.check(prepared) == ["A/L: a shape", "A/L/top"]
 
 
-def test_transform_editor_when_baked_node_rounded_within_half_unit_then_no_alarm(
+def test_transform_editor_when_baked_node_rounded_within_one_unit_then_no_alarm(
     native,
 ):
     plain = Shape([(0.3, 0), (100, 0), (100, 100)])
@@ -489,7 +489,7 @@ def test_transform_editor_when_baked_node_rounded_within_half_unit_then_no_alarm
     editor.write(layer, [rows[0].edit])
     plain.contours[0].nodes()[0].x = 10.0  # FontLab rounds 10.3
     assert editor.check([(layer, [rows[0].edit])]) == []
-    plain.contours[0].nodes()[0].x = 11.0
+    plain.contours[0].nodes()[0].x = 11.5
     assert editor.check([(layer, [rows[0].edit])]) == ["A/L: a shape"]
 
 
@@ -555,3 +555,26 @@ assert not lazy & set(sys.modules), lazy & set(sys.modules)
         capture_output=True, text=True, timeout=20, check=False,
     )  # fmt: skip
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_transform_check_when_fontlab_rounds_twice_then_kept_but_real_miss_reported():
+    """FontLab 9.2.9835 stored 1282.0 for a planned 1282.7346 (Smart slant of ``a``)."""
+    from types import SimpleNamespace as NS
+
+    from fontlabapp.contours.transform import model
+    import fontlabapp.contours.affine as affine
+
+    class Matrix:
+        def __getattr__(self, name):
+            return lambda: 1.0 if name in ("m11", "m22") else 0.0
+
+    node = NS(x=1282.0, y=-72.0)
+    shape = NS(transform=Matrix())
+    layer = NS(name="Bold", anchors=[])
+
+    def missed(x):
+        edit = ("shapes", [(shape, affine.IDENTITY, True, (node, (x, -72.0)))])
+        return model.TransformEditor().check([(layer, [edit])])
+
+    assert missed(1282.7346) == []
+    assert missed(1284.0) == ["Bold: a shape"]

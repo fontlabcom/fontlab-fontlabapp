@@ -246,6 +246,37 @@ def test_native_composition_when_transform_then_all_seven_exact_tasks(compositio
     assert "one Undo step" in shell.apply_button.statusTip()
 
 
+def test_quick_angle_when_clicked_without_preview_then_plans_and_applies_once(
+    composition,
+):
+    """Live in 9.2.9835 the first click only said "Preview again after changing..."."""
+    c = composition
+    shell = c.module.show(
+        "Transform Studio",
+        package=lambda: c.pkg,
+        font=lambda: object(),
+        preview=lambda *a: None,
+        panels=c.mappings,
+    )
+    c.qt.owned.append(shell)
+    shell.tabs.setCurrentIndex(3)
+    tasks = [
+        child for child in shell.children if isinstance(child, c.module.OutlineTask)
+    ]
+    task, angles = tasks[3], []
+    task.panel_class = type(
+        "Counting",
+        (task.panel_class,),
+        {"apply": lambda panel: angles.append(panel.degrees.value())},
+    )
+    angle = c.module.QtGui.QDoubleSpinBox(task.panel)
+    angle.setMaximum(360)
+    task.panel.degrees = angle
+    assert not task.ready()
+    task.panel.apply_preset(45)
+    assert angles == [45.0] and not task.ready()
+
+
 def test_native_composition_when_constructor_fails_then_shell_closed(
     composition, monkeypatch
 ):
