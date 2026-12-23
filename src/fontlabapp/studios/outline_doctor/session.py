@@ -451,7 +451,11 @@ def linked_preview(rows: Sequence[Row]) -> str:
             Contour(tuple(Node(p.x, p.y, p.on_curve) for p in c.points), c.closed)
             for c in overlay.contours
         )
-        offsets = {edit[1].id: edit[2] for edit in row.edits if edit[0] == "offset"}
+        # FontLab raises when a native object is compared with text.
+        offsets = {
+            edit[1].id: edit[2] for edit in row.edits
+            if isinstance(edit[0], str) and edit[0] == "offset"
+        }  # fmt: skip
         shapes = [Shape(contours=contours)]
         for shape in before.shapes:
             if shape.component:

@@ -1197,6 +1197,24 @@ def test_scan_doctor_help_covers_every_check_and_option(ss):
             assert all(box.statusTip() for box in panel.inputs[check.key].values())
 
 
+def test_linked_preview_when_edit_starts_with_a_native_object_then_not_compared_with_text():
+    """PythonQt raises "flObject expected" for ``flContour == "offset"`` (To curves on B, b, p)."""
+
+    class Contour:
+        def __eq__(self, other):
+            raise TypeError("flObject expected")
+
+        __hash__ = object.__hash__
+
+    session = mod("session")
+    pkg = font(A=same_small)
+    layer(pkg, "A").metricsLeft = "=H"
+    rows = doctor(pkg).plan(check("round_coordinates"), {}, ["A"])
+    issue = mod("model").Issue("to_curves", "", "", edit=(Contour(), 0, []))
+    rows = [row._replace(issues=(issue,)) for row in rows]
+    assert session.linked_preview(rows) == ""
+
+
 def test_linked_preview_matches_component_id_across_wrappers():
     from copy import copy
 
