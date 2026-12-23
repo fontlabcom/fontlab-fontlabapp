@@ -240,6 +240,13 @@ def app_shell(
     return owner
 
 
+def _no_font_window(
+    title: str, package: Callable[[], Any], parent: Any = None
+) -> Any | None:
+    """Show a window that asks for a font; None when ``package()`` has one."""
+    return _load("appshell")._no_font_window(title, package, parent)
+
+
 def kerning_snapshot(package: Any, *, typed: bool = False) -> Any:
     """Read every master's kerning pairs and classes of a live native package.
 
@@ -428,6 +435,11 @@ def show_outline_compatibility(*args: Any, **kwargs: Any) -> Any:
 
 def outline_studio(title: str, parent: Any = None, **kwargs: Any) -> Any:
     """Open the exact outline task composition for the requested studio."""
+    from fontlabapp.core.scripting import current_package
+
+    empty = _no_font_window(title, kwargs.get("package") or current_package, parent)
+    if empty is not None:
+        return empty
     return _load("outline_studios").show(title, parent, **kwargs)
 
 

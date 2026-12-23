@@ -462,6 +462,9 @@ def show(
 ) -> Any:
     """Open one captured font; preserve per-task staged plans when switching tabs."""
     operations = checks(title)
+    empty = fontui._no_font_window(title, package or current_package, parent)
+    if empty is not None:
+        return empty
     shell = fontui.app_shell(title, "tglyph", parent=parent, package=package)
     try:
         captured_package = shell.package()

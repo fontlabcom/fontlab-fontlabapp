@@ -532,6 +532,27 @@ class AppShell(Owned):
             raise
 
 
+def _no_font_window(
+    title: str, package: Callable[[], Any], parent: Any = None
+) -> AppShell | None:
+    """Show ``title`` with only the no-font message; None when ``package()`` has a font.
+
+    For studios that read the font while they build their tabs.
+    """
+    if package() is not None:
+        return None
+    shell = AppShell(title, parent=parent, package=package)
+    try:
+        shell.tabs.setTabText(0, "No font")
+        shell.set_about(f"{NO_FONT_TEXT} Then open {title} again.")
+        shell.set_status(NO_FONT_TEXT)
+        shell.show()
+    except BaseException:
+        shell.close()
+        raise
+    return shell
+
+
 def show_app(
     title: str,
     preview: str | None = None,
