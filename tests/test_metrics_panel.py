@@ -190,6 +190,18 @@ def test_has_metrics_link_when_any_field_set_then_true():
     assert not mp.has_metrics_link(Layer("a/Regular", 1))
 
 
+def test_survey_when_two_fonts_share_a_glyph_name_then_each_is_asked(monkeypatch):
+    from fontlabapp.core import scripting
+
+    first, second = glyph("a", 500), glyph("a", 500)
+    second.package = NS(id=8)
+    monkeypatch.setattr(scripting, "_shift_note", lambda item, layer: "kept" if item is first else "")
+    move = lambda layer, master: mp.make_plan(layer, 5, layer.advanceWidth, ("",))
+    notes = {}
+    found = [mp.survey([item], ["Regular"], move, notes=notes)[0].note for item in (first, second)]
+    assert found == ["kept", ""]
+
+
 def test_survey_when_mixed_layers_then_skip_notes_in_policy_order():
     plain = glyph("a", 500, 600)
     owner = glyph("b", 500, 600, auto=("Bold",))

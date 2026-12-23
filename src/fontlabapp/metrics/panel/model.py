@@ -151,7 +151,7 @@ def survey(
     planner: Planner,
     *,
     facts: AutoFacts | None = None,
-    notes: dict[tuple[str, str], str] | None = None,
+    notes: dict[tuple[Any, str, str], str] | None = None,
 ) -> list[Entry]:
     """Plan every glyph/master layer. Skipped layers are listed with a note.
 
@@ -163,14 +163,16 @@ def survey(
     or its data cannot be read, and any composite when its base moves in this plan.
     Pass the existing whole-font component ``facts`` to follow unselected
     intermediate glyphs. Without facts, only selected layers supply edges.
-    ``notes`` keeps the answers about locked components, by glyph and master,
-    for the next call with the same dict.
+    ``notes`` keeps the answers about locked components, by font, glyph and
+    master, for the next call with the same dict.
     """
     from fontlabapp.core import scripting
 
     notes = {} if notes is None else notes
 
-    def shift_note(key: tuple[str, str], entry: Entry) -> str:
+    def shift_note(entry: Entry) -> str:
+        font = getattr(getattr(entry.glyph, "package", None), "id", None)
+        key = font, str(entry.glyph.name), entry.master
         if key not in notes:
             notes[key] = scripting._shift_note(entry.glyph, entry.layer)
         return notes[key]
@@ -226,7 +228,7 @@ def survey(
         kept = [
             (i, note)
             for key, i in moving.items()
-            if key not in affected and (note := shift_note(key, entries[i]))
+            if key not in affected and (note := shift_note(entries[i]))
         ]
         if not kept:
             break

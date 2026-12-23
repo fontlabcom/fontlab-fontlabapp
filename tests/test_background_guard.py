@@ -56,6 +56,15 @@ def test_existing_foreground_guard_when_edit_mask_is_on_then_refuse(mask):
         selection._require_foreground(view)
 
 
+@pytest.mark.parametrize("mode", ["current", "all", "handles"])
+def test_node_duplicator_when_edit_mask_is_on_then_refused_before_the_font_is_read(mask, mode):
+    from fontlabapp.contours.nodes.duplicator._capture import capture
+
+    shown = NS(occurrences=(NS(geometry_view=False, package=None, glyph=None, layer=NS(id=1)),))
+    with pytest.raises(ValueError, match=TEXT):
+        capture(mode, float("inf"), native=NS(), provider=lambda deadline: shown)
+
+
 def test_collect_when_edit_mask_is_on_then_only_a_background_plan_passes(mask):
     a = fow.glyph("A", {"L": [fow.Shape(fow.SQUARE)]})
     with pytest.raises(ValueError, match=TEXT):

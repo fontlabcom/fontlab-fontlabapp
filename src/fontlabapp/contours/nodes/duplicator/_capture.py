@@ -14,7 +14,9 @@ from typing import Any
 
 from fontlabapp.core.sharing import _content_locked
 from fontlabapp import _native
+from fontlabapp.core.edit_guards import require_foreground
 from fontlabapp.masters.layers.selection import (
+    _geometry_view,
     _geometry_view,
     _require_foreground,
     capture as selected_layers,
@@ -269,6 +271,8 @@ def capture(
     if not selected.occurrences:
         raise ValueError("Select a glyph layer before duplicating nodes.")
     first = selected.occurrences[0]
+    if not _geometry_view(first):  # a background that the caller names itself may be edited
+        require_foreground()
     package = first.package
     bound = {} if mode == "all" else {int(first.layer.id): (first.glyph, first.layer)}
     if mode == "all":

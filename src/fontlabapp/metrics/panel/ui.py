@@ -85,7 +85,7 @@ class MetricsPanel(QtGui.QDialog):
         self._override_for: frozenset[str] | None = None
         self._rebuild_cache: dict[frozenset[str], str] = {}
         self._facts: AutoFacts | None = None
-        self._component_notes: dict[tuple[str, str], str] = {}
+        self._component_notes: dict[tuple[Any, str, str], str] = {}
         palette = self.palette  # FontLab may pair a light Base with a light Text.
         palette.setColor(QtGui.QPalette.Text, palette.color(QtGui.QPalette.WindowText))
         self.setPalette(palette)
