@@ -16,7 +16,7 @@ under `src/fontlabapp`, except for Plugmix.
 | `masters/background/selection.py:50–51` | Check the first selected foreground occurrence only. |
 | `guides/perpendicular/selection.py:60–61` | Check the first selected guide target only. |
 | `masters/layers/navigation/native.py:81,141` | Compare public layer names and location coordinates separately from native data codes 96, 97 and 99. Verify the copied symbol and its neighbours. |
-| `plugins/snapshot.py:225–226` | Read the displayed layer for palettes and painting. Refresh reused instance layers on each poll and bypass the component and master caches for them. |
+| `plugins/snapshot.py:225–226` | Read the displayed layer for palettes and painting. Compare instance coordinates, shape IDs and width before refreshing. Bypass component and master caches for instances. |
 | Plugmix `src/fontlab_plugmix/snapshot.py:116` | Resolve the same slot for palettes and painting. Use the displayed master's metrics and omit another master's zones. |
 | Both packages, `tool.py`, `general.py`, `palettes/apply.py` | Check editability before tool selection, edit planning and Step and Repeat. |
 | `contours/raise_ascender/_capture.py:36` | Check the displayed slot in Selected mode and the stored targets in All mode. Retain the old unnamed-slot refusal on legacy hosts. |
@@ -44,6 +44,66 @@ Focused `./test.sh -q -rs` passed 3,708 tests with one Qt deprecation warning.
 Python 3.11 used a temporary uv cache and `HATCH_BUILD_NO_HOOKS=1` to avoid
 writes to read-only siblings. Independent review passed for all seven fixes.
 Live FontLab verification remains open.
+
+### Fix round 2 — App selection audit
+
+The shared reader and Near Miss keep readable occurrences in order and name
+skipped glyphs in the status bar. An all-intermediate selection reports why
+there is no layer to read. Writers refuse before mutation. Navigation needs
+a location matching a master. Raise Ascender's All layers mode excludes the
+generated `#instance` and still checks the stored targets.
+
+The table groups repeated reads in the same operation. Paths are relative to
+`src/fontlabapp`. All 20 callers using the default mode read the captured
+occurrences. A separate destination or an exported file does not change the
+selected layer.
+
+| Default reader | Use |
+| --- | --- |
+| `components/recipes/model.py:108,112,114` | Component recipes |
+| `contours/point_counts/native.py:126,130,132` | Contour point counts |
+| `contours/svg_path/native.py:71,75,79` | SVG path export |
+| `fonts/identity_tools/encoding_order/paste.py:97` | Insertion name for the order file |
+| `fontui/contour_selection.py:32` | Preview before a separately guarded selection change |
+| `fontui/teaching_writers/layer_metric_comparison.py:84,86,88` | Layer metrics comparison |
+| `fontui/teaching_writers/node_slope_and_handles.py:346` | Copy node data |
+| `masters/layers/compatibility/native.py:100,104,106` | Compatibility report |
+| `masters/layers/show_all/native.py:82,84` | Show All Layers proof |
+| `masters/node_report/native.py:100,104,106` | Node Report |
+| `masters/point_counts/native.py:56,58,60` | Master point counts |
+| `metrics/offset/capture.py:60,64,66` | Margin preview |
+| `metrics/tabular_width/model.py:124,128,130` | Tabular Width report |
+| `metrics/worksheet/capture.py:20,24,26` | Advance worksheet draft |
+| `proof/context.py:90,94` | Context proofs |
+| `studios/kerning_studio/selected_steal.py:245` | Default height only |
+| `studios/layer_manager/deliver.py:453` | Source names for another font |
+| `studios/layer_manager/twins.py:345` | Names for separately chosen masters |
+| `studios/mark_attachment/cursive.py:325` | Export a cursive sample |
+| `studios/proof_studio/session.py:37` | Selected names for Proof Studio |
+
+| Writer using `editing=True` | Use |
+| --- | --- |
+| `masters/background/native.py:32` | Scale and shift. Replace checks its first source in `masters/background/selection.py`. |
+| `contours/angularizzle/native.py:126`, `contours/nodes/duplicator/_capture.py:233`, `contours/selection/native.py:78` | Angularizzle, duplication, contour selection |
+| `fontui/node_editor/duplicate.py:210`, `fontui/outline_editing.py:210,321` | Node and outline edits |
+| `fontui/outline_routes/` | `align_and_distribute.py:362`, `curve_all_straights.py:163`, `overlap_nodes.py:196`, `reflect_horizontally.py:221`, `reflect_vertically.py:221`, `rotate_selection.py:219`, `straighten_all_curves.py:159` |
+| `plugins/snapshot.py:310` | Filter targets |
+| `studios/kerning_studio/` | `current_pair.py:29`, `selected_delete.py:23`, `selected_steal.py:141` |
+
+Regression tests failed before each fix. Background scale and shift failed
+the lock check while replace already passed. Tests now cover mixed and
+all-null reports, stored-layer writes with a generated instance present,
+unchanged and changed palette polls, and master versus intermediate navigation.
+
+The focused App gate passed 3,736 tests with one Qt deprecation warning.
+Full `./test.sh` exited 1 with 17,170 passed, 22 skipped, 227 warnings,
+3 failures and 8 errors. All 11 IDs occur in `baseline-app-failures.txt`.
+The remaining failures concern API names, the lifecycle source comparison
+and shim generation. The eight errors concern the UI reader source comparison.
+Nine baseline failures did not recur. No new failures or errors appeared.
+Independent review passed. The sandbox blocked the requested graph path,
+so the audit used the older `lanes-c` index and current source searches.
+Live FontLab status display and instance invalidation remain unverified.
 
 ## 2026-11-24 — Release and planning review
 

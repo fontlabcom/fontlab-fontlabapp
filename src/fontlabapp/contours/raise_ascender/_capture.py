@@ -11,7 +11,7 @@ from fontlabapp.contours.raise_ascender.model import check, number
 
 
 def selected(all_layers: bool, deadline: float) -> tuple:
-    """All mode uses the first parent. Selected mode uses each displayed layer."""
+    """All mode uses the first glyph's stored layers. Selected mode uses displayed layers."""
     document = selection._document(deadline)
     package, rows = document.package, []
     if document.context[2] == "font":
@@ -52,6 +52,8 @@ def selected(all_layers: bool, deadline: float) -> tuple:
         rows = []
         for layer in glyph.layers:
             check(deadline)
+            if getattr(layer, "name", None) == "#instance":
+                continue
             if type(layer.isMaskLayer) is not bool:
                 raise ValueError("Unreadable background role.")
             if not layer.isMaskLayer:

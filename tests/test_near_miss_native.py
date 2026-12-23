@@ -261,6 +261,14 @@ def test_editor_reads_each_presentation_even_when_read_only(monkeypatch) -> None
     rows = n.capture()
     assert [row.master for row in rows] == ["Bold", "Regular"]
     assert rows[0].horizontal == (150,) and not rows[0].paths
+    messages = []
+    window = S(statusBar=lambda: S(showMessage=messages.append))
+    monkeypatch.setattr(
+        n.selection, "_native", lambda name: S(MainWindow=lambda: window)
+    )
     slots[0].activeLayer = None
-    with pytest.raises(ValueError, match="layer"):
+    assert [row.master for row in n.capture()] == ["Regular"]
+    assert "Skipped a" in messages[-1]
+    slots[1].activeLayer = S(isNull=True)
+    with pytest.raises(ValueError, match="All selected.*intermediate"):
         n.capture()

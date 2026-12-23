@@ -194,6 +194,7 @@ class ActiveGlyph:
     package: Any
     glyph: Any
     layer: Any
+    location: Any = None
 
 
 def active_glyph(
@@ -226,11 +227,13 @@ def active_glyph(
                 return None
             resolve = editable_layer if editing else presented_layer
             layer = resolve(info, legacy_master=package.master)
-            return (
-                None
-                if layer is None or layer.isNull
-                else ActiveGlyph(package, glyph, layer)
-            )
+            if layer is None or layer.isNull:
+                return None
+            if getattr(layer, "name", None) == "#instance":
+                symbol = getattr(info, "symbol", None)
+                if getattr(symbol, "hasLocation", False):
+                    return ActiveGlyph(package, glyph, layer, symbol.location)
+            return ActiveGlyph(package, glyph, layer)
     return None
 
 
@@ -238,6 +241,34 @@ def _revision(glyph: Any) -> Any:
     """Read ``glyph.lastModified`` as epoch milliseconds when it is a QDateTime."""
     stamp = glyph.lastModified
     return stamp.toMSecsSinceEpoch() if hasattr(stamp, "toMSecsSinceEpoch") else stamp
+
+
+def _instance_key(
+    active: ActiveGlyph, items: Callable[[Callable[[], Any]], list[Any]]
+) -> tuple[Any, ...]:
+    """Track a reused #instance without walking contours or copying geometry."""
+    location = active.location
+    if location is None and hasattr(active.package, "location"):
+        location = active.package.location()
+    coordinates = ()
+    if location is not None:
+        # Native flLocation supports indexed reads even when it lacks keys().
+        keys = (
+            location.keys()
+            if hasattr(location, "keys")
+            else (axis.shortName for axis in active.package.axes)
+        )
+        coordinates = tuple(sorted((key, location[key]) for key in keys))
+    # package.location() may still give the key master. assignFgLayerContent
+    # replaces the shapes even when both layer ID and width stay the same.
+    shapes = items(lambda: getattr(active.layer, "shapes", ()))
+    shape_ids = tuple(getattr(shape, "id", None) for shape in shapes)
+    return (
+        getattr(active.layer, "id", None),
+        coordinates,
+        shape_ids,
+        getattr(active.layer, "advanceWidth", None),
+    )
 
 
 def palette_key(
@@ -248,12 +279,16 @@ def palette_key(
     """Read a cheap revision and node-selection key without a full snapshot."""
     if active is None:
         return None
-    if getattr(active.layer, "name", None) == "#instance":
-        # FontLab reuses this layer without changing the glyph revision.
-        return (object(),)
     if items is None:
         items = import_module("fontlabapp.qt.safe").qt_list
-    revision = _revision(active.glyph)
+    base = (
+        int(active.package.fgId),
+        int(active.glyph.id),
+        str(active.package.master),
+        _revision(active.glyph),
+    )
+    if getattr(active.layer, "name", None) == "#instance":
+        return (*base, "#instance", _instance_key(active, items))
     # This checks every native node each tick; keep capture itself behind the key.
     selected = []
     for shape in items(lambda: active.layer.shapes):
@@ -262,10 +297,7 @@ def palette_key(
         for contour in items(lambda shape=shape: shape.contours):
             selected.append(tuple(bool(node.selected) for node in items(contour.nodes)))
     return (
-        int(active.package.fgId),
-        int(active.glyph.id),
-        str(active.package.master),
-        revision,
+        *base,
         tuple(selected),
         getattr(active.layer, "id", None),
         getattr(active.layer, "name", None),

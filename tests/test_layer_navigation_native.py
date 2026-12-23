@@ -161,13 +161,15 @@ def test_navigation_replaces_slot_location_and_restores_shared_layer(
 
     monkeypatch.setattr(Symbol, "setLayerOverride", set_layer, raising=False)
     state = native(monkeypatch)
+    state.package.masters.append("Bold")
     state.active.activeLayer = state.glyph.layers[1]
+    state.active.activeLayer.name = "Bold"
     original = state.active.symbol
     original.location = {"Weight": 600}
     original.hasLocation = True
     original.attrs.update({96: 1, 97: 2, 99: {"Weight": QPointF(600, 600)}})
     target = deepcopy(state.glyph.layers[1])
-    target.id, target.name, target.shapes[0].id = 3, "Final", 103
+    target.id, target.name, target.shapes[0].id = 3, "Bold.Final", 103
     target.isLocked = True
     state.glyph.layers.append(target)
     result = next_layer()
@@ -176,9 +178,24 @@ def test_navigation_replaces_slot_location_and_restores_shared_layer(
     assert original.location == {"Weight": 600}
     assert state.active.symbol.attrs == {150: "private"}
     assert state.active.symbol.location is None
-    assert state.active.symbol.layerName == "Final"
+    assert state.active.symbol.layerName == "Bold.Final"
     assert state.glyph.activeLayer.id == 1
     assert not state.active.isEditable
+
+
+@pytest.mark.parametrize("layer", [None, NS(isNull=True)])
+def test_navigation_refuses_intermediate_location_before_writing(
+    monkeypatch: pytest.MonkeyPatch, layer: NS | None
+) -> None:
+    state = native(monkeypatch)
+    state.active.symbol.hasLocation = True
+    state.active.symbol.location = {"wt": 525}
+    state.active.activeLayer = layer
+    state.active.isEditable = False
+    result = next_layer()
+    assert result.status == "refused" and not state.calls
+    assert "intermediate location" in result.reason.lower()
+    assert "matches a master" in result.reason.lower()
 
 
 def test_navigation_refuses_stale_location_after_write(

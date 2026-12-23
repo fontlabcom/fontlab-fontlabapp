@@ -30,15 +30,20 @@ class LayerEditRefused(ValueError):
 
 def editable_layer(info: Any, *, legacy_master: str | None = None) -> Any:
     """Refuse a read-only occurrence before an editing command can target it."""
+    layer = presented_layer(info, legacy_master=legacy_master)
+    if layer is None or getattr(layer, "isNull", False):
+        if hasattr(info, "activeLayer"):
+            raise LayerEditRefused(
+                "No layer is available at this intermediate location. "
+                "Choose a location that matches a master."
+            )
+        raise LayerEditRefused(
+            "The displayed layer disappeared. Choose a layer and try again."
+        )
     if not getattr(info, "isEditable", True):
         raise LayerEditRefused(
             "The displayed layer is an instance, locked or automatic. "
             "Choose an editable layer and try again."
-        )
-    layer = presented_layer(info, legacy_master=legacy_master)
-    if layer is None or getattr(layer, "isNull", False):
-        raise LayerEditRefused(
-            "The displayed layer disappeared. Choose a layer and try again."
         )
     return layer
 

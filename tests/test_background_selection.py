@@ -3,9 +3,11 @@
 
 from time import monotonic
 
-import fontlabapp.masters.background.selection as api
 import pytest
 import test_layer_selection as common
+
+import fontlabapp.masters.background.selection as api
+from fontlabapp.masters.background.native import Backend
 
 
 @pytest.fixture
@@ -60,6 +62,19 @@ def test_editor_background_uses_first_slot_override_and_refuses_instance(source)
     info.isEditable = False
     with pytest.raises(ValueError, match="instance"):
         api.capture(monotonic() + 2)
+
+
+@pytest.mark.parametrize("mode", ["scale", "shift", "replace"])
+def test_default_background_provider_refuses_locked_foreground(
+    source, mode: str
+) -> None:
+    source.workspace.activeFontPanel = None
+    info = source.info()
+    info.activeLayer = source.bold
+    info.isEditable = False
+    source.records[:] = [info]
+    with pytest.raises(ValueError, match="locked"):
+        Backend()._selection(mode, monotonic() + 2)
 
 
 def test_empty_font_and_editor_selections_have_no_fallback(source):

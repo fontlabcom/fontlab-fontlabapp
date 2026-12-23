@@ -344,6 +344,7 @@ def test_palette_active_glyph_and_selection_key_follow_current_master():
     assert resolve_source(info).layer is info.activeLayer
     assert palette_key(shown) != palette_key(named)
     previous = palette_key(shown)
+    assert palette_key(shown) == previous
     info.activeLayer.advanceWidth = 720
     assert palette_key(shown) != previous, "FontLab reuses the same instance layer"
     info.activeLayer = None

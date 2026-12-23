@@ -54,6 +54,11 @@ class Backend:
             raise ValueError("Unsupported native symbol data profile")
 
     def capture(self, *, for_edit: bool = True) -> Capture:
+        """Capture the displayed layer for navigation.
+
+        A per-glyph location must match a master. Navigation refuses an
+        intermediate location because it supplies no layer to start from.
+        """
         native = self.native
         package = native.CurrentFont()
         workspace = native.flWorkspace.instance()

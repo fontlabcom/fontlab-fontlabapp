@@ -287,6 +287,68 @@ def test_palette_host_toggle_timer_refresh_key_and_title_close(
     assert Timer.instances[0].deleted and host.actions == {} and errors == []
 
 
+@pytest.mark.parametrize("explicit", [True, False])
+def test_instance_palette_polls_only_when_location_changes(
+    tmp_path, monkeypatch, glyph, explicit
+):
+    import fontlabapp.plugins.palettes.host as module
+
+    host, _, _, errors = palette_host(tmp_path, monkeypatch)
+    weights = {"wt": (400, 450)}
+
+    class Location:
+        # Native flLocation may only support lookup by axis short name.
+        def __getitem__(self, key):
+            return weights[key]
+
+    package = NS(
+        fgId=2,
+        master="Regular",
+        isNull=False,
+        axes=[NS(shortName="wt")],
+        location=lambda: {"wt": 400} if explicit else Location(),
+    )
+    layer = NS(
+        isNull=False, name="#instance", id=37, advanceWidth=720, shapes=[NS(id=1)]
+    )
+    info = NS(
+        isActive=True,
+        glyph=NS(id=7, package=package, lastModified=42, isNull=False),
+        activeLayer=layer,
+        symbol=NS(hasLocation=explicit, location=weights if explicit else None),
+    )
+    block = NS(glyphsCount=lambda: 1, getGlyphAt=lambda index: info)
+    canvas = NS(isNull=False, textBlocks=lambda: [block])
+    workspace = NS(
+        currentPackage=package, activeFontPanel=None, getActiveCanvas=lambda: canvas
+    )
+    host.services.fontlab.flWorkspace = NS(instance=lambda: workspace)
+    captures, updates = [], []
+
+    def capture(source, **kwargs):
+        captures.append(source.layer)
+        return glyph
+
+    monkeypatch.setattr(module.snapshot, "capture", capture)
+    host.toggle("step_and_repeat")
+    plugin = host.panels["step_and_repeat"].plugin
+    monkeypatch.setattr(plugin, "refresh", updates.append)
+    for count, weight in enumerate((450, 600), start=1):
+        weights["wt"] = (400, weight)
+        host.timer.timeout.emit()
+        host.timer.timeout.emit()
+        assert not errors
+        assert captures == [layer] * count
+        assert updates == [glyph] * count
+    # The package may still expose the key master when interpolation rebuilds
+    # the layer at a different location with the same advance width.
+    layer.shapes = [NS(id=2)]
+    host.timer.timeout.emit()
+    host.timer.timeout.emit()
+    assert captures == [layer] * 3 and updates == [glyph] * 3
+    host.close()
+
+
 def test_palette_shows_when_close_filter_base_is_missing(tmp_path, monkeypatch):
     qt = fake_qt()
     del qt.private

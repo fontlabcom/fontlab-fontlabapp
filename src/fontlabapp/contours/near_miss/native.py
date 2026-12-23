@@ -38,13 +38,16 @@ def _parents(deadline: float) -> tuple:
                 info = block.getGlyphAt(index)
                 if info is not None and (info.isSelected or info.isActive):
                     slots.append((info.glyph, info))
-    layers, identities = [], []
+    layers, identities, skipped = [], [], []
     for glyph, info in slots:
         selection._check(deadline)
         if glyph is None or glyph.isNull or int(glyph.package.id) != int(package.id):
             raise ValueError("A selected glyph is missing or belongs to another font.")
         if hasattr(info, "activeLayer"):
             layer = scripting.presented_layer(info)
+            if layer is None or layer.isNull:
+                skipped.append(str(glyph.name))
+                continue
         else:
             owned = glyph.layers
             layer = owned[0] if owned else None
@@ -65,6 +68,7 @@ def _parents(deadline: float) -> tuple:
         tuple(layers),
         tuple(identities),
         document.carriers,
+        tuple(skipped),
     )
 
 
@@ -157,7 +161,7 @@ def _paths(layer: Any, deadline: float) -> tuple:
 
 def _read(selected: tuple, deadline: float) -> tuple:
     """Read each captured layer against its own associated master."""
-    _context, package, layers, identities, _ = selected
+    _context, package, layers, identities, _, _ = selected
     data = _native("fontpr").call("get_font_info", font_id=scripting.font_id(package))
     if not isinstance(data, dict):
         raise TypeError("Unreadable native font info.")
@@ -188,11 +192,12 @@ def capture() -> tuple[report.Glyph, ...]:
     """Fence all selection, layer geometry and master values twice.
 
     Python checkpoints bound two seconds; native calls are not preemptible.
-    No partial result or active-master substitution is returned on any failure.
+    Name any intermediate slots without a layer. Never substitute the active master.
     """
     deadline = monotonic() + 2.0
     first = _parents(deadline)
     if not first[2]:
+        selection._report_skipped(first[5], False)
         raise ValueError("Select glyphs before running Close But No Cigar.")
     rows = _read(first, deadline)
     second = _parents(deadline)
@@ -203,10 +208,13 @@ def capture() -> tuple[report.Glyph, ...]:
     if (
         (first[0], first[3]) != (second[0], second[3])
         or (second[0], second[3]) != (final[0], final[3])
+        or first[5] != second[5]
+        or second[5] != final[5]
         or rows != repeated
         or final[0] != context
     ):
         raise ValueError(
             "Font, selection, layers, masters or geometry changed; refresh."
         )
+    selection._report_skipped(final[5], True)
     return rows[0]
