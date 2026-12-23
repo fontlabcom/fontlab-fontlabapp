@@ -20,7 +20,7 @@ from typing import Any
 
 from PythonQt import QtCore, QtGui
 
-from fontlabapp.core.scripting import ALL_ATTACHED, ATTACHED_HELP, ATTACHED_NOTE
+from fontlabapp.core.scripting import ALL_ATTACHED, ATTACHED_HELP, _all_kept, _is_kept
 
 from .._kerning_ui import check, combo, get, row
 from . import _shared
@@ -234,10 +234,12 @@ class OffsetsPanel(_shared.ComponentPanel):
         return plan
 
     def summary(self, plan: Any) -> str:
-        if not plan.work and any(row.new == ATTACHED_NOTE for _, row in plan.rows):
-            if any(row.new != ATTACHED_NOTE for _, row in plan.rows):
+        kept = [row.new for _, row in plan.rows if _is_kept(row.new)]
+        if not plan.work and kept:
+            text = _all_kept(kept)
+            if text == ALL_ATTACHED and len(kept) < len(plan.rows):
                 return "All proposed moves are attached by anchors. Move the anchors instead."
-            return ALL_ATTACHED
+            return text
         return super().summary(plan)
 
     def editor(self) -> Any:

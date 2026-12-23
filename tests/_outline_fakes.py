@@ -10,6 +10,7 @@ Why: a test can prove a scan or a plan wrote nothing, and that a fix wrote
 exactly the planned layers inside one history step.
 """
 
+from itertools import count
 from types import SimpleNamespace
 
 from _contour_fakes import Glyph, Native, Package, Pin
@@ -157,6 +158,9 @@ class OContour:
         return id(other) in self.within
 
 
+_ids = count(1)
+
+
 class OShape:
     @property
     def contentLocked(self):
@@ -170,7 +174,7 @@ class OShape:
     def __init__(
         self, contours=(), *, component=None, refs=1, transform=None, log=None
     ):
-        self.contours = list(contours)
+        self.contours, self.id = list(contours), next(_ids)
         self.isComponent = component is not None
         self.shapeData = SimpleNamespace(referenceCount=refs, componentGlyph=component)
         self.transform, self.log = transform, log if log is not None else []

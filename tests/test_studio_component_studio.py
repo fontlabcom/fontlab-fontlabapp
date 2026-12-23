@@ -24,6 +24,7 @@ from types import SimpleNamespace as NS
 import pytest
 from _component_studio_originals import ORIGINALS
 from _studio_qt import replace_text, studio_qt  # noqa: F401 - fixture
+from _vfj import serve_vfj
 
 PKG = "fontlabapp.studios.component_studio"
 ROOT = Path(__file__).resolve().parents[1]
@@ -344,6 +345,7 @@ def opened(studio_qt, monkeypatch):  # noqa: F811
             return lambda *args: self.calls.append((name, *args))
 
     monkeypatch.setattr(writer, "_native", native)
+    serve_vfj(monkeypatch)
     import fontlabapp.core.edit_guards as edit_guards
 
     monkeypatch.setattr(edit_guards, "pending_updates", lambda native=None: ())
@@ -776,10 +778,26 @@ def test_offsets_when_attachment_changes_since_preview_then_no_write(
     assert not app.history.calls
 
 
-def test_offsets_when_unreadable_then_keep_readback(opened, monkeypatch):
+def test_offsets_when_component_data_is_unreadable_then_glyph_is_kept(opened, monkeypatch):
     from fontlabapp.components import creation
 
     monkeypatch.setattr(creation, "_glyph_data", lambda owner, glyph: {})
+    app = opened(selection=("Aacute",))
+    panel = app.panels["Offsets"]
+    assert "component data could not be read, kept" in rows(panel)[0][2]
+    assert not panel.apply() and not app.history.calls
+
+
+def test_offsets_when_component_is_locked_then_it_stays(opened, monkeypatch):
+    stored = serve_vfj(monkeypatch)
+    stored.locked.add(("Aacute", "Bold", "acute"))
+    app = opened(selection=("Aacute",))
+    panel = app.panels["Offsets"]
+    assert rows(panel)[1][2][-1] == "locked component, kept"
+    assert not panel.apply() and not app.history.calls
+
+
+def test_offsets_when_component_snaps_back_then_reported(opened, monkeypatch):
     app = opened(selection=("Aacute",))
     panel = app.panels["Offsets"]
     layer = app.pkg.layer("Aacute", "Bold")

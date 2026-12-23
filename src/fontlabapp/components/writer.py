@@ -75,6 +75,7 @@ from typing import Any
 import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
 from fontlabapp import _native
 from fontlabapp.core import linked_metrics as links
+from fontlabapp.core.sharing import sharing_operation
 from fontlabapp.masters.layers.writer import (
     EPSILON,
     Change,
@@ -129,6 +130,7 @@ def shape_index(layer: Any, shape_id: Any) -> int:
     raise ValueError("A component changed since the scan; press Reload selection.")
 
 
+@sharing_operation()
 def collect(glyphs: Iterable[Any], masters: Iterable[str], planner: Planner) -> Plan:
     """Run `planner` on every editable layer. Auto layers are listed, never edited."""
     plan = Plan()
@@ -263,15 +265,23 @@ class MoveEditor(Editor):
     def planned(
         package: Any, glyph: Any, layer: Any, changes: list[Change]
     ) -> list[Change]:
-        """Keep attached offsets out of both the preview and live write lists."""
-        from fontlabapp.core.scripting import ATTACHED_NOTE, attached_component_ids
+        """Keep attached and locked offsets out of both the preview and live write lists.
 
-        if not any(row.edit is not None for row in changes):
+        Marks and changed bases do not count here: placing a mark is what Align
+        By Anchor is for, and an offset is copied, not derived from the base.
+        """
+        from fontlabapp.core.scripting import UNKNOWN_NOTE, _kept_components
+
+        moved = {row.edit[0] for row in changes if row.edit is not None}
+        if not moved:
             return changes
-        attached = attached_component_ids(package, glyph, layer)
+        shapes = [shape for shape in components(layer) if shape.id in moved]
+        kept = _kept_components(package, glyph, layer, shapes, marks=False)
+        if kept is None:
+            return [Change("layer", "", UNKNOWN_NOTE)]
         return [
-            Change(row.name, row.old, ATTACHED_NOTE, key=row.edit[0])
-            if row.edit is not None and row.edit[0] in attached
+            Change(row.name, row.old, kept[row.edit[0]], key=row.edit[0])
+            if row.edit is not None and row.edit[0] in kept
             else row
             for row in changes
         ]

@@ -171,3 +171,66 @@ def test_shift_when_width_link_then_common_shift_needs_matching_advance():
         links.shift(before, layer)
     layer.advanceWidth += 30
     assert links.shift(before, layer) == 30
+
+
+def linked_component(dx, dy):
+    """A linked layer with one square and one component, and its captured plan."""
+    shapes = [NShape([square([])]), NShape(component=True, transform=T(dx=dx, dy=dy))]
+    layer = NLayer("B", "Regular", shapes, log=[])
+    layer.metricsLeft = "=H"
+    return layer, links.capture(layer)
+
+
+def store(layer, component):
+    """The link moved the square by 10; the component is stored as given."""
+    for node in layer.nodes():
+        node.x += 10
+    layer.shapes[1].transform = component
+
+
+@pytest.mark.parametrize(
+    ("want", "got", "fits"),
+    [
+        ((50.6, 0), (61, 0), True),  # 60.6 stored as 61
+        ((50.6, 0.4), (61, 0), True),
+        ((50.6, 0), (62, 0), False),
+        ((50.6, 0), (60.7, 0), False),  # not a whole number: FontLab did not round it
+        ((50, 0), (61, 0), False),
+        ((50.6, 0), (61, 1), False),
+    ],
+)
+def test_shift_when_fractional_component_offset_is_rounded_then_only_rounding_passes(want, got, fits):
+    """The square moved by 10, so the offset is checked against 60.6."""
+    layer, before = linked_component(*want)
+    store(layer, T(dx=got[0], dy=got[1]))
+    if fits:
+        assert links.shift(before, layer, 1e-6) == pytest.approx(10)
+    else:
+        with pytest.raises(ValueError):
+            links.shift(before, layer, 1e-6)
+
+
+def test_shift_when_component_matrix_changes_then_no_rounding_is_allowed():
+    layer, before = linked_component(50.6, 0)
+    store(layer, T(dx=61, m11=0.9))
+    with pytest.raises(ValueError):
+        links.shift(before, layer, 1e-6)
+
+
+@pytest.mark.parametrize(("stored", "fits"), [(61, True), (62, False)])
+def test_check_moves_when_link_rounds_component_offset_then_accepted(stored, fits):
+    from fontlabapp.studios import _contours
+
+    layer, _ = linked_component(0, 0)
+    component, whole = layer.shapes[1], NShape(component=True, transform=T(dx=20))
+    layer.shapes.append(whole)
+    moves = _contours._SelectionMoves()
+    placed = [(component, (1, 0, 0, 1, 50.6, 0))]
+    moves.expected = links.planned(layer, moves, placed)
+    store(layer, T(dx=stored))
+    whole.transform = T(dx=30)
+    if fits:
+        _contours.check_moves(layer, moves, placed)
+    else:
+        with pytest.raises(RuntimeError, match="Undo"):
+            _contours.check_moves(layer, moves, placed)

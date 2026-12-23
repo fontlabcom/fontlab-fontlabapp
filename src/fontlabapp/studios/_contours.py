@@ -19,6 +19,7 @@ import math
 from collections.abc import Callable, Iterable, Sequence
 from typing import Any
 
+from fontlabapp.core.linked_metrics import _component_placed
 from fontlabapp.core.sharing import _content_locked
 import fontlabapp.core.sharing as sharing
 from fontlabapp.core import linked_metrics as links
@@ -123,10 +124,7 @@ def check_moves(
                 f"{layer.name}: a node differs from the plan. {UNDO_HINT}"
             )
     for shape, matrix in placed:
-        now = matrix_of(shape.transform)
-        # FontLab rounds component offsets to whole units.
-        near = (1e-6,) * 4 + (0.5 + 1e-6,) * 2
-        if any(abs(a - b) > e for a, b, e in zip(now, matrix, near, strict=True)):
+        if not _component_placed(matrix, matrix_of(shape.transform)):
             raise RuntimeError(f"Component placement differs. {UNDO_HINT}")
 
 

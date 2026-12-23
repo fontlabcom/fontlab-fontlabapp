@@ -440,3 +440,22 @@ def test_studio_cannot_preview_embedded_background_as_foreground(composition):
         c.task.preview()
     assert not c.task.ready()
     assert not any(call[0] == "load" for call in c.calls)
+
+
+def test_preview_when_selection_changed_then_glyph_list_follows_it(composition):
+    """The panel plans the glyphs of the selection that Preview captured."""
+    task, seen = composition.task, []
+    panel = task.panel
+    captured = NS(occurrences=(NS(glyph=composition.pkg.findName("B")),))
+    options = {**panel.options(), "selected_layers": {("B", "Regular")}}
+    panel.options = lambda: options
+    panel.capture_layers = lambda: captured
+
+    def follow(selected):
+        seen.append(selected)
+        panel.glyphs = [row.glyph for row in selected.occurrences]
+
+    panel._follow_selection = follow
+    composition.shell.preview_button.click()
+    assert seen == [captured]
+    assert [row[0] for row in task.signature()[3]] == ["B"]

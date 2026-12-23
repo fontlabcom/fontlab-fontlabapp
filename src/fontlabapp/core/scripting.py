@@ -942,88 +942,193 @@ ATTACHED_HELP = (
 )
 
 
-def attached_component_ids(package: Any, glyph: Any, layer: Any) -> set[int]:
-    """Match VFJ attachments by layer, element index and base, never by name alone."""
-    from fontlabapp.components.creation import _elements, _glyph_data
-
-    try:
-        elements = _elements(_glyph_data(package, glyph), layer)
-    except (AttributeError, TypeError, ValueError, RuntimeError):
-        return set()
-    if not elements:
-        return set()
-    shapes = layer.shapes
-    if len(elements) != len(shapes):
-        return set()
-    attached = set()
-    for shape, element in zip(shapes, elements, strict=True):
-        if not shape.isComponent or not isinstance(element, dict):
-            continue
-        component = element.get("component")
-        if (
-            isinstance(component, dict)
-            and component.get("attached") is True
-            and component.get("glyphName") == str(shape.shapeData.componentGlyph)
-        ):
-            attached.add(shape.id)
-    return attached
+#: Notes of components that stay as they are.
+LOCKED_NOTE = "locked component, kept"
+UNKNOWN_NOTE = "component data could not be read, kept"
+ALL_LOCKED = "All components are locked. Unlock them in Component Studio first."
+ALL_KEPT = "All components stay as they are. The table gives the reasons."
 
 
-def _is_mark(layer: Any) -> bool:
-    """Whether a base layer has a mark anchor such as ``_top``."""
-    return any(str(anchor.name).startswith("_") for anchor in layer.anchors)
+def _is_kept(note: Any) -> bool:
+    """Whether a row's note says why a component stays as it is."""
+    return note in (ATTACHED_NOTE, LOCKED_NOTE, UNKNOWN_NOTE) or str(note).startswith("uses ")
 
 
-def _anchored_component_ids(package: Any, glyph: Any, layer: Any) -> set[int]:
-    """Attached components and marks: FontLab places both by anchors.
+def _all_kept(notes: Any) -> str:
+    """Status text when every component in the plan stays as it is."""
+    found = set(notes)
+    if found == {ATTACHED_NOTE}:
+        return ALL_ATTACHED
+    return ALL_LOCKED if found == {LOCKED_NOTE} else ALL_KEPT
 
-    FontLab does not flag a lone mark (``ringcomb`` in ``ring``) as attached,
-    but re-places it in dependent glyphs, and Undo does not restore those.
+
+def _component_states(
+    package: Any, glyph: Any, layer: Any
+) -> list[tuple[int, bool, bool]] | None:
+    """``(shape id, attached, locked)`` per component from the glyph VFJ; None when unknown.
+
+    ``contentLocked`` is True for every component, so only the stored ``locked``
+    key tells the user's own lock. The data counts only when its elements match
+    the layer's shapes one to one with the same base names. A mask view shares
+    its owner's name, so the data does not describe it. Inside
+    ``sharing.sharing_operation`` each glyph is exported once for all layers,
+    and only these facts are kept, never the VFJ.
     """
-    found = attached_component_ids(package, glyph, layer)
-    for shape in layer.shapes:
-        if not shape.isComponent or shape.id in found:
-            continue
-        base = package.findName(str(shape.shapeData.componentGlyph))
-        if base is None or base.isNull:
-            continue
-        if any(str(b.name) == str(layer.name) and _is_mark(b) for b in base.layers):
-            found.add(shape.id)
-    return found
+    from fontlabapp.components.creation import _glyph_data
+    from fontlabapp.core import sharing
+
+    shapes = list(layer.shapes)
+    if not any(shape.isComponent for shape in shapes):
+        return []
+    if getattr(layer, "isGeometryView", False) is True:
+        return None
+    memo = {} if sharing._components is None else sharing._components
+    key = (getattr(package, "id", None), str(glyph.name))
+    if key not in memo:
+        data, facts = _glyph_data(package, glyph), {}
+        for entry in data.get("layers", None) or ():
+            if not isinstance(entry, dict) or str(entry.get("name")) in facts:
+                continue
+            facts[str(entry.get("name"))] = rows = []
+            for element in entry.get("elements", None) or ():
+                element = element if isinstance(element, dict) else {}
+                part = element.get("component")
+                part = part if isinstance(part, dict) else {}
+                rows.append((
+                    str(part.get("glyphName", "")),
+                    part.get("attached") is True,
+                    element.get("locked") is True,
+                ))
+        memo[key] = facts
+    rows = memo[key].get(str(layer.name), ())
+    if len(rows) != len(shapes):
+        return None
+    states = []
+    for shape, (base, attached, locked) in zip(shapes, rows, strict=True):
+        if base != (str(shape.shapeData.componentGlyph) if shape.isComponent else ""):
+            return None
+        if shape.isComponent:
+            states.append((shape.id, attached, locked))
+    return states
 
 
-def _composite_note(package: Any, glyph: Any, layer: Any, names: Any) -> str:
-    """Why a whole-layer transform must leave a composite alone, or "".
+def attached_component_ids(package: Any, glyph: Any, layer: Any) -> set[int] | None:
+    """Components attached by anchors; None when the component data is unknown."""
+    states = _component_states(package, glyph, layer)
+    return None if states is None else {key for key, attached, _ in states if attached}
 
-    FontLab positions attached components from anchors and overwrites their
-    transform. It also re-places marks (a base glyph with an anchor such as
-    ``_top``) when they change, and Undo does not bring them back. A component whose base glyph is in ``names`` already follows its
-    base, so transforming it as well would apply the change twice.
+
+def _locked_component_ids(package: Any, glyph: Any, layer: Any) -> set[int]:
+    """Components the user locked. Unknown data gives none: ask ``attached_component_ids`` first."""
+    states = _component_states(package, glyph, layer)
+    return {key for key, _, locked in states or () if locked}
+
+
+class _LayerPlans:
+    """Plan each glyph layer of one command once, bases before the composites that ask.
+
+    ``changes`` answers whether a base really changes on a layer. A chosen
+    glyph that is kept, or that has nothing to change, does not. In a component
+    loop the glyph that is still being planned counts as changed, so every
+    glyph in the loop is kept.
     """
-    components = [shape for shape in layer.shapes if shape.isComponent]
-    if not components or getattr(layer, "isGeometryView", False) is True:
-        return ""
-    todo = [str(shape.shapeData.componentGlyph) for shape in components]
-    seen: set[str] = set()
+
+    def __init__(self) -> None:
+        self.start()
+
+    def start(self, plan: Any = None, changed: Any = None, names: Any = ()) -> None:
+        """Bind ``plan(name, master)`` and ``changed(result)``; without them no base changes."""
+        self._plan, self._changed, self._names = plan, changed, frozenset(names)
+        self._done: dict[tuple[str, str], Any] = {}
+        self._active: set[tuple[str, str]] = set()
+
+    def result(self, name: str, master: str) -> Any:
+        key = name, master
+        if key not in self._done:
+            self._active.add(key)
+            self._done[key] = self._plan(name, master)
+            self._active.discard(key)
+        return self._done[key]
+
+    def changes(self, name: str, master: str) -> bool:
+        if name not in self._names:
+            return False
+        if (name, master) in self._active:
+            return True
+        return bool(self._changed(self.result(name, master)))
+
+
+def _base_note(package: Any, master: str, name: str, changes: Any = None) -> str:
+    """Why a component of ``name`` must stay as it is, or "". Nested bases count.
+
+    A component already follows a base that ``changes(name, master)``, so
+    changing it as well would apply the change twice. FontLab re-places a mark
+    (a glyph with an anchor such as ``_top``) in dependent glyphs, and Undo
+    does not bring it back; it does not flag a lone mark as attached.
+    """
+    todo, seen = [name], set()
     while todo:
         name = todo.pop()
         if name in seen:
             continue
         seen.add(name)
-        if name in names:
+        if changes is not None and changes(name, master):
             return f"uses {name}, which is also selected, kept"
         base = package.findName(name)
         if base is None or base.isNull:
             continue
-        for other in base.layers:
-            if str(other.name) == str(layer.name):
-                if _is_mark(other):
-                    return f"uses the mark {name}, which FontLab places by anchors, kept"
-                todo += [str(s.shapeData.componentGlyph) for s in other.shapes if s.isComponent]
-    # Last, because it exports the whole glyph.
-    if attached_component_ids(package, glyph, layer):
-        return "attached components follow their base glyphs, kept"
+        for layer in base.layers:
+            if str(layer.name) != master:
+                continue
+            if any(str(anchor.name).startswith("_") for anchor in layer.anchors):
+                return f"uses the mark {name}, which FontLab places by anchors, kept"
+            todo += [str(s.shapeData.componentGlyph) for s in layer.shapes if s.isComponent]
     return ""
+
+
+def _kept_components(
+    package: Any, glyph: Any, layer: Any, shapes: Any, changes: Any = None, *, marks: bool = True
+) -> dict[int, str] | None:
+    """``{shape id: note}`` for the components in ``shapes`` that must stay; None when unknown.
+
+    ``marks`` False leaves out the rules about the base glyph.
+    """
+    from fontlabapp.core import sharing
+
+    kept = {}
+    for shape in shapes if marks else ():
+        base = str(shape.shapeData.componentGlyph)
+        if note := _base_note(package, str(layer.name), base, changes):
+            kept[shape.id] = note
+    # Last, because it exports the whole glyph.
+    rest = [shape.id for shape in shapes if shape.id not in kept]
+    if rest:
+        with sharing.sharing_operation():  # one export for both questions
+            attached = attached_component_ids(package, glyph, layer)
+            locked = _locked_component_ids(package, glyph, layer)
+        if attached is None:
+            return None
+        kept |= {key: LOCKED_NOTE for key in rest if key in locked}
+        kept |= {key: ATTACHED_NOTE for key in rest if key in attached}
+    return kept
+
+
+def _composite_note(package: Any, glyph: Any, layer: Any, changes: Any = None) -> str:
+    """Why a whole-layer transform must leave a composite alone, or ""."""
+    components = [shape for shape in layer.shapes if shape.isComponent]
+    if not components or getattr(layer, "isGeometryView", False) is True:
+        return ""
+    for shape in components:
+        base = str(shape.shapeData.componentGlyph)
+        if note := _base_note(package, str(layer.name), base, changes):
+            return note
+    kept = _kept_components(package, glyph, layer, components, marks=False)
+    if kept is None:
+        return UNKNOWN_NOTE
+    note = next(iter(kept.values()), "")
+    if note == ATTACHED_NOTE:
+        return "attached components follow their base glyphs, kept"
+    return note
 
 
 def components_api() -> Any:

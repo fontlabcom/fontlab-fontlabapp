@@ -16,6 +16,7 @@ from unittest.mock import create_autospec
 
 import pytest
 from _fgpackage_support import fg_package
+from _vfj import serve_vfj
 from _wp05_app_routes import route_path
 
 ROOT = Path(__file__).parents[1]
@@ -743,6 +744,7 @@ def native_world(monkeypatch: pytest.MonkeyPatch) -> World:
     monkeypatch.setattr(sys, "_fontlab_samples", {}, raising=False)
     Dialog.registry.clear()
     Button.registry.clear()
+    w.stored = serve_vfj(monkeypatch)
     yield w
     for key in [k for k in sys.modules if k.split(".")[0] in ISOLATED]:
         del sys.modules[key]
@@ -1593,3 +1595,109 @@ def test_selected_component_when_native_flag_is_true_then_moves(world, title):
     assert mark.contentLocked
     press(load(title)["main"]())
     assert mark.transform.values != before
+
+
+def composite(world: Any, name: str, base: str, *, select: bool = True) -> Shape:
+    """A glyph with one component; the component is selected when ``select``."""
+    part = Shape(world, base=base, dx=200, dy=50)
+    part.selected, part.boundingBox = select, Rect(0, 0, 40, 20)
+    for layer in world.glyph(name, {"Light": [part]}).layers:
+        layer.isLocked = False
+    return part
+
+
+@pytest.mark.parametrize("title", NAMES[:3])
+def test_selection_when_component_is_locked_then_it_stays(world, title):
+    seed(world, title)
+    part = composite(world, "X", "H")
+    world.stored.locked.add(("X", "Light", "H"))
+    before = part.transform.values
+    panel = load(title)["main"]()
+    assert any("locked component, kept" in row for row in panel.table.row_texts())
+    press(panel)
+    assert part.transform.values == before
+    one_step(world, title, ["A/Light"], ["A"])
+
+
+@pytest.mark.parametrize("title", NAMES[:3])
+@pytest.mark.parametrize("fault", ["unreadable", "mismatched"])
+def test_selection_when_component_data_is_unknown_then_glyph_is_kept(world, title, fault):
+    seed(world, title)
+    part = composite(world, "X", "H")
+    getattr(world.stored, fault).add("X")
+    before = part.transform.values
+    panel = load(title)["main"]()
+    assert any("component data could not be read, kept" in row for row in panel.table.row_texts())
+    assert "1 skipped: X/Light" in panel.status.text
+    press(panel)
+    assert part.transform.values == before
+
+
+@pytest.mark.parametrize("title", NAMES[:3])
+@pytest.mark.parametrize("nested", [False, True])
+def test_selection_when_component_and_base_are_selected_then_only_the_base_changes(
+    world, title, nested
+):
+    nodes = seed(world, title)
+    middle = composite(world, "M", "A", select=False)
+    part = composite(world, "X", "M" if nested else "A")
+    world.selected.reverse()  # composites come before their bases
+    before = [(n.x, n.y) for n in nodes]
+    placed = part.transform.values, middle.transform.values
+    panel = load(title)["main"]()
+    assert any("uses A, which is also selected, kept" in row for row in panel.table.row_texts())
+    press(panel)
+    assert [(n.x, n.y) for n in nodes] != before
+    assert (part.transform.values, middle.transform.values) == placed
+
+
+@pytest.mark.parametrize("title", NAMES[:3])
+@pytest.mark.parametrize("why", ["nothing selected", "locked"])
+def test_selection_when_base_does_not_change_then_component_changes(world, title, why):
+    nodes = seed(world, title)
+    if why == "locked":
+        world.layer("A").isLocked = True
+    else:
+        for node in nodes:
+            node.selected = False
+    part = composite(world, "X", "A")
+    before = [(n.x, n.y) for n in nodes], part.transform.values
+    press(load(title)["main"]())
+    assert [(n.x, n.y) for n in nodes] == before[0]
+    assert part.transform.values != before[1]
+
+
+@pytest.mark.parametrize("title", NAMES[:3])
+def test_selection_when_base_holds_a_mark_then_component_stays(world, title):
+    seed(world, title)
+    composite(world, "ring", "ringcomb", select=False)
+    world.glyph("ringcomb", anchors={"Light": [("_top", 50, 90)]}, select=False)
+    part = composite(world, "X", "ring")
+    before = part.transform.values
+    panel = load(title)["main"]()
+    note = "uses the mark ringcomb, which FontLab places by anchors, kept"
+    assert any(note in row for row in panel.table.row_texts())
+    press(panel)
+    assert part.transform.values == before
+
+
+def test_selection_when_planned_then_one_export_per_glyph_with_components(world):
+    seed(world, "Rotate Selection")
+    composite(world, "X", "H")
+    composite(world, "Y", "H")
+    panel = load("Rotate Selection")["main"]()
+    world.stored.calls.clear()
+    panel.refresh()
+    assert sorted(world.stored.calls) == ["X", "Y"]
+
+
+def test_follow_selection_when_another_glyph_is_selected_then_it_is_planned(world):
+    seed(world, "Rotate Selection")
+    panel = load("Rotate Selection")["main"]()
+    world.selected[:] = ["X"]
+    composite(world, "X", "H")
+    panel._captured = None
+    panel._follow_selection()
+    panel.refresh()
+    assert [glyph.name for glyph in panel.glyphs] == ["X"]
+    assert {row[0].split(" ")[0] for row in panel.table.row_texts()} == {"X"}

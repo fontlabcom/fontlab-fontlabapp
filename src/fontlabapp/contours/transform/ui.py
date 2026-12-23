@@ -142,8 +142,11 @@ class TransformPanel(OutlinePanel):
         )
 
     def after_refresh(self) -> None:
-        """Paint the current-master layer of the first glyph that may change."""
-        layer = None
+        """Paint the current-master layer of the first glyph that may change.
+
+        Without one, a kept glyph shows its present outline only.
+        """
+        layer = kept = None
         if self.package is not None:
             for glyph in self.glyphs:
                 if not history.refusal(
@@ -154,8 +157,14 @@ class TransformPanel(OutlinePanel):
                 ):
                     found = outline_writer.layer_of(glyph, self.current_master)
                     if found is not None and not found.autoLayer and not outline_writer._locked(found):
+                        if f"{glyph.name}/{self.current_master}" in self._kept_layers:
+                            kept = kept or found
+                            continue
                         layer = found
                         break
+        if layer is None and kept is not None:
+            self.preview.show_outlines(outline_transform.layer_outline(kept), [], None)
+            return
         if layer is None:
             self.preview.show_outlines([], [], None)
             return

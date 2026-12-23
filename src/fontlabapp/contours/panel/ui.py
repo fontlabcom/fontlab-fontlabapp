@@ -86,6 +86,8 @@ class OutlinePanel(QtGui.QDialog):
         self.facts = history.auto_facts(())
         self.form_row = 0
         self.rows = 0
+        self._bases = scripting._LayerPlans()
+        self._kept_layers: list[str] = []
         self.read_font()
         self.setWindowTitle(self.TITLE)
         self.build()
@@ -216,22 +218,23 @@ class OutlinePanel(QtGui.QDialog):
     def selection_plan(
         self, glyph: Any, layer: Any, operation: Callable[..., list], *args: Any
     ) -> list[outline_writer.Change]:
-        """Exclude attached marks before calculating the selection bounds."""
+        """Exclude the components that must stay before calculating the selection bounds."""
         selected = [s for s in layer.shapes if s.isComponent and s.selected]
         if not selected:
             return operation(layer, *args)
-        attached = scripting._anchored_component_ids(self.package, glyph, layer)
+        kept = scripting._kept_components(
+            self.package, glyph, layer, selected, self._bases.changes
+        )
+        if kept is None:
+            raise outline_writer._LockedTarget(scripting.UNKNOWN_NOTE)
         notes = [
             outline_writer.Change(
-                str(shape.shapeData.componentGlyph),
-                "",
-                scripting.ATTACHED_NOTE,
-                key=shape.id,
+                str(shape.shapeData.componentGlyph), "", kept[shape.id], key=shape.id
             )
             for shape in selected
-            if shape.id in attached
+            if shape.id in kept
         ]
-        return notes + operation(layer, *args, attached=attached)
+        return notes + operation(layer, *args, attached=frozenset(kept))
 
     def _edit_values(self, edits: list) -> list:
         """Allow native scratch objects to be replaced with comparable values."""
@@ -242,7 +245,7 @@ class OutlinePanel(QtGui.QDialog):
         rows = tuple(
             (label, row.name, row.old, row.new, row.key)
             for label, row in plan.rows
-            if row.edit is not None or row.new == scripting.ATTACHED_NOTE
+            if row.edit is not None or scripting._is_kept(row.new)
         )
         work = []
         for glyph, layer, edits in plan.work:
@@ -263,11 +266,12 @@ class OutlinePanel(QtGui.QDialog):
         return self.scope.currentIndex, rows, tuple(work)
 
     def all_attached(self, plan: outline_writer.Plan) -> bool:
-        """Only anchor-attached components are in the preview."""
+        """Only components that must stay are in the preview."""
         return (
             self.MOVES_COMPONENTS
             and bool(plan.rows)
-            and all(row.new == scripting.ATTACHED_NOTE for _, row in plan.rows)
+            and not plan.skipped
+            and all(scripting._is_kept(row.new) for _, row in plan.rows)
         )
 
     def editor(self) -> outline_writer.Editor:
@@ -339,20 +343,32 @@ class OutlinePanel(QtGui.QDialog):
         self.relabel()
         self.glyphs, self.facts = [], history.auto_facts(())
         if self.package is not None:
-            workspace = getattr(_native("fontlab"), "flWorkspace", None)
-            if workspace and getattr(workspace.instance(), "activeFontPanel", False) is None:
-                rows = layer_selection._outline_selection().occurrences
-                names = dict.fromkeys(row.glyph.name for row in rows)
-            else:
-                names = scripting.names_selected_names()
-            found = (self.package.findName(n) for n in names)
-            self.glyphs = [glyph for glyph in found if glyph is not None]
+            self.glyphs = self._selected_glyphs()
             self.facts = history.scan_auto_facts(self.package)
         self._backgrounds = None
         self._background_ids = None
         self._captured = None
         self.on_reload()
         self.refresh()
+
+    def _selected_glyphs(self) -> list[Any]:
+        """The glyphs of the current selection."""
+        workspace = getattr(_native("fontlab"), "flWorkspace", None)
+        if workspace and getattr(workspace.instance(), "activeFontPanel", False) is None:
+            rows = layer_selection._outline_selection().occurrences
+            names = dict.fromkeys(row.glyph.name for row in rows)
+        else:
+            names = scripting.names_selected_names()
+        found = (self.package.findName(n) for n in names)
+        return [glyph for glyph in found if glyph is not None]
+
+    def _follow_selection(self, selected: Any = None) -> None:
+        """Preview reads the selection again, so the glyph list must follow it."""
+        if self.scope.currentIndex == 1:
+            self.glyphs = self._selected_glyphs()
+            return
+        rows = (selected or self._selected_layers()).occurrences
+        self.glyphs = list({row.glyph.name: row.glyph for row in rows}.values())
 
     def on_reload(self) -> None:
         """Subclass hook: refresh control contents that depend on the font."""
@@ -386,6 +402,7 @@ class OutlinePanel(QtGui.QDialog):
                     self.planner(),
                     self.facts,
                     backgrounds=self._backgrounds,
+                    bases=self._bases,
                     **self.options(),
                 )
             except (ValueError, RuntimeError, TimeoutError) as error:
@@ -398,6 +415,7 @@ class OutlinePanel(QtGui.QDialog):
             except ValueError as error:
                 problem = str(error)
         self.preview_attachments = self.attachment_keys(plan)
+        self._kept_layers = plan.skipped
         self.fill(plan)
         self.apply_button.setEnabled(bool(plan.work) and not problem)
         names = [
@@ -417,7 +435,7 @@ class OutlinePanel(QtGui.QDialog):
         """Status line when Apply is possible, or when nothing is to do."""
         notes = []
         if skipped := plan.refused + plan.skipped:
-            notes.append("Skipped: " + outline_writer.shown(skipped))
+            notes.append(f"{len(skipped)} skipped: {outline_writer.shown(skipped)}")
         if plan.held:
             notes.append(
                 f"{outline_writer.plural(len(plan.held), 'glyph')} held for compatibility"
@@ -425,7 +443,7 @@ class OutlinePanel(QtGui.QDialog):
         tail = "".join(f" · {note}" for note in notes)
         if not plan.work:
             if self.all_attached(plan):
-                return scripting.ALL_ATTACHED
+                return scripting._all_kept(row.new for _, row in plan.rows)
             # The table only says "Skipped"; name the first reason here.
             reason = next((c.new for _, c in plan.rows if c.edit is None), "")
             reason = reason.removeprefix("skipped: ").removesuffix(", skipped")
@@ -454,7 +472,7 @@ class OutlinePanel(QtGui.QDialog):
                     QtCore.Qt,
                     text,
                     change,
-                    column == len(cells) - 1 and text != scripting.ATTACHED_NOTE,
+                    column == len(cells) - 1 and not scripting._is_kept(text),
                 )
                 item.setForeground(ink())
                 if column == len(cells) - 1:
@@ -510,6 +528,7 @@ class OutlinePanel(QtGui.QDialog):
                 self.planner(),
                 facts,
                 backgrounds=self._backgrounds,
+                bases=self._bases,
                 **options,
             )
             if plan.problems:

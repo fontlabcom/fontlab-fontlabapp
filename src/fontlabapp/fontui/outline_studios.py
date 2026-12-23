@@ -177,8 +177,11 @@ class OutlineTask(Owned):
         self.panel._captured = None  # Preview always reads the current selection.
         self.accepted = None
         self.studio.package()
+        selected = None
         if hasattr(self.panel, "capture_layers"):
-            self.panel.capture_layers()
+            selected = self.panel.capture_layers()
+        if "selected_layers" in self.panel.options():
+            self.panel._follow_selection(selected)
         self.panel.table.setSortingEnabled(False)
         self.panel.slot_error = ""
         self.panel.refresh()

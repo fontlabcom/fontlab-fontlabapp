@@ -14,7 +14,7 @@ Why: ``__init__`` builds these through ``TAB_CLASSES``.
 from collections.abc import Sequence
 from typing import Any
 
-from fontlabapp.core.scripting import ALL_ATTACHED, ATTACHED_HELP, ATTACHED_NOTE
+from fontlabapp.core.scripting import ATTACHED_HELP, _is_kept
 from fontlabapp.qt.help import set_help
 
 from ..transform_studio.tabs import (
@@ -29,7 +29,7 @@ from ..transform_studio.tabs import (
 )
 from .checks import TABS, in_tab
 from .model import Check, Option, plural
-from .session import Row, _only_attached, _skipped, linked_preview
+from .session import Row, _only_kept, _skipped, linked_preview
 
 COLUMNS = ("Glyph", "Master", "Item", "Now", "After", "Note")
 COMPATIBLE_LABEL = "Keep masters compatible"
@@ -96,8 +96,8 @@ def records(rows: Sequence[Row]) -> list[tuple[str, str, tuple[str, ...]]]:
         for issue in row.issues:
             note = (issue.problem if issue.problem != "gap" else "") or row.note
             new = issue.new
-            if new == ATTACHED_NOTE:
-                new, note = "", ATTACHED_NOTE
+            if _is_kept(new):
+                new, note = "", new
             out.append(
                 (
                     row.glyph,
@@ -269,8 +269,8 @@ def _edit_count(rows: Sequence[Row]) -> int:
 
 
 def _nothing_to_change(rows: Sequence[Row]) -> str:
-    if _only_attached(rows):
-        return "Nothing to change. " + ALL_ATTACHED
+    if kept := _only_kept(rows):
+        return "Nothing to change. " + kept
     reasons = dict.fromkeys(
         f"{r.glyph}: {i.problem or i.new}"
         for r in rows
@@ -352,7 +352,7 @@ class FixTab(CheckTab):
         if done:
             self.reviewed = None
         self.show_rows(self.studio.rows)
-        if self.fix_button is not None and _only_attached(self.rows):
+        if self.fix_button is not None and _only_kept(self.rows):
             self.fix_button.setEnabled(False)
         if names:
             self.studio.show_glyph(names[0])

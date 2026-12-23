@@ -22,7 +22,7 @@ from PythonQt import QtGui
 
 import fontlabapp.fontui as fontui
 from fontlabapp.core import linked_metrics as links
-from fontlabapp.core.scripting import ALL_ATTACHED, ATTACHED_HELP, ATTACHED_NOTE
+from fontlabapp.core.scripting import ATTACHED_HELP, _all_kept
 from fontlabapp.qt.help import set_help
 
 from .._kerning_ui import AUTO_BASES_HELP, HINTED_HELP
@@ -87,14 +87,14 @@ def records(rows: Sequence[Row]) -> list[tuple[str, str, tuple[str, ...]]]:
     for row in rows:
         if row.attached:
             components = (s for s in row.snap.shapes if s.component)
-            attached = {identity for _, identity in row.attached}
+            attached = {identity: note for _, identity, note in row.attached}
             for number, shape in enumerate(components, 1):
                 if shape.component_id not in attached:
                     continue
                 name = f"component {number}"
                 if shape.base:
                     name = f"{shape.base} ({name})"
-                item = (row.master, name, "", "", ATTACHED_NOTE)
+                item = (row.master, name, "", "", attached[shape.component_id])
                 out.append((row.glyph, row.master, item))
         if not row.changes and not row.attached:
             out.append(
@@ -300,12 +300,11 @@ class Tab:
         self.records = records(rows)
         self.table.set_rows(self.records)
         if self.COMPONENTS:
-            attached = any(r.attached for r in rows) and not any(
-                r.has_selection for r in rows
-            )
+            kept = [note for r in rows for *_, note in r.attached]
+            attached = bool(kept) and not any(r.has_selection for r in rows)
             self.enable_moves(not attached)
             if attached:
-                self.studio.say(ALL_ATTACHED)
+                self.studio.say(_all_kept(kept))
 
     def preview(self, planner: Planner, action: str = "") -> list[Row]:
         """Plan ``planner`` without writing; fill the table and draw the ghost of the previewed glyph."""

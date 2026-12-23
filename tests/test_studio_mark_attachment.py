@@ -22,6 +22,7 @@ from types import SimpleNamespace as NS
 import pytest
 from _mark_attachment_originals import ORIGINALS
 from _studio_qt import studio_qt  # noqa: F401 - fixture
+from _vfj import serve_vfj
 
 PKG = "fontlabapp.studios.mark_attachment"
 ROOT = Path(__file__).resolve().parents[1]
@@ -129,6 +130,10 @@ class Glyph:
     def __init__(self, name, layers):
         self.name, self.isNull = name, False
         self._layers = {layer.master: layer for layer in layers}
+
+    @property
+    def layers(self):
+        return list(self._layers.values())
 
     def findLayer(self, master):  # noqa: N802 - native API
         return self._layers.get(master)
@@ -249,6 +254,8 @@ def opened(studio_qt, monkeypatch):  # noqa: F811
     import fontlabapp.anchors.writer as writer
     import fontlabapp.core.history.glyphs as history
     from fontlabapp.core.scripting import mark_attachment_backends
+
+    serve_vfj(monkeypatch)
 
     class QtPreview(QWidget):
         def __init__(self):

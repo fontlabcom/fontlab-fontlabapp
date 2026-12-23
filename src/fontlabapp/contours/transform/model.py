@@ -53,6 +53,7 @@ from typing import Any
 import fontlabapp.contours.affine as affine  # noqa: PLR0402 - the package __getattr__ is native
 import fontlabapp.anchors.writer as anchor_writer  # noqa: PLR0402 - the package __getattr__ is native
 from fontlabapp import _native
+from fontlabapp.core.linked_metrics import _component_placed
 from fontlabapp.contours.writer import (
     Change,
     Editor,
@@ -188,13 +189,13 @@ class TransformEditor(Editor):
                     continue
                 for shape, new, bake, probe in items:
                     now = affine.from_qtransform(shape.transform)
-                    want = affine.IDENTITY if bake else new
-                    # FontLab rounds the offset of an element that keeps its matrix.
-                    near = 1e-6 if bake else ORIGIN_NEAR
-                    off = any(
-                        abs(a - b) > limit
-                        for a, b, limit in zip(now, want, (1e-6,) * 4 + (near,) * 2, strict=True)
-                    )
+                    if bake:
+                        off = any(
+                            abs(a - b) > 1e-6
+                            for a, b in zip(now, affine.IDENTITY, strict=True)
+                        )
+                    else:
+                        off = not _component_placed(new, now)
                     if bake and not off and probe is not None:  # FontLab may round
                         node, (x, y) = probe
                         whole_move = (

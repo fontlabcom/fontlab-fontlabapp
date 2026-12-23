@@ -203,11 +203,10 @@ class TransformOutlines(outline_transform.panel_type()):
     def planner(self) -> outline_writer.Planner:
         params, choice = self.params(), self.origin.currentIndex
         anchors, package = self.anchors.isChecked(), self.package
-        names = {str(glyph.name) for glyph in self.glyphs}
 
         def plan(glyph: Any, master: str, layer: Any) -> list[outline_writer.Change]:
-            if kept := scripting._composite_note(package, glyph, layer, names):
-                return [outline_writer.Change("layer", "", kept)]
+            if kept := scripting._composite_note(package, glyph, layer, self._bases.changes):
+                return [outline_writer._LockedLayer("layer", "", kept)]
             origin = origin_of(layer, choice)
             note = f"{outline_writer.fmt(origin[0])}, {outline_writer.fmt(origin[1])}"
             return outline_transform.transform_changes(

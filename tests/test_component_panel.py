@@ -399,7 +399,7 @@ def test_move_panel_reads_target_vfj_and_refuses_a_detached_preview(env, monkeyp
     )
     assert not panel.apply_button.enabled
     mark["attached"] = False
-    with pytest.raises(ValueError, match="attachments changed"):
+    with pytest.raises(ValueError, match="attachments or locks changed"):
         panel.apply()
     assert not fld.history_events()
 

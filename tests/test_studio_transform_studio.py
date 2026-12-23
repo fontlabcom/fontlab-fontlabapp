@@ -16,6 +16,7 @@ from types import SimpleNamespace
 import pytest
 from _contour_fakes import Metrics, NShape, Package, Shell, curve, hint_counts, square
 from _studio_qt import replace_text, studio_qt  # noqa: F401 - fixture
+from _vfj import serve_vfj
 
 PKG = "fontlabapp.studios.transform_studio"
 TABS = f"{PKG}.tabs"
@@ -30,6 +31,7 @@ def qt_transform(studio_qt, monkeypatch):  # noqa: F811
         monkeypatch.delitem(sys.modules, name, raising=False)
     monkeypatch.setitem(sys.modules, "fontlab", SimpleNamespace(FontMetrics=Metrics))
     monkeypatch.setattr("fontlabapp.hints.postscript.hint_counts", hint_counts)
+    studio_qt.stored = serve_vfj(monkeypatch)
     yield studio_qt
     for name in [n for n in sys.modules if n.startswith("fontlabapp.studios.")]:
         sys.modules.pop(name)
@@ -1138,25 +1140,111 @@ def test_transform_when_base_is_selected_too_then_composite_is_not_transformed_t
     s = studio()
     linked_glyph(s.shell.pkg)
     s.shell.pkg.add("C", lambda log: [NShape(component=True, box=(0, 0, 10, 10), log=log, base="B")])
-    row = s.plan(scale(_model(), 90), chosen, whole_layer=True)[0]
+    row = s.plan(scale(_model(), 90), chosen, whole_layer=True, allow_hinted=True)[0]
     if kept:
         assert not row.steps and row.note == f"uses {kept}, which is also selected, kept"
     else:
         assert row.steps and not row.note
 
 
-def test_anchored_components_when_base_is_a_mark_then_listed_with_attached(monkeypatch):
+def test_transform_when_selected_base_is_skipped_then_composite_is_transformed():
+    """A hinted H stays as it is, so B does not follow it and C follows only B."""
+    s = studio()
+    linked_glyph(s.shell.pkg)
+    s.shell.pkg.add("C", lambda log: [NShape(component=True, box=(0, 0, 10, 10), log=log, base="B")])
+    found = {row.glyph: row for row in s.plan(scale(_model(), 90), ["C", "B", "H"], whole_layer=True)}
+    assert found["H"].note and not found["H"]._executable
+    assert found["B"].steps and not found["B"].note
+    assert not found["C"].steps and found["C"].note == "uses B, which is also selected, kept"
+
+
+def test_transform_when_components_form_a_loop_then_all_are_kept():
+    s = studio()
+    for name, base in (("P", "Q"), ("Q", "R"), ("R", "P")):
+        s.shell.pkg.add(name, lambda log, base=base: [NShape(component=True, box=(0, 0, 10, 10), log=log, base=base)])
+    found = s.plan(scale(_model(), 90), ["P", "Q", "R"], whole_layer=True)
+    assert [bool(row.steps) for row in found] == [False] * 3
+    assert all(row.note.endswith("which is also selected, kept") for row in found)
+
+
+def test_transform_when_component_locked_in_one_master_then_only_that_layer_is_kept(qt_transform):
+    s = studio()
+    linked_glyph(s.shell.pkg)
+    qt_transform.stored.locked.add(("B", "Bold", "H"))
+    found = {row.master: row for row in s.plan(scale(_model(), 90), ["B"], masters=["Regular", "Bold"], whole_layer=True)}
+    assert found["Regular"].steps and not found["Regular"].note
+    assert not found["Bold"].steps and found["Bold"].note == "locked component, kept"
+    assert qt_transform.stored.calls == ["B"], "one export serves every master"
+
+
+@pytest.mark.parametrize("fault", ["unreadable", "mismatched"])
+def test_transform_when_component_data_is_unknown_then_glyph_is_kept(qt_transform, fault):
+    s = studio()
+    linked_glyph(s.shell.pkg)
+    getattr(qt_transform.stored, fault).add("B")
+    row = s.plan(scale(_model(), 90), ["B"], whole_layer=True)[0]
+    assert not row.steps and row.note == "component data could not be read, kept"
+
+
+def test_transform_when_locked_after_preview_then_apply_writes_nothing(qt_transform):
+    s = studio()
+    linked_glyph(s.shell.pkg)
+    assert s.plan(scale(_model(), 90), ["B"], whole_layer=True)[0].steps
+    qt_transform.stored.locked.add(("B", "Regular", "H"))
+    s.shell.pkg.log.clear()
+    assert not s.apply("transform", scale(_model(), 90), ["B"], whole_layer=True)
+    assert not [entry for entry in s.shell.pkg.log if entry[0] in ("node", "bake", "shape changed")]
+
+
+def test_transform_when_glyph_has_no_components_then_no_export(qt_transform):
+    s = studio()
+    assert s.plan(scale(_model(), 90), ["A", "O"], whole_layer=True)[0].steps
+    assert qt_transform.stored.calls == []
+
+
+def selected_composite(pkg, *, base_selected):
+    """X uses the unhinted A and is selected; A has a selected contour or nothing."""
+    pkg.add("X", lambda log: [NShape(component=True, box=(0, 0, 10, 10), log=log, base="A", selected=True)])
+    if not base_selected:
+        for layer in pkg.glyphs["A"]._layers.values():
+            for node in layer.nodes():
+                object.__setattr__(node, "selected", False)
+
+
+def rotate(name, master, snap):
+    return _model().selection_plan(snap, _model().rotation_linear(90))
+
+
+@pytest.mark.parametrize("base_selected", [True, False])
+def test_rotate_when_component_and_base_are_selected_then_only_the_base_turns(base_selected):
+    s = studio()
+    selected_composite(s.shell.pkg, base_selected=base_selected)
+    found = {row.glyph: row for row in s.plan(rotate, ["X", "A"], selected_components=True)}
+    assert bool(found["A"].steps) is base_selected
+    assert bool(found["X"].steps) is not base_selected
+    notes = [note for *_, note in found["X"].attached]
+    assert notes == (["uses A, which is also selected, kept"] if base_selected else [])
+
+
+def test_kept_components_when_base_is_a_mark_then_listed_with_attached(qt_transform):
     from fontlabapp.core import scripting
 
     s = studio()
     pkg = s.shell.pkg
     pkg.add("ringcomb", lambda log: ([NShape([square(log)], log=log)], [("_top", 50, 90)]))
-    pkg.add("X", lambda log: [NShape(component=True, box=(0, 0, 10, 10), log=log, base=b) for b in ("ringcomb", "H", "H")])
+    pkg.add("nested", lambda log: [NShape(component=True, box=(0, 0, 10, 10), log=log, base="ringcomb")])
+    bases = ("ringcomb", "H", "O", "nested")
+    pkg.add("X", lambda log: [NShape(component=True, box=(0, 0, 10, 10), log=log, base=b) for b in bases])
     layer = pkg.layer("X")
     for number, shape in enumerate(layer.shapes, 1):
         shape.id = number
-    monkeypatch.setattr(scripting, "attached_component_ids", lambda *_: {3})
-    assert scripting._anchored_component_ids(pkg, pkg.findName("X"), layer) == {1, 3}
+    qt_transform.stored.attached.add(("X", "Regular", "O"))
+    mark = "uses the mark ringcomb, which FontLab places by anchors, kept"
+    assert scripting._kept_components(pkg, pkg.findName("X"), layer, layer.shapes) == {
+        1: mark,
+        3: "Attached by anchors: move the anchor instead.",
+        4: mark,
+    }
 
 
 @pytest.mark.parametrize(("matrix", "problems"), [((0, 1, -1, 0, 51, 20), 0), ((0, 1, -1, 0, 52, 20), 1), ((0, 1, -0.9, 0, 51, 20), 1)])
@@ -1165,6 +1253,28 @@ def test_verify_when_fontlab_rounds_component_offset_then_only_rounding_passes(m
     want = g.Layer(shapes=(g.Shape(matrix=(0, 1, -1, 0, 50.6, 20.3), component=True),))
     got = g.Layer(shapes=(g.Shape(matrix=matrix, component=True),))
     assert len(g.verify("A", want, got, [("shape", 0, want.shapes[0].matrix, False)])) == problems
+
+
+@pytest.mark.parametrize(("stored", "problems"), [(61, 0), (62, 1)])
+def test_verify_when_link_moves_a_rounded_component_offset_then_only_rounding_passes(stored, problems):
+    """Planned 50.6, moved by 10 by the link, stored as 61."""
+    from PySide6.QtGui import QTransform
+
+    s = studio()
+    layer = linked_glyph(s.shell.pkg)
+    native, g = importlib.import_module(f"{PKG}.native"), _geo()
+    whole = NShape(component=True, box=(0, 0, 10, 10), transform=QTransform.fromTranslate(20, 0), log=s.shell.pkg.log)
+    layer.shapes.append(whole)
+    snap = native.snapshot(layer)
+    part = snap.shapes[1]._replace(matrix=(1, 0, 0, 1, 50.6, 0))
+    want = snap._replace(shapes=(snap.shapes[0], part, snap.shapes[2]))
+    for node in layer.nodes():
+        node.x += 10
+    layer.anchors[0].point._x += 10
+    layer.shapes[1].transform = QTransform.fromTranslate(stored, 0)
+    whole.transform = QTransform.fromTranslate(30, 0)
+    steps = [("shape", 1, part.matrix, False)]
+    assert len(g.verify("B", want, native.snapshot(layer), steps)) == problems
 
 
 def test_plan_when_tool_edits_only_nodes_then_composite_rule_does_not_apply():

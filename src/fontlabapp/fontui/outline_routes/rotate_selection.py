@@ -36,6 +36,7 @@ Behaviour source: Rotate/Rotate.py and the six Rotate 1/10/45 CW/CCW wrappers.
 import math
 from typing import Any
 
+from fontlabapp.core.linked_metrics import _component_placed
 from fontlabapp.core.sharing import _content_locked
 from fontlabapp.qt.help import set_help
 
@@ -194,9 +195,7 @@ class SelectionEditor(NodeEditor):
             for _, shapes in steps:
                 for shape, matrix in shapes:
                     now = affine.from_qtransform(shape.transform)
-                    # FontLab rounds component offsets to whole units.
-                    near = (1e-6,) * 4 + (0.5 + 1e-6,) * 2
-                    if any(abs(a - b) > e for a, b, e in zip(now, matrix, near, strict=True)):
+                    if not _component_placed(matrix, now):
                         raise RuntimeError(
                             "Component placement differs. Native changes may remain; use Edit > Undo."
                         )

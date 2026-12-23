@@ -163,11 +163,18 @@ def _locked(layer: Any) -> bool:
 
 
 class _LockedLayer(Change):
-    """A planner found a locked target. Skip this layer and name it in the summary."""
+    """A planner keeps the whole layer (locked target, composite). Name it in the summary."""
 
 
 class _LockedTarget(ValueError):
     """Keep the affected layer when a selection planner finds a locked owner."""
+
+
+def _changes(rows: list[Change]) -> bool:
+    """Whether the rows of one layer write anything."""
+    if not rows or isinstance(rows[0], _LockedLayer) or any(row.problem for row in rows):
+        return False
+    return any(row.edit is not None for row in rows)
 
 
 @sharing_operation()
@@ -183,6 +190,7 @@ def collect(
     planner_handles_locks: bool = False,
     backgrounds: dict[tuple[str, str], Any] | None = None,
     selected_layers: set[tuple[str, str]] | None = None,
+    bases: Any = None,
 ) -> Plan:
     """Run `planner` on every chosen layer and return the Plan.
 
@@ -193,10 +201,48 @@ def collect(
     masters, and a glyph whose structure edits would differ is held back.
     Filter selected glyph/layer pairs before reporting skips. Selection planners
     check locks on the actual targets after excluding attached components.
+    `bases` (``scripting._LayerPlans``) lets a planner ask whether a base glyph
+    really changes in this plan; each layer is still planned once.
     """
     plan = Plan()
+    glyphs = list(glyphs)
     chosen = list(masters)
     every = list(dict.fromkeys([*chosen, *all_masters])) if compatible else []
+
+    def run(glyph: Any, master: str, layer: Any) -> list[Change]:
+        try:
+            changes = planner(glyph, master, layer)
+        except _LockedTarget as error:
+            return [_LockedLayer("layer", "", str(error))]
+        if planner_handles_locks and changes and layer.isLocked:
+            return [_LockedLayer("layer", "", "locked layer, kept")]
+        return changes
+
+    def kept(layer: Any) -> str:
+        if layer.autoLayer:
+            return "auto layer, skipped"
+        if not planner_handles_locks and _locked(layer):
+            return "locked layer or shape, kept"
+        return ""
+
+    def run_base(name: str, master: str) -> list[Change]:
+        """The same gates as below, for a base that comes later in the list."""
+        glyph = named[name]
+        if history.refusal(facts, glyph.name, "geometry", allow_bases=allow_bases):
+            return []
+        if selected_layers is not None and (name, master) not in selected_layers:
+            return []
+        layer = layer_of(glyph, master)
+        return [] if layer is None or kept(layer) else run(glyph, master, layer)
+
+    named = {str(glyph.name): glyph for glyph in glyphs}
+    if bases is not None:
+        # A background is no base of a component.
+        if backgrounds:
+            bases.start()
+            bases = None
+        else:
+            bases.start(run_base, _changes, named)
     for glyph in glyphs:
         targets = chosen
         if selected_layers is not None:
@@ -216,11 +262,8 @@ def collect(
             )
             if layer is None:
                 continue
-            if layer.autoLayer:
-                reason = "auto layer, skipped"
-            elif not planner_handles_locks and _locked(layer):
-                reason = "locked layer or shape, kept"
-            else:
+            reason = kept(layer)
+            if not reason:
                 editable[master] = layer
                 continue
             if compatible:
@@ -236,11 +279,11 @@ def collect(
             continue
         planned = {}
         for master, layer in editable.items():
-            try:
-                changes = planner(glyph, master, layer)
-            except _LockedTarget as error:
-                changes = [_LockedLayer("layer", "", str(error))]
-            planned[master] = layer, changes
+            planned[master] = layer, (
+                run(glyph, master, layer)
+                if bases is None
+                else bases.result(str(glyph.name), master)
+            )
         hold = held_back(planned, targets) if compatible else ""
         if hold:
             plan.held.append(glyph.name)
@@ -249,8 +292,6 @@ def collect(
                 continue
             layer, changes = planned[master]
             label = f"{glyph.name} · {master}"
-            if planner_handles_locks and changes and layer.isLocked:
-                changes = [_LockedLayer("layer", "", "locked layer, kept")]
             if changes and isinstance(changes[0], _LockedLayer):
                 plan.skipped.append(f"{glyph.name}/{master}")
                 plan.rows.append((label, changes[0]))

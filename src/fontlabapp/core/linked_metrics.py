@@ -3,7 +3,7 @@
 """Compare linked layers in glyph coordinates across FontLab's metrics update."""
 
 import math
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Any, NamedTuple
 
 LINK_FIELDS = ("metricsLeft", "metricsRight", "metricsWidth")
@@ -148,6 +148,29 @@ def _nonzero_anchors(layer: Any) -> set[int]:
     return {key for key, _, x, y in _pins(layer) if x or y}
 
 
+def _component_placed(want: Sequence[float], got: Sequence[float]) -> bool:
+    """Whether a component kept its planned matrix. FontLab rounds the offset to whole units."""
+    near = (1e-6,) * 4 + (0.5 + 1e-6,) * 2
+    return all(abs(a - b) <= limit for a, b, limit in zip(want, got, near, strict=True))
+
+
+def _rounded(planned: float, stored: float) -> bool:
+    """Whether FontLab can have rounded a fractional coordinate."""
+    return float(stored).is_integer() and not float(planned).is_integer()
+
+
+def _shifts(x: float, u: float, margin: float) -> tuple[float, float]:
+    """The x shifts that can explain ``x`` stored as the whole number ``u``.
+
+    FontLab rounds a fractional coordinate when it is stored and again after the
+    link moved the layer, so it can be off by both roundings.
+    """
+    return (
+        min(u - x, u - math.floor(x + 0.5)) - margin,
+        max(u - x, u - math.ceil(x - 0.5)) + margin,
+    )
+
+
 def shift(
     expected: Any,
     actual: Any,
@@ -185,32 +208,41 @@ def shift(
     if not math.isfinite(after.advance):
         raise ValueError("The linked advance is not finite.")
     dx = None
+    low, high = -math.inf, math.inf
     matrix_tolerance = min(tolerance, _MATRIX_TOLERANCE)
     for want, got in zip(before.components, after.components, strict=True):
+        if not all(abs(b - a) <= matrix_tolerance for a, b in zip(want[:4], got[:4], strict=True)):
+            raise ValueError("Component placement differs from the plan.")
+        # FontLab rounds a fractional component offset to whole units.
+        if not abs(got[5] - want[5]) <= (
+            0.5 + matrix_tolerance if _rounded(want[5], got[5]) else matrix_tolerance
+        ):
+            raise ValueError("Component placement differs from the plan.")
+        if _rounded(want[4], got[4]):
+            left, right = _shifts(want[4], got[4], 0.5)
+            low, high = max(low, left), min(high, right)
+            continue
         if dx is None:
             dx = got[4] - want[4]
-        if not all(
-            abs(b - a - (dx if i == 4 else 0)) <= matrix_tolerance
-            for i, (a, b) in enumerate(zip(want, got, strict=True))
-        ):
+        if not abs(got[4] - want[4] - dx) <= matrix_tolerance:
             raise ValueError("Component placement differs from the plan.")
     if not before.points and not before.components:
         return 0.0
-    # Intersect the x shifts allowed by each rounded point. Component placement
+    # Intersect the x shifts allowed by each rounded point. An unrounded component
     # fixes the translation more precisely than the outline coordinates.
-    low, high = (-math.inf, math.inf) if dx is None else (dx, dx)
+    if dx is not None:
+        low, high = max(low, dx), min(high, dx)
+    if low > high:
+        raise ValueError("Component placement differs from the plan.")
     whole: set[float] = set()  # movements of points planned on whole units
     for (x, y), (u, v) in zip(before.points, after.points, strict=True):
         delta, dy = float(u - x), v - y
         if not math.isfinite(delta) or not abs(dy) <= tolerance:
             raise ValueError("A node or anchor differs from the plan.")
         margin = math.sqrt(tolerance**2 - dy**2) if radial else tolerance
-        # FontLab rounds a fractional point when it is stored and again after the
-        # link moved the layer, so a moved point can be off by both roundings.
         left, right = delta - margin, delta + margin
-        if tolerance >= 0.5 and float(u).is_integer() and not float(x).is_integer():
-            left = min(left, u - math.floor(x + 0.5) - margin)
-            right = max(right, u - math.ceil(x - 0.5) + margin)
+        if tolerance >= 0.5 and _rounded(x, u):
+            left, right = _shifts(x, u, margin)
         low, high = max(low, left), min(high, right)
         if float(x).is_integer() and delta.is_integer():
             whole.add(delta)

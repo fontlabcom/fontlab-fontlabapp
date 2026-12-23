@@ -440,7 +440,7 @@ def test_panel_when_glyph_is_auto_base_then_skipped_until_consent_and_reload_cle
         and panel.table.cells[0, 3].tooltip == "skipped: base of auto Aacute"
     )
     assert (
-        panel.status.text == "Nothing to change · Skipped: A (base of auto Aacute)"
+        panel.status.text == "Nothing to change · 1 skipped: A (base of auto Aacute)"
         and not panel.apply_button.enabled
     )
     panel.bases.setChecked(True)

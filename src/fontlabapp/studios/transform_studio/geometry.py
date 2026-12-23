@@ -32,7 +32,6 @@ Affine = tuple[float, float, float, float, float, float]
 IDENTITY: Affine = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
 EPS = 1e-9
 NODE_TOLERANCE = 0.5
-MATRIX_TOLERANCE = 1e-6
 ORIGIN_ERROR = ("{names} would move to 0, 0; FontLab cannot redo that (fl#8527). "
                 "Untick the anchors or change the values.")  # fmt: skip
 
@@ -405,14 +404,6 @@ def _stored_plan(expected: Layer, actual: Layer, steps: Sequence[tuple]) -> Laye
     return simulate(expected, rounded) if rounded else expected
 
 
-def _offset_rounded(want: Shape, got: Shape) -> bool:
-    """Whether a component kept its planned matrix, with a rounded offset."""
-    near = (MATRIX_TOLERANCE,) * 4 + (0.5 + MATRIX_TOLERANCE,) * 2
-    return want.component and all(
-        abs(p - q) <= limit for p, q, limit in zip(want.matrix, got.matrix, near)
-    )
-
-
 def verify(
     label: str,
     expected: Layer,
@@ -422,14 +413,6 @@ def verify(
     original: Layer | None = None,
 ) -> list[str]:
     """Read-back problems: nodes and anchors beyond 0.5 unit, transforms beyond 1e-6, wrong counts."""
-    # FontLab rounds the offset of a component to whole units.
-    expected = expected._replace(
-        shapes=tuple(
-            want._replace(matrix=got.matrix) if _offset_rounded(want, got) else want
-            for want, got in zip(expected.shapes, actual.shapes)
-        )
-        + expected.shapes[len(actual.shapes):]
-    )
     if expected.formulas:
         try:
             links.shift(
@@ -454,11 +437,7 @@ def verify(
         ]:
             problems.append(f"{label}: the node count differs from the plan")
             continue
-        if (
-            want.component
-            and max(abs(p - q) for p, q in zip(want.matrix, got.matrix))
-            > MATRIX_TOLERANCE
-        ):
+        if want.component and not links._component_placed(want.matrix, got.matrix):
             problems.append(f"{label}: component placement differs")
         far = [
             1

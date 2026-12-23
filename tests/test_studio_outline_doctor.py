@@ -15,6 +15,7 @@ import pytest
 from _contour_fakes import Metrics, Shell, hint_counts
 from _outline_fakes import T, FontGate, OContour, OPackage, OShape, blob, box
 from _studio_qt import studio_qt  # noqa: F401 - fixture
+from _vfj import serve_vfj
 
 PKG = "fontlabapp.studios.outline_doctor"
 APP_LABEL = "Outline Doctor"
@@ -26,6 +27,7 @@ def qt_doctor(studio_qt, monkeypatch):  # noqa: F811
         monkeypatch.delitem(sys.modules, name, raising=False)
     monkeypatch.setitem(sys.modules, "fontlab", SimpleNamespace(FontMetrics=Metrics))
     monkeypatch.setattr("fontlabapp.hints.postscript.hint_counts", hint_counts)
+    studio_qt.stored = serve_vfj(monkeypatch)
     yield studio_qt
     for name in [n for n in sys.modules if n.startswith("fontlabapp.studios.")]:
         sys.modules.pop(name)
@@ -1195,7 +1197,7 @@ def test_scan_doctor_help_covers_every_check_and_option(ss):
             assert all(box.statusTip() for box in panel.inputs[check.key].values())
 
 
-def test_linked_preview_matches_component_id_across_wrappers(monkeypatch):
+def test_linked_preview_matches_component_id_across_wrappers():
     from copy import copy
 
     session = mod("session")
@@ -1208,7 +1210,6 @@ def test_linked_preview_matches_component_id_across_wrappers(monkeypatch):
         x=lambda: 0, y=lambda: 0, width=lambda: 100, height=lambda: 100
     )
     target.shapes[:] = [component]
-    monkeypatch.setattr(session, "attached_component_ids", lambda *args: set())
     rows = doctor(pkg).plan(check("round_coordinates"), {}, ["A"])
     target.shapes[:] = [copy(component)]
     assert session.linked_preview(rows)

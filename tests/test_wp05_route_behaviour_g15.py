@@ -16,6 +16,7 @@ from unittest.mock import create_autospec
 
 import pytest
 from _fgpackage_support import fg_package
+from _vfj import serve_vfj
 from _wp05_app_routes import route_path
 
 ROOT = Path(__file__).parents[1]
@@ -841,6 +842,7 @@ def native_world(monkeypatch: pytest.MonkeyPatch) -> World:
     Dialog.registry.clear()
     Painter.log.clear()
     Painter.fail = False
+    w.stored = serve_vfj(monkeypatch)
     yield w
     for key in [
         k for k in sys.modules if k.split(".")[0] in ("fly", "fontlabapp", "echopy")
@@ -1759,3 +1761,41 @@ def test_all_masters_when_glyph_lacks_only_current_master_then_edits_others(worl
     assert "Error" not in panel.status.text and world.history(), panel.status.text
     panel.scope.setCurrentIndex(0)
     assert "missing" in panel.status.text and not panel.apply_button.enabled
+
+
+@pytest.mark.parametrize("base_selected", [True, False])
+def test_align_when_component_and_base_are_selected_then_only_the_base_moves(
+    world: Any, base_selected: bool
+) -> None:
+    nodes = seed(world)
+    if not base_selected:
+        for node in nodes:
+            node.selected = False
+    part = Shape(world, base="A", dx=50)
+    part.selected, part.boundingBox = True, Rect(0, 0, 40, 20)
+    for layer in world.glyph("X", {"Light": [part]}).layers:
+        layer.isLocked = layer.isMaskLayer = layer.isService = False
+    before = [(n.x, n.y) for n in nodes]
+    panel = load()["main"]()
+    panel.reference_box.setCurrentIndex(1)
+    panel.target_value.setValue(150)
+    kept = "uses A, which is also selected, kept"
+    assert any(kept in row for row in panel.table.row_texts()) is base_selected
+    press(panel)
+    assert ([(n.x, n.y) for n in nodes] != before) is base_selected
+    assert (part.transform.values[-2:] == (50, 0)) is base_selected
+
+
+def test_align_when_component_is_locked_then_it_stays(world: Any) -> None:
+    seed(world)
+    part = Shape(world, base="H", dx=50)
+    part.selected, part.boundingBox = True, Rect(0, 0, 40, 20)
+    for layer in world.glyph("X", {"Light": [part]}).layers:
+        layer.isLocked = layer.isMaskLayer = layer.isService = False
+    world.stored.locked.add(("X", "Light", "H"))
+    panel = load()["main"]()
+    panel.reference_box.setCurrentIndex(1)
+    panel.target_value.setValue(150)
+    assert any("locked component, kept" in row for row in panel.table.row_texts())
+    press(panel)
+    assert part.transform.values[-2:] == (50, 0)

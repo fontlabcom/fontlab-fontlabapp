@@ -22,10 +22,11 @@ import fontlabapp.core.sharing as sharing
 import fontlabapp.fontui as fontui
 from fontlabapp.core import linked_metrics as links
 from fontlabapp.core.scripting import (
-    ALL_ATTACHED,
-    ATTACHED_NOTE,
+    UNKNOWN_NOTE,
+    _all_kept,
+    _is_kept,
+    _kept_components,
     _native_id,
-    attached_component_ids,
 )
 
 from .._records import _shape_content
@@ -84,34 +85,28 @@ class Row(NamedTuple):
                      and issue.problem != "gap"), "")  # fmt: skip
 
 
-def _skip_attached(
+def _skip_kept(
     package: Any, glyph: Any, layer: Any, issues: tuple[Issue, ...]
-) -> tuple[Issue, ...]:
-    """Both Round Coordinates planners use the same offset edit payload."""
-    if not any(i.edit and i.edit[0] == "offset" for i in issues):
+) -> tuple[Issue, ...] | None:
+    """The rule of the Round Coordinates script, marks included; None when unknown."""
+    moved = [i.edit[1] for i in issues if i.edit and i.edit[0] == "offset"]
+    if not moved:
         return issues
-    attached = attached_component_ids(package, glyph, layer)
-    if not attached:
-        return issues
+    kept = _kept_components(package, glyph, layer, moved)
+    if kept is None:
+        return None
     return tuple(
-        i._replace(new=ATTACHED_NOTE, edit=None, key=i.edit[1].id)
-        if i.edit and i.edit[0] == "offset" and i.edit[1].id in attached
+        i._replace(new=kept[i.edit[1].id], edit=None, key=i.edit[1].id)
+        if i.edit and i.edit[0] == "offset" and i.edit[1].id in kept
         else i
         for i in issues
     )
 
 
-def _attached(rows: Sequence[Row]) -> set[tuple]:
-    return {
-        (row.glyph, row.master, issue.key)
-        for row in rows
-        for issue in row.issues
-        if issue.new == ATTACHED_NOTE
-    }
-
-
-def _only_attached(rows: Sequence[Row]) -> bool:
-    return not any(row.edits for row in rows) and bool(_attached(rows))
+def _only_kept(rows: Sequence[Row]) -> str:
+    """The status text when components that must stay are the only finding, or ""."""
+    kept = [issue.new for row in rows for issue in row.issues if _is_kept(issue.new)]
+    return _all_kept(kept) if kept and not any(row.edits for row in rows) else ""
 
 
 def _skipped(rows: Sequence[Row]) -> str:
@@ -268,7 +263,10 @@ class Doctor(Studio):
                         )
                     )
                     if check.key == "round_coordinates":
-                        issues = _skip_attached(self.package(), glyph, layer, issues)
+                        issues = _skip_kept(self.package(), glyph, layer, issues)
+                        if issues is None:
+                            rows.append(Row(name, master, None, (), UNKNOWN_NOTE))
+                            continue
                         if editing and (reason := outline._round_lock(issues)):
                             rows.append(Row(name, master, None, (), reason))
                             continue
@@ -341,8 +339,8 @@ class Doctor(Studio):
         except ERRORS as error:
             self.say(f"{app}: {error}")
             return False
-        if check.key == "round_coordinates" and _only_attached(rows):
-            self.say(ALL_ATTACHED)
+        if check.key == "round_coordinates" and (kept := _only_kept(rows)):
+            self.say(kept)
             return False
         pending = [row for row in rows if row.edits and not row.note]
         if reviewed is not None and [r.review() for r in pending] != [

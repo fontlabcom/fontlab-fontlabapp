@@ -32,20 +32,22 @@ from typing import Any
 LOG = logging.getLogger(__name__)
 
 _memo: dict[tuple[int, str], dict[str, int]] | None = None
+#: Component facts per (package id, glyph name), see ``scripting._component_states``.
+_components: dict[tuple[Any, str], dict[str, list[tuple[str, bool, bool]]]] | None = None
 
 
 @contextmanager
 def sharing_operation() -> Iterator[None]:
-    """Memoise component-user counts for one scan, planning or apply pass."""
-    global _memo
+    """Memoise user counts and stored component facts for one scan, planning or apply pass."""
+    global _memo, _components
     outer = _memo
     if outer is None:
-        _memo = {}
+        _memo, _components = {}, {}
     try:
         yield
     finally:
         if outer is None:
-            _memo = None
+            _memo = _components = None
 
 
 def _name(value: Any) -> str:

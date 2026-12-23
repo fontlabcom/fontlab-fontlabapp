@@ -17,7 +17,7 @@ from typing import Any
 
 from PythonQt import QtGui
 
-from fontlabapp.core.scripting import ALL_ATTACHED, ATTACHED_HELP, ATTACHED_NOTE
+from fontlabapp.core.scripting import ATTACHED_HELP, _all_kept, _is_kept
 
 from .._kerning_ui import combo, get, row
 from . import _shared
@@ -196,12 +196,9 @@ class AlignPanel(_shared.PlanPanel):
 
     def sync(self, *args: Any) -> None:
         super().sync()
-        if (
-            not self.dry.work
-            and not self.dry.problem
-            and any(cells[-1] == ATTACHED_NOTE for _, _, cells in self.dry.rows)
-        ):
-            self.count.setText(ALL_ATTACHED)
+        kept = [cells[-1] for _, _, cells in self.dry.rows if _is_kept(cells[-1])]
+        if not self.dry.work and not self.dry.problem and kept:
+            self.count.setText(_all_kept(kept))
         elif self.glyphs and not self.dry.rows and not self.dry.problem:
             self.count.setText(
                 "Select composites with a base and at least one mark component."

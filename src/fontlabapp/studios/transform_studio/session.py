@@ -55,7 +55,7 @@ class Row(NamedTuple):
     snap: geometry.Layer | None
     changes: tuple[Change, ...]
     note: str
-    attached: tuple[tuple[int, int], ...] = ()  # (shape index, native id)
+    attached: tuple[tuple[int, int, str], ...] = ()  # (shape index, native id, why it stays)
 
     @property
     def steps(self) -> tuple:
@@ -84,18 +84,19 @@ class Row(NamedTuple):
 
 
 def _movable_selection(
-    package: Any, glyph: Any, layer: Any, snap: geometry.Layer
-) -> tuple[geometry.Layer, tuple[tuple[int, int], ...]]:
-    """Exclude attached components before computing the selection bounds."""
-    attached = scripting._anchored_component_ids(package, glyph, layer)
-    if not attached:
-        return snap, ()
+    package: Any, glyph: Any, layer: Any, snap: geometry.Layer, changes: Any = None
+) -> tuple[geometry.Layer | None, tuple[tuple[int, int, str], ...]]:
+    """Exclude the components that must stay before computing the selection bounds."""
+    selected = [s for s in layer.shapes if s.isComponent and s.selected]
+    kept = scripting._kept_components(package, glyph, layer, selected, changes)
+    if kept is None:
+        return None, ()
     shapes = list(snap.shapes)
     omitted = []
     for i, shape in enumerate(shapes):
-        if shape.component and shape.selected and shape.component_id in attached:
+        if shape.component and shape.selected and shape.component_id in kept:
             shapes[i] = shape._replace(selected=False)
-            omitted.append((i, shape.component_id))
+            omitted.append((i, shape.component_id, kept[shape.component_id]))
     return snap._replace(shapes=tuple(shapes)), tuple(omitted)
 
 
@@ -271,48 +272,49 @@ class Studio:
         """Plan ``planner(name, master, snapshot)`` for each glyph layer; skipped layers carry a note."""
         chosen = self._names(names)
         targets = list(masters) if masters is not None else self.targets(all_masters)
+        autos = {name: _auto_master(self.native_glyph(name)) for name in chosen}
+        bases = scripting._LayerPlans()
+
+        def plan_row(name: str, master: str) -> Row:
+            if autos[name]:
+                return Row(name, autos[name], None, (), AUTO_NOTE)
+            glyph, layer = self.native_glyph(name), self.layer(name, master)
+            if layer is None:
+                return Row(name, master, None, (), MISSING_NOTE)
+            if note := _protected_note(layer, check_shapes=False):
+                return Row(name, master, None, (), note)
+            if whole_layer and (
+                note := scripting._composite_note(self.package(), glyph, layer, bases.changes)
+            ):
+                return Row(name, master, None, (), note)
+            snap = native.snapshot(layer)
+            attached = ()
+            if selected_components and any(s.component and s.selected for s in snap.shapes):
+                snap, attached = _movable_selection(
+                    self.package(), glyph, layer, snap, bases.changes
+                )
+                if snap is None:
+                    return Row(name, master, None, (), scripting.UNKNOWN_NOTE)
+            result = planner(name, master, snap)
+            if isinstance(result, str):
+                return Row(name, master, snap, (), result, attached)
+            row = Row(name, master, snap, tuple(result), "", attached)
+            # Selection planners can reject a locked owner before emitting steps.
+            if any(shape.locked for shape in row._owners()) or (
+                row.blocked and any(s.locked and _selected(s) for s in snap.shapes)
+            ):
+                return Row(name, master, None, (), "locked shape")
+            if row.steps and not allow_hinted:
+                hinted = fontui.layer_is_hinted(layer)
+                if hinted:
+                    row = row._replace(note=hinted.text() + HINT_NOTE)
+            return row
+
+        bases.start(plan_row, lambda row: row._executable, chosen)
         rows = []
         for name in chosen:
-            glyph = self.native_glyph(name)
-            if automatic := _auto_master(glyph):
-                rows.append(Row(name, automatic, None, (), AUTO_NOTE))
-                continue
-            for master in targets:
-                layer = self.layer(name, master)
-                if layer is None:
-                    rows.append(Row(name, master, None, (), MISSING_NOTE))
-                    continue
-                if note := _protected_note(layer, check_shapes=False):
-                    rows.append(Row(name, master, None, (), note))
-                    continue
-                if whole_layer and (
-                    note := scripting._composite_note(self.package(), glyph, layer, set(chosen))
-                ):
-                    rows.append(Row(name, master, None, (), note))
-                    continue
-                snap = native.snapshot(layer)
-                attached = ()
-                if selected_components and any(
-                    s.component and s.selected for s in snap.shapes
-                ):
-                    snap, attached = _movable_selection(
-                        self.package(), glyph, layer, snap
-                    )
-                result = planner(name, master, snap)
-                if isinstance(result, str):
-                    rows.append(Row(name, master, snap, (), result, attached))
-                    continue
-                row = Row(name, master, snap, tuple(result), "", attached)
-                # Selection planners can reject a locked owner before emitting steps.
-                if any(shape.locked for shape in row._owners()) or (
-                    row.blocked and any(s.locked and _selected(s) for s in snap.shapes)
-                ):
-                    row = Row(name, master, None, (), "locked shape")
-                elif row.steps and not allow_hinted:
-                    hinted = fontui.layer_is_hinted(layer)
-                    if hinted:
-                        row = row._replace(note=hinted.text() + HINT_NOTE)
-                rows.append(row)
+            for master in targets[:1] if autos[name] else targets:
+                rows.append(bases.result(name, master))
         self.rows = rows
         self._scope = (
             getattr(self.package(), "id", None),

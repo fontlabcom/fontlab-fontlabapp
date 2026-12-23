@@ -21,6 +21,7 @@ from typing import Any, ClassVar
 
 import pytest
 from _fgpackage_support import fg_package
+from _vfj import serve_vfj
 from _wp05_scriptmix_shim import app_module_name, resolve_app_sources
 
 ROOT = Path(__file__).parents[1]
@@ -1098,6 +1099,7 @@ def world(monkeypatch: pytest.MonkeyPatch) -> World:
     monkeypatch.setattr(
         selection, "capture", lambda deadline, *, editing: NS(occurrences=())
     )
+    w.stored = serve_vfj(monkeypatch)
     yield w
     for key in [k for k in sys.modules if k.split(".")[0] in ISOLATED]:
         del sys.modules[key]
@@ -2355,3 +2357,80 @@ def test_transform_origins_use_outline_bounds_and_unrounded_advance(
         ),
     )
     assert load("Transform")["origin_of"](layer, choice) == expected
+
+
+def composite_pair(world: World) -> Shape:
+    """X uses A; both are selected, X first."""
+    part = Shape(world, base="A", dx=10)
+    world.glyph("X", {"Light": [part]})
+    world.glyph("A", {"Light": [world.outline(square(0, 0, 100))]})
+    return part
+
+
+def enlarge(name: str) -> Any:
+    panel, _ = panel_of(name)
+    if name == "Transform":
+        panel.scale_x.setValue(200.0)
+    else:
+        panel.angle.setValue(10.0)
+    return panel
+
+
+@pytest.mark.parametrize("name", ["Transform", "Slant"])
+@pytest.mark.parametrize("why", ["unlocked", "locked base"])
+def test_whole_layer_when_base_is_selected_then_only_a_changed_base_counts(world, name, why):
+    part = composite_pair(world)
+    world.layer("A").isLocked = why != "unlocked"
+    before = part.transform.values
+    panel = enlarge(name)
+    kept = "uses A, which is also selected, kept"
+    assert any(kept in row for row in texts(panel)) is (why == "unlocked")
+    skipped = "X/Light" if why == "unlocked" else "A/Light"
+    assert f"1 skipped: {skipped}" in panel.status.text
+    press(panel)
+    assert (part.transform.values == before) is (why == "unlocked")
+
+
+@pytest.mark.parametrize("name", ["Transform", "Slant"])
+@pytest.mark.parametrize(
+    ("group", "note"),
+    [
+        ("locked", "locked component, kept"),
+        ("unreadable", "component data could not be read, kept"),
+        ("mismatched", "component data could not be read, kept"),
+    ],
+)
+def test_whole_layer_when_component_must_stay_then_glyph_is_named_and_not_previewed(
+    world, name, group, note
+):
+    part = composite_pair(world)
+    world.selected[:] = ["X"]
+    getattr(world.stored, group).add(("X", "Light", "A") if group == "locked" else "X")
+    before = part.transform.values
+    panel = enlarge(name)
+    assert any(note in row for row in texts(panel))
+    assert "1 skipped: X/Light" in panel.status.text
+    assert not panel.apply_button.enabled
+    assert panel.preview.after == [], "a kept glyph has no changed outline"
+    press(panel)
+    assert part.transform.values == before
+
+
+def test_round_when_component_is_locked_then_offset_stays(world):
+    part, free = Shape(world, base="H", dx=10.4), Shape(world, base="O", dx=10.4)
+    world.glyph("X", {"Light": [part, free]})
+    world.stored.locked.add(("X", "Light", "H"))
+    panel, _ = panel_of("Round Coordinates")
+    assert any("locked component, kept" in row for row in texts(panel))
+    press(panel)
+    assert part.transform.values[4] == 10.4 and free.transform.values[4] == 10
+
+
+def test_round_when_component_data_is_unknown_then_glyph_is_kept(world):
+    part = Shape(world, base="H", dx=10.4)
+    world.glyph("X", {"Light": [part]})
+    world.stored.unreadable.add("X")
+    panel, _ = panel_of("Round Coordinates")
+    assert "1 skipped: X/Light" in panel.status.text
+    press(panel)
+    assert part.transform.values[4] == 10.4

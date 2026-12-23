@@ -281,14 +281,16 @@ class RoundCoordinates(outline_panel.panel_type()):
             rows = round_changes(layer, grid, offsets, anchors)
             if not any(row.edit and row.edit[0] == "offset" for row in rows):
                 return rows
-            attached = scripting._anchored_component_ids(self.package, glyph, layer)
-            if not attached:
-                return rows
+            # Rounding the nodes of a base does not round the offset of its component.
+            moved = [row.edit[1] for row in rows if row.edit and row.edit[0] == "offset"]
+            kept = scripting._kept_components(self.package, glyph, layer, moved)
+            if kept is None:
+                return [outline_writer._LockedLayer("layer", "", scripting.UNKNOWN_NOTE)]
             return [
                 outline_writer.Change(
-                    row.name, row.old, scripting.ATTACHED_NOTE, key=row.edit[1].id
+                    row.name, row.old, kept[row.edit[1].id], key=row.edit[1].id
                 )
-                if row.edit and row.edit[0] == "offset" and row.edit[1].id in attached
+                if row.edit and row.edit[0] == "offset" and row.edit[1].id in kept
                 else row
                 for row in rows
             ]

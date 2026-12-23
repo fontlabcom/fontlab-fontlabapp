@@ -220,10 +220,10 @@ class ComponentPanel(QtGui.QDialog):
         skipped = [
             (label, row.key)
             for label, row in plan.rows
-            if row.new == scripting.ATTACHED_NOTE
+            if scripting._is_kept(row.new)
         ]
         if writing and skipped != self.preview_skipped:
-            raise ValueError("Component attachments changed. Preview again.")
+            raise ValueError("Component attachments or locks changed. Preview again.")
         self.preview_skipped = skipped
         return plan
 
@@ -248,12 +248,9 @@ class ComponentPanel(QtGui.QDialog):
         self.preview_key = component_writer._plan_snapshot(plan)
         self.fill(plan)
         self.apply_button.setEnabled(bool(plan.work) and not problem)
-        if (
-            not problem
-            and not plan.work
-            and any(row.new == scripting.ATTACHED_NOTE for _, row in plan.rows)
-        ):
-            problem = scripting.ALL_ATTACHED
+        kept = [row.new for _, row in plan.rows if scripting._is_kept(row.new)]
+        if not problem and not plan.work and kept:
+            problem = scripting._all_kept(kept)
         text = problem or self.summary(plan)
         linked = {}
         if (
@@ -296,7 +293,7 @@ class ComponentPanel(QtGui.QDialog):
                     QtCore.Qt,
                     text,
                     change,
-                    column == len(cells) - 1 and text != scripting.ATTACHED_NOTE,
+                    column == len(cells) - 1 and not scripting._is_kept(text),
                 )
                 item.setForeground(ink())
                 if column == len(cells) - 1:
