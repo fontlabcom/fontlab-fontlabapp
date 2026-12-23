@@ -483,6 +483,7 @@ def test_remove_hints_when_next_layer_locks_during_history_then_stop():
 
     s.shell.history = lock_bold
     assert s.remove_hints(["H"], all_masters=True) == 1
+    assert s.shell.operations == ["marks"], "hints cannot move the left side"
     assert bold.hasHints and len(s.shell.calls) == 1
     assert "Bold" in s.status and "Undo" in s.status
 

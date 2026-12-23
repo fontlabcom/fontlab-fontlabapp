@@ -172,7 +172,7 @@ def remove_hints(
 
     done = history.commit(
         TITLE, [r.layer for r in todo], glyphs, mutate,
-        operation="geometry", facts=facts, allow_bases=allow_bases, read_back=read_back,
+        operation="marks", facts=facts, allow_bases=allow_bases, read_back=read_back,
     )  # fmt: skip
     removed = sum(
         chosen(r.before, horizontal, vertical)

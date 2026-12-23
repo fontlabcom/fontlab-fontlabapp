@@ -146,7 +146,7 @@ def test_remove_hints_when_default_commit_then_uses_core_history(monkeypatch):
         target, "T", glyph=SimpleNamespace(name="A"), package="pkg"
     )
     assert seen["title"] == "T"
-    assert seen["kwargs"]["operation"] == "geometry"
+    assert seen["kwargs"]["operation"] == "marks"
     assert seen["kwargs"]["facts"] == ("facts", "pkg")
 
 

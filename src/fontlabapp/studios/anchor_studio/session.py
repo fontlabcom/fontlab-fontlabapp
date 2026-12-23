@@ -541,6 +541,7 @@ class Studio:
             mutate,
             layers=layers,
             read_back=read_back,
+            operation="marks",
             allow_bases=allow_bases,
         )
         if committed is None:
@@ -640,7 +641,7 @@ class Studio:
         read_back: Any,
     ) -> Any:
         return self.shell.history(
-            label, glyphs, mutate, layers=layers, read_back=read_back
+            label, glyphs, mutate, layers=layers, read_back=read_back, operation="marks"
         )
 
     # Planner factories -----------------------------------------------------

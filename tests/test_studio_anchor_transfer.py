@@ -130,8 +130,9 @@ class Recorder:
         self.shell, self.calls, self.refuse = shell, [], refuse
 
     def __call__(
-        self, label, glyphs, mutate, *, layers, read_back=None, allow_bases=False
+        self, label, glyphs, mutate, *, layers, read_back=None, allow_bases=False, operation="geometry"
     ):
+        assert operation == "marks", "anchors cannot move the left side"
         self.calls.append(
             (
                 label,

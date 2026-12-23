@@ -215,10 +215,12 @@ class Recorder:
 
     def __init__(self, shell, refuse=None):
         self.shell, self.calls, self.refuse = shell, [], refuse
+        self.operations = []
 
     def __call__(
-        self, label, glyphs, mutate, *, layers, read_back=None, allow_bases=False
+        self, label, glyphs, mutate, *, layers, read_back=None, allow_bases=False, operation="geometry"
     ):
+        self.operations.append(operation)
         self.calls.append(
             (
                 label,
@@ -752,6 +754,7 @@ def test_align_when_applied_all_masters_then_one_labelled_step_and_offsets(opene
     assert panel.apply()
     assert app.history.calls == [("Mark Attachment: align components aacute", ["aacute"], [("aacute", "Regular")],
                                   False)]  # fmt: skip
+    assert app.history.operations == ["geometry"]
     assert offsets(app.pkg, "aacute", "Regular") == [
         ("a", 0, 0),
         ("acutecomb", 150, 500),
@@ -1022,6 +1025,7 @@ def test_cursive_when_sample_chosen_then_missing_exit_and_entry_planned(
     assert panel.apply()
     assert app.history.calls == [("Mark Attachment: add cursive anchors 2 glyphs", ["beh.init", "beh.medi"],
                                   [("beh.init", "Regular"), ("beh.medi", "Regular")], False)]  # fmt: skip
+    assert app.history.operations == ["marks"]
     assert [e for e in app.pkg.log if e[0] == "add"] == [
         ("add", "beh.init", "Regular", "exit", 1.0, 50.0),
         ("add", "beh.medi", "Regular", "exit", 1.0, 50.0),

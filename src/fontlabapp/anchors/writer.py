@@ -17,7 +17,7 @@ row can hold one ``Edit``:
 value back.
 
 How: ``apply_work`` builds every native pin and point first (``prepare``),
-then calls ``fontlabapp.core.history.glyphs.commit`` with ``operation="geometry"``. The
+then calls ``fontlabapp.core.history.glyphs.commit`` with ``operation="marks"``. The
 commit discloses queued native updates and refuses auto layers in the edit list, glyphs
 that own an auto layer and bases of auto composites (also through other
 composites). Then it inits history, runs ``write``, stamps the glyphs, sends
@@ -406,7 +406,7 @@ def apply_work(work: Work, title: str, facts: history.AutoFacts) -> dict[str, An
 
     ``work`` holds no auto layer (``collect``); ``facts`` is a fresh
     ``history.scan_auto_facts``. Call ``require_safe`` first. The commit uses
-    ``history.commit(..., operation="geometry", read_back=...)``. No rollback
+    ``history.commit(..., operation="marks", read_back=...)``. No rollback
     is tried: a failure after history started raises
     ``history.PartialWriteError`` with "use Edit > Undo". A value that FontLab
     did not keep raises ``history.unstored_error`` ("FontLab did not store
@@ -426,7 +426,7 @@ def apply_work(work: Work, title: str, facts: history.AutoFacts) -> dict[str, An
         layers,
         glyphs,
         mutate,
-        operation="geometry",
+        operation="marks",
         facts=facts,
         read_back=read_back,
     )

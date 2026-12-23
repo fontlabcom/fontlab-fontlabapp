@@ -149,7 +149,7 @@ def apply(
     layers = [layer for _, layer, _ in work]
     mutate, read_back, linked = edit.write_checks(work)
     committed = tool.shell.history(
-        title, glyphs, mutate, layers=layers, read_back=read_back
+        title, glyphs, mutate, layers=layers, read_back=read_back, operation=edit.operation
     )
     if committed is None:
         return False
@@ -175,6 +175,7 @@ class MoveEdit:
     """Align By Anchor's component offsets: ``components.writer.MoveEditor`` steps and read-back."""
 
     done, noun = "Moved", "component"
+    operation = "geometry"
 
     def write_checks(self, work: list) -> tuple[Callable, Callable, dict]:
         writer = backends().components
@@ -187,6 +188,7 @@ class AnchorEdit:
     """Add Anchors' new pins: ``anchors.writer`` prepare/write and ``unstored`` read-back."""
 
     done, noun = "Added", "anchor"
+    operation = "marks"
 
     def write_checks(self, work: list) -> tuple[Callable, Callable, dict]:
         writer = backends().anchors

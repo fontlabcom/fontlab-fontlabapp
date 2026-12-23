@@ -126,7 +126,7 @@ def _default_commit(package: Any) -> Callable[..., Any]:
     ) -> Any:
         return history.commit(
             label, layers, glyphs, mutate,
-            operation="geometry", facts=history.scan_auto_facts(package), read_back=read_back,
+            operation="marks", facts=history.scan_auto_facts(package), read_back=read_back,
         )  # fmt: skip
 
     return commit

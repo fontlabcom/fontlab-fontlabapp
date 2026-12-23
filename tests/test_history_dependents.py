@@ -69,9 +69,8 @@ class Layer:
 
 
 class Font:
-    def __init__(self, canvas=None):
-        self.glyphs, self.step, self.titles, self.canvas = {}, 0, [], canvas
-        self.id = 7
+    def __init__(self, id=7):
+        self.glyphs, self.step, self.titles, self.id = {}, 0, [], id
         self.flGlyph = NS(updatedFgGlyphs=lambda: ())
 
     def add(self, name, *args, **kw):
@@ -142,7 +141,7 @@ class Font:
     def read(self):
         return {name: glyph.layers[0].read() for name, glyph in self.glyphs.items()}
 
-    def slant(self, *names, facts=None, by=60):
+    def slant(self, *names, facts=None, by=60, operation="geometry"):
         layers = [self.layer(name) for name in names]
 
         def mutate():
@@ -155,7 +154,7 @@ class Font:
             for n, g in self.glyphs.items()
         )
         return history.commit(
-            "Slant", layers, [self.glyphs[n] for n in names], mutate, operation="geometry", facts=users,
+            "Slant", layers, [self.glyphs[n] for n in names], mutate, operation=operation, facts=users,
             allow_bases=True, native=self, stamp="now",
         )  # fmt: skip
 
@@ -165,9 +164,8 @@ def fresh(monkeypatch):
     monkeypatch.setattr(_dependents, "_recorded", {})
 
 
-@pytest.fixture
-def font():
-    font = Font()
+def build(id=7):
+    font = Font(id)
     font.add("o", 40)
     font.add("jbottom", 30)
     font.add("j", 30, left="jbottom")
@@ -185,6 +183,18 @@ def font():
     font.add("iogonek", 40, left="=i")
     font.add("ij", None, [("i", 0), ("iogonek", 250)])
     return font
+
+
+@pytest.fixture
+def font():
+    return build()
+
+
+def show(font, *glyphs):
+    """Put ``glyphs`` in the active Glyph window."""
+    block = NS(glyphsCount=lambda: len(glyphs), getGlyphAt=lambda i: NS(glyph=glyphs[i]))
+    canvas = NS(isNull=False, textBlocks=lambda: [block])
+    font.flWorkspace = NS(instance=lambda: NS(getActiveCanvas=lambda: canvas))
 
 
 @pytest.mark.parametrize(
@@ -242,14 +252,67 @@ def test_commit_when_user_owns_an_auto_layer_then_left_to_fontlab(font):
 
 
 def test_commit_when_glyph_window_hides_the_users_then_they_are_named(font):
-    shown = [font.glyphs["j"]]
-    info = lambda i: NS(glyph=shown[i])
-    block = NS(glyphsCount=lambda: len(shown), getGlyphAt=info)
-    canvas = NS(isNull=False, textBlocks=lambda: [block])
-    font.flWorkspace = NS(instance=lambda: NS(getActiveCanvas=lambda: canvas))
+    show(font, font.glyphs["j"])
     done = font.slant("j")
     assert done.pending_note.startswith("Undo can leave components misplaced in lj. ")
     assert not font.layer("lj").states
-    shown.append(font.glyphs["lj"])
+    show(font, font.glyphs["j"], font.glyphs["lj"])
     assert font.slant("j").pending_note == ""
     assert font.layer("lj").states
+
+
+def test_commit_when_glyph_window_shows_the_name_of_another_font_then_named(font):
+    show(font, font.glyphs["j"], build(id=8).glyphs["lj"])
+    assert "misplaced in lj." in font.slant("j").pending_note
+    assert not font.layer("lj").states
+
+
+def test_commit_when_user_was_edited_before_then_no_before_step(font):
+    font.slant("ij")
+    font.slant("eogonek")
+    font.slant("iogonek")
+    font.slant("o", "eogonek")
+    assert set(font.titles) == {"Slant"}
+
+
+def test_commit_when_user_has_a_record_of_unknown_placement_then_before_step(font):
+    """A native edit in between is not in the memory, so its record is written again."""
+    lj = font.layer("lj")
+    font.notifyChangesApplied("Native", [lj])
+    font.slant("j")
+    assert font.titles == ["Native", "Before Slant", "Slant"]
+
+
+def test_commit_when_anchors_or_hints_change_then_no_other_glyph(font):
+    show(font, font.glyphs["j"])
+    done = font.slant("j", by=0, operation="marks")
+    assert done.pending_note == ""
+    assert not font.layer("lj").states
+
+
+def test_commit_when_two_fonts_share_layer_ids_then_memory_is_separate(font):
+    font.slant("lj")
+    other = build(id=8)
+    other.notifyChangesApplied("Native", [other.layer("lj")])  # the same record number
+    other.slant("j")
+    assert other.titles == ["Native", "Before Slant", "Slant"]
+
+
+def test_commit_when_a_font_was_closed_then_its_memory_is_dropped(font):
+    font.slant("j")
+    other = build(id=8)
+    other.flWorkspace = NS(instance=lambda: NS(packages=lambda: [other]))
+    other.flPackage = lambda item: item
+    other.slant("j")
+    assert list(_dependents._recorded) == [8]
+
+
+@pytest.mark.parametrize("name", [".notdef", ".null-alt", "a.sc", "a.sc-old"])
+def test_commit_when_link_names_a_dotted_glyph_then_it_is_followed(font, name):
+    font.add(name, 40)
+    font.add("dot", 40, left=f"={name}")
+    font.add("both", 40, [("dot", 90)])
+    before = font.read()
+    font.slant(name, "both")
+    font.go(0)
+    assert font.read() == before

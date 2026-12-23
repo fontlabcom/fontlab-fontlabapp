@@ -18,12 +18,13 @@ from typing import Any
 
 from fontlabapp.core.linked_metrics import _matrix, formulas
 
-_WORD = re.compile(r"[^\W\d][\w.]*")
-_HYPHENATED = re.compile(r"[^\W\d][\w.-]*")
+#: Glyph names in a formula, also ``.notdef``; the second form keeps a hyphen in the name.
+_WORD = re.compile(r"(?:\.(?=[^\W\d]))?[^\W\d][\w.]*")
+_HYPHENATED = re.compile(r"(?:\.(?=[^\W\d]))?[^\W\d][\w.-]*")
 #: Recorded placements to remember per layer.
 _KEPT_STATES = 8
-#: ``{layer id: {history number: placement}}`` of the steps that this session recorded.
-_recorded: dict[Any, dict[int, tuple]] = {}
+#: ``{package id: {layer id: {history number: placement}}}`` of the steps that ``commit`` recorded.
+_recorded: dict[Any, dict[Any, dict[int, tuple]]] = {}
 
 
 class _Master:
@@ -121,20 +122,53 @@ def with_history(layers: Iterable[Any]) -> list[Any]:
     return [layer for layer in layers if getattr(layer, "hasHistoryStates", False)]
 
 
-def unrecorded(layers: Iterable[Any]) -> list[Any]:
-    """The layers whose present placement is not known to be in their current record."""
+def unrecorded(package: Any, layers: Iterable[Any]) -> list[Any]:
+    """The layers whose present placement is not known to be in their current record.
+
+    Only ``commit`` fills the memory. After an edit by FontLab itself or by a
+    tool with its own notification the answer is "not known", also when the
+    record is right. The next step then starts with one more "Before" step.
+    """
+    known = _recorded.get(package.id, {})
     return [
         layer for layer in layers
-        if _recorded.get(layer.id, {}).get(layer.currentHistoryState()) != _placement(layer)
+        if known.get(layer.id, {}).get(layer.currentHistoryState()) != _placement(layer)
     ]  # fmt: skip
 
 
-def remember(layers: Iterable[Any]) -> None:
-    """Note the placement that FontLab holds for the current record of each layer."""
+def remember(layers: Iterable[Any], glyphs: Sequence[Any], native: Any) -> None:
+    """Note the placement that FontLab holds for the current record of each layer.
+
+    Skip layers that their glyph no longer has. Forget a layer that cannot be read.
+    """
+    package = getattr(getattr(glyphs[0], "package", None), "id", None) if glyphs else None
+    if package is None:
+        return
+    if package not in _recorded:
+        _drop_closed(native)
+    known = _recorded.setdefault(package, {})
+    present = {getattr(x, "id", None) for glyph in glyphs for x in getattr(glyph, "layers", ())}
     for layer in layers:
-        states = _recorded.setdefault(layer.id, {})
-        number = layer.currentHistoryState()
+        key = getattr(layer, "id", None)
+        if key is None or key not in present:
+            continue
+        states = known.setdefault(key, {})
+        try:
+            number, placement = layer.currentHistoryState(), _placement(layer)
+        except (AttributeError, RuntimeError, TypeError):
+            del known[key]
+            continue
         states.pop(number, None)
-        states[number] = _placement(layer)
+        states[number] = placement
         while len(states) > _KEPT_STATES:
             del states[next(iter(states))]
+
+
+def _drop_closed(native: Any) -> None:
+    """Forget the fonts that are no longer open."""
+    try:
+        opened = {native.flPackage(item).id for item in native.flWorkspace.instance().packages()}
+    except (AttributeError, RuntimeError):  # no readable workspace: keep the memory
+        return
+    for package in _recorded.keys() - opened:
+        del _recorded[package]

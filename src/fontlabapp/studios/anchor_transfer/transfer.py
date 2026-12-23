@@ -779,7 +779,7 @@ def apply(
     else:
         mutate, read_back, linked = anchor_writer.write_checks(work, prepared)
     committed = tool.shell.history(label, glyphs, mutate, layers=layers, read_back=read_back,
-                                   allow_bases=allow_bases)  # fmt: skip
+                                   operation="marks", allow_bases=allow_bases)  # fmt: skip
     if committed is None:
         return False
     if committed.mismatches:

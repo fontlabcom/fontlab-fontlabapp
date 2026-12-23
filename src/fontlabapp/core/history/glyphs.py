@@ -48,7 +48,7 @@ glyph rebuilds its auto composites. Anchors and locks can change and Undo does
 not restore them (measured; see the workspace AGENTS.md). The policy depends on
 the operation:
 
-- ``"rename"``, ``"unicode"``, ``"geometry"``: refuse glyphs that own an auto
+- ``"rename"``, ``"unicode"``, ``"geometry"``, ``"marks"``: refuse glyphs that own an auto
   layer and glyphs that are a base of an auto composite (also through a chain
   of manual composites). ``allow_bases=True`` lets a base through after the
   user agreed to the rebuild; an auto owner is never let through.
@@ -78,11 +78,11 @@ from typing import Any, Literal, NamedTuple
 from fontlabapp import _native
 
 #: Write kinds that ``commit`` and ``refusal`` accept.
-Operation = Literal["rename", "unicode", "geometry", "metadata"]
+Operation = Literal["rename", "unicode", "geometry", "marks", "metadata"]
 #: The values of ``Operation``, for checks at run time.
-OPERATIONS = frozenset({"rename", "unicode", "geometry", "metadata"})
+OPERATIONS = frozenset({"rename", "unicode", "geometry", "marks", "metadata"})
 #: Operations that also refuse bases of auto composites.
-STRUCTURAL = frozenset({"rename", "unicode", "geometry"})
+STRUCTURAL = frozenset({"rename", "unicode", "geometry", "marks"})
 #: The recovery text in every ``PartialWriteError``.
 UNDO_HINT = "Native changes may remain; use Edit > Undo."
 #: Start of the read-back error text; panels and scripts may match it (``unstored_error``).
@@ -232,7 +232,7 @@ def refusal(
 
     Texts: ``"has auto layers"`` for an auto owner (every operation);
     ``"base of auto X, Y…"`` for a base of auto composites (``"rename"``,
-    ``"unicode"``, ``"geometry"``, unless ``allow_bases``). An unknown
+    ``"unicode"``, ``"geometry"``, ``"marks"``, unless ``allow_bases``). An unknown
     operation raises ``ValueError``.
     """
     _require_operation(operation)
@@ -419,7 +419,9 @@ def commit(
     changes (all layers of a glyph for renames and Unicode). ``glyphs``: their
     owner glyphs. ``mutate()``: the edit; return new native objects to notify,
     or ``None``. ``operation`` and ``facts``: the refusal policy (``facts``
-    from a fresh ``scan_auto_facts``). ``allow_bases``: let bases of auto
+    from a fresh ``scan_auto_facts``). ``"geometry"`` also records the other
+    glyphs that FontLab shifts for a linked sidebearing; use ``"marks"`` for
+    anchors and hints, which cannot move the left side. ``allow_bases``: let bases of auto
     composites through after the user agreed. ``read_back()``: return one text
     per mismatch between font and plan. ``settled``: refuse queued native
     updates (explicit opt-in; default False discloses pre-write ids in
@@ -469,13 +471,18 @@ def commit(
         owners = {str(glyph.name): glyph for glyph, _ in others}
         layers = [*layers, *(layer for _, layer in others)]
     history_glyphs = [*glyphs, *owners.values()] if others else glyphs
-    recorded = [layer for layer in layers if others and not layer.autoLayer]
+    placed = operation in {"geometry", "marks"}
+    recorded = [x for x in layers if placed and not getattr(x, "autoLayer", False)]
     try:
         old = _dependents.with_history(recorded)
         for item in (*layers, *history_glyphs):
             item.checkInitHistoryState(0)
-        refresh_records(title, layers, history_glyphs, module, shifted=_dependents.unrecorded(old))
-        _dependents.remember(recorded)
+        shifted = _dependents.unrecorded(glyphs[0].package, old) if others else ()
+        refresh_records(title, layers, history_glyphs, module, shifted=shifted)
+        # Without other glyphs nothing checks the old records, so note only the new ones.
+        known = set() if others else {id(layer) for layer in old}
+        fresh = [layer for layer in recorded if id(layer) not in known]
+        _dependents.remember(fresh, history_glyphs, module)
     except Exception as error:  # earlier items are initialised already
         raise PartialWriteError(title, [error]) from error
     errors: list[Exception] = []
@@ -499,7 +506,7 @@ def commit(
             module.flItems().notifyChangesApplied(title, notified, True)
         else:
             module.flItems().notifyChangesApplied(title, notified)
-        _dependents.remember(recorded)
+        _dependents.remember(recorded, history_glyphs, module)
     except Exception as error:  # noqa: BLE001 - collected, raised below
         errors.append(error)
     _stamp_all(glyphs, when, errors)
@@ -525,9 +532,12 @@ def _shown(
         shown = frozenset()
     if shown is None:
         return others, []
-    names = {name for _, name in shown}
-    covered = [pair for pair in others if str(pair[0].name) in names]
-    hidden = dict.fromkeys(str(glyph.name) for glyph, _ in others if str(glyph.name) not in names)
+    covered, hidden = [], {}
+    for glyph, layer in others:
+        if (int(glyph.package.id), str(glyph.name)) in shown:
+            covered.append((glyph, layer))
+        else:
+            hidden[str(glyph.name)] = None
     return covered, list(hidden)
 
 

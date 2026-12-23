@@ -557,7 +557,7 @@ class Studio:
         read_back: Any,
     ) -> Any:
         result = self.shell.history(
-            label, glyphs, mutate, layers=layers, read_back=read_back
+            label, glyphs, mutate, layers=layers, read_back=read_back, operation="marks"
         )
         if result is None or getattr(result, "mismatches", ()):
             raise RuntimeError(self.shell_status())

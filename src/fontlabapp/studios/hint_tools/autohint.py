@@ -170,7 +170,7 @@ def autohint(rows: Sequence[Row], facts: Any, allow_bases: bool) -> dict[str, An
 
     done = history.commit(
         TITLE, [r.layer for r in todo], glyphs, mutate,
-        operation="geometry", facts=facts, allow_bases=allow_bases, read_back=read_back,
+        operation="marks", facts=facts, allow_bases=allow_bases, read_back=read_back,
     )  # fmt: skip
     return {
         "pending_note": done.pending_note,

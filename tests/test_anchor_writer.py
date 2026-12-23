@@ -496,7 +496,7 @@ def test_apply_work_when_linked_then_every_pin_must_move_together(native, shift_
             aw.apply_work(work, "Place", NONE)
 
 
-def test_apply_work_when_parsed_then_one_geometry_commit_with_read_back():
+def test_apply_work_when_parsed_then_one_marks_commit_with_read_back():
     tree = ast.parse(Path(aw.__file__).read_text(encoding="utf-8"))
     func = next(
         n
@@ -521,7 +521,7 @@ def test_apply_work_when_parsed_then_one_geometry_commit_with_read_back():
     assert len(calls) == 1
     keywords = {k.arg: ast.unparse(k.value) for k in calls[0].keywords}
     assert (
-        keywords["operation"] == "'geometry'" and keywords["read_back"] == "read_back"
+        keywords["operation"] == "'marks'" and keywords["read_back"] == "read_back"
     )
 
 

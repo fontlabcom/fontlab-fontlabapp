@@ -271,8 +271,9 @@ class Shell:
         self.statuses.append(text)
 
     def history(
-        self, label, glyphs, mutate, *, layers, read_back=None, allow_bases=False
+        self, label, glyphs, mutate, *, layers, read_back=None, allow_bases=False, operation="geometry"
     ):
+        assert operation == "marks", "anchors and hints cannot move the left side"
         self.allowed.append(allow_bases)
         self.calls.append(
             (
