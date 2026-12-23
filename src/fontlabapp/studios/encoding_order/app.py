@@ -13,7 +13,7 @@ PROOF_LIMIT = 60
 def _selection_proof(panel: Any) -> str:
     """Show the selection or current glyph until a table row takes over."""
     return "".join(
-        "/" + name for name in scripting.names_selected_names()[:PROOF_LIMIT]
+        "/" + name for name in scripting.names_selected_names(limit=PROOF_LIMIT)
     )
 
 

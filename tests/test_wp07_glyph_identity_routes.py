@@ -125,6 +125,12 @@ def test_assembly_retains_all_routes_and_explicit_context(
     ] == expected_glyph_columns
 
     if studio == "glyph_identity":
+        rename, suffix, unicode, duplicates = result["routes"]
+        for item in (rename, suffix, unicode):
+            assert "rechecks" in item.apply_help.lower()
+            assert "preview again" in item.apply_help.lower()
+        assert "all code points" in suffix.apply_help
+        assert "all occurrences" in duplicates.apply_help
         from PySide6.QtCore import Qt
         from PySide6.QtWidgets import QApplication, QTreeWidget, QTreeWidgetItem
 

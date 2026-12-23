@@ -75,6 +75,7 @@ def panel(monkeypatch):
 
 def test_all_original_controls_defaults_labels_unticking_apply_refresh(panel):
     _app, _qt, p, b = panel
+    assert "all occurrences" in p.subtitle.text()
     assert p.tree.topLevelItemCount() == 2 and p.tree.topLevelItem(0).isExpanded()
     assert p.items["primary", 65].checkState(0) == C.Qt.Unchecked
     assert p.items["secondary", 65].checkState(0) == C.Qt.Checked
@@ -89,6 +90,20 @@ def test_all_original_controls_defaults_labels_unticking_apply_refresh(panel):
     assert b.calls[0][1] == [("other", 65), ("primary", 66)]
     assert p.tree.topLevelItemCount() == 0 and p.status.text() == "Updated 1 glyph"
     assert not p.apply_button.isEnabled()
+
+
+def test_one_glyph_with_repeated_code_has_one_unticked_row(panel):
+    _app, _qt, p, b = panel
+    b.facts = Snapshot((7,), (Glyph(1, 11, "A", (65, 65), (), ()),), ())
+    p.reload()
+    group = p.tree.topLevelItem(0)
+    assert group.text(0).endswith("1 glyph")
+    assert group.childCount() == 1
+    assert group.child(0) == p.items["A", 65]
+    assert not p.removals()
+    group.child(0).setCheckState(0, C.Qt.Checked)
+    p.apply_button.click()
+    assert b.calls[0][1] == [("A", 65)]
 
 
 def test_rescan_new_font_no_font_and_error_invalidates(panel):

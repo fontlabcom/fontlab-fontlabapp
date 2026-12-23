@@ -96,6 +96,7 @@ def apply_renames(
     package_id: int,
     pairs: list[tuple[str, str]],
     *,
+    preview: names_edit.Changes | None = None,
     disclosure: dict[str, Any] | None = None,
 ) -> list[tuple[str, str]]:
     """Rename every pair that passes the checks. One Undo step. Return [(old, new)].
@@ -104,11 +105,10 @@ def apply_renames(
     ValueError for a switched font (queued updates are disclosed).
     """
     facts = names_edit.fresh_facts(package_id, native=native)
-    todo = [
-        (facts.entries[old], new)
-        for old, new, status in plan_renames(facts, pairs)
-        if status == "ok"
-    ]
+    plan = plan_renames(facts, pairs)
+    if preview is not None:
+        names_edit.require_same_changes(preview, names_edit.rename_changes(facts, plan))
+    todo = [(facts.entries[old], new) for old, new, status in plan if status == "ok"]
     if not todo:
         return []
     renamed: list[tuple[str, str]] = []
@@ -250,6 +250,7 @@ def _dialog_type() -> type:
 
         def refresh(self) -> None:
             """Rebuild the preview from the snapshot and the typed texts."""
+            self.changes = {}
             self.table.setSortingEnabled(False)
             try:
                 if self.facts is None:
@@ -292,7 +293,8 @@ def _dialog_type() -> type:
                         if column in (1, 2) and status == "ok":
                             item.setForeground(QtGui.QBrush(accent))
                         self.table.setItem(row, column, item)
-                good = sum(1 for r in self.plan if r[2] == "ok")
+                self.changes = names_edit.rename_changes(self.facts, self.plan)
+                good = len(self.changes)
                 refused = len(self.plan) - good
                 self.apply_button.setEnabled(good > 0)
                 if error:
@@ -320,6 +322,7 @@ def _dialog_type() -> type:
                 QtCore,
                 self.facts.package_id if self.facts else -1,
                 pairs,
+                preview=self.changes,
                 disclosure=disclosure,
             )
             self.last_result = {"renamed": renamed}

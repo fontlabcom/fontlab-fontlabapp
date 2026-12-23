@@ -199,6 +199,17 @@ def plan_unicodes(
     return rows
 
 
+def assignments(
+    facts: names_edit.Facts, plan: list[tuple[str, list[int], int, str, str]]
+) -> names_edit.Changes:
+    """Freeze each glyph ID, assigned code and all codes it replaces."""
+    return {
+        name: (int(facts.entries[name].record.id), code, tuple(current))
+        for name, current, code, _, status in plan
+        if status == "assign"
+    }
+
+
 def unicode_write_guard(package_id: int) -> None:
     """Apply the App Unicode writer guards before any history call.
 
@@ -219,6 +230,7 @@ def apply_unicodes(
     names: list[str],
     overwrite: bool,
     *,
+    preview: names_edit.Changes | None = None,
     disclosure: dict[str, Any] | None = None,
 ) -> list[str]:
     """Assign the implied code points to NAMES. One Undo step. Return names changed.
@@ -229,9 +241,12 @@ def apply_unicodes(
     if not names:
         raise ValueError("Select at least one glyph.")
     facts = names_edit.fresh_facts(package_id, native=native)
+    plan = plan_unicodes(facts, names, overwrite)
+    if preview is not None:
+        names_edit.require_same_changes(preview, assignments(facts, plan))
     todo = [
         (facts.entries[name], code)
-        for name, _, code, _, status in plan_unicodes(facts, names, overwrite)
+        for name, _, code, _, status in plan
         if status == "assign"
     ]
     if not todo:
@@ -376,6 +391,7 @@ def _dialog_type() -> type:
 
         def refresh(self) -> None:
             """Rebuild the preview from the snapshot."""
+            self.changes = {}
             self.table.setSortingEnabled(False)
             try:
                 if self.facts is None:
@@ -401,7 +417,8 @@ def _dialog_type() -> type:
                         if column == 2 and status == "assign":
                             item.setForeground(QtGui.QBrush(accent))
                         self.table.setItem(row, column, item)
-                todo = sum(1 for r in self.plan if r[4] == "assign")
+                self.changes = assignments(self.facts, self.plan)
+                todo = len(self.changes)
                 same = sum(1 for r in self.plan if r[4] == "same")
                 blocked = len(self.plan) - todo - same
                 self.apply_button.setEnabled(todo > 0)
@@ -422,6 +439,7 @@ def _dialog_type() -> type:
                 self.facts.package_id if self.facts else -1,
                 self.scope_names(),
                 self.overwrite.isChecked(),
+                preview=self.changes,
                 disclosure=disclosure,
             )
             self.last_result = {"changed": changed}

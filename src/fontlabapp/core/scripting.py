@@ -466,9 +466,12 @@ def _carrier_id(font: Any, expected_fg_id: int) -> int:
 
 
 def names_font_window_selection(
-    *, expected_fg_id: int | None = None, deadline: float | None = None
+    *,
+    expected_fg_id: int | None = None,
+    deadline: float | None = None,
+    limit: int | None = None,
 ) -> list[str]:
-    """Read complete native font-order selection, with optional carrier fencing.
+    """Read the native font-order selection, optionally stopping after limit names.
 
     Existing zero-argument callers keep their original behavior. Bound callers
     require FL.fl.font.id to equal flPackage.fgId; the official fgFont.id binding
@@ -476,6 +479,8 @@ def names_font_window_selection(
     One absolute monotonic deadline covers the whole-font scan. Native calls
     cannot be interrupted here; the next checkpoint diagnoses an overrun.
     """
+    if limit is not None and limit < 1:
+        raise ValueError("Selection limit must be positive.")
     fl = _native("FL").fl
 
     def check() -> None:
@@ -502,20 +507,22 @@ def names_font_window_selection(
         check()
         if fl.Selected(index):
             selected.append(font[index].name)
+            if len(selected) == limit:
+                break
         check()
     check()
     return selected
 
 
-def names_selected_names() -> list[str]:
-    """Read Font window selection, otherwise the non-None current glyph.
+def names_selected_names(*, limit: int | None = None) -> list[str]:
+    """Read up to limit selected names, otherwise the non-None current glyph.
 
     Native glyph truthiness counts contours, so empty and component-only glyphs
     remain valid fallbacks. Native read failures propagate to the guarded panel.
     """
     if _native("FL").fl.font is None:
         return []
-    names = names_font_window_selection()
+    names = names_font_window_selection(limit=limit)
     if not names:
         glyph = _native("fontlab").CurrentGlyph()
         names = [glyph.name] if glyph is not None else []

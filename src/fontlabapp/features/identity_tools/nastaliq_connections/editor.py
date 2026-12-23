@@ -10,8 +10,8 @@ exact-source writer. A JSON comment in that lookup stores the choices, so
 reopening the tool restores them. Each save is recorded as one Undo step.
 Existing rlig statements and all other feature blocks stay in place. Earlier
 unmanaged reverse rules are listed as a warning because they can run first.
-Saved pairs with missing glyphs appear as named kept rows and produce no rules;
-their records stay in the font until Remove unusable pairs on save is ticked.
+Saved pairs with missing glyphs produce no rules. Saving an edited pair
+replaces its saved choice. Remove unusable pairs on save clears them in bulk.
 Why: FontLab's Features panel edits source text. This panel adds Qalmi pair
 selection, aligned outlines and grouped reverse contextual substitutions.
 Use: Open a Qalmi-named font. Choose a pair and alternate, inspect the preview,
@@ -368,7 +368,7 @@ def panel_type() -> type:
             set_help(
                 self.kept_view,
                 "Pairs without rules",
-                "Lists saved pairs with missing glyphs or invalid names. They stay in the font without substitutions unless you remove them.",
+                "Lists saved pairs with missing glyphs or invalid names. Editing the current pair replaces its saved choice on save. Returning to the default clears that choice.",
                 label=kept_label,
             )
             self.drop_stale = gui.QCheckBox("Remove unusable pairs on save")
@@ -376,7 +376,7 @@ def panel_type() -> type:
             set_help(
                 self.drop_stale,
                 "Remove unusable pairs on save",
-                "Deletes all listed unusable pairs from the font when you save this connection. Leave unticked to keep them for later repair.",
+                "Removes all listed unusable pairs on save. Saving an edited pair replaces its saved choice even when unticked.",
             )
             self.warning_label = gui.QLabel("")
             self.warning_label.setWordWrap(True)
@@ -425,7 +425,7 @@ def panel_type() -> type:
             for combo, values, start in (
                 (self.left_pick, left, initial_left),
                 (self.family_pick, families, initial_family),
-                (self.master_pick, list(self.package.masters), self.package.master),
+                (self.master_pick, list(self.package.masters), ""),
             ):
                 previous = str(combo.currentText) or start
                 combo.blockSignals(True)
@@ -505,12 +505,19 @@ def panel_type() -> type:
             if reason:
                 raise ValueError(f"Shown pair refused: {reason}. Use Refresh.")
             _, stale = partition_choices(self.saved, self.known_names)
-            self.kept_view.setPlainText(
-                "\n".join(
-                    f"kept: {left} / {stem} -> {self.saved[left, stem]}: {why}"
-                    for (left, stem), why in sorted(stale.items())
-                )
-            )
+            choices = self.proposed_choices()
+            rows = []
+            for pair, why in sorted(stale.items()):
+                left, stem = pair
+                target = choices.get(pair)
+                if target == self.saved[pair]:
+                    action = "kept"
+                elif target is None or target == stem + "1":
+                    action = "removed"
+                else:
+                    action = "replaced"
+                rows.append(f"{action}: {left} / {stem} -> {self.saved[pair]}: {why}")
+            self.kept_view.setPlainText("\n".join(rows))
             earlier = unmanaged_rule_bases(self.source_snapshot)
             self.warning_label.setText(
                 "Existing rlig rules for "
@@ -519,7 +526,6 @@ def panel_type() -> type:
                 if earlier
                 else ""
             )
-            choices = self.proposed_choices()
             snippet = connection_block(choices, self.known_names)
             updated = merge_feature(self.source_snapshot, snippet)
             self.source_view.setPlainText(dict(updated["features"])["rlig"])

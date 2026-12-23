@@ -83,6 +83,7 @@ def show(
             preview="preview",
             apply="apply",
             apply_label="Select",
+            invalidate_on=lambda panel: panel.mode.currentIndexChanged,
             refresh_help="Lists the font’s marks again or finds colours missing from the current selection.",
             preview_help="Checks the chosen rows or lists glyphs with other colours. The Font window selection stays as it is.",
             apply_help="Selects glyphs with the chosen marks, replacing the selection unless Add is on. Other colours always adds to the selection and skips hidden glyphs.",
@@ -92,6 +93,7 @@ def show(
     return assemble(
         "Glyph Labels",
         routes,
+        check_font=True,
         parent=parent,
         font=font,
         package=package,

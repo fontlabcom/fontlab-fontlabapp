@@ -69,7 +69,7 @@ def show(
             short_title="Style links",
             refresh="read_font",
             refresh_help="Reads the current font’s exportable instances and updates the proposed links.",
-            preview_help="Matches Bold, Italic and Oblique as whole words within each width. The base style needs an explicit style group in Font Info.",
+            preview_help="Matches Bold, Italic and Oblique as whole words in typographic style names across all exportable instances. Width values are ignored. Use distinct names for each width and set the base style group explicitly in Font Info.",
             apply_help="Copies the base style group and sets the Bold and Italic flags on exportable instances marked ‘link’. Undo with Edit > Undo.",
             preview="read_font",
             apply="write_links",

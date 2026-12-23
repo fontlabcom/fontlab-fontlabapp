@@ -35,6 +35,7 @@ class Route:
     refresh_help: str = ""
     preview_help: str = ""
     apply_help: str = ""
+    invalidate_on: Callable[[Any], Any] | None = None
 
 
 def fingerprint(widget: Any) -> tuple:
@@ -176,6 +177,8 @@ class Panel(Owned):
                     getattr(getattr(self.panel, attribute), signal),
                     lambda *args: self.sync_preview(),
                 )
+            if route.invalidate_on:
+                self.connect(route.invalidate_on(self.panel), self.invalidate)
             shell.set_actions(
                 self,
                 refresh=self.refresh if route.refresh else None,
@@ -223,17 +226,18 @@ class Panel(Owned):
         if not self.shell.closed:
             self.shell._run_action("close")
 
-    def selection(self) -> None:
-        table = getattr(self.panel, self.route.glyph_table)
+    def selection(self) -> bool:
+        table = getattr(self.panel, self.route.glyph_table, None)
+        if table is None:
+            return False
         item = (
             table.currentIndex()
             if isinstance(table, QtGui.QTreeView)
             else table.currentItem()
         )
-        if item is not None:
-            self.activate(item)
+        return item is not None and self.activate(item)
 
-    def activate(self, item: Any) -> None:
+    def activate(self, item: Any) -> bool:
         """Resolve the sorted row by its glyph name on the captured layer."""
         try:
             self.require_target()
@@ -247,13 +251,15 @@ class Panel(Owned):
                     value(table.item(item.row(), self.route.glyph_column), "text")
                 )
             if name not in self.shell.identity_font:
-                return
+                return False
             if self.shell.preview_kind == "tglyph":
                 self.shell.preview.load(name, self.shell.identity_layer)
             else:
                 self.shell.preview.set_text("/" + name)
+            return True
         except Exception as error:  # noqa: BLE001 - native signal boundary
             self.shell.set_status(f"Preview: {error}")
+            return False
 
     def sync_preview(self) -> None:
         """Use task-declared glyph/text bindings, never guess from unrelated controls."""
@@ -268,10 +274,10 @@ class Panel(Owned):
                 name, layer = self.route.preview_target(self.panel)
                 if name:
                     self.shell.preview.load(name, layer or self.shell.identity_layer)
+            if self.route.glyph_column is not None and self.selection():
+                return
             if self.route.preview_text is not None:
                 self.shell.preview.set_text(self.route.preview_text(self.panel))
-            if self.route.glyph_column is not None:
-                self.selection()
         except Exception as error:  # noqa: BLE001 - native signal boundary
             self.shell.set_status(f"Preview: {error}")
 
@@ -298,6 +304,10 @@ class Panel(Owned):
         getattr(self.panel, self.route.preview)()
         self.accepted = fingerprint(self.content)
         self.sync_preview()
+
+    def invalidate(self, *args: Any) -> None:
+        self.accepted = None
+        self.shell._update_actions()
 
     def ready(self) -> bool:
         current = self.shell.package()
@@ -328,6 +338,7 @@ def show(
     routes: tuple[Route, ...] | list[Route],
     *,
     preview: str | None = None,
+    check_font: bool = False,
     parent: Any = None,
     font: Any = None,
     package: Any = None,
@@ -339,30 +350,29 @@ def show(
         captured = shell.package()
         layer = getattr(captured, "master", None)
         shell.identity_layer = layer
-        shell.identity_font = font
-        if preview is not None:
+        if preview is not None or check_font:
             font = font if font is not None else fontui.current_font()
-            shell.identity_font = font
             if font is None:
                 shell.set_status("Open a font first, then reopen this tool.")
-            else:
-                if not isinstance(layer, str) or not layer.strip():
-                    raise ValueError(
-                        "This font has no active master. Select a master and reopen this window."
-                    )
-                factory = (
-                    fontui.glyph_view if preview == "tglyph" else fontui.metrics_preview
+            elif not isinstance(layer, str) or not layer.strip():
+                raise ValueError(
+                    "This font has no active master. Select a master and reopen this window."
                 )
-                shell.set_preview(
-                    factory(
-                        font,
-                        parent=shell.widget,
-                        layer=layer,
-                        controls=False,
-                        read_only=True,
-                        hint_check=shell.hint_check,
-                    )
+        shell.identity_font = font
+        if preview is not None and font is not None:
+            factory = (
+                fontui.glyph_view if preview == "tglyph" else fontui.metrics_preview
+            )
+            shell.set_preview(
+                factory(
+                    font,
+                    parent=shell.widget,
+                    layer=layer,
+                    controls=False,
+                    read_only=True,
+                    hint_check=shell.hint_check,
                 )
+            )
         shell.route_panels = []
         for route in routes:
             panel = shell.add_tab(

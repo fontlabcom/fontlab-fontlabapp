@@ -27,7 +27,7 @@ def studio_panel(parent: Any) -> Any:
     set_help(
         panel.tree,
         "Shared code points",
-        "Tick a glyph to remove this code point from it, leaving the glyph itself intact. "
+        "Tick a glyph to remove all occurrences of this code point from it. The glyph stays in the font. "
         "Ticking every glyph in a group removes that character from the font.",
     )
     return panel

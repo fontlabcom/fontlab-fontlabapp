@@ -91,7 +91,9 @@ def test_studio_assembles_all_retained_tasks_and_only_browser_has_preview(
     (_title, routes), options = calls[0]
     assert len(routes) == expected
     assert options == {
-        **({"preview": "tglyph"} if studio == "glyph_browser" else {}),
+        **(
+            {"preview": "tglyph"} if studio == "glyph_browser" else {"check_font": True}
+        ),
         "parent": "parent",
         "font": "font",
         "package": "package",

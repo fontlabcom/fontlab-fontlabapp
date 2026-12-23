@@ -118,6 +118,31 @@ def test_no_font_and_read_only_route(setup):
     assert not app.refresh_button.isEnabled()
 
 
+@pytest.mark.parametrize("studio", ["glyph_identity", "glyph_labels"])
+@pytest.mark.parametrize("font", [None, "captured"])
+def test_studio_without_preview_checks_font_and_master(
+    setup, monkeypatch, studio, font
+):
+    module = importlib.import_module(f"fontlabapp.studios.{studio}.app")
+    setup.state.package.master = ""
+
+    def build(path, factory, parent, **kwargs):
+        panel = setup.gui.QWidget(parent)
+        panel.tree = setup.gui.QTreeWidget(panel)
+        panel.mode = setup.gui.QComboBox(panel)
+        return panel
+
+    monkeypatch.setattr(setup.module.fontui, "identity_panel", build)
+    if font is not None:
+        with pytest.raises(ValueError, match="active master"):
+            module.show(font=font, package=lambda: setup.state.package)
+        return
+    app = module.show(package=lambda: None)
+    setup.qt.owned.append(app)
+    assert app.preview is None
+    assert "Open a font" in app.status.text()
+
+
 def test_failed_panel_construction_and_close_ack_are_retained(setup):
     def broken(parent):
         raise RuntimeError("build failed")

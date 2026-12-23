@@ -168,6 +168,7 @@ def apply_suffix(
     replacement: str = "",
     clear_unicode: bool = False,
     *,
+    preview: names_edit.Changes | None = None,
     disclosure: dict[str, Any] | None = None,
 ) -> list[tuple[str, str]]:
     """Rename NAMES by suffix. One Undo step. Return [(old, new)] renamed.
@@ -180,11 +181,13 @@ def apply_suffix(
         raise ValueError("Select at least one glyph.")
     facts = names_edit.fresh_facts(package_id, native=native)
     pairs = [(n, suffixed(n, mode, suffix, replacement)) for n in names]
-    todo = [
-        (facts.entries[old], new)
-        for old, new, status in plan_renames(facts, pairs)
-        if status == "ok"
-    ]
+    plan = plan_renames(facts, pairs)
+    if preview is not None:
+        losses = unicode_loss(facts, plan) if clear_unicode else None
+        names_edit.require_same_changes(
+            preview, names_edit.rename_changes(facts, plan, losses)
+        )
+    todo = [(facts.entries[old], new) for old, new, status in plan if status == "ok"]
     if not todo:
         return []
     if clear_unicode:
@@ -355,6 +358,7 @@ def _dialog_type() -> type:
 
         def refresh(self) -> None:
             """Rebuild the preview from the snapshot and the typed suffixes."""
+            self.changes = {}
             self.table.setSortingEnabled(False)
             try:
                 if self.facts is None:
@@ -386,23 +390,22 @@ def _dialog_type() -> type:
                     for n in self.names
                 ]
                 self.plan = plan_renames(self.facts, pairs)
-                lost = {}
+                losses = None
                 if self.clear_unicode.isChecked() and self.mode_key() != "remove":
-                    lost = {
-                        old: hexes(codes)
-                        for old, codes in unicode_loss(self.facts, self.plan).items()
-                    }
+                    losses = unicode_loss(self.facts, self.plan)
                 accent = QtGui.QColor(self.palette.color(QtGui.QPalette.Link))
                 self.table.setRowCount(len(self.plan))
                 for row, (old, new, status) in enumerate(self.plan):
+                    lost = hexes(losses[old]) if losses and old in losses else ""
                     for column, text in enumerate(
-                        (old, new, "✓" if status == "ok" else status, lost.get(old, ""))
+                        (old, new, "✓" if status == "ok" else status, lost)
                     ):
                         item = QtGui.QTableWidgetItem(text)
                         if column in (1, 2) and status == "ok":
                             item.setForeground(QtGui.QBrush(accent))
                         self.table.setItem(row, column, item)
-                good = sum(1 for r in self.plan if r[2] == "ok")
+                self.changes = names_edit.rename_changes(self.facts, self.plan, losses)
+                good = len(self.changes)
                 refused = len(self.plan) - good
                 self.apply_button.setEnabled(good > 0)
                 parts = [f"{good} to rename"]
@@ -429,6 +432,7 @@ def _dialog_type() -> type:
                 text_of(self.suffix),
                 text_of(self.replacement),
                 clear,
+                preview=self.changes,
                 disclosure=disclosure,
             )
             self.last_result = {"renamed": renamed, "cleared_unicode": clear}

@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Complete ordered Duplicate Unicodes preview and chosen removal plan.
 
-Adapted from the Apache-2.0 rescued FontLab sample. Repeated associations remain
-visible; no Unicode/name normalization or automatic keeper enforcement is added.
+Adapted from the Apache-2.0 rescued FontLab sample. Each choice covers every
+occurrence of one code point on one glyph.
 """
 
 from dataclasses import dataclass
@@ -35,7 +35,7 @@ class Snapshot:
 
 @dataclass(frozen=True)
 class Group:
-    """One numerically ordered shared codepoint, including literal occurrences."""
+    """One repeated code point and its distinct owners in font order."""
 
     code: int
     keeper: str
@@ -67,7 +67,8 @@ def groups(glyphs: tuple[Glyph, ...]) -> tuple[Group, ...]:
             keeper = next(
                 (g.name for g in owners if g.codes[0] == code), owners[0].name
             )
-            found.append(Group(code, keeper, tuple(g.name for g in owners)))
+            unique = tuple(dict.fromkeys(g.name for g in owners))
+            found.append(Group(code, keeper, unique))
     return tuple(found)
 
 

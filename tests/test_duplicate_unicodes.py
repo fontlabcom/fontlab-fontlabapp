@@ -31,9 +31,9 @@ def test_secondary_only_prefers_first_font_owner_and_empty_is_empty():
     )
 
 
-def test_repeated_associations_remain_literal_source_members():
+def test_repeated_associations_have_one_choice_per_glyph_and_code():
     found = groups((glyph("A", [65, 65]),))
-    assert found[0].names == ("A", "A") and found[0].keeper == "A"
+    assert found[0].names == ("A",) and found[0].keeper == "A"
 
 
 def test_exact_plan_keeps_unrelated_order_and_ticked_keeper_is_allowed():
@@ -82,17 +82,15 @@ from itertools import product
         ((), (65,), (66,), (65, 66), (66, 65), (65, 65), (0,), (0x1F600,)), repeat=3
     ),
 )
-def test_complete_original_group_oracle_512_ordered_fonts(assignments):
+def test_complete_group_oracle_512_ordered_fonts(assignments):
     rows = tuple(
         glyph(chr(65 + i), codes, i + 1) for i, codes in enumerate(assignments)
     )
     codes = sorted({code for row in assignments for code in row})
     expected = []
     for code in codes:
-        positions = [
-            i for i, row in enumerate(assignments) for item in row if item == code
-        ]
-        if len(positions) > 1:
+        positions = [i for i, row in enumerate(assignments) if code in row]
+        if sum(row.count(code) for row in assignments) > 1:
             keeper = min(positions, key=lambda i: (assignments[i][0] != code, i))
             expected.append(
                 (code, chr(65 + keeper), tuple(chr(65 + i) for i in positions))

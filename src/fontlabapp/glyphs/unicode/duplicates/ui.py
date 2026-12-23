@@ -135,12 +135,14 @@ def dialog_type(qt: Any = None) -> type:
                 )
             else:
                 self.subtitle.setText(
-                    f"{count} code point{'s are' if count != 1 else ' is'} shared. Ticked glyphs lose that code point; unticked ones keep it."
+                    f"{count} code point{'s are' if count != 1 else ' is'} repeated. "
+                    "Tick a glyph to remove all occurrences of that code point from it. "
+                    "Unticked glyphs keep it."
                 )
             self.update_actions()
 
         def removals(self) -> list[tuple[str, int]]:
-            """Retain the source pair dictionary order, including its repeated-pair key."""
+            """Read each ticked glyph and code point pair once in tree order."""
             return [
                 key
                 for key, item in self.items.items()
