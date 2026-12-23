@@ -213,7 +213,7 @@ def auto_facts(package: Any) -> Any:
 
 
 def survey(
-    glyphs: list[Any], masters: list[str], planner: Any, facts: Any
+    glyphs: list[Any], masters: list[str], planner: Any, facts: Any, notes: dict | None = None
 ) -> list[Any]:
     """``metrics.panel.model.survey``: one ``Entry`` per glyph and master, with skip notes."""
 
@@ -222,7 +222,7 @@ def survey(
             return "locked layer (skipped)"
         return planner(layer, master)
 
-    return metrics_panel.survey(glyphs, masters, unlocked, facts=facts)
+    return metrics_panel.survey(glyphs, masters, unlocked, facts=facts, notes=notes)
 
 
 def pending(entries: list[Any]) -> list[Any]:

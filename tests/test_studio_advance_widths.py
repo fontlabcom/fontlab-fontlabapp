@@ -489,6 +489,22 @@ def test_apply_when_component_locked_after_dry_run_then_refused_press_refresh(op
     assert app.tool.status.endswith("press Refresh.")
 
 
+def test_spin_when_stepping_then_locked_components_are_asked_once_until_refresh(opened, monkeypatch):
+    from fontlabapp.core import scripting
+
+    app = opened(selection=("V",))
+    p = app.panels["Round & scale"]
+    p.action.setCurrentIndex(1)
+    asked = []
+    monkeypatch.setattr(scripting, "_shift_note", lambda glyph, layer: asked.append(glyph.name) or "")
+    for percent in (110.0, 120.0, 130.0):
+        p.percent.setValue(percent)
+        assert QSignalSpy(p._timer.timeout).wait(1000) and p.work
+    assert asked == ["V"]
+    app.tool.reload()
+    assert asked == ["V", "V"]
+
+
 @pytest.mark.parametrize("native_ids", [False, True])
 def test_apply_when_equal_metrics_replace_layer_then_refuse_before_history(
     opened, native_ids

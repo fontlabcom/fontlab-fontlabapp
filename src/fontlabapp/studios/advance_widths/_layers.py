@@ -58,7 +58,10 @@ class LayerPanel(Panel):
         self.scope = self.scope_box(self.targets, plain=True)
         self._timer = QtCore.QTimer(self.widget)
         self._timer.setSingleShot(True)
-        tool.shell.connect(self._timer.timeout, self.reload_view)
+        tool.shell.connect(self._timer.timeout, self.step_view)
+        #: Answers about locked components; reading them exports the glyph.
+        self._component_notes: dict = {}
+        self._stepping = False
         self.build_controls(form)
         self.grids = {
             key: self.table(["Glyph", "Master", *headers, "Note"], self.row_chosen)
@@ -129,6 +132,14 @@ class LayerPanel(Panel):
         self.count.setText("Updating preview…")
         self.apply_button.setEnabled(self.ready())
 
+    def step_view(self) -> None:
+        """Preview new values. The font did not change, so keep the answers about components."""
+        self._stepping = True
+        try:
+            self.reload_view()
+        finally:
+            self._stepping = False
+
     def clear(self) -> None:
         self._timer.stop()
         self.entries, self.work, self.shown, self.note = [], [], (), ""
@@ -140,7 +151,7 @@ class LayerPanel(Panel):
     def _survey(self, glyphs: list[Any]) -> tuple[list[Any], list[Any], list[str]]:
         masters = self.tool.scope(get(self.scope.currentIndex) == 1)
         facts = widths.auto_facts(self.tool.package)
-        entries = widths.survey(glyphs, masters, self.planner(glyphs, masters), facts)
+        entries = widths.survey(glyphs, masters, self.planner(glyphs, masters), facts, self._component_notes)
         work = widths.pending(entries)
         dependants = widths.metrics_panel.auto_dependants(
             facts, (e.glyph.name for e in work)
@@ -149,6 +160,8 @@ class LayerPanel(Panel):
 
     def refresh(self) -> None:
         tool = self.tool
+        if not self._stepping:
+            self._component_notes = {}
         self.show_mode()
         self.clear()
         self.fill_scope(self.scope)
