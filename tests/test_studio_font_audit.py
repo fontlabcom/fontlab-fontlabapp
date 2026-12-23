@@ -643,7 +643,10 @@ def fa(studio_qt, world, monkeypatch):  # noqa: F811
     studio_qt.owned.append(shell)
     shell.statuses = []
     set_status = shell.set_status
-    shell.set_status = lambda text: (shell.statuses.append(text), set_status(text))
+    shell.set_status = lambda text, *tab: (
+        shell.statuses.append(text),
+        set_status(text, *tab),
+    )
     tabs_module = sys.modules[TABS]
     yield NS(
         shell=shell,
@@ -712,7 +715,7 @@ def test_menu_when_opened_then_selection_and_unreferenced_results(
     for index in range(shell.tabs.count()):
         shell.tabs.setCurrentIndex(index)
         assert missing_help(shell.widget) == []
-    shell.tabs.setCurrentIndex(4)
+    shell.tabs.setCurrentIndex(5)
     table = shell.tabs.currentWidget().findChild(QTableView)
     assert table.model().rowCount() == len(backends.rows) == 2
     table.setCurrentIndex(table.model().index(0, 0))
@@ -738,16 +741,16 @@ def test_unreferenced_when_hidden_then_defer_scan_until_next_visit(studio_qt, wo
     shell.refresh_button.click()
     report.source_values.assert_not_called()
     report.unreferenced.assert_not_called()
-    shell.tabs.setCurrentIndex(4)
+    shell.tabs.setCurrentIndex(5)
     table = shell.tabs.currentWidget().findChild(QTableView)
     select = next(
         b
-        for b in shell.tabs.currentWidget().findChildren(QPushButton)
-        if b.text() == "Select in Font window"
+        for b in shell.widget.findChildren(QPushButton)
+        if b.text() == "Select in Font window" and not b.isHidden()
     )
     assert table.model().rowCount() == 2 and select.isEnabled()
     shell.tabs.setCurrentIndex(0)
-    shell.tabs.setCurrentIndex(4)
+    shell.tabs.setCurrentIndex(5)
     report.unreferenced.assert_called_once()
     shell.tabs.setCurrentIndex(0)
     report.reset_mock()
@@ -756,7 +759,7 @@ def test_unreferenced_when_hidden_then_defer_scan_until_next_visit(studio_qt, wo
     report.source_values.assert_not_called()
     report.unreferenced.assert_not_called()
     assert table.model().rowCount() == 0 and not select.isEnabled()
-    shell.tabs.setCurrentIndex(4)
+    shell.tabs.setCurrentIndex(5)
     assert table.model().rowCount() == 1 and select.isEnabled()
     backends.rows.clear()
     shell.refresh_button.click()
@@ -802,7 +805,7 @@ def test_empty_preview_starts_small_and_splitter_remains_adjustable(
     studio_qt.owned.append(shell)
     studio_qt.app.processEvents()
     top, bottom = shell.splitter.sizes()
-    assert 0 < top <= bottom / 3
+    assert 0 < top < bottom
     shell.splitter.setSizes([top + 50, bottom - 50])
     shell.refresh_button.click()
     assert shell.splitter.sizes()[0] > top
@@ -896,7 +899,9 @@ def test_glyph_table_tab_when_selection_then_default_scope_copy_and_export(
         "components",
     )
     assert not tab.export_button.isEnabled() and tab.copy_button.isEnabled()
-    assert fa.studio.shell.statuses[-1] == "Choose a file to export, or copy the CSV."
+    assert fa.studio.shell.statuses[-1].endswith(
+        "Choose a file to export, or copy the CSV."
+    )
     tab.copy()
     assert (
         copied[0].startswith("glyph,unicode,width Regular")
@@ -980,9 +985,7 @@ def test_empty_tab_when_scanned_then_masters_and_select(fa):
     assert "space" not in names and "a.sc" in names
     assert dict((r[0], r[2]) for r in tab.view.rows)["a.sc"] == ("✓", "empty")
     assert tab.select_button.isEnabled()
-    assert fa.studio.shell.statuses[-1] == (
-        "Choose a glyph to preview it. With no row chosen, Select in Font window selects all results."
-    )
+    assert fa.studio.shell.statuses[-1] == tab.subtitle.text()
     assert tab.select_rows() == names  # no row chosen: every row
     assert tab.view.select("a.sc")
     assert fa.preview.calls[-1] == ("set_text", "/a.sc") and tab.select_rows() == [
@@ -1338,15 +1341,7 @@ def test_menu_when_refresh_after_switch_then_new_font_and_preview(studio_qt, wor
     assert shell.preview is not initial and initial.isHidden()
     assert previews[-1] == (8, "/A")
 
-    from PySide6.QtWidgets import QComboBox
-
-    shell.tabs.setCurrentIndex(1)
-    chooser = next(
-        c
-        for c in shell.tabs.currentWidget().findChildren(QComboBox)
-        if c.accessibleName() == "Report"
-    )
-    chooser.setCurrentIndex(1)
+    shell.tabs.setCurrentIndex(2)  # Categories
     world.current = world.package
     shell.refresh_button.click()
     assert shell.font_audit.catalogue.package_id == 7

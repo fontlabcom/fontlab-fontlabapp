@@ -13,6 +13,7 @@ from typing import Any
 
 from PythonQt import QtCore, QtGui
 
+from fontlabapp.qt.help import set_help
 from .snapshot_audit import SnapshotAuditTab
 
 STALE = "Refresh the report with an open font first."
@@ -41,17 +42,22 @@ class GlyphTableTab(SnapshotAuditTab):
 
     def __init__(self, *args: Any) -> None:
         super().__init__(*args)
-        self.table = QtGui.QTableWidget(0, len(self.HEADERS))
+        self.table = QtGui.QTableWidget(0, len(self.HEADERS), self.widget)
         self.table.setHorizontalHeaderLabels(list(self.HEADERS))
         self.table.setSelectionBehavior(QtGui.QAbstractItemView.SelectRows)
         self.table.setEditTriggers(QtGui.QAbstractItemView.NoEditTriggers)
-        self.hint = QtGui.QLabel(_HINT)
-        self.layout.addWidget(self.hint)
+        set_help(self.table, self.title, _HINT)
         self.output.hide()  # the table shows the same rows; one list, not two
-        self.layout.addWidget(self.table, 1)
-        self.select_button = QtGui.QPushButton("Select glyphs")
+        self.process.addWidget(self.table, 1)
+        self.select_button = QtGui.QPushButton("Select glyphs", self.widget)
         self.select_button.setEnabled(False)
-        self.layout.addWidget(self.select_button)
+        set_help(self.select_button, "Select glyphs", _HINT)
+        self.shell.set_actions(
+            self,
+            refresh=self.refresh,
+            more=[self.select_button],
+            primary="refresh",
+        )
         self.connect(self.select_button.clicked, lambda *a: self.select())
         self.connect(self.table.cellDoubleClicked, lambda row, *a: self.select([row]))
 

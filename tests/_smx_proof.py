@@ -289,7 +289,10 @@ def load(monkeypatch, app_sources):
 
     def module(title):
         spec = importlib.util.spec_from_file_location(
-            title, ROOT / "Scripts/Proof" / (title + ".py")
+            title,
+            ROOT / "tests/_glyph_grid_proof_panel.py"
+            if title == "Glyph Grid"  # the shared ProofDialog behaviour
+            else ROOT / "Scripts/Proof" / (title + ".py"),
         )
         result = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(result)

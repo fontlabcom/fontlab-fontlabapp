@@ -21,12 +21,14 @@ Mode "Copy layers from font": ``_from_font``.
 import math
 from typing import Any
 
+from PythonQt import QtGui
+
 import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
 
 from fontlabapp.core import linked_metrics as links
 
 from .._kerning import Tool
-from .._kerning_ui import Panel, button, check, label as text_label, plural
+from .._kerning_ui import Panel, button, check, plural
 from .._records import _locked_outline
 from ._from_font import FromFontPanel, registered_fonts
 from ._modes import ModesPanel
@@ -35,6 +37,8 @@ from ._shared import (
     _copy_state,
     apply_editor,
     displayed_selection,
+    bar_actions,
+    bar_text,
     hline,
     ident,
     label as undo_label,
@@ -457,12 +461,12 @@ class DeliverGlyphsPanel(Panel):
             False,
             help="Allows new glyphs even when FontLab may rebuild automatic glyphs in the destination font. Check the warnings in the preview first.",
         )
-        text_label(self.widget, self.layout, glyph_creation.UNDO_TEXT)
+        self.page.inputs.addWidget(self.subtitle)
         self.grid = self.table(
             ["Glyph", "Destination master", "Source master", "Action"], self.row_chosen
         )
-        self.status = text_label(self.widget, self.layout)
-        line = hline(self.layout)
+        self.status = bar_text(self)
+        line = hline(self.page.inputs)
         self.source_button = button(
             self.widget,
             line,
@@ -470,22 +474,25 @@ class DeliverGlyphsPanel(Panel):
             self.contain(self.capture),
             "Uses the selected glyphs as the source. Then activate a different destination font.",
         )
+        line.addStretch()
+        self.page.inputs.addStretch(1)
+        unused = QtGui.QHBoxLayout()  # the bar takes these two buttons
         self.preview_button = button(
             self.widget,
-            line,
+            unused,
             "Preview",
             self.contain(self.preview),
             "Lists the layers to copy to each destination master. If a master name has no match, the source master active at selection is used.",
         )
-        line.addStretch()
         self.apply_button = button(
             self.widget,
-            line,
+            unused,
             "Deliver",
             self.press,
             "Copies eligible layers into the active destination font. Each new glyph takes one Undo step, then all layer changes take one more.",
         )
         self.apply_button.setEnabled(False)
+        bar_actions(self, self.preview_button, self.apply_button)
         self.capture()
 
     def capture(self) -> None:

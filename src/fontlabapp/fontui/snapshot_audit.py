@@ -19,15 +19,19 @@ from fontlabapp.qt.help import set_help
 from fontlabapp.qt.properties import value
 
 from .appshell import AppShell
-from .lifecycle import Owned
+from .fly_page import FlyPage
 
 _HANDLES: list[Any] = []
 
 
-class SnapshotAuditTab(Owned):
-    """One report tab: selectable read-only text and an atomic Refresh."""
+class SnapshotAuditTab(FlyPage):
+    """One report tab: selectable read-only text and an atomic Refresh.
+
+    ``description`` is the F1 help of the report and the hint of an empty one.
+    """
 
     on_demand = False
+    window_big: bool | None = None  # True: a long report opens in a big window
     by_title: dict[str, type] = {}
     output_type = QtGui.QPlainTextEdit
     refresh_help = "Reads the fonts again and replaces only the report on this tab."
@@ -46,19 +50,17 @@ class SnapshotAuditTab(Owned):
         self._capture, self._render, self._status = capture, render, status
         self.report = None
         self.message = ""
-        self.description = QtGui.QLabel(description)
-        self.description.setWordWrap(True)
         self.output = self.output_type()
         self.output.setReadOnly(True)
-        set_help(self.output, title, description, label=self.description)
-        self.layout.addWidget(self.description)
-        self.layout.addWidget(self.output, 1)
-        shell.set_actions(self, refresh=self.refresh)
+        self.output.setPlaceholderText(description)
+        set_help(self.output, title, description)
+        self.process.addWidget(self.output, 1)
+        shell.set_actions(self, refresh=self.refresh, primary="refresh")
 
     def set_message(self, message: str) -> None:
         """Keep the result or refusal visible on return to this tab."""
         self.message = message
-        self.shell.set_status(message)
+        self.shell.set_status(message, self)
 
     def _display(self, report: Any, text: str) -> None:
         """Finish drawing before publishing the report for selection."""
@@ -127,6 +129,7 @@ def show_snapshots(
     if not chosen:
         raise ValueError(f"Unknown report: {only}")
     shell = SnapshotShell(title, None, parent=parent)
+    shell.big = tab_type.window_big
     _HANDLES.append(shell)
     try:
         for route in chosen:

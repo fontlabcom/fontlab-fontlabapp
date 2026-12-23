@@ -20,7 +20,9 @@ import pytest
                 "Classes Browser",
                 "Feature Code Viewer",
                 "Generate Random Alternates Feature",
-                "Feature Explorer",
+                "Alternate Preview",
+                "Ligature Finder",
+                "Suffix Report",
             ],
         ),
         (
@@ -69,13 +71,19 @@ def test_show_preserves_all_routes_and_explicit_tab(
     assert [route.title for route in args[1]] == titles
     assert calls[-1] == len(titles) - 1
     for route, row in zip(args[1], module.ROUTES, strict=True):
+        reports = ("alternate_preview", "ligature_finder", "suffix_report")
+        group = "feature_explorer" if row[1] in reports else studio
         panel_args, panel_kwargs = route.build("parent")
         assert panel_args == (
-            f"features.identity_tools.{studio}.{row[1]}",
+            f"features.identity_tools.{group}.{row[1]}",
             row[2],
             "parent",
         )
         assert panel_kwargs["factory_type"] == (row[2] == "panel_type")
+    if studio == "feature_authoring":
+        module.show(tab="Feature Explorer")  # the old name of the three reports
+        assert calls.pop() == titles.index("Alternate Preview")
+        calls.pop()
     importlib.import_module("fontlabapp.studios." + studio).show()
     assert len(calls) == 3
     with pytest.raises(ValueError, match="Unknown"):

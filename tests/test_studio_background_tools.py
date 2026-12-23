@@ -53,11 +53,11 @@ def test_open_and_reopen_without_font_explains_every_tab(open_tools):
         for i in range(shell.tabs.count()):
             shell.tabs.setCurrentIndex(i)
             assert shell.widget.width() >= max(
-                560, shell.widget.minimumSizeHint().width()
+                400, shell.widget.minimumSizeHint().width()
             )
             assert missing_help(shell.widget) == []
             assert not shell.apply_button.isEnabled()
-            shell.preview_button.click()
+            shell.refresh_button.click()
             assert shell.status.text() == "Open a font first."
         shell.show_about()
         assert missing_help(shell.widget) == []
@@ -77,25 +77,26 @@ def test_copy_preview_and_apply_recheck_font(open_tools, host, monkeypatch):  # 
     assert "a (Regular)" in page.output.toPlainText()
     assert shell.status.text() == "1 layer will change."
     assert "(s)" not in page.output.toPlainText()
-    assert page.scope.y() < page.output.y()
+    assert sorted(page.areas) == ["inputs", "process"]
+    assert shell.preview_button.isHidden()  # Refresh reads again
     assert shell.apply_button.isEnabled()
     page.mode.setCurrentIndex(1)
     assert not shell.apply_button.isEnabled()
-    shell.preview_button.click()
+    shell.refresh_button.click()
     selection.append("b")
     shell.apply_button.click()
     assert "selection changed" in shell.status.text()
     selection.pop()
-    shell.preview_button.click()
+    shell.refresh_button.click()
     package = NS(id=99)
     shell.apply_button.click()
     assert "font changed" in shell.status.text()
     assert not shell.apply_button.isEnabled()
     package = host.package
-    shell.preview_button.click()
+    shell.refresh_button.click()
     shell.apply_button.click()
     assert "Copied 1 contour to 1 background in 1 glyph." in page.output.toPlainText()
-    assert "Copied" not in shell.status.text()
+    assert shell.status.text().startswith("Copied 1 contour")  # the result
     assert len(host.glyphs[0].findLayer("Regular").getMaskLayer(False).shapes) == 3
 
 
@@ -146,13 +147,13 @@ def test_transform_requires_preview_after_each_change(open_tools, monkeypatch):
     page = shell.children[2]
     page.amount.setText("105")
     assert not shell.apply_button.isEnabled()
-    shell.preview_button.click()
+    shell.refresh_button.click()
     assert page.output.toPlainText() == "Scale105"
     page.mode.setCurrentIndex(1)
     page.amount.setText("-10")
     shell.apply_button.click()
     assert not writes
-    shell.preview_button.click()
+    shell.refresh_button.click()
     shell.apply_button.click()
     assert writes == ["Shift-10"] and not shell.apply_button.isEnabled()
 

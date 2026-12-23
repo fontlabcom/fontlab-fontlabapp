@@ -338,13 +338,13 @@ class CopyMastersPanel(PlanTab):
     def build_controls(self, form: Any) -> None:
         self.source = row(
             self.widget,
-            form,
+            self.page.inputs,
             "From",
             combo(self.widget, [], self.contain(self.source_changed)),
             "Copies from this master for every selected glyph. Changing the source ticks all other masters again.",
         )
         self.targets_form = QtGui.QVBoxLayout()
-        form.addLayout(self.targets_form)
+        self.page.inputs.addLayout(self.targets_form)
         self.target_checks: dict[str, Any] = {}
         also = QtGui.QHBoxLayout()
         form.addLayout(also)
@@ -392,17 +392,19 @@ class CopyMastersPanel(PlanTab):
         self.target_checks = {}
         line = None
         for index, master in enumerate(masters):
-            if index % 4 == 0:
+            if index == 0:
                 line = QtGui.QHBoxLayout()
                 self.targets_form.addLayout(line)
-                if index == 0:
-                    to_label = QtGui.QLabel("To", self.widget)
-                    line.addWidget(to_label)
-                    set_help(
-                        to_label,
-                        "Target masters",
-                        "Tick the master layers that receive the copied outlines.",
-                    )
+                to_label = QtGui.QLabel("To", self.widget)
+                line.addWidget(to_label)
+                line.addStretch(1)
+                set_help(
+                    to_label,
+                    "Target masters",
+                    "Tick the master layers that receive the copied outlines.",
+                )
+            line = QtGui.QHBoxLayout()
+            self.targets_form.addLayout(line)
             box = check(
                 self.widget,
                 line,
@@ -410,6 +412,7 @@ class CopyMastersPanel(PlanTab):
                 True,
                 self.contain(self.redraw),
             )
+            line.addStretch(1)
             set_help(
                 box,
                 escape_help(master),

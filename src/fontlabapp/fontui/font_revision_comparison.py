@@ -33,16 +33,24 @@ class RevisionTab(SnapshotAuditTab):
     """Offer the explicit comparison alongside either current-font report."""
 
     output_type = ui.output_type(PythonQt)
+    window_big = True
 
     def __init__(self, *args: Any) -> None:
         super().__init__(*args)
-        self.compare_button = PythonQt.QtGui.QPushButton("Compare Open Font Revisions…")
+        self.compare_button = PythonQt.QtGui.QPushButton(
+            "Compare Open Font Revisions…", self.widget
+        )
         set_help(
             self.compare_button,
             "Compare Open Font Revisions",
             "Choose two open fonts and masters to compare glyph fields and inspect each difference.",
         )
-        self.layout.addWidget(self.compare_button)
+        self.shell.set_actions(
+            self,
+            refresh=self.refresh,
+            more=[self.compare_button],
+            primary=self.compare_button,
+        )
         self.connect(self.compare_button.clicked, self.compare)
 
     def compare(self, *args: Any) -> None:

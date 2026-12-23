@@ -83,8 +83,6 @@ def show(
         )
         state.refresh()
         shell.show()
-        if state.preview is not None:
-            shell.splitter.setSizes([120, 480])
     except BaseException:
         shell.close()
         raise

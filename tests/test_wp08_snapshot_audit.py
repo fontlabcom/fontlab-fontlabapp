@@ -277,8 +277,9 @@ def test_geometry_tabs_fit_and_credits_have_separate_lines(audit):
     for i, tab in enumerate(shell.snapshot_tabs):
         shell.tabs.setCurrentIndex(i)
         env.app.processEvents()
-        label = tab.description
-        assert label.height() >= label.heightForWidth(label.width()), tab.title
+        # The description is the hint of the empty report, not a line above it.
+        assert tab.output.placeholderText(), tab.title
+        assert sorted(tab.areas) == ["process"]
 
     shell.show_about()
     env.app.processEvents()
@@ -333,13 +334,13 @@ def test_geometry_tabs_help_selection_and_opening_one_handle_layer(audit, monkey
     assert calls == []
     assert shell.tabs.count() == 6 and shell.about.text()
     assert "Refresh" in shell.status.text()
-    assert "displayed layer" in shell.snapshot_tabs[0].description.text()
+    assert "displayed layer" in shell.snapshot_tabs[0].output.placeholderText()
     for i in range(shell.tabs.count()):
         shell.tabs.setCurrentIndex(i)
         assert missing_help(shell.widget) == []
         if i < 5:
             tab = shell.snapshot_tabs[i]
-            assert tab.output.statusTip() == tab.description.statusTip()
+            assert tab.title in tab.output.statusTip()
             assert shell.status.text() == tab.message
             assert tab.report is None
             shell.refresh_button.click()

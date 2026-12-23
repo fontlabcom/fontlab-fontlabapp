@@ -7,7 +7,7 @@ from typing import Any
 from PythonQt import QtGui
 
 from fontlabapp.core import edit_guards, scripting
-from fontlabapp.fontui.lifecycle import Owned
+from fontlabapp.fontui.fly_page import FlyPage
 from fontlabapp.masters.background import broadcast, outline, transform
 from fontlabapp.masters.layers.writer import plural
 from fontlabapp.qt.compact import compact_layout, frameless
@@ -15,50 +15,59 @@ from fontlabapp.qt.help import set_help
 from fontlabapp.qt.properties import value
 
 
-class _Page(Owned):
+class _Page(FlyPage):
     def __init__(self, shell: Any) -> None:
         super().__init__(shell.tabs)
         self.shell = shell
         self.plan = None
         self.output = frameless(QtGui.QPlainTextEdit(self.widget))
-        self.output.setMinimumWidth(510)
         self.output.setReadOnly(True)
+        self.output.setMinimumWidth(360)  # a report line without wrapping
         set_help(
             self.output,
             "Preview",
             "Review the affected backgrounds and any skipped layers before applying.",
         )
         self.row = compact_layout(QtGui.QHBoxLayout(), margin=0)
-        self.layout.addLayout(self.row)
+        self.process.addLayout(self.row)
         self.controls()
         self.row.addStretch(1)
-        self.layout.addWidget(self.output, 1)
+        self.process.addWidget(self.output, 1)
+        if "inputs" in self.areas:
+            self.inputs.addStretch(1)
         shell.set_actions(
             self,
             refresh=self.preview,
-            preview=self.preview,
             apply=self.apply,
             ready=lambda: self.plan is not None,
             apply_label=self.action,
         )
 
-    def choice(self, name: str, items: tuple[str, ...], help_text: str) -> Any:
+    def choice(
+        self, name: str, items: tuple[str, ...], help_text: str, row: Any = None
+    ) -> Any:
         label = QtGui.QLabel(name, self.widget)
         box = QtGui.QComboBox(self.widget)
         box.addItems(list(items))
-        self.row.addWidget(label)
-        self.row.addWidget(box)
+        row = self.row if row is None else row
+        row.addWidget(label)
+        row.addWidget(box)
         set_help(box, name, help_text, label)
         self.connect(box.currentIndexChanged, self.invalidate)
         return box
 
     def masters(self, help_text: str) -> None:
-        self.scope = self.choice("Scope", ("Current master", "All masters"), help_text)
+        """The master choice is what the tool works on: the left area."""
+        line = QtGui.QHBoxLayout()
+        self.inputs.addLayout(line)
+        self.scope = self.choice(
+            "Scope", ("Current master", "All masters"), help_text, line
+        )
 
     def invalidate(self, *args: Any) -> None:
         self.plan = None
         self.output.clear()
-        self.shell.set_status("Settings changed. Preview again.")
+        self.shell.set_status("Settings changed. Press Refresh.")
 
     def activate(self) -> None:
         set_help(
@@ -120,7 +129,7 @@ class _Page(Owned):
             self.shell.set_status(str(error))
             return
         self.output.setPlainText(message)
-        self.shell.set_status("")
+        self.shell.set_status(str(message).partition("\n")[0])  # the result
 
     def close(self) -> None:
         self.plan = None

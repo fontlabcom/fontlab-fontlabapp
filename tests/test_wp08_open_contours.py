@@ -280,7 +280,7 @@ def test_table_when_shown_then_hint_and_numeric_columns_right_aligned(
     monkeypatch.setattr(native, "capture", lambda: report)
     shell = ui.show()
     tab = shell.snapshot_tabs[0]
-    assert tab.hint.text() == "Double-click a row to select its glyph."
+    assert "Double-click to select its glyph." in tab.table.statusTip()
     align = [
         [bool(tab.table.item(0, c).textAlignment() & 0x2) for c in range(5)]
     ]  # Qt.AlignRight
@@ -306,7 +306,7 @@ def test_display_failure_clears_rows_and_disables_selection(mods, monkeypatch):
     cells = tab.cells
     reports = []
     messages = []
-    monkeypatch.setattr(shell, "set_status", messages.append)
+    monkeypatch.setattr(shell, "set_status", lambda text, *tab: messages.append(text))
 
     def broken(row):
         reports.append(tab.report)

@@ -240,7 +240,7 @@ class DuplicatePanel(FactPlanTab):
     def build_controls(self, form: Any) -> None:
         self.scope_choice = row(
             self.widget,
-            form,
+            self.page.inputs,
             "Source",
             combo(self.widget, list(SCOPES), self.contain(self.redraw)),
             "Backs up each displayed layer once in the Glyph window, or the current master "

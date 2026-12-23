@@ -29,31 +29,33 @@ def context_generators() -> tuple[Generator, ...]:
 
 def _builder(title: str, generator: Generator | None = None) -> Any:
     def build(shell: Any) -> Any:
-        import fontlabapp.fontui as fontui
-
         from .app import studio_for
-        from .tabs import GeneratorTab
+        from .tabs import GeneratorTab, _Page
 
-        class Panel(fontui.owned_panel_type()):
-            def close(self):
-                if self.tab is not None:
-                    self.tab.close()
-                return super().close()
-
-        owner = Panel(shell.widget)
-        owner.tab = None
+        owner = _Page(shell.widget)
         try:
-            owner.tab = GeneratorTab(
+            tab = GeneratorTab(
                 studio_for(shell),
                 title,
                 generators=(generator,) if generator else None,
                 parent=owner.widget,
+                page=owner,
             )
         except BaseException:
             owner.close()
             raise
-        owner.layout.addWidget(owner.tab.widget)
-        shell.set_actions(owner, refresh=owner.tab.refresh)
+
+        def actions() -> None:
+            shown = tab.bar_buttons()
+            shell.set_actions(
+                owner, refresh=tab.refresh, more=shown, primary=tab.primary()
+            )
+            for button in tab.buttons:
+                if not any(button is one for one in shown):
+                    button.hide()
+
+        tab.on_actions = actions
+        actions()
 
         def selected(index: int) -> None:
             if shell.tabs.widget(index) is owner.widget:

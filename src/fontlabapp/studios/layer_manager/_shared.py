@@ -26,7 +26,7 @@ from fontlabapp.core import linked_metrics as links
 from fontlabapp.core.scripting import layer_manager_backends
 
 from .._kerning import ERRORS, NO_FONT, Tool
-from .._kerning_ui import Panel, button, get, label as text_label
+from .._kerning_ui import Panel, button, get, helped
 from .._records import layer_content
 
 APP = "Layer Manager"
@@ -286,6 +286,46 @@ def require_visible(grid: Any) -> None:
         )
 
 
+class _StatusText(QtGui.QLabel):
+    """A hidden status label; ``on_text`` passes each new text to the action bar."""
+
+    on_text: Any = None
+
+    def setText(self, text: str) -> None:  # noqa: N802 - Qt name
+        QtGui.QLabel.setText(self, text)  # PythonQt: super() lacks the Qt slots
+        if self.on_text is not None:
+            self.on_text(text)
+
+
+def bar_text(panel: Panel) -> Any:
+    """The result line of ``panel``: a hidden label whose text the action bar shows."""
+    status = _StatusText(panel.widget)
+    status.hide()
+
+    said = [""]
+
+    def show(*args: Any) -> None:
+        said[0] = str(get(status.text))
+        if said[0] and panel.active():
+            panel.tool.say(said[0])
+
+    def changed(text: str) -> None:
+        # The same result again must not replace a refusal that the bar shows.
+        if str(text) != said[0]:
+            show()
+
+    status.on_text = changed
+    shell = panel.tool.shell
+    shell.connect(shell.tabs.currentChanged, show)
+    panel.show_status = show
+    return status
+
+
+def bar_actions(panel: Panel, *buttons: Any) -> None:
+    """Put the buttons of ``panel`` in the action bar; the last one is the main action."""
+    panel.tool.shell.set_actions(panel.widget, more=list(buttons), primary=buttons[-1])
+
+
 def hline(layout: Any) -> Any:
     line = QtGui.QHBoxLayout()
     layout.addLayout(line)
@@ -327,13 +367,16 @@ class PlanTab(Panel):
         self.names: list[str] = []
         self.items: list[Any] = []
         self.shown: Any = None
+        # What the tab works on is at the left: the selected glyphs, then masters.
+        self.page.inputs.addWidget(self.subtitle)
         self.form = QtGui.QVBoxLayout()
         self.layout.addLayout(self.form)
         self.build_controls(self.form)
         self.grid = self.table(list(self.HEADERS), self.row_chosen)
-        self.status = text_label(self.widget, self.layout)
-        self.buttons = hline(self.layout)
-        self.build_buttons(self.buttons)
+        self.status = bar_text(self)
+        self.build_buttons(hline(self.page.inputs))
+        self.page.inputs.addStretch(1)
+        bar_actions(self, self.apply_button)
         self.ready = True
 
     # hooks -------------------------------------------------------------------
@@ -350,13 +393,10 @@ class PlanTab(Panel):
                 self.RESELECT_HELP,
             )
         line.addStretch()
-        self.apply_button = button(
-            self.widget,
-            line,
-            self.ACTION,
-            self.press,
-            self.APPLY_HELP,
-        )
+        self.apply_button = QtGui.QPushButton(self.ACTION, self.widget)
+        self.apply_button.setAccessibleName(self.ACTION)
+        self.apply_button.clicked.connect(lambda *args: self.press())
+        helped(self.apply_button, self.ACTION, self.APPLY_HELP)
 
     def plan(self) -> Any:
         return []

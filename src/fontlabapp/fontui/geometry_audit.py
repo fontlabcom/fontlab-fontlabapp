@@ -15,7 +15,7 @@ from typing import Any
 from PythonQt import QtCore, QtGui
 
 from fontlabapp.proof.reports.layer_links import link_layers
-from fontlabapp.qt.properties import value
+from ..qt.properties import value
 from .open_contours import OpenContoursTab, routes as open_contour_routes
 from .snapshot_audit import SnapshotAuditTab, show_snapshots
 
@@ -44,6 +44,7 @@ class GeometryTab(SnapshotAuditTab):
     """The handle scan already opens a proof. A row reopens just that layer."""
 
     on_demand = True
+    window_big = True
     by_title = {"Open Contours": OpenContoursTab}
     refresh_help = (
         "Runs only this report. Open Contours scans all masters. Handles scans the whole font "

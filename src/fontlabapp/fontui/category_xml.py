@@ -5,31 +5,35 @@
 from typing import Any
 
 
-def category_report(shell: Any, classify: Any) -> Any:
-    """Own the complete ordered category fragment and its refresh callback."""
+def category_report(shell: Any, classify: Any, tab: Any = None) -> Any:
+    """Own the complete ordered category fragment and its refresh callback.
+
+    ``tab`` is the window tab that shows the pane; the caller then binds the
+    actions and reads on opening. Without it the pane binds and reads itself.
+    """
     from PythonQt import QtGui
     from fontlabapp.features.categories import model
     from fontlabapp.fontui.lifecycle import Owned
     from fontlabapp.qt.help import set_help
 
+    owner = tab
     tab = Owned(shell.widget)
     tab.output = QtGui.QPlainTextEdit(tab.widget)
     tab.output.setReadOnly(True)
     tab.output.setAccessibleName("Category XML")
-    help_text = QtGui.QLabel(
-        "Copy these categories into the lib.plist dictionary of a UFO.",
-        tab.widget,
-    )
-    help_text.setWordWrap(True)
     set_help(
         tab.output,
         "Category XML",
-        "Select and copy the XML for all glyphs in font order. "
-        "Marks become mark and all other glyphs become base. No file is written.",
-        label=help_text,
+        "Select and copy the XML for all glyphs in font order, then add it to the lib.plist "
+        "of a UFO. Marks become mark and all other glyphs become base. No file is written.",
     )
-    tab.layout.addWidget(help_text)
     tab.layout.addWidget(tab.output, 1)
+
+    def say(text: str) -> None:
+        if owner is None:
+            shell.set_status(text)
+        else:
+            shell.set_status(text, owner)
 
     def refresh() -> None:
         tab.output.clear()
@@ -43,13 +47,14 @@ def category_report(shell: Any, classify: Any) -> Any:
             shell.font_audit.package()
             tab.output.setPlaceholderText("")
             tab.output.setPlainText(model.render(report))
-            shell.set_status(f"{len(report.rows)} glyphs. No font or file changes.")
+            say(f"{len(report.rows)} glyphs. No font or file changes.")
         except Exception as error:  # noqa: BLE001 - contain native capture and Qt callbacks
             tab.output.clear()
             tab.output.setPlaceholderText(str(error))
-            shell.set_status(str(error))
+            say(str(error))
 
     tab.refresh = refresh
-    shell.set_actions(tab, refresh=refresh)
-    refresh()
+    if owner is None:
+        shell.set_actions(tab, refresh=refresh)
+        refresh()
     return tab

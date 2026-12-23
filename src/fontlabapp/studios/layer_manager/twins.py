@@ -321,12 +321,11 @@ def editor_type() -> type:
 
 
 class TwinsPanel(FactPlanTab):
-    """From, To, All glyphs and the four content switches, the copy/kept table, Refresh and Copy."""
+    """From, To, All glyphs and the four content switches, the copy/kept table, Use selection and Copy."""
 
     ACTION = "Copy"
     # A stale status would hide the new linked-sidebearing warning.
     DISARM_ON_STALE = True
-    RESELECT = "Refresh"
     RESELECT_HELP = (
         "Rereads the selected glyphs, or every glyph when All glyphs is on, and rebuilds the list. "
         "The font stays unchanged."
@@ -339,25 +338,23 @@ class TwinsPanel(FactPlanTab):
     NO_FONT_TEXT = "Open a font with at least two masters."
 
     def build_controls(self, form: Any) -> None:
-        masters = QtGui.QHBoxLayout()
-        form.addLayout(masters)
         self.from_master = row(
             self.widget,
-            masters,
+            self.page.inputs,
             "From",
             combo(self.widget, [], self.contain(self.redraw)),
             "The master whose selected content is copied.",
         )
         self.to_master = row(
             self.widget,
-            masters,
+            self.page.inputs,
             "To",
             combo(self.widget, [], self.contain(self.redraw)),
             "The master that receives the copied content. Its chosen content is replaced.",
         )
         self.all_glyphs = check(
             self.widget,
-            form,
+            self.page.inputs,
             "All glyphs",
             False,
             self.contain(self.redraw),

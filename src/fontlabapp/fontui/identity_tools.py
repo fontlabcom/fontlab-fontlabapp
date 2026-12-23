@@ -32,6 +32,7 @@ class Route:
     more: tuple[str, ...] = ()  # buttons of the panel that belong in the action bar
     glyph_column: int | None = None
     glyph_table: str = "table"
+    primary: str = ""  # the blue button: "refresh" or a panel attribute of ``more``
     preview_target: Callable[[Any], tuple[str, str | None]] | None = None
     preview_text: Callable[[Any], str] | None = None
     preview_signals: tuple[tuple[str, str], ...] = ()
@@ -213,8 +214,16 @@ class Panel(Owned):
             if self.page is not None:
                 self.page.on_glyph = self.load_glyph
                 self.page.status.on_text = self.say
+            primary = {}
+            if route.primary:
+                primary["primary"] = (
+                    route.primary
+                    if route.primary == "refresh"
+                    else getattr(self.panel, route.primary)
+                )
             shell.set_actions(
                 self,
+                **primary,
                 refresh=self.refresh if route.refresh else None,
                 preview=self.preview if route.preview else None,
                 apply=self.apply if route.apply else None,

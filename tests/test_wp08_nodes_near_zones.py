@@ -346,7 +346,7 @@ def test_table_when_shown_then_hint_and_numeric_columns_right_aligned(
     )
     shell = ui.show()
     tab = shell.snapshot_tabs[0]
-    assert tab.hint.text() == "Double-click a row to select its glyph."
+    assert "Double-click a row to select its glyph." in tab.table.statusTip()
     align = [
         bool(tab.table.item(0, c).textAlignment() & 0x2) for c in range(7)
     ]  # Qt.AlignRight

@@ -26,6 +26,8 @@ from fontlabapp.qt.help import set_help
 from .._kerning import Tool
 from .._kerning_ui import Panel, button, combo, get, line_edit, plural, row as form_row
 from ._shared import (
+    bar_actions,
+    bar_text,
     Modules,
     Qt,
     commit,
@@ -543,7 +545,7 @@ class FromFontPanel(Panel):
         self.source_picker = combo(self.widget, [], self.invalidate)
         form_row(
             self.widget,
-            self.layout,
+            self.page.inputs,
             "Source font",
             self.source_picker,
             "Copies layers from this open font into the current font. Both fonts need the same units per em.",
@@ -587,13 +589,12 @@ class FromFontPanel(Panel):
             "Confirm destination changes",
             "Allows Copy to change the destination layers shown in the preview. Changing a mapping clears this confirmation.",
         )
-        self.status = gui.QLabel(
-            "Select glyphs in the destination Font window, then press Use selection.", self.widget
+        self.status = bar_text(self)
+        self.status.setText(
+            "Select glyphs in the destination Font window, then press Use selection."
         )
-        self.status.setWordWrap(True)
-        self.layout.addWidget(self.status)
         line = gui.QHBoxLayout()
-        self.layout.addLayout(line)
+        self.page.inputs.addLayout(line)
         button(
             self.widget,
             line,
@@ -601,28 +602,34 @@ class FromFontPanel(Panel):
             self.guarded(self.reload_selection),
             "Reads the glyphs selected in the destination Font window and refreshes the list of other open source fonts.",
         )
+        line.addStretch()
+        self.page.inputs.addStretch(1)
+        mappings = gui.QHBoxLayout()
+        self.layout.insertLayout(self.layout.indexOf(self.confirm_box), mappings)
         button(
             self.widget,
-            line,
+            mappings,
             "Add mapping",
             self.guarded(self.add_mapping),
             "Adds another source-layer and destination-layer name pair to the mapping table.",
         )
-        button(
+        mappings.addStretch()
+        unused = gui.QHBoxLayout()  # the bar takes these two buttons
+        preview = button(
             self.widget,
-            line,
+            unused,
             "Preview",
             self.guarded(self.preview_copy),
             "Lists the destination layers that would be copied or kept. The fonts stay unchanged.",
         )
-        line.addStretch()
-        button(
+        copy = button(
             self.widget,
-            line,
+            unused,
             "Copy",
             self.guarded(self.copy_rows),
             "Copies the previewed layers into the selected glyphs of the destination font as one Undo step.",
         )
+        bar_actions(self, preview, copy)
         self.guarded(self.reload_selection)()
 
     def guarded(self, action: Any) -> Any:

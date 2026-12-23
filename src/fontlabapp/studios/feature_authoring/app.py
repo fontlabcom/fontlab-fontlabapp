@@ -4,6 +4,8 @@
 
 from typing import Any
 
+from fontlabapp.studios.feature_explorer import app as explorer
+
 ROUTES = [
     (
         "Build Suffix Substitution",
@@ -21,21 +23,23 @@ ROUTES = [
         "apply",
         "Write feature",
     ),
-    ("Feature Explorer", "explorer", "Reports", None, ""),
+    *explorer.ROUTES,  # Alternates, Ligatures and Suffixes are tabs of this window
 ]
+#: The historical route of the three reports opens the first of them.
+_ALIASES = {"Feature Explorer": "Alternate Preview"}
 TAB_NAMES = {
     "suffix_substitution": "Substitutions",
     "classes_browser": "Classes",
     "feature_code_viewer": "Code",
     "random_alternates": "Random alternates",
-    "explorer": "Explorer",
+    **explorer.TAB_NAMES,
 }
 REFRESH_HELP = {
     "suffix_substitution": "Reads the font’s glyphs and feature code again and updates the proposed substitutions.",
     "classes_browser": "Reads feature classes from the current font again and reapplies your filter.",
     "feature_code_viewer": "Reads the font’s prefix and feature code again, keeping your chosen tag if it still exists.",
     "random_alternates": "Regenerates rules from the current font and settings. Clears permission to replace existing feature code.",
-    "explorer": "Rereads the original font for the selected report, keeping the base, master scope and filter.",
+    **explorer.REFRESH_HELP,
 }
 PREVIEW_HELP = {
     "suffix_substitution": "Checks the pairs and the existing feature code before you append substitutions.",
@@ -50,20 +54,23 @@ MORE = {
     "classes_browser": ("apply_button",),
     "feature_code_viewer": ("apply_button",),
     "random_alternates": ("copy_button",),
+    "ligature_finder": ("apply_button",),
+    "suffix_report": ("apply_button",),
+}
+#: The blue button of a tab; the tabs that write use the bar's Apply.
+_PRIMARY = {
+    "classes_browser": "apply_button",
+    "feature_code_viewer": "apply_button",
+    "alternate_preview": "refresh",
+    "ligature_finder": "apply_button",
+    "suffix_report": "apply_button",
 }
 SIGNALS = {
     "suffix_substitution": (("suffix", "textChanged"), ("tag", "textChanged")),
     "classes_browser": (("table", "itemSelectionChanged"), ("search", "textChanged")),
     "feature_code_viewer": (("feature", "currentIndexChanged"),),
     "random_alternates": (("source_edit", "textChanged"),),
-    "explorer": (
-        ("reports", "currentChanged"),
-        ("base", "textChanged"),
-        ("scope", "currentIndexChanged"),
-        ("search", "textChanged"),
-        ("ligatures", "itemSelectionChanged"),
-        ("suffixes", "itemSelectionChanged"),
-    ),
+    **explorer.SIGNALS,
 }
 
 
@@ -71,8 +78,9 @@ def build(module: str, factory: str, parent: Any) -> Any:
     """Load a task only when the shell builds its tab."""
     from fontlabapp.fontui import identity_panel
 
+    group = "feature_explorer" if module in explorer.TAB_NAMES else "feature_authoring"
     return identity_panel(
-        f"features.identity_tools.feature_authoring.{module}",
+        f"features.identity_tools.{group}.{module}",
         factory,
         parent,
         factory_type=factory == "panel_type",
@@ -85,6 +93,7 @@ def show(*, tab: str | None = None, parent: Any = None, **kwargs: Any) -> Any:
     from fontlabapp.fontui import identity_studio as assemble
 
     titles = [row[0] for row in ROUTES]
+    tab = _ALIASES.get(tab, tab)
     if tab is not None and tab not in titles:
         raise ValueError(f"Unknown Feature Authoring tab: {tab}")
     routes = [
@@ -101,6 +110,7 @@ def show(*, tab: str | None = None, parent: Any = None, **kwargs: Any) -> Any:
             else "refresh"
             if action
             else None,
+            primary=_PRIMARY.get(module, ""),
             preview_help=PREVIEW_HELP.get(module, ""),
             more=MORE.get(module, ()),
             apply_help=APPLY_HELP.get(module, ""),
@@ -108,7 +118,9 @@ def show(*, tab: str | None = None, parent: Any = None, **kwargs: Any) -> Any:
             apply_label=label or "Apply Changes",
             preview_signals=SIGNALS[module],
             preview_text=lambda panel: panel.proof_text(),
-            glyph_column=0 if module == "suffix_substitution" else None,
+            glyph_column=0
+            if module in ("suffix_substitution", "ligature_finder")
+            else None,
         )
         for title, module, factory, action, label in ROUTES
     ]

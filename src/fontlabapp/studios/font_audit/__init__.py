@@ -32,12 +32,10 @@ TAB_TITLES = (
 def _builder(title: str) -> Any:
     def build(shell: Any) -> Any:
         from .app import studio_for
-        from .tabs import TAB_CLASSES
+        from .tabs import TAB_CLASSES, bind
 
         studio = studio_for(shell)
-        widget = TAB_CLASSES[title](studio).widget
-        shell.set_actions(widget, refresh=studio.refresh)
-        return widget
+        return bind(shell, TAB_CLASSES[title](studio), studio.refresh)
 
     return build
 

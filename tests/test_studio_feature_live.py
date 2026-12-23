@@ -167,23 +167,21 @@ def test_authoring_explorer_when_switching_reports_then_proof_tracks_active_repo
 
     shell = feature_studio("feature_authoring")
     shell.tabs.setCurrentIndex(4)
-    assert shell.tabs.tabText(4) == "Explorer"
-    reports = shell.route_panels[4].panel
-    assert [reports.tabText(i) for i in range(3)] == [
+    assert [shell.tabs.tabText(i) for i in range(4, 7)] == [
         "Alternates",
         "Ligatures",
         "Suffixes",
     ]
     assert shell.preview_button.isHidden() and shell.apply_button.isHidden()
-    alternate = reports.currentWidget()
+    alternate = shell.route_panels[4].panel
     alternate.base.setText("b")
     alternate.scope.setCurrentIndex(1)
     assert alternate.chosen_masters == ["Regular", "Bold"]
     assert shell.preview.texts[-1] == "/b/b.sc"
     assert not alternate.canvas.isHidden()
     assert missing_help(shell.widget) == []
-    reports.setCurrentIndex(1)
-    ligature = reports.currentWidget()
+    shell.tabs.setCurrentIndex(5)
+    ligature = shell.route_panels[5].panel
     assert shell.preview.texts[-1] == "/f/i/f_i"
     ligature.table.setCurrentCell(0, 0)
     assert shell.preview.texts[-1] == "/f_i"
@@ -194,15 +192,15 @@ def test_authoring_explorer_when_switching_reports_then_proof_tracks_active_repo
     assert shell.preview.texts[-1] == "/f/f/f_f"
     assert "sub f f by f_f;" in ligature.snippet
     assert missing_help(shell.widget) == []
-    reports.setCurrentIndex(2)
+    shell.tabs.setCurrentIndex(6)
     shell._run_action("refresh")
-    suffix = reports.currentWidget()
+    suffix = shell.route_panels[6].panel
     assert suffix.rows == [("sc", 3, 2, "smcp")]
     assert shell.preview.texts[-1] == "/a/a.sc/b/b.sc"
     assert missing_help(shell.widget) == []
     suffix.table.setCurrentCell(-1, -1)
     assert shell.preview.texts[-1] == ""
-    reports.setCurrentIndex(0)
+    shell.tabs.setCurrentIndex(4)
     assert shell.preview.texts[-1] == "/b/b.sc"
     feature_studio.package.id = 18
     feature_studio.names.append("b.alt")
@@ -235,7 +233,7 @@ def test_authoring_explorer_when_master_changes_then_label_tracks_outline(
 ):
     shell = feature_studio("feature_authoring")
     shell.tabs.setCurrentIndex(4)
-    alternate = shell.route_panels[4].panel.currentWidget()
+    alternate = shell.route_panels[4].panel
     feature_studio.package.master = "Bold"
     alternate.base.setText("b")
     assert alternate.chosen_masters == ["Bold"]
@@ -247,8 +245,7 @@ def test_authoring_explorer_when_escape_then_close_studio(feature_studio):
 
     shell = feature_studio("feature_authoring")
     shell.tabs.setCurrentIndex(4)
-    reports = shell.route_panels[4].panel
-    QTest.keyClick(reports.currentWidget().base, QtCore.Qt.Key_Escape)
+    QTest.keyClick(shell.route_panels[4].panel.base, QtCore.Qt.Key_Escape)
     assert shell.closed
 
 
@@ -329,15 +326,14 @@ def test_refresh_reads_new_font_names_and_exact_feature_source(feature_studio):
     assert any(row[0] == "alt" for row in suffix.rows)
 
 
-# First letters of the areas of each tab: extras, inputs, process. The Explorer tab
-# holds three reports with a page each.
+# First letters of the areas of each tab: extras, inputs, process.
 AREAS = {
     "glyph_identity": ["ip", "ip", "ip", "p"],
     "glyph_labels": ["ip", "ip", "ip", "ip", "p"],
     "character_consistency": ["p", "ip", "p"],
     "font_identity": ["p", "p", "ip"],
     "encoding_order": ["p", "ip", "p"],
-    "feature_authoring": ["p", "ip", "p", "eip", ""],
+    "feature_authoring": ["p", "ip", "p", "eip", "p", "p", "p"],
     "feature_explorer": ["p", "p", "p"],
     "nastaliq_connections": ["eip"],
 }
@@ -518,7 +514,8 @@ def test_identity_studio_when_opened_then_every_tab_has_help(
         assert sorted(shell.preview.texts[-1].split("/")[1:]) == ["A", "a", "b", "f", "i"]
     if studio == "feature_explorer":
         assert panels[0].base.text == "b"
-    assert shell.tabs.count() <= 5
+    # The three reports of Feature Authoring are tabs of the window.
+    assert shell.tabs.count() <= (7 if studio == "feature_authoring" else 5)
     assert shell.about.text()
     for index in range(shell.tabs.count()):
         shell.tabs.setCurrentIndex(index)

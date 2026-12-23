@@ -138,12 +138,17 @@ class Studio:
     def font(self) -> Any:
         return self._font()
 
-    def say(self, text: str) -> None:
-        self.shell.set_status(text)
+    def say(self, text: str, tab: Any = None) -> None:
+        """``tab`` is the page the text belongs to; by default the open one."""
+        if tab is None:
+            self.shell.set_status(text)
+        else:
+            self.shell.set_status(text, tab)
 
     def capture(self) -> None:
         """Read one fresh report snapshot, discarding the previous one on error."""
         self.catalogue = None
+        self.failed = False
         try:
             package = self.package()
             if package is not None:
@@ -151,6 +156,7 @@ class Studio:
                 self.check(package.id)
                 self.catalogue = result
         except ERRORS as error:
+            self.failed = True
             self.say(f"{APP}: {error}")
 
     def reload(self) -> _records.Catalogue | None:
@@ -180,12 +186,12 @@ class Studio:
         names = self.selection() if catalogue is not None else []
         if self.preview is not None:
             self.preview.set_text(model.preview_text(names[:SHOWN_GLYPHS]))
-        if catalogue is not None:
-            self.say(
-                f"Showing the first {SHOWN_GLYPHS} of {len(names)} selected glyphs."
-                if len(names) > SHOWN_GLYPHS and self.preview is not None
-                else f"{len(catalogue.records)} glyphs in the font. Selected: {len(names)}."
-            )
+        if catalogue is None:
+            return
+        if len(names) > SHOWN_GLYPHS and self.preview is not None:
+            self.say(f"Showing the first {SHOWN_GLYPHS} of {len(names)} selected glyphs.")
+        else:
+            self.say(f"{len(catalogue.records)} glyphs in the font. Selected: {len(names)}.")
 
     def show_glyphs(self, names: Any) -> None:
         """Show ``names`` in the TMetrics preview; never writes."""

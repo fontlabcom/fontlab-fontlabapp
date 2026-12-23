@@ -272,6 +272,45 @@ def show_script_dialog(dialog_type: Callable[[Any], Any], key: str) -> Any:
     return dialog
 
 
+def show_script_tool(factory: Callable[[], Any], key: str) -> Any:
+    """Float the ``FlyWidget`` made by ``factory``; one window for each ``key``.
+
+    The script keeps its own tool alive here, and its ``close`` removes itself.
+    """
+    import sys
+
+    from fontlabapp.fontui.fly_windows import FlyPalette
+
+    windows = sys.__dict__.setdefault("_fontlab_samples", {})
+    old = windows.get(key)
+    if old is not None:
+        old.close()
+        windows.pop(key, None)
+    tool = factory()
+    windows[key] = tool
+    try:
+        FlyPalette(tool).show()
+    except BaseException:
+        tool.close()
+        windows.pop(key, None)
+        raise
+    return tool
+
+
+def release_script_tool(tool: Any, key: str) -> None:
+    """Disconnect the guarded slots of a closing tool and forget it."""
+    import sys
+    from contextlib import suppress
+
+    for signal, slot in tool._connections:
+        with suppress(Exception):
+            signal.disconnect(slot)
+    tool._connections.clear()
+    windows = getattr(sys, "_fontlab_samples", {})
+    if windows.get(key) is tool:
+        windows.pop(key)
+
+
 _FONT_INFO_TEXT = frozenset(
     (
         "familyName",

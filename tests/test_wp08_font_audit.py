@@ -27,6 +27,7 @@ def test_routes_when_built_then_reports_share_five_tabs(monkeypatch):
     assert [spec.title for spec in calls[0]["task_specs"]] == [
         "Overview",
         "Glyphs",
+        "Categories",
         "Coverage",
         "Empty",
         "Unreferenced",
@@ -107,7 +108,7 @@ def test_assembly_when_source_routes_opened_then_reuses_original_tabs(
         title for title, _ in module.ROUTES
     ]
     assert shell.about.text()
-    from PySide6.QtWidgets import QComboBox, QPlainTextEdit
+    from PySide6.QtWidgets import QPlainTextEdit
     from fontlabapp.qt.help import missing_help
 
     assert shell.preview_box.isHidden()
@@ -115,17 +116,16 @@ def test_assembly_when_source_routes_opened_then_reuses_original_tabs(
     for index in range(shell.tabs.count()):
         shell.tabs.setCurrentIndex(index)
         assert missing_help(shell.widget) == []
-    shell.tabs.setCurrentIndex(1)
-    glyphs = shell.tabs.currentWidget()
-    chooser = next(
-        c for c in glyphs.findChildren(QComboBox) if c.accessibleName() == "Report"
-    )
-    assert [chooser.itemText(i) for i in range(2)] == [
-        "Glyph table CSV",
-        "Category XML",
+    for index in range(shell.tabs.count()):
+        page = shell._pages[shell.tabs.widget(index)]
+        assert "process" in page.areas
+    assert sorted(shell._pages[shell.tabs.widget(1)].areas) == [
+        "extras",
+        "inputs",
+        "process",
     ]
-    chooser.setCurrentIndex(1)
-    xml = glyphs.findChild(QPlainTextEdit)
+    shell.tabs.setCurrentIndex(2)
+    xml = shell.tabs.currentWidget().findChild(QPlainTextEdit)
     assert xml.isVisible() and "public.openTypeCategories" in xml.toPlainText()
     assert missing_help(shell.widget) == []
     monkeypatch.setattr(
@@ -133,7 +133,7 @@ def test_assembly_when_source_routes_opened_then_reuses_original_tabs(
     )
     shell.refresh_button.click()
     assert "<key>A</key>" in xml.toPlainText()
-    chooser.setCurrentIndex(0)
+    shell.tabs.setCurrentIndex(1)
     assert not xml.isVisible()
     assert shell.refresh_button.isEnabled()
     assert not shell.apply_button.isVisible()

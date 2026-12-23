@@ -424,9 +424,9 @@ def metrics_preview(
     return owner
 
 
-def category_report(shell: Any, classify: Any) -> Any:
+def category_report(shell: Any, classify: Any, tab: Any = None) -> Any:
     """Return an owned complete category XML report pane for a captured studio."""
-    return _load("category_xml").category_report(shell, classify)
+    return _load("category_xml").category_report(shell, classify, tab)
 
 
 def show_node_editor(parent: Any = None) -> Any:

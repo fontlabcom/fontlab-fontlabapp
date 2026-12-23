@@ -20,8 +20,9 @@ from PythonQt import QtCore, QtGui
 
 from fontlabapp.core.scripting import proof_view_types, proof_studio_backends
 from fontlabapp.qt.help import escape_help, set_help
+from fontlabapp.ui import FlyPage
 
-from .._kerning_ui import button as _button, debounce_text, row as _row
+from .._kerning_ui import debounce_text, helped, row as _row
 from .generators import Context, Field, Generator, Outcome, Proof, for_tab
 from .session import Studio, clear_canvas
 
@@ -33,13 +34,27 @@ SEED_ERROR = "Enter a whole number or leave Seed empty for a new sample."
 
 
 def _combo(owner: Any, layout: Any, label: str) -> tuple[Any, Any]:
+    """A caption and its combo on one line of ``layout``."""
+    line = QtGui.QHBoxLayout()
+    layout.addLayout(line)
     caption = QtGui.QLabel(label, owner)
-    layout.addWidget(caption)
+    line.addWidget(caption)
     combo = QtGui.QComboBox(owner)
     caption.setBuddy(combo)
     combo.setAccessibleName(label)
-    layout.addWidget(combo)
+    line.addWidget(combo, 1)
     return caption, combo
+
+
+class _Page(FlyPage):
+    """The page of one proof tab; closing it closes the tab's timer and views."""
+
+    tab: Any = None
+
+    def close(self) -> None:
+        if self.tab is not None:
+            self.tab.close()
+        super().close()
 
 
 def _get(owner: Any, name: str) -> Any:
@@ -76,6 +91,7 @@ class GeneratorTab:
         settings: Callable[[str, str], Any] | None = None,
         generators: tuple[Generator, ...] | None = None,
         parent: Any = None,
+        page: Any = None,
     ) -> None:
         self.studio = studio
         self.title = title
@@ -94,12 +110,21 @@ class GeneratorTab:
         self.closed = self.busy = self.typed = False
         self.filter_proof = Proof(("",))
         self.copy_json = None
-        self.widget = QtGui.QWidget(parent)
-        layout = QtGui.QVBoxLayout(self.widget)
-        row = QtGui.QHBoxLayout()
-        layout.addLayout(row)
-        layout.setContentsMargins(0, 0, 0, 0)
-        caption, self.picker = _combo(self.widget, row, "Proof")
+        self.page = _Page(parent) if page is None else page
+        self.page.tab = self
+        self.widget = self.page.widget
+        self.on_actions: Callable[[], Any] | None = None
+        self.buttons: list[Any] = []
+        self.generator_buttons: dict[str, list[Any]] = {}
+        # What the proof is made from goes left; a tab without such a choice has
+        # one area only.
+        split = len(self.generators) > 1 or any(
+            len(g.choices) > 1 or any(f.kind == "master" for f in g.fields)
+            for g in self.generators
+        )
+        side = self.page.inputs if split else self.page.process
+        layout = self.page.process
+        caption, self.picker = _combo(self.widget, side, "Proof")
         set_help(
             self.picker,
             "Proof",
@@ -109,8 +134,14 @@ class GeneratorTab:
         if len(self.generators) < 2:
             caption.hide()
             self.picker.hide()
-        self.choice_caption, self.choice = _combo(self.widget, row, "Source")
-        self.part_caption, self.part = _combo(self.widget, row, "Tab")
+        self.choice_caption, self.choice = _combo(self.widget, side, "Source")
+        self.part_caption, self.part = _combo(self.widget, side, "Tab")
+        self.master_pages = QtGui.QStackedWidget(self.widget)
+        side.addWidget(self.master_pages)
+        if split:
+            side.addStretch(1)
+        row = QtGui.QHBoxLayout()
+        layout.addLayout(row)
         self.seed_caption = QtGui.QLabel("Seed", self.widget)
         row.addWidget(self.seed_caption)
         self.seed = QtGui.QLineEdit(self.widget)
@@ -125,6 +156,7 @@ class GeneratorTab:
             label=self.seed_caption,
         )
         row.addWidget(self.seed)
+        row.addStretch(1)
         for generator in self.generators:
             self.picker.addItem(generator.title)
         self.pages = QtGui.QStackedWidget(self.widget)
@@ -132,26 +164,19 @@ class GeneratorTab:
         masters = self._masters()
         for generator in self.generators:
             self.pages.addWidget(self._page(generator, masters))
-        buttons = QtGui.QHBoxLayout()
-        layout.addLayout(buttons)
         caption = QtGui.QLabel("Proof text", self.widget)
-        buttons.addWidget(caption)
-        buttons.addStretch(1)
-        _button(
-            self.widget,
-            buttons,
+        layout.addWidget(caption)
+        self.copy_button = self._action(
             "Copy",
             self.copy,
-            help="Copies the entire displayed part of the proof, including line breaks and glyph names.",
+            "Copies the entire displayed part of the proof, including line breaks and glyph names.",
         )
-        self.open_preview = _button(
-            self.widget,
-            buttons,
+        self.open_preview = self._action(
             "Open preview",
             lambda: self.open(preview=True),
-            help="Opens the displayed sample exactly as shown, including seeded samples.",
+            "Opens the displayed sample exactly as shown, including seeded samples.",
         )
-        self.open_button = _button(self.widget, buttons, OPEN, self.open)
+        self.open_button = self._action(OPEN, self.open, "")
         self.text = QtGui.QPlainTextEdit(self.widget)
         self.text_max_height = _get(self.text, "maximumHeight")
         caption.setBuddy(self.text)
@@ -200,6 +225,30 @@ class GeneratorTab:
         self.seed.textChanged.connect(lambda *args: self.regenerate())
 
     # Build ---------------------------------------------------------------------
+    def _action(self, text: str, slot: Callable[[], Any], help: str) -> Any:
+        """A button for the action bar; the window shows the current proof's ones."""
+        button = QtGui.QPushButton(text, self.widget)
+        button.setAccessibleName(text)
+        button.clicked.connect(lambda *args: slot())
+        self.buttons.append(helped(button, text, help))
+        return button
+
+    def bar_buttons(self) -> list[Any]:
+        """The buttons of the current proof, the main one last."""
+        generator = self.generator()
+        if generator is None:
+            return []
+        shown = list(self.generator_buttons.get(generator.key, ()))
+        if generator.seeded:
+            shown.append(self.open_preview)
+        if generator.opens:
+            return [self.copy_button, *shown, self.open_button]
+        return [*shown, self.copy_button]
+
+    def primary(self) -> Any:
+        buttons = self.bar_buttons()
+        return buttons[-1] if buttons else "refresh"
+
     def _masters(self) -> tuple[tuple[str, ...], str]:
         """Master names and the active master, read once when a generator has a Master field."""
         if not any(f.kind == "master" for g in self.generators for f in g.fields):
@@ -225,7 +274,17 @@ class GeneratorTab:
         field_row = None
         inputs = self.inputs[generator.key] = {}
         self.extras[generator.key] = {}
+        master_page = QtGui.QWidget()
+        master_layout = QtGui.QVBoxLayout(master_page)
+        master_layout.setContentsMargins(0, 0, 0, 0)
+        self.master_pages.addWidget(master_page)
+        own = self.generator_buttons[generator.key] = []
         for spec in generator.fields:
+            if spec.kind == "master":
+                control = self._control(spec, master_page, masters)
+                _row(master_page, master_layout, spec.label, control, help=spec.help)
+                inputs[spec.key] = control
+                continue
             control = self._control(spec, page, masters)
             if spec.key not in ("max_len", "size", "master") or field_row is None:
                 field_row = QtGui.QHBoxLayout()
@@ -245,31 +304,28 @@ class GeneratorTab:
                     "Opens the filtered text in the original font when you click Simplify.",
                 )
                 row.addWidget(self.new_tab)
-                self.simplify_button = _button(
-                    page,
-                    row,
+                self.simplify_button = self._action(
                     "Simplify",
                     self.simplify,
-                    help="Applies the character set and saves the result. A bad expression leaves the previous result intact.",
+                    "Applies the character set and saves the result. A bad expression leaves the previous result intact.",
                 )
+                own.append(self.simplify_button)
             for action in generator.actions:
-                button = _button(
-                    page,
-                    row,
+                button = self._action(
                     action.label,
                     lambda a=action, g=generator: self.run(g, a),
-                    help=action.help,
+                    action.help,
                 )
+                own.append(button)
                 if generator.key == "master-text" and action.label == "Open preset":
                     self.open_preset = button
             if generator.key == "saved-sample":
-                self.copy_json = _button(
-                    page,
-                    row,
+                self.copy_json = self._action(
                     "Copy JSON",
                     lambda: self.clipboard(self.coverage_json),
-                    help="Copies the checked sample, glyph count and covered and missing Unicode values as JSON.",
+                    "Copies the checked sample, glyph count and covered and missing Unicode values as JSON.",
                 )
+                own.append(self.copy_json)
                 inputs["sample"].textChanged.connect(lambda *args: self._report(""))
         if generator.settings is not None:
             self.settings[generator.key] = self.settings_factory(*generator.settings)
@@ -566,6 +622,13 @@ class GeneratorTab:
             self.pages.setVisible(
                 bool(generator.fields or generator.actions or generator.canvas)
             )
+            index = self.generators.index(generator)
+            self.master_pages.setCurrentIndex(index)
+            self.master_pages.setVisible(
+                any(f.kind == "master" for f in generator.fields)
+            )
+        if self.on_actions is not None:
+            self.on_actions()
         self._report("")
         if generator and generator.key == "text-filter":
             self._restore_filter()

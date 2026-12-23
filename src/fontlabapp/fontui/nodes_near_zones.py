@@ -40,8 +40,11 @@ class NodesNearZonesTab(GlyphTableTab):
         self.tolerance.setSuffix(" units")
         self.scope = QtGui.QComboBox()
         self.scope.addItems(SCOPES)
-        self.layout.addWidget(self.scope)
-        self.layout.addWidget(self.tolerance)
+        line = QtGui.QHBoxLayout()
+        line.addWidget(self.scope)
+        line.addWidget(self.tolerance)
+        line.addStretch(1)
+        self.process.insertLayout(0, line)
         self._capture = lambda: native.capture(
             properties.value(self.tolerance, "value"),
             properties.value(self.scope, "currentIndex") == 1,
