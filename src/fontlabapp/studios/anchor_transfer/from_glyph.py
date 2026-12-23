@@ -28,6 +28,7 @@ class FromGlyphPanel(AnchorPanel):
         "Replace all anchors also removes anchors missing from the source. Automatic layers are skipped."
     )
     UNDO = "copy anchors"
+    copy_source: tuple | None = None
 
     def build_controls(self, form: Any) -> None:
         refresh = self.contain(lambda: self.refresh(reselect=False))
@@ -106,16 +107,32 @@ class FromGlyphPanel(AnchorPanel):
     def empty_message(self) -> str:
         return "Select the glyphs to receive anchors, then press Refresh."
 
+    def clear(self) -> None:
+        super().clear()
+        self.copy_source = None
+        self.completion_model.setStringList([])
+
     def refresh(self, reselect: bool = True) -> None:
         """Only an explicit/shared Refresh adopts a new Font-window selection."""
         if reselect or not hasattr(self, "selection_names"):
             self.selection_names = tuple(self.tool.selected_names())
+        elif self.copy_source is not None:
+            # An option edit must not silently adopt a changed source.
+            self.require_source(*self.copy_source)
         super().refresh()
+
+    def require_source(self, name: str, expected: tuple) -> None:
+        package = self.tool.shell.package()
+        if package is None or package.id != self.tool.package.id:
+            raise ValueError(transfer.STALE)
+        glyph = package.findName(name)
+        if glyph is None or transfer.glyph_snapshot(glyph, package.masters) != expected:
+            raise ValueError(transfer.STALE)
 
     def plan(self) -> transfer.Dry | None:
         self.fill_scope(self.scope)
-        if self.tool.package is not None:
-            self.completion_model.setStringList(transfer.catalog_names())
+        names = transfer.catalog_names() if self.tool.package is not None else []
+        self.completion_model.setStringList(names)
         manual = not self.myanmar_mode()
         for control in (self.source, self.scope, self.mode, self.scale):
             control.setEnabled(manual)
@@ -150,13 +167,25 @@ class FromGlyphPanel(AnchorPanel):
                 else self.empty_message()
             )
             return None
-        dry = super().plan()
+        if self.tool.package is None:
+            return super().plan()
         source = self.source_glyph()
-        if dry is not None and source is not None:
-            masters = self.masters()
+        if source is None:
+            self.subtitle.setText(f"No glyph named “{self.source_name()}”")
+            return None
+        masters = self.tool.package.masters
+        before = self.source_name(), transfer.glyph_snapshot(source, masters)
+        dry = super().plan()
+        if dry is not None:
+            self.require_source(*before)
+            self.copy_source = before
             dry.shown = (
                 dry.shown,
-                transfer.glyph_snapshot(source, masters),
+                tuple(names),
+                self.copy_source,
+                get(self.mode.currentIndex),
+                get(self.scale.isChecked),
+                get(self.scope.currentIndex),
                 tuple(
                     (glyph.name, transfer.glyph_snapshot(glyph, masters))
                     for glyph in self.glyphs

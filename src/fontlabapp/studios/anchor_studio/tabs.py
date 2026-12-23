@@ -398,7 +398,7 @@ class Tab:
         *,
         caption: str = "",
         masters: Callable[[], Sequence[str] | None] = lambda: None,
-    ) -> None:
+    ) -> Any:
         """Keep the original Undo label even when the button uses a shorter name."""
         button(
             self.widget,
@@ -418,6 +418,7 @@ class Tab:
             "Undo cannot restore anchors or locks on rebuilt automatic glyphs.",
         )
         self.targets.writes.append(write)
+        return write
 
 
 class PlaceTab(Tab):
@@ -707,7 +708,7 @@ class RenameTab(Tab):
             combo(owner, SCOPES),
             "List, rename or delete anchors in the listed glyphs or the whole font.",
         )
-        self.pair(
+        self.rename_button = self.pair(
             actions,
             "renaming",
             self.rename_planner,
@@ -743,11 +744,13 @@ class RenameTab(Tab):
         )
         self.census_list.hide()
         self.layout.addWidget(self.census_list, 1)
-        for signal in (
-            self.find.textChanged,
-            self.replace.textChanged,
-            self.regex.toggled,
-        ):
+        self.timer = QtCore.QTimer(owner)
+        self.timer.setSingleShot(True)
+        self.timer.setInterval(250)
+        self.studio.shell.connect(self.timer.timeout, self.live_rename)
+        for signal in (self.find.textChanged, self.replace.textChanged):
+            signal.connect(lambda *args: self.live_rename(typing=True))
+        for signal in (self.regex.toggled, self.allow_bases.toggled):
             signal.connect(lambda *args: self.live_rename())
         for signal in (
             self.glyphs_field.textChanged,
@@ -758,21 +761,73 @@ class RenameTab(Tab):
         self.scope.currentIndexChanged.connect(lambda *args: self._scope_changed())
 
     def _scope_changed(self) -> None:
-        renaming = self.accepted_action == "rename anchors"
+        renaming = self.accepted_action == "rename anchors" or self.timer.isActive()
         self.recount()
         if renaming:
             self.live_rename()
 
-    def live_rename(self) -> None:
-        """Keep rename conflicts visible while the fields change."""
-        if self.accepted_action == "delete anchors":
+    def live_rename(self, *, typing: bool = False) -> None:
+        """Keep rename conflicts visible without replacing a deletion preview."""
+        if self.accepted_action == "delete anchors" or not self.targets.valid:
             return
-        if _get(self.scope.currentIndex) == 1 or self.names():
+        self.timer.stop()
+        self.rename_button.setEnabled(False)
+        self.show_current([])
+        whole = _get(self.scope.currentIndex) == 1
+        if typing and whole:
+            self.timer.start()
+        elif whole or self.names():
             self.guard(
                 lambda: self.preview(
-                    self.rename_planner(), action="rename anchors"
+                    self.rename_planner(), action="rename anchors", typing=typing
                 )
             )
+
+    def preview(
+        self,
+        planner: model.Planner,
+        *,
+        masters: Sequence[str] | None = None,
+        action: str | None = None,
+        typing: bool = False,
+    ) -> list[Row]:
+        import fontlabapp.core.history.glyphs as history
+
+        self.timer.stop()
+        rows = super().preview(planner, masters=masters, action=action)
+        if action != "rename anchors":
+            return rows
+        self.rename_button.setEnabled(False)
+        pending = dict.fromkeys(
+            r.glyph for r in rows if r.edits and not r.note and not r.blocked
+        )
+        if not pending:
+            return rows
+        # Even a short glyph list needs a whole-font scan for automatic users.
+        if typing:
+            self.timer.start()
+            return rows
+        try:
+            facts = history.scan_auto_facts(self.studio.package())
+        except ERRORS as error:
+            raise ValueError(str(error)) from error
+        blocked = history.refusals(
+            facts,
+            pending,
+            "geometry",
+            allow_bases=self.bases_allowed(),
+        )
+        if blocked:
+            self.records[:0] = [
+                (name, None, ("", "blocked", "", "", reason))
+                for name, reason in blocked.items()
+            ]
+            self.table.set_rows(self.records)
+            name, reason = next(iter(blocked.items()))
+            self.studio.say(f"Cannot rename anchors in {name}: {reason}.")
+        elif not any(r.blocked for r in rows):
+            self.rename_button.setEnabled(self.targets.valid)
+        return rows
 
     def _scope(self) -> tuple:
         whole = _get(self.scope.currentIndex) == 1
@@ -949,7 +1004,7 @@ class OverlaysTab(Tab):
             owner,
             cloud,
             "Anchor",
-            combo(owner, [CLOUD_DEFAULT]),
+            combo(owner, [CLOUD_DEFAULT], self._anchor_changed),
             "Choose an anchor ranked by its frequency across the listed glyphs and every master.",
         )
         button(
@@ -1034,15 +1089,10 @@ class OverlaysTab(Tab):
 
     def refresh(self) -> None:
         super().refresh()
-        if self.cloud_source is not None:
-            names, expected = self.cloud_source
-            try:
-                if self._cloud_source(names) != expected:
-                    raise ValueError("changed")
-            except ERRORS:
-                self._discard_cloud()
-                self.summary.setText("Anchor cloud changed. Show cloud again.")
-                return
+        try:
+            self.cloud_guard()
+        except ERRORS:
+            return
         if self.clouds:
             self._overlay(self.clouds.get(self.studio.master), [self.cloud_anchor])
 
@@ -1051,21 +1101,43 @@ class OverlaysTab(Tab):
         self._discard_cloud()
 
     def _cloud_source(self, names: Sequence[str]) -> tuple:
-        return self.cloud_api.source_values(
-            self.studio.package(), list(names), list(self.studio.masters), list(names)
+        package = self.studio.package()
+        masters = [str(name) for name in package.masters]
+        if masters != self.studio.masters:
+            raise ValueError("The masters changed. Refresh Anchor Studio.")
+        return str(package.master), self.cloud_api.source_values(
+            package, list(names), masters, list(names)
         )
 
-    def cloud_guard(self) -> None:
+    def _anchor_changed(self) -> None:
+        if self.cloud_source is None:
+            return
+        try:
+            self.cloud_guard(changing_anchor=True)
+        except ERRORS:
+            return
+        self.show_cloud()
+
+    def cloud_guard(self, *, changing_anchor: bool = False) -> None:
         """Refuse to paint cached cloud geometry after its source changes."""
         if self.cloud_source is None:
             return
-        names, expected = self.cloud_source
-        if self._cloud_source(names) != expected:
-            raise ValueError("Anchor cloud changed. Show cloud again.")
+        names, selected, expected = self.cloud_source
+        try:
+            if (
+                (not changing_anchor and str(_get(self.anchor.currentText)) != selected)
+                or tuple(self.names()) != names
+                or self._cloud_source(names) != expected
+            ):
+                raise ValueError("Anchor cloud changed. Show cloud again.")
+        except ERRORS as error:
+            self.cloud_failed(str(error))
+            raise
 
     def cloud_failed(self, _error: str) -> None:
         """Clear a failed cloud without replacing another tab's write status."""
-        self._discard_cloud()
+        if self.cloud_source is not None:
+            self._discard_cloud()
         self.summary.setText("Anchor cloud changed. Show cloud again.")
 
     def _discard_cloud(self) -> None:
@@ -1092,7 +1164,8 @@ class OverlaysTab(Tab):
             if preferred in choices:
                 self.anchor.setCurrentIndex(choices.index(preferred))
             self.anchor.blockSignals(False)
-            anchor = str(_get(self.anchor.currentText)) or CLOUD_DEFAULT
+            selected = str(_get(self.anchor.currentText))
+            anchor = selected or CLOUD_DEFAULT
             before = self._cloud_source(names)
             overlays, _ = self.studio.cloud(anchor, names)
             panels = self.cloud_api.cloud_panels(glyphs, self.studio.masters, anchor)
@@ -1104,7 +1177,7 @@ class OverlaysTab(Tab):
                 for glyph, x, y in master_points
             ]
             self.clouds, self.cloud_anchor = overlays, anchor
-            self.cloud_source = (tuple(names), before)
+            self.cloud_source = (tuple(names), selected, before)
             self.cloud_view.set_panels(panels)
             if names:
                 self.studio.show_glyph(names[0])

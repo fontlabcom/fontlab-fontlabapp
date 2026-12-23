@@ -23,7 +23,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 from _component_studio_originals import ORIGINALS
-from _studio_qt import studio_qt  # noqa: F401 - fixture
+from _studio_qt import replace_text, studio_qt  # noqa: F401 - fixture
 
 PKG = "fontlabapp.studios.component_studio"
 ROOT = Path(__file__).resolve().parents[1]
@@ -1457,33 +1457,124 @@ def test_dump_when_valid_selection_has_no_components_then_reports_zero_and_scope
     )
 
 
-def test_shared_component_preview_shows_first_500_rows(studio_qt):  # noqa: F811
+def test_planning_reuses_modules_but_reads_live_layers(studio_qt, monkeypatch):  # noqa: F811
     shared = importlib.import_module(f"{PKG}._shared")
-    assert shared.MAX_ROWS == 500
-
-
-def test_shared_component_panel_when_501_actionable_rows_then_apply_refused(opened):
-    app = opened(selection=("Aacute",))
-    panel = app.panels["Offsets"]
-    writer = app.backends.components
-    glyph = app.pkg.findName("Aacute")
-    layer = glyph.findLayer("Regular")
-    plan = writer.Plan(
-        work=[(glyph, layer, list(range(501)))],
-        rows=[
-            (
-                "Aacute · Regular",
-                writer.Change("acute", "old", "new", edit=index),
-            )
-            for index in range(501)
-        ],
+    original = shared.component_studio_backends
+    calls = []
+    monkeypatch.setattr(
+        shared, "component_studio_backends", lambda: calls.append(1) or original()
     )
-    panel.make_plan = lambda package, glyphs, facts: (plan, "")
-    panel.replan()
+    writer = shared.Modules("components")
+    layer = package().layer("Aacute", "Regular")
+    assert len(writer.components(layer)) == 2
+    layer.shapes.pop()
+    assert len(writer.components(layer)) == 1
+    assert len(calls) == 1
+
+
+def test_large_build_names_an_error_beyond_the_visible_rows(opened):
+    app = opened()
+    panel = app.panels["Build"]
+    recipes = [f"alt{i} = A" for i in range(500)]
+    panel.recipes.setPlainText("\n".join([*recipes, "broken = "]))
+    panel.scan()
+    assert not panel.can_apply()
+    assert "Showing 500 of 501" in panel.count.text()
+    assert (
+        "broken" in panel.count.text()
+        and "empty target or recipe" in panel.count.text()
+    )
+    assert not app.pkg.log
+
+
+@pytest.mark.parametrize(
+    "task", ["Offsets", "Decompose", "Named", "Serif", "Replace", "Locations", "Locks"]
+)
+def test_large_plan_writes_every_layer_once_beyond_preview(opened, task):
+    pkg = package()
+    names = [f"alt{i}" for i in range(501)]
+    for name in names:
+        pkg.add(
+            name,
+            {
+                "Regular": comps(("SerifTop", (0, 0))),
+                "Bold": comps(("SerifTop", (40, 0))),
+            },
+        )
+    app = opened(pkg, selection=names)
+    panel = app.panels["Decompose" if task in ("Named", "Serif") else task]
+    if task == "Offsets":
+        app.shell.tabs.setCurrentIndex(3)
+    elif task == "Named":
+        panel.kind.setCurrentIndex(1)
+        panel.scope.setCurrentIndex(0)
+        replace_text(panel.source_edit, "SerifTop")
+    elif task == "Serif":
+        panel.kind.setCurrentIndex(2)
+    elif task == "Replace":
+        replace_text(panel.old_edit, "SerifTop")
+        replace_text(panel.new_edit, "acute")
+        panel.replan()
+    elif task == "Locations":
+        panel.scope.setCurrentIndex(0)
+        panel.mode_box.setCurrentIndex(1)
+    elif task == "Locks":
+
+        def stored(tool, **arguments):
+            shape = pkg.layer(arguments["glyph_name"], "Regular").shapes[0]
+            app.fontpr.locks[shape.id] = shape.contentLocked
+            return FontPr.call(app.fontpr, tool, **arguments)
+
+        app.fontpr.call = stored
     assert len(panel.grid.rows) == 500
-    assert not panel.apply_button.isEnabled()
-    assert "501 rows exceed the 500-row preview" in panel.count.text()
-    assert panel.apply() is False and app.history.calls == []
+    assert "Showing 500 of 501; Apply changes all of them" in panel.count.text()
+    assert panel.can_apply()
+    if task == "Offsets":
+        tail = pkg.layer(names[-1], "Bold").shapes[0]
+        tail.transform.translate(1, 0)
+        assert not panel.apply() and not app.history.calls
+        assert "Refresh" in app.tool.status
+        tail.transform.translate(-1, 0)
+        replace_text(panel.grid.filter_box, "alt2")
+        assert not panel.can_apply()
+        replace_text(panel.grid.filter_box, "")
+        assert panel.can_apply()
+    assert panel.apply()
+    assert len(app.history.calls) == 1
+    assert app.history.calls[0][1] == names
+    assert len(app.history.calls[0][2]) == 501
+    assert panel.last_result["edits"] == 501 and not panel.last_result["mismatches"]
+    assert "501" in app.tool.status
+
+
+def test_large_build_checks_and_writes_the_full_recipe_list(opened):
+    app = opened()
+    panel = app.panels["Build"]
+    panel.recipes.setPlainText("\n".join(f"alt{i} = A" for i in range(501)))
+    panel.scan()
+    assert len(panel.grid.rows) == 500
+    assert "Showing 500 of 501; Apply changes all of them" in panel.count.text()
+    assert panel.can_apply() and panel.apply()
+    assert panel.last_result["built"] == 501
+    assert app.pkg.log[-1] == ("build", "alt500", "Regular", "=A")
+
+
+def test_large_location_reset_counts_only_eligible_rows(opened):
+    pkg = package()
+    names = [f"alt{i}" for i in range(251)]
+    for name in names:
+        pkg.add(name, dict.fromkeys(pkg.masters, comps(("A", (0, 0)))))
+    tail = pkg.layer(names[-1], "Bold")
+    tail.isLocked = True
+    app = opened(pkg, selection=names)
+    panel = app.panels["Locations"]
+    panel.mode_box.setCurrentIndex(1)
+    assert "Showing 500 of 502" in panel.count.text()
+    assert "501 component changes" in panel.count.text()
+    assert "all of them" not in panel.count.text()
+    assert panel.apply() and len(app.history.calls) == 1
+    assert panel.last_result["edits"] == 501
+    assert tail.shapes[0].shapeData.componentLayer == ""
 
 
 def test_shared_component_panel_when_filtered_then_apply_refused(opened):

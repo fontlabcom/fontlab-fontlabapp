@@ -82,9 +82,19 @@ class Shape:
             self.closedPath.addRect(*rect)
         if opened:
             self.openedPath.lineTo(10, 10)
+        self.contours = [
+            NS(closed=closed, nodes=lambda poly=poly: [
+                NS(x=p.x(), y=p.y(), isOn=lambda: True) for p in poly
+            ])
+            for closed, path in ((True, self.closedPath), (False, self.openedPath))
+            for poly in path.toSubpathPolygons()
+        ]
 
     def changed(self):
         self.log.append(("shape changed", self.id))
+
+    def getContours(self):  # noqa: N802 - native API
+        return self.contours
 
 
 class Layer:
@@ -511,6 +521,7 @@ def test_preview_when_no_shared_pair_then_explains_selection(opened):
     app = opened(selection=("beh.init",))
     panel = app.panels["Mark preview"]
     panel.base.setCurrentIndex(panel.bases.index("sample"))
+    panel.view.before_draw()
     assert (
         panel.subtitle.text()
         == "Choose a base and a mark with matching anchors, such as top and _top."
@@ -526,6 +537,60 @@ def test_preview_when_master_layer_missing_without_pair_then_names_master(opened
     panel = app.panels["Mark preview"]
     assert panel.family.currentText() == ""
     assert panel.status.text() == "Missing glyph layers on Bold"
+
+
+@pytest.mark.parametrize(
+    "change", ["selector", "width", "masters", "membership", "first_anchor", "anchor"]
+)
+def test_preview_when_display_drifted_then_refuse_cached_paint(opened, change):
+    app = opened(selection=("a",))
+    panel = app.panels["Mark preview"]
+    assert panel.view.panels[0][4] == 500
+    if change == "selector":
+        panel.base.blockSignals(True)
+        panel.base.setCurrentIndex(panel.bases.index("o"))
+        panel.base.blockSignals(False)
+    elif change == "width":
+        app.pkg.layer("a", "Regular").advanceWidth = 501
+    elif change == "masters":
+        app.pkg.masters.reverse()
+    elif change == "membership":
+        app.pkg.glyphs["a"] = app.pkg.glyphs.pop("a")
+    elif change == "first_anchor":
+        assert "beh.init" not in panel.bases
+        app.pkg.layer("beh.init", "Regular").anchors.append(Pin("top", 100, 500))
+    else:
+        app.pkg.layer("acutecomb", "Bold").anchors[0].point = Point(100.01, 0)
+    with pytest.raises(ValueError, match="changed"):
+        panel.view.before_draw()
+    assert not panel.view.panels and not panel.offsets
+    assert "Refresh" in panel.status.text() and not app.history.calls
+    panel.view.before_draw()
+    app.tool.reload()
+    panel.view.before_draw()
+    assert panel.view.panels[0][4] == (501 if change == "width" else 500)
+    if change == "first_anchor":
+        assert "beh.init" in panel.bases
+
+
+def test_preview_when_width_changes_during_scan_then_refuse_cached_paint(opened):
+    app = opened(selection=("a",))
+    panel = app.panels["Mark preview"]
+    regular = app.pkg.layer("a", "Regular")
+    bold = app.pkg.layer("a", "Bold")
+    path = app.backends.inspect.glyph_path
+
+    def edit_after_regular(layer):
+        if layer is bold:
+            regular.advanceWidth = 501
+        return path(layer)
+
+    app.backends.inspect.glyph_path = edit_after_regular
+    panel.draw()
+    assert regular.advanceWidth == 501
+    with pytest.raises(ValueError, match="changed"):
+        panel.view.before_draw()
+    assert not panel.view.panels and not panel.offsets
 
 
 def test_preview_when_source_changes_before_selector_then_drawing_is_refused(opened):

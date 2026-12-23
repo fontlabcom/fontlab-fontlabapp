@@ -1009,7 +1009,7 @@ def ss(studio_qt, monkeypatch):  # noqa: F811
 
     monkeypatch.setattr(guards, "require_history_scope", lambda glyphs, **k: None)
     monkeypatch.setattr(
-        history, "scan_auto_facts", lambda package: SimpleNamespace(users={})
+        history, "scan_auto_facts", lambda package: history.auto_facts(())
     )
     monkeypatch.setattr(history, "commit", commit)
 
@@ -1366,26 +1366,93 @@ def test_rename_tab_when_whole_font_then_every_glyph_and_census_ticks(ss):
     }
 
 
-def test_rename_tab_when_whole_font_and_glyph_field_empty_then_refreshes_live(ss):
+def test_rename_whole_font_waits_then_lists_blocked_dependencies_first(ss, monkeypatch):
+    import fontlabapp.core.history.glyphs as history
+
+    t = tab(ss, 2)
+    ss.studio._font_names = lambda: ["A", "acutecomb"]
+    replace_text(t.glyphs_field, "")
+    t.scope.setCurrentIndex(1)
+    scans = []
+    facts = history.auto_facts([("Agrave", False, ("A",)), ("Agravedot", True, ("Agrave",))])
+    monkeypatch.setattr(history, "scan_auto_facts", lambda pkg: scans.append(pkg) or facts)
+    names = []
+    ss.studio._font_names = lambda: names.append(True) or ["A", "acutecomb"]
+    replace_text(t.find, "top")
+    replace_text(t.replace, "t")
+    assert not names and not scans and not t.records
+    assert t.timer.isActive() and t.timer.isSingleShot() and t.timer.interval() == 250
+    assert not t.rename_button.isEnabled()
+    click(t, "Rename anchors")
+    assert not ss.commits
+    t.timer.timeout.emit()
+    assert len(names) == len(scans) == 1
+    assert t.records[0][0] == "A" and "base of auto Agravedot" in t.records[0][2][-1]
+    assert "Agravedot" in ss.shell.status.text()
+    assert not t.rename_button.isEnabled()
+    assert {(g, cells[3]) for g, _, cells in t.records if cells[1] == "top"} == {
+        ("A", "t"), ("acutecomb", "t")
+    }
+    t.allow_bases.setChecked(True)
+    assert t.rename_button.isEnabled()
+    assert all("Agravedot" not in cells[-1] for _, _, cells in t.records)
+    click(t, "Rename anchors")
+    assert len(ss.commits) == 1
+
+
+def test_rename_whole_font_typing_cannot_replace_explicit_preview_or_run_after_close(ss):
     t = tab(ss, 2)
     ss.studio._font_names = lambda: ["acutecomb"]
-    t.glyphs_field.clear()
+    replace_text(t.glyphs_field, "")
     t.scope.setCurrentIndex(1)
-    t.find.setText("top")
-    t.replace.setText("bottom")
+    replace_text(t.find, "top")
+    replace_text(t.replace, "bottom")
+    assert not t.records
+    click(t, "Preview renaming")
+    assert not t.timer.isActive()
     assert any(
         record[2][-1] == "bottom is already used on this layer" for record in t.records
     )
+    replace_text(t.replace, "top.alt")
+    assert not t.records and not t.rename_button.isEnabled()
+    ss.shell.close()
+    t.timer.timeout.emit()
+    assert not t.records and not ss.commits
+
+
+def test_rename_list_shows_names_immediately_but_waits_to_scan_dependencies(ss, monkeypatch):
+    import fontlabapp.core.history.glyphs as history
+
+    t = tab(ss, 2)
+    replace_text(t.glyphs_field, "A")
+    scans = []
+
+    def scan(pkg):
+        scans.append(pkg)
+        raise TimeoutError("Cannot read automatic glyphs")
+
+    monkeypatch.setattr(history, "scan_auto_facts", scan)
+    replace_text(t.find, "top")
+    replace_text(t.replace, "up")
+    replace_text(t.replace, "upper")
+    assert any(cells[3] == "upper" for _, _, cells in t.records)
+    assert not scans and not t.rename_button.isEnabled()
+    t.timer.timeout.emit()
+    assert len(scans) == 1
+    assert "Cannot read automatic glyphs" in ss.shell.status.text()
+    assert not t.rename_button.isEnabled()
 
 
 def test_rename_tab_when_find_changes_then_conflicts_refresh_live(ss):
     t = tab(ss, 2)
     replace_text(t.glyphs_field, "acutecomb")
-    t.find.setText("top")
-    t.replace.setText("bottom")
+    replace_text(t.find, "top")
+    replace_text(t.replace, "bottom")
     assert any(
         record[2][-1] == "bottom is already used on this layer" for record in t.records
     )
+    assert not t.timer.isActive()
+    assert not t.rename_button.isEnabled()
 
 
 def test_cleanup_tab_opens_complete_duplicate_finder_and_keeps_mark_cleanup(
@@ -1490,6 +1557,48 @@ def test_overlays_tab_when_shown_then_reads_only(ss, monkeypatch):
     click(t, "Show cloud")
     assert ss.shell.status.text() == f"{APP_LABEL}: {_session().NO_GLYPHS}"
     assert ss.commits == [] and ss.pkg.log == []
+
+
+def test_cloud_when_anchor_changes_then_redraw_every_master(ss):
+    t = tab(ss, 4)
+    replace_text(t.glyphs_field, "A acutecomb")
+    click(t, "Show cloud")
+    assert t.cloud_anchor == "top"
+    t.anchor.setCurrentIndex(t.anchor.findText("bottom"))
+    t.cloud_view.before_draw()
+    assert [points for _, _, points in t.cloud_view.panels] == [
+        [("acutecomb", 90, 0)], []
+    ]
+    assert [r[2][1] for r in t.records] == ["bottom"]
+    assert t.cloud_anchor == "bottom" and "bottom" in t.summary.text()
+    assert ss.preview.calls[-1] == ("highlight", {"anchors": ["bottom"]})
+    assert not ss.commits and not ss.pkg.log
+
+
+@pytest.mark.parametrize("change", ["selector", "empty", "width", "masters", "source"])
+def test_cloud_when_display_drifted_then_refuse_cached_paint(ss, change):
+    t = tab(ss, 4)
+    replace_text(t.glyphs_field, "A acutecomb")
+    click(t, "Show cloud")
+    if change in {"selector", "empty"}:
+        t.anchor.blockSignals(True)
+        t.anchor.setCurrentIndex(t.anchor.findText("bottom") if change == "selector" else -1)
+        t.anchor.blockSignals(False)
+    elif change == "width":
+        ss.pkg.layer("A", "Bold").advanceWidth += 0.01
+    elif change == "masters":
+        ss.pkg.masters.reverse()
+    else:
+        ss.pkg.layer("A").anchors[0].point.setX(300.01)
+        t.anchor.setCurrentIndex(t.anchor.findText("bottom"))
+        t.anchor.setCurrentIndex(t.anchor.findText("top"))
+    if change != "source":
+        with pytest.raises(ValueError, match="changed"):
+            t.cloud_view.before_draw()
+    assert not t.cloud_view.panels and not t.records and not t.clouds
+    assert "Show cloud again" in t.summary.text()
+    t.cloud_view.before_draw()
+    assert not ss.commits
 
 
 def test_cloud_when_source_changes_then_refresh_clears_stale_result(ss):

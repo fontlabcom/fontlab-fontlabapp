@@ -443,6 +443,93 @@ def test_apply_when_anchors_changed_after_dry_run_then_refused_press_refresh(ope
     assert app.history.calls == [] and "press Refresh" in app.tool.status
 
 
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("width", 501),
+        ("appearance", 9),
+        ("anchor", False),
+        ("expressionX", "17"),
+        ("expressionY", "19"),
+        ("name", "changed"),
+    ],
+)
+def test_from_glyph_when_source_changes_then_clear_preview_and_completion(
+    opened, field, value
+):
+    app = opened(selection=("m",))
+    panel = app.panels["From glyph"]
+    replace_text(panel.source, "n")
+    assert rows(panel) and app.shell.apply_button.isEnabled()
+    source = app.pkg.layer("n", "Regular")
+    if field == "width":
+        source.advanceWidth = value
+    else:
+        setattr(source.anchors[0], field, value)
+    app.shell.apply_button.click()
+    assert not app.history.calls and "press Refresh" in app.tool.status
+    assert not rows(panel) and not panel.glyphs and not panel.dry.work
+    assert not panel.completion_model.stringList()
+    assert not panel.apply_button.isEnabled() and not app.shell.apply_button.isEnabled()
+    app.shell.refresh_button.click()
+    assert panel.completion_model.stringList() == ["n", "m", "h"]
+    assert rows(panel) and app.shell.apply_button.isEnabled()
+
+
+def test_from_glyph_when_source_changes_during_plan_then_discard_rows(opened, monkeypatch):
+    from fontlabapp.studios.anchor_transfer import transfer
+
+    app = opened(selection=("m",))
+    panel = app.panels["From glyph"]
+    dry_run = transfer.dry_run
+
+    def change_after_scan(*args):
+        dry = dry_run(*args)
+        app.pkg.layer("n", "Regular").advanceWidth += 1
+        return dry
+
+    monkeypatch.setattr(transfer, "dry_run", change_after_scan)
+    replace_text(panel.source, "n")
+    assert not panel.apply_button.isEnabled() and not app.shell.apply_button.isEnabled()
+    assert not rows(panel) and not panel.completion_model.stringList()
+    assert "press Refresh" in panel.subtitle.text() and not app.history.calls
+
+
+def test_from_glyph_when_source_width_changes_before_option_then_require_refresh(opened):
+    app = opened(selection=("m",))
+    panel = app.panels["From glyph"]
+    replace_text(panel.source, "n")
+    app.pkg.layer("n", "Regular").advanceWidth += 1
+    panel.mode.setCurrentIndex(1)
+    assert not rows(panel) and not panel.completion_model.stringList()
+    assert not app.shell.apply_button.isEnabled() and not app.history.calls
+    app.shell.refresh_button.click()
+    assert rows(panel) and app.shell.apply_button.isEnabled()
+
+
+@pytest.mark.parametrize("option", ["source", "mode", "scale", "scope"])
+def test_from_glyph_when_option_changed_silently_then_refuse_copy(opened, option):
+    pkg = package()
+    pkg.add("twin", {"Regular": (500, {"top": (250, 700.4), "bottom": (250, 0)})})
+    app = opened(pkg, selection=("h",))
+    panel = app.panels["From glyph"]
+    replace_text(panel.source, "n")
+    control = getattr(panel, option)
+    blocked = control.blockSignals(True)
+    try:
+        if option == "source":
+            replace_text(control, "twin")
+        elif option == "scale":
+            control.setChecked(False)
+        else:
+            control.setCurrentIndex(1)
+    finally:
+        control.blockSignals(blocked)
+    assert not panel.apply() and not app.history.calls
+    assert not rows(panel) and not panel.completion_model.stringList()
+    assert not panel.apply_button.isEnabled() and not app.shell.apply_button.isEnabled()
+
+
 def test_apply_when_target_layer_locked_then_refused(opened):
     app = opened(selection=("m",))
     app.pkg.layer("m", "Regular").isLocked = True
@@ -527,6 +614,8 @@ def test_from_glyph_when_opened_then_completion_matches_substrings(opened):
     panel = app.panels["From glyph"]
     assert panel.completion_model.stringList() == ["n", "m", "h"]
     assert panel.completer.filterMode() == QtCore.Qt.MatchContains
+    replace_text(panel.source, "unknown")
+    assert panel.completion_model.stringList() == ["n", "m", "h"]
 
 
 def test_from_glyph_when_myanmar_preset_then_both_families_copy_raw_points(opened):
