@@ -119,7 +119,6 @@ def records(rows: Sequence[Row]) -> list[tuple[str, str, tuple[str, ...]]]:
 class Tab:
     """A tab bound to the studio: glyph row, master row, the action area and a result table."""
 
-    SELECTION = True
     COMPONENTS = False
     COLUMNS: Sequence[str] = PLAN_COLUMNS
     BASES = True  # False where the original script never offered the bases opt-in
@@ -316,9 +315,8 @@ class Tab:
             allow_hinted=self.hinted_allowed(),
             selected_components=self.selected_components(),
         )
-        if self.SELECTION:
-            self._preview_action = action
-            self._preview_attachments = self.studio.attachments()
+        self._preview_action = action
+        self._preview_attachments = self.studio.attachments()
         changes = sum(1 for row in rows if not row.note for change in row.changes if change.edit)
         note = links.preview(
             row.glyph
@@ -396,8 +394,6 @@ class Tab:
 class TransformTab(Tab):
     """Scriptmix Transform: scale, skew, rotate and move about a chosen origin."""
 
-    SELECTION = False
-
     def controls(self) -> None:
         line = self.line()
         self.scale_x = _dspin(
@@ -473,8 +469,6 @@ class TransformTab(Tab):
 
 class SlantTab(Tab):
     """Scriptmix Slant (shear about a pivot) and Smart Slant (shear that keeps spacing)."""
-
-    SELECTION = False
 
     def controls(self) -> None:
         line = self.line()

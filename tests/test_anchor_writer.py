@@ -568,6 +568,20 @@ def test_reverted_single_anchor_cannot_prove_link_shift(native, link):
         aw.apply_work([(glyph, layer, [("set", "top", (40, 700))])], "Move", NONE)
 
 
+def test_linked_set_when_untouched_pin_moves_to_origin_then_warn(native):
+    glyph = Glyph("B", L=[Pin("top", 200, 700), Pin("bottom", -40, 0)])
+    layer = glyph.by_master["L"]
+    layer.metricsLeft = "=H"
+
+    def settle(*_):
+        for pin in layer.anchors:
+            pin.point = Point(pin.point.x() + 40, pin.point.y())
+
+    native.notifyChangesApplied = settle
+    with pytest.raises(RuntimeError, match="bottom.*Undo"):
+        aw.apply_work([(glyph, layer, [("set", "top", (300, 700))])], "Move", NONE)
+
+
 @pytest.mark.parametrize("existing", [True, False])
 def test_linked_settled_origin_only_blocks_moved_pins(native, existing):
     glyph = Glyph("B", L=[Pin("top", -39, 0)] if existing else [])

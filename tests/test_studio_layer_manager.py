@@ -1595,6 +1595,38 @@ def deliver_app(opened, selection=("A", "C")):
     return app, destination, made
 
 
+@pytest.mark.parametrize("existing", [True, False])
+@pytest.mark.parametrize("deliver", [True, False])
+def test_copy_when_link_moves_pin_to_origin_then_warn_only_for_existing(
+    opened, deliver, existing
+):
+    app, destination, _ = deliver_app(opened, selection=("A",))
+    source = app.pkg.layer("A", "Regular")
+    source.metricsLeft = "=H"
+    source.anchors = [Pin("top", -15, 0)]
+    if deliver:
+        destination.add("A", {"Regular": {}, "Bold": {}})
+        target = destination.layer("A", "Regular")
+    else:
+        target = app.pkg.layer("A", "Bold")
+    target.anchors = [Pin("top", 300, 700)] if existing else []
+    target.update = lambda: _restore_link(target)
+    if deliver:
+        panel = deliver_mode(app, "Deliver glyphs")
+        app.active.package = destination
+        panel.replace_box.setChecked(True)
+        panel.preview()
+    else:
+        panel = copy_mode(app, "Twins")
+        panel.reselect()
+    panel.press()
+    assert target.anchors[0].point == qt().QtCore.QPointF(0, 0)
+    if existing:
+        assert "0, 0" in text(panel.status) and "Undo" in text(panel.status)
+    else:
+        assert "keeps its linked sidebearings" in text(panel.status)
+
+
 def test_deliver_when_previewed_and_delivered_then_only_destination_written_in_one_step(
     opened,
 ):

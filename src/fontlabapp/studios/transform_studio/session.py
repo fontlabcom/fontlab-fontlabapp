@@ -101,8 +101,8 @@ def _protected_note(layer: Any, *, rounding: bool = False) -> str:
         return AUTO_NOTE
     if layer.isLocked:
         return "locked layer"
-    # Rounding checks actual offset edits after excluding attached components.
-    if any(s.contentLocked and not (rounding and s.isComponent) for s in layer.shapes):
+    # Rounding checks only the outlines and free offsets it would move.
+    if not rounding and any(s.contentLocked for s in layer.shapes):
         return "locked shape"
     return ""
 
@@ -398,6 +398,7 @@ class Studio:
                     want,
                     native.snapshot(layer),
                     row.steps,
+                    original=row.snap,
                 )
             return problems
 

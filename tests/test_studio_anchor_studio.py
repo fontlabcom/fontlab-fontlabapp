@@ -1843,6 +1843,19 @@ def test_anchor_write_help_limits_undo_promise(ss):
     assert any("Undo cannot restore" in b.statusTip() for b in buttons)
 
 
+def test_round_when_link_moves_unselected_pin_to_origin_then_warn(qt_anchor):
+    s = studio()
+    layer = s.shell.pkg.layer("acutecomb")
+    layer.metricsLeft = "=H"
+    layer.anchors[1].point.setX(111)
+    layer.anchors[2].point.setX(-40)
+    assert not s.apply(
+        "round anchors", s.round_planner(10, True, False, ["top"]), ["acutecomb"]
+    )
+    assert layer.where()["bottom"] == (0, 0)
+    assert "bottom" in s.status and "Undo" in s.status
+
+
 def test_linked_round_to_settled_origin_reports_partial_write(qt_anchor):
     from PySide6.QtCore import QPointF
 

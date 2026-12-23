@@ -222,11 +222,8 @@ class Doctor(Studio):
                     )
                     if check.key == "round_coordinates":
                         issues = _skip_attached(self.package(), glyph, layer, issues)
-                        if editing and any(
-                            i.edit and i.edit[0] == "offset" and i.edit[1].contentLocked
-                            for i in issues
-                        ):
-                            rows.append(Row(name, master, None, (), "locked component"))
+                        if editing and (reason := outline._round_lock(issues)):
+                            rows.append(Row(name, master, None, (), reason))
                             continue
                 except ERRORS as error:
                     rows.append(Row(name, master, layer, (), f"skipped: {error}"))
@@ -329,9 +326,10 @@ class Doctor(Studio):
         @sharing.sharing_operation()  # one component-user count per apply pass
         def mutate() -> None:
             for row in pending:
+                originals = links._nonzero_anchors(row.layer)
                 write(row.layer, row.edits, values)
                 before = links.capture(row.layer)
-                expected.append(before)
+                expected.append((before, originals))
                 if before is not None:
                     # Check the fix itself before FontLab reapplies the layer's links.
                     problems.extend(verify(row.layer, row.edits))
@@ -339,12 +337,17 @@ class Doctor(Studio):
 
         def read_back() -> list[str]:
             found = problems.copy()
-            for row, before in zip(pending, expected, strict=True):
+            for row, (before, originals) in zip(pending, expected, strict=True):
                 if before is None:
                     found.extend(verify(row.layer, row.edits))
                     continue
                 try:
-                    links.shift(before, row.layer, tolerance=check.readback_tolerance)
+                    links.shift(
+                        before,
+                        row.layer,
+                        tolerance=check.readback_tolerance,
+                        original_anchors=originals,
+                    )
                 except ValueError as error:
                     found.append(f"{row.glyph} ({row.master}): {error}")
             return found

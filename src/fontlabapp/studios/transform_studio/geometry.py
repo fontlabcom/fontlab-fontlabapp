@@ -275,7 +275,7 @@ def anchor_steps(layer: Layer, matrix: Affine) -> tuple[list[tuple], str]:
         nx, ny = apply(matrix, x, y)
         if abs(nx - x) <= EPS and abs(ny - y) <= EPS:
             continue
-        if math.hypot(nx, ny) < NODE_TOLERANCE and (x, y) != (0, 0):
+        if max(abs(nx), abs(ny)) < NODE_TOLERANCE and (x, y) != (0, 0):
             stuck.append(name)
         steps.append(("anchor", index, nx, ny))
     return steps, (ORIGIN_ERROR.format(names=", ".join(stuck)) if stuck else "")
@@ -406,12 +406,23 @@ def _stored_plan(expected: Layer, actual: Layer, steps: Sequence[tuple]) -> Laye
 
 
 def verify(
-    label: str, expected: Layer, actual: Layer, steps: Sequence[tuple]
+    label: str,
+    expected: Layer,
+    actual: Layer,
+    steps: Sequence[tuple],
+    *,
+    original: Layer | None = None,
 ) -> list[str]:
     """Read-back problems: nodes and anchors beyond 0.5 unit, transforms beyond 1e-6, wrong counts."""
     if expected.formulas:
         try:
-            links.shift(expected, actual, NODE_TOLERANCE, radial=True)
+            links.shift(
+                expected,
+                actual,
+                NODE_TOLERANCE,
+                radial=True,
+                original_anchors=links._nonzero_anchors(original or expected),
+            )
         except ValueError as error:
             return [f"{label}: {error}"]
         return []

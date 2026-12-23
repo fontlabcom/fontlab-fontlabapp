@@ -371,13 +371,14 @@ def write_checks(
 
     def mutate() -> None:
         for layer, steps in prepared:
+            originals = links._nonzero_anchors(layer)
             write(layer, steps)
-            expected.append(links.capture(layer))
+            expected.append((links.capture(layer), originals))
 
     def read_back() -> list[str]:
         missed = []
-        for item, old, snapshot, (_, steps) in zip(
-            work, before, expected, prepared, strict=True
+        for item, old, (snapshot, originals) in zip(
+            work, before, expected, strict=True
         ):
             glyph, layer, _ = item
             try:
@@ -385,9 +386,7 @@ def write_checks(
                     snapshot,
                     layer,
                     EPSILON,
-                    moved_anchors=(
-                        pin.name for step, pin, _ in steps if step == "move"
-                    ),
+                    original_anchors=originals,
                 )
             except ValueError as error:
                 missed.append(f"{glyph.name}: {error}")

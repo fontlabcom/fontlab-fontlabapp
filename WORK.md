@@ -2,6 +2,84 @@
 this_file: WORK.md
 ---
 
+## 2026-12-23 — Issue 280, T38, review 15 findings 5–8
+
+Source paths start at `src/fontlabapp/`. Test files are in `tests/`.
+
+### 5. Existing anchors at the origin
+
+Seven linked writes reported success after moving an existing pin to (0, 0).
+The writers now check surviving pins before subtracting the linked shift.
+They use native IDs or the fixed pin order in Transform Studio snapshots.
+New pins and pins that stayed at the origin are allowed. Transform refuses
+a move that rounds both axes to zero before history. An unexpected move
+after settlement names the pin and advises Undo.
+
+- Files include `core/linked_metrics.py`, `anchors/writer.py`,
+  `masters/layers/writer.py`, `studios/anchor_studio/session.py`,
+  `studios/outline_doctor/session.py` and
+  `studios/transform_studio/{geometry,session}.py`.
+- Eleven cases passed in `test_anchor_writer.py`, `test_studio_anchor_studio.py`,
+  `test_studio_layer_manager.py`, `test_studio_outline_doctor.py`,
+  `test_studio_transform_studio.py` and `test_wp05_route_behaviour_s6.py`.
+  They cover Twins, Deliver, both rounding routes, unselected pins,
+  diagonal rounding and the unchanged origin found in independent review.
+
+### 6. Rotate and Reflect on a background
+
+All three commands wrote to the foreground after switching to a mask with
+the same layer name and ID. They now reject geometry views before resolving
+names. All three cases passed without a write or history call.
+
+- Files are `fontui/outline_routes/{rotate_selection,reflect_horizontally,reflect_vertically}.py`.
+- Tests are in `test_wp05_route_behaviour_g16.py`.
+
+### 7. Round Coordinates and locks
+
+T36 already blocked the reported writes through existing locks. Four cases
+still blocked valid work because a locked attachment or an unchanged outline
+was present. Both planners now check the actual edits after excluding attached
+offsets. A locked target skips the named layer. Other layers still round.
+
+- Files are `contours/writer.py`, `core/outline.py`,
+  `fontui/outline_routes/round_coordinates.py`,
+  `studios/outline_doctor/{fixes,session}.py` and
+  `studios/transform_studio/session.py`.
+- Seven cases passed in `test_wp05_outline_editing.py` and
+  `test_wp05_route_behaviour_s6.py`, including mixed batches and repeat Apply.
+
+### 8. Whole-layer previews
+
+Transform, Slant and Smart Slant now retain the immutable plan for explicit
+previews. A changed outline, hint exclusion or master scope requires a new
+preview before writing. Immediate actions still work without a preview.
+
+- The change is in `studios/transform_studio/tabs.py`.
+- Five cases failed before the fix and passed afterwards in
+  `test_studio_transform_studio.py`.
+
+### Offline checks
+
+All 26 regression cases passed. The wider run passed 2,098 tests with 10
+skips. Statement coverage ranged from 87% to 100% across 15 changed modules
+(96% combined). Ruff 0.14.10 F821 and diff checks passed. The lane's existing
+GitNexus index predates this checkout. Its change analysis reported critical
+impact across 31 processes. Caller checks used the current source.
+
+Full offscreen arm64 Python 3.11 results with `python -B -m pytest -q -p no:cacheprovider`
+
+| Run | Passed | Failed | Setup errors | Skipped |
+| --- | ---: | ---: | ---: | ---: |
+| Before | 18,386 | 2 | 8 | 22 |
+| After | 18,411 | 2 | 8 | 22 |
+
+An intermediate run caught an API map mismatch. The new helpers are now
+private. All 42 API facade checks passed. The final run matched all ten
+baseline failure and error IDs and their assertion details. They concern
+the lifecycle source hash, generated shim and B09 reader hash. The 22 pinned
+source checks passed separately with the Scriptmix and Examples paths set.
+Native FontLab Undo, Redo and saved reopen remain untested.
+
 ## 2026-12-23 — Issue 280, T35b Angularizzle retained elements
 
 Linked previews now reset every retained element to its opening transform

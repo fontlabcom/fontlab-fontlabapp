@@ -61,6 +61,7 @@ import fontlabapp.anchors.writer as anchor_writer
 import fontlabapp.contours.panel.model as outline_panel
 import fontlabapp.contours.writer as outline_writer
 import fontlabapp.core.scripting as scripting  # noqa: PLR0402 - native package lookup
+from fontlabapp.core.outline import _round_lock
 
 QtGui = qt.QtGui
 TITLE = "Round Coordinates"
@@ -87,7 +88,7 @@ def round_changes(
 ) -> list[outline_writer.Change]:
     """Rows for one layer: off-grid nodes, then component offsets, then notes.
 
-    Node edit: ("nodes", [(node, x, y)]) with x, y in shape coordinates.
+    Node edit: ("nodes", [(node, x, y)]) in shape coordinates. A locked target sets the row key.
     Offset edit: ("offset", shape, (dx, dy)).
     """
     anchor_edits = []
@@ -117,6 +118,7 @@ def round_changes(
             anchor_edits.append(("set", str(pin.name), new))
     shapes, notes = outline_writer.outline_shapes(layer)
     moves = []
+    locked = None
     for shape in shapes:
         dx, dy = outline_writer.translation(shape) or (0.0, 0.0)
         if (
@@ -125,6 +127,7 @@ def round_changes(
         ):
             notes.append("fractional shape offset, kept")
             continue
+        start = len(moves)
         for contour in shape.contours:
             for node in contour.nodes():
                 x, y = float(node.x), float(node.y)
@@ -134,11 +137,17 @@ def round_changes(
                     or abs(ny - y) > outline_writer.EPSILON
                 ):
                     moves.append((node, nx, ny))
+        if len(moves) > start and shape.contentLocked:
+            locked = scripting._native_id(shape)
     rows = []
     if moves:
         rows.append(
             outline_writer.Change(
-                "nodes", f"{len(moves)} off grid", f"on grid {grid}", ("nodes", moves)
+                "nodes",
+                f"{len(moves)} off grid",
+                f"on grid {grid}",
+                ("nodes", moves),
+                key=locked,
             )
         )
     for shape in layer.shapes if offsets else ():
@@ -258,13 +267,16 @@ class RoundCoordinates(outline_panel.panel_type()):
                 return True
         return False
 
+    def options(self) -> dict[str, Any]:
+        return {**super().options(), "planner_handles_locks": True}
+
     def planner(self) -> outline_writer.Planner:
         grid, offsets = int(self.grid.value), self.offsets.isChecked()
         if grid < 1:
             raise ValueError("The grid must be 1 unit or more.")
         anchors = self.anchors.isChecked()
 
-        def plan(glyph: Any, master: str, layer: Any) -> list[outline_writer.Change]:
+        def proposed(glyph: Any, layer: Any) -> list[outline_writer.Change]:
             rows = round_changes(layer, grid, offsets, anchors)
             if not any(row.edit and row.edit[0] == "offset" for row in rows):
                 return rows
@@ -279,6 +291,14 @@ class RoundCoordinates(outline_panel.panel_type()):
                 else row
                 for row in rows
             ]
+
+        def plan(glyph: Any, master: str, layer: Any) -> list[outline_writer.Change]:
+            if layer.isLocked:
+                return [outline_writer._LockedLayer("layer", "", "locked layer, kept")]
+            rows = proposed(glyph, layer)
+            if reason := _round_lock(rows):
+                return [outline_writer._LockedLayer("layer", "", f"{reason}, kept")]
+            return rows
 
         return plan
 

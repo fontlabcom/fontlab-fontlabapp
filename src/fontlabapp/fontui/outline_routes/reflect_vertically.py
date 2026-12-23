@@ -232,6 +232,8 @@ class SelectionPanel(outline_panel.panel_type()):
             raise ValueError(
                 "Selected layers belong to another font; reload selection."
             )
+        if any(item.geometry_view for item in selected.occurrences):
+            raise ValueError("Select the foreground layer first.")
         self.current_layers = {
             (item.glyph.name, item.layer.name) for item in selected.occurrences
         }
