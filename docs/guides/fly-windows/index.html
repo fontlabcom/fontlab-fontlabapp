@@ -1,0 +1,1021 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Shared FontLab domains, UI and Plugmix public contracts.">
+      
+      
+      
+        <link rel="canonical" href="https://fontlabcom.github.io/fontlab-fontlabapp/guides/fly-windows/">
+      
+      
+        <link rel="prev" href="../../licence/">
+      
+      
+        <link rel="next" href="../api-map/">
+      
+      
+        
+      
+      
+      
+      
+        
+        
+        
+          <link rel="icon" href="../../assets/images/favicon.png">
+        
+      
+      <meta name="generator" content="mkdocs-ProperDocs 1.6.7, mkdocs-materialx-10.1.8">
+    
+    
+      
+        <title>Fly windows and TText - FontLab App</title>
+      
+    
+    
+  
+      <link rel="stylesheet" href="../../assets/stylesheets/main.314bbef5.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.a45159b5.min.css">
+      
+    
+  <link rel="stylesheet" data-fly-photoswipe href="https://cdn.jsdelivr.net/npm/photoswipe@5.4.4/dist/photoswipe.css"
+      integrity="sha384-IfxC36XL/toUyJ939C73PcgMuRzAZuIzZxE38drsmO5p6jD7ei+Zx/1oA/0l8ysE" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://fontlab.dev/fontlab-www-docstheme/fly/latest/fly.css">
+
+    
+
+    
+
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../stylesheets/local.css?v=d00f12f749">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  
+  <script>try{if(sessionStorage.getItem("fly-l2")==="in"){document.documentElement.dataset.flyL2="in";sessionStorage.removeItem("fly-l2")}}catch(e){}</script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,200,0,0&icon_names=arrow_back,arrow_forward,dark_mode,light_mode&display=block">
+  <script>try{document.fonts.load('20px "Material Symbols Outlined"',"arrow_backarrow_forwarddark_modelight_mode").then(function(f){if(f.length)document.documentElement.classList.add("fly-msym")})}catch(e){}</script>
+  <link rel="preconnect" href="https://use.typekit.net" crossorigin>
+  <link rel="preconnect" href="https://p.typekit.net" crossorigin>
+  <link rel="stylesheet" href="https://use.typekit.net/xht3uat.css" data-fly-font>
+  <link rel="stylesheet" href="https://use.typekit.net/cna4jfp.css" data-fly-font>
+  <link rel="stylesheet" href="https://use.typekit.net/wck5koo.css" data-fly-font>
+  <script src="https://i.fontlab.com/menu/fontlab.js" defer></script>
+
+  </head>
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo" data-mx-topbar="glass" class="fly-margin-left fly-chrome-fontlab">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="toc" type="checkbox" id="__toc" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <label class="md-overlay" for="__toc"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#fly-windows-and-the-ttext-preview" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+  <fontlab-menu mode="dark" site-label="FontLab App" site-url="https://fontlabcom.github.io/fontlab-fontlabapp/" mobile-menu="materialx" mobile-search="materialx"></fontlab-menu>
+  
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="FontLab App" class="md-header__button md-logo" aria-label="FontLab App" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            FontLab App
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Fly windows and TText
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+    
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10.25 2a8.25 8.25 0 0 1 6.34 13.53l5.69 5.69a.749.749 0 0 1-.326 1.275.75.75 0 0 1-.734-.215l-5.69-5.69A8.25 8.25 0 1 1 10.25 2M3.5 10.25a6.75 6.75 0 1 0 13.5 0 6.75 6.75 0 0 0-13.5 0"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10.25 2a8.25 8.25 0 0 1 6.34 13.53l5.69 5.69a.749.749 0 0 1-.326 1.275.75.75 0 0 1-.734-.215l-5.69-5.69A8.25 8.25 0 1 1 10.25 2M3.5 10.25a6.75 6.75 0 1 0 13.5 0 6.75 6.75 0 0 0-13.5 0"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0">
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/fontlabcom/fontlab-fontlabapp" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    fontlabcom/fontlab-fontlabapp
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="FontLab App" class="md-nav__button md-logo" aria-label="FontLab App" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    FontLab App
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/fontlabcom/fontlab-fontlabapp" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    fontlabcom/fontlab-fontlabapp
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list">
+    
+      
+      
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis" title="Overview">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis" title="Installation">
+    
+  
+    Installation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../domains-and-usage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis" title="Domains and shared UI">
+    
+  
+    Domains and shared UI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../plugmix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis" title="Plugmix">
+    
+  
+    Plugmix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-and-limits/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis" title="Development and limits">
+    
+  
+    Development and limits
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../licence/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis" title="Licence">
+    
+  
+    Licence
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis" title="Complete maintained references">
+    
+  
+    Complete maintained references
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Complete maintained references
+  
+
+          </label>
+          <ul class="md-nav__list">
+            
+              
+                
+  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fly windows and TText
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fly windows and TText
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+  
+    
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Fly windows and the TText preview
+    </label>
+    <ul class="md-nav__list" data-md-component="toc">
+      
+        <li class="md-nav__item">
+  <a href="#the-parts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The parts
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-goes-where" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What goes where
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#who-does-what" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Who does what
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ttext" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        TText
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-tool" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A tool
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api-map/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API map
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../background-family/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Background tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../runtime-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Runtime reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+  
+    
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Fly windows and the TText preview
+    </label>
+    <ul class="md-nav__list" data-md-component="toc">
+      
+        <li class="md-nav__item">
+  <a href="#the-parts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The parts
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-goes-where" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What goes where
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#who-does-what" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Who does what
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ttext" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        TText
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-tool" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A tool
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+  
+  
+
+
+<h1 id="fly-windows-and-the-ttext-preview">Fly windows and the TText preview</h1>
+<p>A script supplies its controls and its actions. FontLab App supplies the window: the tabs, the preview, the size, the bar with the buttons, one Undo step per Apply and F1 help. All FontLab scripts from FontLab use this layout, so your tool looks and works like them.</p>
+<h2 id="the-parts">The parts</h2>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>What it is</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>FlyWidget</code></td>
+<td>The whole tool: tabs, preview, controls, action bar. No window of its own.</td>
+<td>Embed it, or give it to a container.</td>
+</tr>
+<tr>
+<td><code>FlyPalette</code></td>
+<td>A floating, non-modal window that holds one <code>FlyWidget</code>.</td>
+<td>Most tools.</td>
+</tr>
+<tr>
+<td><code>FlyDialog</code></td>
+<td>A modal window that holds one <code>FlyWidget</code>. <code>exec_()</code> returns True when the user confirms.</td>
+<td>Ask once, then go on.</td>
+</tr>
+<tr>
+<td><code>FlyPage</code></td>
+<td>The controls area of one tab: <code>inputs</code>, <code>process</code>, <code>extras</code>.</td>
+<td>One for each tab.</td>
+</tr>
+<tr>
+<td><code>TText</code></td>
+<td>The preview: one glyph, one line or many lines.</td>
+<td><code>fly.set_preview(...)</code></td>
+</tr>
+</tbody>
+</table>
+<p>All are in <code>fontlabapp.ui</code> (<code>from fly.ap.ui import FlyWidget, FlyPalette, FlyDialog, FlyPage, TText</code>).
+<code>AppShell</code> and <code>show_app</code> are older names for a <code>FlyWidget</code> that opens in a <code>FlyPalette</code>.</p>
+<div class="highlight"><pre><span></span><code>+--------------------------------------------------------+
+| Tab one | Tab two                          [sidebar]   |  only with two or more tabs, or with extras
+|--------------------------------------------------------|
+| PREVIEW (TText), full width, resizable                 |  optional
+| [text or /glyphs]  [masters]  [View]                   |  optional bar
+|======================= drag ===========================|
+| INPUTS       | PROCESS                      | EXTRAS   |
+| what changes | how it changes, the result   | output,  |
+|              |                              | settings |
+|--------------------------------------------------------|
+| i status text    [other actions] [Refresh] [Close][Apply]|
++--------------------------------------------------------+
+</code></pre></div>
+<h2 id="what-goes-where">What goes where</h2>
+<ul>
+<li><strong>Inputs (left):</strong> what the tool works on. Glyph list, master list, pair list, scope, filter for these lists.
+  Changing an input changes the target, never the method. If the tool works only on the font selection, show it here as text with "Use font selection".</li>
+<li><strong>Process (middle, required):</strong> the settings of the operation and the result table. It gets all spare space. It may hold tabs of its own.</li>
+<li><strong>Extras (right, optional, narrow, can be hidden by the user):</strong> output format, export, safety options (edit bases, edit hinted layers, keep compatible), rarely used settings.
+  Do not make a right area for one check box that belongs to the operation.</li>
+<li><strong>Action bar:</strong> status text at the left. Buttons at the right: other actions, Refresh, Close, and the main action last. No other place has Apply or Refresh buttons.
+  A button that belongs to one field (Browse, Use font selection) stays next to that field.</li>
+<li>A small tool with a few controls uses only Process. Do not split four controls into three areas.</li>
+<li>A tab is a function of the tool, as a separate window would be. Do not use tabs for steps of one function.</li>
+<li>Credits and licence are behind the "i" button in the action bar, not in a tab.</li>
+<li><strong>Primary button:</strong> each tab has exactly one blue button, its main verb. <code>set_actions(page, ..., primary=)</code> names it: <code>"apply"</code>, <code>"preview"</code>, <code>"refresh"</code>, a button from <code>more=</code>, or <code>None</code> for no blue button. By default it is the first of apply, preview and refresh that the tab has. The blue button follows the current tab.</li>
+<li><strong>Keys:</strong> <code>show_script_tool</code>, and <code>FlyPalette(fly, escape=True)</code>, close the window with Escape. A tab whose <code>dirty=</code> is true keeps it open; the Close button closes it anyway. With <code>return_presses = True</code> in the class, Return presses the blue button. A preview text, a glyph list and a table filter keep Return for themselves.</li>
+<li><strong>Errors:</strong> an exception in a slot connected with <code>fly.connect</code> or <code>page.connect</code> shows as "Error: …" in the bar.</li>
+<li><strong>Another font:</strong> <code>view.set_font(font)</code> gives a <code>TText</code> another font. A preview that the window made itself changes with Refresh.</li>
+<li><strong>Extra buttons and tabs without glyphs:</strong> <code>more=[button]</code> always shows the button on its tab; <code>more=[(button, visible)]</code> shows it only while <code>visible()</code> is true (<code>update_actions()</code> asks again). <code>page.uses_preview = False</code> hides the preview while that tab is open. <code>host_fly(dialog, title)</code> and <code>open_fly(fly, dialog)</code> from <code>fontlabapp.ui</code> put a Fly layout into a dialog that you already own.</li>
+<li><strong>Outside Fly:</strong> <code>from fontlabapp.ui import set_primary; set_primary(button)</code> makes a <code>QPushButton</code> blue and every other button in the same window gray. It works in dialogs and in plain windows. Never paint a button blue with a style sheet: FontLab draws the default button blue. In a <code>QDialog</code>, Return also presses the default button. <code>QToolButton</code> cannot be blue.</li>
+<li><strong>First size:</strong> a big window opens at 5:3 (width to height), 70 % of the height of the screen that FontLab is on. It becomes smaller, still 5:3, on a narrow screen, and larger only when its controls need it. A window is big when it has a preview or a tab with two or three areas. <code>big = True</code> or <code>big = False</code> on the class overrides this. A small window fits its controls.</li>
+</ul>
+<h2 id="who-does-what">Who does what</h2>
+<table>
+<thead>
+<tr>
+<th><code>FlyWidget</code></th>
+<th>The script</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Window, size, screen position, margins, text size</td>
+<td>Title and summary</td>
+</tr>
+<tr>
+<td>Tab strip, splitters, hiding empty areas</td>
+<td>Controls and where they go</td>
+</tr>
+<tr>
+<td>Preview widget, its text field, masters and View menu</td>
+<td>Which text, glyph or lines to show for a selected row</td>
+</tr>
+<tr>
+<td>Refresh, Preview, Apply, Close; stale and unsaved checks</td>
+<td>The callbacks and <code>ready</code></td>
+</tr>
+<tr>
+<td>One Undo step for each Apply (<code>history</code>)</td>
+<td>The change itself</td>
+</tr>
+<tr>
+<td>Status text and errors</td>
+<td>What happened, in the user's words</td>
+</tr>
+</tbody>
+</table>
+<h2 id="ttext">TText</h2>
+<div class="highlight"><pre><span></span><code><span class="n">view</span> <span class="o">=</span> <span class="n">TText</span><span class="p">(</span><span class="n">font</span><span class="p">,</span> <span class="n">parent</span><span class="p">)</span>
+<span class="n">view</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="s2">"a"</span><span class="p">,</span> <span class="s2">"Bold"</span><span class="p">)</span>                       <span class="c1"># one glyph with details</span>
+<span class="n">view</span><span class="o">.</span><span class="n">set_text</span><span class="p">(</span><span class="s2">"Hamburg"</span><span class="p">)</span>                     <span class="c1"># one line, current master</span>
+<span class="n">view</span><span class="o">.</span><span class="n">set_lines</span><span class="p">([</span><span class="n">Line</span><span class="p">(</span><span class="s2">"Hamburg"</span><span class="p">,</span> <span class="s2">"Regular"</span><span class="p">),</span> <span class="n">Line</span><span class="p">(</span><span class="s2">"Hamburg"</span><span class="p">,</span> <span class="s2">"Bold"</span><span class="p">)])</span>
+<span class="n">view</span><span class="o">.</span><span class="n">set_masters</span><span class="p">(</span><span class="s2">"Hamburg"</span><span class="p">,</span> <span class="p">[</span><span class="s2">"Regular"</span><span class="p">,</span> <span class="s2">"Bold"</span><span class="p">])</span>   <span class="c1"># the same, shorter</span>
+<span class="n">view</span><span class="o">.</span><span class="n">set_text</span><span class="p">(</span><span class="s2">"/a@Bold/a@Regular bc"</span><span class="p">)</span>        <span class="c1"># a master for one glyph, written in the text</span>
+<span class="n">view</span><span class="o">.</span><span class="n">set_style</span><span class="p">(</span><span class="n">fill</span><span class="o">=</span><span class="s2">"tint"</span><span class="p">,</span> <span class="n">outline</span><span class="o">=</span><span class="s2">"master"</span><span class="p">,</span> <span class="n">nodes</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</code></pre></div>
+<ul>
+<li>Text and glyph names mix as in FontLab: <code>A/B.sc/C</code>. <code>/name@Master</code> shows one glyph from that master.</li>
+<li>Kerning applies between glyphs of the same master. There is none where the master changes.</li>
+<li>Text is as large as the pane allows. When the user drags the pane, the text grows.</li>
+<li><code>TextStyle</code>: <code>fill</code> (<code>solid</code>, <code>tint</code>, <code>none</code>), <code>opacity</code>, <code>outline</code> (<code>none</code>, <code>same</code>, <code>master</code>, <code>contour</code>), <code>nodes</code>, <code>handles</code>, <code>anchors</code>, <code>guides</code>, <code>metrics</code>, <code>sidebearings</code>, <code>kerning</code>, <code>labels</code>. Ready styles: <code>FILLED</code>, <code>SPACING</code>, <code>DETAIL</code>.</li>
+<li>In glyph mode it behaves as <code>TGlyph</code>: zoom, pan, select points, highlights, overlay, and editing when <code>read_only=False</code>.</li>
+</ul>
+<h2 id="a-tool">A tool</h2>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">fly.ap.ui</span><span class="w"> </span><span class="kn">import</span> <span class="n">FlyPage</span><span class="p">,</span> <span class="n">FlyPalette</span><span class="p">,</span> <span class="n">FlyWidget</span>
+
+<span class="k">class</span><span class="w"> </span><span class="nc">Rounder</span><span class="p">(</span><span class="n">FlyWidget</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">build</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="n">page</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">add_page</span><span class="p">(</span><span class="s2">"Round"</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">glyphs</span> <span class="o">=</span> <span class="n">page</span><span class="o">.</span><span class="n">add_glyphs</span><span class="p">()</span>           <span class="c1"># left: glyph list with "Use font selection"</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">masters</span> <span class="o">=</span> <span class="n">page</span><span class="o">.</span><span class="n">add_masters</span><span class="p">()</span>         <span class="c1"># left: ticked masters</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">step</span> <span class="o">=</span> <span class="n">page</span><span class="o">.</span><span class="n">process_row</span><span class="p">(</span><span class="s2">"Round to"</span><span class="p">,</span> <span class="n">spin</span><span class="p">(</span><span class="o">...</span><span class="p">),</span> <span class="n">help</span><span class="o">=</span><span class="s2">"..."</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">table</span> <span class="o">=</span> <span class="n">page</span><span class="o">.</span><span class="n">add_table</span><span class="p">((</span><span class="s2">"Glyph"</span><span class="p">,</span> <span class="s2">"Now"</span><span class="p">,</span> <span class="s2">"After"</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">set_actions</span><span class="p">(</span><span class="n">page</span><span class="p">,</span> <span class="n">refresh</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">read</span><span class="p">,</span> <span class="n">apply</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">write</span><span class="p">,</span> <span class="n">ready</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="nb">bool</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">plan</span><span class="p">))</span>
+
+<span class="n">FlyPalette</span><span class="p">(</span><span class="n">Rounder</span><span class="p">(</span><span class="s2">"Rounder"</span><span class="p">,</span> <span class="n">preview</span><span class="o">=</span><span class="s2">"text"</span><span class="p">))</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+</code></pre></div>
+<p>A complete example that needs no other file is <code>examples/demos/Widgets/Fly Window Demo.py</code>.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+          <div class="md-top" data-md-component="top" hidden>
+  <div class="md-top__center">
+    <button type="button" class="md-top__button md-top__button--main" data-md-action="top">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+      <span>Back to top</span>
+    </button>
+    
+      
+      
+      <label class="md-top__button md-top__side md-top__side--nav" for="__drawer" >
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-panel-left" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg>
+      </label>
+    
+    
+      
+      
+      <label class="md-top__button md-top__side md-top__side--toc" for="__toc" >
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-panel-right" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/></svg>
+      </label>
+    
+  </div>
+</div>
+      </main>
+      
+  
+        <footer class="md-footer">
+  
+  
+</footer>
+      
+  <fontlab-footer mode="dark"></fontlab-footer>
+
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "code": null, "features": ["search.highlight", "content.code.copy"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "code.collapse": "Collapse", "code.download": "Download", "code.expand": "Expand remaining # lines", "code.select": "Toggle line selection", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+  
+      <script src="../../assets/javascripts/bundle.fc193f93.min.js"></script>
+      
+    
+  <script src="https://fontlab.dev/fontlab-www-docstheme/fly/latest/fly-bridge.js"></script>
+  <script type="module" src="https://fontlab.dev/fontlab-www-docstheme/fly/latest/fly.js"></script>
+
+  </body>
+</html>
