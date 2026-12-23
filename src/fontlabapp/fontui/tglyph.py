@@ -36,13 +36,14 @@ from PythonQt import QtCore, QtGui
 
 from fontlabapp.qt.events.key import key_press_handler
 from fontlabapp.qt.help import set_help
+from fontlabapp.qt.properties import value as _value
 
 from ._canvas_palette import _canvas_colors, _paint_hint, _quiet_label
 from .hinting import font_hint_check
 from .lifecycle import Owned
 from .livesync import Echo
 from .tglyph_edit import Edit, Editor
-from .tglyph_model import ZOOM_STEP, TGlyphModel, fingerprint, neighbour
+from .tglyph_model import FIT_MARGIN, ZOOM_STEP, TGlyphModel, fingerprint, neighbour
 from .twindow_host import FontLabHost, Host
 
 __all__ = ["TGlyph", "create_canvas", "current_glyph_name", "paint", "show_tglyph"]
@@ -309,6 +310,16 @@ class TGlyph(Owned):
     def _size(self) -> tuple[float, float]:
         return float(self.canvas.width), float(self.canvas.height)
 
+    def _fit_canvas(self) -> None:
+        """Leave the guide names clear of the fitted outline and its points."""
+        width, height = self._size()
+        font = _value(self.canvas, "fontMetrics")
+        advance = getattr(font, "width", None) or font.horizontalAdvance
+        widest = max(advance(name) for name, _ in self.model.metrics.lines())
+        extra = max(0, widest + 2 * POINT_SIZE - FIT_MARGIN)
+        self.model.fit(width - extra, height)
+        self.model.view.dx += extra
+
     # --- loading ---------------------------------------------------------------------
     def load(self, name: str | None, layer: str | None = None) -> None:
         """Show ``name`` (on ``layer`` when given), fitted, with no selection."""
@@ -317,7 +328,7 @@ class TGlyph(Owned):
         try:
             self.editor.reset()
             self.model.load(name, layer)
-            self.model.fit(*self._size())
+            self._fit_canvas()
             self._show()
         except Exception as error:
             self.fail(error)
@@ -331,7 +342,7 @@ class TGlyph(Owned):
             if self.model.refresh():
                 self.editor.reset()  # structure changed: the pen contour index may be stale
             if not self.model.view.adjusted:
-                self.model.fit(*self._size())
+                self._fit_canvas()
             self._show()
         except Exception as error:
             self.fail(error)
@@ -391,7 +402,7 @@ class TGlyph(Owned):
         if self.closed:
             return
         try:
-            self.model.fit(*self._size())
+            self._fit_canvas()
             self.canvas.update()
         except Exception as error:
             self.fail(error)
@@ -749,7 +760,7 @@ def paint(owner: TGlyph, canvas: Any) -> None:
             hint = model.status if model.name else EMPTY_HINT
             _paint_hint(painter, canvas, hint, colors)
             return
-        _paint_metrics(painter, model, float(canvas.width), colors)
+        _paint_metrics(painter, model, canvas, colors)
         if owner.overlay is not None:
             _paint_contours(
                 painter, model.view, owner.overlay.contours, None, colors["overlay"]
@@ -766,7 +777,7 @@ def paint(owner: TGlyph, canvas: Any) -> None:
             painter, model.view, data.contours, colors["fill"], colors["outline"]
         )
         _paint_points(painter, model, colors)
-        _paint_anchors(painter, model, colors)
+        _paint_anchors(painter, model, canvas, colors)
         _paint_highlights(painter, model, owner.highlights, colors)
         _paint_band(painter, owner.editor.band, colors)
         _paint_pending(painter, model.view, owner.editor.pending, colors)
@@ -778,7 +789,7 @@ def paint(owner: TGlyph, canvas: Any) -> None:
 
 
 def _paint_metrics(
-    painter: Any, model: TGlyphModel, width: float, colors: dict[str, str]
+    painter: Any, model: TGlyphModel, canvas: Any, colors: dict[str, str]
 ) -> None:
     view, metrics = model.view, model.metrics
     advance = model.data.width if model.data is not None else 0.0
@@ -788,11 +799,25 @@ def _paint_metrics(
     painter.fillRect(box, QtGui.QColor(colors["box"]))
     painter.setPen(_pen(colors["guide"]))
     painter.drawRect(box)
-    for label, y in metrics.lines():
-        level = view.to_screen(0.0, y)[1]
+    font = _value(canvas, "fontMetrics")
+    ascent, descent = _value(font, "ascent"), _value(font, "descent")
+    levels = sorted((view.to_screen(0.0, y)[1], label) for label, y in metrics.lines())
+    visible = [(y, label) for y, label in levels if 0 <= y <= canvas.height]
+    for level, label in visible:
         painter.setPen(_pen(colors["baseline" if label == "baseline" else "guide"]))
-        painter.drawLine(QtCore.QLineF(0.0, level, width, level))
-        painter.drawText(QtCore.QPointF(4.0, level - 3.0), label)
+        painter.drawLine(QtCore.QLineF(0.0, level, canvas.width, level))
+
+    # Leave room for the remaining labels even when several guides coincide.
+    painter.setPen(_pen(colors["baseline"]))
+    step = ascent + descent + 1
+    next_top = 0.0
+    for i, (level, label) in enumerate(visible):
+        text_y = level - descent - 1
+        if text_y - ascent < next_top:
+            text_y = max(level + 1, next_top) + ascent
+        text_y = min(text_y, canvas.height - descent - (len(visible) - i - 1) * step)
+        painter.drawText(QtCore.QPointF(4.0, text_y), label)
+        next_top = text_y + descent + 1
 
 
 def _path(view: Any, contours: Any) -> Any:
@@ -922,16 +947,29 @@ def _paint_points(painter: Any, model: TGlyphModel, colors: dict[str, str]) -> N
             )
 
 
-def _paint_anchors(painter: Any, model: TGlyphModel, colors: dict[str, str]) -> None:
+def _paint_anchors(
+    painter: Any, model: TGlyphModel, canvas: Any, colors: dict[str, str]
+) -> None:
     view = model.view
+    font = _value(canvas, "fontMetrics")
+    ascent, descent = _value(font, "ascent"), _value(font, "descent")
+    advance = getattr(font, "width", None) or font.horizontalAdvance
     for anchor in model.data.anchors:
         x, y = view.to_screen(anchor.x, anchor.y)
+        if not (0 <= x <= canvas.width and 0 <= y <= canvas.height):
+            continue
         painter.setPen(_pen(colors["anchor"]))
         painter.setBrush(_brush(None))
         size = POINT_SIZE
         painter.drawLine(QtCore.QLineF(x - size, y, x + size, y))
         painter.drawLine(QtCore.QLineF(x, y - size, x, y + size))
-        painter.drawText(QtCore.QPointF(x + size, y - size), anchor.name)
+        width = advance(anchor.name)
+        tx, ty = x + size, y - size
+        if tx + width > canvas.width:
+            tx, ty = x - size - width, y + size + ascent
+        tx = max(1, min(tx, canvas.width - width - 1))
+        ty = max(ascent, min(ty, canvas.height - descent))
+        painter.drawText(QtCore.QPointF(tx, ty), anchor.name)
 
 
 def _paint_highlights(

@@ -1,6 +1,7 @@
 # this_file: tests/test_fontui_appshell.py
 """AppShell on real offscreen Qt: layout, sizing, tabs, status line and the history path."""
 
+import sys
 from types import SimpleNamespace
 
 import pytest
@@ -66,17 +67,63 @@ def test_shell_when_small_content_on_large_screen_then_compact_size_and_title(
     assert app.widget.height() < area.height() / 2
 
 
+@pytest.mark.parametrize("as_method", [False, True])
+def test_shell_when_fontlab_on_second_screen_then_first_show_uses_that_screen(
+    studio_qt,  # noqa: F811
+    monkeypatch,
+    as_method: bool,
+) -> None:
+    module = studio_qt.modules.appshell
+    rect = studio_qt.QtCore.QRect
+    primary = SimpleNamespace(availableGeometry=rect(0, 0, 1920, 1080))
+    other = SimpleNamespace(availableGeometry=rect(-640, 20, 640, 480))
+    host = SimpleNamespace(screen=(lambda: other) if as_method else other)
+    monkeypatch.setitem(
+        sys.modules, "fontlab", SimpleNamespace(MainWindow=lambda: host)
+    )
+    app = shell(studio_qt, "Studio", preview="tmetrics")
+    monkeypatch.setattr(app.widget, "screen", lambda: primary)
+    app.show()
+    assert other.availableGeometry.contains(app.widget.frameGeometry())
+    assert app.widget.width() <= module.WIDTH_SHARE * other.availableGeometry.width()
+    assert app.widget.height() <= module.HEIGHT_SHARE * other.availableGeometry.height()
+    assert app.widget.windowType() == studio_qt.QtCore.Qt.Tool
+
+    app.widget.move(120, 80)
+    app.show()
+    assert primary.availableGeometry.contains(app.widget.frameGeometry())
+
+
+def test_available_geometry_when_screen_missing_on_qt6_then_primary(
+    studio_qt,  # noqa: F811
+    monkeypatch,
+) -> None:
+    module = studio_qt.modules.appshell
+    primary = SimpleNamespace(availableGeometry=object())
+    monkeypatch.setattr(
+        module.QtGui, "QApplication", SimpleNamespace(primaryScreen=primary)
+    )
+    assert (
+        module.available_geometry(SimpleNamespace(screen=lambda: None))
+        is primary.availableGeometry
+    )
+
+
 def test_available_geometry_when_qt5_desktop_then_used(studio_qt, monkeypatch):  # noqa: F811
     module = studio_qt.modules.appshell
-    rect = object()
-    desktop = SimpleNamespace(availableGeometry=lambda widget: rect)
+    primary, rect = object(), object()
+    host = SimpleNamespace()
+    desktop = SimpleNamespace(
+        availableGeometry=lambda widget=None: rect if widget is host else primary
+    )
     monkeypatch.setattr(
         module.QtGui,
         "QApplication",
         SimpleNamespace(desktop=lambda: desktop),
         raising=False,
     )
-    assert module.available_geometry(SimpleNamespace()) is rect
+    assert module.available_geometry(host) is rect
+    assert module.available_geometry(None) is primary
 
 
 def test_available_geometry_when_screen_property_then_value_returned(studio_qt):  # noqa: F811

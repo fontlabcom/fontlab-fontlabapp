@@ -170,6 +170,9 @@ class Item:
     def __init__(self, text=""):
         self.text, self.alignment = text, None
 
+    def setToolTip(self, text):
+        self.tooltip = text
+
     def setTextAlignment(self, flags):
         self.alignment = flags
 
@@ -398,7 +401,8 @@ def test_panel_when_opened_then_hooks_preview_scope_and_consent(world):
 def test_panel_when_rows_blocked_then_apply_off_and_note_shown(world):
     world.package, world.names = font(), ["A"]
     panel = in_place(notes={"A": "locked layer (skipped)"})(None)
-    assert panel.table.texts(0) == ["A · L", "locked layer (skipped)"]
+    assert panel.table.texts(0) == ["A · L", "Skipped"]
+    assert panel.table.cells[0, 1].tooltip == "locked layer (skipped)"
     assert panel.table.cells[0, 1].alignment is None, "notes are not right-aligned"
     assert not panel.apply_button.isEnabled() and panel.status.text == "Nothing to do"
 

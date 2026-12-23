@@ -170,7 +170,19 @@ class Tab:
 
     def take_selection(self) -> None:
         """The button: take the Font window selection and list its current metrics."""
+        self.show_rows([])
         self.guard(lambda: self.show_current(self.use_selection()))
+
+    def _replace_rows(
+        self, records: list[tuple[str, str | None, tuple[Any, ...]]]
+    ) -> None:
+        """A plan belongs only to its preview, even if the controls are unchanged."""
+        staged = getattr(self, "staged", None)
+        if staged is not None and staged.request is not None:
+            staged.request = staged.accepted = None
+            self.studio.say("Preview discarded. Preview again before applying changes.")
+        self.records = records
+        self.table.set_rows(records)
 
     def show_current(self, names: Sequence[str]) -> None:
         """List the glyphs with their current metrics on the chosen master and preview them."""
@@ -188,8 +200,7 @@ class Tab:
             else:
                 values = (str(found.lsb), str(found.rsb), f"{found.width:g}", "")
             records.append((name, studio.master, values))
-        self.records = records
-        self.table.set_rows(records)
+        self._replace_rows(records)
         if names and studio.preview is not None:
             studio.preview.set_text("/" + "/".join(names[:SHOWN_GLYPHS]))
 
@@ -232,8 +243,7 @@ class Tab:
                 )
                 values += ("Current metrics; preview again." if self.WRITES else "",)
             refreshed.append((name, master, values))
-        self.records = refreshed
-        self.table.set_rows(refreshed)
+        self._replace_rows(refreshed)
 
     def _master_changed(self) -> None:
         name = _get(self.master_box.currentText)
@@ -263,8 +273,7 @@ class Tab:
                     row.note,
                 )
             records.append((row.glyph, row.master, values))
-        self.records = records
-        self.table.set_rows(records)
+        self._replace_rows(records)
 
     def run(
         self,
@@ -656,8 +665,7 @@ class ReferenceTab(Tab):
         mode = model.COMPARE_MODES[_get(self.compare_mode.currentIndex)]
         glyph = _text(self.compare_glyph)
         reference = (glyph, _text(self.compare_layer)) if glyph else None
-        self.comparison, self.records, self._comparison_request = [], [], None
-        self.table.set_rows([])
+        self.show_rows([])
         request = (which, reference, mode, self.names())
         try:
             rows = self.studio.comparison(*request, all_masters=True)

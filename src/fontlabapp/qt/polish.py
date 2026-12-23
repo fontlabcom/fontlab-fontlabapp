@@ -7,7 +7,7 @@ call it just before they show a window, so tools need not. It caps margins
 and gaps, hides a heading that repeats the window title, uses FontLab's 11 px
 panel text in large windows, keeps buttons and number fields as wide as their
 content, and fits table rows and headers. It only changes looks: a widget
-that refuses a setting is skipped with a debug log, and the window still opens.
+that refuses a setting is skipped with one warning per step, and the window still opens.
 Calling it again is safe and treats controls that were added since.
 """
 
@@ -17,16 +17,17 @@ import logging
 from collections.abc import Callable
 from typing import Any
 
-from .compact import MARGIN, SPACING, _cap_margins, _opted_out, _qt
+from .compact import COMBO_MAX, MARGIN, SPACING, _cap_margins, _grows, _opted_out, _qt
+from .help import _combo_help
 from .properties import value
 
 _LOG = logging.getLogger(__name__)
+_WARNED: set[str] = set()
 
 LARGE_WIDTH, LARGE_HEIGHT = 700, 600  # a window above either gets panel text
 PANEL_TEXT = 11 / 13  # FontLab: 11 px in panels, 13 px in small dialogs
 ROW_PADDING = 6  # table row height above the text line, px
 COLUMN_MAX = 160  # widest column on open; longer texts elide
-COMBO_MAX = 300
 _BASE = "fontlab_polish_base"  # text size before polish; set only on large windows
 _SEEN = "fontlab_polished"
 
@@ -50,7 +51,10 @@ def _try(step: Callable[..., Any], *args: Any) -> None:
     try:
         step(*args)
     except Exception as error:  # noqa: BLE001 - cosmetic; never stop a window opening
-        _LOG.debug("polish: %s skipped: %s", step.__name__, error)
+        name = step.__name__
+        if name not in _WARNED:
+            _WARNED.add(name)
+            _LOG.warning("polish: %s skipped: %s", name, error)
 
 
 def _each(window: Any, gui: Any, kind: str, step: Callable[[Any], None]) -> None:
@@ -60,11 +64,22 @@ def _each(window: Any, gui: Any, kind: str, step: Callable[[Any], None]) -> None
 
 def _layouts(window: Any, gui: Any) -> None:
     for layout in window.findChildren(gui.QLayout):
-        if _opted_out(layout):
-            continue
-        _try(_cap_margins, layout, MARGIN)
-        if value(layout, "spacing") > MARGIN or value(layout, "spacing") < 0:
-            layout.setSpacing(SPACING)
+        _try(_layout, layout)
+
+
+def _layout(layout: Any) -> None:
+    if _opted_out(layout):
+        return
+    _cap_margins(layout, MARGIN)
+    gap = value(layout, "spacing")
+    # A grid or form reports -1 when its two gaps differ.
+    if gap < 0 and hasattr(layout, "horizontalSpacing"):
+        if value(layout, "horizontalSpacing") > MARGIN:
+            layout.setHorizontalSpacing(SPACING)
+        if value(layout, "verticalSpacing") > MARGIN:
+            layout.setVerticalSpacing(SPACING)
+    elif gap > MARGIN or gap < 0:
+        layout.setSpacing(SPACING)
 
 
 def _heading(window: Any, gui: Any) -> None:
@@ -112,6 +127,7 @@ def _natural_width(widget: Any) -> None:
 
 def _combo(box: Any) -> None:
     if value(box, "isEditable"):
+        _combo_help(box)
         return
     kind = _qt().QtGui.QComboBox
     if value(box, "sizeAdjustPolicy") == kind.AdjustToContentsOnFirstShow:
@@ -176,14 +192,6 @@ def _close_row(row: Any) -> None:
         row.addStretch(1)
 
 
-def _grows(item: Any) -> bool:
-    held = item.widget()
-    if held is not None and value(held, "maximumWidth") <= COMBO_MAX:
-        return False
-    found = item.expandingDirections()
-    return bool(int(getattr(found, "value", found)) & 1)  # 1 = Qt.Horizontal
-
-
 def _table(view: Any) -> None:
     rows = view.verticalHeader()
     height = value(view, "font").pointSizeF() * 1.3 + ROW_PADDING
@@ -208,19 +216,7 @@ def _header(view: Any, header: Any) -> None:
             model.setHeaderData(column, qt.Horizontal, text, qt.ToolTipRole)
     if not header.property(_SEEN):
         header.setProperty(_SEEN, True)
-        _try(_ascending, view, header)
         fit_columns(view, untouched=True)
-
-
-def _ascending(view: Any, header: Any) -> None:
-    """A to Z: Qt starts a sortable table with its first column in reverse order."""
-    qt = _qt().QtCore.Qt
-    if (
-        value(view, "isSortingEnabled")
-        and value(header, "sortIndicatorSection") == 0
-        and value(header, "sortIndicatorOrder") == qt.DescendingOrder
-    ):
-        view.sortByColumn(0, qt.AscendingOrder)
 
 
 def fit_columns(view: Any, *, untouched: bool = False) -> None:

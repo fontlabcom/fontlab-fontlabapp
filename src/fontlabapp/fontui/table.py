@@ -22,6 +22,7 @@ from PythonQt import QtCore, QtGui
 
 from ..qt.help import set_help
 from ..qt.polish import fit_columns
+from ..qt.tables.items import _format_value
 from .lifecycle import Owned
 
 FILTER_PLACEHOLDER = "Filter"
@@ -52,7 +53,7 @@ class Callbacks:
             slot(*args)
 
 
-def _item(value: Any) -> Any:
+def _item(value: Any, measurement: bool = True) -> Any:
     item = QtGui.QStandardItem()
     shown = (
         value
@@ -60,6 +61,8 @@ def _item(value: Any) -> Any:
         else str(value)
     )
     item.setData(shown, QtCore.Qt.DisplayRole)
+    if measurement:
+        _format_value(item, str(shown), QtCore.Qt)
     item.setEditable(False)
     return item
 
@@ -121,16 +124,18 @@ class GlyphTable(Owned):
         self.rows = [GlyphRow(*row) for row in rows]
         self.model.setRowCount(0)
         for row in self.rows:
-            cells = [
+            names = [
                 row.glyph_name,
                 *(
                     ("" if row.layer is None else row.layer,)
                     if self.layer_column
                     else ()
                 ),
-                *row.values,
             ]
-            self.model.appendRow([_item(value) for value in cells])
+            self.model.appendRow(
+                [_item(name, measurement=False) for name in names]
+                + [_item(value) for value in row.values]
+            )
         if self.rows and not self._fitted:
             self._fitted = True  # later widths are the user's
             fit_columns(self.view)

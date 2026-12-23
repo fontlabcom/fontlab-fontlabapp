@@ -366,7 +366,7 @@ def test_round_when_step_one_then_dry_run_and_one_labelled_undo(opened):
     )  # whole units already
     object.__setattr__(app.pkg.glyphs["H"].findLayer("Regular"), "advanceWidth", 603.4)
     app.tool.reload()
-    assert rows(p) == [("H", "Regular", ("Regular", "603.4", "603", "-0.4"))]
+    assert rows(p) == [("H", "Regular", ("Regular", "603.4", "603", "-0.4", ""))]
     assert p.count.text() == "1 layer will change" and p.apply_button.isEnabled()
     assert app.history.calls == []
     assert p.apply()
@@ -383,8 +383,8 @@ def test_round_when_step_two_to_hundred_then_unchanged_behaviour(opened):
     p.step.setValue(2)
     assert [r[:2] for r in rows(p)] == [("H", "Regular"), ("H", "Bold")]
     p.step.setValue(100)
-    assert rows(p) == [("H", "Regular", ("Regular", "603", "600", "-3")), ("H", "Bold", ("Bold", "707", "700", "-7")),
-                       ("O", "Bold", ("Bold", "698", "700", "+2"))]  # fmt: skip
+    assert rows(p) == [("H", "Regular", ("Regular", "603", "600", "-3", "")), ("H", "Bold", ("Bold", "707", "700", "-7", "")),
+                       ("O", "Bold", ("Bold", "698", "700", "+2", ""))]  # fmt: skip
     assert (
         p.subtitle.text()
         == "Rounds 4 layers to multiples of 100. Outlines and left sidebearings stay put. (H, O)"
@@ -436,7 +436,7 @@ def test_scale_when_percent_then_split_shift_and_one_undo(opened):
         and not p.apply_button.isEnabled()
     )
     p.percent.setValue(110.0)
-    assert rows(p, "scale") == [("V", "Regular", ("Regular", "600", "660", "+30"))]
+    assert rows(p, "scale") == [("V", "Regular", ("Regular", "600", "660", "+30", ""))]
     assert (
         p.subtitle.text()
         == "Scales the advance of 1 glyph to 110 %. The change is split between both sidebearings. (V)"
@@ -465,6 +465,27 @@ def test_apply_when_layer_changed_after_dry_run_then_refused_press_refresh(opene
         app.tool.status
         == "Advance Widths: Advance widths changed since the dry run; press Refresh."
     )
+
+
+@pytest.mark.parametrize("native_ids", [False, True])
+def test_apply_when_equal_metrics_replace_layer_then_refuse_before_history(
+    opened, native_ids
+):
+    pkg = package()
+    old = pkg.findName("H").findLayer("Regular")
+    if native_ids:
+        old.id = 10
+    app = opened(pkg)
+    panel = app.panels["Round & scale"]
+    new = pkg.add("H", {"Regular": (50, 550, 603), "Bold": (60, 640, 707)}).findLayer(
+        "Regular"
+    )
+    if native_ids:
+        new.id = 11
+    assert not panel.apply()
+    assert "changed since the dry run" in app.tool.status
+    assert app.history.calls == [] and writes(pkg) == []
+    assert new.advanceWidth == old.advanceWidth == 603
 
 
 def test_apply_when_glyph_removed_after_dry_run_then_refused(opened):
@@ -532,8 +553,8 @@ def test_survey_when_auto_or_linked_layer_then_listed_as_skipped(opened):
     pkg.add("Hauto", {"Regular": (50, 550, 603)}, auto=True)
     app = opened(pkg, selection=("Hlink", "Hauto"))
     p = app.panels["Round & scale"]
-    assert rows(p) == [("Hlink", "Regular", ("Regular", "metrics link or expression (skipped)", "", "")),
-                       ("Hauto", "Regular", ("Regular", "auto layer (skipped)", "", ""))]  # fmt: skip
+    assert rows(p) == [("Hlink", "Regular", ("Regular", "", "", "", "metrics link or expression (skipped)")),
+                       ("Hauto", "Regular", ("Regular", "", "", "", "auto layer (skipped)"))]  # fmt: skip
     assert p.count.text() == "Nothing to change" and not p.apply_button.isEnabled()
 
 
@@ -547,7 +568,7 @@ def test_tabular_when_widest_then_shared_width_centred_and_one_undo(opened):
         p.fixed.value(),
         p.fixed.isEnabled(),
     ) == (1, 5000, 500, False)
-    assert rows(p) == [("one", "Regular", ("Regular", "480", "500", "100", "100"))]
+    assert rows(p) == [("one", "Regular", ("Regular", "480", "500", "100", "100", ""))]
     assert (
         p.subtitle.text()
         == "2 glyphs get one shared width and centred outlines. (zero, one)"
@@ -574,7 +595,7 @@ def test_tabular_when_fixed_or_selected_or_empty_then_original_rules(opened):
     p.width_mode.setCurrentIndex(1)
     assert p.fixed.isEnabled()
     p.fixed.setValue(700)
-    assert rows(p) == [("H", "Regular", ("Regular", "603", "700", "50", "100"))]
+    assert rows(p) == [("H", "Regular", ("Regular", "603", "700", "50", "100", ""))]
 
 
 def test_check_tabular_when_run_then_read_only_report_and_no_history(
@@ -625,12 +646,12 @@ def test_marks_when_filter_and_placement_then_original_plans(opened):
         and p.only_marks.text()
         == "Only combining marks (Mn, Me, or name ending in comb)"
     )
-    assert rows(p) == [("gravecmb", "Regular", ("Regular", "140", "0", "+0"))]
+    assert rows(p) == [("gravecmb", "Regular", ("Regular", "140", "0", "+0", ""))]
     p.placement.setCurrentIndex(1)
-    assert rows(p) == [("gravecmb", "Regular", ("Regular", "140", "0", "-140"))]
+    assert rows(p) == [("gravecmb", "Regular", ("Regular", "140", "0", "-140", ""))]
     p.placement.setCurrentIndex(2)
-    assert rows(p) == [("acutecomb", "Regular", ("Regular", "0", "0", "+70")),
-                       ("gravecmb", "Regular", ("Regular", "140", "0", "-70"))]  # fmt: skip
+    assert rows(p) == [("acutecomb", "Regular", ("Regular", "0", "0", "+70", "")),
+                       ("gravecmb", "Regular", ("Regular", "140", "0", "-70", ""))]  # fmt: skip
     p.only_marks.setChecked(False)
     assert "dieresis" in [r[0] for r in rows(p)]
     assert p.apply()
@@ -975,3 +996,49 @@ def test_window_when_opened_then_every_control_has_help_and_selection_is_shown(o
     app = opened()
     assert missing_help(app.shell.widget) == []
     assert ("set_text", "/H/O") in app.shell.preview.calls
+
+
+def test_round_when_over_400_changes_then_table_lists_every_apply_target(opened):
+    pkg = package()
+    names = [f"g{i}" for i in range(401)]
+    for name in names:
+        pkg.add(name, {"Regular": (50, 550, 603)})
+    app = opened(pkg, selection=names)
+    panel = app.panels["Round & scale"]
+    displayed = [r[0] for r in rows(panel)]
+    assert displayed == names
+    assert panel.apply()
+    assert app.history.calls[0][1] == displayed
+
+
+@pytest.mark.parametrize("title", ["Round & scale", "Tabular", "Marks"])
+def test_apply_when_filter_hides_width_targets_then_requires_all_rows(opened, title):
+    app = opened(selection=("H", "gravecmb"))
+    panel = app.panels[title]
+    app.shell.tabs.setCurrentWidget(panel.widget)
+    grid = panel.grids[panel.mode()]
+    assert app.shell.apply_button.isEnabled()
+    grid.filter_box.setText("absent")
+    assert grid.proxy.rowCount() == 0
+    assert not app.shell.apply_button.isEnabled()
+    assert not panel.apply() and app.history.calls == []
+    grid.filter_box.clear()
+    assert app.shell.apply_button.isEnabled()
+
+
+def test_refresh_when_table_cannot_display_plan_then_no_apply(opened, monkeypatch):
+    app = opened()
+    panel = app.panels["Round & scale"]
+    grid = panel.grids[panel.mode()]
+    set_rows = grid.set_rows
+
+    def fail_on_new_rows(records):
+        if records:
+            raise RuntimeError("Cannot display preview")
+        set_rows(records)
+
+    monkeypatch.setattr(grid, "set_rows", fail_on_new_rows)
+    with pytest.raises(RuntimeError, match="Cannot display preview"):
+        panel.refresh()
+    assert not panel.ready()
+    assert not panel.apply() and app.history.calls == []

@@ -37,7 +37,8 @@ CONTROLS = (
     "QTextEdit",
 )
 #: Controls that carry their own text; a label beside them names something else.
-_SELF_NAMED = ("QAbstractButton", "QLabel", "QTabWidget")
+_SELF_NAMED = ("QAbstractButton", "QLabel", "QTabWidget", "QGroupBox")
+_EXPLICIT_LABEL = "fontlab_help_label"
 _MARKUP = str.maketrans({c: f"&#{ord(c)};" for c in "&<>*_|`[]#@\\~$"})
 _FIRST_SENTENCE = re.compile(r"(.+?[.!?])(?:\s|$)", re.S)
 
@@ -87,7 +88,7 @@ def _apply(widget: Any, title: str, text: str, label: Any) -> None:
     if "<" in short:
         short = f"<qt>{html.escape(short)}</qt>"
     old = value(widget, "statusTip")
-    targets = [widget, *_inner(widget)]
+    targets = [widget, *_inner(widget).values()]
     if label is not None:
         targets.append(label)
     elif not _is(widget, _SELF_NAMED):
@@ -97,22 +98,44 @@ def _apply(widget: Any, title: str, text: str, label: Any) -> None:
     for target in targets:
         target.setStatusTip(tip)
         target.setToolTip(short)
+    if label is not None:
+        label.setProperty(_EXPLICIT_LABEL, True)
 
 
 def _is(widget: Any, classes: tuple[str, ...]) -> bool:
     return any(widget.inherits(name) for name in classes)
 
 
-def _inner(widget: Any) -> list[Any]:
-    """Parts that take the mouse themselves: table headers and a combo's text field."""
+def _inner(widget: Any) -> dict[str, Any]:
+    """Name the parts FontLab can hit instead of the field itself."""
+    if widget.inherits("QAbstractSpinBox"):
+        from .compact import _qt
+
+        # QAbstractSpinBox.lineEdit() is protected in Qt.
+        return {"editor": widget.findChild(_qt().QtGui.QLineEdit)}
+    if widget.inherits("QComboBox") and value(widget, "isEditable"):
+        return {"editor": widget.lineEdit()}
+    if not widget.inherits("QAbstractScrollArea"):
+        return {}
+    headers = {}
     if widget.inherits("QTableView"):
-        return [widget.horizontalHeader(), widget.verticalHeader()]
-    if widget.inherits("QTreeView"):
-        return [widget.header()]
-    if widget.inherits("QComboBox"):
-        edit = widget.lineEdit()
-        return [] if edit is None else [edit]
-    return []
+        headers["column header"] = widget.horizontalHeader()
+        headers["row header"] = widget.verticalHeader()
+    elif widget.inherits("QTreeView"):
+        headers["column header"] = widget.header()
+    parts = {"viewport": widget.viewport(), **headers}
+    for name, header in headers.items():
+        parts[f"{name} viewport"] = header.viewport()
+    return parts
+
+
+def _combo_help(box: Any) -> None:
+    """An editable combo can acquire its text field after set_help."""
+    edit = box.lineEdit()
+    tip = value(box, "statusTip")
+    if tip and not value(edit, "statusTip"):
+        edit.setStatusTip(tip)
+        edit.setToolTip(value(box, "toolTip"))
 
 
 def _same(left: Any, right: Any) -> bool:
@@ -207,19 +230,37 @@ def panel_help(panel: Any) -> None:
 
 
 def missing_help(root: Any) -> list[str]:
-    """Controls under ``root`` a user can operate that have no F1 help: ``"QPushButton Apply"``.
+    """Controls in ``root`` a user can operate that have no F1 help: ``"QPushButton Apply"``.
 
-    Hidden controls count (another mode or tab shows them). Qt's own inner
-    parts (spin box fields, scroll bars, combo lists, tab scrollers) do not.
+    Hidden controls count (another mode or tab shows them). Name a missing
+    pointer target by its owner. Count a wholly unhelped control only once.
     """
     from .compact import _qt
 
     missing = []
-    for child in root.findChildren(_qt().QtGui.QWidget):
-        if not _is(child, CONTROLS) or _internal(child, root):
+    for child in (root, *root.findChildren(_qt().QtGui.QWidget)):
+        if not (
+            _is(child, CONTROLS)
+            or (child.inherits("QLabel") and child.property(_EXPLICIT_LABEL))
+            or (child.inherits("QGroupBox") and value(child, "isCheckable"))
+        ):
             continue
-        if not str(value(child, "statusTip")).strip():
-            missing.append(f"{_class(child)} {_name(child)}".strip())
+        if child is not root and _internal(child, root):
+            continue
+        labels = [] if _is(child, _SELF_NAMED) else _labels(child)
+        for label in labels:
+            if (
+                not label.property(_EXPLICIT_LABEL)
+                and not value(label, "statusTip").strip()
+            ):
+                missing.append(f"QLabel {_name(label)}".strip())
+        name = f"{_class(child)} {_name(child, labels)}".strip()
+        if not value(child, "statusTip").strip():
+            missing.append(name)
+            continue
+        for role, part in _inner(child).items():
+            if not value(part, "statusTip").strip():
+                missing.append(f"{name} ({role})")
     return missing
 
 
@@ -233,16 +274,29 @@ def _internal(widget: Any, root: Any) -> bool:
     if widget.inherits("QHeaderView") or _class(widget) == "QTableCornerButton":
         return True
     parent = value(widget, "parentWidget")
-    while parent is not None and not _same(parent, root):
+    while parent is not None:
         if _is(parent, ("QComboBox", "QTabBar", "QAbstractSpinBox", "QCalendarWidget")):
             return True
+        if _same(parent, root):
+            break
         parent = value(parent, "parentWidget")
     return False
 
 
-def _name(widget: Any) -> str:
-    text = value(widget, "text") if hasattr(widget, "text") else ""
-    return str(text or value(widget, "accessibleName") or value(widget, "objectName"))
+def _name(widget: Any, labels: list[Any] | None = None) -> str:
+    """Use the field name rather than a user-entered value or Qt's private name."""
+    if _is(widget, ("QAbstractButton", "QLabel")) and value(widget, "text"):
+        return value(widget, "text")
+    if widget.inherits("QGroupBox"):
+        return value(widget, "title")
+    if labels:
+        return value(labels[0], "text")
+    tip = value(widget, "statusTip")
+    if tip.startswith("**"):
+        return tip.split("**", 2)[1]
+    if widget.inherits("QLineEdit") and value(widget, "placeholderText"):
+        return value(widget, "placeholderText")
+    return value(widget, "accessibleName") or value(widget, "objectName")
 
 
 __all__ = ["escape_help", "missing_help", "set_help"]

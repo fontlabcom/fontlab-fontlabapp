@@ -544,6 +544,9 @@ class Item:
     def __init__(self, text=""):
         self.text, self.bold = text, False
 
+    def setToolTip(self, text):
+        self.tooltip = text
+
     def font(self):
         return Font()
 
@@ -701,7 +704,8 @@ def test_panel_when_selection_then_preview_rows_and_status(panel_env):
     assert panel.subtitle.text == "Widens by 10. (a, b)"
     panel.scope.pick(1)
     assert panel.status.text == "3 layers will change"
-    assert panel.table.texts(3) == ["b · Bold", mp.MISSING_NOTE]
+    assert panel.table.cells[3, 1].tooltip == mp.MISSING_NOTE
+    assert panel.table.texts(3) == ["b · Bold", "Skipped"]
 
 
 def test_panel_when_plan_shrinks_to_skip_note_row_then_no_stale_cells(panel_env):
@@ -711,7 +715,8 @@ def test_panel_when_plan_shrinks_to_skip_note_row_then_no_stale_cells(panel_env)
     assert len(panel.table.texts(0)) == 3
     panel.entries = [mp.Entry(glyph("a", 500), "Regular", None, None, mp.MISSING_NOTE)]
     panel.fill_table()
-    assert panel.table.texts(0) == ["a · Regular", mp.MISSING_NOTE], (
+    assert panel.table.cells[0, 1].tooltip == mp.MISSING_NOTE
+    assert panel.table.texts(0) == ["a · Regular", "Skipped"], (
         "a reused row keeps no cells from the earlier plan"
     )
 
@@ -828,7 +833,8 @@ def test_panel_when_glyph_owns_auto_layer_then_listed_and_skipped(panel_env):
     module, state = panel_env
     state.package, state.names = Package([glyph("a", 500, 600, auto=("Bold",))]), ["a"]
     panel = widen_panel(module)()
-    assert panel.table.texts(0) == ["a · Regular", mp.AUTO_GLYPH_NOTE]
+    assert panel.table.cells[0, 1].tooltip == mp.AUTO_GLYPH_NOTE
+    assert panel.table.texts(0) == ["a · Regular", "Skipped"]
     assert (
         panel.status.text == "Nothing to change" and not panel.apply_button.isEnabled()
     )

@@ -21,10 +21,13 @@ import logging
 from collections.abc import Sequence
 from typing import Any
 
+from .properties import value
+
 _LOG = logging.getLogger(__name__)
 
 MARGIN = 6  # outer margin of a dialog or palette, px (Proteus panels: 4-8)
 SPACING = 4  # gap between controls, px (Proteus panels: 0-4)
+COMBO_MAX = 300
 SIDES = ("top", "right")
 _HOST_PROPERTY = (
     "fontlab_compact_host"  # set on a widget whose layout supplies the 6 px outer inset
@@ -169,6 +172,23 @@ def panel_root(dialog: Any, color: str = "") -> tuple[Any, Any]:
         note.setStyleSheet(f"color: {color};")
     root.addWidget(note)
     return root, note
+
+
+def _grows(item: Any) -> bool:
+    held = item.widget()
+    if held is not None and value(held, "maximumWidth") <= COMBO_MAX:
+        return False
+    found = item.expandingDirections()
+    return bool(int(getattr(found, "value", found)) & 1)  # 1 = Qt.Horizontal
+
+
+def _pack_form(grid: Any) -> None:
+    """Let text fields grow, otherwise give spare width to an empty trailing column."""
+    if not hasattr(grid, "itemAt"):
+        return
+    count = value(grid, "count")
+    if count and not any(_grows(grid.itemAt(i)) for i in range(count)):
+        grid.setColumnStretch(grid.columnCount(), 1)
 
 
 def panel_footer(status: Any, secondary: Sequence[Any], main: Any, close: Any) -> Any:

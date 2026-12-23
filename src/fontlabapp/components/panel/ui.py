@@ -26,8 +26,9 @@ from fontlabapp.components.panel.model import (
     muted,
     readable_palette,
 )
-from fontlabapp.qt.compact import panel_footer, panel_root
+from fontlabapp.qt.compact import _pack_form, panel_footer, panel_root
 from fontlabapp.qt.help import panel_help
+from fontlabapp.qt.tables.items import _change_item
 
 QtCore, QtGui = _native("PythonQt").QtCore, _native("PythonQt").QtGui
 
@@ -74,7 +75,6 @@ class ComponentPanel(QtGui.QDialog):
         self.form = QtGui.QGridLayout()
         self.form.setHorizontalSpacing(6)
         self.form.setVerticalSpacing(4)
-        self.form.setColumnStretch(1, 1)
         root.addLayout(self.form)
         self.build_controls()
         self.table = QtGui.QTableWidget(0, len(self.HEADERS))
@@ -101,6 +101,7 @@ class ComponentPanel(QtGui.QDialog):
             self.status, (self.reload_button,), self.apply_button, self.close_button
         )
         root.addLayout(footer)
+        _pack_form(self.form)
         panel_help(self)
         self.watch(self.reload_button.clicked, self.reload)
         self.watch(self.close_button.clicked, self.close)
@@ -242,7 +243,9 @@ class ComponentPanel(QtGui.QDialog):
         for row, (label, change) in enumerate(rows):
             cells = self.cells(label, change)
             for column, text in enumerate(cells):
-                item = QtGui.QTableWidgetItem(text)
+                item = _change_item(
+                    QtGui, QtCore.Qt, text, change, column == len(cells) - 1
+                )
                 item.setForeground(ink())
                 if column == len(cells) - 1:
                     if change.problem:

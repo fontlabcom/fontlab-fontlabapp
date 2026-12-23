@@ -340,6 +340,10 @@ class Button(Widget):
 class Item:
     def __init__(self, text: str = "") -> None:
         self.text = text
+        self.tooltip = ""
+
+    def setToolTip(self, text: str) -> None:
+        self.tooltip = text
 
     def __getattr__(self, name: str) -> Any:
         return lambda *a, **k: None
@@ -2140,7 +2144,8 @@ def test_in_place_panel_when_opened_then_preview_scope_bases_and_apply_once(
     panel = module.panel_type()(None)
     names = [panel.table.texts(r)[0] for r in range(panel.table.rowCount)]
     assert names == ["H · Light", "O · Light"], "current master by default"
-    assert "base of auto Oacute" in panel.table.texts(1)[-1]
+    assert panel.table.texts(1)[-1] == "Skipped"
+    assert "base of auto Oacute" in panel.table.cells[1, 1].tooltip
     panel.scope.pick(1)
     assert panel.table.rowCount == 4
     assert (
@@ -2148,7 +2153,7 @@ def test_in_place_panel_when_opened_then_preview_scope_bases_and_apply_once(
         == "Edit bases of auto glyphs anyway (FontLab rebuilds those auto glyphs)"
     )
     panel.consent.tick(True)
-    assert "base of auto" not in " ".join(panel.table.texts(3))
+    assert "base of auto" not in panel.table.cells[3, 1].tooltip
     panel.scope.pick(0)
     assert panel.apply_button.isEnabled()
     panel.apply_button.press()
@@ -2157,7 +2162,8 @@ def test_in_place_panel_when_opened_then_preview_scope_bases_and_apply_once(
     assert "Error" not in panel.status.text
     panel.selection_button.press()
     assert not panel.consent.isChecked(), "Use selection clears the bases opt-in"
-    assert "base of auto Oacute" in panel.table.texts(1)[-1]
+    assert panel.table.texts(1)[-1] == "Skipped"
+    assert "base of auto Oacute" in panel.table.cells[1, 1].tooltip
 
 
 @pytest.mark.parametrize("title", IN_PLACE)

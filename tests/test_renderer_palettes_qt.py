@@ -410,3 +410,67 @@ def test_canvas_when_chrome_dark_then_actual_pixels_are_dark(
         canvas.close()
         root.close()
         root.deleteLater()
+
+
+def test_metrics_when_pane_height_changes_then_row_and_hits_stay_centred(renderers):
+    _, tm = renderers
+    owner = tm.TMetrics(
+        layered_font(),
+        text="/a",
+        controls=False,
+        read_only=True,
+        host=NS(subscribe=lambda *args, **kwargs: None),
+    )
+    try:
+        owner.widget.show()
+        for height in (240, 450, 300):
+            owner.widget.resize(480, height)
+            APP.processEvents()
+            owner.reflow()
+            geometry, metrics = owner.layout_geometry, owner.model.metrics
+            x, baseline = geometry.origins[0]
+            top = baseline - metrics.top * geometry.scale
+            bottom = baseline - metrics.bottom * geometry.scale
+            assert top == pytest.approx(owner.canvas.height - bottom, abs=1)
+            assert geometry.row_top(0) == pytest.approx(top)
+            assert owner.model.cell_at(geometry, x + 1, top + 1) == 0
+            assert owner.model.cell_at(geometry, x + 1, top - 1) is None
+    finally:
+        owner.close()
+
+
+def test_glyph_when_guides_are_close_and_anchor_at_edge_then_labels_fit(
+    renderers, monkeypatch
+):
+    tg, _ = renderers
+    font = layered_font()
+    font.info.capHeight = font.info.ascender - 10
+    font["a"].width = 800
+    font["a"].appendAnchor("ogonek", (800, 0))
+    labels = {}
+
+    class Painter(QtGui.QPainter):
+        def drawText(self, point, text):
+            bounds = self.fontMetrics().boundingRect(text)
+            labels[text] = QtCore.QRectF(bounds).translated(point)
+            super().drawText(point, text)
+
+    monkeypatch.setattr(tg.QtGui, "QPainter", Painter)
+    owner = tg.TGlyph(
+        font,
+        "a",
+        controls=False,
+        read_only=True,
+        host=NS(subscribe=lambda *args, **kwargs: None),
+    )
+    try:
+        owner.widget.resize(250, 380)
+        owner.widget.show()
+        APP.processEvents()
+        owner.canvas.grab()
+        assert not owner.diagnostic.text.startswith("Error:"), owner.diagnostic.text
+        assert not labels["ascender"].intersects(labels["cap height"])
+        assert labels["baseline"].right() < owner.model.view.to_screen(0, 0)[0]
+        assert QtCore.QRectF(owner.canvas.rect).contains(labels["ogonek"])
+    finally:
+        owner.close()

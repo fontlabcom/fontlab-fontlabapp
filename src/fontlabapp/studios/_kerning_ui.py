@@ -277,7 +277,14 @@ def SortItem(text: str) -> Any:  # noqa: N802 - item factory shared with master 
             except ValueError:
                 return self.text() < other.text()
 
-    return NumericItem(text)
+    item = NumericItem(text)
+    try:
+        float(text)
+    except ValueError:
+        item.setToolTip(text)
+    else:
+        item.setTextAlignment(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter)
+    return item
 
 
 class CheckTable:

@@ -171,7 +171,9 @@ def env(monkeypatch):
     )
     qt.QtGui.QTransform, qt.QtGui.QPen = tow.Matrix, lambda color: Widget()
     qt.QtCore.QDateTime = NS(currentDateTimeUtc=lambda: fld.STAMP)
-    qt.QtCore.Qt = NS(AlignRight=2, ScrollBarAlwaysOff=3, DashLine=4, NoPen=0)
+    qt.QtCore.Qt = NS(
+        AlignRight=2, AlignVCenter=128, ScrollBarAlwaysOff=3, DashLine=4, NoPen=0
+    )
     monkeypatch.setitem(sys.modules, "PythonQt", qt)
     monkeypatch.setitem(sys.modules, "fontlab", native)
     for name in ("fontlabapp.contours.panel.ui", "fontlabapp.contours.transform.ui"):
@@ -398,9 +400,11 @@ def test_panel_when_structural_then_all_masters_and_hold_text(env):
     )
     assert panel.status.text == "2 shapes on 2 layers"
     panel.scope.setCurrentIndex(0)
-    assert panel.table.texts() == [
-        ["A · L", "outline", "0", "other masters need it too; choose All masters"]
-    ]
+    assert panel.table.texts() == [["A · L", "outline", "0", "Skipped"]]
+    assert (
+        panel.table.cells[0, 3].tooltip
+        == "other masters need it too; choose All masters"
+    )
     assert panel.status.text == "Nothing to change · 1 glyph held for compatibility"
     assert not panel.apply_button.enabled
     panel.compatible.setChecked(False)
@@ -416,7 +420,8 @@ def test_panel_when_glyph_is_auto_base_then_skipped_until_consent_and_reload_cle
     panel = shift_panel(modules.panel)()
     assert (
         panel.table.texts()[0][:2] == ["A", "glyph"]
-        and panel.table.texts()[0][-1] == "skipped: base of auto Aacute"
+        and panel.table.texts()[0][-1] == "Skipped"
+        and panel.table.cells[0, 3].tooltip == "skipped: base of auto Aacute"
     )
     assert (
         panel.status.text == "Nothing to change · 1 glyph skipped"
@@ -443,7 +448,8 @@ def test_panel_when_glyph_has_auto_layer_then_other_glyphs_written_and_skip_coun
     state.package, state.names = font(a, b), ["A", "B"]
     state.facts = history.auto_facts([("B", True, ())])
     panel = shift_panel(modules.panel)()
-    assert ["B", "glyph", "", "skipped: has auto layers"] in panel.table.texts()
+    skipped = panel.table.texts().index(["B", "glyph", "", "Skipped"])
+    assert panel.table.cells[skipped, 3].tooltip == "skipped: has auto layers"
     panel.apply()
     assert panel.status.text == "Shifted 1 shape on 1 layer · 1 skipped"
 

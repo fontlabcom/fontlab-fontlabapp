@@ -37,7 +37,7 @@ from fontlabapp.core.scripting import (
     current_package,
     names_selected_names,
 )
-from fontlabapp.qt.compact import panel_footer, panel_root
+from fontlabapp.qt.compact import _pack_form, panel_footer, panel_root
 from fontlabapp.qt.help import panel_help
 
 QtCore, QtGui = _native("PythonQt").QtCore, _native("PythonQt").QtGui
@@ -97,7 +97,6 @@ class MetricsPanel(QtGui.QDialog):
         self.form = QtGui.QGridLayout()
         self.form.setHorizontalSpacing(6)
         self.form.setVerticalSpacing(4)
-        self.form.setColumnStretch(1, 1)
         root.addLayout(self.form)
         self.scope = QtGui.QComboBox()
         self.scope.addItem("Current master")
@@ -125,6 +124,7 @@ class MetricsPanel(QtGui.QDialog):
         root.addWidget(self.table, 1)
         root.addWidget(self.allow_auto)
         root.addLayout(footer)
+        _pack_form(self.form)
         panel_help(self)
         connect_guarded(
             self, self.allow_auto.toggled, lambda *a: self.override_toggled()
@@ -335,11 +335,13 @@ class MetricsPanel(QtGui.QDialog):
             cells = (
                 [label, *entry.plan.cells]
                 if entry.plan is not None
-                else [label, entry.note]
+                else [label, "Skipped"]
             )
             for column, text in enumerate(cells):
                 item = QtGui.QTableWidgetItem(text)
-                if column:
+                if entry.plan is None:
+                    item.setToolTip(entry.note)
+                elif column:
                     item.setTextAlignment(
                         int(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter)
                     )
