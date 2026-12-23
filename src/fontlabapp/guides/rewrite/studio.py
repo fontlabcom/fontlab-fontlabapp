@@ -16,6 +16,8 @@ from fontlabapp.masters.layers.writer import plural
 COPY = "Copy Guides Between Masters"
 EDIT = "Guide List Editor"
 GRID = "Grid Generator"
+NAMED = "Font Guides Panel"
+METRIC = "Metric Reference Lines"
 CLEAR = "Clear Glyph Guides"
 PERP = "Perpendicular Guides"
 
@@ -29,6 +31,9 @@ class Plan:
     blocked: str = ""
     default_master: str = ""
     empty: str = ""
+    grid_content: tuple | None = None
+    grid_source: tuple | None = None
+    font_names: tuple = ()
 
 
 def _copy(
@@ -102,12 +107,14 @@ def _clear(plan: Plan, glyph: Any, targets: list, direction: str, text: str) -> 
             plan.rows.extend((label, rewrite.direction_of(r), *r) for r in remove)
 
 
-def _grid(plan: Plan, glyph: Any, targets: list, wanted: list) -> None:
+def _add(plan: Plan, glyph: Any, targets: list, by_master: dict) -> None:
     for master, layer in targets:
         label = f"{glyph.name} · {master}"
-        if layer.autoLayer:
-            plan.rows.append((label, "", "Automatic layer, skipped"))
+        if layer.autoLayer or layer.isLocked:
+            reason = "Automatic" if layer.autoLayer else "Locked"
+            plan.rows.append((label, "", f"{reason} layer, skipped"))
             continue
+        wanted = by_master[master]
         existing = {guides.guide_record(g) for g in guides.glyph_guides(layer)}
         add = [r for r in wanted if r not in existing]
         for record in wanted:
@@ -174,11 +181,17 @@ def run(
     if action == PERP:
         return _perpendicular(package, expected)
     glyphs = guides.selected_glyphs(package)
-    if not glyphs:
+    if not glyphs and action not in (NAMED, GRID):
         raise ValueError("Select glyphs in the Font window, then refresh.")
     names = [glyph.name for glyph in glyphs]
     all_masters = list(package.masters)
-    source = guides.source_values(package, names, all_masters, geometry=action == GRID)
+    source = guides.source_values(
+        package,
+        names,
+        all_masters,
+        geometry=action == GRID,
+        font_guides=action == NAMED,
+    )
     widths = (
         tuple(
             layer.advanceWidth
@@ -201,16 +214,70 @@ def run(
             options,
         )
     )
-    planner = {COPY: _copy, CLEAR: _clear, GRID: _grid, EDIT: _edit}[action]
+    planner = {
+        COPY: _copy,
+        CLEAR: _clear,
+        EDIT: _edit,
+        GRID: _add,
+        NAMED: _add,
+        METRIC: _add,
+    }[action]
     if action == COPY:
         plan.empty = "This master has no guides."
-    if action == GRID:
-        options = (guides.grid(*options),)
+    elif action == GRID:
+        records = guides.grid(*options)
+        options = (dict.fromkeys(masters, records),)
+        if expected is None:
+            levels = dict(dict(source[2])[package.master])
+            plan.grid_source = (
+                package.id,
+                package.master,
+                names,
+                levels,
+                source[3][:1],
+            )
+            layer = glyphs[0].findLayer(package.master) if glyphs else None
+            if layer is None or layer.isNull:
+                plan.grid_content = (None, 0, records, (-250, 750))
+            else:
+                frame = (levels["Descender"], levels["Ascender"])
+                plan.grid_content = (
+                    guides.layer_path(layer),
+                    layer.advanceWidth,
+                    records,
+                    frame,
+                )
+    elif action == NAMED:
+        plan.font_names = source[4]
+        vertical, pos, name = options
+        record = (pos, 0, 90, name) if vertical else (0, pos, 0, name)
+        options = (dict.fromkeys(masters, [record] if name else []),)
+        if not name:
+            plan.empty = "Enter a guide name."
+    elif action == METRIC:
+        labels, offset = options
+        options = (
+            {
+                master: [
+                    (0, round(value + offset, 2), 0, label)
+                    for label, value in levels
+                    if label in labels
+                ]
+                for master, levels in source[2]
+            },
+        )
+        if not labels:
+            plan.empty = "Choose at least one metric."
+    if not glyphs:
+        plan.message = "Select glyphs in the Font window, then refresh."
     for glyph in glyphs[:1] if action == EDIT else glyphs:
         targets = guides.master_layers(glyph, masters)
         if any(is_view(layer) for _, layer in targets):
             raise ValueError("Choose a foreground layer to edit glyph guides.")
         planner(plan, glyph, targets, *options)
+    if planner is _add:
+        # A lock change must never expand or shrink the previewed write set.
+        plan.facts += (tuple((g.name, layer.name) for g, layer, _ in plan.jobs),)
     blocked = guides.affected_auto_layers(source[0], {g.name for g, _, _ in plan.jobs})
     if blocked:
         plan.blocked = (
@@ -218,8 +285,10 @@ def run(
         )
     if expected is not None:
         _check(plan, expected)
-        writer = {CLEAR: rewrite.clear, GRID: guides.add_guides}.get(
-            action, rewrite.replace_guides
+        writer = (
+            guides.add_guides
+            if planner is _add
+            else (rewrite.clear if action == CLEAR else rewrite.replace_guides)
         )
         result = writer(package, plan.jobs, action)
         plan.message = f"Updated guides on {plural(result['layers'], 'layer')}."
@@ -227,6 +296,6 @@ def run(
             plan.message = f"Removed {plural(result['removed'], 'guide')}."
             if result["left"]:
                 plan.message += f" {result['left']} could not be removed."
-        elif action == GRID:
+        elif planner is _add:
             plan.message = f"Added {plural(result['guides'], 'guide')} on {plural(result['layers'], 'layer')}."
     return plan

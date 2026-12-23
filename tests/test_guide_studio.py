@@ -10,6 +10,7 @@ from types import SimpleNamespace as NS
 import pytest
 from _studio_qt import isolated_studio_modules, studio_qt  # noqa: F401
 from PySide6.QtCore import QPointF, Qt
+from PySide6.QtGui import QPainterPath, QTransform
 
 from fontlabapp.guides.inspect.model import glyph_guides, guide_record
 from fontlabapp.qt.help import missing_help
@@ -64,6 +65,7 @@ def studio(studio_qt, isolated_studio_modules, monkeypatch):  # noqa: F811
             shapes=[],
             guidelines=guides,
             autoLayer=False,
+            isLocked=False,
             isNull=False,
             checkInitHistoryState=lambda n: None,
             removeGuides=lambda h, v: guides.__setitem__(
@@ -96,6 +98,7 @@ def studio(studio_qt, isolated_studio_modules, monkeypatch):  # noqa: F811
         id=7,
         master="Regular",
         masters=["Regular", "Bold"],
+        guidelines=[NS(name="Overshoot"), NS(name="")],
         findName={"A": a, "B": b}.get,
         fgPackage=NS(glyphs=[NS(name="A"), NS(name="B")]),
     )
@@ -109,7 +112,10 @@ def studio(studio_qt, isolated_studio_modules, monkeypatch):  # noqa: F811
             notifyChangesApplied=lambda title, items: history.append((title, items))
         ),
         FontMetrics=lambda p, m: NS(
-            xHeight=500, capsHeight=700, descender=-200, ascender=800
+            xHeight=500,
+            capsHeight=700,
+            descender=-200,
+            ascender=820 if m == "Bold" else 800,
         ),
     )
     monkeypatch.setitem(sys.modules, "fontlab", native)
@@ -196,6 +202,175 @@ def test_edit_first_glyph_all_masters_and_stale_refusal(studio):
     assert not shell.apply_button.isEnabled()
     tab.revert()
     assert "Glyph B" in shell.status.text()
+
+
+def test_grid_live_outline_frame_and_failed_paint_disarms_apply(studio, monkeypatch):
+    outline = QPainterPath()
+    outline.addRect(20, 0, 100, 500)
+    studio.a.layers[0].shapes.append(
+        NS(
+            isComponent=False,
+            contours=[],
+            getContours=list,
+            closedPath=outline,
+            openedPath=None,
+            transform=QTransform(),
+        )
+    )
+    shell = studio.shell
+    shell.tabs.setCurrentIndex(2)
+    tab = shell.children[2]
+    view = tab.grid_preview
+    tab.scope.setCurrentIndex(1)
+    for field, number in zip(tab.numbers, (11, 80, 3), strict=True):
+        field.setValue(number)
+    assert view.path.boundingRect() == outline.boundingRect()
+    assert view.frame == (-200, 800) and view.advance == 300
+    assert len(view.records) == 6 and view.statusTip()
+    tab.lines.setCurrentIndex(2)
+    assert [r[0] for r in view.records] == [11, 91, 171]
+    assert not view.grab().isNull() and not view.paint_error
+    assert shell.apply_button.isEnabled()
+
+    def fail(painter):
+        raise RuntimeError("grid paint failed")
+
+    monkeypatch.setattr(view, "draw", fail)
+    view.grab()
+    assert "grid paint failed" in shell.status.text()
+    assert view.path is None and not view.records and not shell.apply_button.isEnabled()
+    assert not studio.history
+
+
+def test_grid_invalidates_changed_outline_source_and_refreshes(studio):
+    shell = studio.shell
+    shell.tabs.setCurrentIndex(2)
+    view = shell.children[2].grid_preview
+    studio.font.master = "Bold"
+    view.grab()
+    assert view.path is None and not view.records and not shell.apply_button.isEnabled()
+    shell.refresh_button.click()
+    assert view.frame == (-200, 820) and view.advance == 600
+    studio.selected.clear()
+    shell.refresh_button.click()
+    assert view.path is None and not shell.apply_button.isEnabled()
+
+
+def test_grid_rejects_master_switch_between_plan_and_paint(studio, monkeypatch):
+    from fontlabapp.guides.rewrite import studio as model
+
+    run = model.run
+
+    def switch(*args):
+        plan = run(*args)
+        studio.font.master = "Bold"
+        return plan
+
+    monkeypatch.setattr(model, "run", switch)
+    studio.shell.tabs.setCurrentIndex(2)
+    view = studio.shell.children[2].grid_preview
+    view.grab()
+    assert view.path is None and not studio.shell.apply_button.isEnabled()
+
+
+def test_named_guide_lists_font_guides_and_adds_once_per_target(studio):
+    shell = studio.shell
+    shell.tabs.setCurrentIndex(2)
+    tab = shell.children[2]
+    tab.kind.setCurrentIndex(2)
+    assert (
+        "Overshoot" in tab.font_guides.text() and "(unnamed)" in tab.font_guides.text()
+    )
+    assert tab.font_guides.isReadOnly() and not tab.grid_preview.isVisible()
+    assert (tab.position.minimum(), tab.position.maximum()) == (-5000, 5000)
+    tab.guide_name.setText("  ")
+    assert not shell.apply_button.isEnabled()
+    tab.guide_name.setText("  Crossbar  ")
+    tab.position.setValue(432)
+    assert tab.table.rowCount() == 2 and float(tab.table.item(0, 4).text()) == 432
+    tab.scope.setCurrentIndex(1)
+    tab.direction.setCurrentIndex(1)
+    assert tab.table.rowCount() == 4 and missing_help(tab.widget) == []
+    shell.apply_button.click()
+    assert [title for title, _ in studio.history] == ["Font Guides Panel"]
+    assert all(
+        records(layer)[-1] == (432, 0, 90, "Crossbar")
+        for glyph in studio.selected
+        for layer in glyph.layers
+    )
+    assert not shell.apply_button.isEnabled() and tab.table.item(0, 2).text() == "Keep"
+    tab.position.setValue(-50)
+    studio.selected.clear()
+    shell.apply_button.click()
+    assert len(studio.history) == 1 and not shell.apply_button.isEnabled()
+    assert not tab.font_guides.text()
+    shell.refresh_button.click()
+    assert "Overshoot" in tab.font_guides.text()
+
+
+def test_metric_presets_use_each_master_and_guard_against_changed_levels(
+    studio, monkeypatch
+):
+    shell = studio.shell
+    shell.tabs.setCurrentIndex(2)
+    tab = shell.children[2]
+    tab.kind.setCurrentIndex(3)
+    assert list(tab.metric_checks) == [
+        "Baseline",
+        "x-height",
+        "Cap height",
+        "Ascender",
+        "Descender",
+    ]
+    assert (tab.offset.minimum(), tab.offset.maximum()) == (-2000, 2000)
+    assert tab.table.rowCount() == 10 and missing_help(tab.widget) == []
+    for box in tab.metric_checks.values():
+        box.setChecked(False)
+    assert not shell.apply_button.isEnabled()
+    for label in ("Baseline", "Ascender"):
+        tab.metric_checks[label].setChecked(True)
+    tab.offset.setValue(17)
+    tab.scope.setCurrentIndex(1)
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            sys.modules["fontlab"],
+            "FontMetrics",
+            lambda p, m: NS(xHeight=500, capsHeight=700, descender=-200, ascender=900),
+        )
+        shell.apply_button.click()
+        assert not studio.history and not shell.apply_button.isEnabled()
+    shell.preview_button.click()
+    shell.apply_button.click()
+    assert [title for title, _ in studio.history] == ["Metric Reference Lines"]
+    for glyph in studio.selected:
+        for layer, height in zip(glyph.layers, (817, 837), strict=True):
+            assert records(layer)[-2:] == [
+                (0, 17, 0, "Baseline"),
+                (0, height, 0, "Ascender"),
+            ]
+    assert not shell.apply_button.isEnabled()
+
+
+@pytest.mark.parametrize("kind", [0, 2, 3])
+def test_create_skips_locked_layers_and_rechecks_after_unlock(studio, kind):
+    shell = studio.shell
+    layer = studio.a.layers[0]
+    original = records(layer)
+    layer.isLocked = True
+    shell.tabs.setCurrentIndex(2)
+    tab = shell.children[2]
+    tab.kind.setCurrentIndex(kind)
+    if kind == 2:
+        tab.guide_name.setText("Bar")
+    assert tab.table.item(0, 2).text() == "Locked layer, skipped"
+    layer.isLocked = False
+    shell.apply_button.click()
+    assert not studio.history and not shell.apply_button.isEnabled()
+    layer.isLocked = True
+    shell.preview_button.click()
+    shell.apply_button.click()
+    assert len(studio.history) == 1 and records(layer) == original
+    assert len(records(studio.b.layers[0])) > len(original)
 
 
 def test_grid_skips_matches_and_refuses_automatic_dependants(studio):

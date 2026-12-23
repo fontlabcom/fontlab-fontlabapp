@@ -2,6 +2,28 @@
 this_file: WORK.md
 ---
 
+## 2026-12-23 — Issue 280, T28b guides, backgrounds and stickers
+
+The parent report `T28b.tsv` marks four scripts REMOVE and Delete Stickers KEEP.
+Guide Studio → Create draws the current master's grid over the first selected
+glyph, lists font guides, adds a named glyph guide and offsets five metric
+lines using each master's values. These modes skip locked and automatic
+layers. Background Tools → Transform counts only changes retained after
+notification, including shifts rounded to zero.
+
+Start From Scratch can call `fly.ap.masters.layers.stickers.preview(package,
+names, masters_only)` with selected names or `None` for the whole font.
+Show each `row.cells` in `plan.rows`, confirm deletion, then call
+`remove(plan)`. The read-only Scriptmix checklist still needs that connection.
+
+Regression tests failed first. All 586 focused tests passed. Independent
+review, Ruff, formatting and diff checks passed. One `./test.sh -q` run
+used the four verified editable installs in the existing UV environment.
+A temporary launcher omitted their reinstallation and forwarded the full
+pytest command to UV. The suite recorded 18,028 passes, 22 skips, 11 failures
+and 8 errors. All 19 failure and error IDs matched the supplied baseline.
+The baseline API map failure did not recur. No native FontLab session.
+
 ## 2026-12-23 — Issue 280, T25m merge with issue280
 
 Resolved the eight conflicted files in the worktree and left the index untouched. Both logs follow. The API map matches the integration version byte for byte, pending regeneration.
