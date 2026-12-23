@@ -733,3 +733,11 @@ def test_commit_reads_queue_once_before_mutation_and_returns_named_disclosure(id
     assert bool(result["pending_note"]) == bool(ids)
     if ids:
         assert "modification dates of 2 other glyphs." in result["pending_note"]
+
+
+def test_failure_texts_when_the_error_ends_with_a_full_stop_then_one_full_stop():
+    from fontlabapp.core.history import masters
+
+    errors = [ValueError("The links changed."), ValueError("Second."), ValueError()]
+    for error in (history.PartialWriteError("Slant", errors), masters.UnrestoredError("Slant", errors)):
+        assert str(error).startswith("Slant did not finish: The links changed; Second; ValueError. ")

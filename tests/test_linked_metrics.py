@@ -6,7 +6,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-from _contour_fakes import NLayer, NShape, Point, square
+from _contour_fakes import NContour, NLayer, NNode, NShape, Point, square
 from _outline_fakes import T
 from fontlabapp.core import linked_metrics as links
 
@@ -389,3 +389,133 @@ def test_transform_studio_verify_when_link_moves_the_base_of_an_edited_composite
     follow_link(layer, base, offset)
     steps = [("shape", 1, plan.shapes[1].matrix, False)]
     assert (not geometry.verify("eogonek", plan, native.snapshot(layer), steps, bases=bases)) is ok
+
+
+def group_layer(selected=()):
+    """Hbar: its own bar and a group whose contours FontLab copies from the shared elements of H."""
+    log = []
+    bar = NShape([square(log, y0=540)], log=log)
+    group = NShape([square(log), square(log, x0=300, selected=selected)], log=log)
+    group.includesList = [NShape([square(log)])]
+    layer = NLayer("Hbar", "Regular", [bar, group], [("top", 16, 700)], log=log)
+    layer.metricsLeft = "=H"
+    return layer
+
+
+def rebuild(shape):
+    """FontLab copies the contours of a group again: equal values, new native ids, no selection."""
+    copies = [
+        NContour([NNode(n.x, n.y, n.on, n.smooth, log=shape.log) for n in contour.nodes()],
+                 contour.closed, contour.isTT, log=shape.log)
+        for contour in shape.contours
+    ]  # fmt: skip
+    shape.contours[:] = copies
+
+
+@pytest.mark.parametrize("selected", [(), (1,)])
+def test_shift_when_fontlab_rebuilds_a_group_then_new_native_ids_pass(selected):
+    layer = group_layer(selected)
+    before = links.capture(layer)
+    ids = [n.id for n in layer.nodes()]
+    rebuild(layer.shapes[1])
+    assert ids[:4] == [n.id for n in layer.nodes()][:4] and not set(ids[4:]) & {n.id for n in layer.nodes()}
+    assert links.shift(before, layer) == 0
+    for node in layer.nodes():
+        node.x += 7
+    layer.anchors[0].point = Point(23, 700)
+    assert links.shift(before, layer) == 7
+
+
+@pytest.mark.parametrize("selected", [(), (1,)])
+def test_transform_studio_verify_when_fontlab_rebuilds_a_group_then_accepted(selected):
+    from fontlabapp.studios.transform_studio import geometry, native
+
+    layer = group_layer(selected)
+    plan = native.snapshot(layer)
+    rebuild(layer.shapes[1])
+    steps = [("shape", 1, plan.shapes[1].matrix, False)]
+    assert geometry.verify("Hbar", plan, native.snapshot(layer), steps) == []
+    layer.shapes[1].contours[1].nodes()[2].x += 3
+    assert geometry.verify("Hbar", plan, native.snapshot(layer), steps)
+
+
+def _drop_node(shape):
+    shape.contours[1].removeAt(3)
+
+
+def _swap_contours(shape):
+    shape.contours[:] = list(shape.contours)[::-1]
+
+
+def _node(key, value):
+    return lambda shape: setattr(shape.contours[1].nodes()[2], key, value)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        _node("on", False),
+        _node("smooth", True),
+        _node("x", 403),
+        _node("y", 97),
+        _drop_node,
+        _swap_contours,
+        lambda shape: shape.contours.pop(),
+        lambda shape: setattr(shape.contours[1], "closed", False),
+        lambda shape: setattr(shape.contours[1], "isTT", True),
+    ],
+)
+def test_shift_when_a_rebuilt_group_differs_then_refused(change):
+    layer = group_layer()
+    before = links.capture(layer)
+    rebuild(layer.shapes[1])
+    change(layer.shapes[1])
+    with pytest.raises(ValueError):
+        links.shift(before, layer)
+
+
+def test_shift_when_elements_are_replaced_or_selection_of_an_own_outline_changes_then_refused():
+    layer = group_layer()
+    before = links.capture(layer)
+    layer.shapes[0].contours[0].nodes()[0].selected = True
+    with pytest.raises(ValueError, match="structure"):
+        links.shift(before, layer)
+    layer.shapes[0].contours[0].nodes()[0].selected = False
+    layer.shapes[1:] = [NShape(layer.shapes[1].contours, log=[])]
+    with pytest.raises(ValueError, match="structure"):
+        links.shift(before, layer)
+
+
+def test_shift_when_a_component_points_to_another_glyph_then_refused():
+    layer = group_layer()
+    layer.shapes.append(NShape(component=True, base="H"))
+    before = links.capture(layer)
+    layer.shapes[2].shapeData.componentGlyph = "I"
+    with pytest.raises(ValueError, match="structure"):
+        links.shift(before, layer)
+
+
+def test_write_checks_when_fontlab_rebuilds_the_slanted_group_then_stored(monkeypatch):
+    """Transform Studio > Slant on Hbar in FontLab 9.2.9835 (Issue 280, T57)."""
+    from fontlabapp.contours.transform import model
+    from fontlabapp.masters.layers.writer import write_checks
+
+    monkeypatch.setattr(model, "_native", lambda name: NS(QtGui=NS(QTransform=lambda a, b, c, d, e, f: T(e, f, a, b, c, d))))
+    layer = group_layer()
+    bar = layer.shapes[0]
+    bake = bar.applyTransform
+    bar.applyTransform = lambda: (bake(), setattr(bar, "transform", T()))
+    object.__setattr__(layer, "changed", lambda: rebuild(layer.shapes[1]))
+    object.__setattr__(layer, "update", lambda: True)
+    for shape in layer.shapes:
+        shape.transform = T()
+        for contour in shape.contours:
+            contour.nodesCount = 4
+    rows = model.transform_changes(layer, (1, 0, 0.2, 1, 0, 0), False, "slant")
+    assert [step[2] for step in rows[0].edit[1]] == [True, False]  # FontLab never bakes a group
+    mutate, read_back = write_checks(model.TransformEditor(), [(layer, [rows[0].edit])])
+    mutate()
+    assert read_back() == []
+    layer.shapes[1].contours[1].nodes()[2].x += 3
+    with pytest.raises(RuntimeError, match="Regular: A node or anchor differs"):
+        read_back()

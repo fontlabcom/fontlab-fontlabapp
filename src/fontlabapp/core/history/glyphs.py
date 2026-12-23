@@ -203,7 +203,9 @@ class PartialWriteError(RuntimeError):
     def __init__(self, title: str, errors: Sequence[Exception]) -> None:
         """Keep ``errors`` and build the message from ``title`` and their texts."""
         self.errors: tuple[Exception, ...] = tuple(errors)
-        shown = "; ".join(str(error) or type(error).__name__ for error in self.errors)
+        shown = "; ".join(
+            (str(error) or type(error).__name__).removesuffix(".") for error in self.errors
+        )
         super().__init__(f"{title} did not finish: {shown}. {UNDO_HINT}")
 
 

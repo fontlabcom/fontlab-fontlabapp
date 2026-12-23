@@ -9,6 +9,8 @@ from typing import Any, NamedTuple
 LINK_FIELDS = ("metricsLeft", "metricsRight", "metricsWidth")
 _IDENTITY = (1, 0, 0, 1, 0, 0)
 _MATRIX_TOLERANCE = 1e-6
+#: ``flNode`` state bits of the editor: Selected, Preview and ReadyToEdit.
+_VIEW_STATE = 0xE0
 
 
 def formulas(layer: Any, *, keep_slots: bool = False) -> tuple[str, ...]:
@@ -67,6 +69,10 @@ def planned(
     """Use planned local node positions and component placements when available.
 
     ``unlinked`` also freezes a layer without links.
+
+    ``structure`` holds no contour or node IDs. FontLab copies the contours of a
+    group again from its elements, with new IDs and the selection of those
+    elements (``flgroupshapesbuilder.cpp``). ``points`` keeps the node order.
     """
     fields = getattr(layer, "formulas", None)
     if fields is None:
@@ -94,11 +100,14 @@ def planned(
             )
             components.append(matrices.pop(_native_id(shape), matrix))
             continue
+        # Transform Studio snapshots mark a group as ``linked``.
+        copied = bool(
+            list(getattr(shape, "includesList", ()) or ()) or getattr(shape, "linked", False)
+        )
         for contour in shape.contours:
             structure.append(
                 (
                     "contour",
-                    getattr(contour, "id", None),
                     getattr(contour, "closed", None),
                     getattr(contour, "isTT", getattr(contour, "tt", None)),
                 )
@@ -114,12 +123,14 @@ def planned(
                 else:
                     x, y, smooth = node.position.x(), node.position.y(), None
                 on = node.isOn() if hasattr(node, "isOn") else getattr(node, "on", None)
+                state = getattr(node, "nodeState", None)
+                if copied and state is not None:
+                    state = int(state) & ~_VIEW_STATE
                 structure.append(
                     (
                         "node",
-                        getattr(node, "id", None),
-                        getattr(node, "nodeState", None),
-                        getattr(node, "selected", None),
+                        state,
+                        None if copied else getattr(node, "selected", None),
                         on,
                         getattr(node, "smooth", None) if smooth is None else smooth,
                     )

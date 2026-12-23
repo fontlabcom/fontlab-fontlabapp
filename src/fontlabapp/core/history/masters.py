@@ -149,8 +149,8 @@ class UnrestoredError(PartialWriteError):
 
 
 def _text(error: Exception) -> str:
-    """Return the error text, or its type name for an empty text."""
-    return str(error) or type(error).__name__
+    """Return the error text without a final full stop, or its type name for an empty text."""
+    return (str(error) or type(error).__name__).removesuffix(".")
 
 
 def require_font_window(package: Any, native: Any = None) -> None:

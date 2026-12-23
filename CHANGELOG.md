@@ -26,6 +26,7 @@ this_file: CHANGELOG.md
 - Transform and Slant leave a glyph with components alone, and say why, when FontLab places its components by anchors or when the same command also changes its base glyph. Before, the change could be applied twice.
 - Undo is complete when a linked sidebearing moves a glyph. FontLab also shifts the components of that glyph in other glyphs, but does not record them; the App now adds those glyphs to the same Undo step. In a Glyph window that does not show them, and after Angularizzle, Node Duplicator or Raise Ascender, the result text names the glyphs that Undo can leave wrong. Redo can still be 1 unit off in a glyph that is linked to its own component, such as cent.
 - Outline tools refuse while the Glyph window shows the background (Edit Mask), and tell you to turn it off. Before, they changed the hidden foreground.
+- Transform Studio stores a slant or move of a glyph with linked sidebearings and an element group, such as Hbar built from H. FontLab renews the internal node IDs of the group; the App took that for a changed structure and reported a failed write.
 - To curves in Curve Editor previews and applies on glyphs with linked sidebearings. Before, Preview stopped with an error.
 - "FontLab did not store" no longer appears when the write was correct but a linked sidebearing moved the base of a component, for example when you slant o and eogonek together.
 - Commands on hundreds of selected glyphs no longer freeze FontLab: the selection is scanned once per action, not once per glyph.

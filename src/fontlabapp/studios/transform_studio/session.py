@@ -452,7 +452,7 @@ class Studio:
         if mismatches:
             self.say(
                 "Partly applied: "
-                + "; ".join(mismatches)
+                + "; ".join(text.removesuffix(".") for text in mismatches)
                 + f". Some changes may remain. Use Edit > Undo. {ROUNDING_NOTE}"
             )
         else:
