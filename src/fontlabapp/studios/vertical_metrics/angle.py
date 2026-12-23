@@ -50,7 +50,8 @@ class AnglePanel(_shared.EditPanel):
         self.snapshot: Any = None
         self.spins: dict[str, Any] = {}
         self.displayed: dict[str, float] = {}
-        self.away = False
+        #: Why Apply waits: another font or master is current. Empty when it need not.
+        self.away = ""
 
     def make_gauge(self) -> None:
         if self.gauge is None:
@@ -69,7 +70,7 @@ class AnglePanel(_shared.EditPanel):
 
     def clear(self) -> None:
         self.snapshot, self.spins, self.displayed = None, {}, {}
-        self.away = False
+        self.away = ""
         self.view.setRowCount(0)
         if self.gauge is not None:
             self.gauge.before_draw = None
@@ -120,14 +121,13 @@ class AnglePanel(_shared.EditPanel):
         """The native gauge calls this immediately before each paint.
 
         Reading another master's angle switches the master, so a paint compares
-        only the current one; Apply compares them all.
+        only the current one; Apply compares them all. Another current font or
+        master keeps the typed angles and only holds Apply back.
         """
         try:
             package = self.tool.shell.package()
         except ERRORS as error:  # another font is current: keep the typed angles
-            self.away, self.can_apply = True, False
-            self.status.setText(str(error))
-            self.update_footer()
+            self.hold(str(error))
             return
         try:
             snapshot = self.snapshot
@@ -135,7 +135,6 @@ class AnglePanel(_shared.EditPanel):
             if (
                 package.id != snapshot.package_id
                 or list(package.masters) != list(angles)
-                or package.master != snapshot.current_master
                 or float(package.italicAngle_value) != angles[package.master]
             ):
                 raise ValueError("Source angles or masters changed. Refresh this tab.")
@@ -143,13 +142,23 @@ class AnglePanel(_shared.EditPanel):
             self.failed(error)
             self.update_footer()
             raise
-        if self.away:
-            self.away = False
+        if package.master != snapshot.current_master:
+            self.hold(
+                f"Make {snapshot.current_master} the current master again to apply, "
+                "or press Revert to start over."
+            )
+        elif self.away:
+            self.hold("")
+
+    def hold(self, reason: str) -> None:
+        """Keep the typed angles, but let Apply wait while there is a ``reason``."""
+        if reason != self.away:
+            self.away = reason
             self.show_plan()
             self.update_footer()
 
     def dirty(self) -> bool:
-        """Typed angles are a draft even while another font disables Apply."""
+        """Typed angles are a draft even while another font or master disables Apply."""
         return bool(self.pending())
 
     def stale(self) -> bool:
@@ -159,9 +168,11 @@ class AnglePanel(_shared.EditPanel):
         except ERRORS:
             return False
         try:
-            return _shared.backends().angles.capture(package) != self.snapshot
+            found = _shared.backends().angles.capture(package)
         except ERRORS:
             return True
+        old = self.snapshot
+        return (found.package_id, found.angles) != (old.package_id, old.angles)
 
     def edited(self) -> dict[str, float]:
         if self.snapshot is None:
@@ -187,14 +198,19 @@ class AnglePanel(_shared.EditPanel):
                 [(master, edited[master]) for master, _ in self.snapshot.angles]
             )
         pending = self.pending()
-        self.can_apply = bool(pending)
-        self.status.setText(f"{_shared.plural(len(pending), 'master')} changed" if pending
-                            else "Edit an angle to change it")  # fmt: skip
+        self.can_apply = bool(pending) and not self.away
+        changed = f"{_shared.plural(len(pending), 'master')} changed"
+        self.status.setText(
+            self.away or (changed if pending else "Edit an angle to change it")
+        )
 
     def apply(self) -> None:
         pending = self.pending()
         if self.snapshot is None or not pending:
             raise ValueError("Nothing to change.")
+        self.check_source()
+        if self.away:
+            raise ValueError(self.away)
         title = _shared.label("set italic angle", pending)
         try:
             changed = _shared.backends().angles.apply(

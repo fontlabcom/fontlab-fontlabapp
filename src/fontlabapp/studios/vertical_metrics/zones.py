@@ -474,6 +474,7 @@ class ZonesPanel(_shared.EditPanel):
         self.replacements.pop(self.current, None)
         self.measured.pop(self.current, None)
         self.fill()
+        self.tool.say(f"Replaced the zones of {self.current} from o and O.")
 
     # Suggest Zones From Overshoots ---------------------------------------------------
     def discard_merge(self) -> None:

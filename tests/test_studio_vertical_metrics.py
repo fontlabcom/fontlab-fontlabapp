@@ -1801,6 +1801,24 @@ def test_calculate_when_control_changed_then_dirty_until_reverted(opened):
         assert panel.can_apply and not panel.dirty()
 
 
+def test_calculate_when_controls_set_back_then_no_draft(opened):
+    app = opened()
+    panel = calculate_tab(app)
+    for change, back in (
+        (lambda: panel.scope.setCurrentIndex(1), lambda: panel.scope.setCurrentIndex(0)),
+        (lambda: panel.padding.setValue(3), lambda: panel.padding.setValue(0)),
+        (lambda: panel.gap.setValue(4), lambda: panel.gap.setValue(0)),
+        (
+            lambda: panel.group_checks[0].setChecked(True),
+            lambda: panel.group_checks[0].setChecked(False),
+        ),
+    ):
+        change()
+        assert panel.dirty()
+        back()
+        assert panel.can_apply and not panel.dirty()
+
+
 def other_font(app):
     def package():
         raise ValueError("The original font is no longer current; reopen this tool.")
@@ -1837,6 +1855,38 @@ def test_angle_when_painted_then_reads_no_other_master(opened, monkeypatch):
     )
     panel.gauge.before_draw()
     app.pkg.setMaster("Bold")
+    panel.gauge.before_draw()
+
+
+def test_angle_when_master_switched_then_keeps_typed_angles_until_return(opened):
+    app = opened()
+    panel = app.panels["Italic angle"]
+    apply = apply_button(panel)
+    panel.spins["Bold"].setValue(-10)
+    app.pkg.setMaster("Bold")
+    apply.click()  # no paint yet: Apply checks for itself
+    assert not app.writes and panel.spins["Bold"].value() == -10
+    assert "Regular" in app.tool.status and not apply.isEnabled()
+    panel.gauge.before_draw()
+    panel.spins["Regular"].setValue(-2)
+    assert not apply.isEnabled() and "Regular" in panel.status.text()
+    app.shell.refresh_button.click()
+    assert panel.spins["Bold"].value() == -10
+    app.pkg.setMaster("Regular")
+    panel.gauge.before_draw()
+    assert apply.isEnabled() and panel.status.text() == "2 masters changed"
+    app.pkg.setMaster("Bold")
+    app.pkg.angles["Bold"] = -11
+    with pytest.raises(ValueError, match="changed"):
+        panel.gauge.before_draw()
+    assert panel.snapshot is None
+
+
+def test_angle_when_master_list_changed_then_cleared(opened):
+    app = opened()
+    panel = app.panels["Italic angle"]
+    panel.spins["Bold"].setValue(-10)
+    app.pkg.masters = ["Regular"]
     with pytest.raises(ValueError, match="changed"):
         panel.gauge.before_draw()
     assert panel.snapshot is None
@@ -1889,6 +1939,19 @@ def test_zones_when_field_invalid_then_refuse_and_name_it(opened, action):
     panel.master.setCurrentIndex(0)
     assert panel.grid.cell(0, 2) == "14"
     assert "-3" in {row[1] for row in table_rows(panel.grid)}
+
+
+def test_zones_when_replaced_from_o_then_old_error_is_gone(opened):
+    app = opened()
+    panel = app.panels["Zones"]
+    panel.grid.set_cell(0, 2, "abc")
+    assert "Invalid zone row" in app.tool.status and panel.invalid
+    from PySide6.QtWidgets import QPushButton
+
+    buttons = panel.widget.findChildren(QPushButton)
+    next(b for b in buttons if b.text() == "Replace from o and O").click()
+    assert not panel.invalid and "Invalid zone row" not in app.tool.status
+    assert "Invalid zone row" not in app.shell.status.text()
 
 
 @pytest.mark.parametrize("base", ["#ffffff", "#202020"])
