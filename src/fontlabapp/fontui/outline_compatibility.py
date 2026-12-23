@@ -13,35 +13,53 @@ from fontlabapp.proof.inspectors.views import OrderView
 from fontlabapp.qt.widgets import _cleanup_failure
 from fontlabapp.qt.help import set_help
 from fontlabapp.qt.polish import fit_columns
+from fontlabapp.qt.properties import value
 from fontlabapp.studios import TabSpec
 from fontlabapp.studios.outline_doctor.model import Check
 from fontlabapp.studios.outline_doctor.session import Doctor
 from fontlabapp.fontui.outline_compatibility_routes import compatible
 
-from .lifecycle import Owned
+from .fly_page import FlyPage
 from .outline_editing import OperationTab, native_check
 
 
-class ReadTab(Owned):
-    """Read the captured font; select only flags from the exact displayed snapshot."""
+_ORDER_VIEW_HEIGHT = 200  # least height of the master drawings, px
+
+
+class ReadTab(FlyPage):
+    """Read the captured font; select only flags from the exact displayed snapshot.
+
+    Left: the glyphs and the scope. Middle: the table and, for contour order,
+    one drawing for each master. The buttons are in the action bar.
+    """
 
     def __init__(self, shell: Any, studio: Doctor, mode: str, selection: Any):
-        super().__init__(shell.widget)
+        super().__init__(shell.widget, say=lambda text: shell.set_status(text, self))
         self.shell, self.studio, self.mode = shell, studio, mode
         self.selection = selection
         self.names = ()
         self.accepted = None
         self.flagged = []
-        self.glyph = QtGui.QComboBox(self.widget)
+        self.caption = QtGui.QLabel("Selected glyphs (0)", self.widget)
+        self.glyph = QtGui.QListWidget(self.widget)
+        self.glyph.setUniformItemSizes(True)
         self.glyph.setAccessibleName("Glyph")
         self.whole = QtGui.QCheckBox("Whole font", self.widget)
         self.only_flagged = QtGui.QCheckBox("Show flagged glyphs only", self.widget)
-        for widget in (self.glyph, self.whole, self.only_flagged):
-            self.layout.addWidget(widget)
+        for widget, stretch in (
+            (self.caption, 0),
+            (self.glyph, 1),
+            (self.whole, 0),
+            (self.only_flagged, 0),
+        ):
+            self.inputs.addWidget(widget, stretch)
         set_help(
             self.glyph,
             "Glyph",
-            "The glyph whose contour order, start points and directions are listed for every master.",
+            "The selected glyphs. Click one to list its contour order, start points "
+            "and directions in every master."
+            if mode == "order"
+            else "The selected glyphs that are compared. Click one to see it in the preview.",
         )
         set_help(
             self.whole,
@@ -53,7 +71,6 @@ class ReadTab(Owned):
             "Show flagged glyphs only",
             "Lists only glyphs whose contour or node counts differ between masters.",
         )
-        self.glyph.setVisible(mode == "order")
         self.whole.setVisible(mode == "statistics")
         self.only_flagged.setVisible(mode == "statistics")
         headers = (
@@ -61,46 +78,72 @@ class ReadTab(Owned):
             if mode == "order"
             else ("Glyph", "Master", "Contours", "Nodes", "Status")
         )
-        self.table = fontui.glyph_table(headers, self.widget)
-        self.layout.addWidget(shell.embed(self.table), 1)
-        self.connect(self.table.row_selected, self.row_selected)
+        self.table = self.add_table(headers, self.row_selected)
         if mode == "order":
             for column, title in enumerate(("Start X", "Start Y"), 3):
                 self.table.model.setHeaderData(
                     column, QtCore.Qt.Horizontal, title, QtCore.Qt.ToolTipRole
                 )
             self.view = OrderView(self.widget)
-            self.view.report = shell.set_status
+            self.view.report = self.say
             self.view.before_draw = self.ensure_current
-            self.layout.addWidget(self.view, 1)
-            help_text = "● start node · number = contour order · arrow = first-segment direction"
+            # Half each: the drawings may get smaller, so the table keeps rows.
+            self.view.setMinimumHeight(_ORDER_VIEW_HEIGHT)
+            self.process.addWidget(self.view, 1)
+            self.table.view.setColumnHidden(0, True)  # one glyph: the list names it
+            help_text = (
+                "Lists each contour of each master. In the drawings the dot is the "
+                "start node, the number is the contour order and the arrow is the "
+                "direction of the first segment."
+            )
+            set_help(self.table.view, "Contour order", help_text)
         else:
-            help_text = "Matching counts alone do not prove matching contour structure."
-        label = QtGui.QLabel(help_text, self.widget)
-        label.setWordWrap(True)
-        self.layout.addWidget(label)
+            help_text = (
+                "Counts contours and nodes in every master. Matching counts alone "
+                "do not prove matching contour structure."
+            )
+            set_help(self.table.view, "Node statistics", help_text)
         shell.set_actions(
             self,
             refresh=self.refresh,
-            preview=self.refresh,
             apply=self.select_flagged if mode == "statistics" else None,
             ready=lambda: self.accepted is not None and bool(self.flagged),
             apply_label="Select Flagged",
+            primary="apply" if mode == "statistics" else "refresh",
         )
-        for signal in (
-            self.glyph.currentIndexChanged,
-            self.whole.toggled,
-            self.only_flagged.toggled,
-        ):
+        for signal in (self.whole.toggled, self.only_flagged.toggled):
             self.connect(signal, lambda *args: self.guard_refresh())
+        self.connect(self.glyph.currentRowChanged, lambda *args: self.glyph_chosen())
+
+    def glyph_name(self) -> str:
+        """The highlighted glyph of the list, or ``""``."""
+        item = self.glyph.currentItem()
+        return "" if item is None else str(value(item, "text"))
+
+    def glyph_chosen(self) -> None:
+        """Contour order reads the clicked glyph; statistics only shows it."""
+        if self.mode == "order":
+            self.guard_refresh()
+        elif self.glyph_name():
+            self.row_selected(self.glyph_name(), self.studio.current)
+
+    def list_names(self) -> None:
+        """Fill the glyph list once, with its first glyph highlighted."""
+        self.glyph.blockSignals(True)
+        try:
+            self.glyph.addItems(list(self.names))
+            if self.names:
+                self.glyph.setCurrentRow(0)
+        finally:
+            self.glyph.blockSignals(False)
+        self.caption.setText(f"Selected glyphs ({len(self.names)})")
 
     def read(self) -> tuple:
         package = self.studio.package()
         names = readers.all_names(package) if self.whole.isChecked() else self.names
         rows, flagged, columns, sources = [], [], [], []
         if self.mode == "order":
-            value = self.glyph.currentText
-            names = [str(value() if callable(value) else value)]
+            names = [self.glyph_name()]
         for name in names:
             if not name:
                 continue
@@ -149,11 +192,7 @@ class ReadTab(Owned):
         if not self.names and not self.whole.isChecked():
             self.studio.package()
             self.names = tuple(self.selection())
-            self.glyph.blockSignals(True)
-            try:
-                self.glyph.addItems(list(self.names))
-            finally:
-                self.glyph.blockSignals(False)
+            self.list_names()
         rows, flagged, columns, token = self.read()
         if token != self.read()[3]:
             raise ValueError("Sources changed during refresh; refresh again.")
@@ -162,7 +201,7 @@ class ReadTab(Owned):
         if self.mode == "order":
             self.view.columns = columns
             self.view.update()
-        self.shell.set_status(
+        self.say(
             f"{len(rows)} rows; {len(flagged)} glyphs have differing counts. No outlines changed."
         )
         if rows:
@@ -173,7 +212,7 @@ class ReadTab(Owned):
             self.refresh()
         except Exception as error:
             self.accepted = None
-            self.shell.set_status(str(error))
+            self.say(str(error))
 
     def ensure_current(self) -> None:
         if self.accepted is None or self.read()[3] != self.accepted:
@@ -186,7 +225,7 @@ class ReadTab(Owned):
         selected = scripting.select_glyphs(
             self.flagged, package_id=int(self.studio.package().id)
         )
-        self.shell.set_status(
+        self.say(
             f"Selected {len(selected)} flagged glyphs in the Font window."
         )
         return selected
@@ -196,7 +235,7 @@ class ReadTab(Owned):
             self.ensure_current()
             self.studio.preview.load(name, layer)
         except Exception as error:
-            self.shell.set_status(str(error))
+            self.say(str(error))
 
 
 def _compatible_check(studio: Doctor) -> Check:

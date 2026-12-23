@@ -9,8 +9,9 @@ from fontlabapp.qt.help import set_help
 from fontlabapp.studios import TabSpec, tabs
 
 from .._kerning import ERRORS, Tool
-from .._kerning_ui import combo, get, row
+from .._kerning_ui import TaskPage, get
 from . import APP, register_tabs
+from ._shared import bar_text
 
 ATTRIBUTE = "derived_glyphs_tool"
 CREDITS = (
@@ -21,62 +22,92 @@ CREDITS = (
 
 
 def add_tasks(shell: Any, title: str, tasks: dict[str, Any], actions: Any) -> None:
-    """Keep each task's controls and preview when switching a shared tab."""
-    from PythonQt import QtGui
+    """Keep each task's controls and preview when switching a shared tab.
 
+    A task reads the font and binds its actions on its first visit only.
+    """
     panels = list(tasks.values())
     derived = panels[0].tool.app == APP
     bindings = {}
-    for panel in panels:
-        panel.apply_button.hide()
     page = panels[0].widget
-    if len(panels) > 1:
-        page = QtGui.QWidget()
-        layout = QtGui.QVBoxLayout(page)
-        selector = combo(page, list(tasks))
-        selector.setObjectName("Task")
-        row(
-            page,
-            layout,
-            "Task",
-            selector,
-            "Choose which copies to create from the selected glyphs. Each task keeps its own settings."
-            if title == "Copies"
-            else "Add a shadow or replace the drawings with hollow outlines. Each effect keeps its own settings.",
-        )
-        stack = QtGui.QStackedWidget(page)
-        for panel in panels:
-            stack.addWidget(panel.widget)
-        layout.addWidget(stack, 1)
 
-    shell.add_tab(TabSpec(title, lambda owner: page))
+    def current() -> bool:
+        return not derived or get(shell.tabs.currentWidget) == page
 
-    def activate(*_: Any) -> None:
-        if derived and get(shell.tabs.currentWidget) != page:
+    def bind_task(index: int) -> None:
+        if not current():
             return
-        index = get(selector.currentIndex) if len(panels) > 1 else 0
-        if len(panels) > 1:
-            stack.setCurrentIndex(index)
         panel = panels[index]
         if index not in bindings:
             shell.set_actions(page)  # A failed first visit must never leave the previous writer active.
             bindings[index] = actions(panel)
-        shell.set_actions(page, apply_label=panel.ACTION, **bindings[index])
+        shell.set_actions(panel.widget, apply_label=panel.ACTION, **bindings[index])
+        for added in bindings[index].get("more", ()):
+            # Added after the window was polished, so it takes the bar's text size.
+            added.setFont(get(shell.refresh_button.font))
+        shell._actions[page] = shell._actions[panel.widget]
+        shell._tab_changed()
         if derived:
             set_help(shell.apply_button, panel.ACTION, panel.APPLY_HELP)
+        if panel.status.text():
+            # Stored for the tab, so it shows also when the user opens it later.
+            shell.set_status(bar_text(panel.status.text()), page)
+
+    tasks_page = None
+    if len(panels) > 1:
+        tasks_page = _Tasks(
+            shell,
+            {name: panel.widget for name, panel in tasks.items()},
+            "Choose which copies to create from the selected glyphs. Each task keeps its own settings."
+            if title == "Copies"
+            else "Add a shadow or replace the drawings with hollow outlines. Each effect keeps its own settings.",
+            bind_task,
+        )
+        page = tasks_page.widget
+
+    shell.add_tab(TabSpec(title, lambda owner: page))
+
+    def activate(*_: Any) -> None:
+        if current():
+            bind_task(get(tasks_page.stack.currentIndex) if tasks_page else 0)
 
     if derived:
         shell.connect(shell.tabs.currentChanged, activate)
-    if len(panels) > 1:
-        shell.connect(selector.currentIndexChanged, activate)
     activate()
+
+
+class _Tasks(TaskPage):
+    """``TaskPage`` that binds a task when the user first opens it."""
+
+    def __init__(self, shell: Any, pages: dict, help: str, bind_task: Any) -> None:
+        self.bind_task = bind_task  # the base class chooses the first task
+        super().__init__(shell, "Task", pages, help)
+        for box in self.selectors:
+            box.setObjectName("Task")
+
+    def choose(self, index: int) -> None:
+        for box in self.selectors:
+            blocked = box.blockSignals(True)
+            box.setCurrentIndex(index)
+            box.blockSignals(blocked)
+        self.stack.setCurrentIndex(index)
+        self.areas = self.owners[index].areas
+        self.bind_task(index)  # also sets the F1 text of Apply
+        self.shell._tab_changed()
 
 
 def _direct_actions(panel: Any) -> dict:
     """The text-preview window keeps the original panels' Apply checks."""
     panel.reload_view()
+    own = tuple(
+        getattr(panel, name)
+        for name in ("preview_button", "check_button")
+        if hasattr(panel, name)
+    )
     return dict(
-        apply=lambda: panel.run(panel.apply), ready=panel.apply_button.isEnabled
+        apply=lambda: panel.run(panel.apply),
+        ready=panel.apply_button.isEnabled,
+        more=own,
     )
 
 

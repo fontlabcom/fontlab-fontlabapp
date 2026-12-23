@@ -55,6 +55,21 @@ def ui(studio_qt, monkeypatch):  # noqa: F811
             self.timer = module.QtCore.QTimer(self)
             self.timer.start(10000)
             self.calls = []
+            self.scope = gui.QComboBox(self)
+            self.editor_layers = gui.QCheckBox("Layers", self)
+            self.add_handles = gui.QCheckBox("Handles", self)
+            self.compatible = gui.QCheckBox("Compatible", self)
+            self.bases = gui.QCheckBox("Bases", self)
+            self.table = gui.QTableWidget(self)
+            self.nodes, self.pairs = gui.QTableWidget(self), gui.QTableWidget(self)
+            self.status, self.subtitle = gui.QLabel(self), gui.QLabel(self)
+            self.glyphs, self.current_master = [], "Regular"
+
+        def intro(self):
+            return "No glyphs."
+
+        def refresh(self):
+            self.calls.append("refresh")
 
         def tick(self):
             self.calls.append("tick")
@@ -120,6 +135,7 @@ def test_write_actions_accept_preview_discard_and_refuse_refresh(ui, monkeypatch
 
     monkeypatch.setattr(tab.session, "preview", accepted)
     monkeypatch.setattr(tab.session, "apply", lambda: {"inserted": 1})
+    shell.tabs.setCurrentWidget(tab.widget)  # each tab keeps its own status
     tab.preview()
     assert "1 node to insert" in tab.details.text()
     assert "b/Bold" in shell.status.text() and "Bold" not in tab.details.text()
@@ -195,6 +211,7 @@ def test_apply_reports_plain_counts_and_disclosures(ui, monkeypatch, result, mes
     cls = ui.module.DuplicateTab if "layers" in result else ui.module.WriteTab
     tab = next(t for t in shell.children if isinstance(t, cls))
     monkeypatch.setattr(tab.session, "apply", lambda: result)
+    shell.tabs.setCurrentWidget(tab.widget)
     tab.apply()
     assert shell.status.text() == message
 
@@ -442,3 +459,24 @@ def test_node_preview_refuses_embedded_background_before_loading_foreground(
     shell.preview_button.click()
     assert not tab.session.dirty and "foreground" in shell.status.text()
     assert all(call[0] != "load" for call in ui.views[0].calls)
+
+
+def test_tabs_when_shown_then_areas_and_no_buttons_in_pages(ui):
+    shell = ui.module.show()
+    pages = {p.widget: p for p in shell.children if hasattr(p, "areas")}
+    expected = [
+        ["inputs", "process"],
+        ["inputs", "process"],
+        ["process"],
+        ["inputs", "process"],
+    ]
+    for index, areas in enumerate(expected):
+        shell.tabs.setCurrentIndex(index)
+        page = pages[shell.tabs.currentWidget()]
+        assert sorted(page.areas) == areas, shell.tabs.tabText(index)
+        buttons = [
+            b
+            for area in page.areas.values()
+            for b in area.findChildren(ui.module.QtGui.QPushButton)
+        ]
+        assert buttons == [], shell.tabs.tabText(index)

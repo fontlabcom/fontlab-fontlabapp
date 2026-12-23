@@ -168,9 +168,18 @@ def test_hint_window_actions_and_owned_close(studio_qt, monkeypatch):  # noqa: F
     tab = next(child for child in shell.children if isinstance(child, app.HintTab))
     from fontlabapp.qt.help import missing_help
 
-    assert shell.widget.width() <= 640
+    from PySide6 import QtWidgets
+
     for index in range(shell.tabs.count()):
         shell.tabs.setCurrentIndex(index)
+        page = next(
+            child
+            for child in shell.children
+            if child.widget == shell.tabs.currentWidget()
+        )
+        assert sorted(page.areas) == ["inputs", "process"]
+        assert page.widget.findChildren(QtWidgets.QPushButton) == []
+        assert page.discard_button.isVisibleTo(shell.widget)
         assert missing_help(shell.widget) == []
         if index < 2:
             assert shell.apply_button.statusTip().startswith(
@@ -235,7 +244,7 @@ def test_hint_option_discards_preview_immediately(
     canvas = studio_qt.modules.lifecycle.Owned(None)
     canvas.load = lambda *a: None
     shell = app.show(
-        package=lambda: NS(id=1, master="R"),
+        package=lambda: NS(id=1, master="R", masters=["R"]),
         selection=lambda: ["A"],
         preview=lambda shell: canvas,
     )
@@ -413,3 +422,30 @@ def test_legacy_hint_panel_contract_remains_callable(studio_qt, monkeypatch, suf
     module.main()
     runpy.run_path(module.__file__, run_name="__main__")
     assert calls == [module.KEY, module.KEY]
+
+
+def test_master_input_chooses_the_master_that_is_planned(studio_qt, monkeypatch):  # noqa: F811
+    import importlib
+    import sys
+
+    monkeypatch.delitem(sys.modules, "fontlabapp.fontui.hint_tools", raising=False)
+    app = importlib.import_module("fontlabapp.fontui.hint_tools")
+    canvas = studio_qt.modules.lifecycle.Owned(None)
+    canvas.load = lambda *a: None
+    shell = app.show(
+        package=lambda: NS(id=1, master="R", masters=["R", "B"]),
+        selection=lambda: ["A"],
+        preview=lambda shell: canvas,
+    )
+    studio_qt.owned.append(shell)
+    tab = next(child for child in shell.children if isinstance(child, app.HintTab))
+    assert tab.masters.current() == "R" and tab.options()[1] is False
+    seen = []
+    monkeypatch.setattr(
+        tab.session, "capture", lambda *args: seen.append(tab.session.master) or ([], (), args)
+    )
+    tab.preview()
+    tab.masters.set_current("B")
+    assert tab.session.accepted is None and not shell.apply_button.isEnabled()
+    tab.preview()
+    assert seen == ["R", "B"]

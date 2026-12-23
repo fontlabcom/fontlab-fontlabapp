@@ -8,7 +8,7 @@ from types import SimpleNamespace as NS
 import pytest
 from _studio_qt import assert_tabs_fit, studio_qt as _studio_qt
 from fontlabapp.contours.selection.model import Path
-from PySide6 import QtCore
+from PySide6 import QtCore, QtWidgets
 
 studio_qt = _studio_qt
 
@@ -280,3 +280,21 @@ def test_selection_opens_with_node_counts_and_help_on_every_tab(studio):
         assert tab.target is None
     assert "Undo" in shell.apply_button.statusTip()
     assert "credits and licences" in shell.about.text()
+
+
+def test_layout_when_opened_then_areas_bar_actions_and_status_per_tab(studio):
+    from fontlabapp.qt.help import missing_help
+
+    shell = studio.shell
+    for index, tab in enumerate(shell.selection_tabs):
+        shell.tabs.setCurrentIndex(index)
+        assert sorted(tab.areas) == ["inputs", "process"]
+        assert tab.bound.text() == "Glyph A\nLayer Regular"
+        assert missing_help(shell.widget) == []
+        texts = [b.text() for b in tab.widget.findChildren(QtWidgets.QPushButton)]
+        assert texts == [], f"actions belong to the bar, not to the tab: {texts}"
+        assert tab.discard_button.isVisibleTo(shell.widget)
+        assert shell.status.text().startswith("Choose Preview Changes")
+        for other in shell.selection_tabs:
+            if other is not tab:
+                assert not other.discard_button.isVisibleTo(shell.widget)

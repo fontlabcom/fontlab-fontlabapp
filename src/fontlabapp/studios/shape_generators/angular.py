@@ -8,6 +8,7 @@ from typing import Any
 import fontlabapp.fontui as fontui  # noqa: PLR0402 - avoid native parent fallback
 from fontlabapp.core import linked_metrics as links
 from fontlabapp.qt.help import set_help
+from fontlabapp.ui import FlyPage
 
 from .._kerning_ui import get, label, number_field
 
@@ -38,13 +39,13 @@ class PreviewBackend:
         self.after = after
 
 
-class AngularPanel(services.lifecycle.Owned):
+class AngularPanel(FlyPage):
     """Preserve repeated Process, duplicate batch records and explicit restoration."""
 
     def __init__(
         self, tool: Any, *, backend: Any = None, preferences: Any = None
     ) -> None:
-        super().__init__(tool.shell.widget)
+        super().__init__(tool.shell.widget, say=lambda text: tool.say(text))
         self.tool = tool
         gui = services.qt.QtGui
         try:
@@ -53,7 +54,7 @@ class AngularPanel(services.lifecycle.Owned):
             )
         except ValueError as error:
             # An unsuitable Angularizzle selection need not block the other generators.
-            label(self.widget, self.layout, str(error))
+            label(self.widget, self.process, str(error))
             return
         self.accepted = None
         self.settings = None
@@ -64,7 +65,7 @@ class AngularPanel(services.lifecycle.Owned):
         self.preferences = preferences
         loaded = services.angular_settings.load(preferences)
         line = gui.QHBoxLayout()
-        self.layout.addLayout(line)
+        self.process.addLayout(line)
         self.plane = number_field(
             self.widget,
             line,
@@ -83,11 +84,6 @@ class AngularPanel(services.lifecycle.Owned):
             "Keeps closely spaced points on the selected outlines. Turning this "
             "off simplifies corners and can make small counters disappear.",
         )
-        label(
-            self.widget,
-            self.layout,
-            "Process changes the first master and marks its layers.",
-        )
         self.grid = fontui.glyph_table(
             ["Glyph", "Master", "Contours", "After"], self.widget, layer_column=True
         )
@@ -103,7 +99,7 @@ class AngularPanel(services.lifecycle.Owned):
             "Shows rows matching your text. Process still changes every listed glyph, "
             "including hidden rows.",
         )
-        self.layout.addWidget(tool.shell.embed(self.grid))
+        self.process.addWidget(tool.shell.embed(self.grid))
         self.targets = {
             key: (record.glyph_name, str(record.layer.name))
             for key, record in getattr(self.session.backend, "_bound", {}).items()
@@ -112,14 +108,12 @@ class AngularPanel(services.lifecycle.Owned):
             self.grid.row_selected,
             lambda name, layer: self.run(lambda: self.chosen(name, layer)),
         )
+        self._show_names()
         self._show_counts()
         if self.targets and tool.preview is not None:
             name, layer = next(iter(self.targets.values()))
             self.chosen(name, layer)
-        actions = gui.QHBoxLayout()
-        self.layout.addLayout(actions)
         self.discard_button = gui.QPushButton("Discard preview", self.widget)
-        actions.addWidget(self.discard_button)
         set_help(
             self.discard_button,
             "Discard preview",
@@ -128,7 +122,6 @@ class AngularPanel(services.lifecycle.Owned):
         )
         self.connect(self.discard_button.clicked, lambda *args: self.run(self.discard))
         self.restore = gui.QPushButton("Restore opening paths", self.widget)
-        actions.addWidget(self.restore)
         set_help(
             self.restore,
             "Restore opening paths",
@@ -148,9 +141,25 @@ class AngularPanel(services.lifecycle.Owned):
             ready=self.ready,
             dirty=self.dirty,
             apply_label="Process",
+            more=(self.restore, self.discard_button),
         )
         if loaded.warning:
             tool.say(loaded.warning)
+
+    def _show_names(self) -> None:
+        """The glyphs of this session, in the left area."""
+        gui = services.qt.QtGui
+        names = list(dict.fromkeys(name for name, _ in self.targets.values()))
+        self.inputs.addWidget(gui.QLabel(f"Selected glyphs ({len(names)})", self.widget))
+        self.names_list = gui.QListWidget(self.widget)
+        set_help(
+            self.names_list,
+            "Selected glyphs",
+            "The glyphs selected when Shape Generators opened. Reopen to change them.",
+        )
+        for name in names:
+            self.names_list.addItem(name)
+        self.inputs.addWidget(self.names_list, 1)
 
     def run(self, action: Any) -> None:
         try:

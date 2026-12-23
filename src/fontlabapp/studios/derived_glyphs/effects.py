@@ -63,22 +63,17 @@ class EffectsPanel(PlanPanel):
             )
             form_row(self.widget, line, title, control, tips[title])
             self.controls.append(control)
-        self.scope = combo(
-            self.widget, ["Current master", "All masters"], self.contain(self.refresh)
-        )
-        form_row(
-            self.widget,
-            form,
-            "Masters",
-            self.scope,
-            "Change the selected glyphs on the master active when this window opened, or on every master.",
-        )
+        self.masters_input("one or all", title="Master")
+        self.follow_masters()
+
+    def pending(self, todo: list[Any]) -> str:
+        return f"{plural(len(todo), 'layer')} to change"
 
     def settings(self) -> tuple[int, ...]:
         return tuple(int(get(control.value)) for control in self.controls)
 
     def plan(self, package: Any, facts: Any) -> list[Any]:
-        masters = self.masters if get(self.scope.currentIndex) else [self.tool.current]
+        masters = self.master_input.names()
         return self.model.survey(
             package, self.names or [], masters, facts, self.consented()
         )

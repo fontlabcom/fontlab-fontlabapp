@@ -10,72 +10,81 @@ from PythonQt import QtGui
 import fontlabapp.fontui as fontui
 from fontlabapp.core import scripting
 from fontlabapp.fontui.appshell import AppShell
-from fontlabapp.fontui.lifecycle import Owned
+from fontlabapp.fontui.fly_page import FlyPage
 
 from fontlabapp.masters.layers.writer import plural
 from fontlabapp.qt.help import set_help
-from fontlabapp.qt.properties import value
 from fontlabapp.qt.widgets import _cleanup_failure
 from fontlabapp.hints.postscript import hint_counts
 
 from fontlabapp.studios.hint_tools.session import Session
 
 
-class HintTab(Owned):
-    """Explicit hint direction/scope controls and a sortable captured-target table."""
+class HintTab(FlyPage):
+    """One hint task: the selection and master, the options and the hint counts.
+
+    Left: the selected glyphs and the master. Middle: the options and a
+    sortable table of the captured targets. The buttons are in the action bar.
+    """
 
     def __init__(self, shell: Any, session: Session, mode: str) -> None:
-        super().__init__(shell.widget)
+        super().__init__(shell.widget, say=lambda text: shell.set_status(text, self))
         self.shell, self.session, self.mode = shell, session, mode
-        self.all_masters = QtGui.QCheckBox("All masters", self.widget)
-        self.bases = QtGui.QCheckBox("Edit composite bases", self.widget)
-        self.horizontal = QtGui.QCheckBox("Horizontal hints", self.widget)
-        self.vertical = QtGui.QCheckBox("Vertical hints", self.widget)
-        scope = QtGui.QHBoxLayout()
-        self.layout.addLayout(scope)
-        scope.addWidget(self.all_masters)
-        scope.addWidget(self.bases)
+        self.glyph = ""  # the glyph in the preview
+        self.caption = QtGui.QLabel("Selected glyphs (0)", self.widget)
+        self.inputs.addWidget(self.caption)
+        self.names_list = QtGui.QListWidget(self.widget)
+        self.names_list.setAccessibleName("Selected glyphs")
+        self.names_list.setUniformItemSizes(True)
+        set_help(
+            self.names_list,
+            "Selected glyphs",
+            "The glyphs selected in the Font window at the last Refresh. Click one "
+            "to see it in the preview.",
+        )
+        self.inputs.addWidget(self.names_list, 1)
+        self.masters = self.add_masters(
+            mode="one or all",
+            title="Master",
+            on_change=self.discard,
+            on_current=lambda master: self.row_selected(self.glyph, master),
+        )
+        self.all_masters = self.masters.all_box
         set_help(
             self.all_masters,
             "All masters",
-            "Changes the selected glyphs in every master. Leave off for the master "
-            "active when you opened Hint Tools. Locked and automatic layers are skipped.",
+            "Changes the selected glyphs in every master. Leave off for the "
+            "highlighted master only. Locked and automatic layers are skipped.",
         )
-        set_help(
-            self.bases,
-            "Edit composite bases",
-            "Also changes hints in bases of automatic composites. FontLab may rebuild "
-            "these composites and lose anchors or locks that Undo cannot restore.",
-        )
-        directions = QtGui.QHBoxLayout()
-        self.layout.addLayout(directions)
+        settings = QtGui.QHBoxLayout()
+        self.process.addLayout(settings)
+        self.bases = QtGui.QCheckBox("Edit composite bases", self.widget)
+        self.horizontal = QtGui.QCheckBox("Horizontal hints", self.widget)
+        self.vertical = QtGui.QCheckBox("Vertical hints", self.widget)
         for control, direction in (
             (self.horizontal, "Horizontal"),
             (self.vertical, "Vertical"),
         ):
-            directions.addWidget(control)
+            settings.addWidget(control)
             set_help(
                 control,
                 f"{direction} hints",
                 f"Removes {direction.lower()} PostScript hints from the selected glyphs "
                 "in the chosen masters. TrueType instructions stay unchanged.",
             )
-        self.horizontal.setChecked(True)
-        self.vertical.setChecked(True)
-        self.horizontal.setVisible(mode == "remove")
-        self.vertical.setVisible(mode == "remove")
-        help_text = (
-            "Set alignment zones and standard stems in Font Info first. "
-            "Autohint can change font hint settings and node links."
-            if mode == "autohint"
-            else "Only the ticked PostScript hints are removed. TrueType instructions stay unchanged."
+            control.setChecked(True)
+            control.setVisible(mode == "remove")
+        settings.addWidget(self.bases)
+        settings.addStretch(1)
+        set_help(
+            self.bases,
+            "Edit composite bases",
+            "Also changes hints in bases of automatic composites. FontLab may rebuild "
+            "these composites and lose anchors or locks that Undo cannot restore.",
         )
-        label = QtGui.QLabel(help_text, self.widget)
-        label.setWordWrap(True)
-        self.layout.addWidget(label)
-        discard = QtGui.QPushButton("Discard preview", self.widget)
-        scope.addStretch(1)
-        scope.addWidget(discard)
+        self.discard_button = discard = QtGui.QPushButton(
+            "Discard preview", self.widget
+        )
         set_help(
             discard,
             "Discard preview",
@@ -83,14 +92,19 @@ class HintTab(Owned):
             "Changes already applied stay in the font.",
         )
         self.connect(discard.clicked, lambda *args: self.discard())
-        for option in (self.all_masters, self.bases, self.horizontal, self.vertical):
+        for option in (self.bases, self.horizontal, self.vertical):
             self.connect(option.toggled, lambda *args: self.discard())
-        self.rows = []
-        self.table = fontui.glyph_table(
-            ["Glyph", "Master", "H", "V", "New H", "New V", "Result"],
-            self.widget,
+        self.connect(
+            self.names_list.currentTextChanged,
+            lambda name: self.row_selected(str(name), self.masters.current())
+            if name
+            else None,
         )
-        self.layout.addWidget(shell.embed(self.table), 1)
+        self.rows = []
+        self.table = self.add_table(
+            ["Glyph", "Master", "H", "V", "New H", "New V", "Result"],
+            self.row_selected,
+        )
         set_help(
             self.table.view,
             "PostScript hints",
@@ -104,7 +118,7 @@ class HintTab(Owned):
             "Shows only rows containing this text. Hidden layers are still included "
             "when you apply the changes.",
         )
-        self.connect(self.table.row_selected, self.row_selected)
+        self.fill_masters()
         self.list_selection()
         shell.set_actions(
             self,
@@ -114,39 +128,55 @@ class HintTab(Owned):
             dirty=lambda: self.session.accepted is not None,
             ready=lambda: self.session.accepted is not None,
             apply_label="Autohint" if mode == "autohint" else "Remove hints",
+            more=[discard],
+        )
+
+    def fill_masters(self) -> None:
+        """List the masters of the bound font; the highlighted one is the target."""
+        self.masters.set_masters(
+            list(self.session.package().masters), self.session.master
         )
 
     def list_selection(self) -> None:
         """Show the selection without accepting any changes on the user's behalf."""
         master = self.session.master
+        names = self.session.names
+        self.caption.setText(f"Selected glyphs ({len(names)})")
+        blocked = self.names_list.blockSignals(True)
+        try:
+            self.names_list.clear()
+            self.names_list.addItems(list(names))
+        finally:
+            self.names_list.blockSignals(blocked)
         self.table.set_rows(
-            [
-                (name, master, (master, "", "", "", "", ""))
-                for name in self.session.names
-            ]
+            [(name, master, (master, "", "", "", "", "")) for name in names]
         )
-        self.shell.set_status(
+        self.say(
             "Preview to check the selected layers."
-            if self.session.names
+            if names
             else "Select glyphs in the Font window and press Refresh."
         )
 
     def options(self) -> tuple:
+        self.session.master = self.masters.current() or self.session.master
         return (
             self.mode,
-            bool(self.all_masters.isChecked()),
+            self.masters.every(),
             bool(self.bases.isChecked()),
             bool(self.horizontal.isChecked()),
             bool(self.vertical.isChecked()),
         )
 
     def discard(self) -> None:
+        self.session.master = self.masters.current() or self.session.master
         self.session.accepted = None
         self.rows = self.session.rows = []
         self.list_selection()
 
     def refresh(self) -> None:
         self.session.refresh()
+        self.masters.follow(list(self.session.package().masters), self.session.master)
+        self.session.master = self.masters.current() or self.session.master
         self.list_selection()
         self.bases.setChecked(False)
 
@@ -162,7 +192,7 @@ class HintTab(Owned):
                 for r in rows
             ]
         )
-        self.shell.set_status(
+        self.say(
             f"Checked {plural(len(rows), 'layer')}. The font is unchanged."
         )
         if rows:
@@ -186,7 +216,7 @@ class HintTab(Owned):
                 for r in self.rows
             ]
         )
-        self.shell.set_status(
+        self.say(
             f"Changed {plural(result['layers'], 'layer')}. "
             + "; ".join(result.get("mismatches", ()))
             + " "
@@ -197,12 +227,13 @@ class HintTab(Owned):
         return result
 
     def row_selected(self, name: str, layer: str | None = None) -> None:
+        self.glyph = name or self.glyph
         try:
             self.session.package()
-            if self.shell.preview is not None:
+            if self.shell.preview is not None and name:
                 self.shell.preview.load(name, layer)
         except (ValueError, RuntimeError) as error:
-            self.shell.set_status(str(error))
+            self.say(str(error))
 
 
 def show(
@@ -264,8 +295,9 @@ def show(
                 set_help(
                     shell.apply_button,
                     "Autohint",
-                    "Adds PostScript hints to the listed layers with outlines in one "
-                    "Undo step. FontLab may also change font hint settings and node links.",
+                    "Adds PostScript hints to the listed outlines in one Undo step. "
+                    "Set alignment zones and stems in Font Info first. FontLab may "
+                    "also change font hint settings and node links.",
                 )
             elif index == 1:
                 set_help(
@@ -278,11 +310,6 @@ def show(
         shell.connect(shell.tabs.currentChanged, apply_help)
         apply_help(0)
         shell.show()
-        # Leave room for the counts beside a small, resizable glyph preview.
-        shell.widget.resize(
-            min(640, value(shell.widget, "width")), value(shell.widget, "height")
-        )
-        shell.splitter.setSizes([440, 180])
     except BaseException as error:
         _cleanup_failure(shell, error)
         raise

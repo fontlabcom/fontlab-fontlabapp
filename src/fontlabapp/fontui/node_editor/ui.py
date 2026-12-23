@@ -10,7 +10,8 @@ import fontlabapp.fontui as fontui
 from fontlabapp.core import linked_metrics as links
 from fontlabapp.core import scripting
 from fontlabapp.fontui.appshell import AppShell
-from fontlabapp.fontui.lifecycle import Owned
+from fontlabapp.fontui.fly_page import FlyPage
+from fontlabapp.fontui.lifecycle import Owned  # noqa: F401 - part of this module
 from fontlabapp.masters.background.mask import is_view
 from fontlabapp.masters.layers.writer import plural
 from . import preview as overlays
@@ -37,18 +38,23 @@ class NodeShell(AppShell):
             OPEN_WINDOWS.remove(self)
 
 
-class PanelOwner(Owned):
-    """Embed existing task controls, owning their exact timer and signal teardown."""
+class PanelOwner(FlyPage):
+    """Show the controls of a task dialog in Fly areas; own its timer and signals.
+
+    The dialog itself stays hidden: it keeps the plan, the guards and the
+    controls' behaviour. Its status text goes to the action bar.
+    """
 
     def __init__(self, shell, panel_type):
-        super().__init__(shell.widget)
+        super().__init__(shell.widget, say=lambda text: shell.set_status(text, self))
         self.panel = None
+        self._shown_state = None
         shell.children.append(self)
         panel = panel_type.__new__(panel_type)
         self.panel = panel
         panel_type.__init__(panel, self.widget)
         panel.setWindowFlags(QtCore.Qt.Widget)
-        self.layout.addWidget(panel)
+        panel.hide()
         for name in ("close_button", "apply_button", "reload_button"):
             button = getattr(panel, name, None)
             if button is not None:
@@ -56,6 +62,12 @@ class PanelOwner(Owned):
                 button.setDefault(False)
                 button.setAutoDefault(False)
                 button.hide()
+
+    def relay(self, state):
+        """Show the panel's ``state`` once: its texts belong to the areas and the bar."""
+        if state != self._shown_state:
+            self._shown_state = state
+            self.show_state(*state)
 
     def close(self):
         self.closed = True
@@ -96,22 +108,29 @@ def _reread(view):
             _LOG.debug("Node Editor: Fontport kept its glyphs: %s", error)
 
 
-class WriteTab(Owned):
-    """Literal-mode controls and explicit accepted-plan lifecycle."""
+class WriteTab(FlyPage):
+    """Literal-mode controls and explicit accepted-plan lifecycle.
+
+    Left: the layer scope (Duplicate nodes only). Middle: what the preview
+    will change and the layers it changes. The buttons are in the action bar.
+    """
 
     def __init__(self, shell, package, mode, preview):
-        super().__init__(shell.widget)
+        super().__init__(shell.widget, say=lambda text: shell.set_status(text, self))
         self.shell, self.preview_view = shell, preview
         self.session = NativePlan(package, mode)
+        self.instructions = (
+            "Duplicate the selected on-curve nodes with two handles at each node in the first selected layer."
+            if mode == "handles"
+            else "Select on-curve nodes in the first selected layer, then preview the changes."
+        )
         if mode == "current":
-            row = QtGui.QHBoxLayout()
             label = QtGui.QLabel("Layers", self.widget)
             self.layers = QtGui.QComboBox(self.widget)
             self.layers.addItems(["Current layer", "All foreground layers"])
-            row.addWidget(label)
-            row.addWidget(self.layers)
-            row.addStretch(1)
-            self.layout.addLayout(row)
+            self.inputs.addWidget(label)
+            self.inputs.addWidget(self.layers)
+            self.inputs.addStretch(1)
             set_help(
                 self.layers,
                 "Layers",
@@ -121,16 +140,24 @@ class WriteTab(Owned):
                 label=label,
             )
             self.connect(self.layers.currentIndexChanged, self.change_layers)
-        self.instructions = (
-            "Duplicate the selected on-curve nodes with two handles at each node in the first selected layer."
-            if mode == "handles"
-            else "Select on-curve nodes in the first selected layer, then preview the changes."
-        )
-        self.details = QtGui.QLabel(self.instructions, self.widget)
+        self.details = QtGui.QLabel("", self.widget)
         self.details.setWordWrap(True)
-        self.layout.addWidget(self.details)
+        self.process.addWidget(self.details)
+        self.table = self.add_table(("Glyph", "Layer"))
+        set_help(self.table.view, "Layers to change", self.instructions)
+        set_help(
+            self.table.filter_box,
+            "Filter",
+            "Shows only rows containing this text. Hidden layers are still changed.",
+        )
+        self.clear_result()
         self.bind()
-        self.layout.addStretch(1)
+        self.say(self.instructions)
+
+    def clear_result(self):
+        self.details.setText("")
+        self.details.setVisible(False)
+        self.table.set_rows([])
 
     def change_layers(self, *args):
         self.session.mode = (
@@ -138,7 +165,7 @@ class WriteTab(Owned):
         )
         if self.session.dirty:
             self.discard()
-        self.details.setText(self.instructions)
+        self.clear_result()
 
     def bind(self):
         self.last_error = None
@@ -148,7 +175,6 @@ class WriteTab(Owned):
             "Discard preview",
             "Cancel the preview so you can refresh the selection. The font stays unchanged.",
         )
-        self.layout.addWidget(self.discard_button, 0, QtCore.Qt.AlignLeft)
         self.connect(self.discard_button.clicked, lambda *a: self.discard())
         self.shell.set_actions(
             self,
@@ -156,13 +182,14 @@ class WriteTab(Owned):
             preview=self.preview,
             apply=self.apply,
             ready=lambda: self.session.dirty,
+            more=[self.discard_button],
         )
 
     def discard(self):
         self.session.discard()
         if self.preview_view is not None:
             self.preview_view.set_overlay(None)
-        self.shell.set_status("Preview discarded.")
+        self.say("Preview discarded.")
 
     def refresh(self):
         self.session.target()
@@ -170,11 +197,11 @@ class WriteTab(Owned):
             raise ValueError("Discard the preview before refreshing.")
         _reread(self.preview_view)
         self.preview_view.refresh()
-        self.shell.set_status("Selection refreshed. Preview Changes before Apply.")
+        self.say("Selection refreshed. Preview Changes before Apply.")
 
     def preview(self):
         self.preview_view.set_overlay(None)
-        self.details.setText(self.instructions)
+        self.clear_result()
         result = self.session.preview()
         before = self.session.accepted
         if not before.bound:
@@ -187,7 +214,7 @@ class WriteTab(Owned):
                 if result.skipped
                 else "Select on-curve nodes first."
             )
-            self.shell.set_status(
+            self.say(
                 f"Nothing to change. {reason}" + _skip_note(before.skipped_layers)
             )
             return
@@ -207,10 +234,13 @@ class WriteTab(Owned):
             self.session.discard()
             raise
         self.details.setText(
-            f"{plural(result.inserted, 'node')} to insert, {len(result.skipped)} skipped.\n"
-            + "\n".join(f"{g.name} · {layer.name}" for g, layer in changed)
+            f"{plural(result.inserted, 'node')} to insert, {len(result.skipped)} skipped."
         )
-        self.shell.set_status(
+        self.details.setVisible(True)
+        self.table.set_rows(
+            [(str(g.name), str(layer.name), (str(layer.name),)) for g, layer in changed]
+        )
+        self.say(
             "Preview ready. Apply changes to the layers listed above."
             + _skip_note(before.skipped_layers)
         )
@@ -242,7 +272,8 @@ class WriteTab(Owned):
             summary += " " + result["undo_note"]
         if linked:
             summary += "\n" + links.result(linked)
-        self.shell.set_status(summary)
+        self.clear_result()
+        self.say(summary)
         links.tooltip(self.shell.status, linked)
 
     def close(self):
@@ -267,13 +298,81 @@ class DuplicateTab(PanelOwner):
                 self.masters = list(self.package.masters)
                 self.current_master = self.package.master
 
+            def refresh(self):
+                super().refresh()
+                getattr(self, "on_state", lambda: None)()
+
+            def reload(self):
+                super().reload()
+                getattr(self, "on_state", lambda: None)()
+
         super().__init__(shell, BoundPanel)
         self.shell, self.preview_view = shell, preview
         self.session = PerGlyphPlan(package, self.panel)
+        self.arrange()
+        self.panel.on_state = self.sync
+        self.sync()
         WriteTab.bind(self)
+
+    def arrange(self):
+        """Left: the glyphs and the master scope. Middle: options and the plan."""
+        panel = self.panel
+        self.caption = QtGui.QLabel("Selected glyphs (0)", self.widget)
+        self.names_list = QtGui.QListWidget(self.widget)
+        self.names_list.setAccessibleName("Selected glyphs")
+        set_help(
+            self.names_list,
+            "Selected glyphs",
+            "The glyphs read from the font at the last Refresh. Click one to see it in the preview.",
+        )
+        label = QtGui.QLabel("Masters", self.widget)
+        label.setBuddy(panel.scope)
+        set_help(label, "Masters", "Works on the current master or on every master.")
+        for widget, stretch in (
+            (self.caption, 0),
+            (self.names_list, 1),
+            (label, 0),
+            (panel.scope, 0),
+            (panel.editor_layers, 0),
+        ):
+            self.inputs.addWidget(widget, stretch)
+        panel.editor_layers.setText("Selected editor layers only")
+        for widget in (panel.add_handles, panel.compatible, panel.bases):
+            self.process.addWidget(widget)
+        self.process.addWidget(panel.table, 1)
+        self.connect(
+            self.names_list.currentTextChanged,
+            lambda name: self.show_glyph(str(name)) if name else None,
+        )
+
+    def show_glyph(self, name):
+        try:
+            _reread(self.preview_view)
+            self.preview_view.load(name, str(self.panel.current_master))
+        except Exception as error:  # noqa: BLE001 - contain native Qt callback failures
+            self.say(f"Preview unavailable: {error}")
+
+    def sync(self):
+        """The names and the plan count of the panel's last read."""
+        panel = self.panel
+        names = tuple(str(glyph.name) for glyph in panel.glyphs)
+        self.relay((names, str(value(panel.status, "text")) or panel.intro()))
+
+    def show_state(self, names, text):
+        self.caption.setText(f"Selected glyphs ({len(names)})")
+        blocked = self.names_list.blockSignals(True)
+        try:
+            self.names_list.clear()
+            self.names_list.addItems(list(names))
+        finally:
+            self.names_list.blockSignals(blocked)
+        self.say(text)
 
     discard = WriteTab.discard
     apply = WriteTab.apply
+
+    def clear_result(self):
+        """The plan table is the panel's own: its next read replaces it."""
 
     def refresh(self):
         self.session.target()
@@ -296,7 +395,7 @@ class DuplicateTab(PanelOwner):
         except BaseException:
             self.session.discard()
             raise
-        self.shell.set_status(self.panel.summary(plan) + ". Preview ready.")
+        self.say(self.panel.summary(plan) + ". Preview ready.")
 
     def close(self):
         if hasattr(self, "session"):
@@ -310,10 +409,26 @@ class CoordinatesTab(PanelOwner):
     def __init__(self, shell, package, preview):
         from fontlabapp.fontui.node_editor.coordinates import NodePanel
 
-        super().__init__(shell, NodePanel)
+        class BoundPanel(NodePanel):
+            def refresh(self):
+                super().refresh()
+                getattr(self, "on_state", lambda: None)()
+
+            def show_error(self, error):
+                super().show_error(error)
+                getattr(self, "on_state", lambda: None)()
+
+            def apply(self):
+                super().apply()
+                getattr(self, "on_state", lambda: None)()
+
+        super().__init__(shell, BoundPanel)
         if self.panel._bound_id != package.id:
             raise ValueError("The captured font changed while opening coordinates.")
         self.preview_view, self.shell = preview, shell
+        self.arrange()
+        self.panel.on_state = self.sync
+        self.sync()
         self.connect(self.panel.timer.timeout, lambda *a: self.follow())
         shell.set_actions(
             self,
@@ -335,6 +450,22 @@ class CoordinatesTab(PanelOwner):
 
         self.connect(shell.tabs.currentChanged, copy_help)
 
+    def arrange(self):
+        """Left: the live glyph layer. Middle: its selected nodes and distances."""
+        panel = self.panel
+        panel.subtitle.setWordWrap(True)
+        self.inputs.addWidget(panel.subtitle)
+        self.inputs.addStretch(1)
+        self.process.addWidget(panel.nodes, 2)
+        self.process.addWidget(QtGui.QLabel("Between consecutive selected nodes"))
+        self.process.addWidget(panel.pairs, 1)
+
+    def sync(self):
+        self.relay((str(value(self.panel.status, "text")),))
+
+    def show_state(self, text):
+        self.say(text)
+
     def follow(self):
         try:
             if value(self.shell.tabs, "currentWidget") is not self.widget:
@@ -344,7 +475,7 @@ class CoordinatesTab(PanelOwner):
                 self.preview_view.load(name, layer)
         except Exception as error:  # noqa: BLE001 - contain the native timer callback
             self.panel.show_error(error)
-            self.shell.set_status(str(error))
+            self.say(str(error))
 
 
 def show(parent=None):
@@ -376,7 +507,8 @@ def show(parent=None):
         # PanelOwner registers before construction can fail; add_tab must not own it twice.
         def embedded(cls):
             owner = cls(shell, package, preview)
-            return owner.widget
+            shell.children.remove(owner)  # the fly registers the tab it gets
+            return owner
 
         shell.add_tab(TabSpec("Per glyph", lambda s: embedded(DuplicateTab)))
         for title, mode in (("Duplicate nodes", "current"), ("Two handles", "handles")):

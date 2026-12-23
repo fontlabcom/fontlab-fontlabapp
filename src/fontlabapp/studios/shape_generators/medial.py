@@ -5,7 +5,7 @@
 from types import SimpleNamespace
 from typing import Any
 
-from .._kerning_ui import button, get, row, spin
+from .._kerning_ui import get, row, spin
 from ..derived_glyphs._shared import CopiesPanel
 from . import myanmar
 
@@ -37,11 +37,8 @@ class MedialPanel(CopiesPanel):
         )
 
     def add_buttons(self, footer: Any) -> None:
-        button(
-            self.widget,
-            footer,
-            "Use selection",
-            self.contain(self.reselect),
+        self.build_selection(
+            self.page.inputs,
             "Uses one selected five-contour glyph as the medial ra template. "
             "With no selection, uses the glyph for U+103C.",
         )

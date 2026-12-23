@@ -98,6 +98,8 @@ def prepare(rows: Sequence[Any], widths: dict[str, int]) -> list[Any]:
 class TabularPanel(CopiesPanel):
     """Extra width, shared widths in the subtitle, dry run, consent, Create glyphs."""
 
+    SHOWS_INTRO = True
+
     NOUN = "figures"
     UNDO = "create tabular figures"
 

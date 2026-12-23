@@ -24,7 +24,7 @@ from fontlabapp.core.sharing import sharing_operation
 from fontlabapp.qt.help import set_help
 
 from .._kerning import ERRORS, NO_FONT
-from .._kerning_ui import AUTO_BASES_HELP, Panel, button, check, label as text_label
+from .._kerning_ui import AUTO_BASES_HELP, BarText, Panel, button, check
 from ..transform_studio.native import snapshot
 
 APP = "Derived Glyphs"
@@ -140,6 +140,37 @@ def _drawing(package: Any, name: str) -> tuple:
     return name, getattr(glyph, "id", getattr(glyph, "fgGlyphId", id(glyph))), layers
 
 
+#: Longer result text does not fit the action bar; its tooltip keeps all of it.
+BAR_CHARS = 240
+
+
+def bar_text(text: str) -> str:
+    if len(text) <= BAR_CHARS:
+        return text
+    return f"{text[:BAR_CHARS].rsplit(', ', 1)[0]} …"
+
+
+class Result(BarText):
+    """The count or result of a task, shown in the action bar, with its F1 text."""
+
+    _tip = ""
+
+    def setToolTip(self, text: str) -> None:  # noqa: N802 - as a QLabel
+        self._tip = text
+
+    def toolTip(self) -> str:  # noqa: N802 - as a QLabel
+        return self._tip
+
+    def show(self) -> None:
+        if not (self._text and self.panel.active()):
+            return
+        short = bar_text(self._text)
+        self.panel.tool.say(short)
+        label = getattr(self.panel.tool.shell, "status", None)
+        if hasattr(label, "setToolTip"):
+            label.setToolTip(self._text if short != self._text else "")
+
+
 class PlanPanel(Panel):
     """Controls, dry-run table, optional consent, status, one Apply button."""
 
@@ -154,6 +185,8 @@ class PlanPanel(Panel):
     CONSENT = ""
     SELECTION = True
     NOUN = "glyphs"
+    #: True shows ``intro`` above the settings; else the areas and F1 say it.
+    SHOWS_INTRO = False
 
     def __init__(self, tool: Any) -> None:
         super().__init__(tool)
@@ -164,6 +197,9 @@ class PlanPanel(Panel):
         self.rows: list[Any] = []
         self.key: Any = None
         self.masters: list[str] = []
+        self.names_caption = self.names_list = None
+        if self.SELECTION:
+            self.build_selection(self.page.inputs)
         self.form = QtGui.QVBoxLayout()
         self.layout.addLayout(self.form)
         self.build_controls(self.form)
@@ -186,29 +222,50 @@ class PlanPanel(Panel):
             "Filter",
             "Show rows containing this text in any column. Hidden rows still count when you apply.",
         )
-        footer = QtGui.QHBoxLayout()
-        self.layout.addLayout(footer)
-        self.buttons = QtGui.QHBoxLayout()
-        footer.addLayout(self.buttons)
-        if self.SELECTION:
-            self.selection_button = button(
-                self.widget,
-                self.buttons,
-                "Use selection",
-                self.contain(self.reselect),
-                f"List the {self.NOUN} selected in the Font window now. This clears permission to rebuild automatic glyphs.",
-            )
+        self.buttons = QtGui.QHBoxLayout()  # a script's own buttons; see add_buttons
+        self.layout.addLayout(self.buttons)
         self.add_buttons(self.buttons)
-        self.status = text_label(self.widget, footer)
+        self.status = Result(self)
+        # The action bar shows Apply. This one carries the label, help and state.
         self.apply_button = button(
             self.widget,
-            footer,
+            self.buttons,
             self.ACTION,
             lambda: self.run(self.apply),
             self.APPLY_HELP,
         )
+        self.apply_button.hide()
         self.apply_button.setEnabled(False)
         self.ready = True
+
+    def build_selection(self, layout: Any, help: str = "") -> None:
+        """The glyphs the task works on, in the left area."""
+        self.names_caption = QtGui.QLabel("Selected glyphs", self.widget)
+        layout.addWidget(self.names_caption)
+        self.names_list = QtGui.QListWidget(self.widget)
+        set_help(
+            self.names_list,
+            "Selected glyphs",
+            f"The {self.NOUN} the task works on, as selected in the Font window.",
+        )
+        layout.addWidget(self.names_list, 1)
+        self.selection_button = button(
+            self.widget,
+            layout,
+            "Use selection",
+            self.contain(self.reselect),
+            help
+            or f"List the {self.NOUN} selected in the Font window now. This clears permission to rebuild automatic glyphs.",
+        )
+
+    def show_names(self) -> None:
+        if self.names_list is None:
+            return
+        names = self.names or []
+        self.names_caption.setText(f"Selected glyphs ({len(names)})")
+        self.names_list.clear()
+        for name in names:
+            self.names_list.addItem(name)
 
     # ------------------------------------------------------------ hooks
     def build_controls(self, form: Any) -> None:
@@ -255,6 +312,11 @@ class PlanPanel(Panel):
             " …" if len(names) > SHOWN_NAMES else ""
         )
         return f"{plural(len(names), 'glyph')}: {shown}" if names else ""
+
+    def show_intro(self) -> None:
+        self.subtitle.setText(self.intro())
+        if not self.SHOWS_INTRO:
+            self.subtitle.hide()
 
     def pending(self, todo: list[Any]) -> str:
         return f"{plural(len(todo), 'glyph')} to create"
@@ -319,11 +381,14 @@ class PlanPanel(Panel):
         except ERRORS as error:
             self.rows, self.key = [], None
             self.grid.set_rows([])
+            self.show_names()
             self.subtitle.setText(str(error))
-            self.status.setText("")
+            self.subtitle.hide()  # the action bar says it
+            self.status.setText(str(error))
             self.apply_button.setEnabled(False)
             return
-        self.subtitle.setText(self.intro())
+        self.show_names()
+        self.show_intro()
         self.grid.set_rows([self.cells(row) for row in self.rows[:MAX_ROWS]])
         todo = [row for row in self.rows if self.is_ready(row)]
         more = (
@@ -390,7 +455,7 @@ class PlanPanel(Panel):
 
     def say(self, text: str) -> None:
         self.status.setText(text)
-        self.tool.say(text)
+        self.tool.say(bar_text(text))
 
 
 __all__ = [

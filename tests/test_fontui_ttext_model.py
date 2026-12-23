@@ -1,6 +1,8 @@
 # this_file: tests/test_fontui_ttext_model.py
 """TText model: line notation, masters per line and glyph, kerning, layout and selection."""
 
+from types import SimpleNamespace
+
 import pytest
 from _tmetrics_fakes import TwoLayerFont
 
@@ -81,6 +83,20 @@ def test_layout_when_one_line_then_grows_with_the_pane():
     assert large.scale > small.scale * 2
     assert len(large.baselines) == 1
     assert all(MARGIN <= x < 900 for x, _ in large.origins)
+
+
+@pytest.mark.parametrize(("height", "fits"), [(1000.0, True), (9000.0, False)])
+def test_layout_when_tall_accent_then_room_for_it_but_not_for_a_stray_contour(
+    monkeypatch, height, fits
+):
+    outline = SimpleNamespace(bounds=(0.0, 0.0, 500.0, height))
+    monkeypatch.setattr(TTextModel, "outline", lambda self, item: outline)
+    made = model("A")
+    shown = made.layout(900, 200)
+    ink_top = shown.baselines[0] - height * shown.scale
+    assert (ink_top >= 0) is fits
+    assert made.top <= made.metrics.top + 0.35 * made.metrics.upm
+    assert shown.scale * (made.top - made.bottom) == pytest.approx(200 - 2 * MARGIN)
 
 
 def test_layout_when_long_text_then_breaks_and_fits():

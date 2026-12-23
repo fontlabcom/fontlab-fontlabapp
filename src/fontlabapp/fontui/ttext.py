@@ -352,10 +352,10 @@ class TText(TGlyph):
         index = self.lines_model.selected
         if index is None or index >= len(self.text_layout.origins):
             return
-        scale, metrics = self.text_layout.scale, self.lines_model.metrics
+        scale, model = self.text_layout.scale, self.lines_model
         _x, baseline = self.text_layout.origins[index]
-        over = baseline - metrics.top * scale
-        under = baseline - metrics.bottom * scale - self._size()[1]
+        over = baseline - model.top * scale
+        under = baseline - model.bottom * scale - self._size()[1]
         if over < 0 or under > 0:
             self.scroll_y = max(self.scroll_y + (over if over < 0 else under), 0.0)
             self._layout_lines()

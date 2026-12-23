@@ -6,13 +6,11 @@ from typing import Any
 
 from PythonQt import QtCore, QtGui
 
-from fontlabapp.fontui.lifecycle import Owned
 from fontlabapp.guides.rewrite import studio as model
 from fontlabapp.qt.compact import frameless
 from fontlabapp.qt.help import set_help
 from fontlabapp.qt.polish import fit_columns
 from fontlabapp.studios._kerning_ui import (
-    SCOPE_HELP,
     check,
     combo,
     debounce_text,
@@ -20,6 +18,7 @@ from fontlabapp.studios._kerning_ui import (
     row,
     spin,
 )
+from fontlabapp.ui import FlyPage
 
 
 class _SelectionCheck(QtGui.QWidget):
@@ -43,19 +42,22 @@ class _SelectionCheck(QtGui.QWidget):
         return False
 
 
-class Tab(Owned):
+class Tab(FlyPage):
     columns = ("Glyph · master", "Action", "X", "Y", "Angle °", "Name")
     dirty = False
     accepted = None
     scope = None
+    _master_state = None
     editing = False
     text_timer = None
     snapshot = None
     row_limit = None
+    bar_buttons: tuple = ()
 
     def __init__(self, shell: Any) -> None:
         super().__init__(shell.tabs)
         self.shell = shell
+        self._name_controls()
         self.controls()
         self.table = QtGui.QTableWidget(0, len(self.columns), self.widget)
         self.table.setHorizontalHeaderLabels(list(self.columns))
@@ -63,10 +65,10 @@ class Tab(Owned):
         self.table.setAlternatingRowColors(True)
         self.table.setSelectionBehavior(QtGui.QAbstractItemView.SelectRows)
         self.table.setSelectionMode(QtGui.QAbstractItemView.SingleSelection)
-        self.layout.addWidget(frameless(self.table), 1)
+        self.process.addWidget(frameless(self.table), 1)
         self.empty = QtGui.QLabel(self.widget)
         self.empty.setAlignment(QtCore.Qt.AlignCenter)
-        self.layout.addWidget(self.empty, 1)
+        self.process.addWidget(self.empty, 1)
         self.empty.hide()
         if self.editing:
             self.connect(self.table.itemChanged, self.changed)
@@ -83,17 +85,41 @@ class Tab(Owned):
             apply_label=self.action,
             ready=lambda: self.accepted is not None,
             dirty=lambda: self.dirty,
+            more=self.bar_buttons,
         )
 
-    def controls(self) -> None:
-        self.scope = row(
-            self.widget,
-            self.layout,
-            "Masters",
-            combo(self.widget, ["Current master", "All masters"]),
-            SCOPE_HELP,
+    def _name_controls(self) -> None:
+        """The glyphs of the last preview, at the top of the left area."""
+        self.names_caption = QtGui.QLabel("Selected glyphs", self.widget)
+        self.inputs.addWidget(self.names_caption)
+        self.names_list = QtGui.QListWidget(self.widget)
+        set_help(
+            self.names_list,
+            "Selected glyphs",
+            "The glyphs of the last preview. Change the selection in FontLab, then "
+            "preview again.",
         )
-        self.connect(self.scope.currentIndexChanged, self.replan)
+        self.inputs.addWidget(self.names_list, 1)
+
+    def show_names(self) -> None:
+        if self.snapshot is not None:
+            names = self.snapshot.names
+        else:  # Copy and Edit keep no snapshot: read the selection
+            try:
+                package = self.shell.package()
+                glyphs = [] if package is None else model.guides.selected_glyphs(package)
+                names = tuple(glyph.name for glyph in glyphs)
+            except Exception:  # noqa: BLE001 - the status line already has the reason
+                names = ()
+        self.names_caption.setText(f"Selected glyphs ({len(names)})")
+        self.names_list.clear()
+        for name in names:
+            self.names_list.addItem(name)
+
+    def controls(self) -> None:
+        self.scope = self.add_masters(
+            mode="one or all", title="Master", on_change=self.replan
+        )
 
     def show_hint(self, text: str) -> None:
         self.empty.setText(text)
@@ -125,10 +151,11 @@ class Tab(Owned):
             raise ValueError("Open a font first.")
         masters = tuple(package.masters)
         if self.scope is not None:
-            self.scope.setItemText(0, f"Current master ({package.master})")
-            self.scope.setItemText(1, f"All masters ({len(masters)})")
-            if not get(self.scope.currentIndex):
-                masters = (package.master,)
+            state = (masters, package.master)
+            if state != self._master_state:  # never refill from on_change
+                self.scope.follow(masters, package.master)
+                self._master_state = state
+            masters = tuple(self.scope.names())
         return model.run(
             package, *self.settings(package, masters), expected, self.snapshot
         )
@@ -163,6 +190,7 @@ class Tab(Owned):
         self.text_timer.stop()
         self.snapshot = self.accepted = None
         self.table.setRowCount(0)
+        self.show_names()
         self.show_hint(message)
         self.shell.set_status(message)
 
@@ -202,6 +230,7 @@ class Tab(Owned):
                 self.table.setRowCount(0)
                 self.show_hint("")
             message = str(error)
+        self.show_names()
         self.shell.set_status(message)
 
     def close(self) -> None:
@@ -227,29 +256,29 @@ class Copy(Tab):
     def controls(self) -> None:
         self.source = row(
             self.widget,
-            self.layout,
+            self.inputs,
             "From",
             combo(self.widget, []),
             "Read glyph guides from this master for every selected glyph.",
         )
         self.targets = row(
             self.widget,
-            self.layout,
+            self.inputs,
             "To",
             QtGui.QListWidget(self.widget),
             "Tick the masters to receive guides. The source master stays unchanged.",
         )
-        self.targets.setFixedHeight(78)
+        self.targets.setFixedHeight(140)
         self.mode = row(
             self.widget,
-            self.layout,
+            self.process,
             "Mode",
             combo(self.widget, ["Add", "Replace"]),
             "Add keeps existing guides. Replace removes target guides absent from the source. Both preserve hints.",
         )
         self.scale = QtGui.QCheckBox("Scale X by advance width", self.widget)
         self.scale.setChecked(True)
-        self.layout.addWidget(self.scale)
+        self.process.addWidget(self.scale)
         set_help(
             self.scale,
             "Scale X by advance width",
@@ -308,14 +337,14 @@ class Clear(Tab):
         super().controls()
         self.direction = row(
             self.widget,
-            self.layout,
+            self.process,
             "Direction",
             combo(self.widget, model.rewrite.DIRECTIONS),
             "Remove only glyph guides in this direction. Hints stay in place.",
         )
         self.name = row(
             self.widget,
-            self.layout,
+            self.process,
             "Name contains",
             QtGui.QLineEdit(self.widget),
             "Matches any part of the guide name, ignoring case. Leave blank for all names.",
@@ -342,13 +371,13 @@ class Create(Tab):
         page = QtGui.QWidget(self.widget)
         layout = QtGui.QVBoxLayout(page)
         layout.setContentsMargins(0, 0, 0, 0)
-        self.layout.addWidget(page)
+        self.process.addWidget(page)
         return page, layout
 
     def controls(self) -> None:
         self.kind = row(
             self.widget,
-            self.layout,
+            self.process,
             "Create",
             combo(
                 self.widget,
@@ -519,7 +548,7 @@ class Create(Tab):
 
     def run(self, expected: tuple | None = None) -> model.Plan:
         kind = get(self.kind.currentIndex)
-        self.scope.setEnabled(kind != 1)
+        self.scope.widget.setEnabled(kind != 1)
         self.grid_page.setVisible(kind == 0)
         self.named_page.setVisible(kind == 2)
         self.metric_page.setVisible(kind == 3)
@@ -569,8 +598,8 @@ class Edit(Tab):
 
     def controls(self) -> None:
         super().controls()
-        line = QtGui.QHBoxLayout()
-        self.layout.addLayout(line)
+        line = QtGui.QHBoxLayout()  # + and − of the table stay at the table
+        self.process.addLayout(line)
         for title, callback, text in (
             (
                 "Add guide",
@@ -591,7 +620,11 @@ class Edit(Tab):
             button = QtGui.QPushButton(title, self.widget)
             set_help(button, title, text)
             self.connect(button.clicked, callback)
-            line.addWidget(button)
+            if title == "Revert":
+                self.bar_buttons = (button,)
+                self.revert_button = button
+            else:
+                line.addWidget(button)
             if title == "Add guide":
                 self.add_button = button
                 button.setEnabled(False)
@@ -601,7 +634,7 @@ class Edit(Tab):
         self.show_hint("" if get(self.table.rowCount) else self.start_hint)
         self.dirty = True
         self.accepted = None
-        self.scope.setEnabled(False)
+        self.scope.widget.setEnabled(False)
         self.shell.set_status("Preview the edited guides before applying.")
 
     def add(self, *args: Any) -> None:
@@ -632,7 +665,7 @@ class Edit(Tab):
     def run(self, expected: tuple | None = None) -> model.Plan:
         if not self.dirty:
             self.add_button.setEnabled(False)
-            self.scope.setEnabled(True)
+            self.scope.widget.setEnabled(True)
         plan = super().run(expected)
         if self.dirty and plan.facts[:-1] != self.original:
             raise ValueError(

@@ -159,11 +159,12 @@ class DefaultFiguresPanel(PlanPanel):
         form.addLayout(line)
         form_row(
             self.widget,
-            line,
+            self.page.inputs,
             "Figure set",
             self.figure_family,
             "Choose a complete set from zero to nine for the whole font. FontLab remembers this choice.",
         )
+        self.page.inputs.addStretch(1)  # keeps the choice at the top
         self.replace_contours = check(
             self.widget,
             line,

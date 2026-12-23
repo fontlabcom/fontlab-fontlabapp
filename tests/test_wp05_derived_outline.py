@@ -39,7 +39,7 @@ def test_effect_tabs_preview_and_stale_refusal(opened, monkeypatch):
         panel.refresh()
         assert panel.grid.rows[0].glyph_name == "A"
         assert panel.settings() == values
-        panel.scope.setCurrentIndex(1)
+        panel.master_input.all_box.setChecked(True)
         assert panel.plan(app.pkg, None) == [row]
         row.layer.version = 2
         assert not panel.apply()
@@ -106,7 +106,7 @@ def test_outline_shell_actions_preview_and_cleanup(opened, monkeypatch):
             *module.TITLES,
         ]
         assert shell.about.text()
-        assert len(shell._actions) == 1
+        assert len({id(a) for a in shell._actions.values()}) == 1  # one bound task
         shell.tabs.setCurrentIndex(module.TITLES.index("Placeholders"))
         panel = shell.derived_glyphs_tool.views[0].__self__
         panel.row_chosen("H", "Bold")
@@ -449,6 +449,49 @@ def test_effect_and_copy_base_opt_ins_warn_about_undo(opened):
     effects = importlib.import_module(fixtures.PKG + ".effects")
     for panel in (effects.EffectsPanel(app.tool, "shadow"), app.panels["Small caps"]):
         assert "Undo cannot restore their previous anchors and locks" in panel.consent.statusTip()
+
+
+def test_tasks_when_shown_then_fly_areas_bar_status_and_refusal(opened, studio_qt):
+    from PySide6.QtWidgets import QComboBox
+
+    app = opened(selection=("A", "zero"))
+    outline = importlib.import_module(fixtures.PKG + ".outline")
+    shell = outline.show(
+        package=lambda: app.pkg, font=lambda: "font", preview=lambda *_: None
+    )
+    studio_qt.owned.append(shell)
+    panel = shell.derived_glyphs_tool.views[3].__self__
+    assert [panel.names_list.item(i).text() for i in range(2)] == ["A", "zero"]
+    assert panel.apply_button.isHidden()
+    assert "to create" in shell.status.text()
+    selector = shell.tabs.currentWidget().findChild(QComboBox, "Task")
+    original = app.pkg
+    app.pkg = NS(id=999)
+    selector.setCurrentIndex(1)
+    other = shell.derived_glyphs_tool.views[4].__self__
+    other.contain(other.refresh)()
+    assert "font changed" in shell.status.text()
+    app.pkg = original
+
+
+def test_effect_master_when_changed_then_preview_is_stale(opened, studio_qt):
+    app = opened(selection=("A",))
+    outline = importlib.import_module(fixtures.PKG + ".outline")
+    shell = outline.show(
+        package=lambda: app.pkg, font=lambda: "font", preview=lambda *_: None
+    )
+    studio_qt.owned.append(shell)
+    shell.tabs.setCurrentIndex(outline.TITLES.index("Effects"))
+    panel = next(
+        v.__self__
+        for v in shell.derived_glyphs_tool.views
+        if getattr(v.__self__, "mode", "") == "shadow"
+    )
+    shell.preview_button.click()
+    assert shell.apply_button.isEnabled()
+    panel.master_input.all_box.setChecked(True)
+    assert not shell.apply_button.isEnabled()
+    fixtures.unchanged(app)
 
 
 def test_failed_first_visit_cannot_apply_previous_task(opened, studio_qt):

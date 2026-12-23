@@ -307,9 +307,9 @@ class PlaceholdersPanel(PlanPanel):
     def build_controls(self, form: Any) -> None:
         self.text = QtGui.QPlainTextEdit()
         self.text.setPlaceholderText("e.g.  A.alt  ampersand.ss01  Ω  ₿")
-        self.text.setMaximumHeight(90)
         self.text.setAccessibleName("Glyph names or characters")
-        form.addWidget(self.text)
+        self.page.inputs.addWidget(QtGui.QLabel("New glyphs", self.widget))
+        self.page.inputs.addWidget(self.text, 1)
         set_help(
             self.text,
             "Glyph names or characters",

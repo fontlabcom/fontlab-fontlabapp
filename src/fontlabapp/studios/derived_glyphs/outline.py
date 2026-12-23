@@ -118,7 +118,7 @@ def _actions(panel: Any) -> dict:
         panel.preview_button.hide()
     if isinstance(panel, DefaultFiguresPanel):
         panel.check_button.hide()
-    button(
+    discard = button(
         panel.widget,
         panel.buttons,
         "Discard preview",
@@ -126,6 +126,7 @@ def _actions(panel: Any) -> dict:
         "Clear this preview and read the glyphs again. Your settings stay as they are.",
     )
     return dict(
+        more=(discard,),
         refresh=refresh,
         preview=preview,
         apply=apply,

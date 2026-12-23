@@ -156,6 +156,7 @@ def test_statistics_scope_flags_selection_and_row_identity(compatibility, monkey
     tab.refresh()
     assert tab.table.rows[-1].values[1:3] == ("auto", "auto")
     app.live[0] = None
+    app.shell.tabs.setCurrentIndex(2)  # each tab keeps its own status text
     tab.guard_refresh()
     assert tab.accepted is None and "font" in app.shell.status.text()
     tab.row_selected("A", "Bold")
@@ -393,3 +394,24 @@ def test_make_compatible_skips_glyph_if_other_master_unwritable(compatibility, f
     replace_text(tab.glyphs_field, "E")
     tab.preview_changes()
     assert not tab.ready() and "E" in tab.studio.status and "Bold" in tab.studio.status
+
+
+def test_read_tabs_when_shown_then_areas_and_one_refresh(compatibility):
+    from fontlabapp.qt.help import missing_help
+    from PySide6 import QtWidgets
+
+    shell = compatibility.shell
+    order, stats = shell.read_tabs
+    for index, tab, blue in (
+        (0, order, shell.refresh_button),
+        (2, stats, shell.apply_button),
+    ):
+        shell.tabs.setCurrentIndex(index)
+        assert sorted(tab.areas) == ["inputs", "process"]
+        assert tab.widget.findChildren(QtWidgets.QPushButton) == []
+        assert missing_help(shell.widget) == []
+        # Preview did the same as Refresh on these read-only tabs.
+        assert not shell.preview_button.isVisibleTo(shell.widget)
+        assert shell.refresh_button.isVisibleTo(shell.widget)
+        assert blue.isDefault()
+    assert order.glyph_name() == "A"

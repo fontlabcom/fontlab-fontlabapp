@@ -12,7 +12,7 @@ from fontlabapp.core import linked_metrics as links
 from fontlabapp.fontui import outline_generators_backends
 from fontlabapp.qt.help import set_help
 
-from .._kerning_ui import Panel, button, check, combo, get, row, spin
+from .._kerning_ui import Panel, button, check, get, row, spin
 from ..derived_glyphs._shared import plural
 from ..transform_studio.native import snapshot
 
@@ -80,6 +80,7 @@ class GeneratorPanel(Panel):
         self.plan = None
         self.baseline = None
         self.cache = {}
+        self.build_inputs()
         per_row = 2 if mode == "sansomatic" else 3
         for index, (title, low, high, value, decimals) in enumerate(SETTINGS[mode]):
             if index % per_row == 0:
@@ -96,23 +97,11 @@ class GeneratorPanel(Panel):
             control.setMaximumWidth(90 if title == "Seed" else 80)
             self.controls.append(control)
             row(self.widget, line, title, control, FIELD_HELP[title])
-        scope = QtGui.QHBoxLayout()
-        self.layout.addLayout(scope)
-        self.scope = combo(
-            self.widget, ["Current master", "All masters"], self.contain(self.refresh)
-        )
-        self.scope.setCurrentIndex(1)
-        row(
-            self.widget,
-            scope,
-            "Masters",
-            self.scope,
-            "Changes the selected glyphs in the master active when the window opened, "
-            "or in every master.",
-        )
+        options = QtGui.QHBoxLayout()
+        self.layout.addLayout(options)
         self.compatible = check(
             self.widget,
-            scope,
+            options,
             services.writer.COMPATIBLE_LABEL,
             True,
             self.contain(self.refresh),
@@ -121,13 +110,14 @@ class GeneratorPanel(Panel):
         )
         self.bases = check(
             self.widget,
-            self.layout,
+            options,
             "Edit composite bases",
             False,
             self.contain(self.refresh),
             "Also edits bases of automatic composites. Rebuilding these composites "
             "can lose anchors or locks that Undo cannot restore.",
         )
+        options.addStretch(1)
         self.grid = self.table(
             ["Glyph", "Master", "Item", "Now", "After"], self.contain(self.chosen)
         )
@@ -143,23 +133,15 @@ class GeneratorPanel(Panel):
             "Compare the outlines before and after the change, or see why a layer "
             "will be skipped. Select a row to see its glyph in that master.",
         )
-        actions = QtGui.QHBoxLayout()
-        self.layout.addLayout(actions)
-        button(
-            self.widget,
-            actions,
-            "Use selection",
-            self.contain(self.reselect),
-            "Replaces this list with the glyphs selected in the Font window. "
-            "Discards the preview and turns off editing of composite bases.",
-        )
-        button(
-            self.widget,
-            actions,
+        self.discard_button = QtGui.QPushButton("Discard preview", self.widget)
+        set_help(
+            self.discard_button,
             "Discard preview",
-            self.contain(self.discard),
             "Reads the same glyphs again with your current settings. "
             "Preview again before applying.",
+        )
+        self.page.connect(
+            self.discard_button.clicked, lambda *args: self.contain(self.discard)()
         )
         self.tool.shell.set_actions(
             self.widget,
@@ -169,7 +151,39 @@ class GeneratorPanel(Panel):
             ready=self.ready,
             dirty=self.dirty,
             apply_label="Build" if mode == "sansomatic" else "Apply Changes",
+            more=(self.discard_button,),
         )
+
+    def build_inputs(self) -> None:
+        """Glyphs and masters in the left area."""
+        inputs = self.page.inputs
+        self.names_caption = QtGui.QLabel("Selected glyphs", self.widget)
+        inputs.addWidget(self.names_caption)
+        self.names_list = QtGui.QListWidget(self.widget)
+        set_help(
+            self.names_list,
+            "Selected glyphs",
+            "The glyphs the task changes, as selected in the Font window.",
+        )
+        inputs.addWidget(self.names_list, 1)
+        button(
+            self.widget,
+            inputs,
+            "Use selection",
+            self.contain(self.reselect),
+            "Replaces this list with the glyphs selected in the Font window. "
+            "Discards the preview and turns off editing of composite bases.",
+        )
+        self.masters_input("one or all", title="Master")
+        self.follow_masters()
+        self.master_input.all_box.setChecked(True)
+
+    def show_names(self) -> None:
+        names = self.names or []
+        self.names_caption.setText(f"Selected glyphs ({len(names)})")
+        self.names_list.clear()
+        for name in names:
+            self.names_list.addItem(name)
 
     def values(self) -> tuple:
         return tuple(get(control.value) for control in self.controls)
@@ -192,7 +206,7 @@ class GeneratorPanel(Panel):
         package = self.tool.shell.package()
         if package is None:
             raise ValueError("Open a font and select glyphs first.")
-        masters = self.tool.scope(bool(get(self.scope.currentIndex)))
+        masters = self.master_input.names()
         if self.names is None:
             self.names = self.tool.selected_names()
         glyphs = [package.findName(name) for name in self.names]
@@ -233,6 +247,7 @@ class GeneratorPanel(Panel):
         if not hasattr(self, "grid"):
             return
         self.plan, _, self.key = self.build_plan()
+        self.show_names()
         identities = {
             f"{name} · {master}": (name, master)
             for name in self.names
@@ -253,7 +268,9 @@ class GeneratorPanel(Panel):
             summary = self.plan.problems[0]
         else:
             summary = f"{plural(self.plan.edits, 'change')} for {plural(len(self.names), 'selected glyph')}"
-        self.subtitle.setText(summary)
+        # A problem stays above the settings; a count is only status text.
+        self.subtitle.setText("" if self.names and not self.plan.problems else summary)
+        self.tool.shell.set_status(summary, self.widget)
         if self.baseline is None:
             self.baseline = self.key
 
@@ -284,7 +301,7 @@ class GeneratorPanel(Panel):
             return False
         _, masters, _, *settings = self.accepted
         return self.key == self.accepted and (masters, settings) == (
-            tuple(self.tool.scope(bool(get(self.scope.currentIndex)))),
+            tuple(self.master_input.names()),
             [self.values(), self.compatible.isChecked(), self.bases.isChecked()],
         )
 

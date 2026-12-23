@@ -186,7 +186,7 @@ def test_edit_first_glyph_all_masters_and_stale_refusal(studio):
     shell = studio.shell
     shell.tabs.setCurrentIndex(1)
     tab = shell.children[1]
-    tab.scope.setCurrentIndex(1)
+    tab.scope.all_box.setChecked(True)
     tab.table.item(0, 1).setText("nan")
     shell.preview_button.click()
     assert "finite" in shell.status.text()
@@ -232,7 +232,7 @@ def test_grid_live_outline_frame_and_failed_paint_disarms_apply(studio, monkeypa
     shell.tabs.setCurrentIndex(2)
     tab = shell.children[2]
     view = tab.grid_preview
-    tab.scope.setCurrentIndex(1)
+    tab.scope.all_box.setChecked(True)
     for field, number in zip(tab.numbers, (11, 80, 3), strict=True):
         field.setValue(number)
     assert view.path.boundingRect() == outline.boundingRect()
@@ -343,7 +343,7 @@ def test_named_guide_lists_font_guides_and_adds_once_per_target(studio):
     tab.guide_name.setText("  Crossbar  ")
     tab.position.setValue(432)
     assert tab.table.rowCount() == 2 and float(tab.table.item(0, 4).text()) == 432
-    tab.scope.setCurrentIndex(1)
+    tab.scope.all_box.setChecked(True)
     tab.direction.setCurrentIndex(1)
     assert tab.table.rowCount() == 4 and missing_help(tab.widget) == []
     shell.apply_button.click()
@@ -385,7 +385,7 @@ def test_metric_presets_use_each_master_and_guard_against_changed_levels(
     for label in ("Baseline", "Ascender"):
         tab.metric_checks[label].setChecked(True)
     tab.offset.setValue(17)
-    tab.scope.setCurrentIndex(1)
+    tab.scope.all_box.setChecked(True)
     with monkeypatch.context() as patch:
         patch.setattr(
             sys.modules["fontlab"],
@@ -434,7 +434,7 @@ def test_grid_skips_matches_and_refuses_automatic_dependants(studio):
     shell.tabs.setCurrentIndex(2)
     tab = shell.children[2]
     tab.numbers[2].setValue(1)
-    tab.scope.setCurrentIndex(1)
+    tab.scope.all_box.setChecked(True)
     assert shell.apply_button.isEnabled(), shell.status.text()
     assert [tab.table.item(i, 1).text() for i in (4, 5)] == ["Grid H 1", "Grid V 1"]
     assert [tab.table.item(i, 0).text() for i in range(8)] == [
@@ -513,7 +513,7 @@ def test_rewrite_refuses_replaced_destination(studio, index, replaced):
 def test_edit_ignores_changes_outside_edited_master(studio, all_masters, lock):
     studio.shell.tabs.setCurrentIndex(1)
     if all_masters:
-        studio.shell.children[1].scope.setCurrentIndex(1)
+        studio.shell.children[1].scope.all_box.setChecked(True)
     layer = preview_rewrite(studio, 1)
     other = studio.a.layers[1]
     other.id += 100
@@ -605,7 +605,7 @@ def test_edit_skips_locked_master_and_refuses_newly_unlocked_master(studio):
     shell = studio.shell
     shell.tabs.setCurrentIndex(1)
     tab = shell.children[1]
-    tab.scope.setCurrentIndex(1)
+    tab.scope.all_box.setChecked(True)
     assert tab.table.rowCount() == 1 and "Regular" in shell.status.text()
     tab.table.item(0, 4).setText("Bar")
     shell.preview_button.click()
@@ -844,7 +844,7 @@ def test_create_limits_display_but_rechecks_and_writes_hidden_rows(studio, monke
     shell.tabs.setCurrentIndex(2)
     tab = shell.children[2]
     tab.kind.setCurrentIndex(3)
-    tab.scope.setCurrentIndex(1)
+    tab.scope.all_box.setChecked(True)
     assert tab.table.rowCount() == 500
     assert "500 of 510" in shell.status.text() and "510 eligible" in shell.status.text()
     last = glyphs[-1].layers[1]
@@ -905,3 +905,30 @@ def test_copy_and_edit_ignore_unrelated_auto_changes(studio, index):
     studio.b.layers[1].autoLayer = True
     shell.apply_button.click()
     assert len(studio.history) == 1
+
+
+def test_tabs_when_shown_then_fly_areas_and_edit_actions_in_bar(studio):
+    shell = studio.shell
+    for index, tab in enumerate(shell.children[:4]):
+        shell.tabs.setCurrentIndex(index)
+        assert {"inputs", "process"} <= set(tab.areas)
+        assert tab.names_caption.text() == f"Selected glyphs ({tab.names_list.count()})"
+        assert tab.names_list.count() == 2
+    edit = shell.children[1]
+    shell.tabs.setCurrentIndex(1)
+    assert edit.bar_buttons == (edit.revert_button,)
+    assert not edit.revert_button.isHidden()
+    assert edit.widget.isAncestorOf(edit.add_button), "+ stays with the table"
+    shell.tabs.setCurrentIndex(0)
+    assert edit.revert_button.isHidden()
+
+
+def test_master_choice_when_changed_then_the_plan_follows(studio):
+    shell = studio.shell
+    shell.tabs.setCurrentIndex(3)
+    tab = shell.children[3]
+    assert tab.scope.names() == [tab.scope.current()]
+    before = tab.accepted
+    tab.scope.all_box.setChecked(True)
+    assert len(tab.scope.names()) > 1
+    assert tab.accepted != before, "the accepted plan is for the new masters"

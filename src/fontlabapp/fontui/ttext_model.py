@@ -44,6 +44,8 @@ OUTLINES = ("none", "same", "master", "contour")
 MARGIN = 12.0  # px around the text
 ROW_GAP = 0.12  # gap between rows, share of the row height
 MIN_SIZE = 24.0  # px/em; smaller text scrolls instead
+EXTRA_ROOM = 0.35  # most room that tall accents add above or below a row, share of the em
+MEASURED = 60  # different glyphs measured for the height of a row
 MAX_ROWS = 40  # rows tried when the text is fitted into the pane
 _SPACES = frozenset(("space", "uni0020", "uni00A0", "nbspace", "uni2003", "emspace"))
 _DEFAULT_ONLY = " Current master:"  # the rest of a note that differs per master
@@ -213,6 +215,8 @@ class TTextModel:
     settings: Settings = field(default_factory=Settings)
     placed: tuple[Placed, ...] = ()
     metrics: Metrics = field(default_factory=Metrics)
+    top: float = 800.0  # of a row, above the baseline; see _extent
+    bottom: float = -200.0
     status: str = ""
     selected: int | None = None
     current: str | None = None  # the layer of lines without one
@@ -301,6 +305,7 @@ class TTextModel:
         """Shape all lines again with the remembered font reads."""
         self.placed, self._runs, notes = (), [], []
         self.metrics = read_metrics(self.font)
+        self.top, self.bottom = self.metrics.top, self.metrics.bottom
         if self.font is None:
             self.status = "No font"
             return
@@ -340,9 +345,30 @@ class TTextModel:
                     )
                 x += model.cells[-1].x + span
         self.placed = tuple(placed)
+        self.top, self.bottom = self._extent()
         self.status = "; ".join(notes)
         if self.selected is not None and self.selected >= len(placed):
             self.selected = len(placed) - 1 if placed else None
+
+    def _extent(self) -> tuple[float, float]:
+        """Top and bottom of a row: the font's own, or more for tall accents.
+
+        A stray contour far away must not make the text tiny, so the extra room is
+        limited, and a long text is measured by its first different glyphs.
+        """
+        top, bottom = self.metrics.top, self.metrics.bottom
+        most = self.metrics.upm * EXTRA_ROOM
+        first: dict[tuple[Any, str], Placed] = {}
+        for item in self.placed:
+            first.setdefault((item.layer, item.name), item)
+            if len(first) == MEASURED:
+                break
+        high, low = top, bottom
+        for item in first.values():
+            bounds = getattr(self.outline(item), "bounds", None)
+            if bounds is not None:
+                low, high = min(low, bounds[1]), max(high, bounds[3])
+        return min(high, top + most), max(low, bottom - most)
 
     def outline(self, item: Placed) -> Any | None:
         """The decomposed outline of ``item`` on its own layer; None when it cannot be read."""
@@ -384,7 +410,7 @@ class TTextModel:
 
     def _fit(self, lines: list[list[Placed]], width: float, height: float) -> float:
         """The largest scale at which all rows fit in ``width`` x ``height`` px."""
-        em = self.metrics.top - self.metrics.bottom
+        em = self.top - self.bottom
         count = max(len(lines), 1)
 
         def tall(rows: int) -> float:
@@ -419,14 +445,14 @@ class TTextModel:
         scale *= zoom
         fits = size is None and zoom <= 1.0
         rows = self._rows(lines, room / scale if self._breaks(lines, room / scale, fits) else 1e12)
-        em = (metrics.top - metrics.bottom) * scale
+        em = (self.top - self.bottom) * scale
         step = em * (1 + ROW_GAP)
         content = max(len(rows), 1) * step - em * ROW_GAP
         top = MARGIN + max((tall - content) / 2, 0.0) - scroll
         where: dict[int, tuple[float, float]] = {}
         baselines = []
         for number, (_, items) in enumerate(rows):
-            baseline = top + number * step + metrics.top * scale
+            baseline = top + number * step + self.top * scale
             baselines.append(baseline)
             start = min((i.x for i in items), default=0.0)
             row_width = sum(i.span for i in items) * scale
@@ -450,7 +476,7 @@ class TTextModel:
     # --- selection -------------------------------------------------------------------
     def item_at(self, layout: TextLayout, x: float, y: float) -> int | None:
         """Index of the glyph under pixel ``(x, y)``, or None."""
-        top, bottom = self.metrics.top, self.metrics.bottom
+        top, bottom = self.top, self.bottom
         pairs = zip(self.placed, layout.origins, strict=True)
         for index, (item, (left, baseline)) in enumerate(pairs):
             right = left + max(item.span, 1.0) * layout.scale

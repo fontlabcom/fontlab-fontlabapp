@@ -285,6 +285,8 @@ class MasterInput(Owned):
         self.layout.addWidget(self.caption)
         self.layout.addWidget(self.view, 1)
         self.layout.addWidget(self.all_box)
+        self.layout.addStretch(0)  # a short list leaves its room here, not in the caption
+        self.caption.setSizePolicy(QtGui.QSizePolicy.Preferred, QtGui.QSizePolicy.Fixed)
         self.all_box.setVisible(mode != "one")
         self.connect(self.view.itemChanged, lambda *args: self._ticked())
         self.connect(self.view.currentTextChanged, self._current)

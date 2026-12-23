@@ -169,7 +169,7 @@ def test_generator_modes_refusals_and_row_identity(opened, monkeypatch):
         with pytest.raises(ValueError, match="glyphs or settings changed"):
             panel.apply()
         panel.preview_plan()
-        panel.scope.setCurrentIndex(0)
+        panel.master_input.all_box.setChecked(False)
         assert not panel.ready()
         panel.preview_plan()
         panel.apply()
@@ -297,7 +297,7 @@ def test_angular_settings_and_partial_owner_cleanup(opened, monkeypatch):
     panel.run(panel.discard)
     panel.close()
     partial = module.AngularPanel.__new__(module.AngularPanel)
-    module.services.lifecycle.Owned.__init__(partial, app.shell.widget)
+    module.FlyPage.__init__(partial, app.shell.widget)
     partial.close()
 
 
@@ -434,6 +434,13 @@ def test_shape_window_help_and_selection(opened, monkeypatch, studio_qt, selecti
 
     shell.tabs.setCurrentIndex(4)
     assert "Each new glyph" in shell.apply_button.statusTip()
+    medial = next(
+        view.__self__
+        for view in shell.shape_generators_tool.views
+        if isinstance(view.__self__, app.MedialPanel)
+    )
+    # Planned while the window was built, shown when the tab is opened.
+    assert medial.status.text() and shell.status.text() == medial.status.text()
     shell.tabs.setCurrentIndex(0)
     assert "first-master" in shell.apply_button.statusTip()
     assert "exactly one selected occurrence" in shell.apply_button.statusTip()
@@ -451,4 +458,47 @@ def test_shape_window_help_and_selection(opened, monkeypatch, studio_qt, selecti
 
     assert "Select glyph layers" in empty.tabs.widget(0).findChild(QLabel).text()
     assert not empty.apply_button.isEnabled()
-    assert "Select glyphs" in empty.tabs.widget(1).findChild(QLabel).text()
+    comb = empty.tabs.widget(1).findChildren(QLabel)
+    assert any("Select glyphs" in one.text() for one in comb)
+
+
+def test_generators_when_shown_then_fly_areas_bar_and_status(
+    opened, monkeypatch, studio_qt
+):
+    from test_angularizzle_session import OwnedBackend
+    from fontlabapp.studios.shape_generators import app, panel, myanmar
+
+    fixture = opened(selection=("A",))
+    monkeypatch.setattr(panel, "snapshot", lambda layer: layer.advanceWidth)
+    source = NS(planner=lambda state: state)
+    monkeypatch.setattr(
+        panel,
+        "import_module",
+        lambda name: NS(ToolPanel=source, panel_type=lambda: source),
+    )
+    monkeypatch.setattr(
+        panel.services.writer,
+        "collect",
+        lambda *a, **k: NS(rows=[], edits=2, problems=[], work=[]),
+    )
+    monkeypatch.setattr(myanmar, "panel_type", lambda: NS(survey=lambda *a: []))
+    shell = app.show(
+        package=lambda: fixture.pkg,
+        font=lambda: None,
+        angular_backend=OwnedBackend(()),
+        preferences={},
+    )
+    studio_qt.owned.append(shell)
+    shell.tabs.setCurrentIndex(1)
+    comb = next(
+        view.__self__
+        for view in shell.shape_generators_tool.views
+        if getattr(view.__self__, "mode", "") == "comb"
+    )
+    assert comb.names_list.item(0).text() == "A"
+    assert comb.master_input.every() and len(comb.master_input.names()) == 2
+    assert not comb.discard_button.isHidden()
+    assert shell.status.text() == "2 changes for 1 selected glyph"
+    comb.master_input.all_box.setChecked(False)
+    assert comb.master_input.names() == [comb.master_input.current()]
+    assert not comb.ready()
