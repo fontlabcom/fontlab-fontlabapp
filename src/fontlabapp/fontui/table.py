@@ -20,6 +20,8 @@ from typing import Any, NamedTuple
 
 from PythonQt import QtCore, QtGui
 
+from ..qt.help import set_help
+from ..qt.polish import fit_columns
 from .lifecycle import Owned
 
 FILTER_PLACEHOLDER = "Filter"
@@ -84,13 +86,29 @@ class GlyphTable(Owned):
         self.proxy.setFilterCaseSensitivity(QtCore.Qt.CaseInsensitive)
         self.view = QtGui.QTableView(self.widget)
         self.view.setModel(self.proxy)
+        # No sort column until the user picks one: Qt would start with A at the bottom.
+        self.view.horizontalHeader().setSortIndicator(-1, QtCore.Qt.AscendingOrder)
         self.view.setSortingEnabled(True)
         self.view.setSelectionBehavior(QtGui.QAbstractItemView.SelectRows)
         self.view.setSelectionMode(QtGui.QAbstractItemView.SingleSelection)
         self.view.setEditTriggers(QtGui.QAbstractItemView.NoEditTriggers)
+        self.view.verticalHeader().setVisible(False)
         header = self.view.horizontalHeader()
         header.setSectionResizeMode(QtGui.QHeaderView.Interactive)
         header.setStretchLastSection(True)
+        set_help(
+            self.filter_box,
+            "Filter",
+            "Type a part of a name or value to list only the rows that contain it. "
+            "Clear the field to see every row again.",
+        )
+        set_help(
+            self.view,
+            "Glyph table",
+            "Click a row to see that glyph in the preview. Click a column title to sort; "
+            "drag the edge of a title to change the column width.",
+        )
+        self._fitted = False
         self.layout.addWidget(self.filter_box)
         self.layout.addWidget(self.view)
         self.connect(self.filter_box.textChanged, self.proxy.setFilterFixedString)
@@ -113,6 +131,9 @@ class GlyphTable(Owned):
                 *row.values,
             ]
             self.model.appendRow([_item(value) for value in cells])
+        if self.rows and not self._fitted:
+            self._fitted = True  # later widths are the user's
+            fit_columns(self.view)
 
     def _current_changed(self, current: Any, *args: Any) -> None:
         if self.closed or current is None or not current.isValid():

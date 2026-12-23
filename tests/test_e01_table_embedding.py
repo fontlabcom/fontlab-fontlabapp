@@ -93,6 +93,7 @@ def test_e01_when_each_profile_selected_then_tables_fit_refresh_and_close(
                 for column in range(3):
                     option = ui.QtWidgets.QStyleOptionViewItem()
                     option.initFrom(view)
+                    option.font = view.font()  # large windows use 11 px text
                     option.locale = view.locale()
                     widths = [
                         view.itemDelegate()

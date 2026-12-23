@@ -326,7 +326,7 @@ def test_shell_when_actions_then_staged_refresh_and_unaccepted_apply_refused(stu
     app.apply_button.click()
     assert seen == ["preview", "refresh", "apply"]
     app.tabs.setCurrentIndex(app.tabs.count() - 1)
-    assert app.apply_button.isHidden()
+    assert not app.apply_button.isEnabled()  # stays in place, greyed (issue 280)
     assert not app.refresh_button.isEnabled()
     app.tabs.setCurrentIndex(0)
     assert not app.apply_button.isHidden()
@@ -568,7 +568,12 @@ def test_shell_when_controls_have_minima_then_fit_initial_window(
     assert app.widget.rect().contains(app.splitter.geometry())
     if kind is not None:
         sizes = app.splitter.sizes()
-        assert sizes[0] == pytest.approx(sizes[1], abs=1)
+        text = kind == "tmetrics"
+        wanted = module.TEXT_PREVIEW_HEIGHT if text else module.GLYPH_PREVIEW_WIDTH
+        view = min(wanted, sum(sizes) // 2)
+        assert sizes[0 if text else 1] == pytest.approx(view, abs=4), (
+            "the preview opens at its own size, the controls get the rest"
+        )
         assert app.preview_layout.contentsMargins().left() == 0
         assert app.preview_layout.contentsMargins().top() == 0
         assert not isinstance(app.preview_box, module.QtGui.QFrame)
@@ -639,3 +644,88 @@ def test_shell_when_ready_check_raises_then_apply_disabled_and_error_contained(
     assert not app.apply_button.isEnabled()
     assert "Original font closed" in app.status.text()
     app.apply_button.click()
+
+
+# Layout standard of issue 280 -----------------------------------------------------------
+def _tab(module, title, *buttons):
+    panel = module.QtGui.QWidget()
+    layout = module.QtGui.QVBoxLayout(panel)
+    for button in buttons:
+        layout.addWidget(button)
+    return panel, SimpleNamespace(title=title, build=lambda app: panel)
+
+
+def test_shell_when_title_has_ampersand_then_shown_literally(studio_qt):  # noqa: F811
+    module = studio_qt.modules.appshell
+    app = shell(studio_qt, "S", tabs=[_tab(module, "Round & scale")[1]])
+    assert app.tabs.tabText(0) == "Round && scale"
+    assert app.tabs.tabText(app.tabs.count() - 1) == "About"
+
+
+def test_shell_when_no_tab_uses_an_action_then_its_button_is_hidden(studio_qt):  # noqa: F811
+    module = studio_qt.modules.appshell
+    first, spec = _tab(module, "One")
+    second, other = _tab(module, "Two")
+    app = shell(studio_qt, "S", tabs=[spec, other])
+    app.set_actions(first, refresh=lambda: None)
+    app.set_actions(
+        second, refresh=lambda: None, apply=lambda: None, ready=lambda: True
+    )
+    assert app.preview_button.isHidden(), "no tab previews"
+    assert not app.apply_button.isHidden() and not app.apply_button.isEnabled()
+    app.tabs.setCurrentIndex(1)
+    assert app.apply_button.isEnabled()
+
+
+def test_shell_when_tab_has_twins_or_own_preview_then_each_action_is_offered_once(
+    studio_qt,  # noqa: F811
+):
+    module = studio_qt.modules.appshell
+    twin = module.QtGui.QPushButton("Refresh")
+    panel, spec = _tab(module, "One", twin)
+    app = shell(studio_qt, "S", tabs=[spec])
+    app.set_actions(
+        panel,
+        refresh=lambda: None,
+        preview=lambda: None,
+        replaces=(twin,),
+        in_tab=("preview",),
+    )
+    assert twin.isHidden() and app.preview_button.isHidden()
+    assert not app.refresh_button.isHidden()
+
+
+@pytest.mark.parametrize("area", [(0, 25, 1280, 700), (100, 40, 1000, 560)])
+def test_shell_when_content_is_huge_then_frame_stays_inside_the_screen_share(
+    studio_qt,  # noqa: F811
+    monkeypatch,
+    area,
+):
+    module = studio_qt.modules.appshell
+    screen = studio_qt.QtCore.QRect(*area)
+    monkeypatch.setattr(module, "available_geometry", lambda widget: screen)
+    panel, spec = _tab(module, "One")
+    table = module.QtGui.QTableWidget(200, 30)
+    table.setSizeAdjustPolicy(module.QtGui.QAbstractItemView.AdjustToContents)
+    panel.layout().addWidget(table)
+    app = shell(studio_qt, "S", tabs=[spec])
+    app.show()
+    studio_qt.app.processEvents()
+    assert app.widget.width() <= screen.width() * module.WIDTH_SHARE + 1
+    assert app.widget.height() <= screen.height() * module.HEIGHT_SHARE + 1
+    assert screen.contains(app.widget.frameGeometry())
+
+
+def test_shell_when_built_then_own_buttons_have_help_and_table_starts_unsorted(
+    studio_qt,  # noqa: F811
+):
+    from fontlabapp.qt.help import missing_help
+
+    app = shell(studio_qt, "S")
+    assert missing_help(app.widget) == []
+    table = studio_qt.modules.table.GlyphTable(("Glyph", "Width"))
+    studio_qt.owned.append(table)
+    row = studio_qt.modules.table.GlyphRow
+    table.set_rows([row("B", None, (1,)), row("A", None, (2,)), row("C", None, (3,))])
+    shown = [table.proxy.index(i, 0).data() for i in range(3)]
+    assert shown == ["B", "A", "C"], "rows open in the order the tool gives"

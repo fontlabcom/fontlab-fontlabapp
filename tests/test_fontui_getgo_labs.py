@@ -74,7 +74,7 @@ def test_tabs_actions_and_controls_keep_parameters(lab):
 def test_read_only_tab_runs_report_without_apply(lab):
     module, shell, calls, qt = lab
     shell.tabs.setCurrentIndex(1)
-    assert shell.apply_button.isHidden()
+    assert not shell.apply_button.isEnabled()  # stays in place, greyed (issue 280)
     shell._run_action("refresh")
     assert calls == [("font_audit", {})]
     shell.close()

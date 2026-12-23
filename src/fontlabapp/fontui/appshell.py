@@ -25,15 +25,47 @@ from PythonQt import QtCore, QtGui
 
 from ..qt.properties import value
 from .hinting import hint_state_of
-from ..qt.compact import _compact_tab_page
+from ..qt.compact import MARGIN, _compact_tab_page
+from ..qt.help import set_help
+from ..qt.polish import focus_first, polish
 from .lifecycle import Owned
 
 PREVIEWS = ("tglyph", "tmetrics", None)
-# Retained public values for import compatibility; initial sizing now uses content hints.
+# The window opens as large as its content needs, at most this share of the screen.
 WIDTH_SHARE = 0.8
 HEIGHT_SHARE = 0.75
+# First size of a preview pane, px: the text line on top, or the glyph at the right.
+TEXT_PREVIEW_HEIGHT, TEXT_PREVIEW_WIDTH = 200, 560
+GLYPH_PREVIEW_WIDTH, GLYPH_PREVIEW_HEIGHT = 340, 380
 READY_TEXT = "Ready."
 NO_FONT_TEXT = "Open a font first."
+#: Footer buttons: name, text, F1 help. The first two sit left, the last two right.
+_FOOTER = (
+    (
+        "refresh",
+        "Refresh",
+        "Reads the font and your glyph selection again. Your settings stay as they are. "
+        "Use it after you select other glyphs or change the font outside this window.",
+    ),
+    (
+        "preview",
+        "Preview Changes",
+        "Shows in the table what the current settings would do. The font does not change "
+        "until you apply.",
+    ),
+    (
+        "apply",
+        "Apply Changes",
+        "Writes the previewed changes to the font as one step. Take them back with "
+        "Edit > Undo. The button is off while there is nothing to write.",
+    ),
+    (
+        "close",
+        "Close",
+        "Closes this window. Changes you applied stay in the font; a preview you did not "
+        "apply is dropped.",
+    ),
+)
 
 
 def available_geometry(widget: Any) -> Any:
@@ -44,6 +76,11 @@ def available_geometry(widget: Any) -> Any:
         # FontLab 9 for Windows exposes QScreen.availableGeometry as a QRect value.
         return value(current, "availableGeometry")
     return QtGui.QApplication.desktop().availableGeometry(widget)
+
+
+def _tab_title(text: str) -> str:
+    """``text`` as Qt shows it literally: a single ``&`` would mark a shortcut and vanish."""
+    return text.replace("&&", "&").replace("&", "&&")
 
 
 def _tab_page(built: Any) -> None:
@@ -107,16 +144,16 @@ class AppShell(Owned):
             self.tabs,
         )
         self.about.setWordWrap(True)
+        self.about.setContentsMargins(MARGIN, MARGIN, MARGIN, MARGIN)
+        self.about.setAlignment(QtCore.Qt.AlignTop)
         self.tabs.addTab(self.about, "About")
         row = QtGui.QHBoxLayout()
-        for name, label in (
-            ("refresh", "Refresh"),
-            ("preview", "Preview Changes"),
-            ("apply", "Apply Changes"),
-            ("close", "Close"),
-        ):
+        for name, label, text in _FOOTER:
             button = QtGui.QPushButton(label, self.widget)
+            set_help(button, label, text)
             setattr(self, name + "_button", button)
+            if name == "apply":
+                row.addStretch(1)
             row.addWidget(button)
         self.connect(
             self.close_button.clicked,
@@ -149,8 +186,10 @@ class AppShell(Owned):
         built = spec.build(self)
         _tab_page(built)  # built inside the shell widget, so only now is it a tab page
         self.tabs.insertTab(
-            self.tabs.indexOf(self.about), self.embed(built), spec.title
+            self.tabs.indexOf(self.about), self.embed(built), _tab_title(spec.title)
         )
+        if self._shown:
+            polish(self.widget)
         if value(self.tabs, "count") == 2:
             self.tabs.setCurrentIndex(0)
         return built
@@ -170,8 +209,15 @@ class AppShell(Owned):
         ready: Any = None,
         apply_label: str = "Apply Changes",
         status: Any = None,
+        replaces: Sequence[Any] = (),
+        in_tab: Sequence[str] = (),
     ) -> None:
         """Bind explicit task actions; ``ready`` must validate the accepted plan and target.
+
+        ``replaces`` lists buttons of the tab that do the same as the footer; they
+        are hidden, so the window shows each action once. ``in_tab`` names actions
+        (``"preview"``) that the tab offers under its own, more exact button names;
+        the footer then leaves them out for this tab.
 
         ``status`` returns the task's own status text; it is shown after Apply so a
         refusal the task reports in its panel is not hidden behind "Ready.".
@@ -187,14 +233,26 @@ class AppShell(Owned):
             "ready": ready,
             "apply_label": apply_label,
             "status": status,
+            "in_tab": tuple(in_tab),
         }
+        for button in replaces:
+            button.hide()
+            set_help(button, "In the footer", "Use the button below the tabs.")
         self._update_actions()
+
+    def _offered(self, name: str) -> bool:
+        """True when a tab wants the footer button ``name``."""
+        return any(
+            callable(actions.get(name)) and name not in actions["in_tab"]
+            for actions in self._actions.values()
+        )
 
     def _update_actions(self) -> None:
         actions = self._actions.get(value(self.tabs, "currentWidget"), {})
+        for name in ("refresh", "preview", "apply"):
+            getattr(self, name + "_button").setVisible(self._offered(name))
         self.refresh_button.setEnabled(callable(actions.get("refresh")))
         self.preview_button.setEnabled(callable(actions.get("preview")))
-        self.apply_button.setVisible(callable(actions.get("apply")))
         self.apply_button.setText(actions.get("apply_label", "Apply Changes"))
         ready = actions.get("ready")
         try:
@@ -338,63 +396,82 @@ class AppShell(Owned):
         return committed
 
     def show(self) -> None:
-        """Initially fit content and equal preview panes; clamp later user resizes."""
+        """First fit the window to its content; later only keep it on the screen."""
         area = available_geometry(self.widget)
         self.widget.setWindowTitle(self.title)
-        if not self._shown:
-            size = value(self.widget, "sizeHint").expandedTo(
-                value(self.widget, "minimumSizeHint")
-            )
-            if self.preview_kind is not None:
-                panes = [
-                    value(pane, "sizeHint").expandedTo(value(pane, "minimumSizeHint"))
-                    for pane in (self.tabs, self.preview_box)
-                ]
-                splitter_hint = value(self.splitter, "sizeHint")
-                handle = value(self.splitter, "handleWidth")
-                # Both halves must fit the larger pane without squeezing its controls.
-                if self.preview_kind == "tmetrics":
-                    size.setHeight(
-                        size.height()
-                        - splitter_hint.height()
-                        + 2 * max(p.height() for p in panes)
-                        + handle
-                    )
-                else:
-                    size.setWidth(
-                        size.width()
-                        - splitter_hint.width()
-                        + 2 * max(p.width() for p in panes)
-                        + handle
-                    )
-            self.widget.resize(size)
+        first, self._shown = not self._shown, True
+        if first:
+            self._first_size(area)
         self.widget.show()
-        geometry = self.widget.geometry
-        geometry = geometry() if callable(geometry) else geometry
-        frame = self.widget.frameGeometry
-        frame = frame() if callable(frame) else frame
-        left, top = geometry.x() - frame.x(), geometry.y() - frame.y()
-        extra_width, extra_height = (
-            frame.width() - geometry.width(),
-            frame.height() - geometry.height(),
+        self._keep_on_screen(area, center=first)
+        if first and self.preview_kind is not None:
+            self._first_split()
+            reflow = getattr(self.preview, "reflow", None)
+            if callable(reflow):
+                reflow()  # now, or the text flashes in a narrow column first
+        if first and value(self.widget, "isWindow"):
+            self.widget.raise_()
+            self.widget.activateWindow()  # F1 help needs a focused control here
+            focus_first(self.widget)
+
+    def _first_size(self, area: Any) -> None:
+        """Panel look, then the size the content asks for, at most the screen shares."""
+        if value(self.widget, "parentWidget") is None:
+            # Like FontLab's own panels: above the Font and Glyph windows and the docks.
+            self.widget.setWindowFlags(QtCore.Qt.Tool)
+        polish(self.widget)
+        self.layout.activate()
+        size = value(self.widget, "sizeHint")
+        tabs = value(self.tabs, "sizeHint").expandedTo(
+            value(self.tabs, "minimumSizeHint")
         )
+        extra = value(self.splitter, "handleWidth")
+        around = size.height() - value(self.splitter, "sizeHint").height()
+        width, height = max(tabs.width() + 2 * MARGIN, 0), tabs.height() + around
+        if self.preview_kind == "tmetrics":
+            width = max(width, TEXT_PREVIEW_WIDTH)
+            height += TEXT_PREVIEW_HEIGHT + extra
+        elif self.preview_kind == "tglyph":
+            width += GLYPH_PREVIEW_WIDTH + extra
+            height = max(height, GLYPH_PREVIEW_HEIGHT + around)
+        self.widget.resize(
+            min(width, int(area.width() * WIDTH_SHARE)),
+            min(height, int(area.height() * HEIGHT_SHARE)),
+        )
+
+    def _first_split(self) -> None:
+        """Preview at its own size; the controls get the rest, also when the user resizes."""
+        text = self.preview_kind == "tmetrics"
+        extent = value(self.splitter, "height" if text else "width")
+        wanted = TEXT_PREVIEW_HEIGHT if text else GLYPH_PREVIEW_WIDTH
+        view = min(wanted, extent // 2)
+        self.splitter.setSizes([view, extent - view] if text else [extent - view, view])
+        preview = 0 if text else 1
+        self.splitter.setStretchFactor(preview, 1)
+        self.splitter.setStretchFactor(1 - preview, 1)
+
+    def _keep_on_screen(self, area: Any, *, center: bool = False) -> None:
+        """Move and, when needed, shrink the window so its whole frame is on the screen."""
+        geometry = value(self.widget, "geometry")
+        frame = value(self.widget, "frameGeometry")
+        left, top = geometry.x() - frame.x(), geometry.y() - frame.y()
+        extra_width = frame.width() - geometry.width()
+        extra_height = frame.height() - geometry.height()
         width = min(geometry.width(), max(1, area.width() - extra_width))
         height = min(geometry.height(), max(1, area.height() - extra_height))
+        x, y = geometry.x(), geometry.y()
+        if center:
+            x = area.x() + (area.width() - width) // 2
+            y = area.y() + (area.height() - height - extra_height) // 3 + top
         x = min(
-            max(geometry.x(), area.x() + left),
+            max(x, area.x() + left),
             area.x() + area.width() - width - extra_width + left,
         )
         y = min(
-            max(geometry.y(), area.y() + top),
+            max(y, area.y() + top),
             area.y() + area.height() - height - extra_height + top,
         )
         self.widget.setGeometry(x, y, width, height)
-        if not self._shown and self.preview_kind is not None:
-            extent = value(
-                self.splitter, "height" if self.preview_kind == "tmetrics" else "width"
-            )
-            self.splitter.setSizes([extent // 2, extent // 2])
-        self._shown = True
 
     def close(self) -> None:
         self.closed = True

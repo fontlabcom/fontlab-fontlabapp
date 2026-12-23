@@ -34,6 +34,7 @@ RECORDED_METHODS = frozenset(
     {
         "addItem",
         "addLayout",
+        "addStretch",
         "insertWidget",
         "setContentsMargins",
         "setSpacing",
@@ -62,6 +63,7 @@ RECORDED_METHODS = frozenset(
         "setFrameShape",
         "setInterval",
         "setMaxLength",
+        "setAlignment",
         "setMaximumHeight",
         "setMinimumSize",
         "setParent",
