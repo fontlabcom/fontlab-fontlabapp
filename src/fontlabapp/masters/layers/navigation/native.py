@@ -13,6 +13,11 @@ from dataclasses import dataclass
 from importlib import import_module
 from typing import Any
 
+from fontlabapp.core.scripting import (
+    editable_layer,
+    presented_layer,
+    set_layer_override,
+)
 from fontlabapp.masters.layers.navigation.context import _context, _layers, _restore
 from fontlabapp.masters.layers.navigation.data import NavigationRefused
 from fontlabapp.masters.layers.navigation.symbols import freeze, tokens
@@ -48,7 +53,12 @@ class Backend:
         if self.user_area != 100:
             raise ValueError("Unsupported native symbol data profile")
 
-    def capture(self) -> Capture:
+    def capture(self, *, for_edit: bool = True) -> Capture:
+        """Capture the displayed layer for navigation.
+
+        A per-glyph location must match a master. Navigation refuses an
+        intermediate location because it supplies no layer to start from.
+        """
         native = self.native
         package = native.CurrentFont()
         workspace = native.flWorkspace.instance()
@@ -73,22 +83,26 @@ class Backend:
         if len(matches) != 1 or symbol.glyphIndex < 0 or symbol.ligatureIndex != 0:
             raise ValueError("Ambiguous or shaped source occurrence")
         index = matches[0]
-        if tokens((symbols[index],), self.user_area) != tokens(
-            (symbol,), self.user_area
+        axes = tuple(str(axis.shortName) for axis in package.axes)
+        if tokens((symbols[index],), self.user_area, axes) != tokens(
+            (symbol,), self.user_area, axes
         ):
             raise ValueError("Rendered occurrence differs from source symbol")
         glyph = active.glyph
-        name = symbol.layerName or glyph.activeLayer.name
-        layers = _layers(package, glyph, name)
-        current = next(layer for layer in layers if layer.name == name)
+        current = editable_layer(active) if for_edit else presented_layer(active)
+        if current is None or getattr(current, "isNull", False):
+            raise ValueError("The displayed layer is unavailable")
+        layers = _layers(package, glyph, current.name)
         rows = tuple((str(layer.id), layer.name) for layer in layers)
+        if (str(current.id), current.name) not in rows:
+            raise ValueError("The displayed layer does not belong to this glyph")
         selected_list = block.getSelectedCharacters()
         selected = (
             ()
             if selected_list is None
-            else tokens(selected_list.symbols(), self.user_area)
+            else tokens(selected_list.symbols(), self.user_area, axes)
         )
-        source = tokens(symbols, self.user_area)
+        source = tokens(symbols, self.user_area, axes)
         if selected.count(source[index]) > 1:
             raise ValueError("Ambiguous selected occurrence witness")
         binding = (
@@ -138,7 +152,7 @@ class Backend:
             symbol = self.native.fgSymbol(
                 before.block.symbolList().symbols()[before.index]
             )
-            symbol.layerName = name
+            set_layer_override(symbol, name)
             content = self.native.fgSymbolList([symbol])
             point = before.canvas.viewPoint
             transform = self.native.flTransform(before.canvas.viewTransform.transform)
@@ -169,10 +183,10 @@ class Backend:
             _restore(assignments)
 
     def verify(self, before: Capture, target: str) -> None:
-        after = self.capture()
+        after = self.capture(for_edit=False)
         expected = list(before.symbols)
         selected = list(expected[before.index])
-        selected[4] = freeze(dict(before.layers)[target])
+        selected[4] = freeze((dict(before.layers)[target], None))
         expected[before.index] = tuple(selected)
         expected_selected = tuple(
             tuple(selected) if item == before.symbols[before.index] else item

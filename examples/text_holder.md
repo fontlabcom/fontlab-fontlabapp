@@ -4,7 +4,8 @@ this_file: examples/text_holder.md
 
 # Text Holder
 
-Open **Utilities > Text Holder** for an editable floating proof-text scratchpad.
+Run `fontlab-python-examples/Scripts/Utilities/Text Holder.py` in FontLab
+to open a floating scratchpad for proof text.
 The initial editor content is500×400; decorated frame limits are500×400..1200×800. It needs no open font. Type or paste
 plain text. **Find** highlights the first case-sensitive literal match from the
 start, preserving text and the previous selection when no match exists.

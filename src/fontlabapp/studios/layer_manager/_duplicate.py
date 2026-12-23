@@ -34,6 +34,7 @@ from ._shared import (
 
 masters_api = Modules("masters")
 contour_copy = Modules("contour_copy")
+mask_api = Modules("masks")
 
 TITLE = "Duplicate Current Layer"
 DEADLINE_SECONDS = 2.0
@@ -133,7 +134,14 @@ def duplicate(
                 raise RuntimeError(
                     f"FontLab clone changed the shape count of '{glyph.name}'."
                 )
-            for old, new in zip(layer.shapes, clone.shapes, strict=True):
+            pairs = [*zip(layer.shapes, clone.shapes, strict=True)]
+            # Since FontLab 9.2 the clone also carries the embedded mask.
+            pairs += zip(
+                mask_api.embedded_shapes(layer),
+                mask_api.embedded_shapes(clone),
+                strict=True,
+            )
+            for old, new in pairs:
                 contour_copy.restore_shape(old, new, keep_view_state=True)
             clone.name = name
             glyph.addLayer(clone)

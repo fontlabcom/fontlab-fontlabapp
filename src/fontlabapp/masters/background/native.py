@@ -2,16 +2,18 @@
 # SPDX-License-Identifier: Apache-2.0
 """Complete bounded native adapter for Pedro's three background operations."""
 
+from functools import partial
 from time import monotonic
 from types import SimpleNamespace as NS
 from typing import Any
 
+import fontlabapp.masters.background.mask as masks
 import fontlabapp.masters.layers.selection as layers
 from fontlabapp import _native
 from fontlabapp.masters.background.capture import Capture
+from fontlabapp.masters.background.model import Transform
 from fontlabapp.masters.background.records import check, clone, shape_record
 from fontlabapp.masters.background.stage import selected_shapes, transform_shape
-from fontlabapp.masters.background.model import Transform
 from fontlabapp.masters.background.transaction import publish
 
 
@@ -28,7 +30,7 @@ class Backend:
     """Inject native-shaped providers for offline checks; native calls stay lazy."""
 
     def __init__(self, provider=None, first_provider=None, native=_native):
-        self.provider = provider or layers.capture
+        self.provider = provider or partial(layers.capture, editing=True)
         self.first_provider = first_provider
         self.native = native
         self.poisoned = False
@@ -92,8 +94,8 @@ class Backend:
                 desired = tuple(
                     new if new is not None else old[i] for i, _old, new in replacements
                 )
-            anchors = () if target.mask is None else tuple(target.mask.anchors)
-            guides = () if target.mask is None else tuple(target.mask.guidelines)
+            anchors = masks.own_anchors(target.mask)
+            guides = masks.own_guides(target.mask)
             if (
                 source.mode == "replace"
                 and target.mask is not None
@@ -102,7 +104,10 @@ class Backend:
                 == tuple(_values(s, deadline) for s in desired)
             ):
                 continue
-            if not replacements and source.mode != "replace":
+            if not replacements and (
+                source.mode != "replace"
+                or (target.mask is None and masks.embeds(target.foreground))
+            ):  # an embedded mask without shapes is no mask
                 continue
             jobs.append(
                 NS(

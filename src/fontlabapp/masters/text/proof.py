@@ -15,6 +15,7 @@ from fontlabapp import _native
 from fontlabapp.glyphs.case_coverage.cleanup import PENDING, restore
 from fontlabapp.glyphs.case_coverage.proof import _remember as remember
 from fontlabapp.core.native_tabs import canvases
+from fontlabapp.core.scripting import set_layer_override
 from fontlabapp.glyphs.case_coverage.views import active_model
 from fontlabapp.masters.text.capture import Opening, validate, sources
 from fontlabapp.masters.text.model import Comparison, checkpoint
@@ -68,7 +69,7 @@ def stage(
                 if master not in opening.masters:
                     raise ValueError("A comparison master is outside the opening font.")
                 symbol = native.fgSymbol(name)
-                symbol.layerName = master
+                set_layer_override(symbol, master)
                 check()
                 if str(symbol.name) != name or str(symbol.layerName) != master:
                     raise ValueError(

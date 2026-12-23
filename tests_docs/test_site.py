@@ -211,7 +211,7 @@ class SiteTests(unittest.TestCase):
         )
         sources = [
             path.read_bytes()
-            for folder in ("src", "Scripts", "glyphs", "examples")
+            for folder in ("src", "glyphs", "examples")
             if (ROOT / folder).is_dir()
             for path in (ROOT / folder).rglob("*.py")
         ]
@@ -301,10 +301,10 @@ class SiteTests(unittest.TestCase):
         api = rendered("guides/api-map")
         for row in rows:
             self.assertIn(row, api)
-        readme = (ROOT / "README.md").read_text()
-        reporter_table = readme.split("| Reporter | Overlay |", 1)[1].split("\n\n", 1)[
-            0
-        ]
+        guide = (ROOT / "src_docs/md/plugmix.md").read_text()
+        reporter_table = re.split(r"\| Reporter +\| Overlay +\|", guide, 1)[1].split(
+            "\n\n", 1
+        )[0]
         reporters = [
             line.split("|")[1].strip()
             for line in reporter_table.splitlines()

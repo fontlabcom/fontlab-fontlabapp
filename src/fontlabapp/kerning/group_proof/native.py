@@ -18,7 +18,11 @@ import fontlabapp.proof.tabs.named as named
 from fontlabapp import _native
 from fontlabapp.kerning.group_proof.selection import read as first_selection
 from fontlabapp.kerning.group_proof.model import GlyphGroups, Proof
-from fontlabapp.core.scripting import current_package, kerning_class_lists
+from fontlabapp.core.scripting import (
+    current_package,
+    kerning_class_lists,
+    set_layer_override,
+)
 
 
 class AmbiguousGroups(ValueError):
@@ -127,7 +131,7 @@ def open_proof(source: Snapshot, proof: Proof, deadline: float) -> None:
     def add(value: str | int) -> None:
         _check(deadline)
         symbol = native.fgSymbol(value)
-        symbol.layerName = source.master
+        set_layer_override(symbol, source.master)
         symbols.append(symbol)
 
     for index, (prefix, names) in enumerate(proof.rows):

@@ -1,15 +1,14 @@
 # this_file: tests/test_demo_scripts.py
-"""Structural gate for every ``Scripts/<Category>/<Title> Demo.py`` (Issue 208).
+"""Structural gate for every ``examples/demos/<Category>/<Title> Demo.py`` (Issue 208).
 
-What: discovers every ``Scripts/**/*.py`` and checks the menu layout, the
+What: discovers every ``examples/demos/**/*.py`` and checks the category layout, the
 two-line header, the What/Use/Safety docstring, Python 3.11 syntax, stdlib-only
 module-level imports and the ``__main__`` guard. It also resolves every
 ``fly.ap`` import by AST through its canonical provider: the module must exist under ``src/fontlabapp`` and
 each imported name must be defined there (or be a submodule). Nothing is
 imported, so native code never loads.
-Why: FontLab's installer copies ``Scripts/<Category>/<Tool>.py`` into the
-Scripts menu, so a wrong path, a stale import or a module-level native import
-breaks the menu entry at the owner's desk. New demo files need no edit here.
+The installer copies the top-level Scripts directory into FontLab's Script menu.
+Keep developer demos outside that directory.
 """
 
 import ast
@@ -20,7 +19,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPTS = ROOT / "Scripts"
+SCRIPTS = ROOT / "examples/demos"
 SOURCE = ROOT / "src"
 CATEGORIES = {
     "Anchors",
@@ -123,16 +122,22 @@ def fontlabapp_imports(tree: ast.Module) -> list[tuple[str, str | None]]:
     return found
 
 
+def test_library_has_no_script_menu_items() -> None:
+    assert not (ROOT / "Scripts").exists()
+
+
 def test_scripts_when_listed_then_not_empty() -> None:
-    assert SCRIPT_FILES, "Scripts/ holds no demo scripts"
+    assert SCRIPT_FILES, "examples/demos/ holds no demo scripts"
 
 
 @pytest.mark.parametrize("path", SCRIPT_FILES, ids=IDS)
-def test_demo_when_placed_then_menu_layout_holds(path: Path) -> None:
-    relative = path.relative_to(ROOT)
-    assert len(relative.parts) == 3, f"{relative}: must be Scripts/<Category>/<Tool>.py"
-    assert relative.parts[1] in CATEGORIES, (
-        f"{relative}: unknown category {relative.parts[1]!r}"
+def test_demo_when_placed_then_category_layout_holds(path: Path) -> None:
+    relative = path.relative_to(SCRIPTS)
+    assert len(relative.parts) == 2, (
+        f"{relative}: must be examples/demos/<Category>/<Tool>.py"
+    )
+    assert relative.parts[0] in CATEGORIES, (
+        f"{relative}: unknown category {relative.parts[0]!r}"
     )
     assert path.name.endswith(" Demo.py"), (
         f"{relative}: file name must end with ' Demo.py'"

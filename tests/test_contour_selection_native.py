@@ -92,7 +92,12 @@ def source(monkeypatch):
     selected = NS(
         context=(1, "Regular", "editor"), occurrences=[occurrence], carriers=[canvas]
     )
-    monkeypatch.setattr(native.layer_selection, "capture", lambda deadline: selected)
+
+    def targets(deadline: float, *, editing: bool = False) -> NS:
+        assert editing
+        return selected
+
+    monkeypatch.setattr(native.layer_selection, "capture", targets)
     return NS(
         rows=rows,
         contours=contours,

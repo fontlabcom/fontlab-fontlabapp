@@ -6,6 +6,7 @@ Native9787 order, side effects and retained widget-wrapper identity still need
 owned-host qualification; source and fake checks alone do not establish them.
 """
 
+import warnings
 from dataclasses import dataclass, field
 from time import monotonic
 from typing import Any
@@ -14,7 +15,9 @@ from fontlabapp import _native
 from fontlabapp.qt.safe import qt_list
 from fontlabapp.core.scripting import (
     _require_selection_window,
+    editable_layer,
     names_font_window_selection,
+    presented_layer,
 )
 
 
@@ -51,6 +54,8 @@ class LayerSelection:
     context: tuple
     occurrences: tuple[LayerOccurrence, ...]
     carriers: tuple[Any, ...] = field(default=(), compare=False, repr=False)
+    skipped: tuple[str, ...] = ()
+    glyph_names: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -129,8 +134,11 @@ def _font_rows(document: _Document, deadline: float) -> tuple[LayerOccurrence, .
     return tuple(rows)
 
 
-def _editor_rows(document: _Document, deadline: float) -> tuple[LayerOccurrence, ...]:
-    rows = []
+def _editor_rows(
+    document: _Document, deadline: float, editing: bool
+) -> tuple[tuple[LayerOccurrence, ...], tuple[str, ...], tuple[str, ...]]:
+    resolve = editable_layer if editing else presented_layer
+    rows, skipped, names = [], [], []
     for block in document.blocks:
         _check(deadline)
         for index in range(int(block.glyphsCount())):
@@ -141,39 +149,71 @@ def _editor_rows(document: _Document, deadline: float) -> tuple[LayerOccurrence,
             glyph = info.glyph
             if glyph is None or glyph.isNull:
                 raise ValueError("A selected editor slot has no glyph.")
-            name = str(info.symbol.layerName)
-            layer = glyph.findLayer(name) if name else glyph.activeLayer
+            layer = resolve(info)
+            if (layer is None or layer.isNull) and hasattr(info, "activeLayer"):
+                if int(glyph.package.id) != int(document.package.id):
+                    raise ValueError("A selected glyph belongs to another font.")
+                skipped.append(str(glyph.name))
+                names.append(skipped[-1])
+                continue
             rows.append(
                 _occurrence(document.package, glyph, layer, int(block.id), index)
             )
+            names.append(rows[-1].glyph_name)
             _check(deadline)
-    return tuple(rows)
+    return tuple(rows), tuple(skipped), tuple(names)
 
 
-def _read(deadline: float) -> LayerSelection:
+def _read(deadline: float, editing: bool) -> LayerSelection:
     document = _document(deadline)
-    rows = (_font_rows if document.context[2] == "font" else _editor_rows)(
-        document, deadline
-    )
+    if document.context[2] == "font":
+        rows = _font_rows(document, deadline)
+        skipped = ()
+        names = tuple(row.glyph_name for row in rows)
+    else:
+        rows, skipped, names = _editor_rows(document, deadline, editing)
     _check(deadline)
-    return LayerSelection(document.context, rows, document.carriers)
+    return LayerSelection(document.context, rows, document.carriers, skipped, names)
 
 
-def capture(deadline: float) -> LayerSelection:
+def _report_skipped(skipped: tuple[str, ...], readable: bool) -> None:
+    """Keep reports that return only rows explicit about missing presentations."""
+    if not skipped:
+        return
+    names = ", ".join(skipped)
+    if not readable:
+        raise ValueError(
+            f"No layer is displayed for the selected glyphs: {names}. "
+            "Choose a layer or a location that matches a master."
+        )
+    message = f"Skipped {names} because no layer is displayed."
+    try:
+        _native("fontlab").MainWindow().statusBar().showMessage(message)
+    except (AttributeError, RuntimeError):
+        warnings.warn(message, stacklevel=2)
+
+
+def capture(
+    deadline: float, *, editing: bool = False, names_only: bool = False
+) -> LayerSelection:
     """Return complete twice-read slot facts, or a diagnosed whole-call refusal.
 
-    Explicit per-slot symbol.layerName preserves mixed layers and repeated glyphs;
-    an empty symbol layer uses that glyph's active layer. Font-window rows use
-    actual native selection on the current master. Qt modeless focus is ignored.
+    Reports name and skip slots without a displayed layer. Name-only readers
+    use glyph_names in slot order, even when no selected layer is displayed.
+    Writers pass ``editing=True`` to reject read-only slots on both reads.
+    Font-window rows use the native selection on the current master.
+    Qt modeless focus is ignored.
     No CurrentGlyph, selection/master writer, fgGlyph or fgPackage getter is used.
     Native calls cannot be preempted; checkpoints diagnose expiry on return.
     """
-    first, second = _read(deadline), _read(deadline)
+    first, second = _read(deadline, editing), _read(deadline, editing)
     if first != second or second.context != _document(deadline).context:
         raise ValueError(
             "Selected layers or their font/master/document changed; refresh."
         )
     _check(deadline)
+    if not names_only:
+        _report_skipped(second.skipped, bool(second.occurrences))
     return second
 
 

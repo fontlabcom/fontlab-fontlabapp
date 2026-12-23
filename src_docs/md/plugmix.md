@@ -6,36 +6,58 @@ this_file: src_docs/md/plugmix.md
 
 ## Plugmix
 
-`fontlabapp.plugmix` adds native FontLab 9 plugins: reporter overlays, an
-undoable filter, a dockable palette, a native tool and a General menu command.
+Use `fontlabapp.plugins` for the plugin core. The legacy `fontlabapp.plugmix` import emits `DeprecationWarning`.
+
+Tool snapshots now carry optional immutable package/glyph/layer/owner-master
+identity independently of content equality/hash. `Tool.needs_components`
+defaults to false; an opted-in Tool receives decomposed components consistently
+in its event context and painter. `ToolContext(services)` and its no-argument
+`snapshot()` remain compatible. Unknown source identity is `None`, allowing
+inspection clients to clear stale overlays without reading native state in
+`marks()`. Native behavior of the new inspection Tools remains unqualified.
+
+`fontlabapp.plugins` supplies the FontLab 9 plugin core. The companion Plugmix
+Extensions pack supplies reporter overlays, a filter, a palette, a tool and a
+General command; no concrete examples are bundled in App.
 It uses PythonQt and native per-canvas painters when available, with
 `fontlabapp.qt.painting.editor.EditorPainters` on older builds. It imports no
 PySide2 and no Glyphs emulation. Importing it does not need FontLab.
 
-Install it once per FontLab session from your own `initScript.py`:
-
-Install [Fly and its matching providers](https://github.com/fontlabcom/fontlab-fly#install)
-separately in the same interpreter before plugin startup; Fly 1.3.0 or later
-is required. App's source installer writes its startup block without installing
-or checking Fly. If Fly is missing, the generated block prints
-`FontLab plugins startup:` and skips activation.
+Install [Fly 1.3.0 or later and its matching providers](https://github.com/fontlabcom/fontlab-fly#install)
+in the same interpreter before plugin startup. If you manage your own
+`initScript.py`, call `install()` once per session.
 
 ```python
-try:
-    from fly.ap.plugmix import install; install()
-except Exception as error: print(f"Plugmix startup: {error}")
+from fly.ap.plugins import install
+
+install()
 ```
 
-The Scripts in `fontlab-python-plugmix` (`Install Plugmix Menu`, `Duplicate Anchor Rings`) call the same `install()`. It appends a View > Reporters submenu
-with one checkable action per reporter, a separator and `Hide All` (turns every
-reporter off), adds `Plugmix: Delete Small Paths…` to the Glyph menu, `Plugmix: Step and Repeat Panel` and
-`Plugmix: Tool Smart Select` to the Window menu, and `Plugmix: Zoom to Selection` to the View menu. Choices are saved in
-`~/Library/Application Support/FontLab/FontLab 9/Data/fontlab-plugmix.json`
+At launch, the core resolves FontLab's actual user-data folder and scans
+`Extensions/reporters`, `filters`, `tools`, `palettes` and `general`. Bundles use
+`Name.fontlabReporter` (or the matching kind suffix), with `plugin.json` fields
+`id`, `name`, `kind`, `version`, `entry` (`module:Class`) and `min_app_version`.
+Version fields use three-part release numbers. Invalid or incompatible bundles
+are logged and skipped. Sorted discovery preserves class identity on rescan.
+Python source changes require a host restart; rescanning does not reload code.
+New menu entries append after Hide All on rescan; restart restores sorted order.
+See the companion pack's `Extensions/README.md` for a minimal example.
+
+View > Reporters provides per-reporter toggles and Hide All. Window > Panels >
+Reporters opens a nonmodal panel reflecting the same choices. Plugin palettes
+use Window > Panels; tools use Tools > Tool and the existing native toolbar
+registration seam. FontLab 9 placement, synchronization and toolbar behavior
+still require native verification. Plugmix's Show Reporters action opens this
+panel; individual reporter launcher scripts are replaced by bundles.
+
+Choices remain in `Data/fontlab-plugmix.json` under FontLab's data root
 (`enabled`, `enabled_filters`, `enabled_palettes`, `enabled_tools`,
-`enabled_general`, last-used `params`). `install(config_dir=...)` selects
-another directory. `fontlabapp.plugmix.boot.uninstall()` removes actions,
-overlays and panels and keeps the saved choices. Filters, tools and General
-plugins start enabled; palettes start hidden. No font data is written.
+`enabled_general`, last-used `params`). `install(config_dir=..., extensions_dir=...)`
+provides explicit locations. `fontlabapp.plugins.boot.uninstall()` removes owned
+runtime resources while retaining saved choices. Filters, tools and General
+plugins default enabled; reporters and palettes start hidden unless saved.
+Installing the core itself does not edit font data; explicit filter and palette
+actions can make the edits described below.
 
 | Kind    | Plugin             | Behaviour                                                                                                                                                                                                                               |
 | ------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -109,7 +131,7 @@ Color Toner, Show Global Glyph, Show Siblings, Show Kerning Group Reference,
 Kern Indicator, Show Interpolation and Stem Thickness have offline test coverage
 only.
 
-Write a reporter by subclassing `fontlabapp.plugmix.Reporter` with a unique
+Write a reporter by subclassing `fontlabapp.plugins.Reporter` with a unique
 `name`, a `title` and a pure `compute(snapshot)` that returns `Mark` objects
 (`ring`, `line`, `polyline`, `polygon`, `text`) in glyph units; pixel sizes are
 view pixels. Set `layer = "background"` to paint under the glyph layer.
@@ -164,7 +186,3 @@ entry-point group.
 ## Current reporter menu ownership
 
 View > Reporters uses sorted bare display labels, with a separator and Hide All at the end. Hide All saves the disabled reporter state and resynchronises checkmarks; a failed save retains the previous persisted state. Boot installs this submenu after the other plugin kinds. `fontlabapp.qt.menus.OwnedMenus` owns the submenu and its action tokens. Removing a submenu removes its owned tokens before Qt deletes their parent, including removal requested during a child callback. Standalone Qt and PythonQt-shaped regression checks cover this lifecycle; current native placement, dispatch and teardown remain unverified.
-
-## Planned plugin ownership (Issue 210)
-
-The `fontlabapp.plugmix` APIs above are current Issue 209 source. Issue 210 requests framework, scaffolding, discovery, registration and lifecycle under `fontlabapp.plugins`, with concrete bundles in Plugmix Extensions. Keep existing APIs usable until all callers migrate. Qualify bundle discovery, Reporters palette and View > Reporters, toolbar and Tools > Tool, Window > Panels, and a preservation-safe `initScript.py` installer hook. The target path is not yet a supported current import.

@@ -64,12 +64,17 @@ def source(monkeypatch):
         textBlocks=lambda: [block],
     )
     workspace.getActiveCanvas = lambda: canvas
-    native = NS(flWorkspace=NS(instance=lambda: workspace))
+    messages = []
+    native = NS(
+        flWorkspace=NS(instance=lambda: workspace),
+        MainWindow=lambda: NS(statusBar=lambda: NS(showMessage=messages.append)),
+    )
     lookup = lambda name: native if name == "fontlab" else NS(fl=legacy)
     monkeypatch.setattr(api, "_native", lookup)
     monkeypatch.setattr(scripting, "_native", lookup)
     return NS(
         workspace=workspace,
+        messages=messages,
         package=package,
         glyph=glyph,
         records=records,
@@ -88,6 +93,7 @@ def capture():
 
 def test_font_window_reads_actual_selection_and_matching_master_without_writes(source):
     result = capture()
+    assert result.glyph_names == ("A",)
     (row,) = result.occurrences
     assert row.package is source.package and row.glyph is source.glyph
     assert row.layer is source.regular and row.block_id == 0 and row.index == 0
@@ -173,3 +179,48 @@ def test_deadline_expires_during_bounded_editor_scan_without_returning_prefix(
     source.block.getGlyphAt = read
     with pytest.raises(TimeoutError):
         api.capture(2.0)
+
+
+def test_editor_uses_displayed_layer_and_refuses_uneditable_targets(source) -> None:
+    source.workspace.activeFontPanel = None
+    info = source.info()
+    source.records[:] = [info]
+    info.activeLayer = source.bold
+    info.isEditable = True
+    assert capture().occurrences[0].layer is source.bold
+    info.isEditable = False
+    assert capture().occurrences[0].layer is source.bold
+    with pytest.raises(ValueError, match="locked"):
+        api.capture(api.monotonic() + 2, editing=True)
+
+
+def test_paste_order_uses_first_selected_name_even_without_a_layer(source, monkeypatch) -> None:
+    from fontlabapp.fonts.identity_tools.encoding_order import paste
+
+    source.workspace.activeFontPanel = None
+    first = source.records[0]
+    first.activeLayer = None
+    first.glyph = NS(id=3, name="B", package=source.package, isNull=False)
+    monkeypatch.setattr(paste, "capture_names", lambda: ("A", "B"))
+    assert api.capture(api.monotonic() + 2, names_only=True).glyph_names == ("B", "A", "A")
+    assert paste.capture_order() == (("A", "B"), "B")
+    source.records[:] = [first]
+    assert paste.capture_order() == (("A", "B"), "B")
+    assert not source.messages
+
+
+def test_null_slot_never_falls_back_to_shared_layer(source) -> None:
+    source.workspace.activeFontPanel = None
+    slot = source.records[1]
+    slot.activeLayer = None
+    slot.isEditable = False
+    with pytest.raises(ValueError, match="displayed layer") as caught:
+        api.capture(api.monotonic() + 2, editing=True)
+    assert "intermediate" not in str(caught.value)
+    assert not source.messages
+    assert [row.index for row in capture().occurrences] == [0, 2]
+    assert "Skipped A" in source.messages[-1]
+    assert "intermediate" not in source.messages[-1]
+    source.records[:] = [slot]
+    with pytest.raises(ValueError, match="No layer is displayed.*A"):
+        capture()

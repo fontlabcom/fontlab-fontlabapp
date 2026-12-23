@@ -163,12 +163,12 @@ def test_exports_when_parsed_then_every_def_class_and_method_has_a_docstring(
     assert not missing, f"{name}: no docstring on {missing}"
 
 
-def test_readme_when_read_then_moved_table_names_every_tombstone() -> None:
-    readme = (Path(__file__).resolve().parents[1] / "README.md").read_text(
-        encoding="utf-8"
-    )
-    rest = readme.partition("## Moved in 1.2.0")[2]
-    assert rest, "README needs a '## Moved in 1.2.0' section"
+def test_guide_when_read_then_moved_table_names_every_tombstone() -> None:
+    guide = (
+        Path(__file__).resolve().parents[1] / "src_docs/md/domains-and-usage.md"
+    ).read_text(encoding="utf-8")
+    rest = guide.partition("## Moved in 1.2.0")[2]
+    assert rest, "Guide needs a '## Moved in 1.2.0' section"
     table = rest.split("\n## ", 1)[0]
     expected = [
         "fontlabapp.core.legacy.vanilla.VanillaSession",
@@ -184,7 +184,7 @@ def test_readme_when_read_then_moved_table_names_every_tombstone() -> None:
     absent = [
         i for i in expected if not re.search(rf"(?<!\w){re.escape(i)}(?!\w)", table)
     ]
-    assert not absent, f"README migration table misses {absent}"
+    assert not absent, f"Guide migration table misses {absent}"
 
 
 def test_undocumented_when_class_method_lacks_docstring_then_reported() -> None:

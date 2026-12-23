@@ -1,5 +1,5 @@
 # this_file: tests/test_demo_scripts_objects.py
-"""Offline runs of the eight Scripts/Objects demos (FontLab 9.1 object JSON).
+"""Offline runs of the eight examples/demos/Objects demos (FontLab 9.1 object JSON).
 
 Each demo runs through runpy as ``__main__``. ``PythonQt`` and ``fontlab`` are
 stubbed: on a FontLab 9.0 stand-in (no object JSON API) every demo must show

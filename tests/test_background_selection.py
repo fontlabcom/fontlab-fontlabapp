@@ -3,9 +3,11 @@
 
 from time import monotonic
 
-import fontlabapp.masters.background.selection as api
 import pytest
 import test_layer_selection as common
+
+import fontlabapp.masters.background.selection as api
+from fontlabapp.masters.background.native import Backend
 
 
 @pytest.fixture
@@ -48,6 +50,31 @@ def test_editor_reads_first_explicit_layer_without_later_blocks_or_slots(source)
     assert result.occurrences[0].layer is source.bold
     source.records[:] = [None, source.info("", False, True)]
     assert api.capture(monotonic() + 2).occurrences[0].layer is source.regular
+
+
+def test_editor_background_uses_first_slot_override_and_refuses_instance(source):
+    source.workspace.activeFontPanel = None
+    info = source.info()
+    info.activeLayer = source.bold
+    info.isEditable = True
+    source.records[0] = info
+    assert api.capture(monotonic() + 2).occurrences[0].layer is source.bold
+    info.isEditable = False
+    with pytest.raises(ValueError, match="instance"):
+        api.capture(monotonic() + 2)
+
+
+@pytest.mark.parametrize("mode", ["scale", "shift", "replace"])
+def test_default_background_provider_refuses_locked_foreground(
+    source, mode: str
+) -> None:
+    source.workspace.activeFontPanel = None
+    info = source.info()
+    info.activeLayer = source.bold
+    info.isEditable = False
+    source.records[:] = [info]
+    with pytest.raises(ValueError, match="locked"):
+        Backend()._selection(mode, monotonic() + 2)
 
 
 def test_empty_font_and_editor_selections_have_no_fallback(source):

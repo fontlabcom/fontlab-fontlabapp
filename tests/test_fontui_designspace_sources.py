@@ -196,7 +196,7 @@ def test_demo_when_called_or_run_as_script_then_prints_real_report(
     path = fixture(tmp_path)
     demo = (
         Path(__file__).resolve().parents[1]
-        / "Scripts/Font Editors/Designspace Source Report Demo.py"
+        / "examples/demos/Font Editors/Designspace Source Report Demo.py"
     )
     namespace = runpy.run_path(str(demo))
     assert capsys.readouterr().out == ""

@@ -94,10 +94,10 @@ def capture_order() -> tuple[tuple[str, ...], str]:
     import fontlabapp.masters.layers.selection as selection  # noqa: PLR0402 - native package facade
 
     names = capture_names()
-    selected = selection.capture(deadline=monotonic() + 2.0).occurrences
+    selected = selection.capture(deadline=monotonic() + 2.0, names_only=True).glyph_names
     if not selected:
         raise ValueError("Select an insertion glyph before opening the tool.")
-    before = selected[0].glyph_name
+    before = selected[0]
     if before not in names or names != capture_names():
         raise ValueError("Font order changed during capture; reopen the tool.")
     return names, before

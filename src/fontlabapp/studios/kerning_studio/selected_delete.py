@@ -20,7 +20,7 @@ kerning = scripting.kerning_tool_backends().batch
 def selected_pairs() -> tuple[Any, list[tuple[Any, Any]]]:
     """Require adjacent plain-master slots from the active owned font."""
 
-    captured = selection.capture(monotonic() + 2.0)
+    captured = selection.capture(monotonic() + 2.0, editing=True)
     package = scripting.current_package()
     rows = captured.occurrences
     if package is None or captured.context[0] != package.id:

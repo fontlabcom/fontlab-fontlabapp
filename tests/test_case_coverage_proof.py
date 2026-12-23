@@ -2,6 +2,7 @@
 from types import SimpleNamespace as NS
 from unittest.mock import Mock
 import pytest
+from test_master_text_proof import Symbol
 import fontlabapp.glyphs.case_coverage.proof as proof
 from fontlabapp.glyphs.case_coverage.model import Options
 from fontlabapp.glyphs.case_coverage.capture import Snapshot, FontReport
@@ -60,7 +61,7 @@ def host(monkeypatch):
         flTextBlock=NS,
         flWorkspace=NS(instance=lambda: workspace),
         flCanvas=lambda c: c,
-        fgSymbol=lambda name: NS(name=name),
+        fgSymbol=Symbol,
         fgSymbolList=lambda values: list(values),
         flItems=lambda: NS(requestContent=request),
     )
@@ -110,6 +111,7 @@ def test_allfont_reuse_exact_named_layer_order_and_restore(host):
     proof.open_proofs(state.snapshot, Options(), deadline=float("inf"))
     reused = [r for r in state.calls if r[0] == "reuse"]
     assert [r[1] for r in reused] == [10, 20]
+    assert all(s.location is None for _, _, symbols in reused for s in symbols)
     assert [(s.name, s.layerName) for s in reused[1][2]] == [
         ("A", "Regular"),
         ("a", "Regular"),

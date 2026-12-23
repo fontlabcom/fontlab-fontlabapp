@@ -5,11 +5,14 @@ from types import SimpleNamespace as NS
 
 import fontlabapp.masters.layers.show_all.native as api
 import pytest
+from test_master_text_proof import Symbol
 from fontlabapp.masters.layers.show_all.model import run
 
 
 class Symbols:
     def __init__(self, values):
+        if not isinstance(values, str):
+            assert all(s.location is None for s in values)
         self.rows = (
             []
             if values == ""
@@ -54,7 +57,7 @@ def owned(monkeypatch):
     monkeypatch.setattr(
         api.selection, "document_context", lambda deadline: selected.context
     )
-    native = NS(fgSymbolList=Symbols, fgSymbol=lambda name: NS(name=name, layerName=""))
+    native = NS(fgSymbolList=Symbols, fgSymbol=Symbol)
     monkeypatch.setattr(api, "_native", lambda name: native)
     events = []
     monkeypatch.setattr(

@@ -17,7 +17,16 @@ from typing import Any
 
 import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
 
-from ._shared import PlanTab, append_note, commit, label as undo_label, result_dict
+from ._shared import (
+    Modules,
+    PlanTab,
+    append_note,
+    commit,
+    label as undo_label,
+    result_dict,
+)
+
+mask_api = Modules("masks")
 
 TITLE = "Empty Layers"
 TEMP_PREFIX = "|temp|"
@@ -88,8 +97,8 @@ def doomed_layers(jobs: Sequence[tuple[Any, Any]]) -> list[tuple[Any, Any, str]]
     """
     found = []
     for glyph, layer in jobs:
-        mask = layer.getMaskLayer(False)
-        if mask is not None and not mask.isNull:
+        mask = mask_api.separate(layer)  # an embedded one goes with its layer
+        if mask is not None:
             found.append((glyph, mask, str(mask.name)))
         found.append((glyph, layer, str(layer.name)))
     return found

@@ -53,7 +53,7 @@ def test_demo_when_dispatched_then_one_real_capture_and_exact_owner(
     monkeypatch.setattr(feature_proof, "show", show)
     path = (
         Path(__file__).resolve().parents[1]
-        / "Scripts/Font Editors/Feature Source and Proof Demo.py"
+        / "examples/demos/Font Editors/Feature Source and Proof Demo.py"
     )
     namespace = runpy.run_path(str(path), run_name=route)
     if route == "inspection":
@@ -91,7 +91,7 @@ def test_demo_when_real_window_and_host_switch_then_exact_captured_editors(
     monkeypatch.setattr(feature_proof, "show", lambda font: actual_show(font, parent))
     path = (
         Path(__file__).resolve().parents[1]
-        / "Scripts/Font Editors/Feature Source and Proof Demo.py"
+        / "examples/demos/Font Editors/Feature Source and Proof Demo.py"
     )
     namespace = runpy.run_path(str(path), run_name="inspection")
     c = namespace["main"]()

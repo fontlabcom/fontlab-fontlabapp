@@ -30,7 +30,7 @@ from _studio_qt import studio_qt  # noqa: F401 - fixture
 PKG = "fontlabapp.studios.derived_glyphs"
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src" / "fontlabapp" / "studios" / "derived_glyphs"
-DEMO = ROOT / "Scripts" / "Contours" / "Derived Glyphs Demo.py"
+DEMO = ROOT / "examples/demos" / "Contours" / "Derived Glyphs Demo.py"
 SCRIPTMIX_ENV = os.environ.get("FONTLAB_SCRIPTMIX", "")
 PINNED = "25c86b4"
 #: Original title -> the port modules that hold its verbatim definitions.

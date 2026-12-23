@@ -11,6 +11,7 @@ from types import MappingProxyType
 from typing import Any
 
 import fontlabapp.components.decompose as decompose
+from fontlabapp.core.scripting import editable_layer, presented_layer
 from fontlabapp.glyphs import background as background_reader
 from fontlabapp.glyphs import others as others_reader
 from fontlabapp.glyphs.identity import Identity
@@ -188,16 +189,18 @@ class NativeSource:
 
 @dataclass(frozen=True)
 class ActiveGlyph:
-    """Checked current glyph and its selected-master layer for palette actions."""
+    """Checked current glyph and its displayed layer for palette actions."""
 
     package: Any
     glyph: Any
     layer: Any
+    location: Any = None
 
 
 def active_glyph(
     fontlab: Any,
     *,
+    editing: bool = False,
     items: Callable[[Callable[[], Any]], list[Any]] | None = None,
 ) -> ActiveGlyph | None:
     """Resolve the active canvas slot against the workspace's current package."""
@@ -222,13 +225,15 @@ def active_glyph(
                 or int(glyph.package.fgId) != int(package.fgId)
             ):
                 return None
-            name = str(info.symbol.layerName)
-            layer = glyph.findLayer(name or package.master)
-            return (
-                None
-                if layer is None or layer.isNull
-                else ActiveGlyph(package, glyph, layer)
-            )
+            resolve = editable_layer if editing else presented_layer
+            layer = resolve(info, legacy_master=package.master)
+            if layer is None or layer.isNull:
+                return None
+            if getattr(layer, "name", None) == "#instance":
+                symbol = getattr(info, "symbol", None)
+                if getattr(symbol, "hasLocation", False):
+                    return ActiveGlyph(package, glyph, layer, symbol.location)
+            return ActiveGlyph(package, glyph, layer)
     return None
 
 
@@ -236,6 +241,34 @@ def _revision(glyph: Any) -> Any:
     """Read ``glyph.lastModified`` as epoch milliseconds when it is a QDateTime."""
     stamp = glyph.lastModified
     return stamp.toMSecsSinceEpoch() if hasattr(stamp, "toMSecsSinceEpoch") else stamp
+
+
+def _instance_key(
+    active: ActiveGlyph, items: Callable[[Callable[[], Any]], list[Any]]
+) -> tuple[Any, ...]:
+    """Track a reused #instance without walking contours or copying geometry."""
+    location = active.location
+    if location is None and hasattr(active.package, "location"):
+        location = active.package.location()
+    coordinates = ()
+    if location is not None:
+        # Native flLocation supports indexed reads even when it lacks keys().
+        keys = (
+            location.keys()
+            if hasattr(location, "keys")
+            else (axis.shortName for axis in active.package.axes)
+        )
+        coordinates = tuple(sorted((key, location[key]) for key in keys))
+    # package.location() may still give the key master. assignFgLayerContent
+    # replaces the shapes even when both layer ID and width stay the same.
+    shapes = items(lambda: getattr(active.layer, "shapes", ()))
+    shape_ids = tuple(getattr(shape, "id", None) for shape in shapes)
+    return (
+        getattr(active.layer, "id", None),
+        coordinates,
+        shape_ids,
+        getattr(active.layer, "advanceWidth", None),
+    )
 
 
 def palette_key(
@@ -248,7 +281,14 @@ def palette_key(
         return None
     if items is None:
         items = import_module("fontlabapp.qt.safe").qt_list
-    revision = _revision(active.glyph)
+    base = (
+        int(active.package.fgId),
+        int(active.glyph.id),
+        str(active.package.master),
+        _revision(active.glyph),
+    )
+    if getattr(active.layer, "name", None) == "#instance":
+        return (*base, "#instance", _instance_key(active, items))
     # This checks every native node each tick; keep capture itself behind the key.
     selected = []
     for shape in items(lambda: active.layer.shapes):
@@ -257,17 +297,18 @@ def palette_key(
         for contour in items(lambda shape=shape: shape.contours):
             selected.append(tuple(bool(node.selected) for node in items(contour.nodes)))
     return (
-        int(active.package.fgId),
-        int(active.glyph.id),
-        str(active.package.master),
-        revision,
+        *base,
         tuple(selected),
+        getattr(active.layer, "id", None),
+        getattr(active.layer, "name", None),
     )
 
 
 def selected_layers() -> Any:
-    """Read the active Font/Glyph window selection through App's checked adapter."""
-    return import_module("fontlabapp.masters.layers.selection").capture(monotonic() + 2)
+    """Require editable targets for filter operations."""
+    return import_module("fontlabapp.masters.layers.selection").capture(
+        monotonic() + 2, editing=True
+    )
 
 
 def select_contours(
@@ -299,19 +340,12 @@ def select_contours(
 
 
 def resolve_source(info: Any) -> NativeSource | None:
-    """Resolve the layer the text slot shows, as ``active_glyph`` does.
-
-    ``info.symbol.layerName`` (a-stub ``fgSymbol.layerName``) names a slot's
-    layer override; empty means the package's current master (b: active_glyph).
-    A null or missing symbol also means the master, so one odd slot never
-    aborts the overlay.
-    """
+    """Read the displayed layer, including interpolated instances, for painting."""
     glyph = info.glyph
     if glyph is None or glyph.isNull:
         return None
     package = glyph.package
-    name = getattr(getattr(info, "symbol", None), "layerName", None)
-    layer = glyph.findLayer(str(name or "") or package.master)
+    layer = presented_layer(info, legacy_master=package.master)
     if layer is None or layer.isNull:
         return None
     return NativeSource(package, layer, glyph)
@@ -415,11 +449,16 @@ def _cached(
     """
     try:
         glyph = source.glyph
+        layer_name = str(source.layer.name)
+        if layer_name == "#instance" and kind in ("components", "masters"):
+            # A different location can have the same layer ID and revision.
+            return read(report or _raise)
         key = (
             kind,
             int(source.package.fgId),
             int(glyph.id),
-            str(source.layer.name),
+            layer_name,
+            getattr(source.layer, "id", None),
             owner,
         )
         revision = _revision(glyph)
@@ -616,8 +655,8 @@ def capture(
     read only when that is the current master; another master's zones need a
     paint-unsafe master switch. A source with a glyph also yields its
     identity and the opted-in data. Identity, components and masters are
-    cached per glyph revision (``_cached``; masters may lag until the glyph's
-    ``lastModified`` moves); background and kerning groups, whose edits may
+    cached per glyph revision, except for geometry on reused instance
+    layers. Background and kerning groups, whose edits may
     not move it, are read on every paint. ``requested(identity, groups)`` names glyphs for ``others``; it is asked
     only when identity was read and must not raise. ``report`` receives a
     failed read once and the field keeps its default; without ``report`` the

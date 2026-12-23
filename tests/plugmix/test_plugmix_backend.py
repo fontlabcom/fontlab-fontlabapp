@@ -509,7 +509,8 @@ def test_native_paint_path_reads_identity_and_view_without_unsafe_native_calls(
     assert (shot.identity.mark_rgb, shot.identity.exported) == ((128, 128, 128), True)
     assert shot.view.px_per_unit == 2.0
     assert ("glyph", "findLayer", "Alt") in log, "the slot's own layer is painted"
-    assert_paint_safe(log)
+    assert ("info", "get", "activeLayer") in log
+    assert_paint_safe(log, allowed={("info", "activeLayer", ())})
     assert [e for e in log if e[0] == "fgPackage"] == [("fgPackage", "item", "B")]
 
 
@@ -859,6 +860,7 @@ def neighbour_world(log, *, skipped=True, unplaced=False):
             label + "Info",
             isActive=active,
             glyph=glyph(label, name),
+            activeLayer=shown,
             symbol=NS(layerName=""),
             transform=Kerned(10),
             kerningOffset=recorder(log, label + "Info", "kerningOffset", kern),
@@ -927,7 +929,8 @@ def test_native_paint_path_reads_task3_data_paint_safely_and_never_writes_kernin
     assert not [
         e for e in log if e[0] in {"T", "n"} and e[2] in {"findLayer", "shapes"}
     ], "neighbour glyphs give only their names"
-    assert_paint_safe(log)
+    assert ("oInfo", "get", "activeLayer") in log
+    assert_paint_safe(log, allowed={("oInfo", "activeLayer", ())})
 
 
 def test_native_paint_when_active_glyph_is_unplaced_then_scan_skips_it(monkeypatch):
@@ -1120,7 +1123,8 @@ def test_native_paint_path_maps_mouse_paint_safely(monkeypatch):
     assert not [
         e for e in log if e[2] in {"getGlyphAt", "getPrevGlyphInLine", "kerning"}
     ], "the mouse needs no neighbour or kerning reads"
-    assert_paint_safe(log)
+    assert ("oInfo", "get", "activeLayer") in log
+    assert_paint_safe(log, allowed={("oInfo", "activeLayer", ())})
 
 
 def test_native_paint_when_no_reporter_asks_then_task3_data_is_never_touched(
@@ -1138,7 +1142,8 @@ def test_native_paint_when_no_reporter_asks_then_task3_data_is_never_touched(
         "getNextGlyphInLine",
         "glyphsCount",
     }
-    assert_paint_safe(log)
+    assert ("oInfo", "get", "activeLayer") in log
+    assert_paint_safe(log, allowed={("oInfo", "activeLayer", ())})
 
 
 def test_native_paint_when_neighbours_fail_then_reported_once_and_paints_go_on(

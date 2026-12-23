@@ -348,7 +348,8 @@ def demo_namespace(env, monkeypatch, run_name="inspection"):
     monkeypatch.setattr(FontWorld, "NewFont", forbidden)
     monkeypatch.setattr(FontWorld, "CurrentFont", forbidden)
     path = (
-        Path(__file__).resolve().parents[1] / "Scripts/Font Editors/Font UI Lab Demo.py"
+        Path(__file__).resolve().parents[1]
+        / "examples/demos/Font Editors/Font UI Lab Demo.py"
     )
     return runpy.run_path(str(path), run_name=run_name)
 

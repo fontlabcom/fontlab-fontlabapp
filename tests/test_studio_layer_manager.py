@@ -25,10 +25,19 @@ from _studio_qt import studio_qt  # noqa: F401 - fixture
 PKG = "fontlabapp.studios.layer_manager"
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src" / "fontlabapp" / "studios" / "layer_manager"
-DEMO = ROOT / "Scripts" / "Masters" / "Layer Manager Demo.py"
+DEMO = ROOT / "examples/demos" / "Masters" / "Layer Manager Demo.py"
 ENVS = {
     "scriptmix": os.environ.get("FONTLAB_SCRIPTMIX", ""),
     "examples": os.environ.get("FONTLAB_EXAMPLES", ""),
+}
+#: Ported definitions that differ on purpose: FontLab 9.2 can keep a mask inside
+#: its layer (Issue 280, T06; behaviour in test_embedded_masks.py).
+CHANGED_FOR_EMBEDDED_MASKS = {
+    "Copy Layers From Font": {"layer_data", "usable", "survey"},
+    "Empty Layers": {"doomed_layers"},
+    "Layer Cleanup": {"survey", "undo_layers"},
+    "Restore Backup Layer": {"_plan"},
+    "Use Layer As Master": {"_mask_of"},
 }
 #: Original title -> the port modules holding its verbatim definitions.
 PORTS = {
@@ -401,7 +410,7 @@ def opened(studio_qt, monkeypatch):  # noqa: F811
         active.package = pkg
         chosen = list(selection)
         layer_selection = NS(
-            capture=lambda deadline: NS(occurrences=[NS(glyph_name=n) for n in chosen])
+            capture=lambda deadline, *, names_only: NS(glyph_names=tuple(chosen))
         )
         glyph_catalog = NS(
             capture=lambda: NS(rows=[(n,) for n in active.package.glyphs])
@@ -536,10 +545,10 @@ def test_originals_when_ported_then_pure_functions_match_the_script_ast(title):
     assert path.endswith(".py") and len(digest) == 64 and names
     expected, found = definitions(source), ported(title)
     assert set(names) <= set(expected), title
+    changed = CHANGED_FOR_EMBEDDED_MASKS.get(title, set())
     for name in names:
-        assert ast.dump(strip_fly(found[name])) == ast.dump(
-            strip_fly(expected[name])
-        ), f"{title}: {name}"
+        same = ast.dump(strip_fly(found[name])) == ast.dump(strip_fly(expected[name]))
+        assert same is (name not in changed), f"{title}: {name}"
 
 
 def test_originals_when_listed_then_all_ten_scripts_pinned():
@@ -747,6 +756,23 @@ def test_copy_when_clone_loses_contours_or_update_fails_then_runtime_errors(
 
 
 # ---------------------------------------------------------------- Twins
+@pytest.mark.parametrize("panel", ["Twins", "Deliver"])
+def test_name_only_selections_keep_skipped_glyphs_once_in_order(opened, panel) -> None:
+    def capture(deadline: float, *, names_only: bool) -> NS:
+        assert names_only
+        return NS(
+            occurrences=[NS(glyph_name="A")],
+            skipped=("C", "C"),
+            glyph_names=("C", "A", "C"),
+        )
+
+    app = opened(extra={"selection": NS(capture=capture)})
+    if panel == "Twins":
+        assert app.panels["Twins"].names == ["C", "A"]
+    else:
+        assert deliver_mode(app, "Deliver glyphs").source_names == ["C", "A"]
+
+
 def test_twins_when_opened_then_copy_and_kept_rows_without_writing(opened):
     app = opened(history_type=lambda shell: Forbidden())
     panel = app.panels["Twins"]

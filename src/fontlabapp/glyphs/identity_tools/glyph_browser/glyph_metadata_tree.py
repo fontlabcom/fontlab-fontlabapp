@@ -8,8 +8,9 @@ when the glyph was last modified. Glyphs without a Unicode value say
 "Not encoded"; glyphs without a recorded date say "Not recorded". A glyph with
 several Unicode values lists every one of them.
 
-Use: Open a font. Run Names > Glyph Metadata Tree. Expand the glyphs you want
-to inspect. Press Refresh after you change the font; the panel does not follow
+Use: Open a font. In FontLab Python Examples, open Names > Glyph Browser and
+choose the Glyph Metadata Tree tab. Expand the glyphs you want to inspect.
+Press Refresh after you change the font; the panel does not follow
 edits by itself. Close the panel when you are done. If no font is open, or the
 font changes while the panel reads it, the panel status line says so and shows
 no partial tree.

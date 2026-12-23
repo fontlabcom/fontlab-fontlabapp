@@ -25,7 +25,12 @@ def current_pair(monkeypatch, isolated_studio_modules, studio_qt):  # noqa: F811
         for i, name in enumerate(names[:2])
     ]
     capture = NS(context=(package.id, package.master, "editor"), occurrences=rows)
-    monkeypatch.setattr(module.selection, "capture", lambda deadline: capture)
+
+    def selected(deadline: float, *, editing: bool) -> NS:
+        assert editing
+        return capture
+
+    monkeypatch.setattr(module.selection, "capture", selected)
     yield NS(
         module=module,
         package=package,

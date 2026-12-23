@@ -469,10 +469,13 @@ def test_selected_layers_uses_lazy_checked_app_adapter(monkeypatch):
         snapshot,
         "import_module",
         lambda name: NS(
-            capture=lambda deadline: requested.append((name, deadline)) or "selected"
+            capture=lambda deadline, *, editing=False: (
+                requested.append((name, deadline, editing)) or "selected"
+            )
         ),
     )
     assert snapshot.selected_layers() == "selected"
+    assert requested[0][2] is True
     assert (
         requested[0][0] == "fontlabapp.masters.layers.selection" and requested[0][1] > 0
     )

@@ -778,7 +778,7 @@ def test_demo_when_run_then_opens_or_reports_error(monkeypatch):
 
     path = (
         Path(__file__).resolve().parents[1]
-        / "Scripts"
+        / "examples/demos"
         / "Anchors"
         / "Anchor Transfer Demo.py"
     )

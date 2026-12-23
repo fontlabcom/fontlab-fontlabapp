@@ -23,8 +23,9 @@ class Layer:
     service: bool
     mask: bool
     auto: bool
-    background: int | None
+    background: int | None  # id of a separate mask layer
     locked: bool = False
+    embedded: bool = False  # the layer also holds a mask inside itself
 
 
 @dataclass(frozen=True)
@@ -40,11 +41,15 @@ class Snapshot:
 
 @dataclass(frozen=True)
 class Removal:
-    """One original native mask identity and every mapped foreground owner."""
+    """One original mask and every mapped foreground owner.
+
+    ``mask_id`` is None for a mask embedded in its one foreground layer: such a
+    mask has no identity of its own, and the layer's id must never be removed.
+    """
 
     glyph_id: int
     glyph: str
-    mask_id: int
+    mask_id: int | None
     mask_name: str
     foreground_ids: tuple[int, ...]
 
@@ -95,9 +100,19 @@ def plan(
     result, seen = [], set()
     for row in source.layers:
         checkpoint()
-        if row.mask or row.background is None or (masters and not row.master):
+        if row.mask or (masters and not row.master):
             continue
-        if row.background in seen:
+        if row.embedded:
+            result.append(
+                Removal(
+                    row.glyph_id,
+                    row.glyph,
+                    None,
+                    f"mask in {row.name}",
+                    (row.identity,),
+                )
+            )
+        if row.background is None or row.background in seen:
             continue
         owners = linked[row.background]
         if masters and any(not owner.master for owner in owners):

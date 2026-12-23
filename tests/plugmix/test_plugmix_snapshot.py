@@ -335,6 +335,22 @@ def test_palette_active_glyph_and_selection_key_follow_current_master():
     info.symbol.layerName = "Alt"
     named = active_glyph(fontlab, items=lambda get: list(get()))
     assert named is not None
+    glyph.package.master = "Bold"
+    glyph.activeLayer = layer
+    info.activeLayer = NS(id=37, name="#instance", isNull=False, shapes=[shape])
+    info.isEditable = False
+    shown = active_glyph(fontlab)
+    assert shown.layer is info.activeLayer
+    assert resolve_source(info).layer is info.activeLayer
+    assert palette_key(shown) != palette_key(named)
+    previous = palette_key(shown)
+    assert palette_key(shown) == previous
+    info.activeLayer.advanceWidth = 720
+    assert palette_key(shown) != previous, "FontLab reuses the same instance layer"
+    info.activeLayer = None
+    assert active_glyph(fontlab) is None
+    assert resolve_source(info) is None
+    del info.activeLayer, info.isEditable
     package.isNull = True
     assert active_glyph(fontlab) is None
     package.isNull = False
@@ -493,6 +509,20 @@ def test_optional_cache_when_same_revision_then_each_datum_read_once():
     # One read resolves B; each later hit re-checks only B's stamp.
     assert reads.count(("base", "B")) == 2
     assert reported == []
+
+
+def test_same_named_instances_keep_their_own_component_geometry() -> None:
+    source, _ = optional_source([])
+    glyph = source.glyph
+    glyph.package, glyph.isNull, glyph.activeLayer = source.package, False, source.layer
+    layer = optional_source([])[0].layer
+    layer.name = "#instance"
+    for layer_id, dx in ((501, 100), (502, 220), (502, 340)):
+        layer.id = layer_id
+        layer.shapes[1].transform = Affine(dx=dx)
+        shown = resolve_source(NS(glyph=glyph, activeLayer=layer))
+        shot = capture_optional(shown, [], include_components=True)
+        assert shot.components[0].transform[4] == dx
 
 
 def test_cache_when_revision_changes_then_entry_is_replaced_not_added():
@@ -754,7 +784,7 @@ def with_others(source, reads):
             NS(isComponent=True),
         ],
     )
-    regular = NS(isNull=False, name="Regular", shapes=[shape(5)])
+    regular = NS(id=31, isNull=False, name="Regular", shapes=[shape(5)])
     glyphs = {
         "B": other_glyph("B", 21, 1, {"Regular": regular, "Bold": bold}, reads),
         "C": other_glyph("C", 22, 1, {}, reads),
@@ -798,7 +828,7 @@ def test_others_cache_when_other_glyph_revision_changes_then_reread_only_it():
     for _ in range(2):
         capture_optional(source, reported, requested=ask)
     keys = [key for key in snapshot_module._cache if key[0] == "others"]
-    assert keys == [("others", 3, 21, "Regular", None)], "keyed on the other glyph"
+    assert keys == [("others", 3, 21, "Regular", 31, None)], "other glyph and layer"
     glyphs["B"].findLayer("Regular").shapes = [shape(9)]
     shot = capture_optional(source, reported, requested=ask)
     assert [n.x for n in shot.others["B"][0].nodes] == [5], "same revision: cached"
@@ -940,7 +970,9 @@ def test_tool_bridge_when_opted_in_then_event_and_real_painter_capture_same_key_
     source, base = optional_source([])
     source.layer.id = 33
     active = ActiveGlyph(source.package, source.glyph, source.layer)
-    monkeypatch.setattr(snapshot_module, "active_glyph", lambda fontlab: active)
+    monkeypatch.setattr(
+        snapshot_module, "active_glyph", lambda fontlab, *, editing: active
+    )
     original_import = snapshot_module.import_module
     monkeypatch.setattr(
         snapshot_module,

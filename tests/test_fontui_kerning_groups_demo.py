@@ -54,7 +54,7 @@ def test_demo_when_dispatched_then_one_real_capture_and_exact_owner(
     monkeypatch.setattr(kerning_groups, "show", show)
     path = (
         Path(__file__).resolve().parents[1]
-        / "Scripts/Font Editors/Kerning Group Explorer Demo.py"
+        / "examples/demos/Font Editors/Kerning Group Explorer Demo.py"
     )
     namespace = runpy.run_path(str(path), run_name=route)
     if route == "inspection":
@@ -92,7 +92,7 @@ def test_demo_when_real_window_and_host_switch_then_exact_captured_editors(
     )
     path = (
         Path(__file__).resolve().parents[1]
-        / "Scripts/Font Editors/Kerning Group Explorer Demo.py"
+        / "examples/demos/Font Editors/Kerning Group Explorer Demo.py"
     )
     namespace = runpy.run_path(str(path), run_name="inspection")
     c = namespace["main"]()

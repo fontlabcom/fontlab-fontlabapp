@@ -27,7 +27,7 @@ from _studio_qt import studio_qt  # noqa: F401 - fixture
 
 PKG = "fontlabapp.studios.component_studio"
 ROOT = Path(__file__).resolve().parents[1]
-DEMO = ROOT / "Scripts" / "Components" / "Component Studio Demo.py"
+DEMO = ROOT / "examples/demos" / "Components" / "Component Studio Demo.py"
 SCRIPTMIX = Path(
     os.environ.get("FONTLAB_SCRIPTMIX", ROOT.parents[0] / "fontlab-python-scriptmix")
 )

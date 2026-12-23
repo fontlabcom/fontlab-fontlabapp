@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from time import monotonic
 from typing import Any
 
+import fontlabapp.masters.background.mask as masks
 from fontlabapp.masters.background.records import check, layer_record, selection_record
 
 
@@ -22,6 +23,13 @@ class Target:
     def __post_init__(self):
         self.visible = bool(self.foreground.isVisible)
         self.active = self.glyph.activeLayer
+
+    @property
+    def history_layer(self) -> Any | None:
+        """The layer FontLab will notify, including a new embedded mask's owner."""
+        if self.mask is not None:
+            return masks.owner(self.mask)
+        return self.foreground if masks.embeds(self.foreground) else None
 
 
 @dataclass
@@ -85,15 +93,15 @@ def read(backend: Any, mode: str) -> Capture:
         check(deadline)
         if foreground.isMaskLayer:
             raise ValueError("Select foreground layers, not native mask layers.")
-        mask = foreground.getMaskLayer(False)
-        if mask is not None and not mask.isValid:
-            mask = None
-        if mask is not None and (int(mask.glyph.id) != int(glyph.id) or mask.autoLayer):
-            raise ValueError(
-                "Background ownership is missing or automatic; use an owned manual background."
-            )
+        mask = masks.find(foreground)
+        if mask is not None and int(mask.glyph.id) != int(glyph.id):
+            raise ValueError("The background belongs to a different glyph.")
+        writes_mask = mask is not None or mode == "replace"
+        if writes_mask and (foreground.isLocked or (mask is not None and mask.isLocked)):
+            raise ValueError("The foreground or its background is locked.")
         if (
             mask is not None
+            and not masks.is_view(mask)  # a view shows the foreground's own hints
             and mode == "replace"
             and (
                 mask.tthProgram
@@ -118,6 +126,10 @@ def read(backend: Any, mode: str) -> Capture:
             mask,
             layer_record(mask, deadline, components=mode != "scale"),
         )
+        # A geometry view always reports autoLayer=False, even on an auto layer.
+        storage = target.history_layer
+        if writes_mask and storage is not None and storage.autoLayer:
+            raise ValueError("Cannot edit a background stored on an automatic layer.")
         targets.append(target)
         keys[key] = target
     source = first.layer

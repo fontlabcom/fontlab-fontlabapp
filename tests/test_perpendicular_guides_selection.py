@@ -129,6 +129,23 @@ def test_editor_first_occurrence_stops_before_selected_control(source):
     assert result.context == (10, "Regular", "editor", 100)
 
 
+def test_editor_guides_use_first_slot_override_and_refuse_instance(source):
+    bold = NS(id=31, name="Bold", isNull=False)
+    info = NS(
+        isSelected=True,
+        glyph=source.glyph,
+        symbol=NS(layerName=""),
+        activeLayer=bold,
+        isEditable=True,
+    )
+    source.doc.context = (10, "Regular", "editor", 100, (7,))
+    source.doc.blocks = (NS(id=7, glyphsCount=lambda: 1, getGlyphAt=lambda i: info),)
+    assert m.capture(monotonic() + 2).occurrences[0].layer is bold
+    info.isEditable = False
+    with pytest.raises(ValueError, match="instance"):
+        m.capture(monotonic() + 2)
+
+
 def test_editor_skips_unselected_earlier_slots_and_retains_active_layer(source):
     def get(index):
         return (

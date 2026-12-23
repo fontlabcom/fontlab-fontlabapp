@@ -146,6 +146,22 @@ def owned():
     )
 
 
+@pytest.mark.parametrize("mode", ["scale", "shift", "replace"])
+@pytest.mark.parametrize("layer", ["Regular", "mask.Regular"])
+def test_run_when_separate_mask_or_foreground_locked_then_no_write(monkeypatch, mode, layer):
+    from fontlabapp.masters.background.model import run
+
+    h = owned()
+    for node in h.selection.occurrences[0].layer.shapes[0].contours[0].nodes():
+        node.selected = True
+        node.nodeState |= 0x20
+    h.glyphs[1 if mode == "replace" else 0].findLayer(layer).isLocked = True
+    monkeypatch.setattr("fontlabapp.masters.background.native.Backend", lambda: h.backend)
+    with pytest.raises(ValueError, match="locked"):
+        run(mode, 50)
+    assert not h.events
+
+
 def test_scale_path_nodes_only_and_preserve_mask_metadata_component_identity():
     h = owned()
     mask = h.glyphs[0].findLayer("mask.Regular")

@@ -12,7 +12,7 @@ from test_fontui_interpolation_preview import actual_qt, native_model, preview  
 from test_fontui_master_width_comparison_demo import cold_import
 
 ROOT = Path(__file__).resolve().parents[1]
-ENTRY = ROOT / "Scripts/Font Editors/Interpolation Preview Demo.py"
+ENTRY = ROOT / "examples/demos/Font Editors/Interpolation Preview Demo.py"
 MODULE = ROOT / "src/fontlabapp/fontui/interpolation_preview.py"
 
 
