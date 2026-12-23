@@ -75,7 +75,9 @@ def feature_studio(studio_qt, monkeypatch):  # noqa: F811
         CurrentGlyph=lambda: NS(name="a"),
     )
     monkeypatch.setitem(sys.modules, "fontlab", native)
-    monkeypatch.setattr(scripting, "names_selected_names", lambda: ["a"])
+    monkeypatch.setattr(
+        scripting, "names_selected_names", lambda *, limit=None: ["a"][:limit]
+    )
     monkeypatch.setattr(scripting, "current_package", lambda *args: package)
     monkeypatch.setattr(
         scripting, "close_script_dialog", lambda panel, event, key, **kw: event.accept()
@@ -188,6 +190,46 @@ def test_nastaliq_actual_alternate_and_master_selectors_load_captured_target(
     assert panel.reload_button.isHidden()
 
 
+def test_nastaliq_when_second_master_active_then_preview_starts_on_first(
+    feature_studio,
+):
+    feature_studio.package.master = "Bold"
+    shell = feature_studio("nastaliq_connections")
+    panel = shell.route_panels[0].panel
+    assert panel.master_pick.currentText == shell.preview.targets[-1][1] == "Regular"
+    panel.master_pick.setCurrentIndex(1)
+    panel.refresh()
+    assert panel.master_pick.currentText == "Bold"
+
+
+def test_nastaliq_when_missing_alternate_edited_then_explains_replacement(
+    feature_studio,
+):
+    from fontlabapp.features.identity_tools.nastaliq_connections import editor
+
+    choices = {("BEf1", "BEm"): "BEm99"}
+    snippet = editor.connection_block(choices, set(feature_studio.names))
+    feature_studio.source["features"] = [
+        ("rlig", f"feature rlig {{\n{snippet}}} rlig;")
+    ]
+    panel = feature_studio("nastaliq_connections").route_panels[0].panel
+    panel.left_pick.setCurrentIndex(panel.left_pick.findText("BEf1"))
+    panel.family_pick.setCurrentIndex(panel.family_pick.findText("BEm"))
+    assert editor.saved_choices(panel.source_view.toPlainText()) == choices
+    assert "kept:" in panel.kept_view.toPlainText()
+    panel.step_variant(1)
+    assert "replaced:" in panel.kept_view.toPlainText()
+    panel.step_variant(-1)
+    assert not panel.drop_stale.isChecked()
+    assert editor.saved_choices(panel.source_view.toPlainText()) == {}
+    assert "removed:" in panel.kept_view.toPlainText()
+    panel.refresh()
+    panel.drop_stale.setChecked(True)
+    assert "removed:" in panel.kept_view.toPlainText()
+    assert "replaces its saved choice" in panel.kept_view.statusTip()
+    assert "even when unticked" in panel.drop_stale.statusTip()
+
+
 def test_refresh_reads_new_font_names_and_exact_feature_source(feature_studio):
     authoring = feature_studio("feature_authoring")
     explorer = feature_studio("feature_explorer")
@@ -256,46 +298,80 @@ def test_identity_studio_when_opened_then_every_tab_has_help(
         NS(
             name=name,
             id=i,
-            fgGlyphId=i,
-            isNull=False,
             mark=10,
-            tags=["test"],
-            note="Review " + name,
             unicodes=[ord(name)] if len(name) == 1 else [],
-            layers=[NS(shapes=[], autoLayer=False)],
         )
-        for i, name in enumerate(feature_studio.names)
+        for i, name in enumerate(feature_studio.names, start=100)
     ]
-    package.findFgId = records.__getitem__
+    records[-1].unicodes.append(65)
+    mapped = {
+        record.id: NS(
+            name=record.name,
+            id=record.id + 100,
+            fgGlyphId=record.id,
+            package=package,
+            isNull=False,
+            isValid=True,
+            lastModified=NS(isValid=False),
+            mark=record.mark,
+            tags=["test"],
+            note="Review " + record.name,
+            layers=[NS(id=record.id + 200, name="Regular", shapes=[], autoLayer=False)],
+        )
+        for record in records
+    }
+    package.findFgId = mapped.get
     module = sys.modules["fontlab"]
     font = module.CurrentFont()
+    font.id = package.fgId
     font.glyphs = records
     module.CurrentFont = lambda: font
     module.flWorkspace = NS(instance=lambda: NS(currentPackage=package))
     monkeypatch.setitem(vars(fontlabapp), "fontlab", module)
-    fl = NS(font=records, Selected=lambda index: records[index].name in ("b", "a"))
+    legacy = [NS(name=r.name, mark=r.mark) for r in records]
+    fl = NS(font=legacy, Selected=lambda index: legacy[index].name in ("b", "a"))
     monkeypatch.setitem(sys.modules, "FL", NS(fl=fl))
     monkeypatch.setitem(vars(fontlabapp), "FL", sys.modules["FL"])
     if studio == "encoding_order":
         package.findName = lambda name: NS(
             fgGlyph=next(g for g in records if g.name == name)
         )
-    monkeypatch.setattr(scripting, "names_selected_names", lambda: ["b", "a"])
+    monkeypatch.setattr(
+        scripting, "names_selected_names", lambda *, limit=None: ["b", "a"][:limit]
+    )
     monkeypatch.setattr(scripting, "names_font_window_selection", lambda: ["b", "a"])
     monkeypatch.setattr(
         scripting, "names_font_glyphs", lambda: [(g.name, g.unicodes) for g in records]
     )
     monkeypatch.setattr(selection, "capture", lambda **kw: NS(glyph_names=["b", "a"]))
     monkeypatch.setattr(glyphs, "scan_auto_facts", lambda pkg: glyphs.auto_facts(()))
-    monkeypatch.setattr(
-        native.Backend, "capture", lambda self: model.Snapshot((), (), ())
-    )
+    monkeypatch.setattr(native, "current_package", lambda: package)
 
     shell = feature_studio(studio)
     assert_tabs_fit(shell)
     panels = [owner.panel for owner in shell.route_panels]
     if studio == "glyph_identity":
         assert all(panel.names == ["b", "a"] for panel in panels[:3])
+        assert "all occurrences" in panels[3].tree.statusTip()
+        from fontlabapp.glyphs.names.model import scan
+
+        entry = scan().entries["A"]
+        assert entry.record is not entry.glyph
+        assert entry.record.id == entry.glyph.fgGlyphId != entry.glyph.id
+        assert not hasattr(entry.record, "layers")
+        assert not hasattr(entry.glyph, "unicodes")
+        assert not hasattr(fl.font[-1], "id")
+        duplicates = panels[3]
+        group = duplicates.tree.topLevelItem(0)
+        assert group.childCount() == 1
+        assert group.child(0) == duplicates.items["A", 65]
+        group.child(0).setCheckState(0, QtCore.Qt.Checked)
+        assert duplicates.removals() == [("A", 65)]
+        assert model.plan(duplicates.facts, duplicates.removals())[0][1] == ()
+        with monkeypatch.context() as mismatch:
+            mismatch.setattr(entry.glyph, "fgGlyphId", entry.record.id + 1)
+            with pytest.raises(ValueError, match="mapping is inconsistent"):
+                scan()
     if studio == "glyph_labels":
         assert panels[1].editor.toPlainText() == "Review b"
         labels = {
@@ -307,13 +383,29 @@ def test_identity_studio_when_opened_then_every_tab_has_help(
         shell.tabs.setCurrentIndex(4)
         shell._run_action("preview")
         assert shell.route_panels[4].ready()
+        assert shell.apply_button.isVisible() and shell.apply_button.isEnabled()
         panels[4].mode.setCurrentIndex(1)
+        assert not shell.apply_button.isEnabled()
+        assert shell.route_panels[4].accepted is None
         assert not shell.route_panels[4].ready()
         assert panels[4].candidates.toPlainText()
         assert missing_help(shell.widget) == []
         panels[4].mode.setCurrentIndex(0)
+        assert not shell.apply_button.isEnabled()
+        assert not shell.route_panels[4].ready()
+        shell._run_action("preview")
+        assert shell.apply_button.isEnabled()
+        panels[4].mode.setCurrentIndex(1)
+        shell._run_action("preview")
+        assert shell.apply_button.isEnabled()
+        panels[4].mode.setCurrentIndex(0)
+        assert not shell.apply_button.isEnabled()
+        assert shell.route_panels[4].accepted is None
     if studio == "character_consistency":
         assert shell.preview.texts[-1] == "/b/a/A"
+        shell.tabs.setCurrentIndex(2)
+        assert "typographic style names" in shell.preview_button.statusTip()
+        assert "distinct names for each width" in shell.preview_button.statusTip()
     if studio == "font_identity":
         assert panels[0].fields["familyName"].text == "Sample"
         assert panels[1]._preview_valid, panels[1].status.text()

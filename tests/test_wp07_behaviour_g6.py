@@ -364,8 +364,8 @@ def panels(monkeypatch: pytest.MonkeyPatch, real_app: Any) -> Any:
             else None
         )
 
-    def names_selected_names() -> list[str]:
-        return list(state.selection)
+    def names_selected_names(*, limit: int | None = None) -> list[str]:
+        return list(state.selection)[:limit]
 
     def connect_guarded(dialog: Any, signal: Any, callback: Callable[..., Any]) -> None:
         signal.connect(callback)

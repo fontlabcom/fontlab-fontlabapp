@@ -16,9 +16,9 @@ def populate(qt: Any, tree: Any, facts: Any) -> dict:
         for group in groups(facts.glyphs) if facts is not None else ():
             char = chr(group.code)
             char = char if char.isprintable() and not char.isspace() else ""
-            top = gui.QTreeWidgetItem(
-                [f"U+{group.code:04X}  {char}   {len(group.names)} glyphs", ""]
-            )
+            count = len(group.names)
+            label = "1 glyph" if count == 1 else f"{count} glyphs"
+            top = gui.QTreeWidgetItem([f"U+{group.code:04X}  {char}   {label}", ""])
             font = top.font(0)
             font.setBold(True)
             top.setFont(0, font)

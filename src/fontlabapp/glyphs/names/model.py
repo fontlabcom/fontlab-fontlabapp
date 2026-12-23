@@ -159,6 +159,34 @@ def fresh_facts(package_id: int, *, native: Any = None) -> Facts:
     return facts
 
 
+Changes = dict[str, tuple[int, str | int, tuple[int, ...] | None]]
+
+
+def rename_changes(
+    facts: Facts,
+    plan: list[tuple[str, str, str]],
+    losses: dict[str, list[int]] | None = None,
+) -> Changes:
+    """Freeze each writable glyph ID, target name and any codes shown for removal."""
+    return {
+        old: (
+            int(facts.entries[old].record.id),
+            new,
+            tuple(losses[old]) if losses is not None else None,
+        )
+        for old, new, status in plan
+        if status == "ok"
+    }
+
+
+def require_same_changes(preview: Changes, current: Changes) -> None:
+    """Refuse the entire write if even one glyph would change differently."""
+    if preview != current:
+        raise ValueError(
+            "The changes differ from the preview. Refresh and preview again."
+        )
+
+
 def commit(
     title: str,
     entries: list[Entry],

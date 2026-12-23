@@ -13,6 +13,7 @@ def show(
     """Open the name and Unicode tools with their own result tables."""
     import fontlabapp.fontui as fontui
 
+    recheck = " Rechecks the font before writing. If the changes differ, refresh and preview again."
     routes = (
         fontui.identity_route(
             "Batch Rename",
@@ -26,7 +27,8 @@ def show(
             refresh_help="Reads the Font window selection again. If nothing is selected, the current glyph is used when available.",
             preview_help="Lists the matching names in the chosen scope. A tick means the name is available and the glyph can be renamed.",
             apply_label="Rename",
-            apply_help="Renames the glyphs marked ✓ in one Undo step. Kerning and feature code keep the old names. Check components after renaming.",
+            apply_help="Renames the glyphs marked ✓ in one Undo step. Kerning and feature code keep the old names. Check components after renaming."
+            + recheck,
             apply="apply",
             glyph_column=0,
             buttons=("reload_button", "close_button", "apply_button"),
@@ -43,7 +45,8 @@ def show(
             refresh_help="Reads the Font window selection again. If nothing is selected, the current glyph is used when available.",
             preview_help="Lists suffix changes for the selected glyphs and any code points they would lose.",
             apply_label="Rename",
-            apply_help="Renames the glyphs marked ✓ and removes any listed code points in one Undo step. Kerning and feature code keep the old names.",
+            apply_help="Renames the glyphs marked ✓ in one Undo step. Clear Unicode removes all code points from each renamed glyph. Kerning and feature code keep the old names."
+            + recheck,
             apply="apply",
             glyph_column=0,
             buttons=("reload_button", "close_button", "apply_button"),
@@ -60,7 +63,8 @@ def show(
             refresh_help="Reads the Font window selection again. If nothing is selected, the current glyph is used when available.",
             preview_help="Checks the chosen glyph names against Unicode assignments across the whole font. A code point already used by another glyph stays where it is.",
             apply_label="Assign Unicode",
-            apply_help="Sets one code point on each glyph marked ‘assign’ in one Undo step. Close all Glyph windows and activate the Font window first.",
+            apply_help="Sets one code point on each glyph marked ‘assign’ in one Undo step. Close all Glyph windows and activate the Font window first."
+            + recheck,
             apply="apply",
             glyph_column=0,
             buttons=("reload_button", "close_button", "apply_button"),
@@ -76,9 +80,9 @@ def show(
             apply="apply",
             short_title="Duplicates",
             refresh_help="Scans the whole font again and resets the ticks. The first glyph with this primary code point stays unticked, or the first in font order if none has it as primary.",
-            preview_help="Counts the ticked assignments to remove. Leave at least one glyph unticked for each character you want to keep.",
+            preview_help="Counts one tick per glyph and code point. Leave at least one glyph unticked for each character you want to keep.",
             apply_label="Remove ticked",
-            apply_help="Removes the ticked code points in one Undo step. Close all Glyph windows and activate the Font window first. Automatic layers or their bases can prevent the whole edit.",
+            apply_help="Removes all occurrences of each ticked code point from that glyph in one Undo step. Close all Glyph windows and activate the Font window first. Automatic layers or their bases can prevent the whole edit.",
             preview_target=lambda panel: next(
                 (
                     (name, None)
@@ -95,6 +99,7 @@ def show(
         "Glyph Identity",
         routes,
         preview=None,
+        check_font=True,
         parent=parent,
         font=font,
         package=package,

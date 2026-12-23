@@ -957,6 +957,7 @@ def test_suffix_panel_when_apply_then_selected_glyphs_renamed(mods, world, env):
     dialog.suffix.currentText = ".alt"
     dialog.replacement.currentText = ""
     dialog.mode.currentIndex = 0
+    dialog.refresh()
     slot_of(dialog, dialog.apply_button.clicked)()
     assert sorted(world.glyphs) == ["a.alt", "b.alt", "e", "ecircumflex"]
     assert dialog.last_result["renamed"] == [("a", "a.alt"), ("b", "b.alt")]
@@ -975,6 +976,79 @@ def test_suffix_panel_when_preview_then_table_and_refusals(mods, world, env):
 
 
 # ----------------------------------------------------------------- Batch Rename
+@pytest.mark.parametrize("tool", ["Batch Rename", "Suffix Tool"])
+@pytest.mark.parametrize("conflict", ["resolved", "introduced"])
+def test_rename_when_conflict_changes_then_require_new_preview(
+    mods, world, env, tool, conflict
+):
+    if conflict == "resolved":
+        world.add("a.alt")
+    dialog = open_panel(mods, tool, env)
+    if tool == "Batch Rename":
+        dialog.regex.isChecked.return_value = True
+        dialog.find.text, dialog.replace.text = "$", ".alt"
+    else:
+        dialog.suffix.currentText = ".alt"
+    dialog.refresh()
+    assert dialog.plan[1] == ("b", "b.alt", "ok")
+    if conflict == "resolved":
+        world.records.pop()
+        del world.glyphs["a.alt"]
+    else:
+        world.add("a.alt")
+    with pytest.raises(ValueError, match="Refresh and preview again"):
+        slot_of(dialog, dialog.apply_button.clicked)()
+    assert world.log == []
+    dialog.reload()
+    dialog.refresh()
+    slot_of(dialog, dialog.apply_button.clicked)()
+    assert dialog.last_result["renamed"] == (
+        [("a", "a.alt"), ("b", "b.alt")] if conflict == "resolved" else [("b", "b.alt")]
+    )
+
+
+@pytest.mark.parametrize("tool", ["Suffix Tool", "Unicode From Names"])
+def test_apply_when_codes_to_remove_change_then_require_new_preview(
+    mods, world, env, tool
+):
+    world.records[0]._codes = [65]
+    dialog = open_panel(mods, tool, env)
+    if tool == "Suffix Tool":
+        dialog.suffix.currentText = ".alt"
+        dialog.clear_unicode.isChecked.return_value = True
+    else:
+        dialog.overwrite.isChecked.return_value = True
+    dialog.refresh()
+    world.records[0]._codes.append(66)
+    with pytest.raises(ValueError, match="preview"):
+        slot_of(dialog, dialog.apply_button.clicked)()
+    assert world.log == []
+
+
+def test_unicode_when_conflict_resolves_then_require_new_preview(mods, world, env):
+    world.add("other", codes=(97,))
+    dialog = open_panel(mods, "Unicode From Names", env)
+    assert [row[-1] for row in dialog.plan] == ["used by other", "assign"]
+    world.records[-1]._codes.clear()
+    with pytest.raises(ValueError, match="Refresh and preview again"):
+        slot_of(dialog, dialog.apply_button.clicked)()
+    assert world.log == []
+    dialog.reload()
+    dialog.refresh()
+    slot_of(dialog, dialog.apply_button.clicked)()
+    assert dialog.last_result["changed"] == ["a", "b"]
+
+
+def test_unicode_when_glyph_replaced_under_same_name_then_require_new_preview(
+    mods, world, env
+):
+    dialog = open_panel(mods, "Unicode From Names", env)
+    world.records[0].id = world.glyphs["a"].fgGlyphId = 99
+    with pytest.raises(ValueError, match="preview"):
+        slot_of(dialog, dialog.apply_button.clicked)()
+    assert world.log == []
+
+
 def test_replaced_when_plain_regex_or_empty_then_exact(mods):
     replaced = mods["Batch Rename"].replaced
     assert replaced("a.alt", ".alt", ".sc", False) == "a.sc"
@@ -1648,6 +1722,7 @@ def test_suffix_panel_when_opened_then_unicode_removal_is_off_by_default(
 ):
     dialog = open_panel(mods, "Suffix Tool", env)
     dialog.suffix.currentText = ".alt"
+    dialog.refresh()
     slot_of(dialog, dialog.apply_button.clicked)()
     assert dialog.last_result["cleared_unicode"] is False
 
@@ -1657,6 +1732,7 @@ def test_suffix_panel_when_removal_ticked_then_codes_cleared(mods, world, env):
     dialog = open_panel(mods, "Suffix Tool", env)
     dialog.suffix.currentText = ".alt"
     dialog.clear_unicode.isChecked.return_value = True
+    dialog.refresh()
     slot_of(dialog, dialog.apply_button.clicked)()
     assert dialog.last_result["cleared_unicode"] is True
     assert world.records[0].unicodes == []
@@ -1771,6 +1847,7 @@ def test_suffix_panel_when_apply_then_selected_glyphs_renamed_with_queued_id_dis
     dialog.suffix.currentText = ".alt"
     dialog.replacement.currentText = ""
     dialog.mode.currentIndex = 0
+    dialog.refresh()
     world.pending = [17]
     slot_of(dialog, dialog.apply_button.clicked)()
     assert sorted(world.glyphs) == ["a.alt", "b.alt", "e", "ecircumflex"]
