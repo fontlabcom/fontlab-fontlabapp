@@ -132,7 +132,7 @@ cli()
                 for p in (root / "docs").rglob("*")
                 if p.is_file()
             }
-            self.assertEqual(len(first), 54)
+            self.assertEqual(len(first), 55)
             self.assertIn(
                 datetime.fromtimestamp(int(epoch), UTC).strftime("%Y-%m-%d"),
                 (root / "docs/sitemap.xml").read_text(),

@@ -22,6 +22,7 @@ PAGES = [
     "licence/index.html",
     "guides/api-map/index.html",
     "guides/background-family/index.html",
+    "guides/fly-windows/index.html",
     "guides/runtime-reference/index.html",
 ]
 
@@ -49,9 +50,9 @@ class Page(HTMLParser):
 
 
 # Reviewed guide text. Update a hash only after you check the changed guide:
-# API map rows and domain counts against each module's __all__ (2026-12-23, 1049 modules).
+# API map rows and domain counts against each module's __all__ (2026-12-23, 1065 modules).
 GUIDE_BODY_HASHES = {
-    "api-map": "d07f7caf9e441f6759080bcfda16b184b8117380a58c975e53577253943fc0a7",
+    "api-map": "0a403911cee2a97b63fae8c9d2673d7d4f446c202a9d677dbfede6f8b4362cab",
     "background-family": "e21974446c96e2b62eb979de69e117993399cad99f0ec1a5887e81ec1bca5f11",
 }
 
@@ -147,7 +148,7 @@ class SiteTests(unittest.TestCase):
             "N86",
             "INCOMPLETE",
             "Stem Thickness",
-            "1049",
+            "1065",
         ):
             self.assertIn(term, text)
 
@@ -252,7 +253,7 @@ class SiteTests(unittest.TestCase):
             if parts[-1] == "__init__":
                 parts.pop()
             actual.add(".".join(parts))
-        self.assertEqual(len(rows), 1049)
+        self.assertEqual(len(rows), 1065)
         self.assertEqual(set(rows), actual)
         self.assertEqual(len(rows), len(set(rows)))
         api = rendered("guides/api-map")

@@ -16,7 +16,8 @@ base App still installs without Fontport. Scriptmix scripts and App's `examples/
 - [Install and use App](installation.md) with the host interpreter and lazy imports.
 - [Domains and shared UI](domains-and-usage.md) separates App, Fontport and Glyport responsibilities.
 - [Plugmix](plugmix.md) retains all 39 reporter descriptions and four other plugin kinds.
-- [Complete API map](guides/api-map.md) lists all 1049 modules and their public names.
+- [Fly windows](guides/fly-windows.md) shows how to build a tool window with a preview, tabs and an action bar.
+- [Complete API map](guides/api-map.md) lists all 1065 modules and their public names.
 - [Complete runtime reference](guides/runtime-reference.md) covers usage, migration and writer limitations.
 - [Background tools](guides/background-family.md) describes the rich-copy hold and remaining native checks.
 
