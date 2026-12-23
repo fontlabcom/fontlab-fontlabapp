@@ -20,6 +20,8 @@ from fontlabapp.contours.angularizzle._native_records import (
 )
 from fontlabapp.contours.angularizzle._native_write import (
     NativeAdapterError,
+    _require_unlocked,
+    _require_writable_jobs,
     prepare,
     publish,
 )
@@ -60,6 +62,11 @@ class _Bound:
 def _linked_plan(bound: _Bound, shapes: list, record: tuple) -> tuple:
     """Combine the staged outlines with opening placements before link settlement."""
     opening = bound.opening
+    originals = links._nonzero_anchors(bound.layer)
+    # Repeat and Cancel reset pins to opening positions before links settle.
+    for key, name, x, y in opening[-2]:
+        if key in originals and (x, y) == (0, 0):
+            raise ValueError(f"{name} would move to 0, 0. Redo cannot restore it.")
     staged = list(record[-1])
     placed = []
     # Replacements have new IDs. Retained elements include contourless shapes.
@@ -72,7 +79,7 @@ def _linked_plan(bound: _Bound, shapes: list, record: tuple) -> tuple:
     geometry = links.planned(
         bound.layer, (), placed, shapes=shapes, anchors=(pin[1:] for pin in opening[-2])
     )
-    return (*opening[:-1], tuple(staged)), geometry
+    return (*opening[:-1], tuple(staged)), (geometry, originals)
 
 
 def _key(package: Any, glyph: Any, layer: Any) -> str:
@@ -301,6 +308,12 @@ class NativeBackend:
         self._source = source
         try:
             self.check(source, selection=True, deadline=deadline)
+            for target, selected in zip(targets, inputs, strict=True):
+                row = bound[target.key]
+                replaces = target.paths != selected.paths or any(
+                    path.closed and path.segments for path in selected.paths
+                )
+                _require_unlocked(row.layer, row.owners if replaces else ())
         except BaseException:
             self._source, self._bound = None, {}
             raise
@@ -413,12 +426,12 @@ class NativeBackend:
                         shapes.pop(index)
                     else:
                         shapes[index : index + 1] = [shape]
-                paths, record, owners = read_layer(bound.layer, deadline, staged=shapes)
+                paths, record, _ = read_layer(bound.layer, deadline, staged=shapes)
                 if paths != new.paths and (
                     restore
                     or not replacements
                     or not _rounded_paths_match(
-                        new.paths, paths, owners, shapes, deadline
+                        new.paths, paths, record[-1], shapes, deadline
                     )
                 ):
                     raise ValueError(
@@ -432,6 +445,7 @@ class NativeBackend:
         except BaseException as error:
             raise NativeAdapterError(f"Angularizzle staging failed: {error}") from error
         self.check(source, selection=not restore, deadline=deadline)
+        _require_writable_jobs(jobs)
         for key, values in backups.items():
             self._bound[key].originals = values
             self._bound[key].backed_up = True
@@ -447,14 +461,19 @@ class NativeBackend:
                 paths, want = expected.get(
                     key, (bound.snapshot.paths, bound.fingerprint)
                 )
-                if key in linked and not restore:
+                if key in linked:
+                    geometry, originals = linked[key]
                     try:
                         # Subtracting translated fractional points can lose a few ulps.
-                        links.shift(linked[key], fresh.layer, tolerance=1e-12)
+                        links.shift(
+                            geometry, fresh.layer, tolerance=1e-12,
+                            original_anchors=originals,
+                        )
                     except ValueError as error:
                         raise NativeAdapterError(
                             f"Angularizzle post-write verification failed: {error}"
                         ) from error
+                if key in linked and not restore:
                     matches = fixed_fields(fresh.fingerprint) == fixed_fields(want)
                 else:
                     matches = (
@@ -478,7 +497,7 @@ class NativeBackend:
                 )
             self.linked = {
                 self._bound[key].glyph_name: geometry.formulas
-                for key, geometry in linked.items()
+                for key, (geometry, _) in linked.items()
             }
         except BaseException as error:
             self.poisoned = True

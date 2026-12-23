@@ -7,7 +7,7 @@ See native source pin inventory in the private verification receipt. Bindings ar
 source-calibrated; installed FontLab history/reopen preservation remains a gate.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from math import isfinite
 from time import monotonic
 from typing import Any
@@ -92,7 +92,12 @@ def read_layer(
         if shape.isComposite:
             raise ValueError("Nested composite paths need a verified own-path mapping.")
         builder = data.builder
-        if not reference_only and builder is not None and not builder.isNull:
+        if (
+            not reference_only
+            and builder is not None
+            and not builder.isNull
+            and not getattr(shape, "contentLocked", False)
+        ):
             raise ValueError("Generated paths cannot be edited as stored nodes.")
         for contour in shape.contours:
             check(deadline)
@@ -117,6 +122,7 @@ def read_layer(
             path = Path(int(contour.id), tuple(records), bool(contour.closed))
             paths.append(path)
             handles[("path", len(paths) - 1)] = contour
+            handles[("owner", len(paths) - 1)] = shape, metadata[-1]
     facts = (
         int(layer.id),
         str(layer.name),
@@ -230,6 +236,24 @@ class Capture:
     retained: Any = field(compare=False, repr=False)
     skipped_layers: tuple[str, ...] = ()
 
+    def _preview_facts(self) -> tuple:
+        """Compare selected path owners only. Apply checks sharing on the fresh capture."""
+        selected = {p for p, _ in self.source.selection}
+        facts = {row[0]: row for row in self.metadata}
+        layers = []
+        for layer in self.source.layers:
+            paths = tuple(
+                (p, self.native_nodes[layer.key]["owner", p][1], layer.paths[p])
+                for p in selected if p < len(layer.paths)
+            )
+            row = facts.get(layer.key)
+            stamp = (row[:6], row[-1]) if paths else ()
+            layers.append((layer.key, layer.glyph, layer.target, stamp, paths))
+        return (
+            self.context, self.selection_facts, self.skipped_layers,
+            self.source.selection, self.source.any_selection, layers,
+        )
+
 
 def capture(
     mode: str, deadline: float, native: Any = None, provider: Any = None
@@ -266,15 +290,7 @@ def capture(
         if glyph.name in automatic
         or layer.autoLayer
         or getattr(layer, "isLocked", False)
-        or any(getattr(shape, "contentLocked", False) for shape in layer.shapes)
     }
-    if protected and not any(
-        key not in protected and not (layer.isMaskLayer or layer.isService)
-        for key, (_, layer) in bound.items()
-    ):
-        raise ValueError(
-            "Locked or automatic. Skipped " + ", ".join(protected.values()) + "."
-        )
     layers, metadata, handles = [], [], {}
     for key, (glyph, layer) in bound.items():
         if key in protected and key != int(first.layer.id):
@@ -289,25 +305,49 @@ def capture(
         handles[key] = nodes
     first_row = next(l for l in layers if l.key == int(first.layer.id))
     by_node = {
-        n.key: (p, n.key) for p, path in enumerate(first_row.paths) for n in path.nodes
+        n.key: (p, i)
+        for p, path in enumerate(first_row.paths)
+        for i, n in enumerate(path.nodes)
     }
     if selected.context[2] == "editor":
         canvas = selected.carriers[0]
         ordered = tuple(qt_list(canvas.selectedNodes))
         selection = tuple(
-            by_node[int(info.node.id)]
+            (by_node[key][0], key)
             for info in ordered
-            if int(info.node.id) in by_node
+            if (key := int(info.node.id)) in by_node
         )
         any_selection = bool(selection) or bool(qt_list(canvas.selection))
     else:
         selection = tuple(
-            by_node[n.key]
-            for p in first_row.paths
-            for n in p.nodes
+            (p, n.key)
+            for p, path in enumerate(first_row.paths)
+            for n in path.nodes
             if int(handles[first_row.key][n.key].nodeState) & SELECTED
         )
         any_selection = bool(selection) or any(s.selected for s in first.layer.shapes)
+    # A shorter destination path is untouched if even the first selected index is absent.
+    indices = {}
+    for p, key in selection:
+        index = by_node[key][1]
+        if first_row.paths[p].nodes[index].kind != "off":
+            indices[p] = min(index, indices.get(p, index))
+    for i, row in enumerate(layers):
+        if row.key in protected or (mode == "all" and not row.target):
+            continue
+        if any(
+            p < len(row.paths)
+            and index < len(row.paths[p].nodes)
+            and getattr(handles[row.key][("owner", p)][0], "contentLocked", False)
+            for p, index in indices.items()
+        ):
+            glyph, layer = bound[row.key]
+            protected[row.key] = f"{glyph.name}/{layer.name}"
+            layers[i] = replace(row, target=False)
+    if protected and not any(row.target for row in layers):
+        raise ValueError(
+            "Locked or automatic. Skipped " + ", ".join(protected.values()) + "."
+        )
     # All-layer targets need not include a selected auxiliary mask source itself.
     occurrence_keys = tuple(int(o.layer.id) for o in selected.occurrences)
     source = Source(

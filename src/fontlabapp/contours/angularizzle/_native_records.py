@@ -6,6 +6,7 @@ Contour.segments/CurveEx sequences and transform.map follow official pyflcontour
 pycurveex and pyflshape bindings. Keep raw local nodes beside layer-space inputs.
 """
 
+from collections.abc import Iterator
 from math import isfinite
 from typing import Any
 
@@ -44,7 +45,7 @@ def frozen(value: Any, deadline: float) -> Any:
     raise ValueError("Angularizzle cannot checkpoint an opaque layer lib value.")
 
 
-def shape_record(shape: Any, deadline: float) -> tuple:
+def shape_record(shape: Any, deadline: float, *, include_lock: bool = True) -> tuple:
     data = shape.shapeData
     # FontLab rebuilds a component's derived contours even on a mark change.
     derived = bool(shape.isComponent)
@@ -82,7 +83,7 @@ def shape_record(shape: Any, deadline: float) -> tuple:
         bool(shape.selected),
         number(shape.opacity),
         bool(shape.excluded),
-        bool(shape.contentLocked),
+        bool(shape.contentLocked) if include_lock else None,
         shape.pen,
         shape.brush,
         str(data.name),
@@ -114,17 +115,36 @@ def fixed_fields(record: tuple) -> tuple:
     return (*record[:4], *record[5:-2], pins, tuple(shapes))
 
 
+def _dimension(points: Iterator[tuple], deadline: float) -> int:
+    """Distinguish a point, a line and a contour, including self-crossings."""
+    x, y = next(points)
+    dx = dy = 0.0
+    for u, v in points:
+        _check_deadline(deadline)
+        if not (dx or dy):
+            dx, dy = u - x, v - y
+        elif dx * (v - y) != dy * (u - x):
+            return 2
+    return int(bool(dx or dy))
+
+
 def _rounded_paths_match(
     planned: tuple[Path, ...],
     staged: tuple[Path, ...],
-    owners: tuple[int, ...],
+    records: tuple,
     shapes: list,
     deadline: float,
 ) -> bool:
     """Map glyph-space differences back through each owner's linear transform."""
     if len(planned) != len(staged):
         return False
-    for want, got, owner in zip(planned, staged, owners, strict=True):
+    # A shear can make collinear local nodes look non-collinear in glyph space.
+    contours = (
+        (i, contour[-1])
+        for i, shape in enumerate(records) if not shape[2]
+        for contour in shape[-1]
+    )
+    for want, got, (owner, nodes) in zip(planned, staged, contours, strict=True):
         _check_deadline(deadline)
         if want.closed != got.closed or len(want.segments) != len(got.segments):
             return False
@@ -138,6 +158,9 @@ def _rounded_paths_match(
                 dx, dy = u - x, v - y
                 if not _within_node_rounding(a * dx + c * dy, b * dx + d * dy):
                     return False
+        stored = _dimension((n[1:3] for n in nodes), deadline)
+        if stored < 2 and stored < _dimension((s.points[0] for s in want.segments), deadline):
+            raise ValueError("Angularizzle rounding collapsed an output contour.")
     return True
 
 
@@ -190,7 +213,8 @@ def read_layer(
                     segments.append(Segment(tuple(points)))
                 paths.append(Path(tuple(segments), bool(contour.closed)))
                 owners.append(index)
-        shapes.append(shape_record(shape, deadline))
+        # Angularizzle checks locks on replacement owners, not on read-only sources.
+        shapes.append(shape_record(shape, deadline, include_lock=False))
     metadata = (
         str(layer.name),
         int(layer.mark),

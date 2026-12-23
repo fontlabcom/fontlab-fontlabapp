@@ -14,7 +14,7 @@ if os.environ.get("FONTLABAPP_TEST_QT5") == "1":
     from PyQt5 import QtCore as C
 else:
     from PySide6 import QtCore as C
-from test_raise_ascender_geometry import fixture as geometry_layer
+from test_raise_ascender_geometry import Node, fixture as geometry_layer
 
 
 def setup(monkeypatch, repeated=True, auto=False, queue=()):
@@ -84,6 +84,36 @@ def test_repeated_positive_action_keeps_two_distinct_history_notifications(monke
     }
     assert events.count("notify") == 2
     assert layer.shapes[0].contours[0].nodes()[1].position.y() == 540
+
+
+def _round_position(node, value):
+    node.xy = tuple(round(v) for v in value)
+
+
+@pytest.mark.parametrize(
+    "scale,amount,repeated", [(1, "0.4", False), (3, "1", False), (1, "0.4", True)]
+)
+def test_raise_when_rounding_erases_move_then_keep_owner_and_history(
+    monkeypatch, scale, amount, repeated
+):
+    backend, layer, events, _ = setup(monkeypatch, repeated=repeated)
+    layer.shapes[0].transform.scale(1, scale)
+    monkeypatch.setattr(Node, "position", Node.position.setter(_round_position))
+    result = backend.execute(amount, False)
+    assert result["nodes"] == result["undo_steps"] == 0
+    assert layer.shapes[0].id == 31 and not events
+
+
+def test_raise_counts_only_stored_moves_and_keeps_unmoved_shapes(monkeypatch):
+    backend, layer, events, _ = setup(monkeypatch, repeated=False)
+    scaled = geometry_layer().shapes[0]
+    scaled.id = 32
+    scaled.transform.scale(1, 3)
+    layer.shapes.append(scaled)
+    monkeypatch.setattr(Node, "position", Node.position.setter(_round_position))
+    result = backend.execute("1", False)
+    assert result["nodes"] == result["undo_steps"] == events.count("notify") == 1
+    assert [shape.id for shape in layer.shapes] == [131, 32]
 
 
 def test_noop_ignores_pending_queue_and_automatic_writer_limits_without_history(
@@ -376,20 +406,38 @@ def test_cli_partial_failure_prints_queue_warning_before_undo_diagnosis(
     assert events.count("notify") == 1, "Do not continue after partial failure"
 
 
-@pytest.mark.parametrize("drift", ["", "anchor", "flags", "note"])
+def test_repeated_raise_checks_nonzero_anchors_before_each_undo_step(monkeypatch):
+    backend, layer, events, _ = setup(monkeypatch)
+    layer.metricsLeft = "=H"
+    pin = layer.anchors[0]
+    pin.name, pin.point = "bottom", C.QPointF(0, 0)
+
+    def update():
+        dx = 0 if events.count("notify") else 10
+        for node in layer.shapes[0].contours[0].nodes():
+            node.position = (node.position.x() + dx, node.position.y())
+        pin.point = C.QPointF(dx, 0)
+
+    layer.update = update
+    with pytest.raises(RuntimeError, match="bottom moved to 0, 0.*Undo"):
+        backend.execute("10", False)
+    assert events.count("notify") == 2
+
+
+@pytest.mark.parametrize("drift", ["", "anchor", "flags", "note", "origin"])
 def test_raise_when_link_repositions_layer_then_only_translation_allowed(
     monkeypatch, drift
 ):
     backend, layer, events, _ = setup(monkeypatch, repeated=False)
     layer.metricsLeft = "=H"
     pin = layer.anchors[0]
-    pin.name, pin.point = "bottom", C.QPointF(90, 0)
+    pin.name, pin.point = "bottom", C.QPointF(-10 if drift == "origin" else 90, 0)
 
     def update():
         nodes = layer.shapes[0].contours[0].nodes()
         for node in nodes:
             node.position = (node.position.x() + 10, node.position.y())
-        pin.point = C.QPointF(100, 1 if drift == "anchor" else 0)
+        pin.point = C.QPointF(pin.point.x() + 10, 1 if drift == "anchor" else 0)
         layer.advanceWidth += 10
         if drift == "flags":
             nodes[0].nodeState = 0
@@ -399,7 +447,8 @@ def test_raise_when_link_repositions_layer_then_only_translation_allowed(
 
     layer.update = update
     if drift:
-        with pytest.raises(RuntimeError, match="Undo"):
+        message = "bottom moved to 0, 0.*Undo" if drift == "origin" else "Undo"
+        with pytest.raises(RuntimeError, match=message):
             backend.execute("10", False)
     else:
         result = backend.execute("10", False)

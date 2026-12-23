@@ -23,8 +23,9 @@ class Point:
 
 
 class Transform:
-    def __init__(self, dx=0, dy=0, scale=1):
+    def __init__(self, dx=0, dy=0, scale=1, shear=0):
         self.tx, self.ty, self.scale = dx, dy, scale
+        self.shear = shear
 
     def isAffine(self):
         return True
@@ -33,10 +34,16 @@ class Transform:
         return self.scale != 0
 
     def inverted(self):
-        return Transform(-self.tx / self.scale, -self.ty / self.scale, 1 / self.scale)
+        return Transform(
+            -self.tx / self.scale + self.shear * self.ty / self.scale**2,
+            -self.ty / self.scale, 1 / self.scale, -self.shear / self.scale**2,
+        )
 
     def map(self, p):
-        return Point(p.x() * self.scale + self.tx, p.y() * self.scale + self.ty)
+        return Point(
+            p.x() * self.scale + self.shear * p.y() + self.tx,
+            p.y() * self.scale + self.ty,
+        )
 
     def m11(self):
         return self.scale
@@ -48,7 +55,7 @@ class Transform:
         return 0
 
     def m21(self):
-        return 0
+        return self.shear
 
     def m22(self):
         return self.scale
@@ -427,6 +434,65 @@ def test_native_capture_has_separate_selected_input_and_first_master_target(host
     )
 
 
+@pytest.mark.parametrize("height,shear", [(1, 0), (12, 0), (150, 0), (150, 0.1)])
+def test_rounding_cannot_collapse_a_closed_outline_before_history(host, height, shear):
+    host.layer.shapes[0].transform = Transform(scale=3, shear=shear)
+    contour = square()
+    for node in contour.nodes():
+        point = node.position
+        y = 30 + height * point.y() / 200
+        node.position = Point(30 + shear * y / 3 + point.x() / 200, y)
+    host.occ.layer = Layer("Bold", [Shape([contour])])
+    host.glyph.layers.append(host.occ.layer)
+    session = Session(host.backend)
+    with pytest.raises(ValueError, match="collapsed|staged geometry"):
+        session.process("50", True)
+    assert not host.layer.events and not host.events
+
+
+@pytest.mark.parametrize("lock", ["layer", "outline"])
+@pytest.mark.parametrize("during_staging", [False, True])
+def test_first_master_locks_block_capture_and_publication(host, lock, during_staging):
+    host.occ.layer = Layer("Bold", [Shape([square(30)])])
+    host.glyph.layers.append(host.occ.layer)
+    shape = host.layer.shapes[0]
+
+    def lock_target():
+        if lock == "layer":
+            host.layer.isLocked = True
+        else:
+            shape.contentLocked = True
+
+    if during_staging:
+        session = Session(host.backend)
+        construct = host.native.flContour
+
+        def lock_after_clone(nodes, closed):
+            lock_target()
+            return construct(nodes, closed=closed)
+
+        host.native.flContour = lock_after_clone
+        with pytest.raises(ValueError, match="locked"):
+            session.process("100", True)
+    else:
+        lock_target()
+        with pytest.raises(ValueError, match="locked"):
+            Session(host.backend)
+    assert not host.layer.events and not host.events
+
+
+def test_read_only_source_and_retained_shape_locks_do_not_block_process(host):
+    host.occ.layer = Layer("Bold", [Shape([square(30)])])
+    host.glyph.layers.append(host.occ.layer)
+    host.layer.shapes.append(Shape())
+    session = Session(host.backend)
+    host.occ.layer.isLocked = host.occ.layer.shapes[0].contentLocked = True
+    for shape in host.layer.shapes[1:]:
+        shape.contentLocked = True
+    assert session.process("100", True)
+    assert session.cancel()
+
+
 @pytest.mark.parametrize(
     "change",
     ["mark", "note", "raw", "component", "master", "context", "selection", "closed"],
@@ -701,6 +767,7 @@ def test_native_clone_must_detach_data_and_preserve_counts(host):
 
 def test_unchanged_open_input_colors_without_geometry_swaps(host):
     host.layer.shapes[0].contours[0].closed = False
+    host.layer.shapes[0].contentLocked = True
     session = Session(host.backend)
     session.process("80", True)
     assert host.layer.mark == 280
@@ -1053,16 +1120,48 @@ def test_untouched_singular_component_transform_does_not_narrow_source_scope(hos
     assert host.layer.shapes[1] is component and component.transform.scale == 0
 
 
-def linked_session(host):
+def linked_session(host, anchor_x=22):
     layer = host.layer
     layer.shapes.append(Shape())
     layer.metricsLeft = "=H"
-    layer.anchors.append(NS(id=identity(), name="bottom", point=Point(22, 0)))
+    layer.anchors.append(NS(id=identity(), name="bottom", point=Point(anchor_x, 0)))
     layer.update()  # Settle the opening metrics before capturing a preview.
     auxiliary = Layer("Other", [Shape([square(30)])])
     host.glyph.layers.append(auxiliary)
     host.occ.layer = auxiliary
     return Session(host.backend)
+
+
+def test_linked_settlement_to_origin_reports_undo(host):
+    session = linked_session(host, anchor_x=-506)
+    assert host.layer.anchors[0].point.x() == -238
+    with pytest.raises(NativeAdapterError, match="bottom.*0, 0.*Undo"):
+        session.process("100", True)
+    assert host.backend.poisoned
+
+
+def test_linked_reset_to_opening_origin_refused_before_history(host):
+    session = linked_session(host, anchor_x=-268)
+    assert session.process("100", True)
+    assert host.layer.anchors[0].point.x() == 238
+    host.layer.events.clear()
+    host.events.clear()
+    with pytest.raises(ValueError, match="bottom.*0, 0"):
+        session.cancel()
+    assert not host.layer.events and not host.events
+
+
+def test_cancel_cannot_reset_a_locked_retained_component(host):
+    session = linked_session(host)
+    assert session.process("100", True)
+    component = host.layer.shapes[1]
+    component.contentLocked = True
+    host.layer.events.clear()
+    with pytest.raises(ValueError, match="locked"):
+        session.cancel()
+    assert component.transform.tx == 506 and not host.layer.events
+    component.contentLocked = False
+    assert session.cancel()
 
 
 def test_stale_linked_preview_refreshes_once_before_first_write(host):
@@ -1083,6 +1182,22 @@ def test_stale_linked_preview_refreshes_once_before_first_write(host):
     assert session.cancel()
     assert calls[0] == ("Before Angularizzle", [host.layer, host.glyph], original, ())
     assert [call[0] for call in calls[1:]] == ["Angularizzle"] * 3
+
+
+def test_history_refresh_cannot_unlock_a_write_to_a_newly_locked_outline(host):
+    host.layer.currentHistoryState = lambda: 5
+    session = linked_session(host)
+    original = host.layer.shapes[0]
+
+    def notify(title, items, *flags):
+        if title == "Before Angularizzle":
+            original.contentLocked = True
+
+    host.native.flItems = lambda: NS(notifyChangesApplied=notify)
+    with pytest.raises(ValueError, match="locked"):
+        session.process("100", True)
+    assert host.layer.shapes[0].id == original.id
+    assert not any(e[0] == "remove" for e in host.layer.events)
 
 
 def test_stale_cancel_before_preview_leaves_history_alone(host):
