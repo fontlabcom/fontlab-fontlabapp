@@ -1,6 +1,6 @@
 # this_file: src/fontlabapp/fontui/_canvas_palette.py
 # SPDX-License-Identifier: Apache-2.0
-"""Per-paint semantic colors for the two glyph canvases; never change preferences."""
+"""Per-paint semantic colors for the glyph canvases, taken from the widget palette."""
 
 from typing import Any as _Any
 
@@ -33,28 +33,45 @@ _DARK = {
 }
 
 
-def _native_dark() -> bool | None:
-    """Read only the two declared bools; missing/old native bindings use Qt."""
-    try:
-        import fontlab
+def _paint_hint(painter: _Any, canvas: _Any, text: str, colors: dict[str, str]) -> None:
+    """One short line in the middle of an empty preview: what to do to see something."""
+    from PythonQt import QtCore, QtGui
 
-        preferences = fontlab.flPreferences()
-        canvas = _value(preferences, "generalDarkGlyph")
-        chrome = _value(preferences, "isDark")
-    except (ImportError, AttributeError, TypeError, RuntimeError):
-        return None
-    if type(canvas) is bool and type(chrome) is bool:
-        return canvas and chrome
-    return None
+    painter.setPen(QtGui.QPen(QtGui.QColor(colors.get("hint", "#808080"))))
+    painter.drawText(canvas.rect, QtCore.Qt.AlignCenter, text)
+
+
+# The preview still works; the tooltip keeps the compiler's own words.
+_NO_FEATURES = "Shown without OpenType features: the feature code has an error."
+
+
+def _quiet_label(parent: _Any, silent: tuple[str, ...] = ()) -> _Any:
+    """A line under an embedded preview that takes no room while it has nothing to say."""
+    from PythonQt import QtGui
+
+    class QuietLabel(QtGui.QLabel):
+        def setText(self, text: str) -> None:
+            parts = [part for part in text.split("; ") if part not in silent]
+            told = "; ".join(
+                _NO_FEATURES if part.startswith("features not compiled") else part
+                for part in parts
+            )
+            QtGui.QLabel.setText(self, told)
+            self.setToolTip(text)
+            self.show() if told else self.hide()
+
+    label = QuietLabel(parent)
+    label.hide()
+    return label
 
 
 def _canvas_colors(widget: _Any, light: dict[str, str]) -> dict[str, str]:
-    """Resolve native canvas policy, or the actual owned widget's Qt palette.
+    """Colors for one paint, from the widget's own palette: they follow the FontLab theme.
 
-    An explicit palette on the canvas is the private controlled-fixture boundary.
-    An inherited chrome palette must not override FontLab's light-canvas policy.
+    Background and glyph use Base and Text. FontLab's "dark glyph canvas" option
+    is not read: it would put a white box into a dark window (Issue 280).
     """
-    from PythonQt import QtCore, QtGui
+    from PythonQt import QtGui
 
     palette = _value(widget, "palette")
     group = (
@@ -65,24 +82,21 @@ def _canvas_colors(widget: _Any, light: dict[str, str]) -> dict[str, str]:
     enabled = _value(widget, "isEnabled")
     if not enabled:
         group = QtGui.QPalette.Disabled
-    native = None if widget.testAttribute(QtCore.Qt.WA_SetPalette) else _native_dark()
     background = palette.color(group, QtGui.QPalette.Base)
-    dark = background.lightness() < 128 if native is None else native
+    foreground = palette.color(group, QtGui.QPalette.Text).name()
+    dark = background.lightness() < 128
     colors = {key: _DARK[key] if dark else color for key, color in light.items()}
-    colors["selection_background"] = "#315984" if dark else "#d8eaff"
-    colors["selection_foreground"] = "#ffffff" if dark else "#202124"
-    if native is None:
-        colors["background"] = background.name()
-        foreground = palette.color(group, QtGui.QPalette.Text).name()
-        for key in ("outline", "glyph"):
-            if key in colors:
-                colors[key] = foreground
-        colors["selection_background"] = palette.color(
-            group, QtGui.QPalette.Highlight
-        ).name()
-        colors["selection_foreground"] = palette.color(
-            group, QtGui.QPalette.HighlightedText
-        ).name()
+    colors["background"] = background.name()
+    colors["hint"] = palette.color(group, QtGui.QPalette.PlaceholderText).name()
+    for key in ("outline", "glyph"):
+        if key in colors:
+            colors[key] = foreground
+    colors["selection_background"] = palette.color(
+        group, QtGui.QPalette.Highlight
+    ).name()
+    colors["selection_foreground"] = palette.color(
+        group, QtGui.QPalette.HighlightedText
+    ).name()
     if not enabled:
         # Keep disabled marks readable while removing their active semantic accents.
         for key, color in colors.items():

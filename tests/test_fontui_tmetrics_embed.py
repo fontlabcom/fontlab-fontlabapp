@@ -29,7 +29,8 @@ def embedded(module, font=None, **kwargs):
 def test_controls_false_when_embedded_then_controls_hidden_canvas_kept(tm_mod):  # noqa: F811
     window = embedded(tm_mod, controls=False)
     assert window.control_widgets and all(not w.shown for w in window.control_widgets)
-    assert window.scroll.shown and window.diagnostic.shown
+    assert window.scroll.shown
+    assert window.diagnostic.shown is bool(window.diagnostic.text)
 
 
 def test_controls_default_when_standalone_then_controls_visible(tm_mod):  # noqa: F811

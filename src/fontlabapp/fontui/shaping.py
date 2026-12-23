@@ -285,7 +285,12 @@ def parse_features(spec: str) -> tuple[dict[str, bool | int], list[str]]:
 
 def _is_names_run(text: str) -> bool:
     tokens = text.split()
-    return bool(tokens) and all(t.startswith("/") and len(t) > 1 for t in tokens)
+    return bool(_glyph_names(text)) and all(t.startswith("/") for t in tokens)
+
+
+def _glyph_names(text: str) -> list[str]:
+    """Names of a ``/A /B`` or, as FontLab copies them, ``/A/B`` run."""
+    return text.replace("/", " ").split()
 
 
 def _shape_harfbuzz(
@@ -302,7 +307,7 @@ def _shape_harfbuzz(
 ) -> GlyphRunResult:
     blob, notes, order = _compiled(font)
     diagnostics = list(notes)
-    chars = [t[1:] for t in text.split()] if names_run else list(text)
+    chars = _glyph_names(text) if names_run else list(text)
     codepoints: list[int] = []
     for char in chars:
         if names_run and char not in order:
@@ -391,6 +396,8 @@ def _shape_fallback(
     with require_fontport(__name__):
         from fontlab_fontport.glyphrun import layout_names, layout_text
     layout = layout_names if names_run else layout_text
+    if names_run:
+        text = " ".join(f"/{name}" for name in _glyph_names(text))
     run = layout(font, text, kerning=kerning, direction=direction)
     glyphs = tuple(
         PlacedGlyph(g.name, g.index, g.x, 0.0, g.advance) for g in run.glyphs
@@ -416,7 +423,7 @@ def shape(
     unshaped (with ``font``'s own advances and kerning) and says why.
 
     ``features`` is a HarfBuzz feature list such as ``"liga,-kern,ss01"``.
-    Text made only of whitespace-separated ``/glyphname`` tokens is treated
+    Text made only of ``/glyphname`` tokens, spaced or not, is treated
     as glyph names rather than characters.  Raises ``ValueError`` for an
     unknown direction and ``TypeError`` for non-string text.
     """

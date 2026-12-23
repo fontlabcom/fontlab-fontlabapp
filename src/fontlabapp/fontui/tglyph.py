@@ -35,8 +35,9 @@ from typing import Any
 from PythonQt import QtCore, QtGui
 
 from fontlabapp.qt.events.key import key_press_handler
+from fontlabapp.qt.help import set_help
 
-from ._canvas_palette import _canvas_colors
+from ._canvas_palette import _canvas_colors, _paint_hint, _quiet_label
 from .hinting import font_hint_check
 from .lifecycle import Owned
 from .livesync import Echo
@@ -91,6 +92,8 @@ COLORS = {
     "overlay": "#7fb0e0",
     "highlight": "#e03060",
 }
+EMPTY_HINT = "Select a glyph to see it here."
+EMBEDDED_MINIMUM = (220, 200)
 HIGHLIGHT_KINDS = ("points", "segments", "anchors")
 ZOOM_KEYS = {"Key_Plus": ZOOM_STEP, "Key_Equal": ZOOM_STEP, "Key_Minus": 1 / ZOOM_STEP}
 FIT_KEYS = ("Key_0",)
@@ -133,6 +136,7 @@ class TGlyph(Owned):
         self.editor = Editor(self.model, label_prefix, read_only=read_only)
         self.panning: tuple[float, float] | None = None
         self.space = False
+        self.embedded = not controls
         self._controls()
         self.control_widgets = [
             self.layer_control,
@@ -149,6 +153,8 @@ class TGlyph(Owned):
             for control in self.control_widgets:
                 control.hide()
         self.canvas = create_canvas(self, self.widget)
+        if self.embedded:
+            self.canvas.setMinimumSize(*EMBEDDED_MINIMUM)
         self.layout.insertWidget(0, self.canvas, 1)  # glyph view in the top half
         self.follow_timer = QtCore.QTimer(self.widget)
         self.follow_timer.setInterval(FOLLOW_POLL_MS)
@@ -174,9 +180,14 @@ class TGlyph(Owned):
         self.follow_control = QtGui.QCheckBox(FOLLOW_LABEL, self.widget)
         row.addWidget(self.follow_control)
         self.layout.addLayout(row)
-        self.diagnostic = QtGui.QLabel("", self.widget)
+        if self.embedded:
+            self.diagnostic = _quiet_label(self.widget)
+            self.readout = _quiet_label(self.widget)
+            self.readout.setWordWrap(True)
+        else:
+            self.diagnostic = QtGui.QLabel("", self.widget)
+            self.readout = QtGui.QLabel("", self.widget)
         self.diagnostic.setWordWrap(True)
-        self.readout = QtGui.QLabel("", self.widget)
         help_text = (
             HELP_TEXT.split("Drag selected points")[0]
             if self.editor.read_only
@@ -186,6 +197,15 @@ class TGlyph(Owned):
         self.help.setWordWrap(True)
         for label in (self.diagnostic, self.readout, self.help):
             self.layout.addWidget(label)
+        for control, title, text in (
+            (self.layer_control, "Layer", "Shows the glyph on this layer or master."),
+            (self.name_control, "Glyph name", "Type the name of a glyph and press Return to show it."),
+            (self.prev_control, "Previous glyph", "Shows the glyph before this one in the font."),
+            (self.next_control, "Next glyph", "Shows the glyph after this one in the font."),
+            (self.fit_control, "Fit", "Zooms so that the whole glyph fits the view."),
+            (self.follow_control, "Follow", "Always shows the glyph that is current in FontLab."),
+        ):  # fmt: skip
+            set_help(control, title, text)
         self._fill_layers()
         self._fill_completer()
         self.connect(
@@ -218,7 +238,13 @@ class TGlyph(Owned):
         self.name_control.setCompleter(self.completer)
 
     def _first_name(self) -> str | None:
+        """The selected glyph for the preview of a tool; else the font's first glyph."""
         order = self.model.glyph_order()
+        if self.embedded:
+            known = set(order)
+            for name in _selected_names():
+                if name in known:
+                    return name
         return order[0] if order else None
 
     # --- status ----------------------------------------------------------------------
@@ -597,6 +623,16 @@ class _Names:
         return name if name and name in self.font else None
 
 
+def _selected_names() -> list[str]:
+    """Glyphs selected in the Font window, else the current glyph; [] when unreadable."""
+    from fontlabapp.core.scripting import names_selected_names
+
+    try:
+        return names_selected_names()
+    except Exception:  # noqa: BLE001 - a preview must open without a readable selection
+        return []
+
+
 def current_glyph_name(font: Any) -> str | None:
     """Name of FontLab's current glyph when ``font`` has it; None otherwise or offline.
 
@@ -708,14 +744,12 @@ def paint(owner: TGlyph, canvas: Any) -> None:
         colors = _canvas_colors(canvas, COLORS)
         painter.fillRect(canvas.rect, QtGui.QColor(colors["background"]))
         model = owner.model
-        _paint_metrics(painter, model, float(canvas.width), colors)
         data = model.data
         if data is None:
-            painter.setPen(_pen(colors["missing"]))
-            painter.drawText(
-                canvas.rect, QtCore.Qt.AlignCenter, model.status or "No glyph"
-            )
+            hint = model.status if model.name else EMPTY_HINT
+            _paint_hint(painter, canvas, hint, colors)
             return
+        _paint_metrics(painter, model, float(canvas.width), colors)
         if owner.overlay is not None:
             _paint_contours(
                 painter, model.view, owner.overlay.contours, None, colors["overlay"]

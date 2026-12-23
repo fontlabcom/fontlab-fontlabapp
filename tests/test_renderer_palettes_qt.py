@@ -48,7 +48,8 @@ def renderers(monkeypatch):
 
     class Scroll(QtWidgets.QScrollArea):
         def viewport(self):
-            return NS(width=super().viewport().width())
+            pane = super().viewport()
+            return NS(width=pane.width(), height=pane.height())
 
         def horizontalScrollBar(self):
             bar = super().horizontalScrollBar()
@@ -187,25 +188,24 @@ def test_real_contours_when_palette_changes_then_pixels_and_state_follow(
         QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
 
 
-@pytest.mark.parametrize(
-    "native_dark,canvas_dark,expected",
-    [(False, True, False), (True, False, False), (True, True, True)],
-)
-def test_native_policy_when_no_owned_palette_then_reads_boolean_pair_only(
-    renderers, monkeypatch, native_dark, canvas_dark, expected
+@pytest.mark.parametrize("dark", [False, True])
+def test_canvas_when_dark_glyph_option_set_then_window_palette_still_decides(
+    renderers, monkeypatch, dark
 ):
+    """Issue 280: the option gave a white preview in a dark window; it is not read."""
     helper = importlib.import_module("fontlabapp.fontui._canvas_palette")
 
-    class Preferences:
-        __slots__ = ()
-        isDark = native_dark
-        generalDarkGlyph = canvas_dark
+    def forbidden():
+        raise AssertionError("the preview must not read FontLab's canvas option")
 
-    monkeypatch.setitem(sys.modules, "fontlab", NS(flPreferences=lambda: Preferences()))
-    widget = QtWidgets.QWidget()
+    monkeypatch.setitem(sys.modules, "fontlab", NS(flPreferences=forbidden))
+    parent = QtWidgets.QWidget()
+    parent.setPalette(palette(dark))
+    widget = QtWidgets.QWidget(parent)
+    assert not widget.testAttribute(QtCore.Qt.WA_SetPalette)
     colors = helper._canvas_colors(widget, renderers[0].COLORS)
-    assert (QtGui.QColor(colors["background"]).lightness() < 128) is expected
-    widget.deleteLater()
+    assert (QtGui.QColor(colors["background"]).lightness() < 128) is dark
+    parent.deleteLater()
 
 
 @pytest.mark.parametrize("metrics", [False, True], ids=["glyph", "metrics"])
@@ -245,7 +245,9 @@ def test_real_window_when_embedded_then_compact_readable_and_owned_cleanup(
                 assert owner.scroll.frameShape() == QtWidgets.QFrame.NoFrame
         else:
             assert margins.left() > 0
-        assert owner.diagnostic.isVisible() and owner.readout.isVisible()
+        # Embedded: a line under the preview takes room only while it says something.
+        for line in (owner.diagnostic, owner.readout):
+            assert line.isVisible() is (controls or bool(line.text))
         assert not owner.diagnostic.text.startswith("Error:"), owner.diagnostic.text
         assert owner.canvas.grab().toImage().width() > 100
         assert owner.model.cells if metrics else owner.model.data.contours
@@ -371,9 +373,10 @@ def test_real_component_when_composite_then_contour_pixels_are_visible(renderers
 
 @pytest.mark.parametrize("metrics", [False, True], ids=["glyph", "metrics"])
 @pytest.mark.parametrize("dark_canvas", [False, True])
-def test_native_policy_when_chrome_dark_then_actual_canvas_pixels_use_native_flags(
+def test_canvas_when_chrome_dark_then_actual_pixels_are_dark(
     renderers, monkeypatch, metrics, dark_canvas
 ):
+    """Whatever FontLab's dark glyph canvas option says (issue 280)."""
     module = renderers[int(metrics)]
     accesses = []
 
@@ -401,8 +404,8 @@ def test_native_policy_when_chrome_dark_then_actual_canvas_pixels_use_native_fla
         assert not canvas.testAttribute(QtCore.Qt.WA_SetPalette)
         image = canvas.grab().toImage()
         assert not errors, errors
-        assert (image.pixelColor(639, 479).lightness() < 128) is dark_canvas
-        assert set(accesses) == {"isDark", "generalDarkGlyph"}
+        assert image.pixelColor(639, 479).lightness() < 128
+        assert accesses == []
     finally:
         canvas.close()
         root.close()

@@ -30,8 +30,9 @@ from typing import Any
 from PythonQt import QtCore, QtGui
 
 from fontlabapp.qt.events.key import key_press_handler
+from fontlabapp.qt.help import set_help
 
-from ._canvas_palette import _canvas_colors
+from ._canvas_palette import _canvas_colors, _paint_hint, _quiet_label
 from ._font_reads import FontReads
 from ._fontport import require_fontport
 from .hinting import font_hint_check
@@ -42,6 +43,8 @@ from .model import partition_paths
 from .tmetrics_model import (
     MARGIN,
     METRIC_FIELDS,
+    NO_TEXT_NOTE,
+    SHAPED_NOTE,
     TMetricsModel,
     _layer_sidebearings,
     write_metric,
@@ -69,6 +72,9 @@ HELP_TEXT = (
     "Add Shift for steps of 10. Every write is one FontLab Undo step."
 )
 NO_PAIR_MESSAGE = "Select a glyph that follows another one to kern the pair."
+EMBEDDED_SIZE = 110  # px/em that fills the preview pane of a studio with one line
+EMPTY_HINT = "Select glyphs in the Font window or a row in the table to see them here."
+EMPTY_WINDOW_HINT = "Type text above to see it here."
 READ_ONLY_MESSAGE = "This preview is read-only; edit metrics in another tool."
 COLORS = {
     "background": "white",
@@ -130,12 +136,16 @@ class TMetrics(Owned):
         ] = {}  # outlines kept while only the text changes
         self.model = TMetricsModel(self._reads, layer=layer)
         self.layout_geometry = self.model.geometry()
+        self._canvas_size = (0, 0)
         self.outlines: dict[str, Any] = {}
         self.echo = Echo()
         self.drawn: str | None = (
             None  # fingerprint of the state last shaped for drawing
         )
         self._refresh_generation = 0
+        self.embedded = not controls
+        #: Shown in the canvas while there is no text; a studio may set its own.
+        self.empty_hint = EMPTY_HINT if self.embedded else EMPTY_WINDOW_HINT
         self._controls()
         self._canvas()
         if not controls:
@@ -201,16 +211,23 @@ class TMetrics(Owned):
         second.addWidget(self.kerning_control)
         self.size_control = QtGui.QSpinBox(self.widget)
         self.size_control.setRange(8, 512)
-        self.size_control.setValue(72)
+        self.size_control.setValue(EMBEDDED_SIZE if self.embedded else 72)
         self.size_control.setSuffix(" px/em")
         self.size_control.setAccessibleName("Size")
         second.addWidget(self.size_control)
         self.layout.addLayout(first)
         self.layout.addLayout(second)
-        self.diagnostic = QtGui.QLabel("", self.widget)
+        if self.embedded:
+            self.diagnostic = _quiet_label(self.widget, (NO_TEXT_NOTE, SHAPED_NOTE))
+            self.readout = _quiet_label(self.widget)
+            self.pair_readout = _quiet_label(self.widget)
+            self.readout.setWordWrap(True)
+            self.pair_readout.setWordWrap(True)
+        else:
+            self.diagnostic = QtGui.QLabel("", self.widget)
+            self.readout = QtGui.QLabel("", self.widget)
+            self.pair_readout = QtGui.QLabel("", self.widget)
         self.diagnostic.setWordWrap(True)
-        self.readout = QtGui.QLabel("", self.widget)
-        self.pair_readout = QtGui.QLabel("", self.widget)
         for label in (self.diagnostic, self.readout, self.pair_readout):
             self.layout.addWidget(label)
         edits = QtGui.QHBoxLayout()
@@ -223,6 +240,21 @@ class TMetrics(Owned):
         self.help = QtGui.QLabel(HELP_TEXT, self.widget)
         self.help.setWordWrap(True)
         self.layout.addWidget(self.help)
+        for control, title, text in (
+            (self.text_control, "Text", "Type characters, or glyph names with a slash such as /a.sc. Return sends the text to the FontLab glyph window."),
+            (self.features_control, "Features", "OpenType features to switch on. A minus switches one off: kern liga -calt."),
+            (self.layer_control, "Master or layer", "Shows and edits the glyphs on this master. Current master follows FontLab."),
+            (self.direction_control, "Direction", "Writing direction of the text."),
+            (self.script_control, "Script", "OpenType script tag for shaping, for example latn, arab or deva."),
+            (self.language_control, "Language", "OpenType language tag for shaping, for example TRK or dflt."),
+            (self.kerning_control, "Apply kerning", "Shows the text with the kerning of this master. Off shows the bare advance widths."),
+            (self.size_control, "Size", "Size of the text on screen, in pixels per em."),
+            (self.metric_controls["lsb"], "Left sidebearing", "Left sidebearing of the selected glyph, in units. Type a value and press Return to write it."),
+            (self.metric_controls["rsb"], "Right sidebearing", "Right sidebearing of the selected glyph, in units. Type a value and press Return to write it."),
+            (self.metric_controls["width"], "Width", "Advance width of the selected glyph, in units. Type a value and press Return to write it."),
+            (self.kern_control, "Kerning", "Kerning between the selected glyph and the one before it, in units. Return writes it; an empty field removes the pair."),
+        ):  # fmt: skip
+            set_help(control, title, text)
         self.control_widgets += [
             self.direction_control,
             self.kerning_control,
@@ -286,7 +318,7 @@ class TMetrics(Owned):
         ``/name`` that stays missing costs nothing on later keystrokes.
         """
         probed = self._probed_names
-        for token in self.model.settings.text.split():
+        for token in self.model.settings.text.replace("/", " /").split():
             name = token[1:]
             if (
                 not token.startswith("/")
@@ -342,7 +374,7 @@ class TMetrics(Owned):
                     f"so the default master ({getattr(self._reads, 'defaultLayerName', None)}) is shown."
                 )
             unread = getattr(self._reads, "kerning_unread", None)
-            if unread:
+            if unread and self.model.settings.kerning and self.model.cells:
                 status += f"; Kerning of master {unread} could not be read, so no kerning is shown."
             self.diagnostic.setText(status)
             self._relayout()
@@ -623,6 +655,8 @@ class TMetrics(Owned):
         try:
             if self.model.set_wrap_width(self._wrap_units()):
                 self._relayout()
+            else:
+                self._fill_viewport()
         except Exception as error:
             self.fail(error)
 
@@ -640,12 +674,23 @@ class TMetrics(Owned):
         values = self._scroll_values()
         try:
             self.layout_geometry = self.model.geometry(self._viewport_width())
-            self.canvas.resize(
-                int(self.layout_geometry.width), int(self.layout_geometry.height)
-            )
+            self._fill_viewport()
             self._show_selection()
         finally:
             self._restore_scroll(values)
+
+    def _fill_viewport(self) -> None:
+        """The canvas is as large as the text needs, and never smaller than its pane."""
+        for _ in range(2):  # the pane grows when a scroll bar goes away
+            pane, geometry = self.scroll.viewport(), self.layout_geometry
+            size = (
+                max(int(geometry.width), int(pane.width)),
+                max(int(geometry.height), int(pane.height)),
+            )
+            if size == self._canvas_size:
+                return
+            self._canvas_size = size
+            self.canvas.resize(*size)
 
     def _show_selection(self) -> None:
         glyph = self.model.glyph_readout()
@@ -863,6 +908,10 @@ def paint(owner: TMetrics, canvas: Any) -> None:
         geometry, model = owner.layout_geometry, owner.model
         colors = _canvas_colors(canvas, COLORS)
         painter.fillRect(canvas.rect, QtGui.QColor(colors["background"]))
+        if not model.cells:
+            if not model.settings.text.strip():  # else the note says what failed
+                _paint_hint(painter, canvas, owner.empty_hint, colors)
+            return
         for row in range(model.rows):
             _paint_guides(painter, geometry, model, row, colors)
         prepared: dict[int, list[tuple[Any, bool]]] = {}

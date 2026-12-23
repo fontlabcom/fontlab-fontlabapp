@@ -17,7 +17,7 @@ def drag(window):
 def test_controls_false_when_embedded_then_controls_hidden(tg_mod):  # noqa: F811
     window = tg_mod.TGlyph(editable_font(), "a", None, None, controls=False)
     assert window.control_widgets and all(not w.shown for w in window.control_widgets)
-    assert window.diagnostic.shown
+    assert window.diagnostic.shown is bool(window.diagnostic.text)
 
 
 def test_controls_default_then_visible(tg_mod):  # noqa: F811

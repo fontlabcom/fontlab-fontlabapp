@@ -156,6 +156,20 @@ def test_reset_when_refresh_refused_for_pending_edits_then_memo_cleared_without_
         reads.reset()
 
 
+def test_kerning_when_a_pair_names_an_unknown_group_then_no_kerning_and_a_note():
+    """One broken kerning group must not empty the whole preview (issue 280)."""
+    from fontlab_fontport.errors import UnsupportedCapability
+
+    class Broken:
+        def items(self):
+            raise UnsupportedCapability("kerning.nativeMapping", "Unmapped group: R_x")
+
+    font = CountingFont()
+    reads = FontReads(NS(kerning=Broken(), defaultLayerName=font.defaultLayerName))
+    assert reads.kerning == {}
+    assert reads.kerning_unread == font.defaultLayerName
+
+
 def test_reads_when_glyph_requested_then_live_glyph_object_kept():
     font = CountingFont()
     reads = FontReads(font)

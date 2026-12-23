@@ -137,7 +137,22 @@ class FontReads:
         name = self.other_master
         if name is not None:
             return self._read(f"kerning:{name}", lambda: self._master_kerning(name))
-        return self._read("kerning", lambda: dict(self.font.kerning.items()))
+        return self._read("kerning", self._default_kerning)
+
+    def _default_kerning(self) -> dict[Any, Any]:
+        """Fontport's kerning; none when it cannot name a kerning group (issue 280).
+
+        FontLab fonts can hold a pair whose group no longer exists. Fontport then
+        refuses the whole read, which left the preview empty, not just unkerned.
+        """
+        try:
+            return dict(self.font.kerning.items())
+        except NotImplementedError as error:
+            if type(error).__name__ != "UnsupportedCapability":  # see reset()
+                raise
+            LOG.debug("FontReads: kerning could not be read: %s", error)
+            self._memo["kerning_unread"] = str(self._live_default_layer())
+            return {}
 
     def _master_kerning(self, name: str) -> dict[Any, Any]:
         """One ``getPlainPairsDict()`` of master ``name``: (glyph, glyph) -> value, groups already expanded.

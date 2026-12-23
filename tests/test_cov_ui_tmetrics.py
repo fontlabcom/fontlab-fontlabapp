@@ -1064,7 +1064,6 @@ def test_embed_when_controls_hidden_then_no_outer_margins_spacing_or_scroll_fram
     assert ("setContentsMargins", (0, 0, 0, 0)) in window.layout.calls
     assert ("setSpacing", (0,)) in window.layout.calls
     assert ("setFrameShape", (tm_mod.QtGui.QFrame.NoFrame,)) in window.scroll.calls
-    assert (
-        window.diagnostic.shown and window.readout.shown and window.pair_readout.shown
-    )
+    for line in (window.diagnostic, window.readout, window.pair_readout):
+        assert line.shown is bool(line.text), "an empty line takes no room"
     window.close()
