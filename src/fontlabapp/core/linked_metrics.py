@@ -69,8 +69,10 @@ def planned(
         fields = formulas(layer, keep_slots=True)
     if not fields:
         return None
-    positions = {id(n): (x, y, smooth) for n, x, y, smooth in moves}
-    matrices = {id(shape): matrix for shape, matrix in placed}
+    from fontlabapp.core.scripting import _native_id
+
+    positions = {_native_id(n): (x, y, smooth) for n, x, y, smooth in moves}
+    matrices = {_native_id(shape): matrix for shape, matrix in placed}
     structure, points, components = [], [], []
     for shape in getattr(layer, "shapes", ()) if shapes is None else shapes:
         component = getattr(shape, "isComponent", getattr(shape, "component", False))
@@ -84,7 +86,7 @@ def planned(
                     getattr(data, "componentLayer", None),
                 )
             )
-            components.append(matrices.pop(id(shape), matrix))
+            components.append(matrices.pop(_native_id(shape), matrix))
             continue
         for contour in shape.contours:
             structure.append(
@@ -98,8 +100,9 @@ def planned(
             local = _matrix(contour)
             nodes = contour.nodes
             for node in nodes() if callable(nodes) else nodes:
-                if id(node) in positions:
-                    x, y, smooth = positions.pop(id(node))
+                move = positions.pop(_native_id(node), None) if positions else None
+                if move is not None:
+                    x, y, smooth = move
                 elif hasattr(node, "x"):
                     x, y, smooth = node.x, node.y, None
                 else:

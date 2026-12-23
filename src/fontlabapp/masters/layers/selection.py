@@ -10,7 +10,7 @@ import warnings
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from time import monotonic
-from typing import Any
+from typing import Any, Literal
 
 from fontlabapp import _native
 from fontlabapp.masters.background.mask import is_view
@@ -198,22 +198,52 @@ def _report_skipped(skipped: tuple[str, ...], readable: bool) -> None:
 
 
 def capture(
-    deadline: float, *, editing: bool = False, names_only: bool = False
+    deadline: float,
+    *,
+    editing: bool | Literal["outline"] = False,
+    names_only: bool = False,
 ) -> LayerSelection:
     """Return complete twice-read slot facts, or a diagnosed whole-call refusal.
 
     Reports name and skip slots without a displayed layer. Name-only readers
     use glyph_names in slot order, even when no selected layer is displayed.
     Writers pass ``editing=True`` to reject read-only slots on both reads.
+    ``editing="outline"`` allows protected master references for outline
+    selection only. Writers must skip locked layers and automatic owners.
     Font-window rows use the native selection on the current master.
     Qt modeless focus is ignored.
     No CurrentGlyph, selection/master writer, fgGlyph or fgPackage getter is used.
     Native calls cannot be preempted; checkpoints diagnose expiry on return.
     """
-    second = _capture(deadline, editable_layer if editing else presented_layer)
+    resolve = editable_layer if editing else presented_layer
+    if editing == "outline":
+        resolve = _outline_reference
+    second = _capture(deadline, resolve)
     if not names_only:
         _report_skipped(second.skipped, bool(second.occurrences))
     return second
+
+
+def _outline_reference(info: Any) -> Any:
+    """A protected master can supply selection indices, never a write target."""
+    if not getattr(info, "isEditable", True):
+        layer = presented_layer(info)
+        if (
+            layer is not None
+            and not getattr(layer, "isNull", False)
+            and getattr(layer, "isMasterLayer", False)
+            and not getattr(getattr(info, "symbol", None), "hasLocation", False)
+            and not getattr(layer, "isMaskLayer", False)
+            and not getattr(layer, "isService", False)
+            and not is_view(layer)
+            and (
+                layer.autoLayer
+                or layer.isLocked
+                or any(s.contentLocked for s in layer.shapes)
+            )
+        ):
+            return layer
+    return editable_layer(info)
 
 
 def _capture(deadline: float, resolve: Callable) -> LayerSelection:

@@ -242,3 +242,39 @@ def test_null_slot_never_falls_back_to_shared_layer(source) -> None:
     source.records[:] = [slot]
     with pytest.raises(ValueError, match="No layer is displayed.*A"):
         capture()
+
+
+@pytest.mark.parametrize("flag", ["isLocked", "autoLayer", "contentLocked"])
+def test_outline_references_allow_locked_masters_but_keep_the_edit_gate(source, flag):
+    source.workspace.activeFontPanel = None
+    layer = source.bold
+    layer.isMasterLayer = True
+    layer.autoLayer = flag == "autoLayer"
+    layer.isLocked = flag == "isLocked"
+    layer.shapes = [NS(contentLocked=flag == "contentLocked")]
+    source.records[0].isEditable = False
+    selected = api.capture(api.monotonic() + 2, editing="outline")
+    assert [r.layer_id for r in selected.occurrences] == [12, 11, 12]
+    with pytest.raises(ValueError, match="locked"):
+        api.capture(api.monotonic() + 2, editing=True)
+    layer.isMasterLayer = False
+    with pytest.raises(ValueError, match="instance"):
+        api.capture(api.monotonic() + 2, editing="outline")
+    layer.isMasterLayer = True
+    layer.isLocked = layer.autoLayer = layer.shapes[0].contentLocked = False
+    with pytest.raises(ValueError, match="instance"):
+        api.capture(api.monotonic() + 2, editing="outline")
+
+
+@pytest.mark.parametrize(
+    "role", ["hasLocation", "isMaskLayer", "isService", "isGeometryView"]
+)
+def test_locked_instance_or_auxiliary_never_supplies_outline_reference(source, role):
+    source.workspace.activeFontPanel = None
+    source.records[0].isEditable = False
+    layer = source.bold
+    layer.isMasterLayer = layer.isLocked = True
+    layer.autoLayer = False
+    setattr(source.records[0].symbol if role == "hasLocation" else layer, role, True)
+    with pytest.raises(ValueError, match="instance"):
+        api.capture(api.monotonic() + 2, editing="outline")

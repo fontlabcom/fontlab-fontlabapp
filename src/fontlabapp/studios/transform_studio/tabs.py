@@ -31,7 +31,7 @@ from .._kerning_ui import check as _check
 from .._kerning_ui import GlyphTargets, combo, line_edit, row
 from . import model
 from .geometry import plural, simulate
-from .session import NO_FONT, Planner, Row, Studio, no_change
+from .session import NO_FONT, Planner, Row, Studio, _skipped, no_change
 
 PLAN_COLUMNS = ("Glyph", "Master", "Item", "Before", "After", "Note")
 ALLOW_BASES_LABEL = (
@@ -319,7 +319,7 @@ class Tab:
         if self.SELECTION:
             self._preview_action = action
             self._preview_attachments = self.studio.attachments()
-        changes = sum(1 for row in rows for change in row.changes if change.edit)
+        changes = sum(1 for row in rows if not row.note for change in row.changes if change.edit)
         note = links.preview(
             row.glyph
             for row in rows
@@ -335,7 +335,7 @@ class Tab:
             if changes
             else no_change(rows)
         )
-        self.studio.say(f"{self.app}: {summary} {note}".strip())
+        self.studio.say(f"{self.app}: {summary}{_skipped(rows)} {note}".strip())
         self.show_rows(rows)
         if names:
             self.studio.show_glyph(names[0])
@@ -369,12 +369,7 @@ class Tab:
         """The hint opt-in: remove PostScript hints from the chosen layers, one Undo step per layer."""
         names = self.names()
         self.studio.set_glyphs(names)
-        removed = self.studio.remove_hints(names, all_masters=self.every_master())
-        if removed:
-            self.studio.say(
-                f"Removed PostScript hints from {removed} layer{'s' if removed != 1 else ''}."
-            )
-        return removed
+        return self.studio.remove_hints(names, all_masters=self.every_master())
 
     def pair(
         self, layout: Any, subject: str, planner: Callable[[], Planner], action: str

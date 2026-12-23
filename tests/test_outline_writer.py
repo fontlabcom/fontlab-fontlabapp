@@ -237,6 +237,23 @@ def test_collect_when_layer_is_auto_then_listed_only_in_scope_and_never_planned(
     assert plan.skipped == [], "an auto layer out of scope is not listed"
 
 
+def test_collect_when_align_handles_shape_locks_then_still_skip_locked_layer():
+    a = glyph("A", {"L": [Shape(SQUARE)], "B": [Shape(SQUARE)]})
+    a.by_master["B"].isLocked = True
+    plan = ow.collect([a], ["L", "B"], planner_with(), NO_FACTS, planner_handles_locks=True)
+    assert plan.skipped == ["A/B"]
+    assert [layer for _, layer, _ in plan.work] == [a.by_master["L"]]
+
+
+def test_collect_when_compatibility_needs_locked_reference_then_skip_glyph():
+    a, b = [glyph(name, {"L": [Shape(SQUARE)], "B": [Shape(SQUARE)]}) for name in "AB"]
+    a.by_master["B"].isLocked = True
+    plan = ow.collect([a, b], ["L"], planner_with(), NO_FACTS,
+                      compatible=True, all_masters=["L", "B"])
+    assert plan.refused == ["A"] and "locked" in plan.rows[0][1].new
+    assert [g.name for g, _, _ in plan.work] == ["B"]
+
+
 def test_collect_when_compatible_and_masters_differ_then_held_with_reason_text():
     a = glyph("A", {"L": [Shape(SQUARE)], "B": [Shape(SQUARE)]})
 

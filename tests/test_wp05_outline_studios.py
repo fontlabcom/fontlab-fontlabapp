@@ -54,7 +54,8 @@ def composition(studio_qt, monkeypatch):  # noqa: F811
             self.refresh()
 
         def live_glyphs(self):
-            return current[0], self.glyphs
+            package = current[0].fresh()
+            return package, [package.findName(g.name) for g in self.glyphs]
 
         def chosen_masters(self):
             return ["Regular"]
@@ -99,7 +100,7 @@ def composition(studio_qt, monkeypatch):  # noqa: F811
     }
     shell = module.fontui.outline_studio(
         "Align and Nudge",
-        package=lambda: current[0],
+        package=lambda: current[0].fresh(),
         font=lambda: object(),
         preview=lambda *a: preview,
         panels=mappings,
@@ -120,6 +121,24 @@ def composition(studio_qt, monkeypatch):  # noqa: F811
         preview=preview,
         qt=studio_qt,
     )
+
+
+@pytest.mark.parametrize("title, count", [("Align and Nudge", 4), ("Transform Studio", 3)])
+def test_shared_preview_when_wrappers_change_then_each_action_applies(composition, title, count):
+    c = composition
+    shell = c.shell
+    if title == "Transform Studio":
+        shell = c.module.show(
+            title, package=c.pkg.fresh, font=object, preview=lambda *a: c.preview,
+            panels=c.mappings,
+        )
+        c.qt.owned.append(shell)
+    for index in range(count):
+        shell.tabs.setCurrentIndex(index)
+        shell.preview_button.click()
+        assert shell.apply_button.isEnabled(), shell.status.text()
+        shell.apply_button.click()
+        assert c.calls.count("apply") == index + 1
 
 
 def test_native_task_when_inputs_target_or_font_change_then_refuse(composition):

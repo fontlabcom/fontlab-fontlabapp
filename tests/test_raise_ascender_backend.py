@@ -127,10 +127,58 @@ def test_all_layers_checks_stored_layer_instead_of_displayed_instance(
 
 
 def test_automatic_dependants_refuse_before_any_history(monkeypatch):
-    backend, layer, events, _doc = setup(monkeypatch, auto=True)
-    with pytest.raises(ValueError):
+    backend, layer, events, _doc = setup(monkeypatch)
+    deps = ((21, "B", ((11, "Bold", True, ("A",)),)),)
+    monkeypatch.setattr(api, "dependencies", lambda *args: deps)
+    with pytest.raises(ValueError, match="Automatic dependants"):
         backend.execute("10", False)
     assert not events and layer.shapes[0].id == 31
+
+
+def test_automatic_sibling_skips_owner_at_preview_and_apply(monkeypatch):
+    backend, layer, events, doc = setup(monkeypatch, repeated=False)
+    other = geometry_layer()
+    other.id, other.isNull, other.isValid = 11, False, True
+    other.glyph = NS(name="B", id=21, package=doc.package)
+    deps = ((21, "B", ((11, "Regular.aux", False, ()), (12, "Bold", True, ()))),)
+    monkeypatch.setattr(api, "dependencies", lambda *args: deps)
+    targets = [(other.glyph, other)]
+    monkeypatch.setattr(api, "selected", lambda *args: (doc, targets))
+    preview = backend.capture(True, monotonic() + 5)
+    assert not preview.rows and "B/Bold" in preview.skipped
+    with pytest.raises(ValueError, match="B/Bold"):
+        backend.execute("10", True)
+    assert not events
+    targets.append((layer.glyph, layer))
+    result = backend.execute("10", False)
+    assert result["skipped"] == preview.skipped
+    assert result["nodes"] == events.count("notify") == 1
+    assert other.shapes[0].contours[0].nodes()[1].position.y() == 520
+
+
+@pytest.mark.parametrize("reason", ["shape", "layer", "automatic"])
+def test_raise_when_protected_then_skip_by_name_and_keep_repeats(monkeypatch, reason):
+    backend, layer, events, doc = setup(monkeypatch)
+    blocked = geometry_layer()
+    blocked.id, blocked.isNull, blocked.isValid = 11, False, True
+    blocked.glyph = NS(name="B", id=21, package=doc.package, isNull=False)
+    blocked.shapes[0].contentLocked = reason == "shape"
+    blocked.isLocked = reason == "layer"
+    blocked.autoLayer = reason == "automatic"
+    targets = [(blocked.glyph, blocked)]
+    monkeypatch.setattr(api, "selected", lambda *args: (doc, targets))
+    with pytest.raises(ValueError, match="B/Regular.aux"):
+        backend.execute("10", False)
+    assert not events
+    targets.extend([(layer.glyph, layer)] * 2)
+    before = backend.capture(False, monotonic() + 5)
+    targets.reverse()
+    assert backend.capture(False, monotonic() + 5) != before
+    result = backend.execute("10", False)
+    assert "B/Regular.aux" in result["skipped"]
+    assert events.count("notify") == result["undo_steps"] == 2
+    assert blocked.shapes[0].contours[0].nodes()[1].position.y() == 520
+    assert layer.shapes[0].contours[0].nodes()[1].position.y() == 540
 
 
 def test_changed_font_or_geometry_read_refuses_before_history(monkeypatch):

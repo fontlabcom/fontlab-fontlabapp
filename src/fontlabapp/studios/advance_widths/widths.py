@@ -18,7 +18,7 @@ import unicodedata
 from collections.abc import Iterable
 from typing import Any
 
-from fontlabapp.core.scripting import advance_widths_backends
+from fontlabapp.core.scripting import _native_id, advance_widths_backends
 
 _backends = advance_widths_backends()
 metrics_panel = _backends.panel
@@ -277,10 +277,8 @@ def live_fingerprint(package: Any, entries: list[Any]) -> tuple | None:
         )
         if layer is None or layer.isLocked or metrics_panel.has_metrics_link(layer):
             return None
-        if layer is not entry.layer:
-            native_id = getattr(layer, "id", None)
-            if native_id is None or native_id != getattr(entry.layer, "id", None):
-                return None
+        if _native_id(layer) != _native_id(entry.layer):
+            return None
         rows.append((entry.glyph.name, entry.master, *state(layer)))
     return tuple(rows)
 

@@ -363,8 +363,8 @@ class OutlinePanel(QtGui.QDialog):
     def summary(self, plan: outline_writer.Plan) -> str:
         """Status line when Apply is possible, or when nothing is to do."""
         notes = []
-        if plan.refused:
-            notes.append(f"{outline_writer.plural(len(plan.refused), 'glyph')} skipped")
+        if skipped := plan.refused + plan.skipped:
+            notes.append("Skipped: " + outline_writer.shown(skipped))
         if plan.held:
             notes.append(
                 f"{outline_writer.plural(len(plan.held), 'glyph')} held for compatibility"
@@ -475,7 +475,8 @@ class OutlinePanel(QtGui.QDialog):
         result["skipped"] = len(plan.refused) + len(plan.skipped)
         self.last_result = result
         self.refresh()
-        note = f" · {result['skipped']} skipped" if result["skipped"] else ""
+        skipped = plan.refused + plan.skipped
+        note = f" · {len(skipped)} skipped: {outline_writer.shown(skipped)}" if skipped else ""
         queued = result.get("pending_note", "")
         note += f" · {queued}" if queued else ""
         linked = result.get("linked", {})

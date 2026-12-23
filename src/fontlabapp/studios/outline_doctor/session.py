@@ -46,6 +46,8 @@ from ..transform_studio.session import (
     MISSING_NOTE,
     ROUNDING_NOTE,
     Studio,
+    _auto_master,
+    _protected_note,
 )
 from . import APP
 from .model import Check, Context, Issue, held_back, plural
@@ -109,6 +111,15 @@ def _only_attached(rows: Sequence[Row]) -> bool:
     return not any(row.edits for row in rows) and bool(_attached(rows))
 
 
+def _skipped(rows: Sequence[Row]) -> str:
+    notes = dict.fromkeys(
+        f"{r.glyph} ({r.master}): {r.note.removesuffix(', skipped')}"
+        for r in rows
+        if r.note
+    )
+    return " Skipped: " + "; ".join(notes) if notes else ""
+
+
 class Doctor(Studio):
     """The Outline Doctor session (see the module docstring)."""
 
@@ -143,7 +154,7 @@ class Doctor(Studio):
     def plan(self, check: Check, options: Mapping[str, Any] | None = None, names: Sequence[str] | None = None, *,
              all_masters: bool = False, compatible: bool = True, allow_hinted: bool = False) -> list[Row]:  # fmt: skip
         """Plan ``check`` (read-only). Structural fixes with ``compatible`` plan every master."""
-        guard = check.structural and compatible
+        guard = (check.structural and compatible) or check.key == "make_compatible"
         chosen, targets = self._names(names), self.targets(all_masters)
         package = self.package()
         rows = self._rows(
@@ -152,8 +163,10 @@ class Doctor(Studio):
             chosen,
             self.targets(True) if guard and not all_masters else targets,
             allow_hinted=allow_hinted,
+            guard=guard,
+            editing=True,
         )
-        if guard:
+        if guard and check.structural:
             rows = self._guard(rows, targets)
         scope = (
             getattr(package, "id", None),
@@ -166,25 +179,40 @@ class Doctor(Studio):
         self.rows = [
             row._replace(scope=scope, snap=snapshot(row.layer) if row.edits else None)
             for row in rows
-            if row.master in targets
+            if row.master in targets or row.layer is None
         ]
         return self.rows
 
     def _rows(self, check: Check, options: Mapping[str, Any] | None, names: Sequence[str], masters: Sequence[str],
-              *, allow_hinted: bool) -> list[Row]:  # fmt: skip
+              *, allow_hinted: bool, guard: bool = False, editing: bool = False) -> list[Row]:  # fmt: skip
         values = {**check.defaults(), **(options or {})}
         measures = self._measures(self.package()) if check.key == "near_miss" else None
         rows = []
         for name in names:
             glyph = self.native_glyph(name)
+            # History refuses an owner of any automatic layer, even outside the targets.
+            if editing and (auto := _auto_master(glyph)):
+                rows.append(Row(name, auto, None, (), AUTO_NOTE))
+                continue
             reference = self.layer(name, self.master) if self.master else None
+            layers = []
             for master in masters:
                 layer = self.layer(name, master)
                 if layer is None:
-                    rows.append(Row(name, master, None, (), MISSING_NOTE))
-                    continue
-                if layer.autoLayer:
-                    rows.append(Row(name, master, None, (), AUTO_NOTE))
+                    note = MISSING_NOTE
+                elif editing:
+                    note = _protected_note(
+                        layer, rounding=check.key == "round_coordinates"
+                    )
+                else:
+                    note = AUTO_NOTE if layer.autoLayer else ""
+                if guard and note:
+                    layers = [(master, None, note)]
+                    break
+                layers.append((master, layer, note))
+            for master, layer, note in layers:
+                if note:
+                    rows.append(Row(name, master, None, (), note))
                     continue
                 try:
                     issues = tuple(
@@ -194,6 +222,12 @@ class Doctor(Studio):
                     )
                     if check.key == "round_coordinates":
                         issues = _skip_attached(self.package(), glyph, layer, issues)
+                        if editing and any(
+                            i.edit and i.edit[0] == "offset" and i.edit[1].contentLocked
+                            for i in issues
+                        ):
+                            rows.append(Row(name, master, None, (), "locked component"))
+                            continue
                 except ERRORS as error:
                     rows.append(Row(name, master, layer, (), f"skipped: {error}"))
                     continue
@@ -275,14 +309,9 @@ class Doctor(Studio):
             )
             return False
         pending = [row for row in rows if row.edits and not row.note]
-        skipped = sorted(
-            {f"{row.glyph} ({row.master}): {row.note}" for row in rows if row.note}
-        )
+        skipped = _skipped(rows)
         if not pending:
-            self.say(
-                f"{app}: no change."
-                + (" Skipped: " + "; ".join(skipped) if skipped else "")
-            )
+            self.say(f"{app}: no change." + skipped)
             return False
         values = {**check.defaults(), **(options or {})}
         write, verify = check.write, check.verify
@@ -344,7 +373,7 @@ class Doctor(Studio):
             text = f"{past} {what} on {plural(len(layers), 'layer')} in {plural(len(glyphs), 'glyph')}."
             if note := getattr(committed, "pending_note", ""):
                 text += " " + note
-            self.say(text + (" Skipped: " + "; ".join(skipped) if skipped else "")
+            self.say(text + skipped
                      + (" · " + "; ".join(advice) if advice else "")
                      + (" " + links.result(linked) if linked else ""))  # fmt: skip
             links.tooltip(getattr(self.shell, "status", None), linked)

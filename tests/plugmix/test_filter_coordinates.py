@@ -148,6 +148,17 @@ def test_dispatch_preserves_quadratic_kind_and_one_history_step(native):
     assert native.commits[0]["operation"] == "geometry"
 
 
+def test_coordinate_filter_when_shape_wrappers_change_then_match_owner_id(
+    native, monkeypatch
+):
+    allowed = NS(id=native.shape.id)
+    monkeypatch.setattr(outlines, "outline_shapes", lambda layer: ([allowed], []))
+    assert run(native)[1]["layers"] == 1
+    allowed.id += 1
+    assert run(native)[1] is None
+    assert len(native.commits) == 1
+
+
 @pytest.mark.parametrize("edit", [LayerEdit(), "equal"])
 def test_noop_never_opens_history(native, edit):
     plugin = Move()

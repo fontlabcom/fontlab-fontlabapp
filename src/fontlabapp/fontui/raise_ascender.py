@@ -11,6 +11,7 @@ from PythonQt import QtCore, QtGui
 from fontlabapp.contours.raise_ascender.model import plan
 from fontlabapp.contours.raise_ascender.native import Backend
 from fontlabapp.core.edit_guards import append_note
+from fontlabapp.core.scripting import _native_id
 from fontlabapp.qt.help import set_help
 from fontlabapp.qt.properties import value
 from .lifecycle import Owned
@@ -53,7 +54,7 @@ class RaiseAscender(Owned):
         set_help(
             self.scope,
             "Layers",
-            "Use each selected layer in order, including repeats, or all foreground layers of the first selected glyph. A repeated layer can move more than once.",
+            "Use each selected layer in order, including repeats, or all foreground layers of the first selected glyph. Skip locked and automatic layers.",
         )
         self.table = GlyphTable(["Glyph", "Layer", "Nodes", "Moved"], self.widget)
         studio.shell.embed(self.table)
@@ -78,10 +79,10 @@ class RaiseAscender(Owned):
         )
 
     def require_target(self) -> None:
-        if self._package is None or self.studio.package() is not self._package:
-            raise ValueError(
-                "The active font changed. Reopen the studio."
-            )
+        if self._package is None or _native_id(self.studio.package()) != _native_id(
+            self._package
+        ):
+            raise ValueError("The active font changed. Reopen the studio.")
 
     def row_chosen(self, name: str, layer: str) -> None:
         try:
@@ -116,13 +117,18 @@ class RaiseAscender(Owned):
                 for row, step in zip(before.rows, steps, strict=True)
             ]
         )
-        self.accepted = (self.inputs(), before)
+        changed = sum(step.changed for step in steps)
+        if changed:
+            self.accepted = (self.inputs(), before)
         if before.rows and self.studio.preview is not None:
             row = before.rows[0]
             self.studio.preview.load(row.name, str(row.layer.name))
-        self.studio.shell.set_status(
-            f"{sum(step.changed for step in steps)} node moves in this preview."
+        message = (
+            f"{changed} node moves in this preview."
+            if changed
+            else "Nothing to change."
         )
+        self.studio.shell.set_status(f"{message} {before.skipped}".strip())
 
     def ready(self) -> bool:
         self.require_target()
@@ -146,7 +152,7 @@ class RaiseAscender(Owned):
         self.studio.shell.set_status(
             append_note(
                 f"Moved {result['nodes']} nodes across {result['occurrences']} layer selections. "
-                f"{result['undo_steps']} Undo steps.",
+                f"{result['undo_steps']} Undo steps. {result.get('skipped', '')}".strip(),
                 disclosure,
             )
         )

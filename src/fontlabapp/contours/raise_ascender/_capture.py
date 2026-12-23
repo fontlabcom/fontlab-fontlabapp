@@ -37,7 +37,7 @@ def selected(all_layers: bool, deadline: float) -> tuple:
                         raise ValueError(
                             "Selected editor slot has no explicit layer on this version of FontLab."
                         )
-                    layer = scripting.editable_layer(info)
+                    layer = selection._outline_reference(info)
                 rows.append((glyph, layer))
     for glyph, layer in rows:
         check(deadline)

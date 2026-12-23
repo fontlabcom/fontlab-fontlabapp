@@ -153,7 +153,7 @@ def test_selection_changes_when_nodes_and_component_then_one_change_and_writes(
     changes = c.selection_changes(lay, 180, rotate)
     assert len(changes) == 1 and changes[0].old == "4 nodes, 1 components"
     moves, placed = changes[0].edit
-    assert len(moves) == 4 and placed[0][0] is comp
+    assert len(moves) == 4 and placed[0][0].id == comp.id
     made = []
     monkeypatch.setitem(sys.modules, "PythonQt", SimpleNamespace(QtGui=SimpleNamespace(
         QTransform=lambda *m: made.append(m) or SimpleNamespace(**dict(zip(

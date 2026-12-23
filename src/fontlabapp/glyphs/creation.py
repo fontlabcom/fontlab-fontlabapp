@@ -392,7 +392,9 @@ def _add(package: Any, spec: NewGlyph) -> Any:
             raise _NotRun(str(error) or type(error).__name__) from error
         raise
     if isinstance(result, dict) and result.get("status", "ok") != "ok":
-        raise _NotRun(str(result.get("error") or result))
+        raise _NotRun(
+            scripting._tool_error(result) or f"FontLab could not create {spec.name}."
+        )
     if not isinstance(result, dict) or result.get("created") is not True:
         raise RuntimeError(f"FontLab did not report a new glyph {spec.name}.")
     glyph = package.findName(spec.name)

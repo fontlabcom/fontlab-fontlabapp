@@ -10,6 +10,20 @@ from _outline_fakes import T
 from fontlabapp.core import linked_metrics as links
 
 
+def test_planned_when_wrappers_change_then_match_node_and_component_ids():
+    shape = NShape([square([])])
+    node = shape.contours[0].nodes()[0]
+    component = NShape(component=True)
+    layer = NLayer("B", "Regular", [shape, component], log=[])
+    layer.metricsLeft = "=H"
+    matrix = (1, 0, 0, 1, 18, 30)
+    plan = links.planned(layer, [(node, 3, 5, None)], [(component, matrix)])
+    assert plan.points[0] == (3, 5)
+    assert plan.components == (matrix,)
+    with pytest.raises(ValueError, match="no longer belongs"):
+        links.planned(layer, [(square([]).nodes()[0], 3, 5, None)])
+
+
 @pytest.mark.parametrize("field", ["metricsLeft", "metricsRight"])
 def test_shift_when_layer_is_linked_then_check_every_object(field):
     shape = NShape([square([])], transform=T(m11=2))

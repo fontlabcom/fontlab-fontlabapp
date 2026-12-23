@@ -28,6 +28,7 @@ import fontlabapp.core.edit_guards as edit_guards
 import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
 
 from fontlabapp.core import linked_metrics as links
+from fontlabapp.core.scripting import _native_id
 
 from . import _shared
 
@@ -305,7 +306,7 @@ def write_components(
     def read_back() -> list[str]:
         missed = []
         for _, layer, component, width, expected in written:
-            if component not in layer.shapes or (
+            if not any(_native_id(s) == _native_id(component) for s in layer.shapes) or (
                 expected is None and layer.advanceWidth != width
             ):
                 missed.append(str(layer.name))

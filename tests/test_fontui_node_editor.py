@@ -64,7 +64,7 @@ def ui(studio_qt, monkeypatch):  # noqa: F811
             self.calls.append("reload")
 
         def summary(self, plan):
-            return "1 contour"
+            return "1 contour · Skipped: " + ", ".join(plan.refused + plan.skipped)
 
     for name, cls in (("duplicate", "DuplicatePanel"), ("coordinates", "NodePanel")):
         monkeypatch.setitem(
@@ -104,24 +104,92 @@ def test_shell_has_four_embedded_tasks_read_only_preview_and_owned_close(ui):
 def test_write_actions_accept_preview_discard_and_refuse_refresh(ui, monkeypatch):
     shell = ui.module.show()
     tab = next(p for p in shell.children if isinstance(p, ui.module.WriteTab))
-    before = NS(bound={1: (NS(name="a"), NS(name="Regular", id=1))})
+    before = NS(
+        bound={
+            1: (NS(name="a"), NS(name="Regular", id=1)),
+            2: (NS(name="b"), NS(name="Bold", id=2)),
+        },
+        skipped_layers=("b/Bold",),
+    )
 
     def accepted():
         tab.session.accepted = before
-        return NS(inserted=1, skipped=(), no_selection_message="")
+        return NS(inserted=1, skipped=(), operations=(NS(layer=1),))
 
     monkeypatch.setattr(tab.session, "preview", accepted)
     monkeypatch.setattr(tab.session, "apply", lambda: {"inserted": 1})
     tab.preview()
-    assert "1 inserted" in tab.details.text()
+    assert "1 node to insert" in tab.details.text()
+    assert "b/Bold" in shell.status.text() and "Bold" not in tab.details.text()
     with pytest.raises(ValueError, match="Discard"):
         tab.refresh()
     tab.apply()
-    assert "Applied" in shell.status.text()
+    assert shell.status.text() == "Inserted 1 node."
     tab.discard_button.click()
     assert not tab.session.dirty
     tab.refresh()
     assert ui.views[0].calls[-1] == ("refresh",)
+
+
+@pytest.mark.parametrize("index", [1, 2])
+def test_empty_preview_clears_previous_plan_and_disables_apply(ui, monkeypatch, index):
+    from fontlabapp.contours.nodes.duplicator.model import Layer, Source
+    from fontlabapp.fontui.node_editor.session import native
+
+    shell = ui.module.show()
+    shell.tabs.setCurrentIndex(index)
+    tab = next(t for t in shell.children if t.widget is shell.tabs.currentWidget())
+    before = NS(
+        context=(7, "Regular"),
+        source=Source((Layer(1, 2, ()),), (1,), (), False),
+        bound={1: (NS(name="a"), NS(name="Regular", id=1))},
+        skipped_layers=(),
+    )
+    monkeypatch.setattr(native, "capture", lambda *a: before)
+    tab.session.accepted = before
+    shell.set_status("Preview ready.")
+    assert shell.apply_button.isEnabled()
+    shell.preview_button.click()
+    assert not shell.apply_button.isEnabled()
+    assert not tab.session.dirty
+    assert shell.status.text() == "Nothing to change. Select on-curve nodes first."
+    assert ui.views[0].calls[-1] == ("overlay", None)
+    with pytest.raises(ValueError, match="Preview"):
+        tab.session.apply()
+
+
+@pytest.mark.parametrize(
+    "result, message",
+    [
+        (
+            {"profile": "current", "inserted": 0},
+            "Nothing to insert. Select nodes first.",
+        ),
+        (
+            {"inserted": 2, "skipped_layers": ("a/Bold",)},
+            "Inserted 2 nodes. Skipped a/Bold.",
+        ),
+        (
+            {"layers": 1, "skipped": 2, "skipped_layers": ("b", "a/Bold")},
+            "Duplicated nodes on 1 layer. Skipped b, a/Bold.",
+        ),
+        (
+            {"inserted": 3, "skipped": ((1, 2, 3, 4),), "pending_note": "Queued."},
+            "Inserted 3 nodes. Skipped 1. Queued.",
+        ),
+        (
+            {"layers": 1, "skipped": 2, "linked": {"a": ("=b",)}},
+            "Duplicated nodes on 1 layer. Skipped 2.\na keeps its linked sidebearings (=b).",
+        ),
+    ],
+)
+def test_apply_reports_plain_counts_and_disclosures(ui, monkeypatch, result, message):
+    shell = ui.module.show()
+    cls = ui.module.DuplicateTab if "layers" in result else ui.module.WriteTab
+    tab = next(t for t in shell.children if isinstance(t, cls))
+    monkeypatch.setattr(tab.session, "apply", lambda: result)
+    tab.apply()
+    assert shell.status.text() == message
 
 
 def test_per_glyph_controls_preview_refresh_apply(ui, monkeypatch):
@@ -137,10 +205,14 @@ def test_per_glyph_controls_preview_refresh_apply(ui, monkeypatch):
     monkeypatch.setattr(
         tab.session,
         "preview",
-        lambda: NS(work=[(NS(name="a"), NS(name="Regular"), [])]),
+        lambda: NS(
+            work=[(NS(name="a"), NS(name="Regular"), [])],
+            refused=["b"],
+            skipped=["a/Bold"],
+        ),
     )
     tab.preview()
-    assert "Preview ready" in shell.status.text()
+    assert shell.status.text() == "1 contour · Skipped: b, a/Bold. Preview ready."
     monkeypatch.setattr(ui.module.scripting, "current_package", lambda *a: None)
     with pytest.raises(ValueError, match="captured font"):
         tab.panel.read_font()
@@ -190,7 +262,7 @@ def test_preview_render_failure_discards_acceptance_and_empty_source_refuses(
                 tab.session.accepted = NS(
                     bound={1: (NS(name="a"), NS(name="Regular", id=1))}
                 )
-                return NS(inserted=1, skipped=(), no_selection_message="")
+                return NS(inserted=1, skipped=(), operations=(NS(layer=1),))
             tab.session.accepted = "stamp"
             return NS(work=[(NS(name="a"), NS(name="Regular"), [])])
 

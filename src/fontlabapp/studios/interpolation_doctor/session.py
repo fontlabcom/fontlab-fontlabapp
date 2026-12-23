@@ -29,6 +29,8 @@ from ..transform_studio.session import (
     MISSING_NOTE,
     ROUNDING_NOTE,
     Studio,
+    _auto_master,
+    _protected_note,
 )
 from . import APP
 from . import model as m
@@ -51,6 +53,24 @@ class Fix(NamedTuple):
     @property
     def edits(self) -> list[Any]:
         return [change.edit for change in self.changes if change.edit is not None]
+
+
+def _skipped_fixes(fixes: Sequence[Fix]) -> str:
+    reasons = [
+        f"{fix.glyph} ({fix.master}): {fix.note.removesuffix(', skipped')}"
+        for fix in fixes if fix.note
+    ]
+    return " Skipped: " + "; ".join(reasons) if reasons else ""
+
+
+def _nothing_to_change(fixes: Sequence[Fix]) -> str:
+    reasons = dict.fromkeys(
+        f"{fix.glyph}: {change.after}."
+        for fix in fixes
+        for change in fix.changes
+        if change.edit is None
+    )
+    return " ".join(["Nothing to change.", *reasons]) + _skipped_fixes(fixes)
 
 
 class Found(NamedTuple):
@@ -408,20 +428,23 @@ class Doctor(Studio):
         chosen, targets = dict.fromkeys(self._names(names)), self.targets(all_masters)
         fixes = []
         for name in chosen:
-            self.native_glyph(name)
+            if automatic := _auto_master(self.native_glyph(name)):
+                fixes.append(Fix(name, automatic, None, (), AUTO_NOTE))
+                continue
             layers = {master: self.layer(name, master) for master in self.masters}
+            # Even a single-master conversion needs every master as a reference.
+            protected = [
+                Fix(name, master, None, (), note)
+                for master, layer in layers.items()
+                if layer is not None and (note := _protected_note(layer))
+            ]
+            if protected:
+                fixes.extend(protected)
+                continue
             for master in targets:
                 layer = layers[master]
                 if layer is None:
                     fixes.append(Fix(name, master, None, (), MISSING_NOTE))
-                    continue
-                if layer.isLocked or any(shape.contentLocked for shape in layer.shapes):
-                    fixes.append(
-                        Fix(name, master, None, (), "locked layer or shape, skipped")
-                    )
-                    continue
-                if layer.autoLayer:
-                    fixes.append(Fix(name, master, None, (), AUTO_NOTE))
                     continue
                 try:
                     changes = tuple(
@@ -450,14 +473,8 @@ class Doctor(Studio):
             self.say(f"{app}: {error}")
             return False
         pending = [fix for fix in fixes if fix.edits and not fix.note]
-        skipped = sorted(
-            {f"{fix.glyph} ({fix.master}): {fix.note}" for fix in fixes if fix.note}
-        )
         if not pending:
-            self.say(
-                f"{app}: no change."
-                + (" Skipped: " + "; ".join(skipped) if skipped else "")
-            )
+            self.say(f"{app}: {_nothing_to_change(fixes)}")
             return False
         label = f"{app}: {ACTION} {subject([fix.glyph for fix in pending])}"
         layers = [fix.layer for fix in pending]
@@ -491,7 +508,7 @@ class Doctor(Studio):
             text = f"Converted {plural(count, 'segment')} to {curve} in {plural(len(glyphs), 'glyph')}."
             if note := getattr(committed, "pending_note", ""):
                 text += " " + note
-            self.say(text + (" Skipped: " + "; ".join(skipped) if skipped else ""))
+            self.say(text + _skipped_fixes(fixes))
         if self.preview is not None:
             self.preview.set_overlay(None)
             self.preview.refresh()

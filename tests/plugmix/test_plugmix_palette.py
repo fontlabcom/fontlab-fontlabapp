@@ -714,9 +714,11 @@ def test_repeat_no_selection_and_zero_count(monkeypatch, glyph):
         repeat_selected({"count": 1, "dx": 1, "dy": 1}, services)[2]
         == "No active glyph."
     )
-    layer = NS(isNull=False)
+    layer = NS(id=91, isNull=False)
     active = ActiveGlyph(
-        NS(master="Regular"), NS(name="a", findLayer=lambda name: layer), layer
+        NS(master="Regular"),
+        NS(name="a", findLayer=lambda name: NS(id=layer.id, isNull=False)),
+        layer,
     )
     monkeypatch.setattr(
         module.snapshot, "active_glyph", lambda fontlab, *, editing: active

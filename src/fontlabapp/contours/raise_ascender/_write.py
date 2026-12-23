@@ -8,6 +8,7 @@ from typing import Any
 import fontlabapp.core.edit_guards as edit_guards
 
 from fontlabapp.contours.raise_ascender.model import check
+from fontlabapp.core.scripting import _native_id
 
 
 class PartialWriteError(RuntimeError):
@@ -84,13 +85,12 @@ def run(
     work: tuple, validate: Callable, native: Any, qt: Any, deadline: float
 ) -> dict[str, int]:
     """Preserve original sequential scopes, stopping before later untrusted writes."""
-    owners = []
+    owners = {}
     for glyph, _, jobs, dependants, _, _ in work:
         if jobs:
             for owner in (glyph, *dependants):
-                if owner not in owners:
-                    owners.append(owner)
-    edit_guards.require_history_scope(owners, native=native)
+                owners.setdefault(_native_id(owner), owner)
+    edit_guards.require_history_scope(list(owners.values()), native=native)
     completed = nodes = 0
     for glyph, layer, jobs, dependants, expected, changed in work:
         check(deadline)

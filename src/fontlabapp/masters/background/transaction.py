@@ -11,6 +11,7 @@ from typing import Any
 import fontlabapp.masters.background.mask as masks
 from fontlabapp.contours.angularizzle._native_write import swap
 from fontlabapp.core.edit_guards import require_history_scope
+from fontlabapp.core.scripting import _native_id
 from fontlabapp.masters.background.records import check
 from fontlabapp.qt.properties import value
 
@@ -135,7 +136,7 @@ def publish(jobs: tuple, native: Any, qt: Any, deadline: float, label: str) -> N
                 for j in jobs
                 if j.created is not None
                 and not masks.is_view(j.created)
-                and j.created in j.target.glyph.layers
+                and any(_native_id(layer) == _native_id(j.created) for layer in j.target.glyph.layers)
             ]
             native.flItems().notifyChangesApplied(
                 label, history + current + list(glyphs.values()), True

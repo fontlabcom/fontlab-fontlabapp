@@ -35,8 +35,16 @@ def test_show_result_when_no_selection_then_only_the_original_message(show):
 
 def test_show_result_when_targets_skipped_then_all_are_listed_read_only(show):
     skipped = [("A", "Regular", 0, 3), ("B", "Bold", 1, 7)]
-    dialog, _ = show({"no_selection_message": False, "inserted": 2, "skipped": skipped})
+    dialog, _ = show(
+        {
+            "no_selection_message": False,
+            "inserted": 2,
+            "skipped": skipped,
+            "skipped_layers": ("c/Bold",),
+        }
+    )
     assert "Inserted 2 nodes" in dialog.findChild(QtWidgets.QLabel).text()
+    assert "Skipped c/Bold." in dialog.findChild(QtWidgets.QLabel).text()
     output = dialog.findChild(QtWidgets.QPlainTextEdit)
     assert output.isReadOnly()
     assert output.toPlainText().splitlines() == [

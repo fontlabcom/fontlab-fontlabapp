@@ -17,6 +17,7 @@ from collections.abc import Mapping
 from typing import Any
 
 import fontlabapp.core.outline as outline
+from fontlabapp.core.scripting import _native_id
 
 from .._contours import node_spans, spans
 from .model import (
@@ -639,8 +640,8 @@ def plan_retract(
             number += 1
             targets = retractions(contour, selected_only, indices)
             if targets:
-                nodes = list(contour.nodes())
-                moved = {nodes.index(n): (x, y) for n, x, y in targets}
+                ids = [_native_id(n) for n in contour.nodes()]
+                moved = {ids.index(_native_id(n)): (x, y) for n, x, y in targets}
                 rows.append(Issue("handles", str(len(targets)), "retracted", targets,
                                   after=after(position, index, replaced(node_points(contour), moved), shape),
                                   marks=tuple((number - 1, i) for i in moved)))  # fmt: skip

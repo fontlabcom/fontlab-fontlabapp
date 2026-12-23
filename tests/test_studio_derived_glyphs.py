@@ -184,7 +184,9 @@ def opened(studio_qt, monkeypatch):  # noqa: F811
     monkeypatch.setattr(
         package_type, "checkInitHistoryState", lambda self, flag: None, raising=False
     )
-    monkeypatch.setattr(package_type, "name", "Demo Sans", raising=False)
+    monkeypatch.setattr(package_type, "name", "", raising=False)
+    monkeypatch.setattr(package_type, "info", NS(familyName="Demo Sans"), raising=False)
+    monkeypatch.setattr(package_type, "path", "/fonts/Test.vfc", raising=False)
     monkeypatch.setattr(edit_guards, "pending_updates", lambda native=None: ())
     facts = NS(value=history.auto_facts([]))
     monkeypatch.setattr(history, "scan_auto_facts", lambda package: facts.value)
@@ -925,6 +927,26 @@ def test_unicase_when_confirmed_then_one_labelled_commit_replaces_drawings(
         app.tool.status == "Changed 4 master layers."
         and not panel.apply_button.isEnabled()
     )
+
+
+@pytest.mark.parametrize(
+    "path, expected", [("/fonts/Test.vfc", '"Test.vfc"'), ("", "this font")]
+)
+def test_unicase_when_family_blank_then_confirmation_names_font(
+    opened, monkeypatch, path, expected
+):
+    app = opened(catalog_rows=CATALOG)
+    app.pkg.info.familyName = "  "
+    app.pkg.path = path
+    panel = app.panels["Unicase"]
+    asked = []
+    monkeypatch.setattr(
+        sys.modules[f"{PKG}.unicase"], "confirm", lambda parent, text: asked.append(text)
+    )
+    panel.preview()
+    assert panel.apply() is False
+    assert asked[0].splitlines()[0] == f"Replace uppercase drawings in {expected}?"
+    unchanged(app)
 
 
 def test_unicase_when_declined_or_changed_then_no_write(opened, monkeypatch):

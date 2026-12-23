@@ -81,12 +81,16 @@ def execute(
         try:
             for row in result.layers:
                 check(deadline)
+                if row.key not in before.native_nodes:
+                    continue
                 glyph, layer = before.bound[row.key]
                 target = targets.get(row.key)
                 if target is not None:
                     links.shift(target, layer, tolerance=0)
                     linked[str(glyph.name)] = target.formulas
-                _, facts, _ = read_layer(layer, glyph, deadline)
+                _, facts, _ = read_layer(
+                    layer, glyph, deadline, reference_only=not row.target
+                )
                 previous = next(f for f in before.metadata if f[0] == row.key)
                 if facts[:7] != previous[:7]:
                     raise ValueError(
@@ -150,6 +154,7 @@ def execute(
         "inserted": result.inserted,
         "skipped": result.skipped,
         "skipped_labels": skipped_labels,
+        "skipped_layers": before.skipped_layers,
         "no_selection_message": result.no_selection_message,
         "native_acceptance": False,
         "pending_updates": queued,
@@ -157,7 +162,13 @@ def execute(
     }
     if linked:
         outcome["linked"] = linked
-    if report and (result.no_selection_message or result.skipped or queued or linked):
+    if report and (
+        result.no_selection_message
+        or result.skipped
+        or before.skipped_layers
+        or queued
+        or linked
+    ):
         from fontlabapp.contours.nodes.duplicator.ui import show_result
 
         show_result(outcome)

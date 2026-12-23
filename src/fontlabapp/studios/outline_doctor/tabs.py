@@ -29,7 +29,7 @@ from ..transform_studio.tabs import (
 )
 from .checks import TABS, in_tab
 from .model import Check, Option, plural
-from .session import Row, _only_attached, linked_preview
+from .session import Row, _only_attached, _skipped, linked_preview
 
 COLUMNS = ("Glyph", "Master", "Item", "Now", "After", "Note")
 COMPATIBLE_LABEL = "Keep masters compatible"
@@ -37,7 +37,7 @@ WHOLE_FONT_LABEL = "Whole font"
 LISTED_GLYPHS = 300  # Limit only the opening list, never the glyph field or a check.
 
 COMPATIBLE_HELP = (
-    "Skips a glyph if the masters need different changes to nodes or contours. "
+    "Skips glyphs with locked or automatic masters or mismatched changes. "
     "Choose All masters when the same change is needed throughout."
 )
 CONVERSION_HELP = (
@@ -46,7 +46,7 @@ CONVERSION_HELP = (
     "all closed PostScript contours in that glyph are included."
 )
 CHECK_HELP = {
-    "make_compatible": "Turns straight segments into cubic curves where other masters have curves, keeping the endpoints in place.",
+    "make_compatible": "Turns lines into cubics where other masters have curves. Skips glyphs with locked or automatic masters.",
     "open_contours": "Lists open contours and the gap between their ends in font units.",
     "near_miss": "Finds nearly horizontal or vertical segments, lengths close to stem widths and nodes near alignment lines.",
     "dangerous_offcurves": "Finds handles so close to their curve that rounding could cause problems.",
@@ -262,6 +262,25 @@ class ScanTab(CheckTab):
         return rows
 
 
+def _edit_count(rows: Sequence[Row]) -> int:
+    if any(row.problem for row in rows):
+        return 0
+    return sum(len(row.edits) for row in rows if not row.note)
+
+
+def _nothing_to_change(rows: Sequence[Row]) -> str:
+    if _only_attached(rows):
+        return "Nothing to change. " + ALL_ATTACHED
+    reasons = dict.fromkeys(
+        f"{r.glyph}: {i.problem or i.new}"
+        for r in rows
+        if not r.note
+        for i in r.issues
+        if i.edit is None and (i.problem or i.new)
+    )
+    return "Nothing to change." + (" " + "; ".join(reasons) if reasons else "")
+
+
 class FixTab(CheckTab):
     """Preview (ghost, no writes) and Apply (one Undo step) for the tab's fixes."""
 
@@ -303,17 +322,18 @@ class FixTab(CheckTab):
         rows = self.studio.plan(self.check(), self.options(), names, **kwargs)
         self.show_rows(rows)
         self.reviewed = rows
-        only_attached = _only_attached(rows)
+        edits = _edit_count(rows)
         if self.fix_button is not None:
-            self.fix_button.setEnabled(self.targets.valid and not only_attached)
-        edits = sum(len(row.edits) for row in rows)
-        note = linked_preview(rows)
-        self.studio.say(
-            ALL_ATTACHED
-            if only_attached
-            else f"Preview shows {plural(edits, 'change')} across {plural(len(rows), 'layer')}. The font is unchanged."
-            + (f"\n{note}" if note else "")
-        )
+            self.fix_button.setEnabled(self.targets.valid and edits > 0)
+        if edits:
+            note = linked_preview(rows)
+            layers = sum(bool(row.edits) for row in rows if not row.note)
+            message = f"Preview shows {plural(edits, 'change')} across {plural(layers, 'layer')}. The font is unchanged."
+            if note:
+                message += f"\n{note}"
+        else:
+            message = _nothing_to_change(rows)
+        self.studio.say(message + _skipped(rows))
         if names:
             self.studio.show_glyph(names[0])
             self.studio.ghost(rows, names[0])

@@ -239,12 +239,12 @@ def test_duplicator_requires_editable_selection(
 ) -> None:
     from fontlabapp.contours.nodes.duplicator import _capture
 
-    def targets(deadline: float, *, editing: bool = False) -> NS:
-        assert editing
-        raise ValueError("locked slot")
+    def targets(deadline: float, *, editing: str) -> NS:
+        assert editing == "outline"
+        raise ValueError("unavailable slot")
 
     monkeypatch.setattr(_capture, "selected_layers", targets)
-    with pytest.raises(ValueError, match="locked slot"):
+    with pytest.raises(ValueError, match="unavailable slot"):
         capture("current", monotonic() + 2, native=NS())
 
 

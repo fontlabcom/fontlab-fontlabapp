@@ -442,6 +442,14 @@ def test_create_glyphs_when_first_call_times_out_then_partial_error_with_hint(wo
     )
 
 
+def test_create_glyphs_when_error_lacks_text_then_names_glyph_without_dump(world):
+    world.tools.call = lambda *a, **k: {"status": "error"}
+    with pytest.raises(RuntimeError) as error:
+        cr.create_glyphs(world.package, [spec("x.alt")], "Make", world.facts)
+    assert "FontLab could not create x.alt." in str(error.value)
+    assert "{" not in str(error.value)
+
+
 def test_create_glyphs_when_fill_raises_unexpected_error_then_partial_error_names_glyphs(
     world,
 ):

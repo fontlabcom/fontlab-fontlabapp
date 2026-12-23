@@ -595,6 +595,24 @@ def test_backends_when_loaded_then_reused_app_modules(monkeypatch):
     assert seen == [("fontpr", "get_glyph", {"font_id": 3})]
 
 
+def test_component_tools_when_error_lacks_detail_then_report_plain_text(
+    studio_qt, monkeypatch  # noqa: F811
+):
+    import fontlabapp.core.scripting as scripting
+
+    build = importlib.import_module(f"{PKG}.build")
+    tool = NS(call=lambda *a, **k: {"status": "error"})
+    monkeypatch.setattr(scripting, "_native", lambda name: tool)
+    line = build.parse("a.alt = a")[0]
+    assert build.build(NS(fgId=70), line, "Regular", False, True) == (
+        False,
+        "FontLab could not build the glyph.",
+    )
+    locks = importlib.import_module(f"{PKG}.locks")
+    with pytest.raises(RuntimeError, match="FontLab could not read the glyph"):
+        locks.data_tool("get_glyph", font_id=70, glyph_name="a")
+
+
 @pytest.mark.parametrize("title", sorted(ORIGINALS))
 def test_originals_when_ported_then_pure_functions_match_the_script_ast(
     title,

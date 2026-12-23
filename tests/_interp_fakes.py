@@ -8,10 +8,11 @@ Why: Point Counter, Point Counter (Master Layers) and Why You Not Compatible
 walk ``flGlyph.layers``; the shared Glyph fake has no such list.
 """
 
+from _contour_fakes import Glyph
 from _outline_fakes import OLayer, OPackage
 
 
-class IGlyph:
+class IGlyph(Glyph):
     def __init__(self, name, layers, log=None):
         for key, value in (("name", name), ("isNull", False), ("_layers", layers), ("extra", []),
                            ("log", log if log is not None else [])):  # fmt: skip
@@ -22,24 +23,13 @@ class IGlyph:
         self.log.append(("glyph set", self.name, key))
         object.__setattr__(self, key, value)
 
-    def findLayer(self, master):
-        return self._layers.get(master)
-
     @property
     def layers(self):
-        return list(self._layers.values()) + self.extra
+        return [layer.fresh() for layer in (*self._layers.values(), *self.extra)]
 
 
 class IPackage(OPackage):
     """``add(name, build, auto=(masters...))``: ``build(log, master)`` returns shapes or (shapes, anchors)."""
-
-    @property
-    def id(self):
-        return self.__dict__.setdefault("_id", id(self))
-
-    @id.setter
-    def id(self, value):
-        self._id = value
 
     def add(self, name, build, masters=None, *, auto=(), hinted=False):
         layers = {}
@@ -57,7 +47,6 @@ class IPackage(OPackage):
             )
         self.by_name[name] = IGlyph(name, layers, self.log)
         glyph = self.by_name[name]
-        object.__setattr__(glyph, "id", id(glyph))
         object.__setattr__(glyph, "package", self)
         for layer in layers.values():
             bind(layer, glyph)
@@ -69,9 +58,6 @@ def bind(layer, glyph):
     object.__setattr__(layer, "isValid", True)
     object.__setattr__(layer, "advanceWidth", 500)
     object.__setattr__(layer, "isNull", False)
-    object.__setattr__(layer, "id", id(layer))
-    for pin in layer.anchors:
-        object.__setattr__(pin, "id", id(pin))
     for shape in layer.shapes:
         shape.id = id(shape)
         shape.isComposite = False

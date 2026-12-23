@@ -7,6 +7,7 @@ from typing import Any
 from fontlabapp.contours.angularizzle._native_records import clone_shape, frozen, matrix
 from fontlabapp.contours.raise_ascender.model import Point, Step, check, number
 from fontlabapp.core.outline import _within_node_rounding
+from fontlabapp.contours.writer import _locked
 
 
 def read(
@@ -117,7 +118,7 @@ def prepare(layer: Any, step: Step, shapes: tuple, qt: Any, deadline: float) -> 
     check(deadline)
     if not step.changed:
         return (), shapes
-    if layer.isLocked or layer.autoLayer or layer.tthProgram or layer.ttData.hasHints():
+    if _locked(layer) or layer.autoLayer or layer.tthProgram or layer.ttData.hasHints():
         raise ValueError(
             "Locked, automatic or TrueType-hinted layer changes remain unsupported; no partial action."
         )

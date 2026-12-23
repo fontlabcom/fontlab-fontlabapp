@@ -138,8 +138,9 @@ def _coordinates(before: snapshot.GlyphSnapshot, edit: LayerEdit) -> tuple | Non
 
 def _coordinate_safe(layer: Any, outlines: Any) -> bool:
     """Coordinate edits require owned shapes with exact translation-only transforms."""
+    allowed = {int(shape.id) for shape in outlines.outline_shapes(layer)[0]}
     return all(
-        shape in outlines.outline_shapes(layer)[0]
+        int(shape.id) in allowed
         and tuple(
             getattr(shape.transform, key)() for key in ("m11", "m12", "m21", "m22")
         )

@@ -16,6 +16,7 @@ are the original's, verbatim. Credit: Pedro Arilla's idea, after Georg
 Seifert's "Make lower-unicase font" (no source code copied).
 """
 
+from pathlib import Path
 from typing import Any
 
 import fontlabapp.core.edit_guards as edit_guards
@@ -230,8 +231,13 @@ class UnicasePanel(PlanPanel):
                 raise ValueError("The glyphs changed. Press Preview before Apply.")
             todo = [row for row in rows if not row.note]
             count = len(todo)
+            info = getattr(package, "info", None)
+            name = str(getattr(info, "familyName", "") or "").strip()
+            if not name:
+                name = Path(str(getattr(package, "path", "") or "")).name.strip()
+            target = f'"{name}"' if name else "this font"
             message = (
-                f'Replace uppercase drawings in "{package.name}"?\n{count} glyphs, '
+                f"Replace uppercase drawings in {target}?\n{count} glyphs, "
                 f"{count * len(package.masters)} layers.\nExisting capitals will lose their contours, components and anchors."
             )
             if not confirm(self.widget, message):

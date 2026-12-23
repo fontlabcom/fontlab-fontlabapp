@@ -10,6 +10,10 @@ import fontlabapp.contours.writer as writer
 from fontlabapp.contours.nodes.duplicator import native
 
 
+def _skip_note(names: tuple | list) -> str:
+    return " Skipped " + ", ".join(names) + "." if names else ""
+
+
 class NativePlan:
     """Accept one source snapshot; native execution rechecks it before staging."""
 
@@ -104,18 +108,21 @@ class PerGlyphPlan(NativePlan):
         plan, facts, options, stamp = self.capture()
         self.panel.fill(plan)
         if not plan.work:
-            raise ValueError("Nothing to change.")
+            note = _skip_note(plan.refused + plan.skipped)
+            if not note and plan.rows:
+                note = " " + plan.rows[0][1].new.rstrip(".") + "."
+            raise ValueError("Nothing to change." + note)
         self.accepted = stamp
         return plan
 
     def apply(self):
         if self.accepted is None:
             raise ValueError("Preview changes before Apply.")
-        plan, facts, options, stamp = self.capture()
-        if stamp != self.accepted:
-            self.discard()
-            raise ValueError("Node preview changed; preview again.")
+        expected = self.accepted
         self.discard()
+        plan, facts, options, stamp = self.capture()
+        if stamp != expected:
+            raise ValueError("Node preview changed; preview again.")
         result = writer.apply_work(
             plan.work,
             "Node Editor: Duplicate",
@@ -124,6 +131,8 @@ class PerGlyphPlan(NativePlan):
             allow_bases=options["allow_bases"],
         )
         result["skipped"] = len(plan.refused) + len(plan.skipped)
+        if result["skipped"]:
+            result["skipped_layers"] = tuple(plan.refused + plan.skipped)
         self.panel.last_result = result
         self.panel.refresh()
         return result

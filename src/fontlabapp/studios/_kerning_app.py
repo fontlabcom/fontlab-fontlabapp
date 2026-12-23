@@ -13,7 +13,7 @@ from collections.abc import Callable, Sequence
 from typing import Any
 
 import fontlabapp.fontui as fontui
-from fontlabapp.core.scripting import current_package
+from fontlabapp.core.scripting import _native_id, current_package
 from fontlabapp.qt.help import set_help
 from fontlabapp.studios import TabSpec, tabs
 
@@ -113,20 +113,18 @@ def capture_source(
     """Bind one valid font; deferred startup failures leave a recoverable shell."""
     unbound = object()
     captured = unbound if deferred else getter()
-    identity = None if deferred else getattr(captured, "id", None)
+    identity = None if deferred else _native_id(captured)
 
     def bound() -> Any:
         nonlocal captured, identity
         current = getter()
+        candidate_id = _native_id(current)
         if captured is unbound:
-            candidate_id = getattr(current, "id", None)
             if current is not None:
                 tuple(getattr(current, "masters", ()))
                 str(getattr(current, "master", ""))
             captured, identity = current, candidate_id
-        if current is not captured and (
-            identity is None or getattr(current, "id", None) != identity
-        ):
+        if candidate_id != identity:
             raise ValueError(
                 "The original font is no longer current; reopen this tool."
             )

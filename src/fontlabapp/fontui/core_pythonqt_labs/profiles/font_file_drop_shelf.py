@@ -313,13 +313,16 @@ def open_in_fontlab(path: str) -> None:
     """Require one new workspace package; never infer success from return shape."""
     import fontlab as fl
     from fontlabapp.core.controls import FontLab
+    from fontlabapp.core.scripting import _tool_error
 
     workspace = fl.flWorkspace.instance()
     before = {package.id for package in workspace.packages()}
     with FontLab() as host:
         result = host.open_font(path=path)
     if isinstance(result, dict) and result.get("status") == "error":
-        raise RuntimeError(f"FontLab could not open {path}: {result}")
+        raise RuntimeError(
+            f"FontLab could not open {path}. {_tool_error(result)}".rstrip()
+        )
     added = {package.id for package in workspace.packages()} - before
     if len(added) != 1:
         raise RuntimeError(

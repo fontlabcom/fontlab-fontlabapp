@@ -153,7 +153,7 @@ class TransformPanel(OutlinePanel):
                     allow_bases=self.bases.isChecked(),
                 ):
                     found = outline_writer.layer_of(glyph, self.current_master)
-                    if found is not None and not found.autoLayer:
+                    if found is not None and not found.autoLayer and not outline_writer._locked(found):
                         layer = found
                         break
         if layer is None:
