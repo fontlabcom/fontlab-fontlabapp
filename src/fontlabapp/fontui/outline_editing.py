@@ -227,6 +227,7 @@ class OperationTab(FixTab):
     def __init__(self, studio: Doctor, check: Check):
         self.operation, self.accepted = check, None
         super().__init__(studio)
+        self.targets.writes.remove(self.remove_hints_button)
         self.remove_hints_button.setEnabled(False)
         self.remove_hints_button.hide()
         set_help(
@@ -358,7 +359,7 @@ class OperationTab(FixTab):
         return rows
 
     def ready(self) -> bool:
-        return self.accepted is not None and self.accepted == self.signature()
+        return self.targets.valid and self.accepted is not None and self.accepted == self.signature()
 
     def apply_changes(self) -> bool:
         if not self.ready():
@@ -457,7 +458,7 @@ def show(
             "(MIT) and Pedro Arilla (Apache-2.0).\n"
             "Sources: github.com/fontlabcom/fontlab-python-scriptmix, "
             "github.com/simoncozens/GlyphsScripts, github.com/pedroarilla/glyphs-scripts.\n"
-            "See Scriptmix NOTICE for exact provenance and licence notices."
+            "See Scriptmix NOTICE for credits and licences."
         )
         shell.show()
     except BaseException as error:

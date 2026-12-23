@@ -25,7 +25,8 @@ def add_tasks(shell: Any, title: str, tasks: dict[str, Any], actions: Any) -> No
     from PythonQt import QtGui
 
     panels = list(tasks.values())
-    bindings = [actions(panel) for panel in panels]
+    derived = panels[0].tool.app == APP
+    bindings = {}
     for panel in panels:
         panel.apply_button.hide()
     page = panels[0].widget
@@ -50,20 +51,22 @@ def add_tasks(shell: Any, title: str, tasks: dict[str, Any], actions: Any) -> No
 
     shell.add_tab(TabSpec(title, lambda owner: page))
 
-    def apply_help(*_: Any) -> None:
-        if get(shell.tabs.currentWidget) == page:
-            panel = panels[get(selector.currentIndex) if len(panels) > 1 else 0]
-            set_help(shell.apply_button, panel.ACTION, panel.APPLY_HELP)
-
     def activate(*_: Any) -> None:
+        if derived and get(shell.tabs.currentWidget) != page:
+            return
         index = get(selector.currentIndex) if len(panels) > 1 else 0
         if len(panels) > 1:
             stack.setCurrentIndex(index)
-        shell.set_actions(page, apply_label=panels[index].ACTION, **bindings[index])
-        apply_help()
+        panel = panels[index]
+        if index not in bindings:
+            shell.set_actions(page)  # A failed first visit must never leave the previous writer active.
+            bindings[index] = actions(panel)
+        shell.set_actions(page, apply_label=panel.ACTION, **bindings[index])
+        if derived:
+            set_help(shell.apply_button, panel.ACTION, panel.APPLY_HELP)
 
-    if panels[0].tool.app == APP:
-        shell.connect(shell.tabs.currentChanged, apply_help)
+    if derived:
+        shell.connect(shell.tabs.currentChanged, activate)
     if len(panels) > 1:
         shell.connect(selector.currentIndexChanged, activate)
     activate()
@@ -71,6 +74,7 @@ def add_tasks(shell: Any, title: str, tasks: dict[str, Any], actions: Any) -> No
 
 def _direct_actions(panel: Any) -> dict:
     """The text-preview window keeps the original panels' Apply checks."""
+    panel.reload_view()
     return dict(
         apply=lambda: panel.run(panel.apply), ready=panel.apply_button.isEnabled
     )
@@ -101,6 +105,7 @@ def show(
         tool.preview = (preview or metrics_preview)(shell, tool)
         if tool.preview is not None:
             shell.set_preview(tool.preview)
+        tool.reload()
         register_tabs()
         built = {spec.title: spec.build(shell) for spec in tabs(APP)}
         panels = {view.__self__.widget: view.__self__ for view in tool.views}
@@ -115,7 +120,6 @@ def show(
             else:
                 shell.add_tab(TabSpec(title, lambda owner, widget=widget: widget))
         shell.set_about(CREDITS)
-        tool.reload()
         if tool.current and tool.preview is not None:
             tool.preview.set_layer(tool.current)
             try:

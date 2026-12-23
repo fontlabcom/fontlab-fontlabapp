@@ -60,7 +60,10 @@ class MedialPanel(CopiesPanel):
         return myanmar.prepare(rows)
 
     def plan_key(self, package: Any, rows: list[Any]) -> Any:
-        return package.id, get(self.group_count.value), myanmar.preview_key(rows)
+        return (
+            package.id, get(self.group_count.value), myanmar.preview_key(rows),
+            super().plan_key(package, rows),
+        )
 
     def cells(self, record: Any) -> tuple:
         values = self.source_type.cells(SimpleNamespace(font_package=self.live), record)

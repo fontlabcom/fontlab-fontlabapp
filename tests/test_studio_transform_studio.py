@@ -15,7 +15,7 @@ from types import SimpleNamespace
 
 import pytest
 from _contour_fakes import Metrics, NShape, Package, Shell, curve, hint_counts, square
-from _studio_qt import studio_qt  # noqa: F401 - fixture
+from _studio_qt import replace_text, studio_qt  # noqa: F401 - fixture
 
 PKG = "fontlabapp.studios.transform_studio"
 TABS = f"{PKG}.tabs"
@@ -608,7 +608,7 @@ def test_transform_tab_when_preview_then_ghost_and_apply_labelled(ss):
 
 def test_transform_tab_when_hinted_then_refused_then_opt_in(ss):
     t = tab(ss, 0)
-    t.glyphs_field.setText("H")
+    replace_text(t.glyphs_field, "H")
     t.move_x.setValue(10)
     t.origin.setCurrentIndex(2)
     click(t, "Transform")
@@ -676,7 +676,7 @@ def test_tabs_when_master_row_selection_and_hints_then_follow(ss):
     ss.studio._commit = lambda label, layers, glyphs, mutate, read_back: mutate()
     click(t, "Remove PostScript hints")
     assert "removed PostScript hints from 1 layer(s)" in ss.shell.status.text()
-    t.glyphs_field.setText("")
+    replace_text(t.glyphs_field, "")
     click(t, "Preview transform")
     assert ss.shell.status.text().startswith(f"{APP_LABEL}: ")
 
@@ -775,6 +775,16 @@ def test_tabs_when_opened_then_selection_and_help_on_every_page(ss):
     for view in ss.studio.views:
         assert view.__self__.glyphs_field.text() == "A"
     first = tab(ss, 0)
-    first.glyphs_field.setText("O")
+    replace_text(first.glyphs_field, "O")
     ss.studio.reload()
     assert first.names() == ["O"]
+
+
+def test_base_opt_in_warns_about_undo(ss):
+    assert "Undo cannot restore their previous anchors and locks" in tab(ss, 0).allow_bases.statusTip()
+
+
+def test_hinted_opt_in_distinguishes_editing_from_removal(ss):
+    help_text = tab(ss, 0).allow_hinted.statusTip()
+    assert "PostScript" in help_text and "TrueType" in help_text
+    assert "without removing" in help_text

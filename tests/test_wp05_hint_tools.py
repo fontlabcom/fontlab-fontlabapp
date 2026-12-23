@@ -212,6 +212,48 @@ def test_hint_window_actions_and_owned_close(studio_qt, monkeypatch):  # noqa: F
     assert "Select glyphs" in other.status.text()
 
 
+@pytest.mark.parametrize(
+    "index, option",
+    [
+        (0, "all_masters"),
+        (0, "bases"),
+        (1, "all_masters"),
+        (1, "bases"),
+        (1, "horizontal"),
+        (1, "vertical"),
+    ],
+)
+def test_hint_option_discards_preview_immediately(
+    studio_qt, monkeypatch, index, option
+):  # noqa: F811
+    import importlib
+    import sys
+
+    monkeypatch.delitem(sys.modules, "fontlabapp.fontui.hint_tools", raising=False)
+    app = importlib.import_module("fontlabapp.fontui.hint_tools")
+    canvas = studio_qt.modules.lifecycle.Owned(None)
+    canvas.load = lambda *a: None
+    shell = app.show(
+        package=lambda: NS(id=1, master="R"),
+        selection=lambda: ["A"],
+        preview=lambda shell: canvas,
+    )
+    studio_qt.owned.append(shell)
+    shell.tabs.setCurrentIndex(index)
+    tab = next(
+        child for child in shell.children if child.widget == shell.tabs.currentWidget()
+    )
+    row = NS(glyph=NS(name="A"), master="R", before=(2, 3), note="")
+    monkeypatch.setattr(tab.session, "capture", lambda *args: ([row], (), args))
+    shell.preview_button.click()
+    assert shell.apply_button.isEnabled() and tab.table.rows[0].values[1:3] == (2, 3)
+    getattr(tab, option).click()
+    assert not shell.apply_button.isEnabled()
+    assert tab.session.accepted is None and not tab.rows and not tab.session.rows
+    assert tab.table.rows[0].values == ("R", "", "", "", "", "")
+    assert "Preview" in shell.status.text()
+
+
 def test_failed_preview_revokes_previous_acceptance(monkeypatch):
     from fontlabapp.studios.hint_tools.session import Session
 
@@ -302,7 +344,7 @@ def test_bottom_actions_preserve_plan_and_show_actual_after_counts(
     accepted = tab.session.accepted
     assert tab.table.rows[0].values == ("R", 2, 3, "", "", "Ready")
     shell.refresh_button.click()
-    assert tab.session.accepted == accepted and "discard" in shell.status.text()
+    assert tab.session.accepted == accepted and "Apply or revert" in shell.status.text()
     shell.apply_button.click()
     assert tab.table.rows[0].values == ("R", 2, 3, 4, 5, "Applied")
     assert tab.session.accepted is None and "queued" in shell.status.text()

@@ -11,8 +11,8 @@ from fontlabapp.qt.help import set_help
 
 from .._kerning import Tool
 from .._kerning_ui import button, get
-from ..transform_studio.native import snapshot
 from . import APP
+from ._shared import StalePreview
 from .app import CREDITS, add_tasks
 from .default_figures import DefaultFiguresPanel
 from .effects import EffectsPanel
@@ -43,50 +43,16 @@ def glyph_preview(shell: Any, tool: Any) -> Any:
     )
 
 
-def _figure_drawing(panel: Any, name: str) -> tuple:
-    """Distinguish a missing digit from one a designer added or edited after Preview."""
-    glyph = panel.package.findName(name)
-    if glyph is None:
-        return name, None
-    layers = tuple(
-        (
-            master,
-            getattr(layer, "id", id(layer)),
-            tuple(shape.id for shape in layer.shapes),
-            snapshot(layer),
-        )
-        for master in panel.masters
-        if (layer := glyph.findLayer(master)) is not None and not layer.isNull
-    )
-    return name, getattr(glyph, "id", getattr(glyph, "fgGlyphId", id(glyph))), layers
-
-
-def signature(panel: Any, rows: Any = None) -> tuple:
-    """Settings and exact source layers underlying the visible staged plan."""
+def signature(panel: Any) -> tuple:
+    """The settings and frozen plan behind the visible preview."""
     if isinstance(panel, DefaultFiguresPanel):
-        drawings = tuple(
-            _figure_drawing(panel, name)
-            for row in (rows or ())
-            if not row.note
-            for name in (row.source, row.target)
-        )
-        return (
-            panel.key,
-            panel.replace_contours.isChecked(),
-            panel.consented(),
-            drawings,
-        )
+        return panel.key, panel.replace_contours.isChecked(), panel.consented()
     controls = tuple(
         (name, get(getattr(panel, name).value))
         for name in ("advance", "extra", "factor", "shift", "x_scale", "y_scale")
         if hasattr(panel, name)
     )
-    layers = tuple(
-        (master, getattr(layer, "id", id(layer)), snapshot(layer))
-        for row in (panel.rows if rows is None else rows)
-        for master, layer in getattr(row, "layers", ())
-    )
-    return panel.key, controls, panel.consented(), layers
+    return panel.key, controls, panel.consented()
 
 
 def _actions(panel: Any) -> dict:
@@ -102,7 +68,7 @@ def _actions(panel: Any) -> dict:
     panel.grid.row_selected.disconnect(panel.row_chosen)
     panel.row_chosen = panel.contain(chosen)
     panel.grid.row_selected.connect(panel.row_chosen)
-    panel.refresh()
+    panel.reload_view()
     state = {"accepted": None, "baseline": signature(panel)}
 
     def refresh() -> None:
@@ -120,15 +86,23 @@ def _actions(panel: Any) -> dict:
             if panel.preview_key is not None:
                 state["accepted"] = signature(panel)
             return
-        _, _, fresh = panel.checked_plan()
-        state["accepted"] = signature(panel, fresh)
+        panel.live()
+        panel.facts = None
+        panel.refresh()
+        if panel.key is None:
+            return
+        state["accepted"] = signature(panel)
         panel.say("Preview ready. Preview again if you change the settings.")
 
     def ready() -> bool:
         if state["accepted"] is None or not panel.apply_button.isEnabled():
             return False
-        _, _, fresh = panel.checked_plan()
-        return state["accepted"] == signature(panel, fresh)
+        try:
+            panel.checked_plan()
+        except StalePreview:
+            state["accepted"] = None
+            return False
+        return state["accepted"] == signature(panel)
 
     original_apply = panel.apply
 

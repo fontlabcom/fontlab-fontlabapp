@@ -14,7 +14,7 @@ import sys
 from types import SimpleNamespace
 
 import pytest
-from _studio_qt import studio_qt  # noqa: F401 - fixture
+from _studio_qt import replace_text, studio_qt  # noqa: F401 - fixture
 
 TABS = "fontlabapp.studios.anchor_studio.tabs"
 SESSION = "fontlabapp.studios.anchor_studio.session"
@@ -939,7 +939,7 @@ def test_show_when_built_then_five_tabs_and_master_notes(ss):
 
 def test_place_tab_when_preview_then_apply_writes_one_step(ss):
     t = tab(ss, 0)
-    t.glyphs_field.setText("O")
+    replace_text(t.glyphs_field, "O")
     click(t, "Preview placement")
     assert ss.commits == [] and ss.pkg.log == []
     assert (
@@ -960,9 +960,9 @@ def test_place_tab_when_preview_then_apply_writes_one_step(ss):
 
 def test_apply_when_inactive_tab_has_unknown_glyph_then_keep_write_status(ss):
     other = tab(ss, 1)
-    other.glyphs_field.setText("NOT_IN_FONT")
+    replace_text(other.glyphs_field, "NOT_IN_FONT")
     place = tab(ss, 0)
-    place.glyphs_field.setText("O")
+    replace_text(place.glyphs_field, "O")
     click(place, "Place anchors")
     assert ss.commits == [("Anchor Studio: place anchors O", [("O", "Regular")], ["O"])]
     assert ss.shell.status.text() == "Anchor Studio: place anchors O."
@@ -974,7 +974,7 @@ def test_apply_when_inactive_tab_has_unknown_glyph_then_keep_write_status(ss):
 
 def test_tabs_when_master_or_row_chosen_then_preview_follows(ss):
     t = tab(ss, 0)
-    t.glyphs_field.setText("A")
+    replace_text(t.glyphs_field, "A")
     t.master_box.setCurrentIndex(1)
     assert ss.studio.master == "Bold" and ("load", "A", "Bold") in ss.preview.calls
     assert t.write_note.text() == "Bold unless All masters is on."
@@ -1005,7 +1005,7 @@ def test_tabs_use_selection_when_empty_then_hint(ss):
 
 def test_align_tab_when_each_tool_applied_then_labelled_steps(ss):
     t = tab(ss, 1)
-    t.glyphs_field.setText("A")
+    replace_text(t.glyphs_field, "A")
     t.all_masters.setChecked(True)
     click(t, "Centre anchors")
     assert ss.commits[-1] == ("Anchor Studio: centre anchors A", [("A", "Bold")], ["A"])
@@ -1070,7 +1070,7 @@ def test_rename_tab_when_whole_font_then_every_glyph_and_census_ticks(ss):
 
 def test_cleanup_tab_when_duplicates_and_extraneous_then_written(ss):
     t = tab(ss, 3)
-    t.glyphs_field.setText("D acutecomb")
+    replace_text(t.glyphs_field, "D acutecomb")
     click(t, "Preview duplicates")
     assert ss.commits == []
     click(t, "Remove duplicates")
@@ -1090,7 +1090,7 @@ def test_cleanup_tab_when_duplicates_and_extraneous_then_written(ss):
 def test_hint_button_when_hinted_then_removed_in_own_steps(ss):
     ss.pkg.add("H", {"Regular": (INK, []), "Bold": (INK, [])}, hinted=True)
     t = tab(ss, 0)
-    t.glyphs_field.setText("H")
+    replace_text(t.glyphs_field, "H")
     click(t, "Place anchors")
     assert ss.commits == []
     click(t, "Remove PostScript hints")
@@ -1112,7 +1112,7 @@ def test_overlays_tab_when_shown_then_reads_only(ss):
         and t.bases_allowed() is False
     )
     ss.studio._rings = lambda layer: [[(0, 0), (10, 0), (10, 10)]]
-    t.glyphs_field.setText("D A")
+    replace_text(t.glyphs_field, "D A")
     assert t.table.widget.isHidden()
     click(t, "Show cloud")
     assert not t.table.widget.isHidden()
@@ -1134,7 +1134,7 @@ def test_overlays_tab_when_shown_then_reads_only(ss):
     )
     click(t, "Clear overlay")
     assert ss.preview.calls[-2] == ("set_overlay", None) and t.summary.text() == ""
-    t.glyphs_field.setText("")
+    replace_text(t.glyphs_field, "")
     click(t, "Show cloud")
     assert ss.shell.status.text() == f"{APP_LABEL}: {_session().NO_GLYPHS}"
     assert ss.commits == [] and ss.pkg.log == []
@@ -1142,7 +1142,7 @@ def test_overlays_tab_when_shown_then_reads_only(ss):
 
 def test_anchor_table_when_listed_and_chosen_then_sortable_rows_and_no_history(ss):
     t = tab(ss, 4)
-    t.glyphs_field.setText("A D")
+    replace_text(t.glyphs_field, "A D")
     click(t, "List anchors")
     assert t.summary.text() == "6 anchors in 2 glyphs"
     assert [(r.glyph_name, r.layer, r.values) for r in t.anchor_table.rows[:2]] == [
@@ -1166,7 +1166,7 @@ def test_cleanup_duplicates_when_default_then_every_master_in_one_step(ss):
                      "Bold": (INK, [("top", 290, 700), ("top", 280, 700)])})  # fmt: skip
     t = tab(ss, 3)
     assert not t.all_masters.isChecked()
-    t.glyphs_field.setText("Q")
+    replace_text(t.glyphs_field, "Q")
     click(t, "Preview duplicates")
     assert {r[1] for r in t.records} == {"Regular", "Bold"} and ss.commits == []
     click(t, "Remove duplicates")
@@ -1292,3 +1292,14 @@ def test_shell_status_when_status_text_is_property_or_method_then_string(studio_
     bare = NS(status="own", shell=NS(status=None))
     assert Studio.shell_status(prop) == Studio.shell_status(call) == "Shell text"
     assert Studio.shell_status(bare) == Studio.shell_status(own) == "own"
+
+
+def test_base_opt_in_warns_about_undo(ss):
+    assert "Undo cannot restore their previous anchors and locks" in tab(ss, 0).allow_bases.statusTip()
+
+
+def test_anchor_write_help_limits_undo_promise(ss):
+    from PySide6.QtWidgets import QPushButton
+
+    buttons = tab(ss, 0).widget.findChildren(QPushButton)
+    assert any("Undo cannot restore" in b.statusTip() for b in buttons)

@@ -83,6 +83,8 @@ class HintTab(Owned):
             "Changes already applied stay in the font.",
         )
         self.connect(discard.clicked, lambda *args: self.discard())
+        for option in (self.all_masters, self.bases, self.horizontal, self.vertical):
+            self.connect(option.toggled, lambda *args: self.discard())
         self.rows = []
         self.table = fontui.glyph_table(
             ["Glyph", "Master", "H", "V", "New H", "New V", "Result"],
@@ -140,7 +142,7 @@ class HintTab(Owned):
 
     def discard(self) -> None:
         self.session.accepted = None
-        self.rows = []
+        self.rows = self.session.rows = []
         self.list_selection()
 
     def refresh(self) -> None:

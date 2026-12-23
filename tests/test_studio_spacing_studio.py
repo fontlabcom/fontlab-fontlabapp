@@ -1229,7 +1229,7 @@ def test_wp03_spacing_draft_change_and_refresh_refuse_old_plan(ss):
     ss.shell.apply_button.click()
     assert ss.commits == [] and ss.shell.status.text() == status
     ss.shell._run_action("apply")
-    assert "accepted plan" in ss.shell.status.text()
+    assert "Preview again after changing the settings or font." in ss.shell.status.text()
 
 
 def test_wp03_spacing_native_change_refuses_and_read_only_tab_omits_apply(ss):

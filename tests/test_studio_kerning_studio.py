@@ -657,6 +657,75 @@ def test_open_when_large_selection_then_text_and_preview_use_same_glyphs(
     assert not pkg.writes
 
 
+def test_text_edit_requires_show_pairs_before_any_write(studio_qt, monkeypatch):  # noqa: F811
+    from PySide6.QtWidgets import QPushButton
+    from fontlabapp.core import scripting
+
+    monkeypatch.setattr(scripting, "names_selected_names", lambda: ["A", "V"])
+    shell, pkg, _ = open_history_studio(studio_qt, monkeypatch)
+    text = shell.kerning_studio.views[0].__self__
+    assert text.table.select("A V")
+    text.text_field.setText("/A/W")
+    text.value_field.setText("-123")
+    buttons = {b.text(): b for b in text.widget.findChildren(QPushButton)}
+    buttons["Set all pairs"].click()
+    assert not pkg.writes and not pkg.history
+    shell.refresh_button.click()
+    assert not text.table.rows and not text.pairs and text.selected is None
+    for name in (
+        "Set all pairs",
+        "Set pair",
+        "Set all masters",
+        "Delete in all masters",
+        "Kern to max",
+        "+1",
+    ):
+        assert not buttons[name].isEnabled()
+    text.text_field.returnPressed.emit()
+    assert list(text.pairs) == ["A W"] and buttons["Set all pairs"].isEnabled()
+    buttons["Set all pairs"].click()
+    assert pkg.values("Regular") == {("@A", "@V"): -80, ("A", "W"): -123}
+
+
+def test_text_pairs_build_unicode_map_only_for_characters(studio_qt, monkeypatch):  # noqa: F811
+    from fontlabapp.core import scripting
+    from fontlabapp.studios.kerning_studio.session import Studio
+
+    scans = []
+    monkeypatch.setattr(scripting, "names_selected_names", lambda: ["A", "V"])
+    monkeypatch.setattr(
+        Studio, "cmap", lambda self, font: scans.append(font) or {65: "A", 87: "W"}
+    )
+    shell, _, _ = open_history_studio(studio_qt, monkeypatch)
+    text = shell.kerning_studio.views[0].__self__
+    assert list(text.pairs) == ["A V"] and not scans
+    shell.kerning_studio.selection[:] = ["V", "W"]
+    text.refresh()
+    assert text.text_field.text() == "/A/V" and list(text.pairs) == ["A V"]
+    text.show_text("/W/V /A/W")
+    assert list(text.pairs) == ["W V", "A W"] and not scans
+    text.show_text("/W/V AW")
+    assert list(text.pairs) == ["W V", "A W"] and len(scans) == 1
+
+
+def test_punctuation_scope_shows_studio_master_after_refresh(studio_qt, monkeypatch):  # noqa: F811
+    shell, pkg, _ = open_history_studio(studio_qt, monkeypatch, consolidated=True)
+    shell.kerning_studio.views[0].__self__.master_box.setCurrentIndex(1)
+    shell.refresh_button.click()
+    panel = shell.kerning_tool.views[-1].__self__
+    panel.names = ["A"]
+    panel.punctuation_only.setChecked(False)
+    assert pkg.master == "Regular" and list(panel.edits) == ["Bold"]
+    assert "Bold" in panel.scope.currentText()
+    assert "Glyph pairs" in panel.scope.statusTip()
+
+
+def test_preserved_master_missing_names_selected_master(ks):
+    ks.pkg.kerns.pop("Regular")
+    assert not ks.studio.reload(preserve=True)
+    assert "The selected master Regular is missing." in ks.studio.status
+
+
 def test_show_when_opened_then_four_tabs_preview_and_current_master(ks):
     assert [ks.shell.tabs.tabText(i) for i in range(ks.shell.tabs.count())] == [
         "Text pairs",
@@ -1453,7 +1522,7 @@ def test_manual_preview_when_staged_and_no_history_callback_then_accepts_fresh_b
     assert not editor.history_stale
     shell.tabs.setCurrentWidget(editor.widget)
     shell._run_action("refresh")
-    assert editor.staged == staged and "discard" in shell.status.text()
+    assert editor.staged == staged and "Apply or revert" in shell.status.text()
     shell._run_action("preview")
     assert (
         editor.snapshot != old_snapshot

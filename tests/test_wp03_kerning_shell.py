@@ -544,3 +544,27 @@ def test_shared_assembly_when_font_capture_switches_package_then_no_half_bound_p
     with pytest.raises(ValueError, match="original font"):
         show(package=lambda: source[0], font=font, preview=preview)
     assert not published
+
+
+def test_shared_kerning_instructions_in_refresh_help(studio_qt):  # noqa: F811
+    from fontlabapp.studios import _kerning_app
+
+    shell = _kerning_app.show(
+        "Kerning Batch", lambda: None, package=lambda: None, font=lambda: None, specs=[]
+    )
+    studio_qt.owned.append(shell)
+    assert "Refresh" not in shell.about.text()
+    assert "Your settings stay the same" in shell.refresh_button.statusTip()
+
+
+def test_matched_gap_explains_inherited_kerning(studio_qt):  # noqa: F811
+    from fontlabapp.studios.kerning_studio.app import show
+    from PythonQt import QtGui
+
+    shell = show(package=lambda: None, font=lambda: None, consolidated=True)
+    studio_qt.owned.append(shell)
+    shell.tabs.setCurrentIndex(2)
+    shell.tabs.currentWidget().findChild(QtGui.QComboBox).setCurrentIndex(2)
+    matching = shell.kerning_tool.views[2].__self__
+    for control in (shell.apply_button, matching.grid.view):
+        assert "Inherited kerning may still apply" in control.statusTip()

@@ -561,8 +561,8 @@ def test_punctuation_when_selection_then_exceptions_added_classes_kept(opened):
     panel.reselect()
     g = "glyphMode"
     assert (
-        panel.scope.itemText(0) == "Current master"
-        and panel.scope.itemText(1) == "All masters"
+        panel.scope.itemText(0) == "Current master (Regular)"
+        and panel.scope.itemText(1) == "All masters (2)"
     )
     assert panel.edits == {
         "Regular": {(("A", g), ("period", g)): -50, (("Aacute", g), ("period", g)): -50}

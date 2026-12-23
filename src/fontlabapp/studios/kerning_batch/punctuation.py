@@ -295,7 +295,7 @@ class PunctuationPanel(PlanPanel):
             "Lists inherited class kerning that can become individual glyph pairs "
             "without changing the classes or existing exceptions.",
         )
-        self.scope = self.scope_box(line, plain=True)
+        self.scope = self.scope_box(line)
         self.punctuation_only = check(
             self.widget,
             form,

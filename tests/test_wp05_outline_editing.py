@@ -8,7 +8,7 @@ from types import SimpleNamespace as NS
 import pytest
 from PySide6.QtWidgets import QComboBox, QPushButton
 from _outline_fakes import T
-from _studio_qt import assert_tabs_fit, studio_qt  # noqa: F401
+from _studio_qt import assert_tabs_fit, replace_text, studio_qt  # noqa: F401
 from test_studio_outline_doctor import font, same_small
 from test_studio_outline_doctor import qt_doctor as _qt_doctor
 
@@ -42,7 +42,7 @@ def editor(qt_doctor, monkeypatch):
 def test_named_routes_and_preview_apply_guard(editor):
     assert len(editor.shell.operation_tabs) == 9
     tab = editor.shell.operation_tabs[0]
-    tab.glyphs_field.setText("A")
+    replace_text(tab.glyphs_field, "A")
     with pytest.raises(ValueError, match="Preview"):
         tab.apply_changes()
     tab.preview_changes()
@@ -55,10 +55,10 @@ def test_named_routes_and_preview_apply_guard(editor):
 
 def test_preview_keeps_staged_plan_until_discard(editor):
     tab = editor.shell.operation_tabs[0]
-    tab.glyphs_field.setText("A")
+    replace_text(tab.glyphs_field, "A")
     tab.preview_changes()
     editor.shell._run_action("refresh")
-    assert "discard staged" in editor.shell.status.text()
+    assert "Apply or revert" in editor.shell.status.text()
     tab.discard()
     assert not tab.ready()
     assert editor.pkg.writes() == []
@@ -81,11 +81,16 @@ def test_curve_editor_has_five_exact_routes_and_rejects_unknown(editor, qt_docto
         "Retract Handles",
         "Simplify Selected Nodes",
     ]
+    for tab in shell.operation_tabs[:2]:
+        help_text = tab.table.view.statusTip()
+        assert "first selected occurrence" in help_text
+        assert "without a selected layer" in help_text
+        assert "closed PostScript contours" in help_text
 
 
 def test_apply_original_fix_and_reject_locked_shape(editor, monkeypatch):
     tab = editor.shell.operation_tabs[4]  # Delete Small Contours
-    tab.glyphs_field.setText("A")
+    replace_text(tab.glyphs_field, "A")
     calls = []
 
     def history(label, glyphs, mutate, **kw):
@@ -129,7 +134,7 @@ def test_legacy_adapter_keeps_edits_and_reports_advice(editor):
 
 def test_during_preview_mutation_invalidates_acceptance(editor, monkeypatch):
     tab = editor.shell.operation_tabs[0]
-    tab.glyphs_field.setText("A")
+    replace_text(tab.glyphs_field, "A")
     target = editor.pkg.layer("A", "Regular")
     monkeypatch.setattr(
         tab, "preview_fix", lambda: setattr(target, "advanceWidth", 601)
@@ -141,7 +146,7 @@ def test_during_preview_mutation_invalidates_acceptance(editor, monkeypatch):
 
 def test_missing_target_is_recorded_and_default_preview_read_only(editor, monkeypatch):
     tab = editor.shell.operation_tabs[0]
-    tab.glyphs_field.setText("A")
+    replace_text(tab.glyphs_field, "A")
     monkeypatch.setattr(tab.studio, "layer", lambda *args: None)
     assert ("A", "Regular", None) in tab.signature()[-1]
     calls = []
@@ -174,7 +179,7 @@ def test_hidden_hint_action_and_changed_font_refuse(editor, monkeypatch):
 
 def test_source_raw_flags_and_notes_are_part_of_acceptance(editor):
     tab = editor.shell.operation_tabs[0]
-    tab.glyphs_field.setText("A")
+    replace_text(tab.glyphs_field, "A")
     tab.preview_changes()
     shape = editor.pkg.layer("A", "Regular").shapes[0]
     shape.note = "changed after preview"
@@ -260,7 +265,7 @@ def test_conversion_missing_selection_is_note_and_source_context_is_reviewed(
     )
     qt_doctor.owned.append(shell)
     tab = shell.operation_tabs[0]
-    tab.glyphs_field.setText("A")
+    replace_text(tab.glyphs_field, "A")
     tab.preview_changes()
     tab.discard()
     assert tab.signature()[-2][0] is capture
@@ -333,6 +338,7 @@ def test_open_has_selection_and_help_for_every_operation(
     qt_doctor.owned.append(shell)
     assert_tabs_fit(shell)
     assert shell.tabs.count() <= 6
+    assert "credits and licences" in shell.about.text()
     visible = set()
     for index in range(shell.tabs.count()):
         shell.tabs.setCurrentIndex(index)
@@ -352,7 +358,7 @@ def test_open_has_selection_and_help_for_every_operation(
 def test_grouped_actions_preserve_each_preview_and_dispatch_to_visible_task(editor):
     shell = editor.shell
     first = shell.operation_tabs[0]
-    first.glyphs_field.setText("A")
+    replace_text(first.glyphs_field, "A")
     shell.preview_button.click()
     assert first.ready()
     chooser = shell.tabs.currentWidget().findChild(QComboBox, "operation")

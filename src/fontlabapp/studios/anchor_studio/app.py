@@ -63,7 +63,9 @@ def _open_selection(studio: Studio) -> None:
 
     panels = [view.__self__ for view in studio.views]
     for panel in panels:
-        panel.glyphs_field.setText(" ".join(names))
+        panel.targets.load(names)
+    if not all(panel.targets.valid for panel in panels):
+        return
     studio.show_glyph(names[0])
     anchors = studio.anchor_rows(names[:LISTED_GLYPHS])
     for panel in panels:

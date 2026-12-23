@@ -61,7 +61,9 @@ def _open_selection(studio: Doctor) -> None:
         names = []
         hint = "Could not read the Font window selection. Type glyph names or try Use font selection again."
     for view in studio.views:
-        view.__self__.glyphs_field.setText(" ".join(names))
+        view.__self__.targets.load(names)
+    if not all(view.__self__.targets.valid for view in studio.views):
+        return
     if not names:
         studio.say(f"{APP}: {hint}")
         return

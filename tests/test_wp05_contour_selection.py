@@ -93,7 +93,7 @@ def test_preview_and_sorting_never_write_and_refresh_refuses_staged_plan(studio)
     tab.table.select("A", "Regular")
     assert ("load", ("A", "Regular")) in studio.calls
     studio.shell._run_action("refresh")
-    assert "discard staged" in studio.shell.status.text()
+    assert "Apply or revert" in studio.shell.status.text()
     assert tab.target is not None
     tab.discard()
     assert tab.target is None
@@ -279,3 +279,4 @@ def test_selection_opens_with_node_counts_and_help_on_every_tab(studio):
         assert [row.values[2] for row in tab.table.rows] == [2, 0]
         assert tab.target is None
     assert "Undo" in shell.apply_button.statusTip()
+    assert "credits and licences" in shell.about.text()

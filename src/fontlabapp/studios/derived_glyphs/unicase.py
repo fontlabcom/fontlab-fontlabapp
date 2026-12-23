@@ -181,7 +181,7 @@ class UnicasePanel(PlanPanel):
         return component_rows(package, survey(package))
 
     def plan_key(self, package: Any, rows: list[Any]) -> Any:
-        return plan_key(package, rows)
+        return plan_key(package, rows), super().plan_key(package, rows)
 
     def cells(self, row: Any) -> tuple[str, str | None, tuple[Any, ...]]:
         return (
@@ -216,7 +216,8 @@ class UnicasePanel(PlanPanel):
         try:
             package = self.live()
             rows = self.plan(package, None)
-            if self.preview_key is None or plan_key(package, rows) != self.preview_key:
+            accepted = self.preview_key
+            if accepted is None or self.plan_key(package, rows) != accepted:
                 self.preview_key = None
                 self.apply_button.setEnabled(False)
                 raise ValueError("The glyphs changed. Press Preview before Apply.")
@@ -230,7 +231,7 @@ class UnicasePanel(PlanPanel):
                 return False
             package = self.live()
             rows = self.plan(package, None)
-            if plan_key(package, rows) != self.preview_key:
+            if self.preview_key != accepted or self.plan_key(package, rows) != accepted:
                 raise ValueError(
                     "The glyphs changed during confirmation. Press Preview again."
                 )

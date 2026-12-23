@@ -18,7 +18,7 @@ source has no licence and its body is not redistributed.
 """
 
 import math
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import Any, NamedTuple
 
 LEFT, RIGHT = "public.kern1.", "public.kern2."
@@ -161,7 +161,9 @@ def check_range(value: float, upm: Any, master: str, pair: Pair) -> None:
         )
 
 
-def parse_text(text: str, cmap: Mapping[int, str]) -> list[list[str]]:
+def parse_text(
+    text: str, cmap: Mapping[int, str] | Callable[[], Mapping[int, str]]
+) -> list[list[str]]:
     """Split preview text into words of glyph names; ``/name`` tokens end at space or ``/``."""
     words: list[list[str]] = []
     for chunk in text.split():
@@ -174,6 +176,8 @@ def parse_text(text: str, cmap: Mapping[int, str]) -> list[list[str]]:
                 word.append(chunk[index + 1 : end])
                 index = end
                 continue
+            if callable(cmap):
+                cmap = cmap()
             name = cmap.get(ord(chunk[index]))
             if name:
                 word.append(name)

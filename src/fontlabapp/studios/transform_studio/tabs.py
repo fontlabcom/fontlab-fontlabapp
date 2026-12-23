@@ -23,9 +23,10 @@ from PythonQt import QtGui
 import fontlabapp.fontui as fontui
 
 from fontlabapp.qt.help import set_help
+from .._kerning_ui import AUTO_BASES_HELP, HINTED_HELP
 from .._kerning_ui import button as _button
 from .._kerning_ui import check as _check
-from .._kerning_ui import combo, line_edit, row
+from .._kerning_ui import GlyphTargets, combo, line_edit, row
 from . import model
 from .geometry import plural
 from .session import NO_FONT, Planner, Row, Studio
@@ -64,14 +65,6 @@ def _dspin(owner: Any, layout: Any, label: str, bounds: tuple[float, float], val
 
 def _get(value: Any) -> Any:
     return value() if callable(value) else value
-
-
-def _text(field: Any) -> str:
-    return str(_get(field.text)).strip()
-
-
-def _names(text: str) -> list[str]:
-    return [name for name in text.replace("/", " ").replace(",", " ").split() if name]
 
 
 def _number(spin: Any) -> float:
@@ -132,11 +125,10 @@ class Tab:
             self.widget,
             glyphs,
             "Glyphs",
-            line_edit(
-                self.widget, " ".join(studio.glyphs), "Select glyphs or type names"
-            ),
+            line_edit(self.widget, placeholder="Select glyphs or type names"),
             "Enter the glyphs to work on. Separate names with spaces, commas or slashes.",
         )
+        self.targets = GlyphTargets(self.glyphs_field, studio.say)
         _button(
             self.widget,
             glyphs,
@@ -167,7 +159,7 @@ class Tab:
             masters,
             ALLOW_BASES_LABEL,
             False,
-            help="Also edits bases of automatic glyphs. FontLab may rebuild those glyphs, so check their anchors afterwards.",
+            help=AUTO_BASES_HELP,
         )
         self.allow_bases.setVisible(self.BASES)
         self.write_note = QtGui.QLabel("", self.widget)
@@ -183,7 +175,7 @@ class Tab:
             hints,
             ALLOW_HINTED_LABEL,
             False,
-            help="Include layers with PostScript hints. Check how the hints fit the edited outlines afterwards.",
+            help=HINTED_HELP,
         )
         self.remove_hints_button = _button(
             self.widget,
@@ -192,6 +184,8 @@ class Tab:
             self.remove_hints,
             help="Removes PostScript hints immediately from the named glyphs in the chosen masters. Each layer has its own Undo step.",
         )
+        self.targets.writes.append(self.remove_hints_button)
+        self.targets.load(studio.glyphs)
         self.table = fontui.glyph_table(list(self.COLUMNS), self.widget)
         self.table.row_selected.connect(self.row_chosen)
         self.layout.addWidget(studio.shell.embed(self.table), 1)
@@ -207,7 +201,7 @@ class Tab:
 
     # Shared state ----------------------------------------------------------
     def names(self) -> list[str]:
-        return _names(_text(self.glyphs_field))
+        return self.targets.names()
 
     def every_master(self) -> bool:
         return _on(self.all_masters)
@@ -220,7 +214,8 @@ class Tab:
 
     def use_selection(self) -> list[str]:
         names = self.studio.use_selection()
-        self.glyphs_field.setText(" ".join(names))
+        if not self.targets.load(names):
+            return []
         if names:
             self.studio.show_glyph(names[0])
         else:
@@ -245,7 +240,7 @@ class Tab:
 
     def _master_changed(self) -> None:
         name = _get(self.master_box.currentText)
-        if name and name != self.studio.master:
+        if name and name != self.studio.master and self.targets.valid:
             self.studio.set_glyphs(self.names())
             self.studio.choose_master(name)
             self.studio._refresh()
@@ -323,13 +318,14 @@ class Tab:
             lambda: self.guard(lambda: self.preview(planner())),
             help=f"Shows the proposed {subject} in the table and on the preview glyph. The font stays unchanged.",
         )
-        _button(
+        write = _button(
             self.widget,
             layout,
             action[0].upper() + action[1:],
             lambda: self.guard(lambda: self.run(action, planner())),
             help=f"Applies the {subject} to the named glyphs in the chosen masters as one Undo step.",
         )
+        self.targets.writes.append(write)
 
 
 class TransformTab(Tab):
@@ -541,13 +537,14 @@ class RotateTab(Tab):
         line = self.line()
         for degrees in model.PRESETS:
             for sign, word in ((1, "CCW"), (-1, "CW")):
-                _button(
+                write = _button(
                     self.widget,
                     line,
                     f"{degrees}° {word}",
                     lambda value=sign * degrees: self.preset(value),
                     help=f"Immediately rotates selected nodes and components {degrees}° {'clockwise' if sign < 0 else 'counterclockwise'} about their shared centre. Use Edit > Undo to reverse the rotation.",
                 )
+                self.targets.writes.append(write)
         for axis in model.REFLECTIONS:
             self.pair(
                 self.line(),

@@ -16,7 +16,7 @@ import pytest
 from _contour_fakes import Metrics, Shell, hint_counts
 from _interp_fakes import IPackage, extra_layer
 from _outline_fakes import T, OContour, OShape, box
-from _studio_qt import studio_qt  # noqa: F401 - fixture
+from _studio_qt import replace_text, studio_qt  # noqa: F401 - fixture
 
 PKG = "fontlabapp.studios.interpolation_doctor"
 APP_LABEL = "Interpolation Doctor"
@@ -749,7 +749,7 @@ def test_check_tab_when_kind_changes_then_original_default_scope(ss):
 
 def test_check_tab_when_masters_row_chosen_then_loaded_and_highlighted(ss):
     t = tab(ss, 0)
-    t.glyphs_field.setText("A B")
+    replace_text(t.glyphs_field, "A B")
     click(t, "Check")
     assert ss.studio.status == f"{APP_LABEL}: 1 of 2 glyphs incompatible"
     ss.preview.calls.clear()
@@ -762,7 +762,7 @@ def test_check_tab_when_masters_row_chosen_then_loaded_and_highlighted(ss):
     click(t, "Master node report")
     assert t.report_box.toPlainText().startswith("🔠 Glyph: A")
     assert ss.commits == [] and ss.pkg.writes() == []
-    t.glyphs_field.setText("")
+    replace_text(t.glyphs_field, "")
     t.found = None
     click(t, "Select mismatches")
     assert "Choose glyphs first" in ss.studio.status
@@ -777,14 +777,14 @@ def test_node_tab_when_count_then_rows_reports_and_select(ss):
     click(t, "Select flagged")
     assert ss.selected == [["B", "E"]]
     t.whole_font.setChecked(False)
-    t.glyphs_field.setText("E")
+    replace_text(t.glyphs_field, "E")
     click(t, "Point report")
     assert t.report_box.toPlainText().startswith("---------- E ----------")
     click(t, "Master point report")
     assert t.report_box.toPlainText().startswith("Layer: Regular\nTotal: 4 Points")
     assert ss.commits == [] and ss.pkg.writes() == []
     t.found = None
-    t.glyphs_field.setText("A")
+    replace_text(t.glyphs_field, "A")
     click(t, "Select flagged")
     assert "No flagged glyphs to select" in ss.studio.status
 
@@ -799,7 +799,7 @@ def test_fix_tab_when_preview_then_apply_one_labelled_commit(ss):
         and t.allow_bases.isVisibleTo(t.widget)
         and not t.allow_bases.isChecked()
     )
-    t.glyphs_field.setText("E B")
+    replace_text(t.glyphs_field, "E B")
     click(t, "Preview")
     assert ss.commits == [] and ss.pkg.writes() == []
     assert (
@@ -821,7 +821,7 @@ def test_fix_tab_when_preview_then_apply_one_labelled_commit(ss):
 def test_fix_tab_when_bases_ticked_then_allow_bases_passed(ss):
     t = tab(ss, 1)
     t.allow_bases.setChecked(True)
-    t.glyphs_field.setText("E")
+    replace_text(t.glyphs_field, "E")
     click(t, "Make compatible")
     assert ss.commits[0][3] is True
 
@@ -837,7 +837,7 @@ def test_preview_tab_when_slider_moves_then_ghost_updates_without_writes(ss):
     assert t.percent.text() == "20 %"
     assert t.percent.statusTip() == t.slider.statusTip() == t.position_label.statusTip()
     t.slider.setValue(50)
-    t.glyphs_field.setText("A")
+    replace_text(t.glyphs_field, "A")
     click(t, "Show blend")
     overlays = [
         c[1] for c in ss.preview.calls if c[0] == "set_overlay" and c[1] is not None
@@ -853,7 +853,7 @@ def test_preview_tab_when_slider_moves_then_ghost_updates_without_writes(ss):
     assert ss.studio.status.startswith("B cannot interpolate")
     t.row_chosen("")
     assert ss.commits == [] and ss.pkg.writes() == []
-    t.glyphs_field.setText("")
+    replace_text(t.glyphs_field, "")
     click(t, "Show blend")
     assert "Type glyph names" in ss.studio.status
     t.current = ""
@@ -913,7 +913,7 @@ def test_studio_for_when_new_shell_then_created_once():
 
 def test_check_tab_when_kind_switched_after_check_then_select_uses_new_kind(ss):
     t = tab(ss, 0)
-    t.glyphs_field.setText("A B C D E")
+    replace_text(t.glyphs_field, "A B C D E")
     click(t, "Check")
     assert {r[0] for r in t.records if r[1] is None and r[2][-1] != "✓"} == {
         "B",
@@ -949,12 +949,12 @@ def test_preview_tab_when_blend_from_other_master_then_write_master_unchanged(ss
     note = fix.write_note.text()
     t.first.setCurrentIndex(1)
     t.second.setCurrentIndex(0)
-    t.glyphs_field.setText("E")
+    replace_text(t.glyphs_field, "E")
     click(t, "Show blend")
     assert ("load", "E", "Bold") in ss.preview.calls
     assert ss.studio.master == "Regular" and fix.write_note.text() == note
     fix.all_masters.setChecked(False)
-    fix.glyphs_field.setText("E")
+    replace_text(fix.glyphs_field, "E")
     click(fix, "Make compatible")
     assert ss.commits == [
         ("Interpolation Doctor: make compatible E", [("E", "Regular")], ["E"], False)
@@ -991,3 +991,13 @@ def test_open_selection_when_selection_read_fails_then_window_stays_usable(ss):
     assert ss.studio.status.startswith(
         "Interpolation Doctor: Could not read the Font window selection."
     )
+
+
+def test_base_opt_in_warns_about_undo(ss):
+    assert "Undo cannot restore their previous anchors and locks" in tab(ss, 1).allow_bases.statusTip()
+
+
+def test_hinted_opt_in_distinguishes_editing_from_removal(ss):
+    help_text = tab(ss, 1).allow_hinted.statusTip()
+    assert "PostScript" in help_text and "TrueType" in help_text
+    assert "without removing" in help_text

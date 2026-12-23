@@ -19,10 +19,12 @@ from PythonQt import QtCore, QtGui
 
 import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
 from fontlabapp.core.scripting import derived_glyphs_backends
+from fontlabapp.core.sharing import sharing_operation
 from fontlabapp.qt.help import set_help
 
 from .._kerning import ERRORS, NO_FONT
-from .._kerning_ui import Panel, button, check, label as text_label
+from .._kerning_ui import AUTO_BASES_HELP, Panel, button, check, label as text_label
+from ..transform_studio.native import snapshot
 
 APP = "Derived Glyphs"
 STALE = "The font changed since the list was made; check the list again."
@@ -79,15 +81,70 @@ def result_note(text: str, result: dict[str, Any]) -> str:
     return f"{text} · {note}" if note and note not in text else text
 
 
+class StalePreview(ValueError):
+    """The live glyphs no longer match the proposed edit."""
+
+
+def memberships(package: Any, names: set[str]) -> frozenset:
+    """Freeze the affected names on each side of every kerning class."""
+    if not names:
+        return frozenset()
+    return frozenset(
+        (str(master), str(group), str(mode), member)
+        for master in package.masters
+        for group, (members, mode) in package.kerning(master).groups.items()
+        if mode in {"KernLeft", "KernRight", "KernBothSide"}
+        for member in names.intersection(members)
+    )
+
+
+def _element_key(shape: Any) -> tuple:
+    """Capture references and names that the geometry snapshot leaves out."""
+    data = shape.shapeData
+    if shape.isComponent:
+        contents = (str(data.componentGlyph), str(data.componentLayer))
+    else:
+        contents = tuple(
+            (
+                getattr(contour, "name", ""),
+                tuple(
+                    (getattr(node, "name", ""), getattr(node, "nodeState", None))
+                    for node in contour.nodes()
+                ),
+            )
+            for contour in shape.contours
+        )
+    return shape.id, shape.name, getattr(data, "name", ""), data.note, contents
+
+
+def layer_key(layer: Any) -> tuple:
+    """Freeze the layer before a copy, effect or replacement."""
+    return (
+        getattr(layer, "id", id(layer)),
+        tuple(_element_key(shape) for shape in layer.shapes),
+        snapshot(layer),
+    )
+
+
+def _drawing(package: Any, name: str) -> tuple:
+    """Distinguish a missing glyph from one added or edited after Preview."""
+    glyph = package.findName(name)
+    if glyph is None:
+        return name, None
+    layers = tuple(
+        (str(master), layer_key(layer))
+        for master in package.masters
+        if (layer := glyph.findLayer(master)) is not None and not layer.isNull
+    )
+    return name, getattr(glyph, "id", getattr(glyph, "fgGlyphId", id(glyph))), layers
+
+
 class PlanPanel(Panel):
     """Controls, dry-run table, optional consent, status, one Apply button."""
 
     ACTION = "Apply"
     UNDO = ""
-    CONSENT_HELP = (
-        "Include glyphs that may make FontLab rebuild automatic composites. "
-        "Check those composites afterwards. Undo may leave their anchors or locks changed."
-    )
+    CONSENT_HELP = AUTO_BASES_HELP
     TABLE_HELP = (
         "Shows the new name or why the source will be skipped. "
         "Choose a row to see its source in the preview."
@@ -163,12 +220,21 @@ class PlanPanel(Panel):
         """Return the original's rows for the live font (no writes)."""
         raise NotImplementedError
 
+    @sharing_operation()
     def plan_key(self, package: Any, rows: list[Any]) -> Any:
         """What Apply compares with the list on screen."""
+        names = {
+            name
+            for row in rows
+            if self.is_ready(row)
+            for name in (self.row_name(row), *self.preview_names(row))
+        }
         return (
             package.id,
             tuple(package.masters),
             tuple(self.row_key(row) for row in rows),
+            tuple(_drawing(package, name) for name in sorted(names)),
+            memberships(package, names),
         )
 
     def row_key(self, row: Any) -> Any:
@@ -230,6 +296,9 @@ class PlanPanel(Panel):
         if package is None:
             self.package = None
             self.failed(ValueError(NO_FONT))
+            return
+        if self.tool.package is not None and package.id != self.tool.package.id:
+            self.failed(ValueError("The font changed. Run this script again."))
             return
         try:
             if self.package is None or package.id != self.package.id:
@@ -295,7 +364,7 @@ class PlanPanel(Panel):
         facts = history.scan_auto_facts(package)
         rows = list(self.plan(package, facts))
         if self.key is None or self.plan_key(package, rows) != self.key:
-            raise ValueError(STALE)
+            raise StalePreview(STALE)
         return package, facts, rows
 
     def apply(self) -> bool:
@@ -343,7 +412,7 @@ class CopiesPanel(PlanPanel):
 
     ACTION = "Create glyphs"
     APPLY_HELP = (
-        "Create the listed copies on every master. Existing glyphs stay as they are. "
+        "Create the listed copies on every master. Skip existing target names. "
         "Each new glyph takes one Undo step, then all the outlines take one more."
     )
     HEADERS = ("Source", "New glyph", "Action")

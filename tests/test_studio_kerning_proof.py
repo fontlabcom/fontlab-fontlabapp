@@ -249,7 +249,7 @@ def test_pairs_when_sorted_and_ticked_then_add_explicit_values_on_all_masters(
     shell.preview_button.click()
     assert panel.ready() and not history
     shell.refresh_button.click()
-    assert "discard staged" in shell.status.text()
+    assert "Apply or revert" in shell.status.text()
     panel.grid.select("  ".join((names[0], names[1])), "Bold")
     assert ("pair", names[0], names[1]) in calls
     panel.value.setValue(6)

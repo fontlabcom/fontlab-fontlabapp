@@ -169,7 +169,10 @@ def test_medial_tab_reuses_original_routes(opened, monkeypatch):
     panel.refresh()
     assert calls[-1] == (app.selection, 5, False)
     assert panel.jobs(panel.rows) == ["prepared"]
-    assert panel.plan_key(app.pkg, panel.rows) == (app.pkg.id, 5, ("ra.alt",))
+    key = panel.plan_key(app.pkg, panel.rows)
+    assert key[:3] == (app.pkg.id, 5, ("ra.alt",))
+    app.pkg.layer("A", "Bold").anchors = [NS(name="top", point=fixtures.qt().QtCore.QPointF(5, 6))]
+    assert panel.plan_key(app.pkg, panel.rows) != key
     assert panel.cells(row) == ("A", "Regular", ("ra.alt", "Regular: +10", "bounds"))
     panel.names = []
     panel.refresh()
@@ -368,6 +371,8 @@ def test_shape_window_help_and_selection(opened, monkeypatch, studio_qt, selecti
     assert "Each new glyph" in shell.apply_button.statusTip()
     shell.tabs.setCurrentIndex(0)
     assert "first-master" in shell.apply_button.statusTip()
+    assert "exactly one selected occurrence" in shell.apply_button.statusTip()
+    assert "exactly one selected occurrence" in angular.restore.statusTip()
 
     fixture.selection.clear()
     empty = app.show(

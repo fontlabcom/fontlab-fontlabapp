@@ -281,7 +281,7 @@ def show(parent: Any = None, *, font: Any = None, preview: Any = None) -> Any:
         shell.set_about(
             "Independent adaptations after Pedro Arilla, glyphs-scripts (2018–2022), Apache-2.0.\n"
             "https://github.com/pedroarilla/glyphs-scripts\n"
-            "Source and exact provenance: Scriptmix NOTICE and additional-tools.json."
+            "See Scriptmix NOTICE and additional-tools.json for credits and licences."
         )
         shell.show()
     except BaseException as error:

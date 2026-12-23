@@ -1262,7 +1262,7 @@ def test_wp03_metrics_bottom_preview_retains_invalid_draft(studio_qt, monkeypatc
     panel.grid.set_rows([("Regular", "800", "-200", "500", "700")])
     panel.grid.set_cell(0, 1, "bad")
     shell.refresh_button.click()
-    assert "discard staged edits" in shell.status.text()
+    assert "Apply or revert" in shell.status.text()
     shell.preview_button.click()
     assert "enter numbers only" in shell.status.text()
     assert panel.grid.cell(0, 1) == "bad"

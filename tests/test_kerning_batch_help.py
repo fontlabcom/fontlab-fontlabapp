@@ -35,6 +35,7 @@ def test_batch_when_opened_then_help_on_every_tab_and_selected_pair(
     )
     studio_qt.owned.append(shell)
     assert_tabs_fit(shell)
+    assert "Your settings stay the same" in shell.refresh_button.statusTip()
     assert shell.preview.text == "/A/period"
     assert shell.tabs.count() == 6
     for index in range(shell.tabs.count()):

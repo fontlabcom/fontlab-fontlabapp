@@ -290,16 +290,12 @@ class AppShell(Owned):
             return
         try:
             if action == "refresh" and actions.get("dirty") and actions["dirty"]():
-                self.set_status(
-                    "Refresh would discard staged edits. Revert or apply them in this task first."
-                )
+                self.set_status("Apply or revert your edits before refreshing.")
                 return
             if action == "apply" and (
                 not actions.get("ready") or not actions["ready"]()
             ):
-                self.set_status(
-                    "Apply requires an accepted plan and a valid, unchanged target."
-                )
+                self.set_status("Preview again after changing the settings or font.")
                 return
             callback()
             if action == "apply" and callable(actions.get("status")):
