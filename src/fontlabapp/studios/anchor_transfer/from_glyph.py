@@ -48,7 +48,7 @@ class FromGlyphPanel(AnchorPanel):
         self.completer.setCaseSensitivity(QtCore.Qt.CaseInsensitive)
         self.completer.setFilterMode(QtCore.Qt.MatchContains)
         self.source.setCompleter(self.completer)
-        self._timer = debounce_text(
+        self.timer = debounce_text(
             self.tool.shell, (self.source,), self.contain(self.clear), refresh
         )
         self.scope_plain = False
@@ -120,7 +120,7 @@ class FromGlyphPanel(AnchorPanel):
 
     def refresh(self, reselect: bool = True) -> None:
         """Only an explicit/shared Refresh adopts a new Font-window selection."""
-        self._timer.stop()
+        self.timer.stop()
         if not reselect and self.tool.package is not None:
             transfer.check_source(self.tool)
         if reselect or not hasattr(self, "selection_names"):

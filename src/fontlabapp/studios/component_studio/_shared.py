@@ -76,9 +76,7 @@ def find_glyphs(package: Any, names: Iterable[str]) -> list[Any]:
 
 def fingerprint(plan: Any) -> tuple:
     """What the table shows and what Apply writes, comparable between two plans."""
-    rows = tuple((text, c.name, c.old, c.new, c.problem) for text, c in plan.rows)
-    work = tuple((g.name, str(layer.name), len(edits)) for g, layer, edits in plan.work)
-    return rows, work
+    return backends().components._plan_snapshot(plan)
 
 
 def _linked_targets(editor: Any, work: list, *, preview: bool = False) -> dict[str, tuple[str, ...]]:
@@ -134,6 +132,7 @@ class ComponentPanel(Panel):
     ``UNDO`` (the Undo label's action) and fill in the hooks.
     """
 
+    fingerprint = staticmethod(fingerprint)
     ACTION = "Apply"
     DONE = "Changed"
     APPLY_HELP: str
@@ -343,7 +342,7 @@ class ComponentPanel(Panel):
         plan, problem = backends().components.Plan(), ""
         if self.package is not None and self.glyphs:
             plan, problem = self.make_plan(self.package, self.glyphs, self.facts)
-        self.plan, self.problem, self.shown = plan, problem, fingerprint(plan)
+        self.plan, self.problem, self.shown = plan, problem, self.fingerprint(plan)
         self.fill(plan)
         preview_problem = self.preview_problem() if plan.work else ""
         self.apply_button.setEnabled(
@@ -404,7 +403,7 @@ class ComponentPanel(Panel):
             raise ValueError(problem)
         if preview_problem := self.preview_problem():
             raise ValueError(preview_problem)
-        if fingerprint(plan) != self.shown:
+        if self.fingerprint(plan) != self.shown:
             raise ValueError(STALE)
         if not plan.work:
             raise ValueError("Nothing to change.")

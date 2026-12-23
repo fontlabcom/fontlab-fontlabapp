@@ -280,7 +280,7 @@ class Studio:
             else list(self.masters) if all_masters else [self.master]
         )
         live = {str(name) for name in package.masters}
-        if any(master not in live for master in targets):
+        if not live.issuperset(targets) or (all_masters and live != set(self.masters)):
             raise ValueError("The masters changed. Press Refresh.")
         return targets
 
@@ -332,15 +332,34 @@ class Studio:
         return rows
 
     def census(
-        self, names: Sequence[str] | None = None, *, all_masters: bool = False
+        self,
+        names: Sequence[str] | None = None,
+        *,
+        all_masters: bool = False,
+        editable: dict[str, set[tuple[str, str, int]]] | None = None,
     ) -> dict[str, list[int]]:
-        """Anchor names over the chosen layers with editable/auto layer counts."""
+        """Count layers per name and optionally record the exact deletion targets."""
         rows = []
+        targets = self.targets(all_masters)
         for name in self._names(names):
-            for master in self.targets(all_masters):
+            for master in targets:
                 layer = self.layer(name, master)
-                if layer is not None:
-                    rows.append((pins_of(layer), bool(layer.autoLayer)))
+                if layer is None:
+                    continue
+                pins, auto = pins_of(layer), bool(layer.autoLayer)
+                rows.append((pins, auto))
+                if (
+                    editable is None
+                    or not pins
+                    or auto
+                    or layer.isLocked
+                    or fontui.layer_is_hinted(layer)
+                ):
+                    continue
+                for pin in pins:
+                    editable.setdefault(pin.name, set()).add(
+                        (name, master, int(layer.id))
+                    )
         return model.census(rows)
 
     def optical(self, layer: Any) -> int | str:
@@ -490,9 +509,18 @@ class Studio:
 
         def read_back() -> list[str]:
             problems = []
-            for row, layer, snapshot in zip(pending, layers, expected, strict=True):
+            for row, layer, snapshot, moves in zip(
+                pending, layers, expected, steps, strict=True
+            ):
                 try:
-                    dx = links.shift(snapshot, layer, model.EPSILON)
+                    dx = links.shift(
+                        snapshot,
+                        layer,
+                        model.EPSILON,
+                        moved_anchors=(
+                            pin.name for step, pin, _ in moves if step == "move"
+                        ),
+                    )
                 except ValueError as error:
                     problems.append(f"{row.glyph} ({row.master}): {error}")
                     continue

@@ -130,9 +130,28 @@ def planned(
 
 
 def shift(
-    expected: Any, actual: Any, tolerance: float = 0.5, *, radial: bool = False
+    expected: Any,
+    actual: Any,
+    tolerance: float = 0.5,
+    *,
+    radial: bool = False,
+    moved_anchors: Iterable[str] = (),
 ) -> float:
     """Return the common x displacement. A link never excuses a second displacement or a y change."""
+    # Check raw positions before normalising x. Copy From Glyph moves the
+    # last pin with a given name. Newly created anchors can be at the origin.
+    moved = set(moved_anchors)
+    if moved:
+        points = {
+            pin.name: (pin.point.x(), pin.point.y())
+            for pin in actual.anchors
+            if pin.name in moved
+        }
+        for name, point in points.items():
+            if point == (0, 0):
+                raise ValueError(
+                    f"{name} moved to 0, 0. Use Edit > Undo. Redo cannot restore this move."
+                )
     if expected is None:
         return 0.0
     before = expected if isinstance(expected, _Geometry) else capture(expected)
@@ -157,8 +176,8 @@ def shift(
             for i, (a, b) in enumerate(zip(want, got, strict=True))
         ):
             raise ValueError("Component placement differs from the plan.")
-    if not before.points:
-        return dx or 0.0
+    if not before.points and not before.components:
+        return 0.0
     # Intersect the x shifts allowed by each rounded point. Component placement
     # fixes the translation more precisely than the outline coordinates.
     low, high = (-math.inf, math.inf) if dx is None else (dx, dx)
@@ -170,14 +189,29 @@ def shift(
         margin = math.sqrt(tolerance**2 - dy**2) if radial else tolerance
         # FontLab rounds a fractional point when it is stored and again after the
         # link moved the layer, so a moved point can be off by both roundings.
-        if tolerance >= 0.5 and abs(delta) > 1 and not float(x).is_integer():
-            margin += 0.5
-        low, high = max(low, delta - margin), min(high, delta + margin)
-        if delta.is_integer():
+        left, right = delta - margin, delta + margin
+        if tolerance >= 0.5 and float(u).is_integer() and not float(x).is_integer():
+            left = min(left, u - math.floor(x + 0.5) - margin)
+            right = max(right, u - math.ceil(x - 0.5) + margin)
+        low, high = max(low, left), min(high, right)
+        if float(x).is_integer() and delta.is_integer():
             whole.add(delta)
     # Do not split a one-unit error between two already integral movements.
     if low > high or (dx is None and tolerance < 1 and len(whole) > 1):
         raise ValueError("A node or anchor differs from the plan.")
+    # A sole object cannot corroborate its own displacement. For a width-only
+    # link, require both a common shift and a matching change in advance.
+    sole = len(before.points) + len(before.components) == 1
+    if sole or not any(before.fields[:2]):
+        if low <= 0 <= high:
+            return 0.0
+        advance_delta = after.advance - before.advance
+        if (
+            (not sole or before.fields[0])
+            and low - matrix_tolerance <= advance_delta <= high + matrix_tolerance
+        ):
+            return advance_delta
+        raise ValueError("No independent evidence of a linked horizontal shift.")
     return low + (high - low) / 2
 
 

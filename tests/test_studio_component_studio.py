@@ -724,7 +724,7 @@ def test_offsets_when_attached_then_only_free_shapes_move(opened, monkeypatch):
     assert "attached by anchors" in app.shell.apply_button.statusTip()
     assert (
         panel.count.text()
-        == "All components are attached by anchors. Move the anchors instead."
+        == "All proposed moves are attached by anchors. Move the anchors instead."
     )
 
 
@@ -1681,3 +1681,123 @@ def test_show_when_assembly_fails_then_shell_closed_and_error_raised(monkeypatch
     assert closed == [True]
     fresh = NS(package=lambda: None, set_status=lambda text: None)
     assert cs_app.tool_for(fresh) is cs_app.tool_for(fresh)
+
+
+def test_decompose_refuses_replaced_component_beyond_preview(opened):
+    pkg = package()
+    names = [f"alt{i}" for i in range(501)]
+    for name in names:
+        pkg.add(name, {"Regular": comps(("A", (0, 0)))})
+    app = opened(pkg, selection=names)
+    panel = app.panels["Decompose"]
+    assert len(panel.grid.rows) == 500
+    tail = pkg.layer(names[-1], "Regular")
+    replacement = Shape(pkg, base="A", offset=(880, 10))
+    replacement.master = "Regular"
+    tail.shapes[:] = [replacement]
+    assert not panel.apply()
+    assert replacement.isComponent and not app.history.calls
+    panel.refresh()
+    assert panel.apply() and panel.last_result["edits"] == 501
+
+
+@pytest.mark.parametrize("drift", ["layer", "shape", "transform", "source"])
+def test_decompose_checks_identity_and_placement_with_same_preview_text(opened, drift):
+    pkg = package()
+    layer = pkg.layer("Aacute", "Regular")
+    layer.id = 7
+    app = opened(pkg, selection=("Aacute",))
+    panel = app.panels["Decompose"]
+    shape = layer.shapes[0]
+    if drift == "layer":
+        layer.id = 8
+    elif drift == "shape":
+        layer.shapes[0] = Shape(pkg, base="A")
+        layer.shapes[0].master = "Regular"
+    elif drift == "transform":
+        shape.transform.scale(2, 1)
+    else:
+        shape.shapeData.componentLayer = "Bold"
+    assert not panel.apply() and not app.history.calls
+    assert "Refresh" in app.tool.status
+
+
+@pytest.mark.parametrize("drift", ["new_link", "link_slot", "scale", "source"])
+def test_offsets_recheck_links_and_copy_inputs_before_history(opened, drift):
+    pkg = package()
+    source = pkg.layer("Aacute", "Regular")
+    target = pkg.layer("Aacute", "Bold")
+    source.shapes[0].transform.translate(-40, 0)
+    if drift == "link_slot":
+        target.metricsRight = "=A"
+    app = opened(pkg, selection=("Aacute",))
+    panel = app.panels["Offsets"]
+    if drift == "source":
+        source.shapes[0] = Shape(pkg, base="A", offset=(-40, 0))
+        source.shapes[0].master = "Regular"
+    elif drift == "scale":
+        panel.scale_box.blockSignals(True)
+        panel.scale_box.setChecked(True)
+        panel.scale_box.blockSignals(False)
+    else:
+        target.metricsRight = ""
+        target.metricsLeft = "=A"
+    assert not panel.apply() and not app.history.calls
+    assert "Refresh" in app.tool.status
+    panel.refresh()
+    assert panel.apply() and len(app.history.calls) == 1
+
+
+def test_offsets_when_target_unticked_silently_then_no_copy(opened):
+    app = opened(selection=("Aacute",))
+    panel = app.panels["Offsets"]
+    panel.target_list.blockSignals(True)
+    panel.target_list.item(0).setCheckState(qt().QtCore.Qt.Unchecked)
+    panel.target_list.blockSignals(False)
+    assert not panel.apply() and not app.history.calls
+
+
+@pytest.mark.parametrize("link", ["metricsWidth", "metricsLeft"])
+def test_offsets_reverted_single_component_cannot_prove_link_shift(opened, link):
+    pkg = package()
+    pkg.add("alt", {"Regular": comps(("A", (10, 0))), "Bold": comps(("A", (50, 0)))})
+    layer = pkg.layer("alt", "Bold")
+    setattr(layer, link, "=A")
+    shape = layer.shapes[0]
+    old = shape.transform
+
+    def revert():
+        shape.transform = old
+        return True
+
+    layer.update = revert
+    panel = opened(pkg, selection=("alt",)).panels["Offsets"]
+    panel.apply()
+    assert panel.last_result["mismatches"]
+
+
+def test_offsets_when_one_component_and_matching_advance_shift_then_stored(opened):
+    pkg = package()
+    pkg.add("alt", {"Regular": comps(("A", (10, 0))), "Bold": comps(("A", (50, 0)))})
+    layer = pkg.layer("alt", "Bold")
+    layer.metricsLeft = "=A"
+    panel = opened(pkg, selection=("alt",)).panels["Offsets"]
+    assert panel.apply() and not panel.last_result["mismatches"]
+    assert layer.shapes[0].transform.dx() == 0
+
+
+def test_offsets_when_free_base_unchanged_then_only_proposed_moves_attached(
+    opened, monkeypatch
+):
+    from fontlabapp.core import scripting
+
+    pkg = package()
+    mark = pkg.layer("Aacute", "Bold").shapes[1]
+    monkeypatch.setattr(scripting, "attached_component_ids", lambda *args: {mark.id})
+    panel = opened(pkg, selection=("Aacute",)).panels["Offsets"]
+    assert rows(panel)[1][2][0] == "acute"
+    assert (
+        panel.count.text()
+        == "All proposed moves are attached by anchors. Move the anchors instead."
+    )
+    assert not panel.can_apply()

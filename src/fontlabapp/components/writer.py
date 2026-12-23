@@ -159,6 +159,42 @@ def collect(glyphs: Iterable[Any], masters: Iterable[str], planner: Planner) -> 
     return plan
 
 
+def _component_snapshot(layer: Any) -> tuple:
+    """Freeze the layer and component occurrences without retaining live transforms."""
+    entries = []
+    for shape in components(layer):
+        data, matrix = shape.shapeData, shape.transform
+        entries.append(
+            (
+                shape.id,
+                str(data.componentGlyph),
+                str(data.componentLayer),
+                matrix.m11(),
+                matrix.m12(),
+                matrix.m21(),
+                matrix.m22(),
+                matrix.dx(),
+                matrix.dy(),
+            )
+        )
+    return getattr(layer, "id", None), str(layer.name), tuple(entries)
+
+
+def _plan_snapshot(plan: Plan) -> tuple:
+    """Compare every frozen Change and the exact targets behind the preview."""
+    work = tuple(
+        (
+            glyph.name,
+            getattr(glyph, "id", None),
+            _component_snapshot(layer),
+            links.formulas(layer, keep_slots=True),
+            tuple(edits),
+        )
+        for glyph, layer, edits in plan.work
+    )
+    return tuple(plan.rows), work
+
+
 def blocked_rows(work: Work, facts: history.AutoFacts) -> list[tuple[str, Change]]:
     """One blocking row per edited glyph that the geometry policy refuses.
 

@@ -188,6 +188,37 @@ def test_transform_checks_entire_background_after_notification(selected, monkeyp
         transform.apply(transform.preview("Shift", "35"))
 
 
+def test_linked_foreground_checks_both_backgrounds_after_one_notification(selected):
+    items, events = selected
+    items[0].layer.metricsLeft = "=H"
+    message = transform.apply(transform.preview("Shift", "35"))
+    assert "Changed 2 backgrounds in 2 glyphs." in message
+    assert [event for event in events if event[0] == "notify"] == [
+        ("notify", "Shift background", ["Regular", "mask.Regular", "a", "b"])
+    ]
+    for item in items:
+        mask = transform.masks.find(item.layer)
+        assert mask.shapes[0].contours[0].nodes()[-1].x == 45
+
+
+def test_linked_foreground_advance_cannot_hide_reverted_mask_node(selected, monkeypatch):
+    items, _ = selected
+    del items[1:]
+    body = items[0].layer
+    body.metricsLeft = "=H"
+    body.advanceWidth = 500
+    last = body.embedded[0].contours[0].nodes()[-1]
+
+    def settle():
+        body.advanceWidth = 505
+        last.x = 10
+
+    monkeypatch.setattr(body, "update", settle)
+    with pytest.raises(RuntimeError, match="did not store.*a .Regular"):
+        transform.apply(transform.preview("Shift", "35"))
+    assert body.advanceWidth == 505 and last.x == 10
+
+
 def test_transform_skips_same_shape_as_foreground(selected):
     items, _ = selected
     body = items[0].layer

@@ -184,6 +184,13 @@ def write_checks(
                     expected, layer, tolerance=getattr(edit, "readback_tolerance", 0.5)
                 )
             except ValueError as error:
+                # A reverted component is an unstored edit. Preserve partial-write
+                # handling for distortion outside the edits themselves.
+                if not expected.points and len(expected.components) == 1:
+                    unstored = edit.check([(layer, steps)])
+                    if unstored:
+                        problems.extend(unstored)
+                        continue
                 raise RuntimeError(f"{layer.name}: {error}") from error
             if not dx and expected.advance == getattr(layer, "advanceWidth", 0):
                 problems.extend(edit.check([(layer, steps)]))
@@ -199,6 +206,7 @@ def apply_work(
     edit: Editor,
     *,
     allow_bases: bool = False,
+    linked_geometry: bool = True,
 ) -> dict[str, Any]:
     """Write all edits as ONE native Undo step through history.commit.
 
@@ -209,7 +217,8 @@ def apply_work(
     history.commit puts them first in the notification with deep history
     (fl#7641). An editor that removes nothing returns no objects, and the
     notification is the two-argument one. `edit.check` reads the font back
-    and returns one text per edit that FontLab did not keep.
+    and returns one text per edit that FontLab did not keep. Set
+    `linked_geometry=False` when foreground metric links cannot move the edited geometry.
 
     Auto layers are never in `work`; `facts` is a fresh
     history.scan_auto_facts. `allow_bases` passes the user's consent to edit
@@ -224,7 +233,7 @@ def apply_work(
     prepared = [(layer, edit.prepare(layer, edits)) for _, layer, edits in work]
     retain = [item for _, steps in prepared for item in edit.retain(steps)]
 
-    mutate, read_back = write_checks(edit, prepared)
+    mutate, read_back = write_checks(edit, prepared, linked_geometry=linked_geometry)
     done = history.commit(
         title,
         layers,

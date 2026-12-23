@@ -64,6 +64,7 @@ class ComponentPanel(QtGui.QDialog):
         self.scopes: list[Any] = []
         self.rows = 0
         self.preview_skipped: list[tuple] = []
+        self.preview_key: tuple = ()
         self.read_font()
         self.setWindowTitle(self.TITLE)
         self.setMinimumWidth(self.WIDTH)
@@ -244,6 +245,7 @@ class ComponentPanel(QtGui.QDialog):
                     component_writer.require_safe(plan.work, self.facts)
                 except ValueError as error:
                     problem = str(error)
+        self.preview_key = component_writer._plan_snapshot(plan)
         self.fill(plan)
         self.apply_button.setEnabled(bool(plan.work) and not problem)
         if (
@@ -336,6 +338,8 @@ class ComponentPanel(QtGui.QDialog):
             if plan.problems:
                 raise ValueError(plan.problems[0])
             component_writer.require_safe(plan.work, facts)
+            if component_writer._plan_snapshot(plan) != self.preview_key:
+                raise ValueError("Components changed. Reload selection.")
             self.last_result = component_writer.apply_work(
                 plan.work, self.TITLE, facts, self.editor()
             )

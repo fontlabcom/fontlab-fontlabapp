@@ -197,7 +197,7 @@ def apply(plan: Plan) -> str:
         raise ValueError("The selection or a background changed. Preview again.")
     editor = _Editor(current)
     title = f"{plan.action} background"
-    done = apply_work(work, title, facts, editor)
+    done = apply_work(work, title, facts, editor, linked_geometry=False)
     try:
         message = editor.result()
     except Exception as error:  # The edit was already notified.

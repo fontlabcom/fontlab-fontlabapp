@@ -126,6 +126,7 @@ class Layer:
 
         d = object.__setattr__
         d(self, "log", log)
+        d(self, "id", id(self))
         d(self, "glyph", glyph)
         d(self, "master", master)
         d(self, "box", box)
@@ -938,7 +939,9 @@ def test_plan_when_missing_or_auto_layers_then_notes():
         "auto layer, skipped",
         "auto layer, skipped",
     ]
-    assert s.census(["Auto", "A"]) == {"top": [1, 0]} or True
+    assert s.census(["Auto", "A"]) == {"top": [1, 0]}
+    pkg.add("Auto", {"Regular": (INK, [("top", 300, 700)])}, auto=True)
+    assert s.census(["Auto", "A"]) == {"top": [1, 1]}
 
 
 def test_studio_state_when_no_font_then_messages():
@@ -1193,6 +1196,85 @@ def test_delete_when_scope_changes_then_requires_fresh_ticks(ss, change, preview
     click(t, "Delete anchors")
     assert ss.commits == [] and ss.pkg.log == []
     assert ss.shell.status.text() == f"{APP_LABEL}: Tick the names to delete."
+
+
+@pytest.mark.parametrize("change", ["added", "replacement", "swapped", "unlocked"])
+def test_delete_when_ticked_layers_change_then_require_new_list(ss, change):
+    from PySide6.QtCore import QPointF
+
+    t = tab(ss, 2)
+    if change == "unlocked":
+        ss.pkg.layer("O").addAnchor(NativePin("top", QPointF(320, 680)))
+        ss.pkg.layer("O").isLocked = True
+    replace_text(t.glyphs_field, "A O")
+    click(t, "List anchor names")
+    t.census_list.item(0).setCheckState(ss.tabs.QtCore.Qt.Checked)
+    if change == "replacement":
+        ss.pkg.add("A", {"Regular": (INK, [("top", 300, 700)])})
+    elif change == "unlocked":
+        ss.pkg.layer("O").isLocked = False
+    else:
+        ss.pkg.layer("O").addAnchor(NativePin("top", QPointF(320, 680)))
+        if change == "swapped":
+            ss.pkg.layer("A").anchors.clear()
+    click(t, "Delete anchors")
+    assert not ss.commits and not t.ticked()
+    assert "top" in ss.pkg.layer("A" if change == "replacement" else "O").where()
+    click(t, "List anchor names")
+    t.census_list.item(0).setCheckState(ss.tabs.QtCore.Qt.Checked)
+    click(t, "Delete anchors")
+    assert len(ss.commits) == 1
+
+
+def test_delete_when_only_unticked_name_changes_then_allow_delete(ss):
+    from PySide6.QtCore import QPointF
+
+    t = tab(ss, 2)
+    replace_text(t.glyphs_field, "A O")
+    click(t, "List anchor names")
+    t.census_list.item(0).setCheckState(ss.tabs.QtCore.Qt.Checked)
+    ss.pkg.layer("O").addAnchor(NativePin("bottom", QPointF(320, 0)))
+    click(t, "Delete anchors")
+    assert len(ss.commits) == 1
+    assert not ss.pkg.layer("A").where()
+    assert ss.pkg.layer("O").where() == {"bottom": (320, 0)}
+
+
+def test_delete_when_all_masters_gain_a_master_then_refuse_old_preview(ss):
+    t = tab(ss, 2)
+    replace_text(t.glyphs_field, "A")
+    t.all_masters.setChecked(True)
+    t.census_list.item(0).setCheckState(ss.tabs.QtCore.Qt.Checked)
+    click(t, "Preview deletion")
+    ss.pkg.masters.append("Heavy")
+    ss.pkg.glyphs["A"]._layers["Heavy"] = Layer(
+        ss.pkg.log, "A", "Heavy", INK, [("top", 300, 750)]
+    )
+    click(t, "Delete anchors")
+    assert not ss.commits
+    assert "masters changed" in ss.shell.status.text()
+
+
+def test_whole_font_ignores_typing_in_glyph_list(ss, monkeypatch):
+    t = tab(ss, 2)
+    ss.studio._font_names = lambda: ["A", "O"]
+    t.scope.setCurrentIndex(1)
+    t.census_list.item(0).setCheckState(ss.tabs.QtCore.Qt.Checked)
+    click(t, "Preview deletion")
+    seen = []
+    census = ss.studio.census
+    monkeypatch.setattr(
+        ss.studio, "_font_names", lambda: seen.append("names") or ["A", "O"]
+    )
+    monkeypatch.setattr(
+        ss.studio, "census", lambda *a, **k: seen.append("census") or census(*a, **k)
+    )
+    for char in "nested":
+        t.glyphs_field.insert(char)
+    assert not seen
+    assert t.ticked() == ["top"] and t.records
+    click(t, "Delete anchors")
+    assert len(ss.commits) == 1
 
 
 def test_delete_when_whole_font_gains_another_glyph_then_requires_fresh_ticks(ss):
@@ -1759,3 +1841,26 @@ def test_anchor_write_help_limits_undo_promise(ss):
 
     buttons = tab(ss, 0).widget.findChildren(QPushButton)
     assert any("Undo cannot restore" in b.statusTip() for b in buttons)
+
+
+def test_linked_round_to_settled_origin_reports_partial_write(qt_anchor):
+    from PySide6.QtCore import QPointF
+
+    s = studio()
+    layer = s.shell.pkg.layer("A")
+    layer.metricsLeft = "=H"
+    layer.anchors[0].point = QPointF(-39, 0)
+    assert not s.apply("round anchors", s.round_planner(10, True, False, ["top"]), ["A"])
+    assert "Undo" in s.status and "0, 0" in s.status
+
+
+def test_linked_round_when_only_anchor_reverts_then_no_success(qt_anchor):
+    from PySide6.QtCore import QPointF
+
+    s = studio()
+    layer = s.shell.pkg.layer("A")
+    layer.metricsLeft = "=H"
+    layer.anchors[0].point = QPointF(39, 700)
+    layer.update = lambda: layer.anchors[0].point.setX(39)
+    assert not s.apply("round anchors", s.round_planner(10, True, False, ["top"]), ["A"])
+    assert "Partly applied" in s.status

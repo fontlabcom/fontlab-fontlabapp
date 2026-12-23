@@ -735,6 +735,7 @@ class RenameTab(Tab):
         )
         self.layout.addLayout(delete)
         self.census_scope: tuple | None = None
+        self.census_layers: dict[str, set[tuple[str, str, int]]] = {}
         self.census_list = QtGui.QListWidget(owner)
         self.census_list.setAccessibleName("Anchor names")
         set_help(
@@ -752,13 +753,14 @@ class RenameTab(Tab):
             signal.connect(lambda *args: self.live_rename(typing=True))
         for signal in (self.regex.toggled, self.allow_bases.toggled):
             signal.connect(lambda *args: self.live_rename())
-        for signal in (
-            self.glyphs_field.textChanged,
-            self.all_masters.toggled,
-            self.master_box.currentIndexChanged,
-        ):
+        for signal in (self.all_masters.toggled, self.master_box.currentIndexChanged):
             signal.connect(lambda *args: self.recount())
         self.scope.currentIndexChanged.connect(lambda *args: self._scope_changed())
+
+    def _glyphs_changed(self) -> None:
+        if _get(self.scope.currentIndex) == 0:
+            super()._glyphs_changed()
+            self.recount()
 
     def _scope_changed(self) -> None:
         renaming = self.accepted_action == "rename anchors" or self.timer.isActive()
@@ -837,6 +839,7 @@ class RenameTab(Tab):
 
     def _clear_census(self) -> None:
         self.census_scope = None
+        self.census_layers.clear()
         self.census_list.clear()
         self.census_list.hide()
         self.show_current([])
@@ -878,8 +881,11 @@ class RenameTab(Tab):
             if self.census_scope is not None and scope != self.census_scope:
                 self._clear_census()
             checked = set(self.ticked())
-            counts = self.studio.census(scope[0], all_masters=self.every_master())
-            self.census_scope = scope
+            layers = {}
+            counts = self.studio.census(
+                scope[0], all_masters=self.every_master(), editable=layers
+            )
+            self.census_scope, self.census_layers = scope, layers
             self.census_list.clear()
             self.census_list.setVisible(bool(counts))
             for name, (editable, auto) in counts.items():
@@ -912,7 +918,18 @@ class RenameTab(Tab):
         ]
 
     def delete_planner(self) -> model.Planner:
-        return self.studio.delete_planner(self.ticked())
+        names = self.ticked()
+        planner = self.studio.delete_planner(names)
+        current = {}
+        self.studio.census(
+            self.chosen(), all_masters=self.every_master(), editable=current
+        )
+        if any(current.get(name) != self.census_layers.get(name) for name in names):
+            self._clear_census()
+            raise ValueError(
+                "The layers with these anchors changed. List anchor names again."
+            )
+        return planner
 
     def run(
         self,

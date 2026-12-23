@@ -179,7 +179,13 @@ class OffsetsPanel(_shared.ComponentPanel):
 
     def chosen_masters(self) -> list[str]:
         source = self.source()
-        return [m for m in self.tool.masters if m != source and m in self.ticked]
+        items = (self.target_list.item(i) for i in range(get(self.target_list.count)))
+        return [
+            item.data(QtCore.Qt.UserRole)
+            for item in items
+            if item.checkState() == QtCore.Qt.Checked
+            and item.data(QtCore.Qt.UserRole) != source
+        ]
 
     def replan(self) -> None:
         """Wait for Position before requesting VFJ records for a large selection."""
@@ -187,6 +193,30 @@ class OffsetsPanel(_shared.ComponentPanel):
             return
         self.defer_large = False
         super().replan()
+
+    def fingerprint(self, plan: Any) -> tuple:
+        """A changed source or scale can still produce identical rounded offsets."""
+        source = self.source()
+        scale = bool(get(self.scale_box.isChecked))
+        sources = {}
+        widths = []
+        for glyph, layer, _ in plan.work:
+            if glyph.name not in sources:
+                origin = component_writer.layer_of(glyph, source)
+                sources[glyph.name] = (
+                    component_writer._component_snapshot(origin),
+                    origin.advanceWidth if scale else None,
+                )
+            if scale:
+                widths.append(layer.advanceWidth)
+        return (
+            super().fingerprint(plan),
+            source,
+            tuple(self.chosen_masters()),
+            scale,
+            tuple(sources.items()),
+            tuple(widths),
+        )
 
     def planner(self) -> Any:
         source, scale = self.source(), bool(get(self.scale_box.isChecked))
@@ -205,6 +235,8 @@ class OffsetsPanel(_shared.ComponentPanel):
 
     def summary(self, plan: Any) -> str:
         if not plan.work and any(row.new == ATTACHED_NOTE for _, row in plan.rows):
+            if any(row.new != ATTACHED_NOTE for _, row in plan.rows):
+                return "All proposed moves are attached by anchors. Move the anchors instead."
             return ALL_ATTACHED
         return super().summary(plan)
 
