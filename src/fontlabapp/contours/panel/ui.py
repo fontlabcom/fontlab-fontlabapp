@@ -373,9 +373,11 @@ class OutlinePanel(QtGui.QDialog):
         if not plan.work:
             if self.all_attached(plan):
                 return scripting.ALL_ATTACHED
-            if not tail:  # The table only says "Skipped"; name the first reason here.
-                reason = next((c.new for _, c in plan.rows if c.edit is None), "")
-                tail = f": {reason}" if reason else ""
+            # The table only says "Skipped"; name the first reason here.
+            reason = next((c.new for _, c in plan.rows if c.edit is None), "")
+            reason = reason.removeprefix("skipped: ").removesuffix(", skipped")
+            if reason:
+                tail += f" ({reason})" if tail else f": {reason}"
             return f"Nothing to change{tail}" if self.glyphs else ""
         return f"{outline_writer.plural(plan.edits, self.UNIT)} on {outline_writer.plural(len(plan.work), 'layer')}{tail}"
 

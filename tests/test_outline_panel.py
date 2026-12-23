@@ -405,7 +405,7 @@ def test_panel_when_structural_then_all_masters_and_hold_text(env):
         panel.table.cells[0, 3].tooltip
         == "other masters need it too; choose All masters"
     )
-    assert panel.status.text == "Nothing to change · 1 glyph held for compatibility"
+    assert panel.status.text == "Nothing to change · 1 glyph held for compatibility (other masters need it too; choose All masters)"
     assert not panel.apply_button.enabled
     panel.compatible.setChecked(False)
     assert panel.apply_button.enabled
@@ -424,7 +424,7 @@ def test_panel_when_glyph_is_auto_base_then_skipped_until_consent_and_reload_cle
         and panel.table.cells[0, 3].tooltip == "skipped: base of auto Aacute"
     )
     assert (
-        panel.status.text == "Nothing to change · Skipped: A"
+        panel.status.text == "Nothing to change · Skipped: A (base of auto Aacute)"
         and not panel.apply_button.enabled
     )
     panel.bases.setChecked(True)
