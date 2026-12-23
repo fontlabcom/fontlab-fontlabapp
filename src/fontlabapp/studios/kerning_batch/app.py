@@ -48,7 +48,7 @@ def show(
                 "Each action keeps its own master and zero settings.",
             )
 
-        specs["Round"] = TabSpec("Round & scale", build_values)
+        specs["Round"] = TabSpec("Values", build_values)
 
     shell = _kerning_app.show(
         APP,

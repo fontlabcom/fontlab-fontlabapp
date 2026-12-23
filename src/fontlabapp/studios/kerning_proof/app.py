@@ -78,7 +78,7 @@ def show(
         set_help(
             shell.preview_button,
             "Preview Changes",
-            "Checks the ticked pairs or compares both directions of the Science Gothic pairs. "
+            "Checks the ticked pairs. On Symmetry, compares kerning for pairs in both orders, such as AV and VA. "
             "Changing the text rebuilds the list with every pair ticked. The font stays unchanged.",
         )
 

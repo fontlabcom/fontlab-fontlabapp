@@ -236,7 +236,7 @@ class AppShell(Owned):
         ``replaces`` lists buttons of the tab that do the same as the footer; they
         are hidden, so the window shows each action once. ``in_tab`` names actions
         (``"preview"``) that the tab offers under its own, more exact button names;
-        the footer hides such a button only when no other tab needs it there.
+        the footer hides those buttons while the tab is active.
 
         ``status`` returns the task's own status text; it is shown after Apply so a
         refusal the task reports in its panel is not hidden behind "Ready.".
@@ -263,7 +263,7 @@ class AppShell(Owned):
         actions = self._actions.get(value(self.tabs, "currentWidget"), {})
         for name in ("refresh", "preview", "apply"):
             button = getattr(self, name + "_button")
-            button.setVisible(any(_offers(tab, name) for tab in self._actions.values()))
+            button.setVisible(_offers(actions, name))
             button.setEnabled(callable(actions.get(name)))
         self.apply_button.setText(actions.get("apply_label", "Apply Changes"))
         ready = actions.get("ready")
@@ -447,7 +447,11 @@ class AppShell(Owned):
         )
         extra = value(self.splitter, "handleWidth")
         around = size.height() - value(self.splitter, "sizeHint").height()
-        width, height = max(tabs.width() + 2 * MARGIN, 0), tabs.height() + around
+        # QTabWidget caps its own hint even when the tab bar needs more room.
+        bar = value(self.tabs, "tabBar")
+        self._bar_width = value(bar, "sizeHint").width()
+        width = max(tabs.width(), self._bar_width) + 2 * MARGIN
+        height = tabs.height() + around
         if self.preview_kind == "tmetrics":
             width = max(width, TEXT_PREVIEW_WIDTH)
             height += TEXT_PREVIEW_HEIGHT + extra
@@ -463,8 +467,11 @@ class AppShell(Owned):
         """Preview at its own size; the controls get the rest, also when the user resizes."""
         text = self.preview_kind == "tmetrics"
         extent = value(self.splitter, "height" if text else "width")
+        extent -= value(self.splitter, "handleWidth")
         wanted = TEXT_PREVIEW_HEIGHT if text else GLYPH_PREVIEW_WIDTH
         view = min(wanted, extent // 2)
+        if not text:
+            view = min(view, max(1, extent - self._bar_width))
         self.splitter.setSizes([view, extent - view] if text else [extent - view, view])
         preview = 0 if text else 1
         self.splitter.setStretchFactor(preview, 1)

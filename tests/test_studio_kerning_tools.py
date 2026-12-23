@@ -239,7 +239,7 @@ def test_show_when_opened_then_six_tabs_preview_and_current_master(opened):
         ),
         (
             "kerning_batch",
-            ["Round && scale", "Remove small", "Clamp", "Copy masters", "Punctuation"],
+            ["Values", "Remove small", "Clamp", "Copy masters", "Punctuation"],
         ),
     ):
         app = opened(name)

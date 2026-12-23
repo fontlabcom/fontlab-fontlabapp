@@ -80,7 +80,7 @@ def show(
         ):
             panel = GeneratorPanel(tool, mode)
             shell.add_tab(TabSpec(title, lambda owner, panel=panel: panel.widget))
-            panel.refresh()
+            panel.reload_view()
         medial = MedialPanel(tool)
         bind(shell, tool, medial, "Medial ra")
         set_help(

@@ -6,7 +6,7 @@ import sys
 from types import SimpleNamespace as NS
 
 import pytest
-from _studio_qt import studio_qt  # noqa: F401
+from _studio_qt import assert_tabs_fit, studio_qt  # noqa: F401
 from PySide6 import QtCore, QtWidgets
 
 
@@ -292,6 +292,7 @@ def test_identity_studio_when_opened_then_every_tab_has_help(
     )
 
     shell = feature_studio(studio)
+    assert_tabs_fit(shell)
     panels = [owner.panel for owner in shell.route_panels]
     if studio == "glyph_identity":
         assert all(panel.names == ["b", "a"] for panel in panels[:3])
@@ -329,6 +330,11 @@ def test_identity_studio_when_opened_then_every_tab_has_help(
     for index in range(shell.tabs.count()):
         shell.tabs.setCurrentIndex(index)
         assert missing_help(shell.widget) == [], shell.tabs.tabText(index)
+        title = shell.tabs.tabText(index)
+        if title == "About" or (
+            studio == "feature_authoring" and title in ("Classes", "Code")
+        ):
+            assert shell.preview_button.isHidden() and shell.apply_button.isHidden()
         if index < len(shell.route_panels):
             route = shell.route_panels[index].route
             for action in ("refresh", "preview", "apply"):

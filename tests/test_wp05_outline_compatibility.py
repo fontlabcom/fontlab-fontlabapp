@@ -6,8 +6,25 @@ import sys
 from types import SimpleNamespace as NS
 
 import pytest
-from _studio_qt import studio_qt  # noqa: F401
+from _studio_qt import assert_tabs_fit, studio_qt  # noqa: F401
 from test_studio_outline_doctor import qt_doctor, font, same_small  # noqa: F401
+
+
+def test_all_outline_operations_have_help(qt_doctor, monkeypatch):  # noqa: F811
+    from fontlabapp.studios.outline_doctor.checks import CHECKS
+
+    for name in ("outline_compatibility", "outline_editing"):
+        monkeypatch.delitem(sys.modules, "fontlabapp.fontui." + name, raising=False)
+    editing = importlib.import_module("fontlabapp.fontui.outline_editing")
+    compatibility = importlib.import_module("fontlabapp.fontui.outline_compatibility")
+    operations = (
+        *CHECKS,
+        *editing.checks("Outline Doctor"),
+        *editing.checks("Curve Editor"),
+        compatibility._compatible_check(NS()),
+    )
+    keys = {check.key for check in operations}
+    assert not {key for key in keys if not editing.CHECK_HELP.get(key, "").strip()}
 
 
 @pytest.fixture
@@ -38,6 +55,7 @@ def compatibility(qt_doctor, monkeypatch):  # noqa: F811 - imported fixture
 
 def test_three_routes_are_real_tabs_and_preview_is_read_only(compatibility):
     app = compatibility
+    assert_tabs_fit(app.shell)
     assert [app.shell.tabs.tabText(i) for i in range(app.shell.tabs.count())] == [
         "Contour Order View",
         "Make Compatible",
@@ -211,3 +229,32 @@ def test_incomplete_refresh_refuses_results(compatibility, monkeypatch):
     with pytest.raises(ValueError, match="during refresh"):
         tab.refresh()
     assert tab.accepted is None
+
+
+def test_compatibility_unavailable_selection_recovers_on_refresh(
+    compatibility,
+    studio_qt,  # noqa: F811
+):
+    selected = []
+
+    def selection():
+        if not selected:
+            raise ValueError("Selection unavailable")
+        return selected
+
+    canvas = studio_qt.modules.lifecycle.Owned(None)
+    canvas.load = lambda *args: None
+    shell = compatibility.module.show(
+        package=lambda: compatibility.package,
+        selection=selection,
+        font=lambda: object(),
+        preview=lambda *args: canvas,
+    )
+    studio_qt.owned.append(shell)
+    assert shell.status.text() == "Selection unavailable"
+    assert all(tab.accepted is None for tab in shell.read_tabs)
+    selected.append("A")
+    for index, tab in zip((0, 2), shell.read_tabs, strict=True):
+        shell.tabs.setCurrentIndex(index)
+        shell.refresh_button.click()
+        assert tab.table.rows

@@ -159,6 +159,15 @@ class UnicasePanel(PlanPanel):
         self.last_result: dict[str, Any] = {}
         super().__init__(tool)
 
+    def refresh(self) -> None:
+        first_rows = self.ready and not self.grid.rows
+        super().refresh()
+        if first_rows and self.grid.rows:
+            # Leave room for Action even when the font contains long glyph names.
+            header = self.grid.view.horizontalHeader()
+            for column in (0, 1):
+                header.resizeSection(column, header.sectionSizeHint(column))
+
     def add_buttons(self, footer: Any) -> None:
         self.preview_button = button(
             self.widget,

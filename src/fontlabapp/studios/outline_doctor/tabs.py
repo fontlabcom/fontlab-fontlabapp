@@ -40,6 +40,7 @@ COMPATIBLE_HELP = (
     "Choose All masters when the same change is needed throughout."
 )
 CHECK_HELP = {
+    "make_compatible": "Turns straight segments into cubic curves where other masters have curves, keeping the endpoints in place.",
     "open_contours": "Lists open contours and the gap between their ends in font units.",
     "near_miss": "Finds nearly horizontal or vertical segments, lengths close to stem widths and nodes near alignment lines.",
     "dangerous_offcurves": "Finds handles so close to their curve that rounding could cause problems.",

@@ -267,18 +267,21 @@ def panel_type() -> type:
 
         def planner(self) -> Any:
             """Plan detached geometry; leave existing work and unsupported names."""
+            from fontlabapp.studios.advance_widths.widths import glyph_unicodes
+
             dimensions = [float(box.value) for box in self.dimension_boxes]
 
             def plan(glyph: Any, master: str, layer: Any) -> list:
                 note = layer_reason(layer)
-                letter = str(glyph.name).split(".")[0]
-                if len(letter) != 1 or letter not in LETTERS:
-                    letter = next(
-                        (chr(code) for code in glyph.unicodes if chr(code) in LETTERS),
-                        "",
-                    )
                 if note:
                     return [writer.Change("capital", "", note)]
+                letter = str(glyph.name).split(".")[0]
+                if len(letter) != 1 or letter not in LETTERS:
+                    codes = glyph_unicodes(glyph.package, glyph)
+                    letter = next(
+                        (chr(code) for code in codes if chr(code) in LETTERS),
+                        "",
+                    )
                 try:
                     commands, advance = design(letter, *dimensions)
                 except ValueError as error:

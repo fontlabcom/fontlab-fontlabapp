@@ -34,6 +34,7 @@ from fontlabapp import _native
 import fontlabapp.core.scripting as scripting
 
 from fontlabapp.core.scripting import current_package
+from fontlabapp.qt.help import set_help
 
 qt = _native("PythonQt")
 
@@ -51,6 +52,7 @@ class NodePanel(NamesDialog):
     """Retain original live controls with guarded Copy and owned timer cleanup."""
 
     ACTION = "Copy"
+    COPY_HELP = "Copy the selected node coordinates as tab-separated text. The font stays unchanged."
 
     def __init__(self, parent: Any = None) -> None:
         super().__init__(parent, TITLE, KEY)
@@ -61,9 +63,19 @@ class NodePanel(NamesDialog):
         self.setMinimumWidth(440)
         self.nodes = make_table(["Contour : node", "x", "y", "Type"], 160)
         self.root.addWidget(self.nodes, 2)
+        set_help(
+            self.nodes,
+            "Selected nodes",
+            "Live coordinates in font units. Contour numbers start at one and node numbers start at zero. Component outlines are excluded.",
+        )
         self.root.addWidget(QtGui.QLabel("Between consecutive selected nodes"))
         self.pairs = make_table(["From → to", "dx", "dy", "Distance", "Angle"], 100)
         self.root.addWidget(self.pairs, 1)
+        set_help(
+            self.pairs,
+            "Between consecutive selected nodes",
+            "Horizontal and vertical offsets and distance in font units, with the angle in degrees.",
+        )
         footer = QtGui.QHBoxLayout()
         self.status = QtGui.QLabel()
         self.status.setWordWrap(True)
@@ -71,6 +83,12 @@ class NodePanel(NamesDialog):
         self.close_button, self.apply_button = (
             QtGui.QPushButton("Close"),
             QtGui.QPushButton("Copy"),
+        )
+        set_help(self.apply_button, "Copy coordinates", self.COPY_HELP)
+        set_help(
+            self.close_button,
+            "Close",
+            "Stop tracking the selection and close the window.",
         )
         self.apply_button.setDefault(True)
         self.apply_button.setEnabled(False)

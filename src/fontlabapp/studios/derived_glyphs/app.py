@@ -8,7 +8,7 @@ import fontlabapp.fontui as fontui
 from fontlabapp.qt.help import set_help
 from fontlabapp.studios import TabSpec, tabs
 
-from .._kerning import Tool
+from .._kerning import ERRORS, Tool
 from .._kerning_ui import combo, get, row
 from . import APP, register_tabs
 
@@ -118,9 +118,13 @@ def show(
         tool.reload()
         if tool.current and tool.preview is not None:
             tool.preview.set_layer(tool.current)
-            names = tool.selected_names()[:60]
-            if names:
-                tool.preview.set_text("/" + "/".join(names))
+            try:
+                names = tool.selected_names()[:60]
+            except ERRORS as error:
+                tool.say(str(error))
+            else:
+                if names:
+                    tool.preview.set_text("/" + "/".join(names))
         shell.show()
     except BaseException:
         shell.close()

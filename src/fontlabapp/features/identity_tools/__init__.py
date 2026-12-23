@@ -3,11 +3,11 @@
 
 from typing import Any
 
-from fontlabapp.qt.help import set_help
-
 
 def prepare(panel: Any, action: str, action_help: str) -> Any:
     """Set up the inherited Font Info controls before adding the feature views."""
+    from fontlabapp.qt.help import set_help
+
     root = panel.prepare()
     panel.apply_button.setText(action)
     set_help(panel.apply_button, action, action_help)

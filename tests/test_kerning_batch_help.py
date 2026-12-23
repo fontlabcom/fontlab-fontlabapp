@@ -2,7 +2,7 @@
 """Kerning Batch opens on the selection and routes each action to its own table."""
 
 import pytest
-from _studio_qt import isolated_studio_modules, studio_qt  # noqa: F401
+from _studio_qt import assert_tabs_fit, isolated_studio_modules, studio_qt  # noqa: F401
 from test_studio_kerning_tools import FONT, labels, native_host, package  # noqa: F401
 
 
@@ -34,6 +34,7 @@ def test_batch_when_opened_then_help_on_every_tab_and_selected_pair(
         consolidated=consolidated,
     )
     studio_qt.owned.append(shell)
+    assert_tabs_fit(shell)
     assert shell.preview.text == "/A/period"
     assert shell.tabs.count() == 6
     for index in range(shell.tabs.count()):

@@ -373,7 +373,8 @@ def test_shell_when_actions_then_staged_refresh_and_unaccepted_apply_refused(stu
     app.apply_button.click()
     assert seen == ["preview", "refresh", "apply"]
     app.tabs.setCurrentIndex(app.tabs.count() - 1)
-    assert not app.apply_button.isEnabled()  # stays in place, greyed (issue 280)
+    assert not app.apply_button.isEnabled()
+    assert app.apply_button.isHidden() and app.preview_button.isHidden()
     assert not app.refresh_button.isEnabled()
     app.tabs.setCurrentIndex(0)
     assert not app.apply_button.isHidden()
@@ -709,19 +710,26 @@ def test_shell_when_title_has_ampersand_then_shown_literally(studio_qt):  # noqa
     assert app.tabs.tabText(app.tabs.count() - 1) == "About"
 
 
-def test_shell_when_no_tab_uses_an_action_then_its_button_is_hidden(studio_qt):  # noqa: F811
+def test_shell_when_switching_tabs_then_only_current_actions_are_visible(studio_qt):  # noqa: F811
     module = studio_qt.modules.appshell
     first, spec = _tab(module, "One")
     second, other = _tab(module, "Two")
     app = shell(studio_qt, "S", tabs=[spec, other])
     app.set_actions(first, refresh=lambda: None)
     app.set_actions(
-        second, refresh=lambda: None, apply=lambda: None, ready=lambda: True
+        second,
+        refresh=lambda: None,
+        preview=lambda: None,
+        apply=lambda: None,
+        ready=lambda: False,
     )
-    assert app.preview_button.isHidden(), "no tab previews"
-    assert not app.apply_button.isHidden() and not app.apply_button.isEnabled()
+    assert app.preview_button.isHidden() and app.apply_button.isHidden()
+    assert not app.apply_button.isEnabled()
     app.tabs.setCurrentIndex(1)
-    assert app.apply_button.isEnabled()
+    assert not app.preview_button.isHidden() and app.preview_button.isEnabled()
+    assert not app.apply_button.isHidden() and not app.apply_button.isEnabled()
+    app.set_actions(second, apply=lambda: None, ready=lambda: True)
+    assert app.preview_button.isHidden() and app.apply_button.isEnabled()
 
 
 def test_shell_when_tab_has_twins_or_own_preview_then_each_action_is_offered_once(

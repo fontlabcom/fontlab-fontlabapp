@@ -25,7 +25,9 @@ font open the window says so.
 
 Related outline mini-apps use fontlabapp.fontui.outline_editing for reviewed
 changes, fontlabapp.fontui.outline_routes for the original editing operations,
-and fontlabapp.fontui.outline_simplify for the cleanup controls. Contour order
+and fontlabapp.fontui.outline_simplify for the cleanup controls.
+fontlabapp.fontui.outline_group connects the selected action to the window's
+buttons and keeps each action's preview and settings separate. Contour order
 and selection are composed in fontlabapp.fontui.outline_order and
 fontlabapp.fontui.contour_selection. Compatibility inspection and conversion
 live in fontlabapp.fontui.outline_compatibility with its original inspector

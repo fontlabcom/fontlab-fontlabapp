@@ -29,10 +29,10 @@ PANELS = {
         ("Reflect Vertically", "reflect_vertically", "SelectionPanel"),
     ),
     "Align and Nudge": (
-        ("Align & distribute", "align_and_distribute", "GeometryPanel"),
+        ("Align", "align_and_distribute", "GeometryPanel"),
         ("Superaligner", None, "ToolPanel"),
         ("Nudge", "interpolated_nudge", "ToolPanel"),
-        ("Overlap nodes", "overlap_nodes", "SelectionPanel"),
+        ("Overlap", "overlap_nodes", "SelectionPanel"),
     ),
 }
 
