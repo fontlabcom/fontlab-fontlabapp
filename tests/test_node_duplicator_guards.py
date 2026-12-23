@@ -244,7 +244,8 @@ def test_execute_when_undo_leaves_users_out_then_result_names_them(monkeypatch):
     owned, native, qt, _calls, _contour, provider, _selected = host("current")
     glyph, layer = owned.bound[30]
     asked = []
-    monkeypatch.setattr(api.history, "_undo_note", lambda *args: asked.append(args) or "Undo note.")
+    monkeypatch.setattr(api.history, "_left_out", lambda *args: asked.append(args) or ["left"])
+    monkeypatch.setattr(api.history, "_undo_note", lambda left: "Undo note." if left == ["left"] and _calls else "")
     result = execute("current", native=native, qt=qt, provider=provider, report=False)
     assert result["undo_note"] == "Undo note."
     assert asked[0][:2] == ([layer], [glyph])

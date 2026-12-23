@@ -35,22 +35,28 @@ class _Master:
         self._rows: dict[str, tuple] = {}
 
     def row(self, name: str) -> tuple[Any, Any, frozenset[str], bool, frozenset[str]]:
-        """``(glyph, layer, component bases, linked on the left, words in the links)``."""
+        """``(glyph, layer, component bases, linked on the left, words in the links)``.
+
+        An automatic layer keeps its bases and links for the walk, but its glyph
+        and layer are ``None``: it must never get a record.
+        """
         if name not in self._rows:
             glyph = self.package.findName(name)
             missing = glyph is None or getattr(glyph, "isNull", False)
-            layer = next(
-                (x for x in (() if missing else glyph.layers)
-                 if str(x.name) == self.master and not getattr(x, "autoLayer", False)
-                 and not getattr(x, "isMaskLayer", False)), None)  # fmt: skip
+            layers = [
+                x for x in (() if missing else glyph.layers)
+                if str(x.name) == self.master and not getattr(x, "isMaskLayer", False)
+            ]  # fmt: skip
+            layer = min(layers, key=lambda x: bool(getattr(x, "autoLayer", False)), default=None)
             if layer is None:
                 self._rows[name] = None, None, frozenset(), False, frozenset()
             else:
                 left, right, width = formulas(layer, keep_slots=True) or ("", "", "")
                 text = f"{left} {right} {width}"
+                auto = getattr(layer, "autoLayer", False)
                 self._rows[name] = (
-                    glyph,
-                    layer,
+                    None if auto else glyph,
+                    None if auto else layer,
                     frozenset(str(s.shapeData.componentGlyph) for s in layer.shapes if s.isComponent),
                     # A locked width also moves the left side (applyNewData, case RSB).
                     bool(left or width),
@@ -99,7 +105,8 @@ def dependents(layers: Sequence[Any], glyphs: Sequence[Any], facts: Any) -> list
             for other in more - step - facts.autos:
                 step.add(other)
                 todo.append(other)
-        found += [source.row(name)[:2] for name in sorted(step - edited)]
+        rows = (source.row(name)[:2] for name in sorted(step - edited))
+        found += [row for row in rows if row[1] is not None]
     return found
 
 

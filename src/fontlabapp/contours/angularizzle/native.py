@@ -447,7 +447,8 @@ class NativeBackend:
         except BaseException as error:
             raise NativeAdapterError(f"Angularizzle staging failed: {error}") from error
         edited = [bound for bound, replacements, *_ in jobs if replacements]
-        self.undo_note = history._undo_note(
+        self.undo_note = ""
+        left_out = history._left_out(
             [bound.layer for bound in edited],
             [bound.glyph for bound in edited],
             history.auto_facts(self._dependencies_before),
@@ -463,6 +464,7 @@ class NativeBackend:
                 tuple(jobs), native, qt, deadline, first_preview=not self._previewed
             )
             self._previewed = True
+            self.undo_note = history._undo_note(left_out)
             for bound in self._bound.values():
                 fresh = self._resolve(bound, deadline)
                 key = bound.snapshot.key

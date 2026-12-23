@@ -154,15 +154,42 @@ def _left_out_note(names: Sequence[str]) -> str:
     return f"Undo can leave components misplaced in {', '.join(names[:6])}{more}."
 
 
-def _undo_note(layers: Sequence[Any], glyphs: Sequence[Any], facts: AutoFacts) -> str:
-    """The note for a tool that sends its own notification instead of ``commit``.
+def _watch(pairs: Iterable[tuple[Any, Any]]) -> list[tuple[str, Any, Any]]:
+    """``(glyph name, layer, placement)`` of layers that the Undo step leaves out."""
+    return [(str(glyph.name), layer, _placement_or_none(layer)) for glyph, layer in pairs]
 
-    Such a step holds only the glyphs that the tool edits, in every window.
+
+def _moved(watched: Iterable[tuple[str, Any, Any]]) -> list[str]:
+    """The glyphs that changed since ``_watch``, and those that cannot be read."""
+    return list(dict.fromkeys(
+        name for name, layer, before in watched
+        if before is None or _placement_or_none(layer) != before
+    ))  # fmt: skip
+
+
+def _placement_or_none(layer: Any) -> tuple | None:
+    from fontlabapp.core.history import _dependents
+
+    try:
+        return _dependents._placement(layer)
+    except Exception:  # noqa: BLE001 - a failed read must not fail or hide the edit
+        return None
+
+
+def _left_out(layers: Sequence[Any], glyphs: Sequence[Any], facts: AutoFacts) -> list[tuple[str, Any, Any]]:
+    """For a tool that sends its own notification instead of ``commit``: call it before the write.
+
+    Such a step holds only the glyphs that the tool edits, in every window. Pass
+    the result to ``_undo_note`` after the notification.
     """
     from fontlabapp.core.history import _dependents
 
-    others = _dependents.dependents(layers, glyphs, facts)
-    return _left_out_note(list(dict.fromkeys(str(glyph.name) for glyph, _ in others)))
+    return _watch(_dependents.dependents(layers, glyphs, facts))
+
+
+def _undo_note(left: Iterable[tuple[str, Any, Any]]) -> str:
+    """The note that names the glyphs of ``_left_out`` that FontLab moved."""
+    return _left_out_note(_moved(left))
 
 
 class PartialWriteError(RuntimeError):
@@ -471,16 +498,19 @@ def commit(
         if stamp is None
         else stamp
     )
-    others, left_out = [], []
-    # An attached component follows an anchor, so in a composite marks can move the left side.
-    moving = [
-        x for x in layers
-        if operation == "geometry"
-        or (operation == "marks" and any(s.isComponent for s in getattr(x, "shapes", ())))
-    ]  # fmt: skip
-    if moving:
-        others = _dependents.dependents(moving, glyphs, facts)
+    others, left_out, hidden = [], [], False
+    if operation in {"geometry", "marks"}:
+        others = _dependents.dependents(layers, glyphs, facts)
+    # An attached component follows an anchor, so in a composite marks can move the
+    # left side. Without components only a link that was not applied yet can move it.
+    if operation == "marks" and not any(
+        shape.isComponent for layer in layers for shape in getattr(layer, "shapes", ())
+    ):
+        others, left_out = [], others
+    elif others:
         others, left_out = _shown(others, edit_guards, module)
+        hidden = bool(left_out)
+    left_out = _watch(left_out)
     if others:
         owners = {str(glyph.name): glyph for glyph, _ in others}
         layers = [*layers, *(layer for _, layer in others)]
@@ -530,30 +560,29 @@ def commit(
         mismatches = tuple(read_back()) if read_back is not None else ()
     except Exception as error:  # re-raised: the write already happened
         raise PartialWriteError(title, [error]) from error
-    advice = "Work in the Font window to avoid this." if left_out else ""
-    notes = (edit_guards.pending_note(ids), _left_out_note(left_out), advice)
+    moved = _undo_note(left_out)
+    advice = "Work in the Font window to avoid this." if moved and hidden else ""
+    notes = (edit_guards.pending_note(ids), moved, advice)
     return Committed(created, mismatches, ids, " ".join(filter(None, notes)))
 
 
 def _shown(
     others: list[tuple[Any, Any]], edit_guards: Any, module: Any
-) -> tuple[list[tuple[Any, Any]], list[str]]:
+) -> tuple[list[tuple[Any, Any]], list[tuple[Any, Any]]]:
     """Split off the glyphs that a Glyph window's Undo step cannot cover (fl#8573)."""
-    if not others:
-        return [], []
     try:
         shown = edit_guards.canvas_glyphs(module)
     except Exception:  # noqa: BLE001 - an unreadable canvas covers no other glyph
         shown = frozenset()
     if shown is None:
         return others, []
-    covered, hidden = [], {}
+    covered, hidden = [], []
     for glyph, layer in others:
         if (int(glyph.package.id), str(glyph.name)) in shown:
             covered.append((glyph, layer))
         else:
-            hidden[str(glyph.name)] = None
-    return covered, list(hidden)
+            hidden.append((glyph, layer))
+    return covered, hidden
 
 
 __all__ = [

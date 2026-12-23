@@ -75,7 +75,8 @@ def test_complete_repeated_negative_action_single_changed_scope_then_noop(monkey
 def test_raise_when_undo_leaves_users_out_then_result_names_them(monkeypatch):
     backend, layer, _events, _doc = setup(monkeypatch)
     asked = []
-    monkeypatch.setattr(api.history, "_undo_note", lambda *args: asked.append(args) or "Undo note.")
+    monkeypatch.setattr(api.history, "_left_out", lambda *args: asked.append(args) or ["left"])
+    monkeypatch.setattr(api.history, "_undo_note", lambda left: "Undo note." if left == ["left"] and "notify" in _events else "")
     assert backend.execute("-20", False)["undo_note"] == "Undo note."
     assert asked == [([layer], [layer.glyph], api.history.auto_facts([("A", False, ())]))]
 

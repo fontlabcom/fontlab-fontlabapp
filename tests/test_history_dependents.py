@@ -313,11 +313,47 @@ def test_commit_when_a_layer_cannot_be_read_afterwards_then_the_edit_still_succe
     assert font.titles == ["Slant"]
 
 
-def test_undo_note_when_a_tool_sends_its_own_notification_then_users_are_named(font):
+def test_commit_when_the_link_goes_through_an_automatic_composite_then_it_is_followed_not_recorded(font):
+    font.layer("i").autoLayer = True
+    before = font.read()
+    font.slant("idotless", "ij")
+    assert font.layer("iogonek").states and not font.layer("i").states
+    font.go(0)
+    assert font.read() == before
+
+
+def test_commit_when_hidden_users_did_not_move_then_no_note(font):
+    show(font, font.glyphs["j"])
+    assert font.slant("j", by=0).pending_note == ""
+
+
+def test_commit_when_a_pending_link_is_applied_by_an_anchor_edit_then_moved_users_are_named(font):
+    """The link was set but not applied; the notification of the anchor edit applies it."""
+    font.layer("j").nodes[0].x += 25
+    done = font.slant("j", by=0, operation="marks")
+    assert done.pending_note == "Undo can leave components misplaced in lj."
+    assert font.slant("j", by=0, operation="marks").pending_note == ""
+
+
+def own_step(font, name, by):
+    """A tool that edits ``name`` and sends its own notification."""
     facts = history.auto_facts([("lj", False, ("l", "j")), ("ntilde", False, ("n",))])
-    note = lambda name: history._undo_note([font.layer(name)], [font.glyphs[name]], facts)
-    assert note("j") == "Undo can leave components misplaced in lj."
-    assert note("n") == ""
+    left = history._left_out([font.layer(name)], [font.glyphs[name]], facts)
+    font.layer(name).nodes[0].x += by
+    font.notifyChangesApplied("Own", [font.layer(name)])
+    return left
+
+
+@pytest.mark.parametrize(("name", "by", "named"), [("j", 60, "lj"), ("j", 0, ""), ("n", 60, "")])
+def test_undo_note_when_a_tool_sends_its_own_notification_then_moved_users_are_named(font, name, by, named):
+    note = history._undo_note(own_step(font, name, by))
+    assert note == (f"Undo can leave components misplaced in {named}." if named else "")
+
+
+def test_undo_note_when_a_user_cannot_be_read_afterwards_then_it_is_named(font):
+    left = own_step(font, "j", 0)
+    del font.layer("lj").shapes
+    assert history._undo_note(left) == "Undo can leave components misplaced in lj."
 
 
 def test_commit_when_two_fonts_share_layer_ids_then_memory_is_separate(font):

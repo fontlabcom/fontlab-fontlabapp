@@ -77,7 +77,7 @@ def execute(
         )
     linked, undo_note = {}, ""
     if result.operations:
-        undo_note = history._undo_note(
+        left_out = history._left_out(
             [before.bound[key][1] for key in changed],
             [before.bound[key][0] for key in changed],
             history.auto_facts(
@@ -90,6 +90,7 @@ def execute(
         }
         targets = {}
         attached = publish(before, result, staged, native, qt, deadline, linked=targets)
+        undo_note = history._undo_note(left_out)
         try:
             for row in result.layers:
                 check(deadline)

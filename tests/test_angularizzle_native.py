@@ -1147,7 +1147,8 @@ def test_process_when_undo_leaves_users_out_then_backend_names_them(host, monkey
     from fontlabapp.contours.angularizzle import native as api
 
     asked = []
-    monkeypatch.setattr(api.history, "_undo_note", lambda *args: asked.append(args) or "Undo note.")
+    monkeypatch.setattr(api.history, "_left_out", lambda *args: asked.append(args) or ["left"])
+    monkeypatch.setattr(api.history, "_undo_note", lambda left: "Undo note." if left == ["left"] and host.events else "")
     assert Session(host.backend).process("100", True)
     assert host.backend.undo_note == "Undo note."
     layers, glyphs, facts = asked[0]

@@ -235,7 +235,7 @@ class Backend:
             for _, name, layers in before.dependencies
             for _, _, auto, bases in layers
         )
-        undo_note = history._undo_note([row[1] for row in edited], [row[0] for row in edited], facts)
+        left_out = history._left_out([row[1] for row in edited], [row[0] for row in edited], facts)
         if self.capture(all_layers, deadline) != before:
             raise ValueError("Source changed before history.")
         ids = edit_guards.pending_updates(native)
@@ -252,6 +252,7 @@ class Backend:
             qt,
             deadline,
         )
+        undo_note = history._undo_note(left_out)
         return {
             **result,
             **pending,
