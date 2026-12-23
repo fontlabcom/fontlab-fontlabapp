@@ -16,6 +16,8 @@ import pytest
 from _contour_fakes import Metrics, Shell, hint_counts
 from _interp_fakes import IPackage, extra_layer
 from _outline_fakes import T, OContour, OShape, box
+from _studio_pages import check_pages
+from _studio_pages import press as click
 from _studio_qt import replace_text, studio_qt  # noqa: F401 - fixture
 
 PKG = "fontlabapp.studios.interpolation_doctor"
@@ -711,10 +713,11 @@ def tab(ss, index):
     )
 
 
-def click(t, text):
-    from PySide6.QtWidgets import QPushButton
-
-    next(b for b in t.widget.findChildren(QPushButton) if b.text() == text).click()
+def report(t, title):
+    """Turn to the page ``title`` and press the main button of the tab."""
+    titles = [t.pages.tabText(index) for index in range(t.pages.count())]
+    t.pages.setCurrentIndex(titles.index(title))
+    click(t, "Check" if titles[1] == "Explanation" else "Count")
 
 
 def test_show_when_built_then_four_tabs(ss):
@@ -740,12 +743,9 @@ def test_show_when_built_then_four_tabs(ss):
     )
     for index in (0, 2, 3):
         t = tab(ss, index)
-        assert (
-            t.all_masters.isHidden()
-            and t.allow_hinted.isHidden()
-            and t.allow_bases.isHidden()
-        )
-        assert t.write_note.text() == ss.tabs.READ_ONLY_NOTE
+        assert t.all_masters.isHidden()
+        assert not (hasattr(t, "allow_hinted") or hasattr(t, "allow_bases"))
+        assert not (hasattr(t, "remove_hints_button") or t.operations)
 
 
 def test_check_tab_when_kind_changes_then_original_default_scope(ss):
@@ -761,7 +761,7 @@ def test_check_tab_when_kind_changes_then_original_default_scope(ss):
     assert t.kind() == "components" and t.whole_font.isChecked()
     click(t, "Check")
     assert [r[0] for r in t.records] == ["C"] * 3
-    click(t, "Select mismatches")
+    click(t, "Select Mismatches")
     assert (
         ss.selected == [["C"]] and "Selected 1 mismatching glyph in" in ss.studio.status
     )
@@ -778,14 +778,14 @@ def test_check_tab_when_masters_row_chosen_then_loaded_and_highlighted(ss):
     assert ("load", "B", "Bold") in ss.preview.calls
     assert ("highlight", {"points": ((0, 0), (0, 1), (0, 2))}) in ss.preview.calls
     t.row_chosen("")
-    click(t, "Explain incompatibility")
+    report(t, "Explanation")
     assert t.report_box.toPlainText().startswith("A is compatible")
-    click(t, "Master node report")
+    report(t, "Master nodes")
     assert t.report_box.toPlainText().startswith("🔠 Glyph: A")
     assert ss.commits == [] and ss.pkg.writes() == []
     replace_text(t.glyphs_field, "")
     t.found = None
-    click(t, "Select mismatches")
+    click(t, "Select Mismatches")
     assert "Choose glyphs first" in ss.studio.status
 
 
@@ -795,26 +795,24 @@ def test_node_tab_when_count_then_rows_reports_and_select(ss):
     t.only_flagged.setChecked(True)
     click(t, "Count")
     assert {r[0] for r in t.records} == {"B", "E"}
-    click(t, "Select flagged")
+    click(t, "Select Flagged")
     assert ss.selected == [["B", "E"]]
     t.whole_font.setChecked(False)
     replace_text(t.glyphs_field, "E")
-    click(t, "Point report")
+    report(t, "All layers")
     assert t.report_box.toPlainText().startswith("---------- E ----------")
-    click(t, "Master point report")
+    report(t, "Master layers")
     assert t.report_box.toPlainText().startswith("E — Regular\nTotal: 4 Points")
     assert ss.commits == [] and ss.pkg.writes() == []
     t.found = None
     replace_text(t.glyphs_field, "A")
-    click(t, "Select flagged")
+    click(t, "Select Flagged")
     assert "changed" in ss.studio.status and ss.selected == [["B", "E"]]
 
 
 def test_fix_tab_when_preview_then_apply_one_labelled_commit(ss):
     t = tab(ss, 1)
-    assert t.layout.itemAt(1).layout().indexOf(t.allow_bases) == -1
-    assert t.layout.itemAt(2).layout().indexOf(t.allow_bases) >= 0
-    assert t.layout.itemAt(2).layout().indexOf(t.write_note) >= 0
+    assert t.page.extras.indexOf(t.allow_bases) >= 0
     assert (
         t.all_masters.isChecked()
         and t.allow_bases.isVisibleTo(t.widget)
@@ -832,7 +830,7 @@ def test_fix_tab_when_preview_then_apply_one_labelled_commit(ss):
         "Regular",
         ("Regular", "contour 1", "1", "line to cubic", ""),
     )
-    click(t, "Make compatible")
+    click(t, "Make Compatible")
     assert ss.commits == [
         ("Interpolation Doctor: make compatible E", [("E", "Regular")], ["E"], False)
     ]
@@ -843,7 +841,7 @@ def test_fix_tab_when_bases_ticked_then_allow_bases_passed(ss):
     t = tab(ss, 1)
     t.allow_bases.setChecked(True)
     replace_text(t.glyphs_field, "E")
-    click(t, "Make compatible")
+    click(t, "Make Compatible")
     assert ss.commits[0][3] is True
 
 
@@ -860,7 +858,7 @@ def test_fix_when_reference_protected_then_skip_whole_glyph_only(ss, reason):
     replace_text(t.glyphs_field, "F E")
     click(t, "Preview")
     assert "F (Bold)" in ss.studio.status and "1 change" in ss.studio.status
-    click(t, "Make compatible")
+    click(t, "Make Compatible")
     assert ss.commits == [
         ("Interpolation Doctor: make compatible E", [("E", "Regular")], ["E"], False)
     ]
@@ -877,14 +875,14 @@ def test_fix_when_none_editable_then_name_skips_and_disable_until_new_preview(ss
     assert "Nothing to change." in ss.studio.status
     assert "E (Regular)" in ss.studio.status and "F (Bold)" in ss.studio.status
     assert "B: Master segment counts differ" in ss.studio.status
-    assert not t.targets.writes[0].isEnabled()
-    click(t, "Make compatible")
+    assert not t.targets.writes[0].isEnabled() and not ss.shell.apply_button.isEnabled()
+    click(t, "Make Compatible")
     assert not ss.commits and not ss.pkg.writes()
     object.__setattr__(ss.pkg.layer("E"), "isLocked", False)
     click(t, "Preview")
-    assert t.targets.writes[0].isEnabled()
+    assert t.targets.writes[0].isEnabled() and ss.shell.apply_button.isEnabled()
     ss.pkg.layer("E", "Bold").shapes[0].contentLocked = True
-    click(t, "Make compatible")
+    click(t, "Make Compatible")
     assert "changed" in ss.studio.status and not ss.commits
 
 
@@ -918,7 +916,7 @@ def test_fix_when_non_master_automatic_then_skip_owner_even_for_current_master(s
     click(t, "Preview")
     assert "F (Service)" in ss.studio.status
     object.__setattr__(auto, "autoLayer", False)
-    click(t, "Make compatible")
+    click(t, "Make Compatible")
     assert not ss.commits and "changed" in ss.studio.status
 
 
@@ -934,7 +932,7 @@ def test_preview_tab_when_slider_moves_then_ghost_updates_without_writes(ss):
     assert t.percent.statusTip() == t.slider.statusTip() == t.position_label.statusTip()
     t.slider.setValue(50)
     replace_text(t.glyphs_field, "A")
-    click(t, "Show blend")
+    click(t, "Show Blend")
     overlays = [
         c[1] for c in ss.preview.calls if c[0] == "set_overlay" and c[1] is not None
     ]
@@ -950,7 +948,7 @@ def test_preview_tab_when_slider_moves_then_ghost_updates_without_writes(ss):
     t.row_chosen("")
     assert ss.commits == [] and ss.pkg.writes() == []
     replace_text(t.glyphs_field, "")
-    click(t, "Show blend")
+    click(t, "Show Blend")
     assert "Type glyph names" in ss.studio.status
     t.current = ""
     assert t.update() is None
@@ -1018,10 +1016,10 @@ def test_check_tab_when_kind_switched_after_check_then_require_new_check(ss):
         "E",
     }
     t.check_box.setCurrentIndex(2)
-    click(t, "Select mismatches")
+    click(t, "Select Mismatches")
     assert not ss.selected
     click(t, "Check")
-    click(t, "Select mismatches")
+    click(t, "Select Mismatches")
     assert ss.selected == [["C"]]
     assert ss.commits == [] and ss.pkg.writes() == []
 
@@ -1045,30 +1043,31 @@ def test_blend_when_drawn_master_has_no_layer_then_empty_ghost_without_error():
 def test_preview_tab_when_blend_from_other_master_then_write_master_unchanged(ss):
     fix, t = tab(ss, 1), tab(ss, 3)
     assert ss.studio.master == "Regular"
-    note = fix.write_note.text()
     t.first.setCurrentIndex(1)
     t.second.setCurrentIndex(0)
     replace_text(t.glyphs_field, "E")
-    click(t, "Show blend")
+    click(t, "Show Blend")
     assert ("load", "E", "Bold") in ss.preview.calls
-    assert ss.studio.master == "Regular" and fix.write_note.text() == note
+    assert ss.studio.master == "Regular"
     fix.all_masters.setChecked(False)
     replace_text(fix.glyphs_field, "E")
-    click(fix, "Make compatible")
+    click(fix, "Make Compatible")
     assert ss.commits == [
         ("Interpolation Doctor: make compatible E", [("E", "Regular")], ["E"], False)
     ]
 
 
 def test_window_when_opened_then_every_tab_control_has_help(ss):
-    from fontlabapp.qt.help import missing_help
-
-    for index in range(4):
-        ss.shell.tabs.setCurrentIndex(index)
-        panel = tab(ss, index)
-        assert missing_help(panel.widget) == []
+    tabs = [tab(ss, index) for index in range(4)]
+    check_pages(
+        ss.shell,
+        tabs,
+        ["inputs process", "inputs process extras", "inputs process", "inputs process"],
+    )
+    for panel in tabs[:3]:
         assert panel.TABLE_HELP in panel.table.view.statusTip()
-    assert missing_help(ss.shell.widget) == []
+    assert tabs[3].table is None
+    assert "blend between the two masters" in tabs[3].glyph_input.view.statusTip()
 
 
 def open_large_selection(ss):
@@ -1094,26 +1093,27 @@ def test_open_selection_when_large_then_preview_is_bounded_until_check(ss, monke
     assert "Preview" in ss.studio.status and "first 32 of 33" in ss.studio.status
     check.row_chosen("B", "Bold")
     assert (
-        "first 32 of 33" in check.write_note.text()
-        and "Check" in check.write_note.text()
+        "first 32 of 33" in check.limit_note.text()
+        and "Check" in check.limit_note.text()
+        and not check.limit_note.isHidden()
     )
-    click(check, "Select mismatches")
+    click(check, "Select Mismatches")
     assert ss.selected == [["B"]] and lookups == names[:32] * 2
     lookups.clear()
     click(check, "Check")
     assert lookups == names and check.found.flagged == ["B", "E"]
-    assert check.write_note.text() == ss.tabs.READ_ONLY_NOTE
+    assert check.limit_note.isHidden() and not check.limit_note.text()
     assert ss.studio.status == f"{APP_LABEL}: 2 of 33 glyphs incompatible"
 
 
 def test_open_preview_when_unchecked_tail_edited_then_reject_selection(ss):
     names = open_large_selection(ss)
     check = tab(ss, 0)
-    assert "Preview" in check.write_note.text()
+    assert "Preview" in check.limit_note.text()
     typed(check, " ".join(names[:-1] + ["A"]))
-    click(check, "Select mismatches")
+    click(check, "Select Mismatches")
     assert not ss.selected and not check.records and "changed" in ss.studio.status
-    assert check.write_note.text() == ss.tabs.READ_ONLY_NOTE
+    assert check.limit_note.isHidden() and not check.limit_note.text()
 
 
 def test_open_selection_when_empty_then_shows_clear_instruction(ss):
@@ -1156,7 +1156,7 @@ def test_select_when_displayed_source_changes_then_refuse(ss, kind):
         ss.pkg.layer("C").shapes.reverse()
     else:
         ss.pkg.layer("A").anchors.clear()
-    click(t, "Select mismatches")
+    click(t, "Select Mismatches")
     assert not ss.selected and not t.records and "changed" in ss.studio.status
 
 
@@ -1165,7 +1165,7 @@ def test_select_when_displayed_source_changes_then_refuse(ss, kind):
 )
 def test_select_when_open_font_or_master_changes_then_refuse(ss, attr, value):
     setattr(ss.pkg, attr, value)
-    click(tab(ss, 0), "Select mismatches")
+    click(tab(ss, 0), "Select Mismatches")
     assert not ss.selected and "changed" in ss.studio.status
 
 
@@ -1177,10 +1177,10 @@ def test_select_when_filtered_then_only_visible_results_and_double_click(ss):
     t.table.view.doubleClicked.emit(t.table.proxy.index(0, 0))
     assert ss.selected == [["D"]]
     t.table.filter_box.setText("Regular")
-    click(t, "Select mismatches")
+    click(t, "Select Mismatches")
     assert ss.selected == [["D"], ["D"]]
     t.table.filter_box.setText("xyz")
-    click(t, "Select mismatches")
+    click(t, "Select Mismatches")
     assert ss.selected == [["D"], ["D"]]
 
 
@@ -1191,16 +1191,16 @@ def test_count_tie_when_reversed_then_same_smallest_value():
 def test_reports_when_repeated_then_preserved_and_independently_refreshable(ss):
     ss.studio._selection = lambda: ["B", "B"]
     for index, label, title in (
-        (0, "Explain incompatibility", "B is not compatible"),
-        (2, "Point report", "---------- B ----------"),
-        (2, "Master point report", "B — Regular"),
+        (0, "Explanation", "B is not compatible"),
+        (2, "All layers", "---------- B ----------"),
+        (2, "Master layers", "B — Regular"),
     ):
         t = tab(ss, index)
         click(t, "Use font selection")
-        click(t, label)
+        report(t, label)
         assert t.report_box.toPlainText().count(title) == 2
     t = tab(ss, 0)
-    click(t, "Master node report")
+    report(t, "Master nodes")
     assert t.report_box.toPlainText().count("🔠 Glyph: B") == 1
     assert t.reports["why"].toPlainText().count("B is not compatible") == 2
     assert (
@@ -1212,10 +1212,10 @@ def test_reports_when_repeated_then_preserved_and_independently_refreshable(ss):
 @pytest.mark.parametrize(
     "index,label",
     [
-        (0, "Explain incompatibility"),
-        (0, "Master node report"),
-        (2, "Point report"),
-        (2, "Master point report"),
+        (0, "Explanation"),
+        (0, "Master nodes"),
+        (2, "All layers"),
+        (2, "Master layers"),
     ],
 )
 def test_reports_when_invalid_generated_or_changed_selection_then_clear(
@@ -1223,17 +1223,17 @@ def test_reports_when_invalid_generated_or_changed_selection_then_clear(
 ):
     t = tab(ss, index)
     click(t, "Use font selection")
-    click(t, label)
+    report(t, label)
     assert t.report_box.toPlainText()
     ss.pkg.layer("A").shapes[0].isComposite = True
-    click(t, label)
+    report(t, label)
     assert not t.report_box.toPlainText() and "enerated" in ss.studio.status
     ss.pkg.layer("A").shapes[0].isComposite = False
     ss.studio._selection = lambda: ["B"]
-    click(t, label)
+    report(t, label)
     assert not t.report_box.toPlainText() and "changed" in ss.studio.status
     click(t, "Use font selection")
-    click(t, label)
+    report(t, label)
     assert t.report_box.toPlainText()
 
 
@@ -1249,7 +1249,7 @@ def test_reports_when_empty_or_invalid_master_then_empty_or_refuse():
 def test_preview_when_changed_during_read_then_clear_both_views(ss, monkeypatch):
     t = tab(ss, 3)
     ss.shell.tabs.setCurrentIndex(3)
-    click(t, "Show blend")
+    click(t, "Show Blend")
     assert [path[0][2][0] for path in (t.view.a, t.view.mix, t.view.b)] == [
         100,
         150,
@@ -1281,7 +1281,7 @@ def test_reports_when_font_selection_empty_then_no_current_glyph_fallback(
     monkeypatch.setattr(scripting, "names_selected_names", lambda: ["B"])
     t = tab(ss, 2)
     click(t, "Use font selection")
-    click(t, "Master point report")
+    report(t, "Master layers")
     assert not t.glyphs_field.text() and not t.report_box.toPlainText()
 
 
@@ -1308,10 +1308,10 @@ def test_reports_when_editor_slot_changes_layer_then_refuse_even_with_same_name(
     monkeypatch.setattr(selection, "capture", capture)
     t = tab(ss, 2)
     click(t, "Use font selection")
-    click(t, "Point report")
+    report(t, "All layers")
     assert t.report_box.toPlainText().count("---------- A ----------") == 2
     master[0] = "Regular"
-    click(t, "Point report")
+    report(t, "All layers")
     assert not t.report_box.toPlainText() and "changed" in ss.studio.status
 
 
@@ -1324,7 +1324,7 @@ def test_preview_when_options_or_cache_change_then_refuse_before_paint(
 ):
     t = tab(ss, 3)
     ss.shell.tabs.setCurrentIndex(3)
-    click(t, "Show blend")
+    click(t, "Show Blend")
     draws = []
     with monkeypatch.context() as patch:
         patch.setattr(t.view, "paint", lambda painter: draws.append(True))
@@ -1355,7 +1355,7 @@ def test_preview_when_options_or_cache_change_then_refuse_before_paint(
     assert ss.preview.calls[-1] == ("set_overlay", None)
     if change == "glyphs_field":
         replace_text(t.glyphs_field, "A")
-    click(t, "Show blend")
+    click(t, "Show Blend")
     t.view.grab()
     assert t.view.mix and not t.view.paint_error
     assert t.percent.text() == f"{t.slider.value()} %"
@@ -1364,7 +1364,7 @@ def test_preview_when_options_or_cache_change_then_refuse_before_paint(
 
 def test_preview_when_cached_mix_corrupted_then_slider_refuses_to_replace_it(ss):
     t = tab(ss, 3)
-    click(t, "Show blend")
+    click(t, "Show Blend")
     t.view.mix[0][1] = (999, 999, True)
     t.slider.setValue(25)
     assert "results changed" in ss.studio.status
@@ -1377,7 +1377,7 @@ def test_preview_when_cached_mix_corrupted_then_slider_refuses_to_replace_it(ss)
 def test_preview_when_sources_change_before_repaint_then_discard(ss):
     t = tab(ss, 3)
     ss.shell.tabs.setCurrentIndex(3)
-    click(t, "Show blend")
+    click(t, "Show Blend")
     ss.pkg.layer("A").shapes.clear()
     t.view.grab()
     assert not t.view.mix and not t.view.a and not t.view.b
@@ -1387,7 +1387,7 @@ def test_preview_when_sources_change_before_repaint_then_discard(ss):
 def test_select_when_row_changes_but_counts_match_then_refuse(ss):
     for master in ss.pkg.masters:
         object.__setattr__(ss.pkg.layer("A", master).anchors[0], "name", "replaced")
-    click(tab(ss, 0), "Select mismatches")
+    click(tab(ss, 0), "Select Mismatches")
     assert not ss.selected and "changed" in ss.studio.status
 
 
@@ -1415,7 +1415,7 @@ def test_fix_when_protected_filtered_or_preview_changes_then_no_writes(ss, reaso
         t.table.filter_box.setText("Bold")
     elif reason == "names":
         typed(t, "E")
-    click(t, "Make compatible")
+    click(t, "Make Compatible")
     assert not ss.commits and not ss.pkg.writes()
 
 
@@ -1423,7 +1423,7 @@ def test_fix_when_duplicate_names_then_only_one_layer_committed(ss):
     t = tab(ss, 1)
     typed(t, "E E")
     click(t, "Preview")
-    click(t, "Make compatible")
+    click(t, "Make Compatible")
     assert ss.commits == [
         ("Interpolation Doctor: make compatible E", [("E", "Regular")], ["E"], False)
     ]
@@ -1434,10 +1434,10 @@ def test_node_counts_when_filtered_or_changed_then_select_only_displayed_flags(s
     t.whole_font.setChecked(True)
     click(t, "Count")
     t.table.filter_box.setText("1 / 6")
-    click(t, "Select flagged")
+    click(t, "Select Flagged")
     assert ss.selected == [["E"]]
     ss.pkg.layer("A").shapes.clear()
-    click(t, "Select flagged")
+    click(t, "Select Flagged")
     assert ss.selected == [["E"]] and not t.records and "changed" in ss.studio.status
 
 
@@ -1484,3 +1484,11 @@ def test_plan_compatible_when_only_a_group_matches_then_named_and_nothing_to_cha
     d = doctor(pkg)
     assert not d.make_compatible(["H"])
     assert d.status == f"{APP_LABEL}: Nothing to change. H: {GROUP_NOTE}."
+
+
+def test_font_glyphs_when_package_has_no_glyphs_then_read_from_fontgate():
+    """``flPackage`` has no ``glyphs`` in FontLab 9.2; "Whole font" did nothing there."""
+    d = doctor(font())
+    names = [SimpleNamespace(name="A"), SimpleNamespace(name="B")]
+    d.package = lambda: SimpleNamespace(fgPackage=SimpleNamespace(glyphs=names))
+    assert d.font_glyphs() == ["A", "B"]

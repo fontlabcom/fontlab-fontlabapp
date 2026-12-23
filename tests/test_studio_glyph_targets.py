@@ -13,7 +13,7 @@ LONG = [f"uni{i:04X}" for i in range(4095)] + ["uniFFFF.alt"]
 STUDIOS = {
     "transform_studio": (0, "Transform", "apply"),
     "anchor_studio": (0, "Place anchors", "apply"),
-    "interpolation_doctor": (1, "Make compatible", "make_compatible"),
+    "interpolation_doctor": (1, "Make Compatible", "make_compatible"),
     "outline_doctor": (0, "Apply Changes", "fix"),
 }
 
@@ -42,7 +42,10 @@ def panel(request, studio_qt, isolated_studio_modules, monkeypatch):  # noqa: F8
     studio = getattr(shell, key)
     tab = studio.views[index].__self__
     buttons = {b.text(): b for b in tab.widget.findChildren(QPushButton)}
-    write = shell.apply_button if key == "outline_doctor" else buttons[label]
+    write = buttons.get(label, shell.apply_button)  # Anchor Studio has its own button
+    if write is shell.apply_button:
+        shell.tabs.setCurrentIndex(index)
+        assert write.text() == label
     calls = []
     monkeypatch.setattr(studio, writer, lambda *a, **k: calls.append(a) or True)
     monkeypatch.setattr(studio, "remove_hints", lambda *a, **k: calls.append(a) or 0)
@@ -54,7 +57,8 @@ def panel(request, studio_qt, isolated_studio_modules, monkeypatch):  # noqa: F8
         calls=calls,
         select=buttons["Use font selection"],
         write=write,
-        hints=buttons["Remove PostScript hints"],
+        # Outline Doctor sends the user to Hint Tools and has no such button.
+        hints=write if key == "outline_doctor" else buttons["Remove PostScript hints"],
     )
 
 

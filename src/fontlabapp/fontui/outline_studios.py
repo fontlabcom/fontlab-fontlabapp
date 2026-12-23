@@ -19,7 +19,10 @@ from fontlabapp.studios.transform_studio.actions import capture
 from fontlabapp.contours.panel.model import _drawing
 from fontlabapp.studios.transform_studio.session import Studio
 from .lifecycle import Owned
-from .outline_group import group
+from .fly_page import FlyPage
+from .outline_group import discard_button, group
+
+TABLE_WIDTH = 480  # least width of the settings and the table, px
 
 PANELS = {
     "Transform Studio": (
@@ -37,6 +40,24 @@ PANELS = {
         ("Overlap", "overlap_nodes", "SelectionPanel"),
     ),
 }
+
+
+class _Status:
+    """The status label of an embedded panel; the window repeats every new text.
+
+    The panel, its slots and its writers all set this label, so a copy after a
+    refresh would miss errors.
+    """
+
+    def __init__(self, label: Any, changed: Any) -> None:
+        self.label, self.changed = label, changed
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.label, name)
+
+    def setText(self, text: str) -> None:  # the Qt name
+        self.label.setText(text)
+        self.changed()
 
 
 class OutlineTask(Owned):
@@ -96,9 +117,20 @@ class OutlineTask(Owned):
         self.panel = fontui._construct(Embedded, self.widget)
         self.panel.setWindowFlags(QtCore.Qt.Widget)
         self.panel.layout().setContentsMargins(0, 0, 0, 0)
-        if hasattr(self.panel, "preview"):
-            self.panel.layout().insertWidget(0, self.panel.preview, 2)
-        self.layout.addWidget(self.panel)
+        self.page = FlyPage(self.widget, say=studio.shell.set_status)
+        self.layout.addWidget(self.page.widget)
+        self.page.process.addWidget(self.panel)
+        self.page.areas["process"].setMinimumWidth(TABLE_WIDTH)
+        self.moved: list[Any] = []  # controls of the panel that are in another area
+        self.build_inputs()
+        if hasattr(self.panel, "preview"):  # the drawing goes beside the settings
+            form = self.panel.form
+            form.addWidget(self.panel.preview, 0, 5, self.panel.form_row, 1)
+            form.setColumnStretch(5, 4)
+        self.panel.status.hide()  # the status line of the window says it
+        self.panel.status = _Status(self.panel.status, self.show_status)
+        tabs = studio.shell.tabs
+        self.connect(tabs.currentChanged, lambda *args: self.show_status())
         for button in (
             self.panel.apply_button,
             self.panel.close_button,
@@ -117,24 +149,54 @@ class OutlineTask(Owned):
         fit_columns(table)  # Drop the standalone panel's stretched widths.
         table.setSortingEnabled(False)
         self.connect(table.itemSelectionChanged, self.row_chosen)
-        discard = QtGui.QPushButton("Discard preview", self.widget)
-        self.connect(discard.clicked, lambda *args: self.discard())
-        set_help(
-            discard,
-            "Discard preview",
-            "Cancels this preview so you can refresh the selection. The font stays unchanged.",
+
+    def build_inputs(self) -> None:
+        """The glyphs of the selection as text, and the layers or masters to change."""
+        inputs, panel = self.page.inputs, self.panel
+        inputs.addWidget(QtGui.QLabel("Glyphs", self.widget))
+        if hasattr(panel, "subtitle"):
+            inputs.addWidget(panel.subtitle)
+        self.selection_button = QtGui.QPushButton("Use font selection", self.widget)
+        self.connect(
+            self.selection_button.clicked,
+            lambda *args: self.studio.shell.refresh_button.click(),
         )
-        self.layout.addWidget(discard, 0, QtCore.Qt.AlignLeft)
+        set_help(
+            self.selection_button,
+            "Use font selection",
+            "Reads the selected glyphs and layers again. Discard the current preview first.",
+        )
+        inputs.addWidget(self.selection_button)
+        if hasattr(panel, "scope"):
+            for label in panel.findChildren(QtGui.QLabel):
+                if value(label, "text") == "Masters":
+                    inputs.addWidget(label)
+            inputs.addWidget(panel.scope)
+            self.moved.append(panel.scope)
+        inputs.addStretch(1)
+
+    def show_status(self) -> None:
+        """Say in the window what the panel found, when its tab is in front."""
+        status = self.panel.status
+        if value(self.widget, "isVisible"):
+            self.studio.shell.set_status(str(value(status, "text")))
+            self.studio.shell.status.setToolTip(str(value(status, "toolTip")))
 
     def bind_actions(self, page: Any) -> None:
-        self.studio.shell.set_actions(
+        shell = self.studio.shell
+        discard = discard_button(shell)
+        shell.task_of_page[page] = self
+        shell.action_bar.removeWidget(discard)  # binding again must not move it
+        shell.set_actions(
             page,
             refresh=self.refresh,
             preview=self.preview,
             apply=self.apply,
             ready=self.ready,
             dirty=lambda: self.accepted is not None,
+            more=(discard,),
         )
+        self.show_status()
 
     def signature(self) -> tuple:
         package, glyphs = self.panel.live_glyphs()
@@ -150,8 +212,11 @@ class OutlineTask(Owned):
             (QtGui.QComboBox, "currentIndex"),
             (QtGui.QCheckBox, "isChecked"),
         ):
+            controls = [*self.panel.findChildren(kind), *self.moved]
             fields.extend(
-                value(control, getter) for control in self.panel.findChildren(kind)
+                value(control, getter)
+                for control in controls
+                if isinstance(control, kind)
             )
         by_name = {g.name: g for g in glyphs}
         preview = getattr(self.panel, "preview_attachments", None)
@@ -243,6 +308,8 @@ class OutlineTask(Owned):
             if self.panel.close() is False:
                 raise RuntimeError("Outline tab refused Close; retry Close.")
             self._panel_closed = True
+        if hasattr(self, "page"):
+            self.page.close()
         super().close()
 
 
@@ -313,7 +380,7 @@ def show(
             if cls == "SelectionPanel" and title == "Transform Studio":
                 selection.append((label, task))
                 continue
-            task.bind_actions(task)
+            task.bind_actions(task.widget)
             shell.add_tab(TabSpec(label, lambda owner, task=task: task))
         if title == "Transform Studio":
             shell.add_tab(
@@ -361,6 +428,9 @@ def show(
             "FontLab contributors (Apache-2.0), independent adaptations after Simon Cozens (MIT). See NOTICE."
         )
         shell.show()
+        for child in shell.children:
+            if isinstance(child, OutlineTask):
+                child.show_status()
     except BaseException as error:
         _cleanup_failure(shell, error)
         raise

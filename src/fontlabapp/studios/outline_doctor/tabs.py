@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Outline Doctor tabs: Scan plus one fix tab each for Handles, Points, Segments and Overlaps.
 
-What: every tab reuses the Transform Studio ``Tab`` layout (glyph field,
-Preview master, All masters, the hinted-layer opt-in and the result table)
+What: every tab reuses the Transform Studio ``Tab`` layout (glyphs and masters
+at the left, the result table in the middle, the safety options at the right)
 and adds a check chooser with that check's own options. Scan runs any check
 read-only (reports can cover the whole font); fix tabs offer Preview (ghost,
 no writes) and Apply (one Undo step). Choosing a check sets its default
@@ -14,12 +14,13 @@ Why: ``__init__`` builds these through ``TAB_CLASSES``.
 from collections.abc import Sequence
 from typing import Any
 
+from PythonQt import QtGui
+
 from fontlabapp.core.scripting import ATTACHED_HELP, _is_kept
 from fontlabapp.qt.help import set_help
 
 from ..transform_studio.tabs import (
     Tab,
-    _button,
     _check,
     _combo,
     _dspin,
@@ -32,9 +33,7 @@ from .model import Check, Option, plural
 from .session import Row, _only_kept, _skipped, linked_preview
 
 COLUMNS = ("Glyph", "Master", "Item", "Now", "After", "Note")
-COMPATIBLE_LABEL = "Keep masters compatible"
 WHOLE_FONT_LABEL = "Whole font"
-LISTED_GLYPHS = 300  # Limit only the opening list, never the glyph field or a check.
 
 COMPATIBLE_HELP = (
     "Skips glyphs with locked or automatic masters or mismatched changes. "
@@ -114,33 +113,20 @@ class CheckTab(Tab):
     TAB = ""
     COLUMNS = COLUMNS
     BASES = True  # the tick shows only for checks whose original offered it
+    COMPATIBLE_HELP = COMPATIBLE_HELP
+    PREVIEW_HELP = "Lists the proposed fixes in the chosen masters and shows the first glyph without changing it."
+    APPLY_HELP = (
+        "Checks the listed glyphs again and fixes them in the chosen masters in one Undo step. "
+        "Hinted layers are skipped unless you allow them."
+    )
 
     def __init__(self, studio: Any) -> None:
         super().__init__(studio)
-        self.write_note.hide()
-        if self.TAB == "Scan":
-            self.allow_hinted.hide()
-            self.hint_note.setText("Scan includes hinted layers.")
-            set_help(
-                self.master_box,
-                "Preview master",
-                "Scan checks this master unless All masters is on. Choose a result to see that glyph and master.",
-            )
-            set_help(
-                self.table.view,
-                "Scan results",
-                "Shows what the check found in each layer. Choose a row to see the glyph and any highlighted nodes.",
-            )
         set_help(
             self.table.filter_box,
             "Filter",
-            "Shows rows matching your text. Filtering leaves the glyphs and masters chosen above unchanged.",
+            "Shows rows matching your text. Filtering leaves the chosen glyphs and masters unchanged.",
         )
-        if studio.glyphs:
-            self.records = [
-                (name, None, ("", "", "", "", ""))
-                for name in studio.glyphs[:LISTED_GLYPHS]
-            ]
 
     def controls(self) -> None:
         self.checks: tuple[Check, ...] = in_tab(self.TAB)
@@ -151,18 +137,15 @@ class CheckTab(Tab):
             self.widget, top, "Check", [c.title for c in self.checks]
         )
         self.check_box.currentIndexChanged.connect(lambda *args: self.check_changed())
-        self.compatible = _check(
-            self.widget, top, COMPATIBLE_LABEL, True, help=COMPATIBLE_HELP
-        )
         self.extra(top)
         for check in self.checks:
             row = self.line()
             self.inputs[check.key] = {
                 option.key: self.option(row, option) for option in check.options
             }
-            self.option_rows[check.key] = row
-        self.actions(self.line())
+            self.option_rows[check.key] = row.parentWidget()
         self.check_changed()
+        self.bind_actions(self.widget)
 
     def extra(self, layout: Any) -> None:
         pass
@@ -200,11 +183,11 @@ class CheckTab(Tab):
         check = self.check()
         set_help(self.check_box, "Check", CHECK_HELP[check.key])
         for key, row in self.option_rows.items():
-            for i in range(row.count()):
-                widget = row.itemAt(i).widget()
-                if widget is not None:
-                    widget.setVisible(key == check.key)
+            row.setVisible(key == check.key and bool(check.options))
         self.all_masters.setChecked(check.scope == "all")
+        self.reset_options(check)
+
+    def reset_options(self, check: Check) -> None:
         self.compatible.setVisible(check.structural)
         self.compatible.setChecked(True)
         self.allow_bases.setVisible(check.bases)
@@ -218,19 +201,36 @@ class CheckTab(Tab):
         self.records = records(rows)
         self.table.set_rows(self.records)
 
-    def row_chosen(self, name: str, layer: Any = None) -> None:
-        """Load the chosen row's glyph and highlight its issue (and any planned ghost); never writes."""
-        super().row_chosen(name, layer)
-        if name:
-            self.studio.ghost(getattr(self, "rows", ()), name)
+    def redraw(self) -> None:
+        """Highlight the issue of the shown glyph (and any planned ghost); never writes."""
+        self.studio.ghost(self.rows, self.studio.shown)
+
+    def bar_help(self) -> tuple[str, str, str] | None:
+        return self.PREVIEW_HELP, "Apply Changes", self.APPLY_HELP
 
 
 class ScanTab(CheckTab):
-    """Run any check read-only; reports can cover the whole font."""
+    """Run any check read-only; reports can cover the whole font.
+
+    It has no safety options, so "Remove PostScript hints" is next to the check.
+    """
 
     TAB = "Scan"
 
-    def extra(self, layout: Any) -> None:
+    def __init__(self, studio: Any) -> None:
+        super().__init__(studio)
+        set_help(
+            self.master_input.view,
+            "Masters",
+            "Scan checks the highlighted master, or all of them with All masters. Choose a result to see that glyph and master.",
+        )
+        set_help(
+            self.table.view,
+            "Scan results",
+            "Shows what the check found in each layer. Choose a row to see the glyph and any highlighted nodes.",
+        )
+
+    def scope(self, layout: Any) -> None:
         self.whole_font = _check(
             self.widget,
             layout,
@@ -239,18 +239,28 @@ class ScanTab(CheckTab):
             help="Scan checks every glyph in the chosen masters. Remove PostScript hints still acts only on the named glyphs.",
         )
 
-    def check_changed(self) -> None:
-        super().check_changed()
-        self.compatible.setVisible(False)
-        self.whole_font.setChecked(self.check().whole_font)
+    def build_extras(self) -> None:
+        pass
 
-    def actions(self, layout: Any) -> None:
-        _button(
-            self.widget,
-            layout,
+    def bar_help(self) -> None:
+        return None
+
+    def extra(self, layout: Any) -> None:
+        self.add_remove_hints(layout)
+
+    def reset_options(self, check: Check) -> None:
+        self.whole_font.setChecked(check.whole_font)
+
+    def bind_actions(self, page: Any) -> None:
+        self.scan_button = QtGui.QPushButton("Scan", self.widget)
+        self.scan_button.clicked.connect(lambda *args: self.guard(self.scan))
+        set_help(
+            self.scan_button,
             "Scan",
-            lambda: self.guard(self.scan),
-            help="Lists problems in the chosen glyphs and masters, including hinted layers. Scanning leaves the font unchanged.",
+            "Lists problems in the chosen glyphs and masters, including hinted layers. Scanning leaves the font unchanged.",
+        )
+        self.studio.shell.set_actions(
+            page, refresh=self.studio.reload, more=(self.scan_button,), primary=self.scan_button
         )
 
     def scan(self) -> list[Row]:
@@ -284,31 +294,21 @@ def _nothing_to_change(rows: Sequence[Row]) -> str:
 class FixTab(CheckTab):
     """Preview (ghost, no writes) and Apply (one Undo step) for the tab's fixes."""
 
-    fix_button: Any = None
     reviewed: Sequence[Row] | None = None
 
     def check_changed(self) -> None:
         super().check_changed()
         self.reviewed = None
-        self.fix_button.setEnabled(self.targets.valid)
+        self.gate.setEnabled(self.targets.valid)
 
-    def actions(self, layout: Any) -> None:
-        _button(
-            self.widget,
-            layout,
-            "Preview",
-            lambda: self.guard(self.preview_fix),
-            help="Lists the proposed fixes in the chosen masters and shows the first glyph without changing it.",
+    def bind_actions(self, page: Any) -> None:
+        self.studio.shell.set_actions(
+            page,
+            refresh=self.studio.reload,
+            preview=lambda: self.guard(self.preview_fix),
+            apply=lambda: self.guard(self.apply_fix),
+            ready=self.gate.isEnabled,
         )
-        write = _button(
-            self.widget,
-            layout,
-            "Apply",
-            lambda: self.guard(self.apply_fix),
-            help="Checks the listed glyphs again and fixes them in the chosen masters in one Undo step. Hinted layers are skipped unless you allow them.",
-        )
-        self.fix_button = write
-        self.targets.writes.append(write)
 
     def _kwargs(self) -> dict[str, Any]:
         return {"all_masters": self.every_master(), "compatible": self.keep_compatible(),
@@ -323,8 +323,7 @@ class FixTab(CheckTab):
         self.show_rows(rows)
         self.reviewed = rows
         edits = _edit_count(rows)
-        if self.fix_button is not None:
-            self.fix_button.setEnabled(self.targets.valid and edits > 0)
+        self.gate.setEnabled(self.targets.valid and edits > 0)
         if edits:
             note = linked_preview(rows)
             layers = sum(bool(row.edits) for row in rows if not row.note)
@@ -352,8 +351,8 @@ class FixTab(CheckTab):
         if done:
             self.reviewed = None
         self.show_rows(self.studio.rows)
-        if self.fix_button is not None and _only_kept(self.rows):
-            self.fix_button.setEnabled(False)
+        if _only_kept(self.rows):
+            self.gate.setEnabled(False)
         if names:
             self.studio.show_glyph(names[0])
         return done

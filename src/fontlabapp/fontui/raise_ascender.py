@@ -6,7 +6,7 @@
 from time import monotonic
 from typing import Any
 
-from PythonQt import QtCore, QtGui
+from PythonQt import QtGui
 
 from fontlabapp.contours.raise_ascender.model import plan
 from fontlabapp.contours.raise_ascender.native import Backend
@@ -16,7 +16,9 @@ from fontlabapp.masters.layers.selection import _require_foreground
 from fontlabapp.masters.layers.writer import plural
 from fontlabapp.qt.help import set_help
 from fontlabapp.qt.properties import value
+from .fly_page import FlyPage
 from .lifecycle import Owned
+from .outline_group import discard_button
 from .table import GlyphTable
 
 
@@ -28,16 +30,14 @@ class RaiseAscender(Owned):
         self.studio = studio
         self._package = studio.package()
         self.backend = backend
-        self.accepted = None
-        note = QtGui.QLabel(
-            "Select glyphs, then preview nodes above the x-height plus 10 units. "
-            "Each selected layer has its own Undo step.",
-            self.widget,
-        )
-        note.setWordWrap(True)
-        self.layout.addWidget(note)
+        self.accepted, self.message = None, "Ready."
+        tabs = studio.shell.tabs
+        self.connect(tabs.currentChanged, lambda *args: self.show_status())
+        self.page = FlyPage(self.widget, say=studio.shell.set_status)
+        self.layout.addWidget(self.page.widget)
+        self.page.areas["process"].setMinimumWidth(480)
         line = QtGui.QHBoxLayout()
-        self.layout.addLayout(line)
+        self.page.process.addLayout(line)
         line.addWidget(QtGui.QLabel("Raise by", self.widget))
         self.amount = QtGui.QLineEdit("10", self.widget)
         self.amount.setAccessibleName("Raise amount")
@@ -48,30 +48,36 @@ class RaiseAscender(Owned):
             "Raise by",
             "Moves nodes and handles more than 10 units above each master’s x-height by this many font units. Negative values lower them. Components stay in place.",
         )
-        line.addWidget(QtGui.QLabel("Layers", self.widget))
+        line.addStretch(1)
+        inputs = self.page.inputs
+        inputs.addWidget(QtGui.QLabel("Glyphs", self.widget))
+        note = QtGui.QLabel(
+            "Preview Changes reads the glyphs selected in FontLab.", self.widget
+        )
+        note.setWordWrap(True)
+        inputs.addWidget(note)
+        layers = QtGui.QLabel("Layers", self.widget)
+        inputs.addWidget(layers)
         self.scope = QtGui.QComboBox(self.widget)
         self.scope.setAccessibleName("Raise scope")
-        self.scope.addItems(["Selected layers", "First glyph, all foreground layers"])
-        line.addWidget(self.scope)
+        self.scope.addItems(["Selected layers", "All layers of first glyph"])
+        inputs.addWidget(self.scope)
+        inputs.addStretch(1)
         set_help(
             self.scope,
             "Layers",
             "Use each selected layer in order, including repeats, or all foreground layers of the first selected glyph. Skip locked and automatic layers.",
+            label=layers,
         )
         self.table = GlyphTable(["Glyph", "Layer", "Nodes", "Moved"], self.widget)
         studio.shell.embed(self.table)
-        self.layout.addWidget(self.table.widget)
+        self.page.process.addWidget(self.table.widget, 1)
         self.connect(self.table.row_selected, self.row_chosen)
-        discard = QtGui.QPushButton("Discard preview", self.widget)
-        self.connect(discard.clicked, lambda *args: self.discard())
-        set_help(
-            discard,
-            "Discard preview",
-            "Clears the proposed moves without changing any nodes.",
-        )
-        self.layout.addWidget(discard, 0, QtCore.Qt.AlignLeft)
+        discard = discard_button(studio.shell)
+        studio.shell.task_of_page[self.widget] = self
+        studio.shell.action_bar.removeWidget(discard)
         studio.shell.set_actions(
-            self,
+            self.widget,
             refresh=self.discard,
             preview=self.preview,
             apply=self.apply,
@@ -80,7 +86,17 @@ class RaiseAscender(Owned):
                 self.accepted is not None and self.inputs() == self.accepted[0]
             ),
             apply_label="Raise Ascenders",
+            more=(discard,),
         )
+
+    def say(self, text: str) -> None:
+        self.message = text
+        self.studio.shell.set_status(text)
+
+    def show_status(self) -> None:
+        """Replace the status of the tab that was in front."""
+        if value(self.widget, "isVisible"):
+            self.studio.shell.set_status(self.message)
 
     def require_target(self) -> None:
         if self._package is None or _native_id(self.studio.package()) != _native_id(
@@ -134,7 +150,7 @@ class RaiseAscender(Owned):
             if changed
             else "Nothing to change."
         )
-        self.studio.shell.set_status(f"{message} {before.skipped}".strip())
+        self.say(f"{message} {before.skipped}".strip())
 
     @_selection_action()
     def ready(self) -> bool:
@@ -159,7 +175,7 @@ class RaiseAscender(Owned):
             result = self.backend.execute(amount, every, disclosure=disclosure)
         except Exception as error:
             raise RuntimeError(append_note(str(error), disclosure)) from error
-        self.studio.shell.set_status(
+        self.say(
             append_note(
                 f"Moved {plural(result['nodes'], 'node')} across {plural(result['occurrences'], 'layer selection')}. "
                 f"{plural(result['undo_steps'], 'Undo step')}. {result.get('skipped', '')} {result.get('undo_note', '')}".strip(),
@@ -170,4 +186,9 @@ class RaiseAscender(Owned):
     def discard(self) -> None:
         self.accepted = None
         self.table.set_rows([])
-        self.studio.shell.set_status("Preview discarded. The font is unchanged.")
+        self.say("Preview discarded. The font is unchanged.")
+
+    def close(self) -> None:
+        if hasattr(self, "page"):
+            self.page.close()
+        super().close()

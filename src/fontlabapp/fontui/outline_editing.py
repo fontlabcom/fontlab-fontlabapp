@@ -17,15 +17,12 @@ from fontlabapp.studios.outline_doctor.model import Check, Issue, Option, after
 from fontlabapp.studios.outline_doctor.session import Doctor
 from fontlabapp.studios.outline_doctor.tabs import (
     CHECK_HELP,
-    COMPATIBLE_HELP,
-    COMPATIBLE_LABEL,
     FixTab,
     _edit_count,
 )
 from fontlabapp.studios.transform_studio.native import snapshot
-from fontlabapp.studios.transform_studio.tabs import _button, _check
 
-from .outline_group import group
+from .outline_group import discard_button, group
 from . import outline_order as order
 from . import outline_simplify as simplify
 
@@ -40,6 +37,7 @@ OUTLINE = (
     "remove_overlap",
     "round_coordinates",
 )
+STALE_NOTE = "The glyphs, masters or settings changed. Preview again."
 CURVES = (
     "curve_all_straights",
     "straighten_all_curves",
@@ -277,27 +275,69 @@ def _conversion(module: Any, layer: Any, context: Any) -> list:
 class OperationTab(FixTab):
     """One stable task identity with a reviewed source snapshot and original options."""
 
+    REMOVE_HINTS = False  # Hint Tools removes them
+
     def __init__(self, studio: Doctor, check: Check):
-        self.operation, self.accepted = check, None
+        self.operation_check, self.accepted, self._staged_text = check, None, None
         super().__init__(studio)
-        self.targets.writes.remove(self.remove_hints_button)
-        self.remove_hints_button.setEnabled(False)
-        self.remove_hints_button.hide()
         set_help(
             self.table.view,
             "Changes",
             CHECK_HELP[check.key] + " Choose a row to see its glyph and master.",
         )
+        self._watch()
+
+    def _watch(self) -> None:
+        """Every input that belongs to the accepted preview updates the bar."""
+        ticks = [self.all_masters, self.compatible, self.allow_bases, self.allow_hinted]
+        boxes = self.inputs[self.check().key]
+        for option in self.check().options:
+            if option.kind == "tick":
+                ticks.append(boxes[option.key])
+            else:
+                boxes[option.key].valueChanged.connect(lambda *args: self.inputs_changed())
+        for tick in ticks:
+            tick.toggled.connect(lambda *args: self.inputs_changed())
+        self.glyphs_field.textChanged.connect(lambda *args: self.inputs_changed())
+
+    def inputs_changed(self) -> None:
+        """Say why Apply went off, and take that back when the inputs match again."""
+        if self.accepted is None:
+            return
+        try:
+            ready = self._inputs_ready()
+        except Exception as error:  # noqa: BLE001 - the font may be gone
+            self.studio.say(str(error))
+            return
+        if ready and self._staged_text is not None:
+            text, self._staged_text = self._staged_text, None
+            self.studio.say(text)
+        elif not ready and self.targets.valid and self._staged_text is None:
+            self._staged_text = self.studio.status
+            self.studio.say(STALE_NOTE)
+
+    def _master_changed(self) -> None:
+        super()._master_changed()
+        self.inputs_changed()
 
     def bind_actions(self, page: Any) -> None:
-        self.studio.shell.set_actions(
+        """Bind the bar for this action; ``page`` is its tab. Discard is one button for all."""
+        shell = self.studio.shell
+        discard = discard_button(shell)
+        shell.task_of_page[page] = self
+        shell.action_bar.removeWidget(discard)  # binding again must not move it
+        shell.set_actions(
             page,
             refresh=self.studio.reload,
             preview=self.preview_changes,
             apply=self.apply_changes,
             ready=self._inputs_ready,
             dirty=lambda: self.accepted is not None,
+            more=(discard,),
         )
+
+    def show_help(self) -> None:
+        """All actions of this window share the help that ``show`` gives the bar."""
 
     def use_selection(self) -> list[str]:
         try:
@@ -311,6 +351,7 @@ class OperationTab(FixTab):
         try:
             self.studio.package()
             super().row_chosen(name, layer)
+            self.inputs_changed()
         except Exception as error:  # noqa: BLE001 - contain native Qt callback failures
             self.studio.say(f"Preview unavailable: {error}")
 
@@ -319,25 +360,13 @@ class OperationTab(FixTab):
         return 0
 
     def check(self) -> Check:
-        return self.operation
+        return self.operation_check
 
     def controls(self) -> None:
         check = self.check()
-        line = self.line()
-        self.compatible = _check(
-            self.widget, line, COMPATIBLE_LABEL, True, help=COMPATIBLE_HELP
-        )
         self.compatible.setVisible(check.structural)
         self.all_masters.setChecked(check.scope == "all")
         self.allow_bases.setVisible(check.bases)
-        line.addStretch(1)
-        _button(
-            self.widget,
-            line,
-            "Discard preview",
-            self.discard,
-            help="Clears the preview for this action. Its settings and the font stay unchanged.",
-        )
         self.inputs = {check.key: {}}
         if check.options:
             options = self.line()
@@ -345,10 +374,9 @@ class OperationTab(FixTab):
                 if index and option.kind == "spin":
                     options.addSpacing(8)  # Separate adjacent label/field pairs.
                 self.inputs[check.key][option.key] = self.option(options, option)
-            options.addStretch(1)
 
     def discard(self) -> None:
-        self.accepted = self.reviewed = None
+        self.accepted = self.reviewed = self._staged_text = None
         self.show_rows([])
         if self.studio.preview is not None:
             self.studio.preview.set_overlay(None)
@@ -416,7 +444,7 @@ class OperationTab(FixTab):
 
     @_selection_action()
     def preview_changes(self) -> list:
-        self.accepted = None
+        self.accepted = self._staged_text = None
         before = self.signature()
         rows = self.preview_fix()
         if before != self.signature():
@@ -448,7 +476,7 @@ class OperationTab(FixTab):
                 raise ValueError(message)
             return self.apply_fix()
         finally:
-            self.accepted = None
+            self.accepted = self._staged_text = None
 
 
 @_selection_action()
@@ -518,8 +546,8 @@ def show(
                 strict=True,
             )
         for label, tab in singles:
-            tab.bind_actions(tab.widget)
             shell.add_tab(TabSpec(label, lambda owner, tab=tab: tab.widget))
+            tab.bind_actions(tab.widget)
         studio.reload()
         set_help(
             shell.refresh_button,

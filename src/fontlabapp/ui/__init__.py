@@ -80,9 +80,8 @@ def __getattr__(name: str) -> Any:
         source = _EXPORTS[name]
     except KeyError as error:
         raise AttributeError(name) from error
-    value = getattr(import_module(source), name)
-    globals()[name] = value
-    return value
+    # Not kept here: after a reload of the source module, a kept class would be the old one.
+    return getattr(import_module(source), name)
 
 
 def __dir__() -> list[str]:

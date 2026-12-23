@@ -39,6 +39,7 @@ class FlyPage(Owned):
         self.children: list[Any] = []
         self.areas: dict[str, Any] = {}
         self.on_areas_changed: Callable[[], Any] | None = None
+        self.on_shown: Callable[[], Any] | None = None  # the user opened this tab
         self.splitter = QtGui.QSplitter(QtCore.Qt.Horizontal, self.widget)
         self.splitter.setChildrenCollapsible(False)
         self.splitter.setHandleWidth(1)  # a line; Qt still gives it a wide grip
@@ -147,7 +148,7 @@ class FlyPage(Owned):
         while self.children:
             self.children[-1].close()
             self.children.pop()
-        self.on_areas_changed = None
+        self.on_areas_changed = self.on_shown = None
         super().close()
 
 
@@ -255,11 +256,15 @@ class MasterInput(Owned):
         on_change: Callable[[], Any] | None = None,
         on_current: Callable[[str], Any] | None = None,
         title: str = "Masters",
+        start: str = "current",
     ):
         super().__init__(parent)
         if mode not in MASTER_HELP:
             raise ValueError(f"mode must be one of {tuple(MASTER_HELP)}, not {mode!r}")
+        if start not in ("current", "none"):
+            raise ValueError(f"start must be 'current' or 'none', not {start!r}")
         self.mode, self.ticks = mode, mode == "ticks"
+        self.start = start  # what ``follow`` ticks the first time
         self.on_change, self.on_current = on_change, on_current
         self._filling = False
         self._followed: str | None = None  # the master the font had at the last fill
@@ -328,13 +333,19 @@ class MasterInput(Owned):
         """Fill the list again after Refresh and keep what the user chose.
 
         A list the user left alone follows ``current``, the master of the font.
+        No ticks stay no ticks, and all ticks stay all when the font gets a master.
         """
         masters = [str(name) for name in masters]
         shown, ticked, every = self.current(), self.names(), self.every()
         if shown == self._followed or shown not in masters:
             shown = current
+        before = self.all_names()
         kept = [name for name in ticked if name in masters]
-        if every or not kept or kept == [self._followed]:
+        if not before and self.start == "none":
+            kept = []
+        elif self.ticks and len(before) > 1 and ticked == before:
+            kept = masters
+        elif every or not before or kept == [self._followed] or (ticked and not kept):
             kept = [current] if current else []
         self.set_masters(masters, shown, kept)
         self._followed = current

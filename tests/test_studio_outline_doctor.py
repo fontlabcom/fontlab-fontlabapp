@@ -14,6 +14,8 @@ from types import SimpleNamespace
 import pytest
 from _contour_fakes import Metrics, Shell, hint_counts
 from _outline_fakes import T, FontGate, OContour, OPackage, OShape, blob, box
+from _studio_pages import check_pages
+from _studio_pages import press as click
 from _studio_qt import studio_qt  # noqa: F401 - fixture
 from _vfj import serve_vfj
 
@@ -574,7 +576,6 @@ def test_linked_preview_reuses_one_component_user_count(monkeypatch):
         shape.shapeData.referenceCount = 2
         shape.contours[0].nodes()[0].x = -0.6
         pkg.add(name + ".alt", lambda log, master, base=name: [OShape(component=base)])
-    pkg.fgPackage = SimpleNamespace(glyphs=pkg.glyphs)
     calls = []
     users = session.sharing._users
 
@@ -833,12 +834,6 @@ def tab(ss, index):
     )
 
 
-def click(t, text):
-    from PySide6.QtWidgets import QPushButton
-
-    next(b for b in t.widget.findChildren(QPushButton) if b.text() == text).click()
-
-
 def choose(t, key):
     t.check_box.setCurrentIndex([c.key for c in t.checks].index(key))
 
@@ -856,7 +851,7 @@ def test_scan_tab_when_whole_font_report_then_rows_and_no_commit(ss):
     assert (
         t.whole_font.isChecked()
         and t.all_masters.isChecked()
-        and t.compatible.isHidden()
+        and not hasattr(t, "compatible")
     )
     click(t, "Scan")
     assert ss.commits == [] and ss.pkg.writes() == []
@@ -1021,7 +1016,6 @@ def test_round_when_attached_then_preview_disables_apply_and_keeps_component(
     ss, monkeypatch
 ):
     from _studio_qt import replace_text
-    from PySide6.QtWidgets import QPushButton
 
     from fontlabapp.components import creation
 
@@ -1041,7 +1035,7 @@ def test_round_when_attached_then_preview_disables_apply_and_keeps_component(
     choose(t, "round_coordinates")
     replace_text(t.glyphs_field, "A")
     click(t, "Preview")
-    button = next(b for b in t.widget.findChildren(QPushButton) if b.text() == "Apply")
+    button = ss.shell.apply_button
     assert not button.isEnabled()
     assert t.records[0][2][-1] == "Attached by anchors: move the anchor instead."
     assert (
@@ -1180,17 +1174,18 @@ def test_fix_tab_when_check_changes_then_bases_tick_follows_original(ss):
 
 
 def test_scan_doctor_help_covers_every_check_and_option(ss):
-    from fontlabapp.qt.help import missing_help
-
-    assert tab(ss, 0).allow_hinted.isHidden()
-    assert tab(ss, 0).hint_note.text() == "Scan includes hinted layers."
-    for index in range(ss.shell.tabs.count()):
-        ss.shell.tabs.setCurrentIndex(index)
-        assert missing_help(ss.shell.widget) == []
+    scan = tab(ss, 0)
+    assert not hasattr(scan, "allow_hinted")
+    assert "including hinted layers" in scan.scan_button.statusTip()
+    check_pages(
+        ss.shell,
+        [tab(ss, index) for index in range(5)],
+        ["inputs process", *["inputs process extras"] * 4],
+    )
     for index in range(5):
         panel = tab(ss, index)
         assert panel.names() == ["A"]
-        assert panel.table.rows[0].glyph_name == "A"
+        assert panel.glyph_input.view.item(0).text() == "A"
         for check in panel.checks:
             choose(panel, check.key)
             assert panel.check_box.statusTip()
@@ -1232,3 +1227,11 @@ def test_linked_preview_matches_component_id_across_wrappers():
     rows = doctor(pkg).plan(check("round_coordinates"), {}, ["A"])
     target.shapes[:] = [copy(component)]
     assert session.linked_preview(rows)
+
+
+def test_font_glyphs_when_package_has_no_glyphs_then_read_from_fontgate():
+    """``flPackage`` has no ``glyphs`` in FontLab 9.2; "Whole font" did nothing there."""
+    d = doctor(font(A=same_small))
+    names = [SimpleNamespace(name="A"), SimpleNamespace(name="B")]
+    d.package = lambda: SimpleNamespace(fgPackage=SimpleNamespace(glyphs=names))
+    assert d.font_glyphs() == ["A", "B"]

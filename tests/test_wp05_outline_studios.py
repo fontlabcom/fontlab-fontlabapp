@@ -13,6 +13,7 @@ from _contour_fakes import Package, NShape, square
 @pytest.fixture
 def composition(studio_qt, monkeypatch):  # noqa: F811
     from PySide6.QtWidgets import (
+        QComboBox,
         QDialog,
         QLabel,
         QPushButton,
@@ -47,6 +48,9 @@ def composition(studio_qt, monkeypatch):  # noqa: F811
             self.status = QLabel("ready", self)
             self.spin = QDoubleSpinBox(self)
             self.spin.setValue(10)
+            self.subtitle = QLabel("2 glyphs: B, A", self)
+            self.scope = QComboBox(self)
+            self.scope.addItems(["Current master (Regular)", "All masters (2)"])
             self.table = QTableWidget(0, 2, self)
             self.layout_box = QVBoxLayout(self)
             self.layout_box.addWidget(self.table)
@@ -164,6 +168,56 @@ def test_native_task_when_inputs_target_or_font_change_then_refuse(composition):
     )
 
 
+def test_task_page_when_built_then_selection_and_masters_are_inputs_and_bar_has_discard(composition):
+    from PySide6.QtWidgets import QPushButton
+
+    c = composition
+    page, panel = c.task.page, c.task.panel
+    assert sorted(page.areas) == ["inputs", "process"]
+    for control in (panel.subtitle, panel.scope, c.task.selection_button):
+        assert page.areas["inputs"].isAncestorOf(control)
+        assert not panel.isAncestorOf(control)
+    assert page.areas["process"].isAncestorOf(panel.table)
+    assert panel.status.isHidden()
+    shown = [b.text() for b in c.task.widget.findChildren(QPushButton) if not b.isHidden()]
+    assert shown == ["Use font selection"]
+    c.shell.preview_button.click()
+    assert c.task.ready()
+    c.shell.discard_button.click()
+    assert not c.task.ready() and not c.shell.apply_button.isEnabled()
+    c.task.selection_button.click()
+    assert "reload" in c.calls
+
+
+def test_moved_control_when_changed_after_preview_then_apply_refused(composition):
+    """The masters list left the panel, but it still belongs to the accepted preview."""
+    c = composition
+    c.shell.preview_button.click()
+    assert c.shell.apply_button.isEnabled()
+    c.task.panel.scope.setCurrentIndex(1)
+    assert not c.task.ready()
+    c.shell.apply_button.click()
+    assert "apply" not in c.calls
+    c.shell.preview_button.click()
+    c.shell.apply_button.click()
+    assert c.calls.count("apply") == 1
+
+
+def test_panel_status_when_plan_changes_then_shown_once_in_the_window(composition):
+    c = composition
+    panel = c.task.panel
+    panel.status.setText("3 items on 1 layer")
+    assert c.shell.status.text() == "3 items on 1 layer"
+
+    def failing():
+        panel.refresh()
+        panel.status.setText("Error: selection unavailable")  # as OutlinePanel.reload
+
+    panel.reload = failing
+    c.shell.refresh_button.click()
+    assert c.shell.status.text() == "Error: selection unavailable"
+
+
 def test_native_task_when_rows_sort_then_activation_keeps_captured_layer(composition):
     c = composition
     c.shell.preview_button.click()
@@ -244,6 +298,12 @@ def test_native_composition_when_transform_then_all_seven_exact_tasks(compositio
     )
     shell.tabs.setCurrentIndex(0)
     assert "one Undo step" in shell.apply_button.statusTip()
+    tasks[0].panel.status.setText("4 items on 2 layers")
+    assert shell.status.text() == "4 items on 2 layers"
+    shell.tabs.setCurrentIndex(4)
+    assert shell.status.text() == "Ready."
+    shell.tabs.setCurrentIndex(0)
+    assert shell.status.text() == "4 items on 2 layers"
 
 
 def test_quick_angle_when_clicked_without_preview_then_plans_and_applies_once(

@@ -20,8 +20,9 @@ from fontlabapp.qt.help import set_help
 from fontlabapp.studios.transform_studio.geometry import Change
 from fontlabapp.studios.transform_studio.session import Planner
 from fontlabapp.studios.transform_studio.tabs import (
+    COMPATIBLE_LABEL,
+    Operation,
     Tab,
-    _check,
     _combo,
     _dspin,
     _index,
@@ -84,7 +85,7 @@ class AlignTab(Tab):
         self.geometry.currentIndexChanged.connect(lambda *args: self.reset_selection())
         self.reference.currentIndexChanged.connect(lambda *args: self.sync())
         self.sync()
-        self.pair(self.line(), "alignment", self.planner, "align")
+        self.set_operations(Operation("alignment", self.planner, "align"))
 
     def selected_components(self) -> bool:
         mode = model.OPERATIONS[_index(self.operation)][1]
@@ -138,7 +139,7 @@ class NudgeTab(Tab):
             "Y nudge",
             "Moves selected on-curve nodes vertically in font units. Check smooth joins after nudging.",
         )
-        self.pair(self.line(), "nudge", self.planner, "nudge")
+        self.set_operations(Operation("nudge", self.planner, "nudge"))
 
     def planner(self) -> Planner:
         dx, dy = _number(self.dx), _number(self.dy)
@@ -149,19 +150,13 @@ class OverlapTab(Tab):
     """Scriptmix Overlap Nodes: the italic angle comes from each written master."""
 
     BASES = False  # the original hid and cleared the bases opt-in
+    TABLE_HELP = (
+        "The adjacent corner moves onto each selected tip. Its handle follows the italic angle of the master. "
+        "Choose a row to see that glyph and master."
+    )
 
     def controls(self) -> None:
-        line = self.line()
-        self.angles = _check(self.widget, line, "Use each master’s italic angle", True)
-        set_help(
-            self.angles,
-            "Italic angle",
-            "The adjacent corner moves onto each selected tip. Its handle follows the italic angle of the master.",
-        )
-        self.angles.setEnabled(
-            False
-        )  # informational: the original had no angle control
-        self.pair(line, "overlap", self.planner, "overlap")
+        self.set_operations(Operation("overlap", self.planner, "overlap"))
 
     def planner(self) -> Planner:
         cache: dict[str, float] = {}
@@ -174,7 +169,6 @@ class OverlapTab(Tab):
         return _safe(plan)
 
 
-COMPATIBLE_LABEL = "Keep masters compatible"
 DIFFER_NOTE = "masters would differ, kept"
 SCOPE_NOTE = "other masters need it too; choose All masters"
 
@@ -187,16 +181,14 @@ class SimplifyTab(Tab):
     different node structures (``fontlabapp.contours.writer.held_back``).
     """
 
+    COMPATIBLE_HELP = (
+        "Skips glyphs unless removing alternate selected nodes leaves matching outlines in all masters. "
+        "The preview master supplies the selection."
+    )
+
     def controls(self) -> None:
         self.all_masters.setChecked(True)
-        line = self.line()
-        self.compatible = _check(self.widget, line, COMPATIBLE_LABEL, True)
-        set_help(
-            self.compatible,
-            COMPATIBLE_LABEL,
-            "Skips glyphs unless removing alternate selected nodes leaves matching outlines in all masters. The preview master supplies the selection.",
-        )
-        self.pair(line, "simplification", self.planner, "simplify")
+        self.set_operations(Operation("simplification", self.planner, "simplify"))
 
     def planner(self) -> Planner:
         studio = self.studio

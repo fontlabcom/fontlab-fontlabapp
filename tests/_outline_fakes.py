@@ -261,6 +261,11 @@ class OPackage(Package):
     def glyphs(self, value):
         pass
 
+    @property
+    def fgPackage(self):
+        """FontLab lists the glyphs here; ``flPackage`` itself has no ``glyphs``."""
+        return SimpleNamespace(glyphs=self.glyphs)
+
     def findName(self, name):
         glyph = self.by_name.get(name)
         return glyph.fresh() if glyph is not None else None

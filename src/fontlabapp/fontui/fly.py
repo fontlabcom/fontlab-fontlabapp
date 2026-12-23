@@ -143,6 +143,7 @@ class FlyWidget(Owned):
         self.on_close: Callable[[], Any] | None = None
         self._pages: dict[Any, Any] = {}
         self._actions: dict[Any, dict[str, Any]] = {}
+        self._status: dict[Any, str] = {}  # the last text of each tab
         self._sync = False
         self._build_frame()
         self._build_bar()
@@ -223,7 +224,7 @@ class FlyWidget(Owned):
         self.layout.addWidget(self.head)
         self.layout.addWidget(self.splitter, 1)
         self.connect(self.strip.currentChanged, self._strip_changed)
-        self.connect(self.tabs.currentChanged, lambda *args: self._tab_changed())
+        self.connect(self.tabs.currentChanged, lambda *args: self._tab_opened())
         self.connect(self.sidebar.toggled, lambda *args: self._show_extras())
 
     def _build_bar(self) -> None:
@@ -365,6 +366,25 @@ class FlyWidget(Owned):
         if not self._sync:
             self.tabs.setCurrentIndex(index)
 
+    def _tab_opened(self) -> None:
+        """The user or the script went to another tab."""
+        text = self._status.get(value(self.tabs, "currentWidget"))
+        built = value(self.widget, "isVisible")  # adding the first tab also opens it
+        if text is None and built and self._has_font():
+            text = READY_TEXT
+        if text is not None:  # without a font "Open a font first." stays
+            self.status.setText(text)
+        self._tab_changed()
+        page = self._current_page()
+        if page is not None and page.on_shown is not None:
+            page.on_shown()
+
+    def _has_font(self) -> bool:
+        try:
+            return self.package() is not None
+        except Exception:  # noqa: BLE001 - only chooses a status text
+            return True
+
     def _tab_changed(self) -> None:
         self._sync_strip()
         self._show_extras()
@@ -425,7 +445,8 @@ class FlyWidget(Owned):
         """Bind the buttons of a tab; ``ready`` must validate the accepted plan and target.
 
         ``more`` lists buttons that the script made for this tab, such as Export;
-        the bar shows them before Refresh while the tab is active.
+        the bar shows them before Refresh while the tab is active. The primary one
+        is at the end.
         ``primary`` is the blue main button: ``"apply"``, ``"preview"``,
         ``"refresh"``, one of the ``more`` buttons, or None for no blue button.
         ``replaces`` lists buttons of the tab that do the same as the bar; they
@@ -440,9 +461,11 @@ class FlyWidget(Owned):
         """
         widget = tab.widget if isinstance(tab, Owned) else tab
         for button in more:
-            self.action_bar.insertWidget(
-                self.action_bar.indexOf(self.refresh_button), button
-            )
+            if self.action_bar.indexOf(button) >= 0:
+                continue  # bound again: the button keeps its place
+            place = self.action_bar.indexOf(self.refresh_button)
+            # The main action is the last one, whichever button it is.
+            self.action_bar.insertWidget(-1 if button is primary else place, button)
         self._actions[widget] = {
             "refresh": refresh,
             "preview": preview,
@@ -458,6 +481,10 @@ class FlyWidget(Owned):
         for button in replaces:
             button.hide()
             set_help(button, "In the action bar", "Use the button at the bottom.")
+        self._update_actions()
+
+    def update_actions(self) -> None:
+        """Ask ``ready`` again, for example after an option of the current tab changed."""
         self._update_actions()
 
     def _update_actions(self) -> None:
@@ -537,8 +564,17 @@ class FlyWidget(Owned):
             self._show_head()
         return preview
 
-    def set_status(self, text: str) -> None:
-        self.status.setText(text)
+    def set_status(self, text: str, tab: Any = None) -> None:
+        """Show ``text`` in the action bar. Every tab keeps its own last text.
+
+        ``tab`` is the page or widget the text belongs to, by default the current
+        tab. The text of another tab appears when the user opens that tab.
+        """
+        widget = tab.widget if isinstance(tab, Owned) else tab
+        current = value(self.tabs, "currentWidget")
+        self._status[current if widget is None else widget] = text
+        if widget is None or widget == current:
+            self.status.setText(text)
         self._update_actions()
 
     # --- the font --------------------------------------------------------------------

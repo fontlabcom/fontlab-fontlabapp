@@ -15,6 +15,8 @@ from types import SimpleNamespace
 
 import pytest
 from _contour_fakes import Metrics, NShape, Package, Shell, curve, hint_counts, square
+from _studio_pages import check_pages
+from _studio_pages import press as click
 from _studio_qt import replace_text, studio_qt  # noqa: F401 - fixture
 from _vfj import serve_vfj
 
@@ -685,13 +687,6 @@ def tab(ss, index):
     )
 
 
-def click(t, text):
-    from PySide6.QtWidgets import QPushButton
-
-    button = next(b for b in t.widget.findChildren(QPushButton) if b.text() == text)
-    button.click()
-
-
 def overlays(ss):
     return [c[1] for c in ss.preview.calls if c[0] == "set_overlay"]
 
@@ -699,9 +694,8 @@ def overlays(ss):
 def test_show_when_built_then_three_tabs(ss):
     assert ss.studios.TAB_TITLES == ("Transform", "Slant", "Rotate & reflect")
     assert len(ss.studio.views) == 3 and ss.shell.preview is ss.preview
-    assert (
-        tab(ss, 0).write_note.text() == "Only Regular changes unless All masters is on."
-    )
+    assert tab(ss, 0).master_input.names() == ["Regular"]
+    check_pages(ss.shell, [tab(ss, i) for i in range(3)], ["inputs process extras"] * 3)
     assert ss.studios.studio_for(ss.shell) is ss.studio
 
 
@@ -848,14 +842,16 @@ def test_rotation_and_transform_when_all_attached_then_nothing_is_written(
     for write in t.targets.writes:
         if write is not t.remove_hints_button:
             assert not write.isEnabled()
-            assert "attached by anchors" in write.statusTip()
+            button = ss.shell.apply_button if write is t.gate else write
+            assert not button.isEnabled()
+            assert "attached by anchors" in button.statusTip()
     assert t.remove_hints_button.isEnabled()
     click(t, "45° CW")
     assert not ss.commits and shape.transform is None
     whole = tab(ss, 0)
-    whole.master_box.setCurrentIndex(1)
-    assert t.master_box.currentText() == "Bold" and t.targets.writes[0].isEnabled()
-    whole.master_box.setCurrentIndex(0)
+    whole.master_input.set_current("Bold")
+    assert t.master_input.current() == "Bold" and t.targets.writes[0].isEnabled()
+    whole.master_input.set_current("Regular")
     whole.move_x.setValue(20)
     click(whole, "Transform")
     assert shape.transform is None, "FontLab places attached components itself"
@@ -992,7 +988,7 @@ def test_tabs_when_master_row_selection_and_hints_then_follow(ss):
     t = tab(ss, 0)
     replace_text(t.glyphs_field, "A")
     assert t.targets.original is None
-    t.master_box.setCurrentIndex(1)
+    t.master_input.set_current("Bold")
     assert ss.studio.master == "Bold" and ("load", "A", "Bold") in ss.preview.calls
     t.row_chosen("O", "Regular")
     assert ss.studio.master == "Regular"

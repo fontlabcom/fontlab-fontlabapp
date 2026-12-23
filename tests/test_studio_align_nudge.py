@@ -22,6 +22,8 @@ from _contour_fakes import (
     hint_counts,
     square,
 )
+from _studio_pages import check_pages
+from _studio_pages import press as click
 from _studio_qt import replace_text, studio_qt  # noqa: F401 - fixture
 
 PKG = "fontlabapp.studios.align_nudge"
@@ -353,12 +355,6 @@ def tab(ss, index):
     )
 
 
-def click(t, text):
-    from PySide6.QtWidgets import QPushButton
-
-    next(b for b in t.widget.findChildren(QPushButton) if b.text() == text).click()
-
-
 def overlays(ss):
     return [c[1] for c in ss.preview.calls if c[0] == "set_overlay"]
 
@@ -396,7 +392,8 @@ def test_align_when_attached_then_omit_from_selection_and_keep_free_moves(
         == "All components are attached by anchors. Move the anchors instead."
     )
     assert not t.targets.writes[0].isEnabled()
-    assert "attached by anchors" in t.targets.writes[0].statusTip()
+    assert not ss.shell.apply_button.isEnabled()
+    assert "attached by anchors" in ss.shell.apply_button.statusTip()
     free = NShape(component=True, selected=True, box=(70, 0, 10, 10), log=ss.pkg.log)
     free.id = 22
     layer.shapes.append(free)
@@ -609,11 +606,8 @@ def test_registry_when_imported_then_four_tabs_registered_once():
 
 
 def test_tabs_when_opened_then_selection_and_help_on_every_page(ss):
-    from fontlabapp.qt.help import missing_help
-
-    for page in range(ss.shell.tabs.count()):
-        ss.shell.tabs.setCurrentIndex(page)
-        assert missing_help(ss.shell.widget) == []
+    check_pages(ss.shell, [tab(ss, i) for i in range(4)], ["inputs process extras"] * 4)
+    assert "italic angle of the master" in tab(ss, 2).table.view.statusTip()
     for view in ss.studio.views:
         assert view.__self__.glyphs_field.text() == "A"
     first = tab(ss, 0)

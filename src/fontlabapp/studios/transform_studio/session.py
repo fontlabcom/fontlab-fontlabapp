@@ -168,6 +168,7 @@ class Studio:
         self._scope: tuple = ()
         self.views: list[Callable[[], None]] = []
         self.preview: Any = None
+        self.shown: str | None = None  # the glyph in the preview
         self.status = ""
 
     def say(self, text: str) -> None:
@@ -191,14 +192,23 @@ class Studio:
         if self.master not in self.masters:
             self.master = self.current
         self._refresh()
+        if self.shown is None:  # the window opens with the first glyph
+            self.show_glyph(self.glyphs[0] if self.glyphs else None)
 
     def choose_master(self, name: str | None) -> None:
         self.master = name
-        self.show_glyph(self.glyphs[0] if self.glyphs else None)
+        self.show_glyph(self._shown())
+
+    def _shown(self) -> str | None:
+        """The glyph in the preview while it is a target or a result, else the first one."""
+        if self.shown in self.glyphs or any(r.glyph == self.shown for r in self.rows):
+            return self.shown
+        return self.glyphs[0] if self.glyphs else None
 
     def show_glyph(self, name: str | None) -> None:
         """Load ``name`` on the chosen master in the TGlyph preview and clear the ghost (read-only)."""
         if self.preview is not None and name and self.master:
+            self.shown = name
             self.preview.load(name, self.master)
             self.preview.set_overlay(None)
 
@@ -334,7 +344,7 @@ class Studio:
 
     def ghost(self, rows: Sequence[Row]) -> geometry.Overlay | None:
         """Draw the planned outline of the previewed glyph on the preview master; None when there is none."""
-        shown = self.glyphs[0] if self.glyphs else None
+        shown = self._shown()
         for row in rows:
             if (
                 row.glyph == shown

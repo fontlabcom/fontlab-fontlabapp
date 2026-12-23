@@ -154,7 +154,7 @@ class Doctor(Studio):
 
     # Reading -------------------------------------------------------------------
     def font_glyphs(self) -> list[str]:
-        return [str(glyph.name) for glyph in self.package().glyphs]
+        return [str(glyph.name) for glyph in self.package().fgPackage.glyphs]
 
     def scope(self, names: Sequence[str] | None, whole_font: bool) -> list[str]:
         return self.font_glyphs() if whole_font else self._names(names)

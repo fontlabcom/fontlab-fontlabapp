@@ -404,3 +404,50 @@ def test_size_when_preview_but_told_small_then_fits_the_content(fly, screen):
     app, _view, _bar = preview(fly, "text")
     app.big = False
     assert opened(fly, app)[1] < 1008
+
+
+# --- what a tab keeps ---------------------------------------------------------------
+def test_status_when_tab_changes_then_each_tab_shows_its_own_text(fly):
+    app = tool(fly, "One", "Two")
+    fly.fly_windows.FlyPalette(app).show()
+    app.set_status("12 pairs change")
+    app.set_status("3 glyphs differ", app.made[1])
+    assert app.status.text() == "12 pairs change", "the other tab only remembers"
+    app.tabs.setCurrentIndex(1)
+    assert app.status.text() == "3 glyphs differ"
+    app.tabs.setCurrentIndex(0)
+    assert app.status.text() == "12 pairs change"
+
+
+def test_page_when_opened_then_its_hook_runs_once(fly):
+    app, seen = tool(fly, "One", "Two"), []
+    app.made[1].on_shown = lambda: seen.append("two")
+    app.tabs.setCurrentIndex(1)
+    app.set_status("Done")
+    assert seen == ["two"]
+
+
+def test_main_action_when_it_is_an_own_button_then_last_and_keeps_its_place(fly):
+    app = tool(fly, "One")
+    export, check = (fly.fly.QtGui.QPushButton(t, app.widget) for t in ("Export", "Check"))
+    for _again in range(2):
+        app.set_actions(
+            app.made[0], refresh=print, more=(export, check), primary=check
+        )
+    bar = app.action_bar
+    last = bar.itemAt(bar.count() - 1).widget()
+    assert last is check and check.isDefault()
+    assert bar.indexOf(export) == bar.indexOf(app.refresh_button) - 1
+
+
+def test_masters_when_followed_then_none_and_all_are_kept(fly):
+    none = fly.keep(fly.fly_page.MasterInput(None, mode="ticks", start="none"))
+    none.follow(["Thin", "Bold"], "Bold")
+    assert none.names() == []
+    none.follow(["Thin", "Bold", "Black"], "Thin")
+    assert none.names() == [], "Refresh does not tick a target the user did not choose"
+    none.tick(["Thin", "Bold", "Black"])
+    none.follow(["Thin", "Bold", "Black", "Wide"], "Thin")
+    assert none.names() == ["Thin", "Bold", "Black", "Wide"]
+    with pytest.raises(ValueError, match="start"):
+        fly.fly_page.MasterInput(None, start="all")

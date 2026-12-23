@@ -162,7 +162,7 @@ class Doctor(Studio):
 
     # Reading -------------------------------------------------------------------
     def font_glyphs(self) -> list[str]:
-        return [str(glyph.name) for glyph in self.package().glyphs]
+        return [str(glyph.name) for glyph in self.package().fgPackage.glyphs]
 
     @sharing.sharing_operation()
     def scan(self, check: Check, options: Mapping[str, Any] | None = None, names: Sequence[str] | None = None, *,

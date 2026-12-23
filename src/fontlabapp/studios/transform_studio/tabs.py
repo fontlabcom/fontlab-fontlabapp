@@ -2,21 +2,21 @@
 # SPDX-License-Identifier: Apache-2.0
 """The three Transform Studio tabs (Transform, Slant, Rotate & reflect) and the shared ``Tab`` base.
 
-What: each tab is a plain Qt widget over the shared ``Studio`` state with the
-same glyph row (names field, "Use font selection", preview master, "All
-masters", the bases opt-in where the original script offered it) and a
-sortable ``GlyphTable`` of the last plan: one row per change, or one row per
-skipped layer with its note. Choosing a row shows that glyph in the TGlyph
-preview. Every action has a "Preview" button that plans, fills the table and
-draws the planned outline as a ghost (``preview.set_overlay``) without writing,
-and an apply button that writes one labelled Undo step. Hinted layers are
-skipped unless "Edit hinted layers anyway" is ticked or their hints are removed.
+What: each tab is a ``FlyPage`` over the shared ``Studio`` state. Left: the
+glyphs and the masters. Middle: the settings and a sortable ``GlyphTable`` of
+the last plan, one row per change, or one row per skipped layer with its note.
+Right: the safety options (bases where the original script offered it, hinted
+layers, hint removal). Choosing a row, a glyph or a master shows it in the
+preview. The bar's Preview plans, fills the table and draws the planned outline
+as a ghost (``preview.set_overlay``) without writing; its last button writes
+one labelled Undo step. Hinted layers are skipped unless "Edit hinted layers
+anyway" is ticked or their hints are removed.
 Why: one window replaces six Scriptmix ``Scripts/Contours`` tools (Phase D A6).
 ``Tab`` and the field helpers are reused by ``fontlabapp.studios.align_nudge.tabs``.
 """
 
 from collections.abc import Callable, Sequence
-from typing import Any
+from typing import Any, NamedTuple
 
 from PythonQt import QtGui
 
@@ -24,20 +24,25 @@ import fontlabapp.fontui as fontui
 from fontlabapp.core import linked_metrics as links
 from fontlabapp.core.scripting import ATTACHED_HELP, _all_kept
 from fontlabapp.qt.help import set_help
+from fontlabapp.ui import FlyPage
 
 from .._kerning_ui import AUTO_BASES_HELP, HINTED_HELP
 from .._kerning_ui import button as _button
 from .._kerning_ui import check as _check
-from .._kerning_ui import GlyphTargets, combo, line_edit, row
+from .._kerning_ui import combo, row
 from . import model
 from .geometry import plural, simulate
-from .session import NO_FONT, Planner, Row, Studio, _skipped, no_change
+from .session import Planner, Row, Studio, _skipped, no_change
 
 PLAN_COLUMNS = ("Glyph", "Master", "Item", "Before", "After", "Note")
-ALLOW_BASES_LABEL = (
-    "Edit base glyphs"  # Scriptmix "Also edit bases of automatic composites", off
-)
+GAP = 6  # between the controls of one line, px
+TABLE_WIDTH = 480  # least width of the settings and the table, px
+ALLOW_BASES_LABEL = "Edit bases of auto glyphs anyway"
 ALLOW_HINTED_LABEL = "Edit hinted layers anyway"
+COMPATIBLE_LABEL = "Keep masters compatible"
+REFRESH_HELP = (
+    "Reads the masters again. Choose Use font selection to replace the glyph names."
+)
 
 
 def _combo(
@@ -116,8 +121,40 @@ def records(rows: Sequence[Row]) -> list[tuple[str, str, tuple[str, ...]]]:
     return out
 
 
+class Gate:
+    """Whether the bar may apply: ``GlyphTargets.writes`` switches it as it would a button."""
+
+    def __init__(self, changed: Callable[[], Any]) -> None:
+        self.enabled, self.changed = True, changed
+
+    def setEnabled(self, enabled: bool) -> None:  # the Qt name
+        if bool(enabled) != self.enabled:
+            self.enabled = bool(enabled)
+            self.changed()
+
+    def isEnabled(self) -> bool:  # the Qt name
+        return self.enabled
+
+
+class Operation(NamedTuple):
+    """One thing a tab can preview and apply; ``controls`` show only while it is chosen."""
+
+    subject: str  # "smart slant", in the help texts
+    planner: Callable[[], Planner]
+    action: str  # the Undo name and, capitalized, the Apply button
+    controls: tuple = ()
+
+    @property
+    def label(self) -> str:
+        return self.action[0].upper() + self.action[1:]
+
+
 class Tab:
-    """A tab bound to the studio: glyph row, master row, the action area and a result table."""
+    """A tab bound to the studio: glyphs and masters, the settings, a result table, safety options.
+
+    ``page`` is the ``FlyPage``. Subclasses fill the middle in ``controls`` and
+    name what the bar previews and applies with ``set_operations``.
+    """
 
     #: Whether the tab moves whole layers, so composites need ``scripting._composite_note``.
     WHOLE_LAYER = False
@@ -125,111 +162,188 @@ class Tab:
     COMPONENTS = False
     COLUMNS: Sequence[str] = PLAN_COLUMNS
     BASES = True  # False where the original script never offered the bases opt-in
+    WRITES = True  # False for a tab that only reads: one master, no safety options
+    COMPATIBLE_HELP = ""  # the help of "Keep masters compatible" where a tab offers it
+    REMOVE_HINTS = True
+    TABLE_HELP = ""
+    WIDTH = TABLE_WIDTH
+    table: Any = None
 
     def __init__(self, studio: Studio) -> None:
         self.studio = studio
         self.app = studio.APP
         self._preview_action = ""
         self._preview_attachments: tuple | None = None
-        self.widget = QtGui.QWidget()
-        self.layout = QtGui.QVBoxLayout(self.widget)
+        self.page = FlyPage(None, say=studio.say)
+        self.widget, self.layout = self.page.widget, self.page.process
+        # The window takes its first width from this: every column of a result shows.
+        self.page.areas["process"].setMinimumWidth(self.WIDTH)
+        self.gate = Gate(studio.shell._update_actions)
+        self.operations: tuple[Operation, ...] = ()
+        self.lines: list[Any] = []
+        self.rows: list[Any] = []
         self.records: list[tuple[str, str | None, tuple[Any, ...]]] = []
-        glyphs = self.line()
         if not studio.views and studio.shell.package() is not None:
             try:
                 studio.use_selection()
             except (RuntimeError, ValueError, TimeoutError):
                 studio.say("Could not read the selection. Type the glyph names here.")
-        self.glyphs_field = row(
-            self.widget,
-            glyphs,
+        self.build_inputs()
+        if self.WRITES:
+            self.build_extras()
+        self.controls()
+        for line in self.lines:
+            line.addStretch(1)
+        if self.COMPONENTS:
+            for signal in (self.glyphs_field.textChanged, self.all_masters.toggled):
+                signal.connect(lambda *args: self.reset_selection())
+        self.targets.load(studio.glyphs)
+        self.build_table()
+        studio.views.append(self.refresh)
+        shell = studio.shell
+        shell.connect(shell.tabs.currentChanged, lambda *args: self.show_help())
+
+    # The three areas ---------------------------------------------------------
+    def build_inputs(self) -> None:
+        self.glyph_input = self.page.add_glyphs(on_current=self.glyph_chosen)
+        self.glyph_input.use_selection = lambda: self.use_selection()
+        self.glyphs_field = self.glyph_input.field
+        self.targets = self.glyph_input.targets
+        self.targets.writes.append(self.gate)
+        self.selection_button = self.glyph_input.button
+        set_help(
+            self.glyphs_field,
             "Glyphs",
-            line_edit(self.widget, placeholder="Select glyphs or type names"),
-            "Enter the glyphs to work on. Separate names with spaces, commas or slashes.",
+            "The glyphs to work on. Separate names with spaces, commas or slashes.",
         )
-        self.targets = GlyphTargets(self.glyphs_field, studio.say)
-        _button(
-            self.widget,
-            glyphs,
+        set_help(
+            self.selection_button,
             "Use font selection",
-            self.use_selection,
-            help="Replaces the names here with the Font window selection or the current glyph.",
+            "Replaces the names here with the Font window selection or the current glyph.",
         )
-        masters = self.line()
-        self.master_box = _combo(
-            self.widget,
-            masters,
-            "Preview master",
-            [],
-            help="Shows this master in the preview. The tab works on this master unless All masters is on.",
+        self.scope(self.page.inputs)
+        self.master_input = self.page.add_masters(
+            mode="one or all" if self.WRITES else "one",
+            on_current=lambda name: self._master_changed(),
         )
-        self.master_box.currentIndexChanged.connect(
-            lambda *args: self._master_changed()
-        )
-        self.all_masters = _check(
-            self.widget,
-            masters,
-            "All masters",
-            False,
-            help="Works on the named glyphs in every master of this font.",
-        )
+        self.all_masters = self.master_input.all_box
+
+    def scope(self, layout: Any) -> None:
+        """Subclass hook: another choice of glyphs, such as "Whole font", under the glyph list."""
+
+    def build_extras(self) -> None:
+        extras = self.page.extras
+        if self.COMPATIBLE_HELP:
+            self.compatible = _check(
+                self.widget, extras, COMPATIBLE_LABEL, True, help=self.COMPATIBLE_HELP
+            )
         self.allow_bases = _check(
-            self.widget,
-            masters,
-            ALLOW_BASES_LABEL,
-            False,
-            help=AUTO_BASES_HELP,
+            self.widget, extras, ALLOW_BASES_LABEL, False, help=AUTO_BASES_HELP
         )
         self.allow_bases.setVisible(self.BASES)
-        self.write_note = QtGui.QLabel("", self.widget)
-        self.write_note.setWordWrap(True)
-        self.layout.addWidget(self.write_note)
-        self.controls()
-        hints = self.line()
-        self.hint_note = QtGui.QLabel("Hinted layers are skipped.", self.widget)
-        self.hint_note.setWordWrap(True)
-        hints.addWidget(self.hint_note, 1)
         self.allow_hinted = _check(
-            self.widget,
-            hints,
-            ALLOW_HINTED_LABEL,
-            False,
-            help=HINTED_HELP,
+            self.widget, extras, ALLOW_HINTED_LABEL, False, help=HINTED_HELP
         )
+        if self.REMOVE_HINTS:
+            self.add_remove_hints(extras)
+        extras.addStretch(1)
+
+    def add_remove_hints(self, layout: Any) -> None:
         self.remove_hints_button = _button(
             self.widget,
-            hints,
+            layout,
             "Remove PostScript hints",
             self.remove_hints,
             help="Removes PostScript hints immediately from the named glyphs in the chosen masters. Each layer has its own Undo step.",
         )
-        if self.COMPONENTS:
-            for signal in (
-                self.glyphs_field.textChanged,
-                self.all_masters.toggled,
-            ):
-                signal.connect(lambda *args: self.reset_selection())
         self.targets.writes.append(self.remove_hints_button)
-        self.targets.load(studio.glyphs)
-        self.table = fontui.glyph_table(list(self.COLUMNS), self.widget)
-        self.table.row_selected.connect(self.row_chosen)
-        self.layout.addWidget(studio.shell.embed(self.table), 1)
-        studio.views.append(self.refresh)
 
     def controls(self) -> None:  # pragma: no cover - overridden
         pass
 
+    def build_table(self) -> None:
+        self.table = fontui.glyph_table(list(self.COLUMNS), self.widget)
+        self.table.row_selected.connect(self.row_chosen)
+        self.layout.addWidget(self.page.embed(self.table), 1)
+        if self.TABLE_HELP:
+            set_help(self.table.view, "Results", self.TABLE_HELP)
+
     def line(self) -> Any:
-        layout = QtGui.QHBoxLayout()
-        self.layout.addLayout(layout)
+        """A row of settings. ``line.parentWidget()`` shows or hides it as a whole."""
+        layout = QtGui.QHBoxLayout(QtGui.QWidget(self.widget))
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(GAP)
+        self.layout.addWidget(layout.parentWidget())
+        self.lines.append(layout)
         return layout
+
+    # The action bar ----------------------------------------------------------
+    def set_operations(self, *operations: Operation, label: str = "Action") -> None:
+        """What Preview and Apply do. Two or more get a chooser above the settings."""
+        self.operations = operations
+        if len(operations) > 1:
+            line = self.line()
+            self.layout.insertWidget(0, line.parentWidget())
+            titles = [operation.label for operation in operations]
+            self.operation_box = _combo(self.widget, line, label, titles, help=(
+                "Choose what Preview Changes shows and the last button applies."))  # fmt: skip
+            self.operation_box.currentIndexChanged.connect(
+                lambda *args: self.operation_changed()
+            )
+        self.operation_changed()
+
+    def chosen_operation(self) -> Operation:
+        box = getattr(self, "operation_box", None)
+        return self.operations[max(0, _index(box)) if box is not None else 0]
+
+    def operation_changed(self) -> None:
+        chosen = self.chosen_operation()
+        for operation in self.operations:
+            for control in operation.controls:
+                control.setVisible(operation is chosen)
+        self.bind_actions(self.widget)
+
+    def bind_actions(self, page: Any) -> None:
+        operation = self.chosen_operation()
+        self.studio.shell.set_actions(
+            page,
+            refresh=self.studio.reload,
+            preview=lambda: self.guard(lambda: self.preview(operation.planner(), operation.action)),
+            apply=lambda: self.guard(lambda: self.run(operation.action, operation.planner())),
+            ready=self.gate.isEnabled,
+            apply_label=operation.label,
+        )  # fmt: skip
+        self.show_help()
+
+    def bar_help(self) -> tuple[str, str, str] | None:
+        """The help of Preview, and the title and help of Apply; None for a tab that only reads."""
+        if not self.operations:
+            return None
+        operation = self.chosen_operation()
+        return (
+            f"Shows the proposed {operation.subject} in the table and on the preview glyph. The font stays unchanged.",
+            operation.label,
+            f"Applies the {operation.subject} to the named glyphs in the chosen masters as one Undo step."
+            + (" " + ATTACHED_HELP if self.COMPONENTS else ""),
+        )
+
+    def show_help(self) -> None:
+        """The bar belongs to all tabs, so the tab in front writes the help of its buttons."""
+        shell = self.studio.shell
+        if _get(shell.tabs.currentWidget) != self.widget:
+            return
+        set_help(shell.refresh_button, "Refresh", REFRESH_HELP)
+        if texts := self.bar_help():
+            preview, title, apply = texts
+            set_help(shell.preview_button, "Preview Changes", preview)
+            set_help(shell.apply_button, title, apply)
 
     # Shared state ----------------------------------------------------------
     def names(self) -> list[str]:
         return self.targets.names()
 
     def every_master(self) -> bool:
-        return _on(self.all_masters)
+        return self.master_input.every()
 
     def bases_allowed(self) -> bool:
         return bool(self.BASES and _on(self.allow_bases))
@@ -248,33 +362,32 @@ class Tab:
         return names
 
     def refresh(self) -> None:
-        studio = self.studio
+        """Show the masters and the chosen one, which every tab of the window shares."""
+        studio, masters = self.studio, self.master_input
         if (
             self.COMPONENTS
             and not self.every_master()
-            and _get(self.master_box.currentText) != studio.master
+            and masters.current() != studio.master
         ):
             self.reset_selection()
-        self.master_box.blockSignals(True)
-        self.master_box.clear()
-        self.master_box.addItems(list(studio.masters))
-        if studio.master in studio.masters:
-            self.master_box.setCurrentIndex(studio.masters.index(studio.master))
-        self.master_box.blockSignals(False)
-        if not studio.master:
-            self.write_note.setText(NO_FONT)
-        else:
-            self.write_note.setText(
-                f"Only {studio.master} changes unless All masters is on."
-            )
-        self.table.set_rows(self.records)
+        if masters.all_names() != list(studio.masters):
+            masters.set_masters(studio.masters, studio.master)
+        elif studio.master in studio.masters:
+            masters.set_current(studio.master)
+        if self.table is not None:
+            self.table.set_rows(self.records)
 
     def _master_changed(self) -> None:
-        name = _get(self.master_box.currentText)
+        name = self.master_input.current()
         if name and name != self.studio.master and self.targets.valid:
             self.studio.set_glyphs(self.names())
             self.studio.choose_master(name)
             self.studio._refresh()
+            self.redraw()
+
+    def glyph_chosen(self, name: str) -> None:
+        """A click in the glyph list shows the glyph on the chosen master."""
+        self.row_chosen(name)
 
     def row_chosen(self, name: str, layer: Any = None) -> None:
         if not name:
@@ -283,6 +396,12 @@ class Tab:
             self.studio.master = layer
             self.studio._refresh()
         self.studio.show_glyph(name)
+        self.redraw()
+
+    def redraw(self) -> None:
+        """Draw the previewed change of the shown glyph again; loading a glyph clears it."""
+        if self.rows:
+            self.studio.ghost(self.rows)
 
     def selected_components(self) -> bool:
         return self.COMPONENTS
@@ -292,11 +411,13 @@ class Tab:
         self.enable_moves(True)
 
     def enable_moves(self, enabled: bool) -> None:
+        hints = getattr(self, "remove_hints_button", None)
         for button in self.targets.writes:
-            if button is not self.remove_hints_button:
+            if button is not hints:
                 button.setEnabled(enabled and self.targets.valid)
 
     def show_rows(self, rows: Sequence[Row]) -> None:
+        self.rows = list(rows)
         self.records = records(rows)
         self.table.set_rows(self.records)
         if self.COMPONENTS:
@@ -350,9 +471,10 @@ class Tab:
                                  allow_bases=self.bases_allowed(), allow_hinted=self.hinted_allowed(),
                                  selected_components=self.selected_components(),
                                  whole_layer=self.WHOLE_LAYER, preview_attachments=expected)  # fmt: skip
+        self.show_rows(self.studio.rows)
         if done:
             self._preview_attachments = None
-        self.show_rows(self.studio.rows)
+            self.rows = []  # the outline is written: nothing to draw over it
         if chosen:
             self.studio.show_glyph(chosen[0])
         return done
@@ -371,27 +493,6 @@ class Tab:
         self.studio.set_glyphs(names)
         return self.studio.remove_hints(names, all_masters=self.every_master())
 
-    def pair(
-        self, layout: Any, subject: str, planner: Callable[[], Planner], action: str
-    ) -> None:
-        """A "Preview …" and an apply button for one planner."""
-        _button(
-            self.widget,
-            layout,
-            f"Preview {subject}",
-            lambda: self.guard(lambda: self.preview(planner(), action)),
-            help=f"Shows the proposed {subject} in the table and on the preview glyph. The font stays unchanged.",
-        )
-        write = _button(
-            self.widget,
-            layout,
-            action[0].upper() + action[1:],
-            lambda: self.guard(lambda: self.run(action, planner())),
-            help=f"Applies the {subject} to the named glyphs in the chosen masters as one Undo step."
-            + (" " + ATTACHED_HELP if self.COMPONENTS else ""),
-        )
-        self.targets.writes.append(write)
-
 
 class TransformTab(Tab):
     """Scriptmix Transform: scale, skew, rotate and move about a chosen origin."""
@@ -407,8 +508,8 @@ class TransformTab(Tab):
             self.widget, line, "Scale y %", model.SCALE_RANGE, 100.0, 1
         )
         self.skew = _dspin(self.widget, line, "Skew °", model.SKEW_RANGE, 0.0)
-        self.rotate = _dspin(self.widget, line, "Rotate °", model.ROTATE_RANGE, 0.0)
         line = self.line()
+        self.rotate = _dspin(self.widget, line, "Rotate °", model.ROTATE_RANGE, 0.0)
         self.move_x = _dspin(self.widget, line, "Move x", model.MOVE_RANGE, 0.0)
         self.move_y = _dspin(self.widget, line, "Move y", model.MOVE_RANGE, 0.0)
         line = self.line()
@@ -452,7 +553,7 @@ class TransformTab(Tab):
             "Move anchors too",
             "Applies the same transformation to anchors in each layer.",
         )
-        self.pair(self.line(), "transform", self.planner, "transform")
+        self.set_operations(Operation("transform", self.planner, "transform"))
 
     def planner(self) -> Planner:
         lin = model.linear(
@@ -477,29 +578,28 @@ class SlantTab(Tab):
     WHOLE_LAYER = True
 
     def controls(self) -> None:
-        line = self.line()
+        line = angle = self.line()
         self.angle = _dspin(
             self.widget, line, "Slant angle °", model.SLANT_RANGE, model.SLANT_DEFAULT
         )
         self.italic = _button(self.widget, line, "Italic angle", self.use_italic)
-        line = self.line()
+        line = pivot = self.line()
         self.pivot = _combo(self.widget, line, "Pivot", model.PIVOTS, 1)
         self.anchors = _check(self.widget, line, "Slant anchors too", True)
-        self.pair(self.line(), "slant", self.planner, "slant")
-        line = self.line()
+        line = smart = self.line()
         self.smart_angle = _dspin(
             self.widget,
             line,
-            "Smart slant angle °",
+            "Slant angle °",
             model.SMART_RANGE,
             model.SLANT_DEFAULT,
         )
-        line = self.line()
+        line = spacing = self.line()
         self.sidebearings = _check(
             self.widget, line, "Keep sidebearings (adjust advance)", True
         )
         self.smart_anchors = _check(
-            self.widget, line, "Slant anchors too (smart)", True
+            self.widget, line, "Slant anchors too", True
         )
         set_help(
             self.angle,
@@ -536,7 +636,20 @@ class SlantTab(Tab):
             "Slant anchors too",
             "Moves anchors with the drawing, including the spacing adjustment.",
         )
-        self.pair(self.line(), "smart slant", self.smart_planner, "smart slant")
+        self.set_operations(
+            Operation(
+                "slant",
+                self.planner,
+                "slant",
+                (angle.parentWidget(), pivot.parentWidget()),
+            ),
+            Operation(
+                "smart slant",
+                self.smart_planner,
+                "smart slant",
+                (smart.parentWidget(), spacing.parentWidget()),
+            ),
+        )
 
     def refresh(self) -> None:
         super().refresh()
@@ -590,7 +703,7 @@ class RotateTab(Tab):
     BASES = False  # the originals always refused bases of automatic composites
 
     def controls(self) -> None:
-        line = self.line()
+        line = angle = self.line()
         self.angle = _dspin(
             self.widget,
             line,
@@ -603,8 +716,7 @@ class RotateTab(Tab):
             "Angle",
             "Rotates selected nodes and components about their shared centre in degrees. Positive angles turn counterclockwise.",
         )
-        self.pair(line, "rotation", self.planner, "rotate")
-        line = self.line()
+        line = presets = self.line()
         for degrees in model.PRESETS:
             for sign, word in ((1, "CCW"), (-1, "CW")):
                 write = _button(
@@ -615,13 +727,22 @@ class RotateTab(Tab):
                     help=f"Immediately rotates selected nodes and components {degrees}° {'clockwise' if sign < 0 else 'counterclockwise'} about their shared centre. Use Edit > Undo to reverse the rotation. {ATTACHED_HELP}",
                 )
                 self.targets.writes.append(write)
-        for axis in model.REFLECTIONS:
-            self.pair(
-                self.line(),
-                f"{axis} reflection",
-                lambda axis=axis: self.reflect_planner(axis),
-                f"reflect {axis}",
-            )
+        self.set_operations(
+            Operation(
+                "rotation",
+                self.planner,
+                "rotate",
+                (angle.parentWidget(), presets.parentWidget()),
+            ),
+            *(
+                Operation(
+                    f"{axis} reflection",
+                    lambda axis=axis: self.reflect_planner(axis),
+                    f"reflect {axis}",
+                )
+                for axis in model.REFLECTIONS
+            ),
+        )
 
     def preset(self, value: float) -> Any:
         """A preset button sets the angle and applies immediately, as in the original."""
@@ -644,4 +765,4 @@ TAB_CLASSES = (
     ("Rotate & reflect", RotateTab),
 )
 
-__all__ = ["TAB_CLASSES", "RotateTab", "SlantTab", "Tab", "TransformTab", "records"]
+__all__ = ["TAB_CLASSES", "Gate", "Operation", "RotateTab", "SlantTab", "Tab", "TransformTab", "records"]
