@@ -206,10 +206,11 @@ def test_editor_uses_resolved_slot_without_layer_name_and_refuses_instance(monke
     monkeypatch.setattr(capture.selection, "_document", lambda deadline: document)
     assert capture.selected(False, clock())[1] == ((glyph, bold),)
     assert capture.selected(True, clock())[1] == ((glyph, regular), (glyph, bold))
+    info.activeLayer = NS(name="#instance")
     info.isEditable = False
-    for all_layers in (False, True):
-        with pytest.raises(ValueError, match="instance"):
-            capture.selected(all_layers, clock())
+    with pytest.raises(ValueError, match="instance"):
+        capture.selected(False, clock())
+    assert capture.selected(True, clock())[1] == ((glyph, regular), (glyph, bold))
 
 
 def test_full_dependencies_all_layers_and_exact_font_order(monkeypatch):

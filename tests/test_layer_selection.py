@@ -183,5 +183,6 @@ def test_editor_uses_displayed_layer_and_refuses_uneditable_targets(source) -> N
     info.isEditable = True
     assert capture().occurrences[0].layer is source.bold
     info.isEditable = False
+    assert capture().occurrences[0].layer is source.bold
     with pytest.raises(ValueError, match="locked"):
-        capture()
+        api.capture(api.monotonic() + 2, editing=True)

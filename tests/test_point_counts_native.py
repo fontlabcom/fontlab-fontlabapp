@@ -60,6 +60,8 @@ def test_open_closed_cubic_quadratic_and_empty_paths(kinds, closed, expected):
 
 def test_all_foreground_layers_native_order_empty_layers_and_editor_repeats(domain):
     domain.workspace.activeFontPanel = None
+    domain.records[0].activeLayer = NS(id=17, name="#instance", isNull=False)
+    domain.records[0].isEditable = False
     auxiliary = NS(
         id=14,
         name="Auxiliary",

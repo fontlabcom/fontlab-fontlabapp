@@ -343,6 +343,9 @@ def test_palette_active_glyph_and_selection_key_follow_current_master():
     assert shown.layer is info.activeLayer
     assert resolve_source(info).layer is info.activeLayer
     assert palette_key(shown) != palette_key(named)
+    previous = palette_key(shown)
+    info.activeLayer.advanceWidth = 720
+    assert palette_key(shown) != previous, "FontLab reuses the same instance layer"
     info.activeLayer = None
     assert active_glyph(fontlab) is None
     assert resolve_source(info) is None
@@ -511,10 +514,10 @@ def test_same_named_instances_keep_their_own_component_geometry() -> None:
     source, _ = optional_source([])
     glyph = source.glyph
     glyph.package, glyph.isNull, glyph.activeLayer = source.package, False, source.layer
-    for layer_id, dx in ((501, 100), (502, 220)):
-        layer = optional_source([])[0].layer
+    layer = optional_source([])[0].layer
+    layer.name = "#instance"
+    for layer_id, dx in ((501, 100), (502, 220), (502, 340)):
         layer.id = layer_id
-        layer.name = "#instance"
         layer.shapes[1].transform = Affine(dx=dx)
         shown = resolve_source(NS(glyph=glyph, activeLayer=layer))
         shot = capture_optional(shown, [], include_components=True)

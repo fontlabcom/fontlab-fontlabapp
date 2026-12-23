@@ -225,7 +225,9 @@ def test_named_tabs_call_same_migrated_original_strategy(
     monkeypatch.setattr(
         editor.module.layer_selection,
         "capture",
-        lambda deadline: NS(occurrences=(NS(glyph_name="A", layer="reference"),)),
+        lambda deadline, *, editing: NS(
+            occurrences=(NS(glyph_name="A", layer="reference"),)
+        ),
     )
     title = "Outline Doctor" if key in editor.module.OUTLINE else "Curve Editor"
     operation = next(c for c in editor.module.checks(title) if c.key == key)
@@ -243,7 +245,7 @@ def test_conversion_missing_selection_is_note_and_source_context_is_reviewed(
 ):
     capture = NS(occurrences=())
     monkeypatch.setattr(
-        editor.module.layer_selection, "capture", lambda deadline: capture
+        editor.module.layer_selection, "capture", lambda deadline, *, editing: capture
     )
     route = importlib.import_module(
         "fontlabapp.fontui.outline_routes.curve_all_straights"
@@ -303,7 +305,9 @@ def test_straighten_route_keeps_mismatched_types_and_missing_selected_glyph(
     )
     assert "incompatible point types" in route.changes(target, reference)[0].new
     monkeypatch.setattr(
-        route.layer_selection, "capture", lambda deadline: NS(occurrences=())
+        route.layer_selection,
+        "capture",
+        lambda deadline, *, editing: NS(occurrences=()),
     )
     planner = route.ToolPanel.planner(NS())
     assert (

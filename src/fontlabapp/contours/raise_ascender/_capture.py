@@ -32,10 +32,7 @@ def selected(all_layers: bool, deadline: float) -> tuple:
                 if info is None or not (info.isSelected or info.isActive):
                     continue
                 glyph, layer = info.glyph, None
-                if all_layers:
-                    if not rows and hasattr(info, "activeLayer"):
-                        scripting.editable_layer(info)
-                else:
+                if not all_layers:
                     if not hasattr(info, "activeLayer") and not info.symbol.layerName:
                         raise ValueError(
                             "Selected editor slot has no explicit layer on this version of FontLab."

@@ -42,7 +42,13 @@ def four_slots(studio_qt, monkeypatch):  # noqa: F811
         pairs={m: {pair: -80} for m in package.masters},
     )
     writes = []
-    monkeypatch.setattr(module, "selection", NS(capture=lambda deadline: selection))
+    modes = []
+
+    def capture(deadline: float, *, editing: bool = False) -> NS:
+        modes.append(editing)
+        return selection
+
+    monkeypatch.setattr(module, "selection", NS(capture=capture))
     monkeypatch.setattr(
         module,
         "scripting",
@@ -81,6 +87,7 @@ def four_slots(studio_qt, monkeypatch):  # noqa: F811
         selection=selection,
         snapshot=snapshot,
         writes=writes,
+        modes=modes,
         qt=studio_qt,
     )
 
@@ -93,6 +100,7 @@ def test_steal_equalizes_measured_gaps(
     if not group_record_exists:
         four_slots.snapshot.pairs["Regular"].pop(key)
     result = four_slots.module.run(250)
+    assert four_slots.modes == [True, True]
     assert result["value"] == 25, "Reference gap 150 - target gap 100 - 25 kerning"
     assert list(four_slots.writes[0][0][1]["Regular"].values()) == [25]
     assert next(iter(four_slots.writes[0][0][1]["Regular"])) == (
@@ -290,6 +298,7 @@ def test_default_height_uses_shown_master_or_current_fallback(four_slots, monkey
     assert f.module.default_height(None) == 0
     f.package.master = "Bold"
     assert f.module.default_height(f.package) == 275 and calls == ["Regular"]
+    assert f.modes == [False]
     f.rows[0].layer.name = "Auxiliary"
     assert f.module.default_height(f.package) == 275 and calls[-1] == "Bold"
     f.selection.occurrences = ()

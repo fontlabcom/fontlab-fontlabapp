@@ -24,16 +24,20 @@ def presented_layer(info: Any, *, legacy_master: str | None = None) -> Any:
         return info.glyph.activeLayer
 
 
+class LayerEditRefused(ValueError):
+    """The displayed layer cannot be edited. Show the reason for each attempt."""
+
+
 def editable_layer(info: Any, *, legacy_master: str | None = None) -> Any:
     """Refuse a read-only occurrence before an editing command can target it."""
     if not getattr(info, "isEditable", True):
-        raise ValueError(
+        raise LayerEditRefused(
             "The displayed layer is an instance, locked or automatic. "
             "Choose an editable layer and try again."
         )
     layer = presented_layer(info, legacy_master=legacy_master)
     if layer is None or getattr(layer, "isNull", False):
-        raise ValueError(
+        raise LayerEditRefused(
             "The displayed layer disappeared. Choose a layer and try again."
         )
     return layer

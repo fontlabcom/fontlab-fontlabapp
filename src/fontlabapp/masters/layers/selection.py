@@ -16,6 +16,7 @@ from fontlabapp.core.scripting import (
     _require_selection_window,
     editable_layer,
     names_font_window_selection,
+    presented_layer,
 )
 
 
@@ -130,7 +131,10 @@ def _font_rows(document: _Document, deadline: float) -> tuple[LayerOccurrence, .
     return tuple(rows)
 
 
-def _editor_rows(document: _Document, deadline: float) -> tuple[LayerOccurrence, ...]:
+def _editor_rows(
+    document: _Document, deadline: float, editing: bool
+) -> tuple[LayerOccurrence, ...]:
+    resolve = editable_layer if editing else presented_layer
     rows = []
     for block in document.blocks:
         _check(deadline)
@@ -142,7 +146,7 @@ def _editor_rows(document: _Document, deadline: float) -> tuple[LayerOccurrence,
             glyph = info.glyph
             if glyph is None or glyph.isNull:
                 raise ValueError("A selected editor slot has no glyph.")
-            layer = editable_layer(info)
+            layer = resolve(info)
             rows.append(
                 _occurrence(document.package, glyph, layer, int(block.id), index)
             )
@@ -150,25 +154,26 @@ def _editor_rows(document: _Document, deadline: float) -> tuple[LayerOccurrence,
     return tuple(rows)
 
 
-def _read(deadline: float) -> LayerSelection:
+def _read(deadline: float, editing: bool) -> LayerSelection:
     document = _document(deadline)
-    rows = (_font_rows if document.context[2] == "font" else _editor_rows)(
-        document, deadline
-    )
+    if document.context[2] == "font":
+        rows = _font_rows(document, deadline)
+    else:
+        rows = _editor_rows(document, deadline, editing)
     _check(deadline)
     return LayerSelection(document.context, rows, document.carriers)
 
 
-def capture(deadline: float) -> LayerSelection:
+def capture(deadline: float, *, editing: bool = False) -> LayerSelection:
     """Return complete twice-read slot facts, or a diagnosed whole-call refusal.
 
-    Editor rows preserve repeated glyphs and require editable displayed layers
-    because editing commands use this selection directly. Font-window rows use
+    Reports can read any displayed layer. Writers pass ``editing=True`` to
+    reject read-only slots on both selection reads. Font-window rows use
     actual native selection on the current master. Qt modeless focus is ignored.
     No CurrentGlyph, selection/master writer, fgGlyph or fgPackage getter is used.
     Native calls cannot be preempted; checkpoints diagnose expiry on return.
     """
-    first, second = _read(deadline), _read(deadline)
+    first, second = _read(deadline, editing), _read(deadline, editing)
     if first != second or second.context != _document(deadline).context:
         raise ValueError(
             "Selected layers or their font/master/document changed; refresh."

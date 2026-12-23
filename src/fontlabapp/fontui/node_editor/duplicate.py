@@ -208,7 +208,7 @@ class DuplicatePanel(outline_panel.panel_type()):
         self._selected_occurrences = ()
         try:
             self._selection_snapshot = layer_selection.capture(
-                monotonic() + CAPTURE_SECONDS
+                monotonic() + CAPTURE_SECONDS, editing=True
             )
             self._selected_occurrences = self._selection_snapshot.occurrences
         except (ValueError, TimeoutError) as error:

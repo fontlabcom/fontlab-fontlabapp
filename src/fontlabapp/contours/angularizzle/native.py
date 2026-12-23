@@ -123,7 +123,7 @@ class NativeBackend:
         if self.provider is None:
             from fontlabapp.masters.layers.selection import capture
 
-            selection = capture(deadline)
+            selection = capture(deadline, editing=True)
         else:
             selection = self.provider(deadline)
         _check_deadline(deadline)

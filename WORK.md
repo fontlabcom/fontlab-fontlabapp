@@ -12,14 +12,14 @@ under `src/fontlabapp`, except for Plugmix.
 | Site | Decision |
 | --- | --- |
 | `core/scripting.py` | Share `presented_layer`, `editable_layer` and `set_layer_override`. |
-| `masters/layers/selection.py:144–145` | Check each displayed layer because writers use this selection directly. |
+| `masters/layers/selection.py:144–145` | Read displayed layers by default. Writers request `editing=True` for both reads. |
 | `masters/background/selection.py:50–51` | Check the first selected foreground occurrence only. |
 | `guides/perpendicular/selection.py:60–61` | Check the first selected guide target only. |
-| `masters/layers/navigation/native.py:81,141` | Navigate from the displayed layer, clear the copy's location and verify the resulting display. |
-| `plugins/snapshot.py:225–226` | Read the displayed layer for palettes and painting. Include layer identity in refresh and component cache keys. |
+| `masters/layers/navigation/native.py:81,141` | Compare public layer names and location coordinates separately from native data codes 96, 97 and 99. Verify the copied symbol and its neighbours. |
+| `plugins/snapshot.py:225–226` | Read the displayed layer for palettes and painting. Refresh reused instance layers on each poll and bypass the component and master caches for them. |
 | Plugmix `src/fontlab_plugmix/snapshot.py:116` | Resolve the same slot for palettes and painting. Use the displayed master's metrics and omit another master's zones. |
 | Both packages, `tool.py`, `general.py`, `palettes/apply.py` | Check editability before tool selection, edit planning and Step and Repeat. |
-| `contours/raise_ascender/_capture.py:36` | Resolve unnamed modern slots. Check the first target in All mode. Retain the old unnamed-slot refusal on legacy hosts. |
+| `contours/raise_ascender/_capture.py:36` | Check the displayed slot in Selected mode and the stored targets in All mode. Retain the old unnamed-slot refusal on legacy hosts. |
 | `objects/json_data.py:436` | Unchanged. CurrentGlyph supplies a FontGate glyph to wrap, without a text slot. |
 | `anchors/edit.py:158` | Unchanged. Dependency notification checks package glyphs by name, without text slots. |
 | `fontui/teaching_writers/node_table.py:92` | Unchanged. The context maps a FontGate ID to a package glyph. |
@@ -34,12 +34,16 @@ under `src/fontlabapp`, except for Plugmix.
 | `kerning/group_proof/native.py:130` | Clear locations for the proof master. |
 | `glyphs/case_coverage/proof.py:56` | Clear locations for each font's proof master. |
 
-Focused `./test.sh -q` passed 1,628 tests including the plugin suite. The paint
-spies now expect the slot's activeLayer read and still prohibit reading the
-shared glyph's activeLayer. The cache regression checks two layers named
-`#instance` with different component positions. Python 3.11 used a temporary
-uv cache and `HATCH_BUILD_NO_HOOKS=1` to avoid writes to read-only siblings.
-Independent source review passed. Live FontLab verification remains open.
+Fix round 1 reproduced the reported failures before each change. Coverage
+includes Point Counts on a read-only occurrence, navigation with QPointF
+data and a changed neighbour, reused instance geometry, and locked stored
+targets. Tool bridges show every expected refusal in the status bar. Step
+and Repeat returns refusal text without starting an edit.
+
+Focused `./test.sh -q -rs` passed 3,708 tests with one Qt deprecation warning.
+Python 3.11 used a temporary uv cache and `HATCH_BUILD_NO_HOOKS=1` to avoid
+writes to read-only siblings. Independent review passed for all seven fixes.
+Live FontLab verification remains open.
 
 ## 2026-11-24 — Release and planning review
 

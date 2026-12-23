@@ -593,7 +593,13 @@ def test_unchanged_open_input_colors_without_geometry_swaps(host):
 def test_default_provider_is_imported_lazily(host, monkeypatch):
     import fontlabapp.masters.layers.selection as provider
 
-    monkeypatch.setattr(provider, "capture", host.backend.provider)
+    read = host.backend.provider
+
+    def targets(deadline: float, *, editing: bool = False) -> NS:
+        assert editing
+        return read(deadline)
+
+    monkeypatch.setattr(provider, "capture", targets)
     monkeypatch.setattr(
         provider,
         "document_context",

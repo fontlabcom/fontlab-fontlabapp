@@ -75,7 +75,7 @@ def capture(*, area: bool = False) -> Snapshot:
     deadline = monotonic() + 2
     if area:
         unsigned_area(())  # Verify the optional dependency before any clearing.
-    selected = layer_selection.capture(deadline)
+    selected = layer_selection.capture(deadline, editing=True)
     if not selected.occurrences:
         raise ValueError("Select a glyph layer before selecting contours.")
     occurrence = selected.occurrences[0]

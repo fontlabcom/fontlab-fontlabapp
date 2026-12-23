@@ -95,6 +95,31 @@ def test_noop_ignores_pending_queue_and_automatic_writer_limits_without_history(
     assert not events
 
 
+def test_all_layers_checks_stored_layer_instead_of_displayed_instance(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    backend, layer, events, doc = setup(monkeypatch)
+    layer.isMaskLayer = False
+    layer.glyph.layers = (layer,)
+    info = NS(
+        glyph=layer.glyph,
+        isSelected=True,
+        activeLayer=NS(name="#instance"),
+        isEditable=False,
+    )
+    doc.context = (30, "Regular", "editor")
+    doc.blocks = (NS(glyphsCount=lambda: 1, getGlyphAt=lambda index: info),)
+    monkeypatch.setattr(capture.selection, "_document", lambda deadline: doc)
+    monkeypatch.setattr(api, "selected", capture.selected)
+    layer.isLocked = True
+    with pytest.raises(ValueError, match="Locked"):
+        backend.execute("10", True)
+    assert not events
+    layer.isLocked = False
+    assert backend.execute("10", True)["nodes"] == 1
+    assert layer.shapes[0].contours[0].nodes()[1].position.y() == 530
+
+
 def test_automatic_dependants_refuse_before_any_history(monkeypatch):
     backend, layer, events, _doc = setup(monkeypatch, auto=True)
     with pytest.raises(ValueError):

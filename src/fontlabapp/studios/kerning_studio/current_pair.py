@@ -26,7 +26,7 @@ kerning = kerning_tool_backends().batch
 
 def selected_pair() -> tuple[Any, Any, Any]:
     """Refuse nonadjacent, cross-master and auxiliary selected/active slots."""
-    captured = selection.capture(monotonic() + 2.0)
+    captured = selection.capture(monotonic() + 2.0, editing=True)
     package = current_package()
     rows = captured.occurrences
     if package is None or captured.context[0] != package.id:

@@ -248,6 +248,9 @@ def palette_key(
     """Read a cheap revision and node-selection key without a full snapshot."""
     if active is None:
         return None
+    if getattr(active.layer, "name", None) == "#instance":
+        # FontLab reuses this layer without changing the glyph revision.
+        return (object(),)
     if items is None:
         items = import_module("fontlabapp.qt.safe").qt_list
     revision = _revision(active.glyph)
@@ -270,8 +273,10 @@ def palette_key(
 
 
 def selected_layers() -> Any:
-    """Read the active Font/Glyph window selection through App's checked adapter."""
-    return import_module("fontlabapp.masters.layers.selection").capture(monotonic() + 2)
+    """Require editable targets for filter operations."""
+    return import_module("fontlabapp.masters.layers.selection").capture(
+        monotonic() + 2, editing=True
+    )
 
 
 def select_contours(
@@ -412,11 +417,15 @@ def _cached(
     """
     try:
         glyph = source.glyph
+        layer_name = str(source.layer.name)
+        if layer_name == "#instance" and kind in ("components", "masters"):
+            # A different location can have the same layer ID and revision.
+            return read(report or _raise)
         key = (
             kind,
             int(source.package.fgId),
             int(glyph.id),
-            str(source.layer.name),
+            layer_name,
             getattr(source.layer, "id", None),
             owner,
         )
@@ -614,8 +623,8 @@ def capture(
     read only when that is the current master; another master's zones need a
     paint-unsafe master switch. A source with a glyph also yields its
     identity and the opted-in data. Identity, components and masters are
-    cached per glyph revision (``_cached``; masters may lag until the glyph's
-    ``lastModified`` moves); background and kerning groups, whose edits may
+    cached per glyph revision, except for geometry on reused instance
+    layers. Background and kerning groups, whose edits may
     not move it, are read on every paint. ``requested(identity, groups)`` names glyphs for ``others``; it is asked
     only when identity was read and must not raise. ``report`` receives a
     failed read once and the field keeps its default; without ``report`` the

@@ -78,8 +78,9 @@ class Backend:
         if len(matches) != 1 or symbol.glyphIndex < 0 or symbol.ligatureIndex != 0:
             raise ValueError("Ambiguous or shaped source occurrence")
         index = matches[0]
-        if tokens((symbols[index],), self.user_area) != tokens(
-            (symbol,), self.user_area
+        axes = tuple(str(axis.shortName) for axis in package.axes)
+        if tokens((symbols[index],), self.user_area, axes) != tokens(
+            (symbol,), self.user_area, axes
         ):
             raise ValueError("Rendered occurrence differs from source symbol")
         glyph = active.glyph
@@ -94,9 +95,9 @@ class Backend:
         selected = (
             ()
             if selected_list is None
-            else tokens(selected_list.symbols(), self.user_area)
+            else tokens(selected_list.symbols(), self.user_area, axes)
         )
-        source = tokens(symbols, self.user_area)
+        source = tokens(symbols, self.user_area, axes)
         if selected.count(source[index]) > 1:
             raise ValueError("Ambiguous selected occurrence witness")
         binding = (
@@ -180,7 +181,7 @@ class Backend:
         after = self.capture(for_edit=False)
         expected = list(before.symbols)
         selected = list(expected[before.index])
-        selected[4] = freeze(dict(before.layers)[target])
+        selected[4] = freeze((dict(before.layers)[target], None))
         expected[before.index] = tuple(selected)
         expected_selected = tuple(
             tuple(selected) if item == before.symbols[before.index] else item

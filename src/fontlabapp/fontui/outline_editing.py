@@ -207,7 +207,7 @@ def checks(title: str) -> tuple[Check, ...]:
 
 
 def _conversion(module: Any, layer: Any, context: Any) -> list:
-    selected = layer_selection.capture(monotonic() + 2)
+    selected = layer_selection.capture(monotonic() + 2, editing=True)
     reference = next(
         (o.layer for o in selected.occurrences if o.glyph_name == context.glyph), None
     )
@@ -318,7 +318,7 @@ class OperationTab(FixTab):
                 )
         selected = None
         if self.check().key in ("curve_all_straights", "straighten_all_curves"):
-            source = layer_selection.capture(monotonic() + 2)
+            source = layer_selection.capture(monotonic() + 2, editing=True)
             selected = (source, tuple(snapshot(o.layer) for o in source.occurrences))
         return (
             tuple(self.names()),
