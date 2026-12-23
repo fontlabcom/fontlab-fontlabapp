@@ -37,7 +37,7 @@ def test_batch_when_opened_then_help_on_every_tab_and_selected_pair(
     assert_tabs_fit(shell)
     assert "Your settings stay the same" in shell.refresh_button.statusTip()
     assert shell.preview.text == "/A/period"
-    assert shell.tabs.count() == 6
+    assert shell.tabs.count() == 5 and shell.about.text()
     for index in range(shell.tabs.count()):
         shell.tabs.setCurrentIndex(index)
         assert missing_help(shell.widget) == []

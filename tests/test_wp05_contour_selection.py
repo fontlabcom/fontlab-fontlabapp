@@ -51,7 +51,7 @@ def studio(studio_qt, monkeypatch):
 
 def test_three_modes_preserve_original_selection_plans(studio):
     shell = studio.shell
-    assert shell.tabs.count() == 4
+    assert shell.tabs.count() == 3 and shell.about.text()
     for tab, expected in zip(
         shell.selection_tabs,
         (

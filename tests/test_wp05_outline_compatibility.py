@@ -66,8 +66,8 @@ def test_three_routes_are_real_tabs_and_preview_is_read_only(compatibility):
         "Contour Order View",
         "Make Compatible",
         "Node Statistics",
-        "About",
     ]
+    assert app.shell.about.text()
     order, stats = app.shell.read_tabs
     order.refresh()
     stats.refresh()

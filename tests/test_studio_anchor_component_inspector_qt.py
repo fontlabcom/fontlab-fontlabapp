@@ -54,10 +54,10 @@ def test_real_shell_tables_sort_numerically_and_close_children(studio_qt, monkey
     table.view.sortByColumn(1, studio_qt.QtCore.Qt.AscendingOrder)
     assert table.proxy.index(0, 1).data() == 2
     assert table.proxy.index(1, 1).data() == 10
-    assert app.splitter.indexOf(app.tabs) == 0
-    assert app.splitter.indexOf(app.preview_box) == 1
+    assert app.splitter.indexOf(app.preview_box) == 0
+    assert app.splitter.indexOf(app.tabs) == 1
     assert app.tabs.tabText(0) == "Anchors and Components"
-    assert app.tabs.tabText(1) == "About"
+    assert app.tabs.count() == 1 and app.about.text()
     assert app.apply_button.isHidden()
     assert app.refresh_button.isEnabled()
     assert app.preview.loaded[-1] == ("A", "public.default")

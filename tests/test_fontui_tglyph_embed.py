@@ -152,6 +152,17 @@ def test_factory_when_read_only_requested_then_editor_refuses_writes(tg_mod):  #
     window.close()
 
 
+def test_factory_when_embedded_read_only_then_real_text_view_refuses_writes(tg_mod):  # noqa: F811 - imported fixture
+    from fontlabapp import fontui
+
+    for view in (
+        fontui.metrics_preview(editable_font(), text="/a", read_only=True),
+        fontui.glyph_view(editable_font(), name="a", read_only=True),
+    ):
+        assert type(view).__name__ == "TText" and view.read_only is True
+        view.close()
+
+
 def test_factory_when_glyph_load_fails_then_partial_view_disconnects_and_stops_timer(
     tg_mod, monkeypatch
 ):  # noqa: F811

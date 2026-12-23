@@ -207,7 +207,7 @@ def test_revision_window_help_and_glyph_first_lists_on_open(monkeypatch):
     ]
     monkeypatch.setattr(native, "capture", lambda **kw: Snapshot(7, (a,)))
     old = owner.show(only="Report Glyph Set Differences")
-    assert old.tabs.count() == 2 and old.tabs.tabText(0) == "Glyph sets"
+    assert old.tabs.count() == 1 and old.tabs.tabText(0) == "Glyph sets"
     assert "Open another font" in old.snapshot_tabs[0].output.toPlainText()
 
 

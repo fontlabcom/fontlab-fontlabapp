@@ -316,7 +316,8 @@ def _type(tab, key, field, text):
 def test_window_when_opened_then_five_tabs_in_registry_order(ps):
     assert [
         ps.shell.tabs.tabText(i) for i in range(ps.shell.tabs.count())
-    ] == TITLES + ["About"]
+    ] == TITLES
+    assert ps.shell.about.text()
 
 
 def test_random_tab_when_seeded_then_deterministic_and_invalid_seed_status(ps):
@@ -809,7 +810,7 @@ def test_reopen_after_tab_import_without_font_has_no_blank_preview(ps):
         settings=lambda *args: Settings(),
     )
     ps.qt.owned.append(second)
-    assert second.tabs.count() == 6 and second.preview_box.isHidden()
+    assert second.tabs.count() == 5 and second.preview_box.isHidden()
     assert "Select glyphs" in second.status.text()
 
 

@@ -105,7 +105,8 @@ def test_assembly_when_source_routes_opened_then_reuses_original_tabs(
     studio_qt.owned.append(shell)
     assert [shell.tabs.tabText(i) for i in range(shell.tabs.count())] == [
         title for title, _ in module.ROUTES
-    ] + ["About"]
+    ]
+    assert shell.about.text()
     from PySide6.QtWidgets import QComboBox, QPlainTextEdit
     from fontlabapp.qt.help import missing_help
 

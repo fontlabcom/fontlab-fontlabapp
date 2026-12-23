@@ -492,15 +492,14 @@ def test_identity_studio_when_opened_then_every_tab_has_help(
         assert panels[2].table.rowCount() > 0, panels[2].status.text()
     if studio == "feature_explorer":
         assert panels[0].base.text == "b"
-    assert shell.tabs.count() <= 6
-    assert shell.tabs.tabText(shell.tabs.count() - 1) == "About"
+    assert shell.tabs.count() <= 5
+    assert shell.about.text()
     for index in range(shell.tabs.count()):
         shell.tabs.setCurrentIndex(index)
         assert missing_help(shell.widget) == [], shell.tabs.tabText(index)
         title = shell.tabs.tabText(index)
-        if title == "About" or (
-            studio == "feature_authoring" and title in ("Classes", "Code")
-        ):
+        assert shell.about.text()
+        if studio == "feature_authoring" and title in ("Classes", "Code"):
             assert shell.preview_button.isHidden() and shell.apply_button.isHidden()
         if index < len(shell.route_panels):
             route = shell.route_panels[index].route

@@ -27,6 +27,9 @@ def test_e01_when_each_profile_selected_then_tables_fit_refresh_and_close(
     modules = (
         "fontlabapp.fontui.lifecycle",
         "fontlabapp.fontui.table",
+        "fontlabapp.fontui.fly_page",
+        "fontlabapp.fontui.fly_windows",
+        "fontlabapp.fontui.fly",
         "fontlabapp.fontui.appshell",
         "fontlabapp.fontui.core_pythonqt_labs.app",
     )
@@ -45,13 +48,13 @@ def test_e01_when_each_profile_selected_then_tables_fit_refresh_and_close(
         monkeypatch.setattr(
             regexp_ui, "panel_type", lambda core, gui: panel_type(core_for_panel(), gui)
         )
-    shell_module = importlib.import_module(modules[2])
+    shell_module = importlib.import_module("fontlabapp.fontui.appshell")
     monkeypatch.setattr(
-        shell_module,
+        importlib.import_module("fontlabapp.fontui.fly_windows"),
         "available_geometry",
         lambda widget: ui.QtCore.QRect(0, 0, 1920, 1440),
     )
-    app = importlib.import_module(modules[3])
+    app = importlib.import_module("fontlabapp.fontui.core_pythonqt_labs.app")
     native = importlib.import_module("fontlabapp.glyphs.catalog.native")
     state = SimpleNamespace(rows=ROWS, calls=0, master="Regular")
 

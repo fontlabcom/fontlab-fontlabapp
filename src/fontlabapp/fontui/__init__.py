@@ -299,7 +299,21 @@ def glyph_view(
     label_prefix: str = "TGlyph",
     hint_check: Callable[..., Any] | None = None,
 ) -> Any:
-    """Return an owned TGlyph glyph view (``load``, ``refresh``, ``set_overlay``, ``highlight``)."""
+    """Return an owned glyph view (``load``, ``refresh``, ``set_overlay``, ``highlight``).
+
+    An embedded view is a ``TText``; ``controls=True`` gives the ``TGlyph`` editor window.
+    """
+    if not controls:
+        return text_view(
+            font,
+            parent,
+            name=name,
+            layer=layer,
+            mode="glyph",
+            read_only=read_only,
+            label_prefix=label_prefix,
+            hint_check=hint_check,
+        )
     cls = _load("tglyph").TGlyph
     owner = cls.__new__(cls)
     try:
@@ -314,6 +328,22 @@ def glyph_view(
             hint_check=hint_check,
             read_only=read_only,
         )
+    except BaseException:
+        if hasattr(owner, "widget"):
+            owner.close()
+        raise
+    return owner
+
+
+def text_view(font: Any, parent: Any = None, **options: Any) -> Any:
+    """Return an owned ``TText``: the preview for a glyph, a line or many lines.
+
+    ``text=`` starts with text, ``name=`` with a glyph; see ``fontlabapp.fontui.ttext``.
+    """
+    cls = _load("ttext").TText
+    owner = cls.__new__(cls)
+    try:
+        cls.__init__(owner, font, parent, **options)
     except BaseException:
         if hasattr(owner, "widget"):
             owner.close()
@@ -358,10 +388,20 @@ def metrics_preview(
     hint_check: Callable[..., Any] | None = None,
     read_only: bool = False,
 ) -> Any:
-    """Return an owned TMetrics text preview (``set_text``, ``set_layer``, ``set_view``, ``highlight_pair``).
+    """Return an owned text preview (``set_text``, ``set_layer``, ``set_view``, ``highlight_pair``).
 
-    ``read_only=True`` refuses every metric and kerning write (a pure proof preview).
+    A read-only one without controls is a ``TText``; otherwise ``TMetrics``, whose
+    fields and keys write metrics and kerning.
     """
+    if read_only and not controls:
+        return text_view(
+            font,
+            parent,
+            text=text or "",
+            layer=layer,
+            label_prefix=label_prefix,
+            hint_check=hint_check,
+        )
     cls = _load("tmetrics").TMetrics
     owner = cls.__new__(cls)
     try:
@@ -485,6 +525,7 @@ __all__ = [
     "transform_editor",
     "viewport",
     "write_kerning",
+    "text_view",
 ]
 
 

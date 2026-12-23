@@ -20,6 +20,9 @@ APP = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
 MODULES = (
     "fontlabapp.fontui.lifecycle",
     "fontlabapp.fontui.table",
+    "fontlabapp.fontui.fly_page",
+    "fontlabapp.fontui.fly_windows",
+    "fontlabapp.fontui.fly",
     "fontlabapp.fontui.appshell",
 )
 
@@ -35,7 +38,10 @@ def replace_text(field: QtWidgets.QLineEdit, text: str) -> None:
 
 def assert_tabs_fit(shell):
     """The opening splitter must leave room for every tab, without scroll arrows."""
-    bar = shell.tabs.tabBar()
+    bar = shell.strip
+    if bar.isHidden():  # one page shows no titles, so there is nothing to scroll
+        assert shell.tabs.count() <= 1, f"{shell.title} hides its tab titles"
+        return
     needed, available = bar.sizeHint().width(), bar.width()
     assert needed <= available, (
         f"{shell.title} needs {needed} px and has {available} px"

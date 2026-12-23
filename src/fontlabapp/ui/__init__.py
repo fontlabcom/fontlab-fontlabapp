@@ -15,7 +15,19 @@ from importlib import import_module
 from typing import Any
 
 __all__ = [
+    "DETAIL",
+    "FILLED",
+    "FlyDialog",
+    "FlyPage",
+    "FlyPalette",
+    "FlyWidget",
+    "GlyphInput",
+    "Line",
+    "MasterInput",
     "OwnedWidget",
+    "SPACING",
+    "TText",
+    "TextStyle",
     "compact",
     "compact_dialog",
     "compact_layout",
@@ -31,6 +43,18 @@ __all__ = [
     "split_view",
 ]
 _EXPORTS = {
+    "DETAIL": "fontlabapp.fontui.ttext_model",
+    "FILLED": "fontlabapp.fontui.ttext_model",
+    "FlyDialog": "fontlabapp.fontui.fly_windows",
+    "FlyPage": "fontlabapp.fontui.fly_page",
+    "FlyPalette": "fontlabapp.fontui.fly_windows",
+    "FlyWidget": "fontlabapp.fontui.fly",
+    "GlyphInput": "fontlabapp.fontui.fly_page",
+    "Line": "fontlabapp.fontui.ttext_model",
+    "MasterInput": "fontlabapp.fontui.fly_page",
+    "SPACING": "fontlabapp.fontui.ttext_model",
+    "TText": "fontlabapp.fontui.ttext",
+    "TextStyle": "fontlabapp.fontui.ttext_model",
     "OwnedWidget": "fontlabapp.qt.widgets",
     "compact": "fontlabapp.qt.compact",
     "compact_dialog": "fontlabapp.qt.compact",

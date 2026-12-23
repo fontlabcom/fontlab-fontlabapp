@@ -104,8 +104,8 @@ def test_outline_shell_actions_preview_and_cleanup(opened, monkeypatch):
             shell.tabs.tabText(i).replace("&&", "&") for i in range(shell.tabs.count())
         ] == [
             *module.TITLES,
-            "About",
         ]
+        assert shell.about.text()
         assert len(shell._actions) == 1
         shell.tabs.setCurrentIndex(module.TITLES.index("Placeholders"))
         panel = shell.derived_glyphs_tool.views[0].__self__
@@ -203,7 +203,7 @@ def test_outline_all_modes_have_help_and_guarded_component_writes(opened, monkey
         package=lambda: app.pkg, font=lambda: "font", preview=lambda *_: None
     )
     try:
-        assert shell.tabs.count() == 6
+        assert shell.tabs.count() == 5 and shell.about.text()
         assert_tabs_fit(shell)
         for index in range(shell.tabs.count()):
             shell.tabs.setCurrentIndex(index)

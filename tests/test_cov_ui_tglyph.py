@@ -18,6 +18,9 @@ OWN_MODULES = (
     "fontlabapp.fontui.tmetrics",
     "fontlabapp.fontui.tmetrics_model",
     "fontlabapp.fontui.livesync",
+    "fontlabapp.fontui.ttext",
+    "fontlabapp.fontui.ttext_paint",
+    "fontlabapp.fontui.ttext_bar",
 )
 MODIFIERS = {
     "ShiftModifier": 0x02000000,
@@ -53,7 +56,8 @@ class Painter(fq.FakeWidget):
 def tg_mod(monkeypatch):
     handle = fq.install(monkeypatch)
     for name in OWN_MODULES:
-        monkeypatch.delitem(sys.modules, name, raising=False)
+        monkeypatch.setitem(sys.modules, name, None)  # undone: no fake-bound module stays
+        monkeypatch.delitem(sys.modules, name)
         fq._forget_on_parent(name, monkeypatch)
     handle.qt.QtGui.QPainter = Painter
     metrics = SimpleNamespace(ascent=10, descent=3, width=lambda text: 6 * len(text))

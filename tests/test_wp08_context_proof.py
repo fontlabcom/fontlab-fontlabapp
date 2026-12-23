@@ -63,8 +63,8 @@ def test_context_shell_has_named_tabs_read_only_preview_and_bottom_actions(studi
     assert [shell.tabs.tabText(i) for i in range(value(shell.tabs, "count"))] == [
         "Between",
         "Surround",
-        "About",
     ]
+    assert shell.about.text()
     assert missing_help(shell.widget) == []
     assert "Pedro Arilla" in value(shell.about, "text")
     for index, original in enumerate((between, surround)):
@@ -81,8 +81,9 @@ def test_context_shell_has_named_tabs_read_only_preview_and_bottom_actions(studi
             shell.refresh_button.click()
             assert calls == [original.make(key, options).preview(0)]
             assert missing_help(shell.widget) == []
-    shell.tabs.setCurrentIndex(2)
+    shell.show_about()
     assert missing_help(shell.widget) == []
+    shell.about_box.hide()
     shell.close()
 
 

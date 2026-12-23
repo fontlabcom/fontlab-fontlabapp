@@ -76,6 +76,7 @@ def test_ui_package_exports_exactly_the_declared_factories_and_services():
         "metrics_window",
         "remove_hints",
         "glyph_view",
+        "text_view",
         "anchor_component_studio",
         "category_report",
         "owned_panel_type",
@@ -301,16 +302,25 @@ def test_cleanup_service_retains_failed_owner_and_original_error():
 
 
 @pytest.mark.parametrize(
-    "factory,module,member",
+    "factory,options,module,member",
     [
-        ("glyph_view", "tglyph", "TGlyph"),
-        ("metrics_preview", "tmetrics", "TMetrics"),
+        ("glyph_view", {"read_only": True}, "ttext", "TText"),
+        ("glyph_view", {"controls": True, "read_only": True}, "tglyph", "TGlyph"),
+        ("metrics_preview", {"read_only": True}, "ttext", "TText"),
+        (
+            "metrics_preview",
+            {"controls": True, "read_only": True},
+            "tmetrics",
+            "TMetrics",
+        ),
+        ("text_view", {}, "ttext", "TText"),
     ],
 )
 @pytest.mark.parametrize("built_widget", [False, True])
 def test_preview_factory_when_construction_interrupted_then_closes_owned_widget_only(
     monkeypatch,
     factory,
+    options,
     module,
     member,
     built_widget,
@@ -330,11 +340,15 @@ def test_preview_factory_when_construction_interrupted_then_closes_owned_widget_
         def close(self):
             closed.append(self)
 
+    loads = []
     monkeypatch.setattr(
-        ui, "_load", lambda name: SimpleNamespace(**{member: Interrupted})
+        ui,
+        "_load",
+        lambda name: loads.append(name) or SimpleNamespace(**{member: Interrupted}),
     )
     with pytest.raises(KeyboardInterrupt) as caught:
-        getattr(ui, factory)("font", read_only=True)
+        getattr(ui, factory)("font", **options)
+    assert loads == [module]
     assert caught.value is error
     assert len(closed) == int(built_widget)
 

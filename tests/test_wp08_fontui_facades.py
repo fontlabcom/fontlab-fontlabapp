@@ -6,9 +6,10 @@ from types import SimpleNamespace
 import pytest
 
 
+@pytest.mark.parametrize("controls", [False, True], ids=["embedded", "controls"])
 @pytest.mark.parametrize("stage", ["success", "before-widget", "after-widget"])
 def test_metrics_preview_preserves_read_only_binding_and_cleans_partial_widget(
-    monkeypatch, stage
+    monkeypatch, stage, controls
 ):
     import fontlabapp.fontui as fontui
 
@@ -31,11 +32,15 @@ def test_metrics_preview_preserves_read_only_binding_and_cleans_partial_widget(
 
     def load(name):
         loads.append(name)
-        return SimpleNamespace(TMetrics=Preview)
+        return SimpleNamespace(TMetrics=Preview, TText=Preview)
 
     monkeypatch.setattr(fontui, "_load", load)
     options = dict(
-        text="/A /A", layer="Bold", controls=False, hint_check=hint, read_only=True
+        text="/A /A",
+        layer="Bold",
+        controls=controls,
+        hint_check=hint,
+        read_only=True,
     )
     if stage == "success":
         preview = fontui.metrics_preview(font, parent, **options)
@@ -45,16 +50,21 @@ def test_metrics_preview_preserves_read_only_binding_and_cleans_partial_widget(
         with pytest.raises(RuntimeError, match=stage.replace("-", " ")):
             fontui.metrics_preview(font, parent, **options)
         assert len(closed) == (stage == "after-widget")
-    assert loads == ["tmetrics"]
-    assert calls == [
-        (
-            (font, parent, None, "/A /A"),
-            dict(
-                controls=False,
-                layer="Bold",
-                label_prefix="TMetrics",
-                hint_check=hint,
-                read_only=True,
-            ),
-        )
-    ]
+    embedded = (
+        (font, parent),
+        dict(
+            text="/A /A", layer="Bold", label_prefix="TMetrics", hint_check=hint
+        ),
+    )  # a TText is read-only by default
+    window = (
+        (font, parent, None, "/A /A"),
+        dict(
+            controls=True,
+            layer="Bold",
+            label_prefix="TMetrics",
+            hint_check=hint,
+            read_only=True,
+        ),
+    )
+    assert loads == (["tmetrics"] if controls else ["ttext"])
+    assert calls == [window if controls else embedded]

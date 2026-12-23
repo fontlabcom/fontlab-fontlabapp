@@ -216,7 +216,7 @@ def text(widget):
 
 
 # ---------------------------------------------------------------- shell, registry, parity
-def test_show_when_opened_then_six_tabs_tglyph_preview_and_masters(opened):
+def test_show_when_opened_then_five_tabs_tglyph_preview_and_masters(opened):
     app = opened(history_type=lambda shell: t14.Forbidden())
     assert app.studio.TAB_TITLES == (
         "Composites",
@@ -225,8 +225,8 @@ def test_show_when_opened_then_six_tabs_tglyph_preview_and_masters(opened):
         "Nested",
         "Brackets",
     )
-    assert app.shell.tabs.count() == 6
-    assert app.shell.tabs.tabText(5) == "About"
+    assert app.shell.tabs.count() == 5
+    assert app.shell.about.text()
     assert list(app.panels) == list(app.studio.TAB_TITLES)
     assert app.tool.app == "Component Audit"
     assert app.tool.masters == ["Regular", "Bold"]

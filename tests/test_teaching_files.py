@@ -49,8 +49,8 @@ def test_search_profiles_sort_numerically_and_activate_stored_paths(
     assert [shell.tabs.tabText(i) for i in range(shell.tabs.count())] == [
         "Text search",
         "Bytes profile",
-        "About",
     ]
+    assert shell.about.text()
     for owner in shell.children:
         panel = owner.panel
         panel.directory.setEditText(str(tmp_path))
@@ -79,8 +79,8 @@ def test_image_profiles_keep_original_controls(files, tmp_path):
     assert [shell.tabs.tabText(i) for i in range(shell.tabs.count())] == [
         "Full viewer",
         "Bounded zoom",
-        "About",
     ]
+    assert shell.about.text()
     path = tmp_path / "reference.png"
     image = qt.QtGui.QImage(20, 20, qt.QtGui.QImage.Format_ARGB32)
     image.fill(qt.QtGui.QColor("red"))

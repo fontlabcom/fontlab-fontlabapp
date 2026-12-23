@@ -87,8 +87,8 @@ def test_shell_has_four_embedded_tasks_read_only_preview_and_owned_close(ui):
         "Duplicate nodes",
         "Two handles",
         "Coordinates",
-        "About",
     ]
+    assert shell.about.text()
     assert ui.views[0].options["read_only"] and not ui.views[0].options["controls"]
     panels = [p for p in shell.children if isinstance(p, module.PanelOwner)]
     assert len(panels) == 2

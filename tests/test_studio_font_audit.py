@@ -813,12 +813,12 @@ def test_show_when_opened_then_six_tabs_in_order(fa):
         "Coverage",
         "Empty",
         "Unreferenced",
-        "About",
     ]
     assert fa.shell.preview is fa.preview
     from fontlabapp.studios import font_audit
 
-    assert font_audit.register_tabs() == tuple(titles[:-1])
+    assert font_audit.register_tabs() == tuple(titles)
+    assert fa.shell.about.text()
     assert len(font_audit.registry.tabs(font_audit.APP)) == 5  # idempotent
 
 

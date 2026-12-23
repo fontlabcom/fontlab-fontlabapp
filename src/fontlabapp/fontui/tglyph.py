@@ -308,7 +308,7 @@ class TGlyph(Owned):
         self.canvas.update()
 
     def _size(self) -> tuple[float, float]:
-        return float(self.canvas.width), float(self.canvas.height)
+        return float(_value(self.canvas, "width")), float(_value(self.canvas, "height"))
 
     def _fit_canvas(self) -> None:
         """Leave the guide names clear of the fitted outline and its points."""
@@ -615,6 +615,19 @@ class TGlyph(Owned):
         self.panning = None
         return True
 
+    def paint(self, canvas: Any) -> None:
+        """Draw the view on ``canvas``."""
+        paint(self, canvas)
+
+    def resized(self) -> None:
+        """The canvas has a new size: fit again unless the user zoomed or panned."""
+        if not self.closed and not self.model.view.adjusted:
+            self.fit()
+
+    def double_click(self, x: float, y: float, button: Any, modifiers: Any = 0) -> None:
+        """A double click is a press here; TText opens the glyph under the pointer."""
+        self.press(x, y, button, modifiers)
+
     def close(self) -> None:
         """Stop following, drop the font, then disconnect everything owned."""
         if self._close_complete:
@@ -676,7 +689,16 @@ def create_canvas(owner: TGlyph, parent: Any) -> Any:
 
     class Canvas(QtGui.QWidget):
         def paintEvent(self, event: Any) -> None:
-            paint(owner, self)
+            owner.paint(self)
+
+        def mouseDoubleClickEvent(self, event: Any) -> None:
+            try:
+                owner.double_click(
+                    *_event_xy(event), event.button(), event.modifiers()
+                )
+            except Exception as error:
+                owner.fail(error)
+            event.accept()
 
         def mousePressEvent(self, event: Any) -> None:
             try:
@@ -709,8 +731,7 @@ def create_canvas(owner: TGlyph, parent: Any) -> Any:
 
         def resizeEvent(self, event: Any) -> None:
             try:
-                if not owner.closed and not owner.model.view.adjusted:
-                    owner.fit()
+                owner.resized()
             except Exception as error:
                 owner.fail(error)
 
@@ -753,7 +774,7 @@ def paint(owner: TGlyph, canvas: Any) -> None:
         painter = QtGui.QPainter(canvas)
         painter.setRenderHint(QtGui.QPainter.Antialiasing)
         colors = _canvas_colors(canvas, COLORS)
-        painter.fillRect(canvas.rect, QtGui.QColor(colors["background"]))
+        painter.fillRect(_value(canvas, "rect"), QtGui.QColor(colors["background"]))
         model = owner.model
         data = model.data
         if data is None:
@@ -807,10 +828,10 @@ def _paint_metrics(
     font = _font_metrics(canvas)
     ascent, descent = _value(font, "ascent"), _value(font, "descent")
     levels = sorted((view.to_screen(0.0, y)[1], label) for label, y in metrics.lines())
-    visible = [(y, label) for y, label in levels if 0 <= y <= canvas.height]
+    visible = [(y, label) for y, label in levels if 0 <= y <= _value(canvas, "height")]
     for level, label in visible:
         painter.setPen(_pen(colors["baseline" if label == "baseline" else "guide"]))
-        painter.drawLine(QtCore.QLineF(0.0, level, canvas.width, level))
+        painter.drawLine(QtCore.QLineF(0.0, level, _value(canvas, "width"), level))
 
     # Leave room for the remaining labels even when several guides coincide.
     painter.setPen(_pen(colors["baseline"]))
@@ -820,7 +841,7 @@ def _paint_metrics(
         text_y = level - descent - 1
         if text_y - ascent < next_top:
             text_y = max(level + 1, next_top) + ascent
-        text_y = min(text_y, canvas.height - descent - (len(visible) - i - 1) * step)
+        text_y = min(text_y, _value(canvas, "height") - descent - (len(visible) - i - 1) * step)
         painter.drawText(QtCore.QPointF(4.0, text_y), label)
         next_top = text_y + descent + 1
 
@@ -882,7 +903,7 @@ def _segment(path: Any, view: Any, offs: list[Any], end: Any) -> None:
 
 
 def _paint_contours(
-    painter: Any, view: Any, contours: Any, fill: str, line: str
+    painter: Any, view: Any, contours: Any, fill: str | None, line: str
 ) -> None:
     if not contours:
         return
@@ -953,7 +974,7 @@ def _paint_points(painter: Any, model: TGlyphModel, colors: dict[str, str]) -> N
 
 
 def _paint_anchors(
-    painter: Any, model: TGlyphModel, canvas: Any, colors: dict[str, str]
+    painter: Any, model: Any, canvas: Any, colors: dict[str, str]
 ) -> None:
     view = model.view
     font = _font_metrics(canvas)
@@ -964,7 +985,7 @@ def _paint_anchors(
     )
     for anchor in model.data.anchors:
         x, y = view.to_screen(anchor.x, anchor.y)
-        if not (0 <= x <= canvas.width and 0 <= y <= canvas.height):
+        if not (0 <= x <= _value(canvas, "width") and 0 <= y <= _value(canvas, "height")):
             continue
         painter.setPen(_pen(colors["anchor"]))
         painter.setBrush(_brush(None))
@@ -973,10 +994,10 @@ def _paint_anchors(
         painter.drawLine(QtCore.QLineF(x, y - size, x, y + size))
         width = advance(anchor.name)
         tx, ty = x + size, y - size
-        if tx + width > canvas.width:
+        if tx + width > _value(canvas, "width"):
             tx, ty = x - size - width, y + size + ascent
-        tx = max(1, min(tx, canvas.width - width - 1))
-        ty = max(ascent, min(ty, canvas.height - descent))
+        tx = max(1, min(tx, _value(canvas, "width") - width - 1))
+        ty = max(ascent, min(ty, _value(canvas, "height") - descent))
         for guide in guides:
             if ty - ascent <= guide <= ty + descent and guide >= ascent + descent + 1:
                 ty = guide - descent - 1

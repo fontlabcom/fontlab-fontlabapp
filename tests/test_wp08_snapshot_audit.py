@@ -53,8 +53,9 @@ def test_show_when_routes_given_then_one_tab_each_with_rendered_text(audit):
     module, env = audit
     log = []
     shell = module.show_snapshots("Audit", routes(log), "about")
-    titles = [shell.tabs.tabText(i) for i in range(3)]
-    assert titles == ["One", "Two", "About"]
+    titles = [shell.tabs.tabText(i) for i in range(shell.tabs.count())]
+    assert titles == ["One", "Two"]
+    assert shell.about.text() == "about"
     first, second = shell.snapshot_tabs
     assert first.output.toPlainText() == "a|b" and second.output.toPlainText() == "z"
     assert first.output.isReadOnly() and first.report == ("a", "b")
@@ -279,8 +280,9 @@ def test_geometry_tabs_fit_and_credits_have_separate_lines(audit):
         label = tab.description
         assert label.height() >= label.heightForWidth(label.width()), tab.title
 
-    shell.tabs.setCurrentWidget(shell.about)
+    shell.show_about()
     env.app.processEvents()
+    assert shell.about.isVisible()
     assert shell.about.height() >= shell.about.heightForWidth(shell.about.width())
     lines = shell.about.text().splitlines()
     names = (
@@ -329,7 +331,7 @@ def test_geometry_tabs_help_selection_and_opening_one_handle_layer(audit, monkey
     )
     shell = owner.show()
     assert calls == []
-    assert shell.tabs.count() == 7
+    assert shell.tabs.count() == 6 and shell.about.text()
     assert "Refresh" in shell.status.text()
     assert "displayed layer" in shell.snapshot_tabs[0].description.text()
     for i in range(shell.tabs.count()):
@@ -367,7 +369,7 @@ def test_geometry_tabs_help_selection_and_opening_one_handle_layer(audit, monkey
     assert shell.status.text() == "Stale proof"
     assert "whole font" in shell.refresh_button.statusTip()
     old = owner.show(only="Point Counter (Master Layers)")
-    assert old.tabs.tabText(0) == "Master points" and old.tabs.count() == 2
+    assert old.tabs.tabText(0) == "Master points" and old.tabs.count() == 1
     assert calls[-1] == "master"
 
 
@@ -405,6 +407,7 @@ def test_geometry_open_contours_selects_only_scanned_font(audit, monkeypatch):
     assert "1 open contour" in shell.status.text()
     tab.select_button.click()
     assert "no longer current" in shell.status.text()
+    shell.add_page("Other")  # a second tab to leave and return to
     shell.tabs.setCurrentIndex(1)
     shell.tabs.setCurrentIndex(0)
     assert "no longer current" in shell.status.text()

@@ -37,14 +37,44 @@ def test_shell_when_preview_disconnect_fails_then_retry_completes(
             "insertWidget",
             "addTab",
             "setVisible",
+            "setDrawBase",
+            "setExpanding",
+            "setAccessibleName",
+            "setHandleWidth",
+            "setSpacing",
+            "setDocumentMode",
+            "setCheckable",
+            "setWordWrap",
+            "setAutoRaise",
+            "setMinimumWidth",
+            "setTextInteractionFlags",
+            "setOpenExternalLinks",
+            "setStatusTip",
+            "setToolTip",
+            "setWhatsThis",
+            "addStretch",
         },
     )
     monkeypatch.setattr(fq, "SIGNALS", fq.SIGNALS | {"currentChanged"})
     monkeypatch.setattr(
         fq.FakeWidget, "currentWidget", lambda self: None, raising=False
     )
-    monkeypatch.delitem(sys.modules, "fontlabapp.fontui.appshell", raising=False)
-    fq._forget_on_parent("fontlabapp.fontui.appshell", monkeypatch)
+    monkeypatch.setattr(fq.FakeWidget, "count", 0, raising=False)
+    for flag, bit in (("AlignRight", 2), ("AlignTop", 32)):
+        monkeypatch.setattr(fq.FakeWidget, flag, bit, raising=False)
+    monkeypatch.setattr(
+        fq.FakeWidget, "tabBar", lambda self: fq.FakeWidget(), raising=False
+    )
+    monkeypatch.setattr(
+        fq.FakeWidget, "indexOf", lambda self, widget: -1, raising=False
+    )
+    names = [
+        f"fontlabapp.fontui.{n}"
+        for n in ("fly_page", "fly_windows", "fly", "appshell")
+    ]
+    for name in names:
+        monkeypatch.delitem(sys.modules, name, raising=False)
+        fq._forget_on_parent(name, monkeypatch)
     shell = importlib.import_module("fontlabapp.fontui.appshell").AppShell(
         "Retry", preview=kind
     )
@@ -80,5 +110,6 @@ def test_shell_when_preview_disconnect_fails_then_retry_completes(
         shell.close()
         assert len(attempts) == 2
     finally:
-        sys.modules.pop("fontlabapp.fontui.appshell", None)
-        fq._forget_on_parent("fontlabapp.fontui.appshell")
+        for name in names:
+            sys.modules.pop(name, None)
+            fq._forget_on_parent(name)

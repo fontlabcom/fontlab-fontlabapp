@@ -48,18 +48,20 @@ def test_open_and_reopen_without_font_explains_every_tab(open_tools):
             "Copy to background",
             "Selection to all glyphs",
             "Transform",
-            "About",
         ]
-        for i in range(4):
+        assert shell.about.text()
+        for i in range(shell.tabs.count()):
             shell.tabs.setCurrentIndex(i)
             assert shell.widget.width() >= max(
                 560, shell.widget.minimumSizeHint().width()
             )
             assert missing_help(shell.widget) == []
             assert not shell.apply_button.isEnabled()
-            if i < 3:
-                shell.preview_button.click()
-                assert shell.status.text() == "Open a font first."
+            shell.preview_button.click()
+            assert shell.status.text() == "Open a font first."
+        shell.show_about()
+        assert missing_help(shell.widget) == []
+        shell.about_box.hide()
         shell.close()
 
 
@@ -105,7 +107,9 @@ def test_selection_keeps_preview_only_for_wrong_window(open_tools, font, monkeyp
     page = shell.children[1]
     assert "Regular" in page.output.toPlainText()
     assert shell.status.text() == "3 layers will change."
-    shell.tabs.setCurrentIndex(3)
+    shell.show_about()
+    shell.about_box.hide()
+    shell.tabs.setCurrentIndex(2)
     shell.tabs.setCurrentIndex(1)
     assert shell.status.text() == "3 layers will change."
     assert "1 selected contour" in page.output.toPlainText()

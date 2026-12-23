@@ -466,7 +466,6 @@ def test_show_when_opened_then_every_tab_has_help_and_selection(opened):
         "Decompose",
         "Position",
         "Locks",
-        "About",
     ]
     assert app.panels["Build"].dumped.toPlainText() == "A+acute=Aacute\n"
     assert "Undo" in app.shell.apply_button.statusTip()

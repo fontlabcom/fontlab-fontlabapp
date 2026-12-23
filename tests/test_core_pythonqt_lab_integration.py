@@ -45,6 +45,9 @@ def test_drag_lab_when_preview_clicked_then_metrics_receives_profile_text(
     qt.QtGui.QSpinBox = SpinBox
     for name in (
         "fontlabapp.fontui.lifecycle",
+        "fontlabapp.fontui.fly_page",
+        "fontlabapp.fontui.fly_windows",
+        "fontlabapp.fontui.fly",
         "fontlabapp.fontui.appshell",
         "fontlabapp.fontui.tmetrics",
         "fontlabapp.fontui.core_pythonqt_labs.app",

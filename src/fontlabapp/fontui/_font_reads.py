@@ -73,6 +73,13 @@ class FontReads:
         self.font = font
         self._memo: dict[str, Any] = {}
         self.kerning_master: str | None = None  # None: the font's default master
+        self._base: FontReads | None = None  # shares every read but the kerning
+
+    def for_master(self, name: str | None) -> FontReads:
+        """A view with the kerning of master ``name`` that shares all other reads."""
+        view = FontReads(self.font)
+        view.kerning_master, view._base = name, self
+        return view
 
     def reset(self) -> None:
         """Forget every remembered read; the next read asks the font again.
@@ -99,6 +106,8 @@ class FontReads:
             LOG.debug("FontReads.reset: font refresh skipped: %s", error)
 
     def _read(self, key: str, read: Callable[[], Any]) -> Any:
+        if self._base is not None and "kerning" not in key and key != "unresolved_pairs":
+            return self._base._read(key, read)
         memo = self._memo
         if key not in memo:
             memo[key] = read()
@@ -113,6 +122,23 @@ class FontReads:
     def __getitem__(self, name: str) -> Any:
         """The font's glyph object, asked once per name; a missing name is asked again."""
         return self._read(f"glyph:{name}", lambda: self.font[name])
+
+    def unicode_names(self) -> dict[int, str]:
+        """``{Unicode: glyph name}``; the first glyph with a value keeps it."""
+
+        def read() -> dict[int, str]:
+            from .shaping import _glyph_rows
+
+            rows = _glyph_rows(self)
+            if rows is None:
+                rows = {n: (tuple(self[n].unicodes or ()), 0) for n in self.keys()}
+            found: dict[int, str] = {}
+            for name, (codes, _width) in rows.items():
+                for code in codes:
+                    found.setdefault(int(code), name)
+            return found
+
+        return self._read("unicode_names", read)
 
     def __iter__(self) -> Iterator[Any]:
         return (self[name] for name in self.keys())

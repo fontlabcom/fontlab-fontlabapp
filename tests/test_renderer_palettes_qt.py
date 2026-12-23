@@ -116,6 +116,8 @@ def owner_for(module, metrics):
             closed=False,
         )
         assert model.data.contours
+        owner.paint = lambda canvas: module.paint(owner, canvas)
+        owner.resized = lambda: module.TGlyph.resized(owner)
     owner.fail = errors.append
     return owner, errors
 

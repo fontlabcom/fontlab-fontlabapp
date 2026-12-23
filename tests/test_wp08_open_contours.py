@@ -173,6 +173,7 @@ def test_select_when_native_refuses_then_reason_shown(mods, monkeypatch):
     assert shell.status.text() == "stale font"
     monkeypatch.setattr(native, "select", lambda r: ["a"])
     shell.snapshot_tabs[0].select()
+    shell.add_page("Other")  # a second tab to leave and return to
     shell.tabs.setCurrentIndex(1)
     shell.tabs.setCurrentIndex(0)
     assert shell.status.text() == model.summary(report)

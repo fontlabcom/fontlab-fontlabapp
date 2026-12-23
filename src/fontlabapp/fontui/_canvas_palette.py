@@ -38,7 +38,7 @@ def _paint_hint(painter: _Any, canvas: _Any, text: str, colors: dict[str, str]) 
     from PythonQt import QtCore, QtGui
 
     painter.setPen(QtGui.QPen(QtGui.QColor(colors.get("hint", "#808080"))))
-    painter.drawText(canvas.rect, QtCore.Qt.AlignCenter, text)
+    painter.drawText(_value(canvas, "rect"), QtCore.Qt.AlignCenter, text)
 
 
 # The preview still works; the tooltip keeps the compiler's own words.

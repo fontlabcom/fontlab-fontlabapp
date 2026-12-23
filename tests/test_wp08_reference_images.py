@@ -28,7 +28,8 @@ def test_shell_when_opened_then_embeds_original_read_only_image_workflow(
     viewer = shell.images.viewer
     assert viewer.part == 2 and not viewer.isWindow()
     assert shell.preview_kind is None and shell.apply_button.isHidden()
-    assert shell.tabs.tabText(0) == "Image" and shell.tabs.tabText(1) == "About"
+    assert shell.tabs.tabText(0) == "Image" and shell.tabs.count() == 1
+    assert shell.about.text()
     image = module.QtGui.QImage(120, 80, module.QtGui.QImage.Format_ARGB32)
     image.fill(module.QtGui.QColor("red"))
     path = tmp_path / "reference.png"

@@ -66,7 +66,7 @@ def test_metadata_lab_keeps_three_real_panels_and_refuses_unsaved_refresh(
         )
     shell = app.show("Font Metadata Lab")
     panels = [child.panel for child in shell.children]
-    assert shell.tabs.count() == 4
+    assert shell.tabs.count() == 3 and shell.about.text()
     assert all(not panel.isWindow() for panel in panels)
     assert panels[0].preview.toPlainText()
     shell.tabs.setCurrentIndex(2)
@@ -283,11 +283,11 @@ def test_writer_lab_factory_preserves_actions_and_cleans_failed_preview(
         host, "require_current_preview", lambda shell: actions.append("target checked")
     )
     shell = app.show("Layer Transfer Lab")
-    assert [shell.tabs.tabText(i) for i in range(3)] == [
+    assert [shell.tabs.tabText(i) for i in range(shell.tabs.count())] == [
         "Layer copies",
         "Metric comparison",
-        "About",
     ]
+    assert shell.about.text()
     panel = shell.children[0].panel
     assert panel.close_button.isHidden() and not panel.close_button.isEnabled()
     panel.master_table.sortItems(4)

@@ -51,7 +51,8 @@ def test_consolidated_browser_when_opened_then_persistence_and_groups(studio_qt)
     shell = show(package=lambda: None, font=lambda: None, consolidated=True)
     try:
         titles = [shell.tabs.tabText(i) for i in range(shell.tabs.count())]
-        assert titles == ["Pairs", "Classes", "Exceptions", "Masters", "Energy", "About"]
+        assert shell.about.text()
+        assert titles == ["Pairs", "Classes", "Exceptions", "Masters", "Energy"]
         assert any(
             type(v.__self__).__name__ == "PersistencePanel"
             for v in shell.kerning_tool.views
@@ -87,8 +88,8 @@ def test_consolidated_batch_when_opened_then_five_mapped_tabs(studio_qt):  # noq
             "Remove small",
             "Clamp",
             "Copy masters",
-            "About",
         ]
+        assert shell.about.text()
     finally:
         shell.close()
 
@@ -105,8 +106,8 @@ def test_consolidated_studio_when_opened_then_mapped_tabs_and_frozen_font(studio
             "Selection",
             "Pair Editor",
             "Punctuation",
-            "About",
         ]
+        assert shell.about.text()
         current[0] = object()
         import pytest
 

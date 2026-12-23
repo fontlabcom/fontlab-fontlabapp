@@ -341,7 +341,7 @@ def test_shape_shell_captures_font_and_closes_failed_assembly(studio_qt, monkeyp
         package=lambda: state.package, font=lambda: "font", preferences={}
     )
     try:
-        assert shell.tabs.count() == 6
+        assert shell.tabs.count() == 5 and shell.about.text()
         assert previews[-1]["read_only"]
         state.package = NS(id=2)
         with pytest.raises(ValueError, match="font changed"):
@@ -401,7 +401,7 @@ def test_shape_window_help_and_selection(opened, monkeypatch, studio_qt, selecti
     )
     studio_qt.owned.append(shell)
     assert_tabs_fit(shell)
-    assert shell.tabs.count() == 6
+    assert shell.tabs.count() == 5 and shell.about.text()
     if selection != "valid":
         panels = [view.__self__ for view in shell.shape_generators_tool.views]
         for task in panels:

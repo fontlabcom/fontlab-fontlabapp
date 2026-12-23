@@ -217,8 +217,8 @@ def test_native_composition_when_transform_then_all_seven_exact_tasks(compositio
         "Smart slant",
         "Rotate && reflect",
         "Ascenders",
-        "About",
     ]
+    assert shell.about.text()
     shell.tabs.setCurrentIndex(3)
     action = shell.tabs.currentWidget().findChild(c.module.QtGui.QComboBox, "operation")
     assert [action.itemText(i) for i in range(action.count())] == [

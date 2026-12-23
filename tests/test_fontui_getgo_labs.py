@@ -54,8 +54,8 @@ def test_tabs_actions_and_controls_keep_parameters(lab):
     assert [shell.tabs.tabText(i) for i in range(shell.tabs.count())] == [
         "Width edits",
         "Audit",
-        "About",
     ]
+    assert shell.about.text()
     assert panel.parameters() == {"scale": 1.1}
     assert not panel.ready()
     shell._run_action("apply")
@@ -156,7 +156,9 @@ def test_writer_refresh_never_writes_and_about_switch_keeps_drafts(lab, monkeypa
     monkeypatch.setattr(panel, "capture", lambda: calls.append("capture"))
     panel.refresh()
     assert calls == ["capture"]
-    shell.tabs.setCurrentIndex(2)
+    shell.show_about()
+    shell.about_box.hide()
+    shell.tabs.setCurrentIndex(1)
     shell.tabs.setCurrentIndex(0)
     assert panel.inputs["scale"].text() == "1.1"
     panel.provider.run = lambda *args: {"nested": {"a": [1, 2]}}

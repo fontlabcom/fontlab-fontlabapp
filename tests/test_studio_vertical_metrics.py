@@ -432,7 +432,8 @@ def font_writes(app):
 def test_show_when_opened_then_six_tabs_tmetrics_preview_and_masters(opened):
     app = opened()
     assert [app.shell.tabs.tabText(i) for i in range(app.shell.tabs.count())] == [
-        "Metrics table", "Calculate", "Zones", "Italic angle", "Diagram", "Overview", "About"]  # fmt: skip
+        "Metrics table", "Calculate", "Zones", "Italic angle", "Diagram", "Overview"]  # fmt: skip
+    assert app.shell.about.text()
     assert (
         app.shell.preview is app.preview
         and ("set_layer", "Regular") in app.preview.calls
@@ -1312,7 +1313,7 @@ def test_demo_when_run_then_opens_or_reports_error(monkeypatch):
 @pytest.mark.parametrize(
     "entry,title,titles",
     [
-        ("show_font_metrics", "Font Metrics", ("Metrics table", "Calculate", "About")),
+        ("show_font_metrics", "Font Metrics", ("Metrics table", "Calculate")),
         (
             "show_vertical_metrics",
             "Vertical Metrics",
@@ -1323,7 +1324,6 @@ def test_demo_when_run_then_opens_or_reports_error(monkeypatch):
                 "Italic angle",
                 "Diagram",
                 "Overview",
-                "About",
             ),
         ),
     ],

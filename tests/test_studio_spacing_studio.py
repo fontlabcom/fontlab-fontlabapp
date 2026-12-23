@@ -835,8 +835,9 @@ def tab(ss, index):
 
 def test_show_when_opened_then_four_tabs_and_current_master(ss):
     titles = [ss.shell.tabs.tabText(i) for i in range(ss.shell.tabs.count())]
-    assert titles == ["Sidebearings", "Reference", "Italic", "Strings", "About"]
-    assert titles[:-1] == list(ss.studios.TAB_TITLES)
+    assert titles == ["Sidebearings", "Reference", "Italic", "Strings"]
+    assert titles == list(ss.studios.TAB_TITLES)
+    assert ss.shell.about.text()
     assert ("set_layer", "Regular") in ss.preview.calls
     side = tab(ss, 0)
     assert side.write_note.text() == "Writes go to Regular unless All masters is on."

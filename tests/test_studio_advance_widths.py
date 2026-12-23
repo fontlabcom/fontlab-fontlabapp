@@ -253,8 +253,8 @@ def test_show_when_opened_then_five_tabs_preview_and_current_master(opened):
         "Tabular",
         "Marks",
         "Chart",
-        "About",
     ]
+    assert app.shell.about.text()
     assert (
         app.shell.preview is app.preview
         and ("set_layer", "Regular") in app.preview.calls

@@ -163,8 +163,8 @@ def test_hint_window_actions_and_owned_close(studio_qt, monkeypatch):  # noqa: F
     assert [shell.tabs.tabText(i) for i in range(shell.tabs.count())] == [
         "Autohint",
         "Remove hints",
-        "About",
     ]
+    assert shell.about.text()
     tab = next(child for child in shell.children if isinstance(child, app.HintTab))
     from fontlabapp.qt.help import missing_help
 

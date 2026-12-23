@@ -365,6 +365,7 @@ def test_all_when_listed_then_matches_public_factories(ui):
             "metrics_window",
             "remove_hints",
             "glyph_view",
+            "text_view",
             "anchor_component_studio",
             "category_report",
             "owned_panel_type",

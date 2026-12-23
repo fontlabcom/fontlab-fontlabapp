@@ -241,8 +241,8 @@ def test_show_when_opened_then_registry_tabs_and_first_preview(ps):
         "Word finder",
         "Waterfall",
         "By master",
-        "About",
     ]
+    assert ps.shell.about.text()
     assert ps.shell.preview is ps.preview
     texts = [text for _name, text in ps.preview.calls]
     assert texts[-1] == texts[0]

@@ -58,12 +58,13 @@ def test_lab_when_built_then_tabs_preview_and_owned_state(labs, monkeypatch, key
     qt.owned.append(app)
     assert app.preview_kind == kind
     assert app.tabs.tabText(0) == "First"
-    assert app.tabs.tabText(1) == "About"
+    assert app.tabs.count() == 1 and app.about.text()
     assert seen[0][0] == "captured" and seen[0][1]["read_only"]
     assert app.apply_button.isHidden()
     assert app.preview is not None
     first = app.children[1]
-    app.tabs.setCurrentIndex(1)
+    app.show_about()
+    app.about_box.hide()
     app.tabs.setCurrentIndex(0)
     assert app.children[1] is first
     app.close()

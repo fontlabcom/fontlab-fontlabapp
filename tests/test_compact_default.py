@@ -282,6 +282,9 @@ def test_editor_demo_when_built_in_real_qt_then_total_outer_inset_is_six(
         "fontlabapp.fontui",
         "fontlabapp.fontui.lifecycle",
         "fontlabapp.fontui.table",
+        "fontlabapp.fontui.fly_page",
+        "fontlabapp.fontui.fly_windows",
+        "fontlabapp.fontui.fly",
         "fontlabapp.fontui.appshell",
     }
     for name in [
@@ -367,6 +370,9 @@ def test_src_window_shapes_when_built_in_dialog_then_total_outer_inset_is_six(
         "fontlabapp.fontui",
         "fontlabapp.fontui.lifecycle",
         "fontlabapp.fontui.table",
+        "fontlabapp.fontui.fly_page",
+        "fontlabapp.fontui.fly_windows",
+        "fontlabapp.fontui.fly",
         "fontlabapp.fontui.appshell",
     }
     for name in [
@@ -525,6 +531,9 @@ def test_add_tab_when_kerning_panel_is_built_by_its_real_class_then_wrapper_six_
         not in {
             "fontlabapp.fontui.lifecycle",
             "fontlabapp.fontui.table",
+            "fontlabapp.fontui.fly_page",
+            "fontlabapp.fontui.fly_windows",
+            "fontlabapp.fontui.fly",
             "fontlabapp.fontui.appshell",
         }
     ]:

@@ -11,6 +11,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from _studio_qt import studio_qt  # noqa: F401 - fixture
 
 
 EXPORTS = {
@@ -35,6 +36,18 @@ EXPORTS = {
         "create_dialog": "qt.widgets",
         "create_panel": "qt.widgets",
         "create_widget": "qt.widgets",
+        "DETAIL": "fontui.ttext_model",
+        "FILLED": "fontui.ttext_model",
+        "FlyDialog": "fontui.fly_windows",
+        "FlyPage": "fontui.fly_page",
+        "FlyPalette": "fontui.fly_windows",
+        "FlyWidget": "fontui.fly",
+        "GlyphInput": "fontui.fly_page",
+        "Line": "fontui.ttext_model",
+        "MasterInput": "fontui.fly_page",
+        "SPACING": "fontui.ttext_model",
+        "TText": "fontui.ttext",
+        "TextStyle": "fontui.ttext_model",
     },
     "ui.dialogs": {
         "create_dialog": "qt.widgets",
@@ -224,8 +237,21 @@ def test_facade_when_imported_then_sources_stay_unloaded(facade, exports):
 
 
 @pytest.mark.parametrize("facade,exports", EXPORTS.items())
-def test_facade_when_resolved_then_exports_are_original_objects(facade, exports):
+def test_facade_when_resolved_then_exports_are_original_objects(
+    facade, exports, request, monkeypatch
+):
     module = importlib.import_module(f"fontlabapp.{facade}")
+    if facade == "ui":  # the fly classes import PythonQt, which only FontLab has
+        request.getfixturevalue("studio_qt")
+        fontui = importlib.import_module("fontlabapp.fontui")
+        bound = ("tglyph", "tmetrics", "ttext", "ttext_paint", "ttext_bar")
+        for cache, key in (
+            *((sys.modules, f"fontlabapp.fontui.{name}") for name in bound),
+            *((vars(fontui), name) for name in bound),
+            *((vars(module), name) for name in exports),
+        ):
+            monkeypatch.setitem(cache, key, None)  # undone: nothing Qt-bound stays
+            monkeypatch.delitem(cache, key)
     assert set(module.__all__) == set(exports)
     assert len(module.__doc__.splitlines()) >= 7
     for name, source in exports.items():

@@ -1,0 +1,169 @@
+# this_file: tests/test_fontui_ttext_model.py
+"""TText model: line notation, masters per line and glyph, kerning, layout and selection."""
+
+import pytest
+from _tmetrics_fakes import TwoLayerFont
+
+from fontlabapp.fontui.ttext_model import (
+    MARGIN,
+    Line,
+    TextStyle,
+    TTextModel,
+    parse_line,
+)
+
+KNOWN = ["Bold", "Bold Condensed", "Regular"]
+
+
+def model(*lines, font=None, **settings):
+    made = TTextModel(font or TwoLayerFont())
+    for key, value in settings.items():
+        made.settings = made.settings.__class__(**{key: value})
+    made.set_lines(lines)
+    return made
+
+
+@pytest.mark.parametrize(
+    ("text", "runs"),
+    [
+        ("AV", [(None, False, ["A", "V"])]),
+        ("/A /V", [(None, True, ["A", "V"])]),
+        ("/A/V", [(None, True, ["A", "V"])]),
+        ("A/V.sc A", [(None, False, ["A"]), (None, True, ["V.sc"]), (None, False, ["A"])]),
+        ("/A@Bold/V", [("Bold", True, ["A"]), (None, True, ["V"])]),
+        ("/A@Bold Condensed V", [("Bold Condensed", True, ["A"]), (None, False, ["V"])]),
+        ("/A@New V", [("New", True, ["A"]), (None, False, ["V"])]),
+        ("a//b", [(None, False, ["a", "/", "b"])]),
+        ("a/", [(None, False, ["a", "/"])]),
+        ("", []),
+    ],
+)
+def test_parse_when_mixed_notation_then_runs(text, runs):
+    assert parse_line(Line(text), KNOWN) == runs
+
+
+def test_parse_when_layer_per_glyph_then_text_notation_wins():
+    line = Line("A/V@Bold A", layer="Regular", layers=("Bold", "Regular"))
+    assert [r[0] for r in parse_line(line, KNOWN)] == ["Bold", "Bold", "Regular"]
+
+
+def test_line_when_other_master_then_its_width_and_outline():
+    made = model(Line("A"), Line("A", layer="Bold"))
+    first, second = made.placed
+    assert (first.cell.width, second.cell.width) == (600, 700)
+    assert first.key != second.key
+    assert made.outline(first).bounds != made.outline(second).bounds
+
+
+def test_glyph_when_master_changes_in_line_then_no_kerning_there():
+    font = TwoLayerFont()
+    plain = model("AV", font=font)
+    mixed = model("/A/V@Bold", font=font)
+    assert plain.placed[0].cell.kern == -80
+    assert mixed.placed[0].cell.kern == 0
+    assert mixed.placed[1].x == mixed.placed[0].cell.width
+    assert [p.layer for p in mixed.placed] == [None, "Bold"]
+
+
+def test_character_when_beside_name_then_still_kerned():
+    made = model("A/V")
+    assert [p.name for p in made.placed] == ["A", "V"]
+    assert made.placed[0].cell.kern == -80
+
+
+def test_layer_when_unknown_then_status_names_it():
+    assert "Layer Heavy is not in this font" in model("/A@Heavy").status
+
+
+def test_layout_when_one_line_then_grows_with_the_pane():
+    made = model("AV")
+    small, large = made.layout(900, 100), made.layout(900, 300)
+    assert large.scale > small.scale * 2
+    assert len(large.baselines) == 1
+    assert all(MARGIN <= x < 900 for x, _ in large.origins)
+
+
+def test_layout_when_long_text_then_breaks_and_fits():
+    made = model("AV" * 60)
+    placed = made.layout(600, 300)
+    assert len(placed.baselines) > 1
+    assert placed.height == 300
+    right = max(
+        x + item.span * placed.scale
+        for item, (x, _) in zip(made.placed, placed.origins, strict=True)
+    )
+    assert right <= 600 - MARGIN + 0.5
+
+
+def test_layout_when_lines_then_each_starts_a_row():
+    made = model(Line("A"), Line("A", layer="Bold"), Line("V"))
+    placed = made.layout(600, 300)
+    assert placed.row_lines == (0, 1, 2)
+    assert len({y for _, y in placed.origins}) == 3
+
+
+def test_layout_when_too_much_text_then_scrolls_at_readable_size():
+    placed = model("AV" * 900).layout(300, 100)
+    assert placed.scale * 1000 == pytest.approx(24)
+    assert placed.height > 100
+
+
+def test_layout_when_fixed_size_then_used():
+    assert model("AV").layout(600, 300, size=48).scale == pytest.approx(0.048)
+
+
+def test_layout_when_rtl_then_first_glyph_at_the_right():
+    made = model("AV", direction="rtl")
+    placed = made.layout(600, 200)
+    order = [made.placed[i].name for i in range(2)]
+    assert order == ["V", "A"]
+    assert placed.origins[1][0] > placed.origins[0][0]
+
+
+def test_select_when_hit_and_keys_then_moves():
+    made = model("AV")
+    placed = made.layout(600, 200)
+    x, y = placed.origins[1]
+    assert made.item_at(placed, x + 5, y - 5) == 1
+    assert made.item_at(placed, 599, y - 5) is None
+    made.move("home")
+    assert made.selected == 0
+    made.move("right")
+    assert made.selected == 1
+    assert made.find_pair("A", "V") == 1
+    assert made.find_pair("V", "A") is None
+
+
+def test_empty_when_no_text_or_font_then_no_error():
+    assert model("").placed == ()
+    assert model("").layout(100, 100).origins == ()
+    made = TTextModel(None)
+    made.set_lines(["A"])
+    assert made.status == "No font"
+    assert not made.move("left")
+
+
+def test_fingerprint_when_other_layer_changes_then_differs():
+    font = TwoLayerFont()
+    made = model(Line("A", layer="Bold"), font=font)
+    before = made.fingerprint()
+    font.ufo.layers["Bold"]["A"].width = 710
+    made.forget()
+    made.reshape()
+    assert made.fingerprint() != before
+
+
+@pytest.mark.parametrize("bad", [{"fill": "red"}, {"outline": "x"}, {"opacity": 2}])
+def test_style_when_unknown_value_then_refused(bad):
+    with pytest.raises(ValueError):
+        TextStyle(**bad)
+
+
+def test_wrap_when_words_then_breaks_after_a_space():
+    from fontlabapp.fontui.ttext_model import _wrap
+
+    spaces = [False, False, True, False, False, True]
+    assert _wrap([1, 1, 1, 1, 1, 1], 4, spaces) == [0, 0, 0, 1, 1, 1]
+    assert _wrap([1, 1, 1], 2, [False, False, True]) == [0, 0, 0]
+    assert _wrap([5, 5, 5], 7) == [0, 1, 2]
+    assert _wrap([9], 2) == [0]

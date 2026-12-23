@@ -1868,17 +1868,42 @@ def test_glyph_view_when_loaded_then_tglyph_built_or_closed(monkeypatch):
         def close(self):
             made.append("closed")
 
-    monkeypatch.setattr(fontui, "_load", lambda name: SimpleNamespace(TGlyph=TGlyph))
+    class TText:
+        def __init__(self, font, parent, **kwargs):
+            if font == "bad":
+                raise RuntimeError("no glyph")
+            made.append((font, parent, kwargs))
+
+    monkeypatch.setattr(
+        fontui, "_load", lambda name: SimpleNamespace(TGlyph=TGlyph, TText=TText)
+    )
     view = fontui.glyph_view(
         "font", "parent", name="A", layer="Bold", label_prefix=APP_LABEL
     )
-    assert isinstance(view, TGlyph)
-    assert (
-        made[0][:4] == ("font", "A", "Bold", "parent")
-        and made[0][4]["controls"] is False
+    assert isinstance(view, TText)
+    assert made[0][:2] == ("font", "parent")
+    assert made[0][2] == dict(
+        name="A",
+        layer="Bold",
+        mode="glyph",
+        read_only=False,
+        label_prefix=APP_LABEL,
+        hint_check=None,
     )
     with pytest.raises(RuntimeError):
         fontui.glyph_view("bad")
+
+    made.clear()
+    window = fontui.glyph_view(
+        "font", "parent", name="A", layer="Bold", controls=True, label_prefix=APP_LABEL
+    )
+    assert isinstance(window, TGlyph)
+    assert (
+        made[0][:4] == ("font", "A", "Bold", "parent")
+        and made[0][4]["controls"] is True
+    )
+    with pytest.raises(RuntimeError):
+        fontui.glyph_view("bad", controls=True)
 
 
 def test_registry_when_imported_then_five_tabs_registered_once():

@@ -139,7 +139,7 @@ def test_tabs_help_no_font_or_selection(studio_qt, isolated_studio_modules):  # 
 
     shell = show(package=lambda: None)
     studio_qt.owned.append(shell)
-    for i, title in enumerate(("Copy", "Edit", "Create", "Clear", "About")):
+    for i, title in enumerate(("Copy", "Edit", "Create", "Clear")):
         shell.tabs.setCurrentIndex(i)
         assert shell.widget.width() >= shell.widget.minimumSizeHint().width()
         assert shell.tabs.tabText(i) == title
@@ -147,6 +147,7 @@ def test_tabs_help_no_font_or_selection(studio_qt, isolated_studio_modules):  # 
         assert not shell.apply_button.isEnabled()
         if i < 4:
             assert "Open a font" in shell.status.text()
+    assert shell.about.text()
     assert missing_help(shell.widget) == []
 
 

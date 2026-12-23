@@ -247,7 +247,8 @@ def test_show_when_opened_then_six_tabs_preview_and_current_master(opened):
         app = opened(name)
         assert [
             app.shell.tabs.tabText(i) for i in range(app.shell.tabs.count())
-        ] == titles + ["About"]
+        ] == titles
+        assert app.shell.about.text()
         assert (
             app.shell.preview is app.preview
             and ("set_layer", "Regular") in app.preview.calls

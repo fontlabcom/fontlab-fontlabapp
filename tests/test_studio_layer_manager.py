@@ -506,7 +506,7 @@ def text(widget):
 
 
 # ---------------------------------------------------------------- shell, registry, parity
-def test_show_when_opened_then_five_task_tabs_about_preview_and_masters(opened):
+def test_show_when_opened_then_five_task_tabs_preview_and_masters(opened):
     app = opened(history_type=lambda shell: Forbidden())
     assert app.studio.TAB_TITLES == (
         "Copy",
@@ -520,7 +520,7 @@ def test_show_when_opened_then_five_task_tabs_about_preview_and_masters(opened):
     assert app.tool.masters == ["Regular", "Bold"]
     assert app.tool.preview is app.preview
     assert app.pkg.log == []
-    assert app.shell.tabs.count() == 6
+    assert app.shell.tabs.count() == 5 and app.shell.about.text()
 
 
 def test_show_when_opened_then_every_control_has_help(opened):
@@ -534,8 +534,9 @@ def test_show_when_opened_then_every_control_has_help(opened):
             if hasattr(panel, "mode"):
                 panel.mode.setCurrentIndex(mode_index)
             assert missing_help(app.shell.widget) == [], (title, mode_index)
-    app.shell.tabs.setCurrentIndex(app.shell.tabs.count() - 1)
+    app.shell.show_about()
     assert missing_help(app.shell.widget) == [], "About"
+    app.shell.about_box.hide()
 
 
 def test_intermediate_when_axis_renamed_then_rebuilt_field_escapes_separator(opened):

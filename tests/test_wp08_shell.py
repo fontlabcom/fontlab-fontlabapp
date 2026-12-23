@@ -11,15 +11,21 @@ def test_first_task_when_count_is_property_then_selected(studio_qt):  # noqa: F8
     app = module.AppShell("Reports")
     studio_qt.owned.append(app)
     tabs = app.tabs
+    selected = []
     app.tabs = SimpleNamespace(
-        count=2,
-        insertTab=tabs.insertTab,
+        count=1,
+        addTab=tabs.addTab,
+        tabText=tabs.tabText,
         indexOf=tabs.indexOf,
-        setCurrentIndex=tabs.setCurrentIndex,
+        currentIndex=tabs.currentIndex,
+        currentWidget=tabs.currentWidget,
+        setCurrentIndex=lambda i: selected.append(i) or tabs.setCurrentIndex(i),
     )
     page = module.QtGui.QWidget()
     app.add_tab(SimpleNamespace(title="Report", build=lambda owner: page))
+    assert selected == [0]
     assert tabs.currentWidget() is page
+    assert app.strip.tabText(0) == "Report"
 
 
 def test_actions_when_current_widget_is_property_then_dispatch(studio_qt):  # noqa: F811

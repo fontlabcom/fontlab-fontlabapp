@@ -238,8 +238,8 @@ def test_show_when_opened_then_five_tabs_tglyph_preview_and_masters(opened):
         "Fonts",
         "Components",
         "CSV import",
-        "About",
     ]
+    assert app.shell.about.text()
     assert app.shell.preview is app.preview
     assert app.tool.app == "Anchor Transfer" and app.tool.masters == ["Regular", "Bold"]
 

@@ -29,12 +29,12 @@ def owned_tab(studio_qt, title="Tab"):  # noqa: F811
     return SimpleNamespace(title=title, build=build), built
 
 
-def test_shell_when_tglyph_preview_then_tabs_left_preview_right(studio_qt):  # noqa: F811
+def test_shell_when_tglyph_preview_then_preview_on_top(studio_qt):  # noqa: F811
     Qt = studio_qt.QtCore.Qt
     app = shell(studio_qt, "Glyph Studio", preview="tglyph")
-    assert app.splitter.orientation() == Qt.Horizontal
-    assert app.splitter.indexOf(app.tabs) == 0
-    assert app.splitter.indexOf(app.preview_box) == 1
+    assert app.splitter.orientation() == Qt.Vertical
+    assert app.splitter.indexOf(app.preview_box) == 0
+    assert app.splitter.indexOf(app.tabs) == 1
     assert app.status.text() == "Ready."
 
 
@@ -57,8 +57,9 @@ def test_shell_when_small_content_on_large_screen_then_compact_size_and_title(
 ):  # noqa: F811
     module = studio_qt.modules.appshell
     area = studio_qt.QtCore.QRect(0, 0, 3840, 2160)
-    monkeypatch.setattr(module, "available_geometry", lambda widget: area)
-    app = module.show_app("Kerning Studio")
+    monkeypatch.setattr(
+        studio_qt.modules.fly_windows, "available_geometry", lambda widget: area)
+    app = module.show_app("Kerning Studio", tabs=[owned_tab(studio_qt, "Pairs")[0]])
     studio_qt.owned.append(app)
     assert app.widget.windowTitle() == "Kerning Studio"
     hint = app.widget.sizeHint().expandedTo(app.widget.minimumSizeHint())
@@ -85,8 +86,8 @@ def test_shell_when_fontlab_on_second_screen_then_first_show_uses_that_screen(
     monkeypatch.setattr(app.widget, "screen", lambda: primary)
     app.show()
     assert other.availableGeometry.contains(app.widget.frameGeometry())
-    assert app.widget.width() <= module.WIDTH_SHARE * other.availableGeometry.width()
-    assert app.widget.height() <= module.HEIGHT_SHARE * other.availableGeometry.height()
+    assert app.widget.width() <= studio_qt.modules.fly_windows.WIDTH_SHARE * other.availableGeometry.width()
+    assert app.widget.height() <= studio_qt.modules.fly_windows.HEIGHT_SHARE * other.availableGeometry.height()
     assert app.widget.windowType() == studio_qt.QtCore.Qt.Tool
 
     app.widget.move(120, 80)
@@ -170,8 +171,8 @@ def test_shell_when_tabs_built_then_titled_and_closed_with_shell(studio_qt):  # 
     assert [app.tabs.tabText(i) for i in range(app.tabs.count())] == [
         "Pairs",
         "Plain",
-        "About",
     ]
+    assert app.about.text()
     preview = app.set_preview(studio_qt.modules.lifecycle.Owned(None))
     assert app.preview is preview
     app.close()
@@ -342,15 +343,19 @@ def test_history_when_other_write_errors_then_status_line_and_none(
 
 def test_shell_when_about_then_source_and_credits_visible(studio_qt):  # noqa: F811 - imported fixture
     app = shell(studio_qt, "S")
-    assert app.tabs.tabText(app.tabs.count() - 1) == "About"
+    assert app.tabs.count() == 0  # About is no tab
     assert "FontLab" in app.about.text()
     assert "Apache" in app.about.text()
     assert app.apply_button.isHidden()
+    app.show()
+    assert app.about_box.isHidden()
+    app.about_button.click()
+    assert app.about_box.isVisible() and app.about.isVisible()
 
 
 def test_shell_when_actions_then_staged_refresh_and_unaccepted_apply_refused(studio_qt):  # noqa: F811 - imported fixture
     spec, built = owned_tab(studio_qt)
-    app = shell(studio_qt, "S", tabs=[spec])
+    app = shell(studio_qt, "S", tabs=[spec, owned_tab(studio_qt, "No actions")[0]])
     seen = []
     state = {"dirty": True, "ready": False}
     app.set_actions(
@@ -410,7 +415,7 @@ def test_shell_when_saved_geometry_outside_display_then_clamped(
     app = shell(studio_qt, "S", preview="tglyph")
     rect = studio_qt.QtCore.QRect(*area)
     monkeypatch.setattr(
-        studio_qt.modules.appshell, "available_geometry", lambda widget: rect
+        studio_qt.modules.fly_windows, "available_geometry", lambda widget: rect
     )
     app.show()
     assert app.widget.width() <= rect.width() and app.widget.height() <= rect.height()
@@ -423,7 +428,7 @@ def test_shell_when_saved_geometry_outside_display_then_clamped(
 
 
 def test_shell_when_splitter_initialized_then_preview_gets_equal_half(studio_qt):  # noqa: F811 - imported fixture
-    for kind, index in (("tglyph", 1), ("tmetrics", 0)):
+    for kind, index in (("tglyph", 0), ("tmetrics", 0)):
         app = shell(studio_qt, "S", preview=kind)
         app.show()
         sizes = app.splitter.sizes()
@@ -469,9 +474,12 @@ def test_shell_when_tabs_added_after_construction_then_first_task_selected(studi
     spec, built = owned_tab(studio_qt)
     app.add_tab(spec)
     assert app.tabs.currentWidget() is built[0].widget
+    other, second = owned_tab(studio_qt, "Second")
+    app.add_tab(other)
     app.tabs.setCurrentIndex(1)
-    app.add_tab(owned_tab(studio_qt, "Second")[0])
-    assert app.tabs.currentWidget() is app.about
+    app.add_tab(owned_tab(studio_qt, "Third")[0])
+    assert app.tabs.currentWidget() is second[0].widget
+    assert app.strip.currentIndex() == 1
 
 
 class _PropertyCountTabs:
@@ -606,7 +614,8 @@ def test_shell_when_controls_have_minima_then_fit_initial_window(
 ):
     module = studio_qt.modules.appshell
     area = studio_qt.QtCore.QRect(0, 0, 3840, 2160)
-    monkeypatch.setattr(module, "available_geometry", lambda widget: area)
+    monkeypatch.setattr(
+        studio_qt.modules.fly_windows, "available_geometry", lambda widget: area)
     app = shell(studio_qt, "Controls", preview=kind)
     panel = module.QtGui.QWidget()
     layout = module.QtGui.QVBoxLayout(panel)
@@ -622,10 +631,13 @@ def test_shell_when_controls_have_minima_then_fit_initial_window(
     assert app.widget.rect().contains(app.splitter.geometry())
     if kind is not None:
         sizes = app.splitter.sizes()
+        windows = studio_qt.modules.fly_windows
         text = kind == "tmetrics"
-        wanted = module.TEXT_PREVIEW_HEIGHT if text else module.GLYPH_PREVIEW_WIDTH
+        wanted = (
+            windows.TEXT_PREVIEW_HEIGHT if text else windows.GLYPH_PREVIEW_HEIGHT
+        )
         view = min(wanted, sum(sizes) // 2)
-        assert sizes[0 if text else 1] == pytest.approx(view, abs=4), (
+        assert sizes[0] == pytest.approx(view, abs=4), (
             "the preview opens at its own size, the controls get the rest"
         )
         assert app.preview_layout.contentsMargins().left() == 0
@@ -638,7 +650,7 @@ def test_shell_when_shown_again_then_user_window_and_splitter_sizes_retained(
 ):
     module = studio_qt.modules.appshell
     monkeypatch.setattr(
-        module,
+        studio_qt.modules.fly_windows,
         "available_geometry",
         lambda widget: studio_qt.QtCore.QRect(0, 0, 3840, 2160),
     )
@@ -713,7 +725,9 @@ def test_shell_when_title_has_ampersand_then_shown_literally(studio_qt):  # noqa
     module = studio_qt.modules.appshell
     app = shell(studio_qt, "S", tabs=[_tab(module, "Round & scale")[1]])
     assert app.tabs.tabText(0) == "Round && scale"
-    assert app.tabs.tabText(app.tabs.count() - 1) == "About"
+    assert app.about.text()
+    assert app.strip.tabText(0) == "Round && scale"
+    assert app.tabs.count() == 1 and app.strip.isHidden()
 
 
 def test_shell_when_switching_tabs_then_only_current_actions_are_visible(studio_qt):  # noqa: F811
@@ -764,7 +778,8 @@ def test_shell_when_content_is_huge_then_frame_stays_inside_the_screen_share(
 ):
     module = studio_qt.modules.appshell
     screen = studio_qt.QtCore.QRect(*area)
-    monkeypatch.setattr(module, "available_geometry", lambda widget: screen)
+    monkeypatch.setattr(
+        studio_qt.modules.fly_windows, "available_geometry", lambda widget: screen)
     panel, spec = _tab(module, "One")
     table = module.QtGui.QTableWidget(200, 30)
     table.setSizeAdjustPolicy(module.QtGui.QAbstractItemView.AdjustToContents)
@@ -772,8 +787,8 @@ def test_shell_when_content_is_huge_then_frame_stays_inside_the_screen_share(
     app = shell(studio_qt, "S", tabs=[spec])
     app.show()
     studio_qt.app.processEvents()
-    assert app.widget.width() <= screen.width() * module.WIDTH_SHARE + 1
-    assert app.widget.height() <= screen.height() * module.HEIGHT_SHARE + 1
+    assert app.widget.width() <= screen.width() * studio_qt.modules.fly_windows.WIDTH_SHARE + 1
+    assert app.widget.height() <= screen.height() * studio_qt.modules.fly_windows.HEIGHT_SHARE + 1
     assert screen.contains(app.widget.frameGeometry())
 
 

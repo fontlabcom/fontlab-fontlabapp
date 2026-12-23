@@ -112,8 +112,8 @@ def test_proof_shell_when_opened_then_tabs_preview_actions_and_symmetry(
         "Pairs",
         "Text",
         "Symmetry",
-        "About",
     ]
+    assert shell.about.text()
     symmetry = shell.kerning_proof_tabs["Symmetry"]
     shell.tabs.setCurrentIndex(2)
     shell.apply_button.click()
@@ -499,7 +499,7 @@ def test_text_pairs_when_no_write_and_preview_fails_then_no_false_apply_claim(
     assert panel.accepted is None and panel.snapshot is None
 
 
-def test_studio_pair_editor_routes_proof_tasks_with_six_tabs(monkeypatch, proof_qt):
+def test_studio_pair_editor_routes_proof_tasks_with_five_tabs(monkeypatch, proof_qt):
     from PythonQt import QtGui
     from fontlabapp.qt.help import missing_help
     from fontlabapp.studios.kerning_studio import show
@@ -509,7 +509,7 @@ def test_studio_pair_editor_routes_proof_tasks_with_six_tabs(monkeypatch, proof_
         kern.get = lambda pair, kern=kern: kern.values.get(pair, 0)
     shell = show(package=lambda: state.package, font=lambda: None, consolidated=True)
     proof_qt.owned.append(shell)
-    assert shell.tabs.count() == 6
+    assert shell.tabs.count() == 5 and shell.about.text()
     shell.tabs.setCurrentIndex(3)
     task = shell.tabs.currentWidget().findChild(QtGui.QComboBox)
     assert [task.itemText(i) for i in range(task.count())] == [

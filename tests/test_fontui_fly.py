@@ -1,0 +1,325 @@
+# this_file: tests/test_fontui_fly.py
+"""FlyWidget, its two windows, the page areas, the shared inputs and the TText row (real Qt)."""
+
+import importlib
+import sys
+from types import SimpleNamespace as NS
+
+import pytest
+from _studio_qt import QtCore, gui_namespace
+from _tmetrics_fakes import EditableFont
+
+PREFIXES = ("fontlabapp.fontui.", "fontlabapp.studios.")
+
+
+@pytest.fixture
+def fly(monkeypatch):
+    """The Fly modules bound to real Qt; every opened widget is closed at the end."""
+    saved = {n: m for n, m in sys.modules.items() if n.startswith(PREFIXES)}
+    for name in saved:
+        del sys.modules[name]
+    monkeypatch.setitem(
+        sys.modules, "PythonQt", NS(QtCore=QtCore, QtGui=gui_namespace())
+    )
+    names = ("fly", "fly_page", "fly_windows", "ttext", "ttext_bar", "ttext_model")
+    space = NS(**{n: importlib.import_module(f"fontlabapp.fontui.{n}") for n in names})
+    space.owned = []
+    space.keep = lambda item: space.owned.append(item) or item
+    yield space
+    for item in reversed(space.owned):
+        if not item.closed:
+            item.close()
+    QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
+    for name in [n for n in sys.modules if n.startswith(PREFIXES)]:
+        del sys.modules[name]
+    sys.modules.update(saved)
+    for name, module in saved.items():
+        parent, _, leaf = name.rpartition(".")
+        if parent in sys.modules:
+            setattr(sys.modules[parent], leaf, module)
+
+
+PACKAGE = NS(id=1, masters=["Thin", "Bold"], defaultMaster="Bold")
+
+
+def tool(fly, *titles, package=lambda: PACKAGE, preview=None, extras=()):
+    class Tool(fly.fly.FlyWidget):
+        def build(self):
+            self.made = [self.add_page(title) for title in titles]
+            for index in extras:
+                self.made[index].extras.addWidget(
+                    fly.fly.QtGui.QLabel("More", self.made[index].widget)
+                )
+
+    return fly.keep(Tool("Tool", preview, package=package))
+
+
+# --- tabs, areas and the action bar -------------------------------------------------
+def test_strip_when_one_page_then_hidden_and_with_two_titles_mirrored(fly):
+    one = tool(fly, "Only")
+    assert one.strip.isHidden() and one.head.isHidden()
+    two = tool(fly, "Round", "A & B")
+    assert [two.strip.tabText(i) for i in range(2)] == ["Round", "A && B"]
+    assert not two.strip.isHidden() and two.tabs.tabBar().isHidden()
+    two.strip.setCurrentIndex(1)
+    assert two.tabs.currentIndex() == 1
+    two.tabs.setCurrentIndex(0)
+    assert two.strip.currentIndex() == 0
+    two.tabs.setTabText(1, "Scale")
+    assert two.strip.tabText(1) == "Scale"
+
+
+def test_page_when_areas_used_then_only_these_exist_in_order(fly):
+    page = tool(fly, "One").made[0]
+    assert list(page.areas) == ["process"]
+    page.extras.addWidget(fly.fly.QtGui.QLabel("x"))
+    page.inputs.addWidget(fly.fly.QtGui.QLabel("y"))
+    order = [page.splitter.widget(i) for i in range(page.splitter.count())]
+    assert order == [page.areas[n] for n in ("inputs", "process", "extras")]
+
+
+def test_sidebar_when_toggled_then_only_extras_hide_and_only_where_present(fly):
+    app = tool(fly, "With", "Without", extras=(0,))
+    with_extras, without = app.made
+    assert not app.sidebar.isHidden()
+    app.sidebar.click()
+    assert with_extras.areas["extras"].isHidden()
+    assert not with_extras.areas["process"].isHidden()
+    app.tabs.setCurrentIndex(1)
+    assert app.sidebar.isHidden() and "extras" not in without.areas
+
+
+def test_more_buttons_when_tab_changes_then_only_the_current_ones_show(fly):
+    app = tool(fly, "One", "Two")
+    export = fly.fly.QtGui.QPushButton("Export", app.widget)
+    app.set_actions(app.made[0], more=[export])
+    app.set_actions(app.made[1], refresh=lambda: None)
+    assert not export.isHidden() and app.refresh_button.isHidden()
+    app.tabs.setCurrentIndex(1)
+    assert export.isHidden() and not app.refresh_button.isHidden()
+
+
+def test_action_bar_when_built_then_main_action_is_last(fly):
+    app = tool(fly, "One")
+    order = [app.action_bar.indexOf(getattr(app, f"{n}_button"))
+             for n in ("about", "refresh", "preview", "close", "apply")]  # fmt: skip
+    assert order == sorted(order) and order[-1] == app.action_bar.count() - 1
+
+
+def test_no_font_when_refreshed_with_font_then_pages_built(fly):
+    state = NS(package=None)
+    app = tool(fly, "One", "Two", package=lambda: state.package)
+    assert app.tabs.count() == 1 and app.status.text() == "Open a font first."
+    app.refresh_button.click()
+    assert app.tabs.count() == 1 and not hasattr(app, "made")
+    state.package = PACKAGE
+    app.refresh_button.click()
+    assert [app.tabs.tabText(i) for i in range(app.tabs.count())] == ["One", "Two"]
+    assert app.children == app.made and app.status.text() == "Ready."
+
+
+def test_page_root_when_added_by_tab_spec_then_page_known_and_closed(fly):
+    page = fly.fly_page.FlyPage(None)
+    page.extras.addWidget(fly.fly.QtGui.QLabel("x", page.widget))
+    app = fly.keep(fly.fly.FlyWidget("T", package=lambda: PACKAGE))
+    app.add_tab(NS(title="A", build=lambda shell: page.widget))
+    assert not app.sidebar.isHidden()
+    app.close()
+    assert page.closed
+
+
+# --- the windows ---------------------------------------------------------------------
+def test_palette_when_shown_then_widget_is_the_tool_window(fly):
+    app = tool(fly, "One")
+    palette = fly.fly_windows.FlyPalette(app)
+    assert palette.show() is app
+    assert app.widget.isVisible() and app.widget.windowTitle() == "Tool"
+    assert app.widget.windowType() == QtCore.Qt.Tool
+    app.widget.close()
+    assert app.closed
+
+
+@pytest.mark.parametrize("result, accepted", [(None, True), ("x", True), (False, False)])
+def test_dialog_when_action_runs_then_result_decides(fly, result, accepted):
+    app = tool(fly, "One")
+    app.set_actions(app.made[0], apply=lambda: result, ready=lambda: True)
+    dialog = fly.fly_windows.FlyDialog(app)
+    QtCore.QTimer.singleShot(0, app.apply_button.click)
+    QtCore.QTimer.singleShot(50, app.close_button.click)
+    assert dialog.exec_() is accepted
+    assert dialog.result == (result if accepted else None)
+    assert app.closed
+
+
+def test_dialog_when_action_fails_then_stays_open_with_error(fly):
+    app = tool(fly, "One")
+
+    def fail():
+        raise ValueError("No room")
+
+    app.set_actions(app.made[0], apply=fail, ready=lambda: True)
+    dialog = fly.fly_windows.FlyDialog(app)
+    app.apply_button.click()
+    assert not dialog.accepted and app.status.text() == "Error: No room"
+    assert app.close_button.text() == "Cancel" and app.apply_button.isDefault()
+    dialog.close()
+
+
+# --- the inputs ----------------------------------------------------------------------
+def test_glyph_input_when_named_then_list_count_and_callbacks_follow(fly):
+    seen = []
+    page = tool(fly, "One").made[0]
+    glyphs = page.add_glyphs(
+        read_selection=lambda: ["a", "b.sc"],
+        on_change=lambda: seen.append("change"),
+        on_current=seen.append,
+    )
+    glyphs.button.click()
+    assert glyphs.names() == ["a", "b.sc"] and glyphs.caption.text() == "Glyphs (2)"
+    glyphs.view.setCurrentRow(1)
+    assert seen == ["change", "b.sc"]
+
+
+def test_glyph_input_when_selection_empty_or_fails_then_said_and_kept(fly):
+    app = tool(fly, "One")
+    glyphs = app.made[0].add_glyphs(read_selection=list)
+    glyphs.set_names(["a"])
+    glyphs.button.click()
+    assert app.status.text() == "Select glyphs in the Font window first."
+
+    def fail():
+        raise RuntimeError("busy")
+
+    glyphs.read_selection = fail
+    glyphs.button.click()
+    assert app.status.text() == "Error: busy" and glyphs.names() == ["a"]
+
+
+def masters(fly, mode, seen):
+    control = tool(fly, "One").made[0].add_masters(
+        mode=mode, on_change=lambda: seen.append("change"), on_current=seen.append
+    )
+    control.set_masters(["Thin", "Bold", "Black"], current="Bold")
+    assert seen == [] and control.current() == "Bold"
+    return control
+
+
+def test_masters_when_ticks_then_ticked_are_changed_and_all_follows(fly):
+    seen = []
+    control = masters(fly, "ticks", seen)
+    assert control.names() == ["Bold"]
+    control.all_box.click()
+    assert control.names() == ["Thin", "Bold", "Black"] and seen == ["change"]
+    control.view.item(0).setCheckState(QtCore.Qt.Unchecked)
+    assert control.names() == ["Bold", "Black"] and not control.all_box.isChecked()
+    assert seen == ["change", "change"]
+    control.set_current("Thin")
+    assert seen[2:] == ["Thin"] and control.names() == ["Bold", "Black"]
+
+
+def test_masters_when_one_or_all_then_highlight_or_every_master(fly):
+    seen = []
+    control = masters(fly, "one or all", seen)
+    control.set_current("Black")
+    assert control.names() == ["Black"] and seen == ["Black", "change"]
+    control.all_box.click()
+    assert control.every() and control.names() == ["Thin", "Bold", "Black"]
+    control.set_current("Thin")
+    assert seen == ["Black", "change", "change", "Thin"]
+
+
+def test_masters_when_one_then_no_all_box_and_bad_mode_refused(fly):
+    control = masters(fly, "one", [])
+    assert control.all_box.isHidden() and control.names() == ["Bold"]
+    with pytest.raises(ValueError):
+        fly.fly_page.MasterInput(None, mode="many")
+
+
+@pytest.mark.parametrize("mode", ["ticks", "one or all"])
+def test_masters_when_font_master_changes_then_followed_until_user_chooses(fly, mode):
+    seen = []
+    control = tool(fly, "One").made[0].add_masters(
+        mode=mode, on_change=lambda: seen.append(1)
+    )
+    names = ["Thin", "Bold", "Black"]
+    control.follow(names, "Bold")
+    assert (control.current(), control.names()) == ("Bold", ["Bold"])
+    control.follow(names, "Thin")
+    assert (control.current(), control.names()) == ("Thin", ["Thin"])
+    if mode == "ticks":
+        control.tick(["Bold", "Black"])
+    else:
+        control.set_current("Black")
+    chosen = control.names()
+    control.follow(names, "Bold")
+    assert control.names() == chosen and seen == [1]
+    control.follow(["Thin", "Bold"], "Bold")
+    assert control.names() == ["Bold"]
+
+
+# --- the preview and its row ---------------------------------------------------------
+def preview(fly, mode):
+    app = tool(fly, "One", preview="tglyph" if mode == "glyph" else "tmetrics")
+    view = fly.ttext.TText(EditableFont(), app.preview_box, mode=mode)
+    app.set_preview(view)
+    return app, view, app.bar
+
+
+def test_bar_when_typed_then_view_shows_text_and_keeps_masters(fly):
+    app, view, bar = preview(fly, "text")
+    bar.field.insert("ab")
+    assert [line.text for line in view.lines_model.lines] == ["ab"]
+    view.set_text("b")
+    assert bar.field.text() == "b"
+
+
+def test_bar_when_masters_chosen_then_one_line_for_each(fly, monkeypatch):
+    app, view, bar = preview(fly, "text")
+    monkeypatch.setattr(bar, "_known", lambda: ["Thin", "Bold"])
+    view.set_text("a")
+    items = [bar.masters.itemText(i) for i in range(bar.masters.count())]
+    assert items == ["Current master", "All masters", "Thin", "Bold"]
+    bar.masters.setCurrentIndex(1)
+    bar.masters.activated.emit(1)
+    assert [line.layer for line in view.lines_model.lines] == ["Thin", "Bold"]
+    bar.masters.setCurrentIndex(3)
+    bar.masters.activated.emit(3)
+    assert [line.layer for line in view.lines_model.lines] == ["Bold"]
+    assert bar.masters.currentText() == "Bold"
+
+
+def test_view_menu_when_chosen_then_style_and_ticks_follow(fly):
+    app, view, bar = preview(fly, "text")
+    bar.actions["outline", "contour"].trigger()
+    bar.actions["nodes", None].trigger()
+    assert view.style.outline == "contour" and view.style.nodes
+    view.set_style(fill="none", nodes=False)
+    assert bar.actions["fill", "none"].isChecked()
+    assert not bar.actions["nodes", None].isChecked()
+
+
+def test_bar_when_glyph_mode_then_field_and_masters_hidden(fly):
+    app, view, bar = preview(fly, "glyph")
+    view.load("a")
+    assert bar.field.isHidden() and bar.masters.isHidden()
+    assert not bar.menu_button.isHidden()
+    view.set_text("a")
+    assert not bar.field.isHidden() and bar.readout.isHidden()
+
+
+def test_text_view_when_glyph_double_clicked_then_alone_and_escape_returns(fly):
+    app, view, bar = preview(fly, "text")
+    fly.fly_windows.FlyPalette(app).show()
+    view.set_text("A")
+    layout, hit = view.text_layout, view.lines_model.item_at
+    x, y = next((x, y) for x in range(0, 600, 5) for y in range(0, 200, 5)
+                if hit(layout, x, y) == 0)  # fmt: skip
+    view.double_click(x, y, QtCore.Qt.LeftButton)
+    assert view.mode == "glyph" and view.model.name == "A"
+    assert view.key_press(QtCore.Qt.Key_Escape) and view.mode == "text"
+
+
+def test_fly_when_closed_then_preview_bar_and_pages_closed(fly):
+    app, view, bar = preview(fly, "text")
+    app.close()
+    assert view.closed and bar.closed and app.made[0].closed and app.children == []

@@ -744,8 +744,8 @@ def test_show_when_opened_then_four_tabs_preview_and_current_master(ks):
         "Glyph pairs",
         "Groups",
         "Tighten",
-        "About",
     ]
+    assert ks.shell.about.text()
     assert (
         ks.shell.preview is ks.preview and ("set_layer", "Regular") in ks.preview.calls
     )
