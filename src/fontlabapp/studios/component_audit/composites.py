@@ -13,8 +13,11 @@ history is opened and no glyph is changed.
 
 from typing import Any
 
+from fontlabapp.qt.help import set_help
+
 from .._kerning_ui import button, clipboard, combo, get, line_edit
-from ._shared import AuditPanel, backends, hline
+from ._shared import AuditPanel, backends, clear_button, hline
+from .graph import graph_button
 
 FILTER = "Filter by glyph, component or “auto”"
 
@@ -23,27 +26,49 @@ class CompositesPanel(AuditPanel):
     CHANGED = "Component report changed; reopen this tool."
 
     def build_controls(self) -> None:
-        columns = list(backends().inspect.COLUMNS)
+        columns = ["Glyph", "Master", "Bases", "Offsets", "Layer"]
         self.rows: list[tuple] = []
-        self.filter = line_edit(self.widget, "", FILTER, self.contain(self.show_result))
-        self.filter.setClearButtonEnabled(True)
+        self.filter = line_edit(
+            self.widget,
+            "",
+            FILTER,
+            self.contain(self.show_result),
+            title="Filter composites",
+            help="Shows rows containing part of a name or value in any column. "
+            "Type “auto” to find automatic layers.",
+        )
+        clear_button(self.filter, "Shows all composites in the chosen masters again.")
         self.scope = combo(
             self.widget,
             ["Current master", "All masters"],
             self.contain(self.show_result),
+            title="Masters",
+            help="Lists composites in the current master or in all masters of the font. "
+            "Copy CSV uses the same masters.",
         )
         bar = hline(self.layout)
         bar.addWidget(self.filter, 1)
         bar.addWidget(self.scope)
         self.grid = self.table(columns, self.row_chosen)
         self.grid.filter_box.hide()  # the original filter (scope + "auto") replaces it
+        set_help(
+            self.grid.view,
+            "Composites",
+            "Shows components and nonzero X and Y offsets rounded to whole font units. "
+            "Select a row to preview that layer or double-click to open the glyph.",
+        )
         self.grid.connect(
             self.grid.view.doubleClicked, lambda *args: self.open_current()
         )
         buttons = hline(self.layout)
         self.copy_button = button(
-            self.widget, buttons, "Copy CSV", self.action(self.copy_csv)
+            self.widget,
+            buttons,
+            "Copy CSV",
+            self.action(self.copy_csv),
+            help="Copies the filtered rows and column headings to the clipboard as CSV in font order.",
         )
+        self.open_button = graph_button(self, buttons)
         self.copy_button.setEnabled(False)
 
     # original calculations ----------------------------------------------------
@@ -61,6 +86,10 @@ class CompositesPanel(AuditPanel):
         return api.report(self.package, self.names, self.masters)
 
     # view ---------------------------------------------------------------------
+    def refresh(self) -> None:
+        self.open_button.setEnabled(self.tool.package is not None)
+        super().refresh()
+
     def clear_view(self) -> None:
         self.rows = []
         self.grid.set_rows([])

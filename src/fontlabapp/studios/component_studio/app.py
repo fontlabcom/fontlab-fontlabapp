@@ -5,7 +5,8 @@
 from typing import Any
 
 import fontlabapp.fontui as fontui
-from fontlabapp.studios import tabs
+from fontlabapp.qt.help import set_help
+from fontlabapp.studios import TabSpec, tabs
 
 from .._kerning import Tool
 from . import APP, register_tabs
@@ -39,14 +40,89 @@ def show(
         if tool.preview is not None:
             shell.set_preview(tool.preview)
         register_tabs()
-        for spec in tabs(APP):
-            shell.add_tab(spec)
-        tool.reload()
+        _add_tabs(shell, tool)
+        shell.set_about(
+            "Component Studio — FontLab App contributors (Apache-2.0)\n"
+            "Component recipes after Simon Cozens (MIT). Decomposition and locations after "
+            "Fernando Díaz, Reset Type Studio and Pedro Arilla. See NOTICE for licences."
+        )
         shell.show()
     except BaseException:
         shell.close()
         raise
     return shell
+
+
+def _add_tabs(shell: Any, tool: Tool) -> None:
+    """Keep both position editors alive and route the footer to the visible one."""
+    from PythonQt import QtGui
+
+    from .._kerning_ui import combo, get, row
+
+    position = QtGui.QWidget()
+    layout = QtGui.QVBoxLayout(position)
+    mode = row(
+        position,
+        layout,
+        "Position",
+        combo(position, ["Copy offsets", "Set locations"]),
+        "Copy component positions between masters, or change which variation of a base glyph a component uses.",
+    )
+    stack = QtGui.QStackedWidget(position)
+    layout.addWidget(stack)
+    for spec in tabs(APP):
+        if spec.title in ("Offsets", "Locations"):
+            panel = spec.build(shell)
+            panel.layout().setContentsMargins(0, 0, 0, 0)
+            stack.addWidget(panel)
+            if spec.title == "Offsets":
+                shell.add_tab(TabSpec("Position", lambda _: position))
+        else:
+            page = shell.add_tab(spec)
+            if spec.title == "Build":
+                recipes = page
+
+    pages = {view.__self__.widget: view.__self__ for view in tool.views}
+    build = pages[recipes]
+
+    def refresh() -> None:
+        tool.reload()
+        if tool.package is not None:
+            build.dump()
+
+    for panel in pages.values():
+        panel.apply_button.hide()
+
+    def activate(*args: Any) -> None:
+        page = get(shell.tabs.currentWidget)
+        stack.setCurrentIndex(get(mode.currentIndex))
+        panel = pages.get(get(stack.currentWidget) if page == position else page)
+        if panel is None:
+            set_help(
+                shell.apply_button,
+                "Apply Changes",
+                "Choose a task tab to change components.",
+            )
+            return
+        shell.set_actions(
+            page,
+            refresh=refresh,
+            apply=panel.apply,
+            ready=panel.can_apply,
+            apply_label=panel.ACTION,
+        )
+        set_help(shell.apply_button, panel.ACTION, panel.APPLY_HELP)
+
+    set_help(
+        shell.refresh_button,
+        "Refresh",
+        "Reads the selected glyphs again for all tabs. This clears recipe checks and "
+        "discards location edits you have not applied.",
+    )
+    shell.connect(shell.tabs.currentChanged, activate)
+    shell.connect(mode.currentIndexChanged, activate)
+    activate()
+    refresh()
 
 
 def glyph_preview(shell: Any, tool: Tool) -> Any:

@@ -353,6 +353,22 @@ def opened(studio_qt, monkeypatch):  # noqa: F811
         shared = importlib.import_module(f"{PKG}._shared")
         monkeypatch.setattr(shared, "backends", lambda: found)
         chosen = list(selection)
+        recipes = found.recipes
+
+        def capture():
+            layers = tuple(
+                recipes.RecipeLayer(
+                    name,
+                    tuple(
+                        base for base, _, _ in offsets(pkg, name, pkg.master) if base
+                    ),
+                )
+                for name in chosen
+                if pkg.findName(name) and pkg.findName(name).findLayer(pkg.master)
+            )
+            return recipes.RecipeSnapshot(pkg.id, pkg.master, layers)
+
+        monkeypatch.setattr(recipes, "capture", capture)
         monkeypatch.setattr(
             sys.modules["fontlabapp.studios._kerning"],
             "names_selected_names",
@@ -406,7 +422,7 @@ def writes(pkg):
 
 
 # ---------------------------------------------------------------- shell, registry, parity
-def test_show_when_opened_then_six_tabs_tglyph_preview_and_masters(opened):
+def test_show_when_opened_then_six_tools_tglyph_preview_and_masters(opened):
     app = opened()
     assert app.studio.TAB_TITLES == (
         "Build",
@@ -420,6 +436,90 @@ def test_show_when_opened_then_six_tabs_tglyph_preview_and_masters(opened):
     assert app.tool.app == "Component Studio"
     assert app.tool.masters == ["Regular", "Bold"]
     assert app.tool.preview is app.preview
+
+
+def test_show_when_opened_then_every_tab_has_help_and_selection(opened):
+    from fontlabapp.qt.help import missing_help
+
+    app = opened(selection=("Aacute",))
+    tabs = app.shell.tabs
+    assert [tabs.tabText(i) for i in range(tabs.count())] == [
+        "Build",
+        "Replace",
+        "Decompose",
+        "Position",
+        "Locks",
+        "About",
+    ]
+    assert app.panels["Build"].dumped.toPlainText() == "A+acute=Aacute\n"
+    assert "Undo" in app.shell.apply_button.statusTip()
+    for i in range(tabs.count()):
+        tabs.setCurrentIndex(i)
+        assert missing_help(app.shell.widget) == [], tabs.tabText(i)
+        assert app.shell.apply_button.statusTip().startswith(
+            f"**{app.shell.apply_button.text()}**"
+        )
+    grid = app.panels["Offsets"].grid.model
+    assert [grid.item(1, i).text() for i in range(5)] == [
+        "Aacute",
+        "Bold",
+        "acute",
+        "220, 640",
+        "200, 600",
+    ]
+
+
+def test_refresh_updates_selected_layers_without_overwriting_recipes(opened):
+    app = opened(selection=("Aacute",))
+    build = app.panels["Build"]
+    recipes = "Anew = A + acute"
+    build.recipes.setPlainText(recipes)
+    app.selection.clear()
+    build.reloaded()
+    assert build.dumped.toPlainText() == "A+acute=Aacute\n"
+    app.shell.refresh_button.click()
+    assert build.dumped.toPlainText() == ""
+    assert "Select glyphs" in build.dump_status.text()
+    assert build.recipes.toPlainText() == recipes
+    assert not app.shell.apply_button.isEnabled()
+
+
+def test_selection_read_failure_does_not_prevent_build_or_clear_recipes(
+    opened, monkeypatch
+):
+    def unavailable():
+        raise AttributeError("Cannot read selected layers.")
+
+    build = importlib.import_module(f"{PKG}.build")
+    monkeypatch.setattr(build, "dump_text", unavailable)
+    app = opened()
+    panel = app.panels["Build"]
+    assert panel.dump_status.text() == "Cannot read selected layers."
+    assert panel.recipes.toPlainText() == build.EXAMPLE
+    assert builds(app) == []
+    buttons = panel.widget.findChildren(qt().QtGui.QPushButton)
+    next(button for button in buttons if button.text() == "Check").click()
+    assert app.shell.apply_button.isEnabled()
+
+
+def test_position_when_switching_then_footer_acts_only_on_visible_panel(opened):
+    app = opened(selection=("Aacute",))
+    shell = app.shell
+    shell.tabs.setCurrentIndex(3)
+    mode = shell.tabs.currentWidget().findChildren(qt().QtGui.QComboBox)
+    switch = next(box for box in mode if box.currentText() == "Copy offsets")
+    assert shell.apply_button.text() == "Copy" and shell.apply_button.isEnabled()
+    switch.setCurrentIndex(1)
+    assert not shell.apply_button.isEnabled()
+    app.panels["Locations"].axis_table.item(1, 0).setText("650")
+    switch.setCurrentIndex(0)
+    assert shell.apply_button.text() == "Copy"
+    switch.setCurrentIndex(1)
+    assert "location" in shell.apply_button.statusTip()
+    shell.apply_button.click()
+    assert [call[0] for call in app.history.calls] == [
+        "Component Studio: set component locations Aacute"
+    ]
 
 
 def test_registry_when_imported_then_lazy_and_idempotent():
@@ -680,16 +780,14 @@ def test_apply_when_font_changed_then_stale_refusal_and_no_write(opened):
     assert panel.apply() is False
     assert (
         app.tool.status
-        == "Component Studio: The glyphs changed since the dry run; press Reload selection."
+        == "Component Studio: The glyphs changed since the preview. Press Refresh."
     )
     app.pkg.master = "Bold"
     assert panel.apply() is False
-    assert app.tool.status == "Component Studio: Master changed; Reload selection."
+    assert app.tool.status == "Component Studio: The master changed. Press Refresh."
     app.pkg.master, app.pkg.id = "Regular", 8
     assert panel.apply() is False
-    assert (
-        app.tool.status == "Component Studio: The font changed; press Reload selection."
-    )
+    assert app.tool.status == "Component Studio: The font changed. Press Refresh."
     assert app.history.calls == []
 
 
@@ -835,7 +933,7 @@ def test_locks_when_data_disagrees_or_fails_then_unknown_or_refusal(opened):
     app.fontpr.fail = ""
     app.tool.reload()
     app.pkg.id = 9
-    with pytest.raises(ValueError, match="The font changed; press Reload selection."):
+    with pytest.raises(ValueError, match="The font changed. Press Refresh."):
         panel.read_flags()
     assert writes(app.pkg) == []
 
@@ -898,13 +996,13 @@ def test_locations_when_selected_components_or_axes_change_then_original_texts(o
     panel.target_box.setCurrentIndex(0)
     assert (
         panel.count.text()
-        == "Select components in a Glyph window, or choose All components in selected glyphs."
+        == "Select components in a Glyph window, or choose All in selection."
     )
     app.pkg.layer("Aacute", "Regular").shapes[1].selected = True
     app.pkg.layer("Aacute", "Bold").shapes.reverse()
     app.tool.reload()
     assert ("Aacute", "Bold", ("acute", "base active layer",
-                               "kept: component location changed; reload selection")) in rows(panel)  # as the original  # fmt: skip
+                               "kept: component location changed. Press Refresh.")) in rows(panel)  # as the original  # fmt: skip
     panel.filter_edit.setText("A ")
     assert (
         panel.count.text()
@@ -948,7 +1046,7 @@ def test_build_when_opened_then_no_dry_run_until_check(opened):
     assert builds(app) == [] and panel.count.text() == "Press Check"
     assert (
         panel.subtitle.text()
-        == "One recipe per line. Check runs FontLab's builder as a dry run."
+        == "Enter one recipe per line. Check tests the recipes without building glyphs."
     )
     assert not panel.apply_button.isEnabled()
     panel.reloaded()
@@ -1024,7 +1122,7 @@ def test_build_when_new_glyph_and_missing_layer_then_layers_added_in_one_step_an
         None,
         ("=A+acute@acute[_acute]", "has auto layers"),
     )
-    assert panel.count.text() == "2 of 3 layers ready · fix the red lines"
+    assert panel.count.text() == "2 of 3 layers ready · fix the listed errors"
 
 
 def test_build_when_layer_add_refused_or_check_fails_on_apply_then_nothing_built(
@@ -1079,7 +1177,7 @@ def test_dump_when_pressed_then_read_only_recipes_and_summary(opened, monkeypatc
     assert panel.dumped.toPlainText() == ""
     assert (
         panel.dump_status.text()
-        == "Select glyph layers before dumping component recipes."
+        == "Select glyphs with components, then press Show selection."
     )
 
 

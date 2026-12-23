@@ -223,14 +223,52 @@ def test_show_when_opened_then_five_tabs_tglyph_preview_and_masters(opened):
     app = opened()
     assert [app.shell.tabs.tabText(i) for i in range(app.shell.tabs.count())] == [
         "From glyph",
-        "Between masters",
-        "Between fonts",
-        "From components",
+        "Masters",
+        "Fonts",
+        "Components",
         "CSV import",
         "About",
     ]
     assert app.shell.preview is app.preview
     assert app.tool.app == "Anchor Transfer" and app.tool.masters == ["Regular", "Bold"]
+
+
+def test_window_when_opened_then_selection_help_and_one_footer_per_tab(opened):
+    from PySide6.QtWidgets import QLabel, QPushButton
+
+    from fontlabapp.qt.help import missing_help
+
+    app = opened()
+    shell = app.shell
+    panel = app.panels["From glyph"]
+    assert "m, h" in panel.subtitle.text() and not panel.source.text()
+    assert not shell.apply_button.isEnabled()
+    for index in range(shell.tabs.count()):
+        shell.tabs.setCurrentIndex(index)
+        assert missing_help(shell.widget) == []
+        assert shell.apply_button.statusTip().startswith(
+            f"**{shell.apply_button.text()}**"
+        )
+        for label in shell.tabs.currentWidget().findChildren(QLabel):
+            if label.buddy() is not None:
+                assert label.statusTip() == label.buddy().statusTip()
+        assert not any(
+            b.isVisible() and b.text() == "Refresh"
+            for b in shell.tabs.currentWidget().findChildren(QPushButton)
+        )
+    shell.tabs.setCurrentIndex(0)
+    type_source(app, "n")
+    assert shell.apply_button.isEnabled()
+    assert [panel.grid.model.item(0, i).text() for i in range(5)] == [
+        "m",
+        "Regular",
+        "top",
+        "–",
+        "400, 700",
+    ]
+    panel.grid.filter_box.setText("bottom")
+    shell.apply_button.click()
+    assert app.pkg.layer("m", "Regular").points()["top"] == (400, 700)
 
 
 def test_registry_when_imported_then_lazy_and_shared_tool():
@@ -275,15 +313,15 @@ def test_pure_functions_when_compared_then_ast_equal_to_scriptmix(title):
     )
 
 
-def test_constants_when_compared_then_original_texts_and_defaults(studio_qt):  # noqa: F811
+def test_constants_when_compared_then_short_labels_and_original_defaults(studio_qt):  # noqa: F811
     from fontlabapp.studios.anchor_transfer import fonts, transfer
 
     assert transfer.MODES == [
-        "Add and move (keep other anchors)",
-        "Replace (remove anchors the source lacks)",
+        "Add and move",
+        "Replace all anchors",
     ]
-    assert transfer.SCALE_LABEL == "Scale x by advance-width ratio"
-    assert transfer.ONLY_MISSING == "Only add missing anchors"
+    assert transfer.SCALE_LABEL == "Scale x to width"
+    assert transfer.ONLY_MISSING == "Missing anchors only"
     assert transfer.CSV_INFO == "Coordinates round half up to font units."
     assert transfer.ALL_MASTERS == "*All masters*"
     assert transfer.font_options() == transfer.crossfont.model.Options()
@@ -495,8 +533,9 @@ def test_mirror_when_only_missing_or_no_targets_or_one_master_then_original_rule
     one = Package(masters=("Regular",))
     one.add("n", {"Regular": (500, {"top": (1, 2)})})
     app = opened(one, selection=("n",))
+    assert "one master" not in app.shell.status.text()
     assert (
-        "This font has one master. Nothing to mirror into."
+        "This font has one master. Copying needs at least two."
         in app.panels["Between masters"].subtitle.text()
     )
 
@@ -544,12 +583,15 @@ def test_csv_when_loaded_then_current_master_half_up_and_one_undo(opened, tmp_pa
     path.write_bytes(b"\xef\xbb\xbfname,top_x,top_y\r\nm,10.5,20.49\r\nh,250,700.4\r\n")
     app = opened()
     panel = app.panels["CSV import"]
-    assert panel.subtitle.text() == "Choose an anchor CSV file, then press Load."
+    assert (
+        panel.subtitle.text() == "Choose a CSV file or enter its path and press Return."
+    )
     panel.csv_path.setText(str(path))
-    app.tool.reload()
+    panel.csv_path.returnPressed.emit()
     assert (
         panel.csv_info.text()
-        == "Coordinates round half up to font units; BOM removed; CR/CRLF read as LF."
+        == "Coordinates round half up to font units. Ignored the file’s encoding marker. "
+        "Converted line endings while reading."
     )
     assert rows(panel) == [
         ("m", "Regular", ("top", "missing", "(11, 20)")),
@@ -582,8 +624,9 @@ def test_csv_when_missing_glyph_or_bad_file_then_original_errors(opened, tmp_pat
     app.tool.reload()
     assert "Pair every anchor _x column with an _y column." in panel.subtitle.text()
     panel.csv_path.setText(str(tmp_path / "none.csv"))
-    app.tool.reload()
+    app.shell.refresh_button.click()
     assert "Cannot read CSV" in panel.subtitle.text()
+    assert "Cannot read CSV" not in app.shell.status.text()
 
 
 def test_csv_when_file_changes_after_dry_run_then_refused(opened, tmp_path):
@@ -753,7 +796,7 @@ def test_fonts_when_options_changed_then_passed_unchanged(opened, monkeypatch):
 def test_fonts_when_one_or_no_font_then_says_so(opened, monkeypatch):
     app = opened()
     panel = app.panels["Between fonts"]
-    assert panel.subtitle.text() == "No open font files found!"
+    assert panel.subtitle.text() == "Open two fonts to copy anchors between them."
     app.transfer.font_rows = lambda: (font(7, "A.vfc"),)
     app.tool.reload()
     assert panel.subtitle.text() == "Open a second font to copy anchors into."

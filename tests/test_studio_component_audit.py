@@ -215,13 +215,36 @@ def test_show_when_opened_then_six_tabs_tglyph_preview_and_masters(opened):
         "Where used",
         "Missing bases",
         "Nested",
-        "Graph",
         "Brackets",
     )
+    assert app.shell.tabs.count() == 6
+    assert app.shell.tabs.tabText(5) == "About"
     assert list(app.panels) == list(app.studio.TAB_TITLES)
     assert app.tool.app == "Component Audit"
     assert app.tool.masters == ["Regular", "Bold"]
     assert app.tool.preview is app.preview
+
+
+def test_window_when_opened_then_every_tab_has_help_and_selection(opened):
+    from fontlabapp.qt.help import missing_help
+
+    app = opened(current="", selection=("A", "Aring"))
+    shell = app.shell
+    for index in range(shell.tabs.count()):
+        shell.tabs.setCurrentIndex(index)
+        assert missing_help(shell.widget) == [], shell.tabs.tabText(index)
+        assert shell.apply_button.text() == "Unnest"
+        assert shell.apply_button.isEnabled() == (shell.tabs.tabText(index) == "Nested")
+    assert text(app.panels["Where used"].search) == "A"
+    assert rows(app.panels["Where used"])
+    nested = app.panels["Nested"]
+    shell.tabs.setCurrentWidget(nested.widget)
+    assert nested.grid.model.index(0, 1).data() == "Regular"
+    assert nested.apply_button.isHidden()
+    assert "one Undo step" in shell.apply_button.statusTip()
+    shell.apply_button.click()
+    assert len(app.history.calls) == 1
+    assert not shell.apply_button.isEnabled()
 
 
 def test_registry_when_imported_then_lazy_and_idempotent():
@@ -395,6 +418,8 @@ def test_composites_when_no_font_then_open_a_font(opened):
     panel = app.panels["Composites"]
     assert text(panel.subtitle) == "Open a font first."
     assert rows(panel) == [] and not panel.copy_button.isEnabled()
+    for title in ("Composites", "Where used", "Missing bases", "Brackets"):
+        assert text(app.panels[title].status) == ""
 
 
 # ---------------------------------------------------------------- Where used
@@ -450,14 +475,13 @@ def test_missing_bases_when_opened_then_grouped_list_only_and_select(opened):
     before = shapes(app.pkg)
     panel = app.panels["Missing bases"]
     assert rows(panel) == [("Ccedilla", "Regular", ("Regular", "C", "glyph missing"))]
-    assert text(panel.subtitle) == ("Every component on all 2 masters checked against the glyphs "
-                                    "and master layers of this font.")  # fmt: skip
-    assert text(panel.status) == "1 missing base in 1 glyphs"
+    assert text(panel.subtitle) == "Checked component bases in 2 masters."
+    assert text(panel.status) == "1 missing base in 1 glyph"
     panel.grid.select("Ccedilla")
     assert app.preview.calls[-1] == ("load", "Ccedilla", "Regular")
     panel.select_button.click()
     assert app.selected[-1] == (["Ccedilla"], 7)
-    assert app.tool.status == "Selected 1 glyphs in the Font window"
+    assert app.tool.status == "Selected 1 glyph in the Font window"
     assert not hasattr(panel, "apply_button")  # list only: no fix buttons
     assert shapes(app.pkg) == before
 
@@ -519,7 +543,10 @@ def test_nested_when_whole_font_then_auto_glyph_refuses_the_batch(opened):
 
     app = opened(selection=())
     panel = app.panels["Nested"]
-    assert rows(panel) == [] and text(panel.count) == "No nested components found"
+    assert rows(panel) == [] and text(panel.count) == ""
+    assert (
+        text(panel.subtitle) == "Select glyphs in the Font window, then press Refresh."
+    )
     app.facts.value = history.auto_facts([("Aring.sc", True, ("Aring",))])
     panel.glyph_scope.setCurrentIndex(1)  # Whole font re-reads the font
     assert [r[0] for r in rows(panel)] == ["Aring", "Aring", "Aring"]
@@ -537,7 +564,7 @@ def test_nested_when_glyph_changed_after_dry_run_then_stale_and_nothing_written(
     app.pkg.layer("Aring", "Regular").shapes.pop()
     assert panel.apply() is False
     assert app.history.calls == []
-    assert "Reload selection" in app.tool.status
+    assert "Refresh" in app.tool.status
 
 
 def test_nested_when_history_refuses_then_status_kept(opened):
@@ -553,9 +580,10 @@ def test_nested_when_history_refuses_then_status_kept(opened):
 # ---------------------------------------------------------------- Graph, Brackets
 def test_graph_when_opened_then_shared_panel_without_history(opened):
     app = opened(history_type=lambda shell: t14.Forbidden())
-    panel = app.panels["Graph"]
+    panel = app.panels["Composites"]
     assert (
-        "movable graph" in str(text(panel.subtitle)) and panel.open_button.isEnabled()
+        "movable graph" in panel.open_button.statusTip()
+        and panel.open_button.isEnabled()
     )
     panel.open_button.click()
     assert app.graph.opened == 1 and panel.window == "graph window"
@@ -580,12 +608,10 @@ def test_brackets_when_opened_then_original_report_text_and_refresh(opened):
         "Glyphs with Bracket Layers (1):\ndollar\n\nAffected Components (1):\ndollar.sc"
     )
     assert "Total affected glyphs: 2" in shown
-    assert (
-        text(panel.status)
-        == "Scanned glyphs: 13. Distinct affected glyphs: 2. Refresh after changes."
-    )
+    assert text(panel.status) == "Checked 13 glyphs. Affected 2. Refresh after changes."
     app.reports.fail = "Bracket-layer scan expired; no partial result."
-    panel.refresh_button.click()
+    app.shell.tabs.setCurrentWidget(panel.widget)
+    app.shell.refresh_button.click()
     assert panel.output.toPlainText() == "" and panel.report is None
     assert text(panel.status) == "Bracket-layer scan expired; no partial result."
     app.active.package = None

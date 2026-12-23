@@ -15,8 +15,10 @@ from typing import Any
 
 from PythonQt import QtCore, QtGui
 
+from fontlabapp.qt.help import set_help
+
 from .._kerning_ui import button, get, line_edit
-from ._shared import AuditPanel, backends, hline, plural
+from ._shared import AuditPanel, backends, clear_button, hline, plural
 
 
 class WhereUsedPanel(AuditPanel):
@@ -26,15 +28,32 @@ class WhereUsedPanel(AuditPanel):
         self.rows: list[str] = []
         self.started = False
         self.search = line_edit(
-            self.widget, "", "glyph name, e.g. period", self.contain(self.show_result)
+            self.widget,
+            "",
+            "Base glyph name",
+            self.contain(self.show_result),
+            title="Base glyph",
+            help="Type a glyph name or choose a suggestion to find composites that use it in any master.",
         )
-        self.search.setClearButtonEnabled(True)
+        clear_button(
+            self.search, "Clears the base glyph name and its list of composites."
+        )
         self.layout.addWidget(self.search)
         self.grid = self.table(["Composite", "Masters", "Layers"], self.row_chosen)
         self.grid.filter_box.hide()  # the search box is the original filter
+        set_help(
+            self.grid.view,
+            "Composites using this glyph",
+            "A row selects the composite in the Font window and previews its first matching master. "
+            "Mixed means some matching layers are automatic and others are not.",
+        )
         buttons = hline(self.layout)
         self.select_button = button(
-            self.widget, buttons, "Select all", self.action(self.select_all)
+            self.widget,
+            buttons,
+            "Select all",
+            self.action(self.select_all),
+            help="Selects every composite listed for this base glyph in the Font window.",
         )
         self.select_button.setEnabled(False)
 
@@ -47,7 +66,10 @@ class WhereUsedPanel(AuditPanel):
             self.started = True
             blocked = self.search.blockSignals(True)
             try:
-                self.search.setText(backends().inspect.current_name())
+                name = backends().inspect.current_name() or next(
+                    iter(self.tool.selected_names()), ""
+                )
+                self.search.setText(name)
             finally:
                 self.search.blockSignals(blocked)
             self.show_result()
@@ -102,7 +124,7 @@ class WhereUsedPanel(AuditPanel):
 
     def select_all(self) -> None:
         self.tool.select(self.rows)
-        self.say(f"Selected {len(self.rows)} glyphs in the Font window")
+        self.say(f"Selected {plural(len(self.rows), 'glyph')} in the Font window")
 
 
 __all__ = ["WhereUsedPanel"]

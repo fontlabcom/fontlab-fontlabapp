@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """CSV import tab: Add Anchors From File as a dry run, then one Undo step.
 
-Reads a UTF-8 CSV (path field, Browse… and Load, as the original; the
+Reads a UTF-8 CSV (path field, Browse… and Refresh; the
 original's columns, BOM and newline handling and its errors are unchanged
 in ``transfer.load_table``), lists the anchor edits on the current master
 and imports exactly those. Coordinates round half up to font units.
@@ -22,17 +22,32 @@ class CsvPanel(AnchorPanel):
     """Add Anchors From File."""
 
     ACTION = "Import"
+    APPLY_HELP = (
+        "Adds or moves anchors on the current master of the glyphs in the CSV as one Undo step. "
+        "Automatic layers are skipped. Coordinates round to whole font units."
+    )
     UNDO = "import anchors"
 
     def build_controls(self, form: Any) -> None:
-        self.csv_path = row(
-            self.widget, form, "UTF-8 CSV path", line_edit(self.widget, "", "")
-        )
-        self.csv_path.returnPressed.connect(lambda *args: self.tool.reload())
         line = QtGui.QHBoxLayout()
         form.addLayout(line)
-        button(self.widget, line, "Browse…", lambda: self.run(self.choose_csv))
-        button(self.widget, line, "Load", self.tool.reload)
+        self.csv_path = row(
+            self.widget,
+            line,
+            "CSV file",
+            line_edit(self.widget, "", ""),
+            help="Enter a UTF-8 CSV path and press Return to preview the current master. "
+            "Use a name or glyph column and coordinate pairs such as top_x and top_y in font units. "
+            "Leave both cells blank to skip an anchor.",
+        )
+        self.csv_path.returnPressed.connect(lambda *args: self.tool.reload())
+        button(
+            self.widget,
+            line,
+            "Browse…",
+            lambda: self.run(self.choose_csv),
+            help="Choose a UTF-8 CSV file to preview anchor changes on the current master.",
+        )
         self.csv_info = label(self.widget, form, transfer.CSV_INFO)
         self.records: dict = {}
 
@@ -50,14 +65,18 @@ class CsvPanel(AnchorPanel):
         return str(get(self.csv_path.text)).strip()
 
     def target_glyphs(self) -> list[Any]:
+        self.csv_info.setText(transfer.CSV_INFO)
         if not self.path():
             return []
         self.records, report = transfer.load_table(self.path())
-        self.csv_info.setText(report)
+        self.csv_info.setText(
+            report.replace("; BOM removed", ". Ignored the file’s encoding marker")
+            .replace("; CR/CRLF read as LF", ". Converted line endings while reading")
+        )
         return transfer.csv_glyphs(self.tool.package, self.records)
 
     def empty_message(self) -> str:
-        return "Choose an anchor CSV file, then press Load."
+        return "Choose a CSV file or enter its path and press Return."
 
     def masters(self) -> list[str]:
         return [self.tool.current]

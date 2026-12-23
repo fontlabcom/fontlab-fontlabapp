@@ -5,6 +5,7 @@
 from typing import Any
 
 import fontlabapp.fontui as fontui
+from fontlabapp.qt.help import set_help
 from fontlabapp.studios import tabs
 
 from .._kerning import Tool
@@ -41,6 +42,30 @@ def show(
         register_tabs()
         for spec in tabs(APP):
             shell.add_tab(spec)
+        from .nested import NestedPanel
+
+        set_help(shell.apply_button, NestedPanel.ACTION, NestedPanel.APPLY_HELP)
+        shell.set_actions(shell.about, apply_label=NestedPanel.ACTION)
+        for view in tool.views:
+            panel = view.__self__
+            if isinstance(panel, NestedPanel):
+                shell.set_actions(
+                    panel.widget,
+                    refresh=tool.reload,
+                    apply=panel.apply,
+                    ready=panel.can_apply,
+                    replaces=panel.footer_twins,
+                    apply_label=panel.ACTION,
+                )
+            else:
+                shell.set_actions(
+                    panel.widget, refresh=tool.reload, apply_label=NestedPanel.ACTION
+                )
+        shell.set_about(
+            "Component Audit by FontLab App contributors · Apache-2.0\n"
+            "Bracket layer report adapted from Fernando Díaz and Reset Type Studio.\n"
+            "See the package NOTICE for third-party credits and licences."
+        )
         tool.reload()
         shell.show()
     except BaseException:

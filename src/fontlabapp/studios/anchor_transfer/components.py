@@ -18,11 +18,18 @@ class ComponentsPanel(AnchorPanel):
     """Derive Anchors From Components."""
 
     ACTION = "Derive"
+    APPLY_HELP = (
+        "Adds missing base anchors from the positions of mark components across the whole font "
+        "and all masters as one Undo step. Conflicting positions and automatic layers are skipped."
+    )
     UNDO = "derive anchors"
 
     def target_glyphs(self) -> list[Any]:
         self.names = transfer.catalog_names()
         return transfer.find_glyphs(self.tool.package, self.names)
+
+    def intro(self) -> str:
+        return "Find missing base anchors from mark positions across the whole font and all masters."
 
     def empty_message(self) -> str:
         return "The font has no glyphs."

@@ -32,10 +32,10 @@ from PythonQt import QtCore, QtGui
 
 from fontlabapp.core.scripting import current_package
 
-from .._kerning_ui import button, get, label
+from .._kerning_ui import button, get, label, line_edit, row
 from . import _shared
 
-TITLE = "Auto Cursive Attachment Get Sample"
+TITLE = "Save Cursive Sample"
 Point = tuple[float, float]
 Rings = list[list[Point]]
 #: ``fly.ap.anchors.writer`` of the originals.
@@ -266,29 +266,50 @@ def cursive_changes(glyph: Any, layer: Any, profile: dict[str, float]) -> list[A
 class CursivePanel(_shared.PlanPanel):
     """Get a cursive sample; add the missing entry/exit anchors it fits."""
 
-    ACTION = "Add"
+    ACTION = "Add anchors"
+    TABLE_HELP = (
+        "Shows new anchor positions in font units on the current master. "
+        "Look for exit on names with ini, entry on names with fin and both on names with med. "
+        "Select a row to preview its glyph."
+    )
+    APPLY_HELP = (
+        "Adds missing entry and exit anchors to the selected glyphs on the current master "
+        "in one Undo step. Automatic layers and existing anchors stay unchanged."
+    )
     UNDO = "add cursive anchors"
     WRITER = "anchors"
 
     def build_controls(self, form: Any) -> None:
         line = QtGui.QHBoxLayout()
         form.addLayout(line)
-        label(self.widget, line, "Sample JSON path")
-        self.sample_path = QtGui.QLineEdit(self.widget)
-        self.sample_path.setAccessibleName("Sample JSON path")
-        line.addWidget(self.sample_path, 1)
-        self.sample_path.textChanged.connect(
-            lambda *args: self.ready and self.run(self.refresh)
+        self.sample_path = row(
+            self.widget,
+            line,
+            "Sample",
+            line_edit(
+                self.widget,
+                placeholder="Cursive sample (.json)",
+                slot=lambda: self.built and self.run(self.refresh),
+            ),
+            "Enter a sample file from the same master to preview missing entry and exit anchors "
+            "in the selected glyphs. The sample defines the thickness and angle of the join.",
         )
         self.browse_button = button(
-            self.widget, line, "Browse…", lambda: self.run(self.choose_profile)
+            self.widget,
+            line,
+            "Browse…",
+            lambda: self.run(self.choose_profile),
+            "Opens a cursive sample file for the current master and updates the list of anchors to add.",
         )
-        self.sample_info = label(self.widget, form, "Choose a sample file.")
-
-    def add_buttons(self, buttons: Any) -> None:
         self.sample_button = button(
-            self.widget, buttons, "Get sample…", lambda: self.run(self.get_sample)
+            self.widget,
+            line,
+            "Save sample…",
+            lambda: self.run(self.get_sample),
+            "Measures the join at entry or exit anchors inside the closed outlines of one selected layer. "
+            "Saves a new JSON file without replacing an existing file or changing the font.",
         )
+        self.sample_info = label(self.widget, form)
 
     # file choosers (tests replace them) -------------------------------------------
     def dialog(self, title: str, folder: str) -> Any:
@@ -344,14 +365,18 @@ class CursivePanel(_shared.PlanPanel):
     # plan -------------------------------------------------------------------------
     def planner(self, glyphs: list[Any], masters: list[str]) -> Any:
         conversions: list[str] = []
-        self.sample_info.setText("")
         profile = read_sample(
             get(self.sample_path.text).strip(), self.tool.current, conversions
         )
         self.sample_info.setText(
-            "; ".join(conversions) + "."
+            " ".join(
+                "Ignored the file’s encoding marker."
+                if note == "BOM removed"
+                else "Converted line endings while reading."
+                for note in conversions
+            )
             if conversions
-            else "No text conversion needed."
+            else f"Sample for {self.tool.current}."
         )
 
         def changes(glyph: Any, master: str, layer: Any) -> list[Any]:
@@ -364,6 +389,7 @@ class CursivePanel(_shared.PlanPanel):
 
     def refresh(self) -> None:
         """Contain sample and scan errors in the tab and turn Apply off (as the original)."""
+        self.sample_info.setText("")
         try:
             super().refresh()
         except (ValueError, RuntimeError, TimeoutError, OSError) as error:

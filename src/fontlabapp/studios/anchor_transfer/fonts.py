@@ -4,10 +4,10 @@
 
 Every original choice, with its default: source and destination font and
 layer (or "*All masters*", matched by name), "Copy from" all or selected
-glyphs, "Which anchors" all or a comma-separated list, "Location" absolute
-or relative (x scaled by the advance ratio), "Handle Collision" overwrite or
-rename (default), "Collision rename" incoming or destination (default),
-the "Addon suffix" (".bak") and "Use italic angle" with its angle (10°).
+glyphs, "Include" all or a comma-separated list, "Position" absolute
+or relative (x scaled by the advance ratio), "Same name" overwrite or
+rename (default), "Rename" incoming or destination (default),
+the "Suffix" (".bak") and "Use italic angle" with its angle (10°).
 Refresh captures both fonts and lists every edit
 ``anchors.crossfont.model.copy_layer`` plans; Copy writes them through the
 crossfont backend as one ``Anchor Transfer: copy anchors from <font> to
@@ -19,9 +19,9 @@ from typing import Any
 
 from PythonQt import QtGui
 
-from .._kerning_ui import Panel, button, check, combo, get, label, line_edit, row, spin
+from .._kerning_ui import check, combo, get, line_edit, row, spin
 from . import transfer
-from ._panel import show_glyph
+from ._panel import TransferPanel, show_glyph
 
 COLUMNS = ["Glyph", "Master", "Layers", "Action", "Anchor", "Position"]
 SOURCE_SCOPES = ["All glyphs", "Selected glyphs"]
@@ -31,8 +31,14 @@ COLLISIONS = ["Overwrite", "Rename"]
 RENAMES = ["Incoming", "Destination"]
 
 
-class FontsPanel(Panel):
+class FontsPanel(TransferPanel):
     """Copy Anchors Between Fonts."""
+
+    ACTION = "Copy"
+    APPLY_HELP = (
+        "Copies the listed anchors to matching glyphs as one Undo step in the destination font. "
+        "Missing glyphs and layers are skipped. Automatic destination layers block the copy."
+    )
 
     def __init__(self, tool: Any) -> None:
         super().__init__(tool)
@@ -40,76 +46,126 @@ class FontsPanel(Panel):
         form = QtGui.QVBoxLayout()
         self.layout.addLayout(form)
         refresh = self.contain(self.refresh)
+        source = QtGui.QHBoxLayout()
+        form.addLayout(source)
         self.source_font = row(
             self.widget,
-            form,
-            "Source font:",
+            source,
+            "From",
             combo(self.widget, [], self.contain(self.font_chosen)),
+            help="Choose the open font to copy anchors from. It stays unchanged.",
         )
         self.source_layer = row(
-            self.widget, form, "Source Layer:", combo(self.widget, [], refresh)
+            self.widget,
+            source,
+            "Master",
+            combo(self.widget, [], refresh),
+            help="Choose a source master or all masters. When copying several masters, only matching names are used.",
         )
+        destination = QtGui.QHBoxLayout()
+        form.addLayout(destination)
+        self.destination_font = row(
+            self.widget,
+            destination,
+            "To",
+            combo(self.widget, [], self.contain(self.font_chosen)),
+            help="Choose a different open font to receive the anchors. Only glyphs with matching names can receive them.",
+        )
+        self.destination_layer = row(
+            self.widget,
+            destination,
+            "Master",
+            combo(self.widget, [], refresh),
+            help="Choose the destination master or all masters. Both sides must have the same number of chosen masters.",
+        )
+        scope = QtGui.QHBoxLayout()
+        form.addLayout(scope)
         self.selected = row(
-            self.widget, form, "Copy from:", combo(self.widget, SOURCE_SCOPES, refresh)
+            self.widget,
+            scope,
+            "Copy from",
+            combo(self.widget, SOURCE_SCOPES, refresh),
+            help="Copy from the whole source font or only its selected glyphs. "
+            "For a selection, activate the source Font window first.",
         )
         self.which = row(
             self.widget,
-            form,
-            "Which anchors:",
+            scope,
+            "Include",
             combo(self.widget, ANCHOR_SCOPES, refresh),
+            help="Copy every source anchor or just the ones listed in Names.",
         )
         self.anchor_names = row(
             self.widget,
             form,
-            "Anchors list:",
-            line_edit(
-                self.widget, "", "Comma separated list of anchors: top, left", refresh
-            ),
+            "Names",
+            line_edit(self.widget, "", "top, left", refresh),
+            help="List the anchor names to copy, separated by commas. This list is used only for Specific anchors.",
         )
-        self.destination_font = row(
-            self.widget,
-            form,
-            "Destination font:",
-            combo(self.widget, [], self.contain(self.font_chosen)),
-        )
-        self.destination_layer = row(
-            self.widget, form, "Destination Layer:", combo(self.widget, [], refresh)
-        )
+        position = QtGui.QHBoxLayout()
+        form.addLayout(position)
         self.location = row(
-            self.widget, form, "Location:", combo(self.widget, LOCATIONS, refresh)
+            self.widget,
+            position,
+            "Position",
+            combo(self.widget, LOCATIONS, refresh),
+            help="Absolute keeps source coordinates in font units. Relative scales x by advance width "
+            "unless the source width is zero. Neither scales y.",
         )
+        self.italic = check(
+            self.widget,
+            position,
+            "Use italic angle",
+            False,
+            refresh,
+            help="Shifts each copied anchor horizontally according to its height and the angle. "
+            "The shift comes after width scaling.",
+        )
+        self.angle = spin(
+            self.widget,
+            0,
+            20,
+            10,
+            suffix="°",
+            slot=refresh,
+            title="Italic angle",
+            help="Set the slant from 0 to 20 degrees. A positive angle moves anchors above the baseline to the right.",
+        )
+        self.angle.setAccessibleName("Italic angle")
+        self.angle.setMaximumWidth(76)
+        position.addWidget(self.angle)
+        conflicts = QtGui.QHBoxLayout()
+        form.addLayout(conflicts)
         self.collision = row(
             self.widget,
-            form,
-            "Handle Collision:",
+            conflicts,
+            "Same name",
             combo(self.widget, COLLISIONS, refresh),
+            help="Overwrite removes the first matching destination anchor before copying. "
+            "Rename keeps both anchors by adding a suffix to one name.",
         )
         self.collision.setCurrentIndex(1)
         self.rename_side = row(
-            self.widget, form, "Collision rename:", combo(self.widget, RENAMES, refresh)
+            self.widget,
+            conflicts,
+            "Rename",
+            combo(self.widget, RENAMES, refresh),
+            help="Choose which anchor gets the suffix when names match. Incoming renames the copy and "
+            "Destination renames the existing anchor.",
         )
         self.rename_side.setCurrentIndex(1)
         self.suffix = row(
             self.widget,
-            form,
-            "Addon suffix:",
-            line_edit(self.widget, ".bak", "Examples: .new, .bak, .1", refresh),
+            conflicts,
+            "Suffix",
+            line_edit(self.widget, ".bak", ".bak", refresh),
+            help="Text added to the renamed anchor, including any dot. For example, .bak changes top to top.bak.",
         )
-        italic = (
-            QtGui.QHBoxLayout()
-        )  # the original's "Italic:" row: check box, then the angle
-        form.addLayout(italic)
-        label(self.widget, italic, "Italic:")
-        self.italic = check(self.widget, italic, "Use italic angle", False, refresh)
-        self.angle = spin(self.widget, 0, 20, 10, suffix="°", slot=refresh)
-        self.angle.setAccessibleName("Italic:")
-        italic.addWidget(self.angle, 1)
-        self.grid = self.table(list(COLUMNS), self.row_chosen)
-        self.count = label(self.widget, self.layout)
-        buttons = QtGui.QHBoxLayout()
-        self.layout.addLayout(buttons)
-        button(self.widget, buttons, "Refresh", tool.reload)
-        self.apply_button = button(self.widget, buttons, "Copy Anchors", self.apply)
+        self.changes(
+            COLUMNS,
+            "Check each anchor change and its destination coordinates in font units. "
+            "Selecting a row previews the glyph only if the destination is the font shown on the right.",
+        )
         self.fonts: tuple = ()
         self.plan: Any = None
         self.ready = True
@@ -191,7 +247,7 @@ class FontsPanel(Panel):
         if reread:
             self.fill_fonts()
         if not self.fonts:
-            self.subtitle.setText("No open font files found!")
+            self.subtitle.setText("Open two fonts to copy anchors between them.")
             return
         if len(self.fonts) < 2:
             self.subtitle.setText("Open a second font to copy anchors into.")
@@ -216,7 +272,7 @@ class FontsPanel(Panel):
                 f"{len(plan.names)} glyph{'s' if len(plan.names) != 1 else ''}"
             )
             if plan.rows
-            else "Nothing to process!"
+            else "Nothing to change."
         )
         if skipped:
             text += (

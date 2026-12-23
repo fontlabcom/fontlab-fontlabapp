@@ -348,13 +348,13 @@ class Studio:
         return overlays, points
 
     def anchor_rows(
-        self, names: Sequence[str] | None = None
+        self, names: Sequence[str] | None = None, *, all_masters: bool = True
     ) -> list[tuple[str, str, str, float, float]]:
-        """Every anchor of the glyph list on every master: ``(glyph, master, anchor, x, y)``. Reads only."""
-        self.targets(False)
+        """Every anchor on the requested masters (all by default): ``(glyph, master, anchor, x, y)``. Reads only."""
+        masters = self.targets(all_masters)
         rows = []
         for name in self._names(names):
-            for master in self.masters:
+            for master in masters:
                 layer = self.layer(name, master)
                 if layer is not None:
                     rows.extend(

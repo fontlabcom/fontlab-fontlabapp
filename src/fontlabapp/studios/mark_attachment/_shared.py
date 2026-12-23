@@ -18,13 +18,14 @@ from typing import Any
 from PythonQt import QtGui
 
 from fontlabapp.core.scripting import mark_attachment_backends
+from fontlabapp.qt.help import set_help
 
 from .._kerning import NO_FONT, Tool
 from .._kerning_ui import Panel, button, get
 from .._kerning_ui import label as text_label
 
 APP = "Mark Attachment"
-STALE = "The glyphs changed since the dry run; press Refresh."
+STALE = "The glyphs changed since the preview. Press Refresh."
 ROUNDING_NOTE = "Check Preferences > Rounding."
 MAX_ROWS = 400
 SHOWN_NAMES = 8
@@ -218,33 +219,40 @@ class PlanPanel(Panel):
     """A planned layer edit: subclasses set ``ACTION``/``UNDO``/``WRITER`` and the hooks."""
 
     ACTION = "Apply"
+    TABLE_HELP = ""
     UNDO = ""
     #: ``backends()`` attribute of the original's writer: "components" or "anchors".
     WRITER = ""
 
     def __init__(self, tool: Tool) -> None:
         super().__init__(tool)
-        self.ready = False  # option slots fire while the controls are built
+        self.built = False  # option slots fire while the controls are built
         form = QtGui.QVBoxLayout()
         self.layout.addLayout(form)
         self.form = form
         self.build_controls(form)
         self.grid = self.table(list(COLUMNS), self.row_chosen)
+        self.grid.layer_column = True
+        set_help(self.grid.view, "Changes", self.TABLE_HELP)
+        set_help(
+            self.grid.filter_box,
+            "Filter",
+            "Shows only rows containing the text you type. Hidden changes still apply.",
+        )
         self.count = text_label(self.widget, self.layout)
         buttons = QtGui.QHBoxLayout()
         self.layout.addLayout(buttons)
-        self.add_buttons(buttons)
-        button(self.widget, buttons, "Refresh", tool.reload)
-        self.apply_button = button(self.widget, buttons, self.ACTION, self.apply)
+        self.footer_twins = [
+            button(self.widget, buttons, "Refresh", tool.reload),
+            button(self.widget, buttons, self.ACTION, self.apply),
+        ]
+        self.apply_button = self.footer_twins[1]
         self.dry = Dry()
         self.glyphs: list[Any] = []
-        self.ready = True
+        self.built = True
 
     # hooks -------------------------------------------------------------------
     def build_controls(self, form: Any) -> None:  # pragma: no cover - overridden
-        pass
-
-    def add_buttons(self, buttons: Any) -> None:
         pass
 
     def planner(
@@ -269,6 +277,7 @@ class PlanPanel(Panel):
         self.grid.set_rows([])
         self.count.setText("")
         self.apply_button.setEnabled(False)
+        self.update_footer()
 
     def plan(self) -> Dry | None:
         tool = self.tool
@@ -282,8 +291,9 @@ class PlanPanel(Panel):
             )
             return None
         masters = self.masters()
-        planner = self.planner(glyphs, masters)
         self.glyphs = glyphs
+        self.subtitle.setText(self.intro())
+        planner = self.planner(glyphs, masters)
         return dry_run(
             getattr(backends(), self.WRITER), tool.package, glyphs, masters, planner
         )
@@ -296,21 +306,24 @@ class PlanPanel(Panel):
         return f"{plural(count, 'glyph')}: {names}"
 
     def refresh(self) -> None:
-        if not self.ready:
+        if not self.built:
             return
         self.clear()
         dry = self.plan()
         if dry is None:
             return
         self.dry = dry
-        self.subtitle.setText(self.intro())
         self.grid.set_rows(dry.rows[:MAX_ROWS])
         self.sync()
+
+    def ready(self) -> bool:
+        return bool(self.dry.work) and not self.dry.problem
 
     def sync(self, *args: Any) -> None:
         """Enable Apply only for a non-empty plan that is not refused; say why in the count line."""
         dry = self.dry
-        self.apply_button.setEnabled(bool(dry.work) and not dry.problem)
+        self.apply_button.setEnabled(self.ready())
+        self.update_footer()
         text = self.summary() if dry.work else "Nothing to change"
         if dry.skipped:
             text += f" · {plural(len(dry.skipped), 'auto layer')} skipped"

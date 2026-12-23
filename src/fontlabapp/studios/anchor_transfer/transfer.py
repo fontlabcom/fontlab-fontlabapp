@@ -35,23 +35,23 @@ crossfont = _backends.crossfont
 
 APP = "Anchor Transfer"
 #: Shown when the live plan differs from the dry run.
-STALE = "Anchors changed since the dry run; press Refresh."
+STALE = "Anchors changed since the preview. Please press Refresh."
 #: Every partly-applied message ends with this hint (as Anchor Studio).
 ROUNDING_NOTE = "Check Preferences > Rounding."
-ALLOW_AUTO_LABEL = "Edit bases of auto glyphs anyway"
+ALLOW_AUTO_LABEL = "Edit bases of automatic glyphs"
 SAME_FONT = (
     "Choose two different fonts: the source font cannot also be the destination."
 )
 
 # Copy Anchors From Glyph
 MODES = [
-    "Add and move (keep other anchors)",
-    "Replace (remove anchors the source lacks)",
+    "Add and move",
+    "Replace all anchors",
 ]
-SCALE_LABEL = "Scale x by advance-width ratio"
+SCALE_LABEL = "Scale x to width"
 # Mirror Across Masters
-ONLY_MISSING = "Only add missing anchors"
-ONE_MASTER = "This font has one master. Nothing to mirror into."
+ONLY_MISSING = "Missing anchors only"
+ONE_MASTER = "This font has one master. Copying needs at least two."
 NO_TARGETS = "Tick the masters to copy into."
 # Add Anchors From File
 CSV_INFO = "Coordinates round half up to font units."
@@ -420,7 +420,7 @@ def csv_planner(
 ) -> Callable[..., list[Any]]:
     """Add Anchors From File planner on the current master; refuse as the original did."""
     if set(records) != {glyph.name for glyph in glyphs}:
-        raise ValueError("CSV glyph rows changed; press Load.")
+        raise ValueError("CSV glyph rows changed. Please press Refresh.")
     for glyph in glyphs:
         if anchor_writer.layer_of(glyph, master) is None:
             raise ValueError(f"{glyph.name}: missing current master layer.")
@@ -445,7 +445,7 @@ class Dry:
     rows: list = field(default_factory=list)
     skipped: list = field(default_factory=list)
     problem: str = ""
-    #: Glyphs refused unless "Edit bases of auto glyphs anyway" is ticked, with the rebuild note.
+    #: Glyphs refused unless "Edit bases of automatic glyphs" is ticked, with the rebuild note.
     bases: frozenset = frozenset()
     note: str = ""
     shown: tuple = ()

@@ -21,6 +21,7 @@ from typing import Any
 from PythonQt import QtGui
 
 from fontlabapp.core.scripting import component_audit_backends
+from fontlabapp.qt.help import set_help
 
 from .._kerning import NO_FONT, Tool
 from .._kerning_ui import Panel, label as text_label
@@ -58,6 +59,13 @@ def hline(layout: Any) -> Any:
     line = QtGui.QHBoxLayout()
     layout.addLayout(line)
     return line
+
+
+def clear_button(field: Any, help: str) -> None:
+    """Give the search field’s built-in clear button its own F1 text."""
+    field.setClearButtonEnabled(True)
+    for button in field.findChildren(QtGui.QToolButton):
+        set_help(button, "Clear", help)
 
 
 class AuditPanel(Panel):
@@ -155,7 +163,7 @@ class AuditPanel(Panel):
 
     def note(self, text: str) -> None:
         """The tab's own status line (the original panel footer)."""
-        self.status.setText(text)
+        self.status.setText(text if self.tool.package is not None else "")
 
     def say(self, text: str) -> None:
         """An action result: the tab's status line and the shell status line."""
@@ -165,5 +173,5 @@ class AuditPanel(Panel):
 
 __all__ = [
     "APP", "INCOMPLETE", "MASTERS_CHANGED", "NOT_CURRENT", "ORDER_CHANGED", "SOURCE_CHANGED",
-    "AuditPanel", "backends", "hline", "label", "plural", "subject",
+    "AuditPanel", "backends", "clear_button", "hline", "label", "plural", "subject",
 ]  # fmt: skip

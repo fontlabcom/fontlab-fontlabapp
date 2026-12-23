@@ -476,9 +476,9 @@ def test_verify_when_stored_differs_then_each_problem_named():
         [("set", "bottom", (120, 0))],
         (before[0], m.Pin("bottom", 125, 0)),
     )
-    assert problems == ["A (Regular): bottom x 125, planned 120"]
+    assert problems == ["A (Regular): bottom x 125, expected 120"]
     assert m.verify("A", before, [("remove", 0)], before) == [
-        "A: top stored 1 times, planned 0"
+        "A: top count is 1, expected 0"
     ]
 
 
@@ -623,7 +623,7 @@ def test_apply_when_stored_beyond_tolerance_then_partly_applied():
         s.apply("centre anchors", s.centre_planner(["top"], "advance", 0.5, 0), ["R"])
         is False
     )
-    assert "R (Regular): top x 302, planned 300" in s.shell.statuses[-1]
+    assert "R (Regular): top x 302, expected 300" in s.shell.statuses[-1]
 
 
 def test_apply_when_history_refuses_or_inputs_bad_then_false_and_no_write():
@@ -862,6 +862,7 @@ def ss(studio_qt, monkeypatch):  # noqa: F811
         def highlight(self, **kwargs):
             self.calls.append(("highlight", kwargs))
 
+    monkeypatch.setattr(_session(), "_selection", lambda: ["A", "O"])
     pkg, preview = package(), QtPreview()
     shell = studios.show(
         package=lambda: pkg,
@@ -888,6 +889,40 @@ def click(t, text):
     button.click()
 
 
+def test_open_when_selected_then_every_tab_has_help_and_current_anchors(ss):
+    from fontlabapp.qt.help import missing_help
+    from PySide6.QtWidgets import QLabel
+
+    for index in range(ss.shell.tabs.count()):
+        ss.shell.tabs.setCurrentIndex(index)
+        assert missing_help(ss.shell.widget) == []
+    for index in range(5):
+        panel = tab(ss, index)
+        assert panel.glyphs_field.text() == "A O"
+        for label in panel.widget.findChildren(QLabel):
+            if label.buddy() is not None:
+                assert label.statusTip() == label.buddy().statusTip() != ""
+        if panel.WRITES:
+            assert panel.table.rows[0] == (
+                "A",
+                "Regular",
+                ("Regular", "top", "300, 700", "", ""),
+            )
+    assert [r.layer for r in tab(ss, 4).anchor_table.rows] == ["Regular", "Bold"]
+    assert ("load", "A", "Regular") in ss.preview.calls
+    assert ss.commits == [] and ss.pkg.log == []
+
+
+def test_open_when_no_selection_then_hint(studio_qt, monkeypatch):  # noqa: F811
+    studios = importlib.import_module("fontlabapp.studios.anchor_studio")
+    monkeypatch.setattr(_session(), "_selection", lambda: [])
+    shell = studios.show(package=package, font=lambda: None)
+    studio_qt.owned.append(shell)
+    assert (
+        shell.status.text() == "Select glyphs in the Font window or type their names."
+    )
+
+
 def test_show_when_built_then_five_tabs_and_master_notes(ss):
     assert ss.studios.TAB_TITLES == (
         "Place",
@@ -897,10 +932,8 @@ def test_show_when_built_then_five_tabs_and_master_notes(ss):
         "Overlays",
     )
     assert len(ss.studio.views) == 5 and ss.shell.preview is ss.preview
-    assert (
-        tab(ss, 0).write_note.text() == "Writes go to Regular unless All masters is on."
-    )
-    assert tab(ss, 4).write_note.text() == "Reads Regular; nothing is written."
+    assert tab(ss, 0).write_note.text() == "Regular unless All masters is on."
+    assert tab(ss, 4).write_note.text() == "Preview only · Regular"
     assert ss.studios.studio_for(ss.shell) is ss.studio
 
 
@@ -911,7 +944,7 @@ def test_place_tab_when_preview_then_apply_writes_one_step(ss):
     assert ss.commits == [] and ss.pkg.log == []
     assert (
         ss.shell.status.text()
-        == f"{APP_LABEL}: 2 change(s) planned on 1 layer(s); nothing written."
+        == "Preview only. Checked 1 layer and found 2 anchor changes."
     )
     assert [r[2][1] for r in t.records] == ["top", "bottom"]
     click(t, "Place anchors")
@@ -925,12 +958,27 @@ def test_place_tab_when_preview_then_apply_writes_one_step(ss):
     assert ss.shell.status.text() == f"{APP_LABEL}: Tick at least one anchor."
 
 
+def test_apply_when_inactive_tab_has_unknown_glyph_then_keep_write_status(ss):
+    other = tab(ss, 1)
+    other.glyphs_field.setText("NOT_IN_FONT")
+    place = tab(ss, 0)
+    place.glyphs_field.setText("O")
+    click(place, "Place anchors")
+    assert ss.commits == [("Anchor Studio: place anchors O", [("O", "Regular")], ["O"])]
+    assert ss.shell.status.text() == "Anchor Studio: place anchors O."
+    assert other.write_note.text() == "Glyph NOT_IN_FONT is not in the font."
+    assert not other.table.rows
+    click(other, "Use font selection")
+    assert other.write_note.text() == "Regular unless All masters is on."
+
+
 def test_tabs_when_master_or_row_chosen_then_preview_follows(ss):
     t = tab(ss, 0)
     t.glyphs_field.setText("A")
     t.master_box.setCurrentIndex(1)
     assert ss.studio.master == "Bold" and ("load", "A", "Bold") in ss.preview.calls
-    assert t.write_note.text() == "Writes go to Bold unless All masters is on."
+    assert t.write_note.text() == "Bold unless All masters is on."
+    assert t.table.rows[0].values == ("Bold", "top", "290, 700", "", "")
     t.row_chosen("O", "Regular")
     assert ss.studio.master == "Regular" and ss.preview.calls[-1] == (
         "load",
@@ -948,9 +996,11 @@ def test_tabs_use_selection_when_empty_then_hint(ss):
         and ss.shell.status.text()
         == f"{APP_LABEL}: Select glyphs in the Font window first."
     )
+    assert not t.table.rows
     ss.studio._selection = lambda: ["A"]
     click(t, "Use font selection")
     assert t.glyphs_field.text() == "A"
+    assert t.table.rows[0].glyph_name == "A"
 
 
 def test_align_tab_when_each_tool_applied_then_labelled_steps(ss):
@@ -975,7 +1025,7 @@ def test_align_tab_when_each_tool_applied_then_labelled_steps(ss):
     t.do_y.setChecked(False)
     click(t, "Preview rounding")
     assert ss.shell.status.text() == f"{APP_LABEL}: Tick x, y or both."
-    click(t, "Use font italic angle")
+    click(t, "Use font angle")
     assert t.angle.value() == -12
     ss.studio._rings = lambda layer: [[(100, 0), (300, 0), (300, 200), (100, 200)]]
     click(t, "Align top optically")
@@ -1000,12 +1050,11 @@ def test_rename_tab_when_whole_font_then_every_glyph_and_census_ticks(ss):
         [("D", "Regular")],
         ["D"],
     )
+    assert t.census_list.isHidden()
     click(t, "List anchor names")
+    assert not t.census_list.isHidden()
     assert t.census_list.count() == 3
-    assert (
-        ss.shell.status.text()
-        == f"{APP_LABEL}: 3 anchor name(s) found; nothing written."
-    )
+    assert ss.shell.status.text() == "Found 3 anchor names. Tick names to delete."
     click(t, "Delete anchors")
     assert ss.shell.status.text() == f"{APP_LABEL}: Tick the names to delete."
     item = next(
@@ -1024,14 +1073,14 @@ def test_cleanup_tab_when_duplicates_and_extraneous_then_written(ss):
     t.glyphs_field.setText("D acutecomb")
     click(t, "Preview duplicates")
     assert ss.commits == []
-    click(t, "Remove duplicate anchors")
+    click(t, "Remove duplicates")
     assert ss.commits[-1] == (
         "Anchor Studio: remove duplicate anchors D",
         [("D", "Regular")],
         ["D"],
     )
-    click(t, "Preview extraneous anchors")
-    click(t, "Remove extraneous anchors")
+    click(t, "Preview mark clean-up")
+    click(t, "Clean up marks")
     assert ss.commits[-1][0] == "Anchor Studio: remove extraneous anchors acutecomb"
     ss.studio._font_names = lambda: ["acutecomb"]
     t.scope.setCurrentIndex(1)
@@ -1046,10 +1095,7 @@ def test_hint_button_when_hinted_then_removed_in_own_steps(ss):
     assert ss.commits == []
     click(t, "Remove PostScript hints")
     assert ss.commits == [("Anchor Studio: remove hints H", [("H", "Regular")], ["H"])]
-    assert (
-        ss.shell.status.text()
-        == f"{APP_LABEL}: removed PostScript hints from 1 layer(s)."
-    )
+    assert ss.shell.status.text() == "Removed PostScript hints from 1 layer."
     click(t, "Place anchors")
     assert ss.commits[-1] == (
         "Anchor Studio: place anchors H",
@@ -1067,8 +1113,10 @@ def test_overlays_tab_when_shown_then_reads_only(ss):
     )
     ss.studio._rings = lambda layer: [[(0, 0), (10, 0), (10, 10)]]
     t.glyphs_field.setText("D A")
+    assert t.table.widget.isHidden()
     click(t, "Show cloud")
-    assert t.summary.text() == "4 top anchor(s) on 2 master(s): x 290…310, y 700…700"
+    assert not t.table.widget.isHidden()
+    assert t.summary.text() == "4 top anchors on 2 masters: x 290…310, y 700…700"
     assert [r[1] for r in t.records] == ["Regular", "Regular", "Regular", "Bold"]
     assert ("highlight", {"anchors": ["top"]}) in ss.preview.calls
     regular = next(c[1] for c in reversed(ss.preview.calls) if c[0] == "set_overlay")
@@ -1079,7 +1127,7 @@ def test_overlays_tab_when_shown_then_reads_only(ss):
     )
     t.master_box.setCurrentIndex(0)
     click(t, "Show rings")
-    assert t.summary.text() == "3 stacked anchor(s) in 1 glyph(s)"
+    assert t.summary.text() == "3 stacked anchors in 1 glyph"
     assert ss.preview.calls[-1] == (
         "highlight",
         {"anchors": ["ogonek", "top", "top.1"]},
@@ -1096,7 +1144,7 @@ def test_anchor_table_when_listed_and_chosen_then_sortable_rows_and_no_history(s
     t = tab(ss, 4)
     t.glyphs_field.setText("A D")
     click(t, "List anchors")
-    assert t.summary.text() == "6 anchor(s) in 2 glyph(s)"
+    assert t.summary.text() == "6 anchors in 2 glyphs"
     assert [(r.glyph_name, r.layer, r.values) for r in t.anchor_table.rows[:2]] == [
         ("A", "Regular", ("Regular", "top", 300, 700)), ("A", "Bold", ("Bold", "top", 290, 700))]  # fmt: skip
     assert t.anchor_table.columns == ("Glyph", "Master", "Anchor", "x", "y")
@@ -1121,7 +1169,7 @@ def test_cleanup_duplicates_when_default_then_every_master_in_one_step(ss):
     t.glyphs_field.setText("Q")
     click(t, "Preview duplicates")
     assert {r[1] for r in t.records} == {"Regular", "Bold"} and ss.commits == []
-    click(t, "Remove duplicate anchors")
+    click(t, "Remove duplicates")
     assert ss.commits == [
         (
             "Anchor Studio: remove duplicate anchors Q",

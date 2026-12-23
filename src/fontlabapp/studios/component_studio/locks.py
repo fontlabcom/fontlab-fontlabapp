@@ -22,6 +22,8 @@ in-process data tools through ``core.scripting.component_studio_backends``).
 
 from typing import Any
 
+from PythonQt import QtGui
+
 import fontlabapp.core.scripting as scripting  # noqa: PLR0402 - the package __getattr__ is native
 
 from .._kerning_ui import combo, get, row
@@ -148,14 +150,30 @@ class LocksPanel(_shared.ComponentPanel):
     """Action (Lock or Unlock) plus master scope; one row per component."""
 
     ACTION, DONE = "Apply", "Changed"
+    TABLE_HELP = (
+        "Compare each component’s stored lock with the proposed lock or unlock action."
+    )
+    APPLY_HELP = (
+        "Locks or unlocks components of the selected glyphs in the chosen masters in one Undo step. "
+        "Components with an unknown lock state stay unchanged."
+    )
     HEADERS: tuple[str, ...] = ("Glyph · master", "Component", "Now", "After")
 
     def build_controls(self, form: Any) -> None:
         self.flags: dict[str, dict[str, Entries]] = {}
         self.tolerant = False
         self.action = combo(self.widget, ["Lock", "Unlock"], self.contain(self.replan))
-        row(self.widget, form, "Action", self.action)
-        self.scope_box(form)
+        scope = QtGui.QHBoxLayout()
+        form.addLayout(scope)
+        row(
+            self.widget,
+            scope,
+            "Action",
+            self.action,
+            "Lock each component in the selected glyphs or unlock it for editing. "
+            "The base glyphs and layers keep their own locks.",
+        )
+        self.scope_box(scope)
 
     def locking(self) -> bool:
         return get(self.action.currentIndex) == 0
@@ -170,7 +188,7 @@ class LocksPanel(_shared.ComponentPanel):
         if package is None or package.id != self.package_id:
             self.flags = {}
             if self.package is not None:
-                raise ValueError("The font changed; press Reload selection.")
+                raise ValueError("The font changed. Press Refresh.")
             return
         self.flags = {g.name: explicit_locks(package, g.name) for g in self.glyphs}
 

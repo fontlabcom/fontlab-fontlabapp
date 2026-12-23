@@ -7,7 +7,7 @@ The original's rules are kept unchanged (``anchor_points``, ``base_layer``,
 base; each later component moves so that its ``_X`` anchor sits on the
 base's ``X`` (rounded half up); "no matching anchors", "scaled or slanted,
 kept" and "in place" rows are listed and not written. Anchor pair:
-"Automatic (first matching pair)" or one named pair; masters: current
+"Automatic" (first matching pair) or one named pair; masters: current
 (default) or all. Apply writes the listed offsets as one
 ``Mark Attachment: align components <subject>`` Undo step.
 """
@@ -15,13 +15,15 @@ kept" and "in place" rows are listed and not written. Anchor pair:
 from collections.abc import Iterable
 from typing import Any
 
+from PythonQt import QtGui
+
 from .._kerning_ui import combo, get, row
 from . import _shared
 
 #: The verbatim functions read the original's module name.
 component_writer = _shared.Modules("components")
 
-AUTOMATIC = "Automatic (first matching pair)"
+AUTOMATIC = "Automatic"
 
 
 def anchor_points(layer: Any | None) -> dict[str, tuple[float, float]]:
@@ -126,22 +128,34 @@ class AlignPanel(_shared.PlanPanel):
     """Align By Anchor."""
 
     ACTION = "Align"
+    TABLE_HELP = (
+        "Compare current and proposed mark offsets in font units for the selected composites. "
+        "Scaled or slanted components stay in place. Select a row to preview its glyph and master."
+    )
+    APPLY_HELP = (
+        "Moves mark components onto the first component’s anchors in the selected glyphs "
+        "and chosen masters. Skips automatic layers. Undo all moves with Edit > Undo."
+    )
     UNDO = "align components"
     WRITER = "components"
 
     def build_controls(self, form: Any) -> None:
+        line = QtGui.QHBoxLayout()
+        form.addLayout(line)
         self.family = row(
             self.widget,
-            form,
+            line,
             "Anchor pair",
             combo(self.widget, [AUTOMATIC], self.changed),
+            "Choose a base anchor to match its mark anchor, such as top and _top. "
+            "Automatic uses the first matching pair for each mark.",
         )
-        self.scope = self.scope_box(form)
+        self.scope = self.scope_box(line)
         self.choice = ""
 
     def changed(self) -> None:
-        if self.ready:
-            self.choice = get(self.family.currentText)
+        if self.built:
+            self.choice = self.wanted() or ""
             self.run(self.refresh)
 
     def masters(self) -> list[str]:
@@ -169,7 +183,7 @@ class AlignPanel(_shared.PlanPanel):
         )
 
     def refresh(self) -> None:
-        if self.ready:
+        if self.built:
             self.fill_scope(self.scope)
         super().refresh()
 
@@ -179,8 +193,10 @@ class AlignPanel(_shared.PlanPanel):
 
     def sync(self, *args: Any) -> None:
         super().sync()
-        if not self.dry.work and self.dry.rows and not self.dry.problem:
-            self.count.setText("All marks already sit on their anchors")
+        if self.glyphs and not self.dry.rows and not self.dry.problem:
+            self.count.setText(
+                "Select composites with a base and at least one mark component."
+            )
 
     def editor(self) -> Any:
         return _shared.MoveEdit()

@@ -14,6 +14,8 @@ buttons (the original had none), opens no history and changes no glyph.
 
 from typing import Any
 
+from fontlabapp.qt.help import set_help
+
 from .._kerning_ui import button
 from ._shared import AuditPanel, hline, plural
 
@@ -25,12 +27,19 @@ class MissingBasesPanel(AuditPanel):
         self.grid = self.table(
             ["Composite", "Master", "Missing base", "Problem"], self.row_chosen
         )
+        set_help(
+            self.grid.view,
+            "Missing bases",
+            "Lists components with a missing base glyph, name or master layer anywhere in the font. "
+            "Select a row to preview the affected composite in that master.",
+        )
         buttons = hline(self.layout)
         self.select_button = button(
             self.widget,
             buttons,
-            "Select affected glyphs",
+            "Select affected",
             self.action(self.select_affected),
+            help="Selects all affected composites in the Font window, including rows hidden by the filter.",
         )
         self.select_button.setEnabled(False)
 
@@ -51,7 +60,7 @@ class MissingBasesPanel(AuditPanel):
             self.subtitle.setText("Open a font first.")
         else:
             self.subtitle.setText(
-                f"Every component on all {len(self.masters)} masters checked against the glyphs and master layers of this font."
+                f"Checked component bases in {plural(len(self.masters), 'master')}."
             )
         self.grid.set_rows(
             [
@@ -62,7 +71,7 @@ class MissingBasesPanel(AuditPanel):
         )
         self.select_button.setEnabled(bool(groups))
         self.note(
-            f"{plural(len(groups), 'missing base')} in {len(self.affected())} glyphs"
+            f"{plural(len(groups), 'missing base')} in {plural(len(self.affected()), 'glyph')}"
             if groups
             else "Every component has its base glyph"
         )
@@ -73,7 +82,7 @@ class MissingBasesPanel(AuditPanel):
 
     def select_affected(self) -> None:
         self.tool.select(self.affected())
-        self.say(f"Selected {len(self.affected())} glyphs in the Font window")
+        self.say(f"Selected {plural(len(self.affected()), 'glyph')} in the Font window")
 
 
 __all__ = ["MissingBasesPanel"]

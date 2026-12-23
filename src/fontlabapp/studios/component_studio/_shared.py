@@ -22,12 +22,14 @@ from PythonQt import QtGui
 import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
 from fontlabapp.core.scripting import component_studio_backends
 
+from fontlabapp.qt.help import set_help
+
 from .._kerning import NO_FONT, Tool
-from .._kerning_ui import Panel, button, combo, get, row
+from .._kerning_ui import SCOPE_HELP, Panel, button, combo, get, row
 from .._kerning_ui import label as text_label
 
 APP = "Component Studio"
-STALE = "The glyphs changed since the dry run; press Reload selection."
+STALE = "The glyphs changed since the preview. Press Refresh."
 MAX_ROWS = 400
 SHOWN_NAMES = 8
 
@@ -110,7 +112,7 @@ def write(tool: Tool, title: str, work: list, editor: Any) -> dict | None:
 
 
 class ComponentPanel(Panel):
-    """The originals' component panel as a tab: controls, the dry-run table, Reload selection and Apply.
+    """The originals' component panel as a tab: controls, the dry-run table, Refresh and Apply.
 
     Subclasses set ``ACTION``/``DONE``/``HEADERS`` (the original's) and
     ``UNDO`` (the Undo label's action) and fill in the hooks.
@@ -118,7 +120,8 @@ class ComponentPanel(Panel):
 
     ACTION = "Apply"
     DONE = "Changed"
-    RELOAD = "Reload selection"
+    APPLY_HELP: str
+    TABLE_HELP: str
     UNDO = ""
     HEADERS: tuple[str, ...] = ("Glyph · master", "Component", "Becomes")
     #: The original's master scope default: 0 current master, 1 all masters.
@@ -140,12 +143,23 @@ class ComponentPanel(Panel):
         self.build_controls(form)
         columns = ["Glyph", "Master", *self.HEADERS[1:]]
         self.grid = self.table(columns, self.row_chosen)
+        self.grid.layer_column = True
+        set_help(
+            self.grid.filter_box,
+            "Filter",
+            "Find rows by glyph, master or value. Hidden rows still count when you apply changes.",
+        )
+        set_help(
+            self.grid.view,
+            "Component changes",
+            self.TABLE_HELP + " Choose a row to preview its glyph and master. "
+            f"Changes apply to all eligible rows, even those beyond the first {MAX_ROWS} shown.",
+        )
         self.count = text_label(self.widget, self.layout)
-        buttons = QtGui.QHBoxLayout()
-        self.layout.addLayout(buttons)
-        self.add_buttons(buttons)
-        button(self.widget, buttons, self.RELOAD, self.reloaded)
-        self.apply_button = button(self.widget, buttons, self.ACTION, self.apply)
+        self.apply_button = button(
+            self.widget, self.layout, self.ACTION, self.apply, self.APPLY_HELP
+        )
+        self.footer_twins = [self.apply_button]
         self.apply_button.setEnabled(False)
         self.plan = backends().components.Plan()
         self.problem = ""
@@ -159,7 +173,7 @@ class ComponentPanel(Panel):
     ) -> Any:
         """The originals' Masters combo: "Current master (M)" / "All masters (N)"."""
         box = combo(self.widget, [], self.contain(self.replan))
-        row(self.widget, layout, title, box)
+        row(self.widget, layout, title, box, SCOPE_HELP)
         self.scope = box
         return box
 
@@ -187,12 +201,8 @@ class ComponentPanel(Panel):
     def build_controls(self, form: Any) -> None:  # pragma: no cover - overridden
         pass
 
-    def add_buttons(self, buttons: Any) -> None:
-        pass
-
-    def reloaded(self) -> None:
-        """The Reload selection button: re-read the font and every tab."""
-        self.tool.reload()
+    def can_apply(self) -> bool:
+        return bool(get(self.apply_button.isEnabled))
 
     def glyph_names(self) -> list[str]:
         """Glyphs the tab works on: the Font window selection."""
@@ -253,7 +263,7 @@ class ComponentPanel(Panel):
         if self.package is None:
             return NO_FONT
         if not self.glyphs:
-            return "Select glyphs in the Font window, then press Reload selection."
+            return "Select glyphs in the Font window, then press Refresh."
         count = len(self.glyphs)
         names = ", ".join(g.name for g in self.glyphs[:SHOWN_NAMES]) + (
             " …" if count > SHOWN_NAMES else ""
@@ -269,7 +279,7 @@ class ComponentPanel(Panel):
         self.apply_button.setEnabled(False)
 
     def refresh(self) -> None:
-        """Reload selection: read font, selection and the auto-composite map again, then plan."""
+        """Refresh: read font, selection and the auto-composite map again, then plan."""
         if not self.ready:
             return
         self.clear()
@@ -296,7 +306,7 @@ class ComponentPanel(Panel):
         self.plan, self.problem, self.shown = plan, problem, fingerprint(plan)
         self.fill(plan)
         self.apply_button.setEnabled(bool(plan.work) and not problem)
-        self.count.setText(problem or self.status_text(plan))
+        self.count.setText((problem or self.status_text(plan)) if self.glyphs else "")
 
     def status_text(self, plan: Any) -> str:
         text = self.summary(plan)
@@ -328,12 +338,12 @@ class ComponentPanel(Panel):
         """Re-resolve the bound font and the scanned glyphs. ValueError when stale (the originals' texts)."""
         package = self.tool.shell.package()
         if package is None or package.id != self.package_id:
-            raise ValueError("The font changed; press Reload selection.")
+            raise ValueError("The font changed. Press Refresh.")
         if str(package.master) != self.current_master:
-            raise ValueError("Master changed; Reload selection.")
+            raise ValueError("The master changed. Press Refresh.")
         glyphs = [package.findName(glyph.name) for glyph in self.glyphs]
         if any(glyph is None or glyph.isNull for glyph in glyphs):
-            raise ValueError("Glyphs changed; Reload selection.")
+            raise ValueError("The glyphs changed. Press Refresh.")
         return package, glyphs
 
     def live_plan(self) -> tuple[Any, Any, Any]:

@@ -15,6 +15,7 @@ from typing import Any
 from PythonQt import QtGui
 
 from fontlabapp.core.scripting import anchors_view_types
+from fontlabapp.qt.help import set_help
 
 from .._kerning import Tool
 from .._kerning_ui import Panel, combo, get, label, row
@@ -27,26 +28,41 @@ class MarkPreviewPanel(Panel):
     def __init__(self, tool: Tool) -> None:
         super().__init__(tool)
         self.ready = False
+        self.view = anchors_view_types().AttachmentView(self.widget)
+        self.view.setMinimumHeight(0)
+        self.layout.addWidget(self.view, 1)
+        set_help(
+            self.view,
+            "Mark attachment",
+            "Shows the mark on the base in each master. The offsets are in font units. "
+            "Previewing leaves both glyphs unchanged.",
+        )
+        line = QtGui.QHBoxLayout()
+        self.layout.addLayout(line)
         self.base = row(
             self.widget,
-            self.layout,
+            line,
             "Base",
             combo(self.widget, [], self.keep(self.pair_changed)),
+            "Choose the glyph that carries the mark. The list includes glyphs with a base anchor "
+            "on the current master.",
         )
         self.mark = row(
             self.widget,
-            self.layout,
+            line,
             "Mark",
             combo(self.widget, [], self.keep(self.pair_changed)),
+            "Choose the mark to place on the base. Its anchor name must start with an underscore, "
+            "as in _top.",
         )
         self.family = row(
             self.widget,
-            self.layout,
+            line,
             "Anchor",
             combo(self.widget, [], self.keep(self.draw)),
+            "Choose a pair shared by the two glyphs on the current master. "
+            "The preview lines up the two anchors in each master.",
         )
-        self.view = anchors_view_types().AttachmentView(self.widget)
-        self.layout.addWidget(self.view, 1)
         self.status = label(self.widget, self.layout)
         self.bases: list[str] = []
         self.marks: list[str] = []
@@ -87,13 +103,17 @@ class MarkPreviewPanel(Panel):
         self.bases, self.marks = api.classify(
             tool.package, api.font_glyph_names(), tool.current
         )
-        chosen = [name for name in tool.selected_names() if name in self.bases]
-        self.choices(
-            self.base,
-            self.bases,
-            old[0] if old[0] in self.bases else (chosen[0] if chosen else ""),
-        )
-        self.choices(self.mark, self.marks, old[1])
+        selected = tool.selected_names()
+        for box, items, previous in (
+            (self.base, self.bases, old[0]),
+            (self.mark, self.marks, old[1]),
+        ):
+            chosen = (
+                previous
+                if previous in items
+                else next((name for name in selected if name in items), "")
+            )
+            self.choices(box, items, chosen)
         self.pair_changed()
 
     def pair_changed(self) -> None:
@@ -119,7 +139,10 @@ class MarkPreviewPanel(Panel):
         base_name, mark_name, family = (get(self.base.currentText), get(self.mark.currentText),
                                         get(self.family.currentText))  # fmt: skip
         self.subtitle.setText(
-            f"{mark_name or '–'} attached to {base_name or '–'} with {family or '–'} / _{family or '–'} on {len(tool.masters)} masters. {len(self.bases)} base and {len(self.marks)} mark glyphs found."
+            f"{mark_name} on {base_name} with {family} / _{family} · {_shared.plural(len(self.bases), 'base')}, "
+            f"{_shared.plural(len(self.marks), 'mark')}"
+            if family
+            else "Choose a base and a mark with matching anchors, such as top and _top."
         )
         (panels, self.offsets) = ([], {})
         for master in tool.masters:
@@ -148,8 +171,12 @@ class MarkPreviewPanel(Panel):
             )
         self.view.set_panels(panels)
         missing = [m for (m, o) in self.offsets.items() if o is None]
-        self.status.setText(f"Missing anchors on {', '.join(missing)}" if missing
-                            else "Mark offset = base anchor − mark anchor")  # fmt: skip
+        note = (
+            f"Missing anchors on {', '.join(missing)}"
+            if missing
+            else "Mark offset = base anchor − mark anchor"
+        )
+        self.status.setText(note if family else "")
         if tool.preview is not None and base_name:
             tool.preview.set_text(
                 f"/{base_name}/{mark_name}" if mark_name else f"/{base_name}"

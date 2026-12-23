@@ -8,8 +8,8 @@ with ``transfer.dry_run``, lists exactly the anchor edits Apply will write
 every row, so choosing a row loads it in the TGlyph preview), says why Apply
 is off, and on Apply writes the shown plan through ``transfer.apply`` (one
 ``Anchor Transfer: <action> <subject>`` Undo step; a live plan that differs
-from the dry run is refused with "press Refresh"). "Edit bases of auto
-glyphs anyway" is off by default and resets whenever the refused glyph set
+from the dry run is refused with "press Refresh"). "Edit bases of automatic
+glyphs" is off by default and resets whenever the refused glyph set
 changes. Used by the tabs of ``fontlabapp.studios.anchor_transfer``.
 """
 
@@ -17,6 +17,8 @@ from collections.abc import Callable
 from typing import Any
 
 from PythonQt import QtGui
+
+from fontlabapp.qt.help import set_help
 
 from .._kerning import Tool
 from .._kerning_ui import Panel, button, check, get, label
@@ -26,6 +28,10 @@ from . import transfer
 MAX_ROWS = 400
 SHOWN_NAMES = 8
 COLUMNS = ["Glyph", "Master", "Anchor", "Current", "New"]
+SCALE_HELP = (
+    "Adjusts horizontal anchor positions in proportion to each glyph’s advance width. "
+    "A zero-width source keeps its x coordinates. Vertical positions are never scaled."
+)
 
 
 def show_glyph(tool: Tool, name: str, master: Any) -> None:
@@ -34,7 +40,28 @@ def show_glyph(tool: Tool, name: str, master: Any) -> None:
         tool.preview.load(name, master or None)
 
 
-class AnchorPanel(Panel):
+class TransferPanel(Panel):
+    """Keep preview errors on their own tab, even when Refresh reads every tab."""
+
+    def failed(self, error: BaseException) -> None:
+        self.clear()
+        self.subtitle.setText(f"{self.tool.app}: {error}")
+
+    def changes(self, columns: list[str], text: str) -> None:
+        self.grid = self.table(columns, self.row_chosen)
+        # Each row carries its master separately from the other values.
+        self.grid.layer_column = True
+        set_help(self.grid.view, "Anchor changes", text)
+        set_help(
+            self.grid.filter_box,
+            "Filter",
+            "Shows only rows containing the text you type. Filtering does not limit which anchors change.",
+        )
+        self.count = label(self.widget, self.layout)
+        self.apply_button = button(self.widget, self.layout, self.ACTION, self.apply)
+
+
+class AnchorPanel(TransferPanel):
     """A planned anchor edit; subclasses set ``ACTION``/``UNDO`` and fill in the hooks."""
 
     ACTION = "Apply"
@@ -47,15 +74,21 @@ class AnchorPanel(Panel):
         form = QtGui.QVBoxLayout()
         self.layout.addLayout(form)
         self.build_controls(form)
-        self.grid = self.table(list(COLUMNS), self.row_chosen)
-        self.count = label(self.widget, self.layout)
-        self.allow = check(
-            self.widget, self.layout, transfer.ALLOW_AUTO_LABEL, False, self.sync
+        self.changes(
+            COLUMNS,
+            "Compare current and new anchor coordinates in font units. "
+            "Select a row to see the glyph in that master. "
+            f"The table lists up to {MAX_ROWS} rows, but changes apply to the entire set.",
         )
-        buttons = QtGui.QHBoxLayout()
-        self.layout.addLayout(buttons)
-        button(self.widget, buttons, "Refresh", tool.reload)
-        self.apply_button = button(self.widget, buttons, self.ACTION, self.apply)
+        self.allow = check(
+            self.widget,
+            self.layout,
+            transfer.ALLOW_AUTO_LABEL,
+            False,
+            self.contain(self.sync),
+            help="Allows changes to bases of automatic glyphs. FontLab rebuilds those glyphs "
+            "and Undo cannot restore their previous anchors and locks.",
+        )
         self.dry = transfer.Dry()
         self.glyphs: list[Any] = []
         self.override_for: frozenset[str] = frozenset()

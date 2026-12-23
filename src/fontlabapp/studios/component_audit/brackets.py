@@ -17,13 +17,11 @@ from typing import Any
 
 from PythonQt import QtGui
 
-from .._kerning_ui import button
-from ._shared import AuditPanel, backends, hline
+from fontlabapp.qt.help import set_help
 
-DESCRIPTION = (
-    "Scan the current font for layer names containing both [ and ], plus glyphs that depend "
-    "on them through components."
-)
+from ._shared import AuditPanel, backends
+
+DESCRIPTION = "Layers with [ and ] in their names and composites that use those glyphs."
 
 
 class BracketsPanel(AuditPanel):
@@ -31,8 +29,12 @@ class BracketsPanel(AuditPanel):
         self.output = QtGui.QPlainTextEdit(self.widget)
         self.output.setReadOnly(True)
         self.layout.addWidget(self.output, 1)
-        buttons = hline(self.layout)
-        self.refresh_button = button(self.widget, buttons, "Refresh", self.reload_view)
+        set_help(
+            self.output,
+            "Bracket layers",
+            "Lists glyphs with bracket layers in this font and composites that depend on them. "
+            "Select text to copy it. Use Refresh after editing the font.",
+        )
         self.report: Any = None
 
     def clear_view(self) -> None:
@@ -51,7 +53,7 @@ class BracketsPanel(AuditPanel):
         self.output.setPlainText(found.brackets.render(report))
         self.report = report
         self.note(
-            f"Scanned glyphs: {report.glyph_count}. Distinct affected glyphs: {report.total}. Refresh after changes."
+            f"Checked {report.glyph_count} glyphs. Affected {report.total}. Refresh after changes."
         )
 
     def failed(self, error: BaseException) -> None:

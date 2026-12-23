@@ -1,52 +1,25 @@
 # this_file: src/fontlabapp/studios/component_audit/graph.py
 # SPDX-License-Identifier: Apache-2.0
-"""Graph tab: the Scriptmix "Component Graph" (Scripts/Components/Component Graph.py).
-
-The original only opened the shared App elastic component graph
-(``fontlabapp.components.graph.model.show``): a modeless, movable node graph
-of the current master's component dependencies with its own Refresh,
-Shuffle, Stop and Close and its own timer lifetime. This tab keeps that
-panel unchanged (its read-only and Close policies, App TODO:48) and opens or
-raises it with "Open component graph". Read-only: moving nodes moves only a
-picture; no history, selection or glyph is touched.
-"""
+"""Launch the Scriptmix Component Graph from the Composites tab."""
 
 from typing import Any
 
 from .._kerning_ui import button
-from ._shared import AuditPanel, backends, hline
-
-INTRO = (
-    "A movable graph of the current master: each node is a glyph, each arrow joins a composite "
-    "to a glyph it uses as a component. It opens in its own window with Refresh and Close; "
-    "press Refresh there after you change components."
-)
+from ._shared import backends
 
 
-class GraphPanel(AuditPanel):
-    def build_controls(self) -> None:
-        buttons = hline(self.layout)
-        self.open_button = button(
-            self.widget,
-            buttons,
-            "Open component graph",
-            lambda: self.run(self.open_graph),
-        )
-        self.window: Any = None
+def graph_button(panel: Any, buttons: Any) -> Any:
+    """The graph reads the whole current master independently of the table."""
 
-    def refresh(self) -> None:
-        """Nothing to read here: the graph window captures the font itself."""
-        has_font = self.tool.package is not None
-        self.subtitle.setText(INTRO if has_font else "Open a font first.")
-        self.open_button.setEnabled(has_font)
+    def open_graph() -> None:
+        panel.window = backends().graph.show()
+        panel.say("Component graph opened")
 
-    def clear_view(self) -> None:
-        pass
-
-    def open_graph(self) -> Any:
-        self.window = backends().graph.show()
-        self.say("Component graph opened")
-        return self.window
-
-
-__all__ = ["INTRO", "GraphPanel"]
+    return button(
+        panel.widget,
+        buttons,
+        "Open graph",
+        lambda: panel.run(open_graph),
+        help="Opens a movable graph of the whole current master in a separate window. "
+        "Arrows link composites to the glyphs they use. Moving glyphs in the graph leaves the font unchanged.",
+    )

@@ -6,10 +6,10 @@ Launch inside FontLab with::
 
     from fly.ap.studios.component_audit import show; show()
 
-One ``AppShell`` window, control-less TGlyph preview on the right, six
-tabs: Composites (Components Report), Where used (Where Is It Used?),
-Missing bases (Missing Component Bases), Nested (Nested Finder), Graph
-(Component Graph) and Brackets (Bracket Layers and Components). Every tab
+One ``AppShell`` window, control-less TGlyph preview on the right, five task
+tabs: Composites (Components Report and Component Graph), Where used (Where Is It Used?),
+Missing bases (Missing Component Bases), Nested (Nested Finder)
+and Brackets (Bracket Layers and Components). Every tab
 except Nested only reads: it opens no history and writes no glyph. Nested
 lists the nested components first; Unnest writes exactly that list as one
 ``Component Audit: unnest components <subject>`` Undo step through
@@ -27,7 +27,6 @@ TAB_TITLES = (
     "Where used",
     "Missing bases",
     "Nested",
-    "Graph",
     "Brackets",
 )
 #: Tab title -> (tab module, panel class).
@@ -36,7 +35,6 @@ PANELS = {
     "Where used": ("where_used", "WhereUsedPanel"),
     "Missing bases": ("missing_bases", "MissingBasesPanel"),
     "Nested": ("nested", "NestedPanel"),
-    "Graph": ("graph", "GraphPanel"),
     "Brackets": ("brackets", "BracketsPanel"),
 }
 

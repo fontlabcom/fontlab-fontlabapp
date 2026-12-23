@@ -1,6 +1,6 @@
 # this_file: src/fontlabapp/studios/component_studio/build.py
 # SPDX-License-Identifier: Apache-2.0
-"""Build tab (Build From Recipes, with Dump Component Recipes as "Dump from selection").
+"""Build tab (Build From Recipes, with Dump Component Recipes as "Show selection").
 
 The original's rules are kept unchanged (``Line``, ``Result``, ``parse``,
 ``data_tool``, ``build``, ``check_lines``): one recipe per line,
@@ -23,7 +23,7 @@ wrap it and the builder's Undo is FontLab's (native history is qualified
 in T29). A new glyph is built on its first master; press Build again for
 the others.
 
-"Dump from selection" (Dump Component Recipes) only reads: it captures the
+"Show selection" (Dump Component Recipes) only reads: it captures the
 selected Font/Glyph-window layers and shows their ``base+base=glyph``
 recipes verbatim in a read-only box (copy it from there); it writes
 nothing and opens no history. The dump format is the original's and is not
@@ -40,7 +40,9 @@ import fontlabapp.core.edit_guards as edit_guards  # noqa: PLR0402 - the package
 import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
 import fontlabapp.core.scripting as scripting  # noqa: PLR0402 - the package __getattr__ is native
 
-from .._kerning import NO_FONT
+from fontlabapp.qt.help import set_help
+
+from .._kerning import ERRORS, NO_FONT
 from .._kerning_ui import button, check, get
 from .._kerning_ui import label as text_label
 from . import _shared
@@ -199,7 +201,14 @@ def dump_text() -> tuple[str, str]:
 class BuildPanel(_shared.ComponentPanel):
     """Recipe text, master scope and the replace option; one row per target layer."""
 
-    ACTION, RELOAD, UNDO = "Build", "Check", "add master layers"
+    ACTION, UNDO = "Build", "add master layers"
+    TABLE_HELP = (
+        "Review the recipe check for each target glyph and master before building."
+    )
+    APPLY_HELP = (
+        "Builds the checked recipes in the chosen masters. Adding missing layers is one Undo step, "
+        "and further Undo steps depend on FontLab’s builder. For new glyphs, check and build again for the other masters."
+    )
     HEADERS: tuple[str, ...] = ("Target · master", "Recipe", "Check")
 
     def build_controls(self, form: Any) -> None:
@@ -211,15 +220,34 @@ class BuildPanel(_shared.ComponentPanel):
         )
         self.recipes.setPlainText(EXAMPLE)
         self.recipes.setPlaceholderText("target = base + mark@anchor   (one per line)")
-        self.recipes.setMinimumHeight(110)
+        set_help(
+            self.recipes,
+            "Recipes",
+            "Enter one recipe per line, such as Aacute = A + acute@top. "
+            "The name on the left is the glyph to build. Use # to start a comment.",
+            label=self.subtitle,
+        )
+        self.recipes.setMaximumHeight(100)
         form.addWidget(self.recipes)
-        self.scope_box(form)
+        options = QtGui.QHBoxLayout()
+        form.addLayout(options)
+        self.scope_box(options)
         self.replace = check(
             self.widget,
-            form,
+            options,
             "Replace existing layers",
             False,
             self.contain(self.invalidate),
+            "Allows Build to replace existing target layers in the chosen masters. "
+            "Leave this off to protect their contents.",
+        )
+        button(
+            self.widget,
+            options,
+            "Check",
+            self.contain(self.reloaded),
+            "Tests every recipe in the chosen masters without building the glyphs. "
+            "This also refreshes the other tabs and clears unsaved location edits.",
         )
         self.recipes.textChanged.connect(self.contain(self.invalidate))
         self.dumped = QtGui.QPlainTextEdit(self.widget)
@@ -227,15 +255,26 @@ class BuildPanel(_shared.ComponentPanel):
         self.dumped.setFont(
             QtGui.QFontDatabase.systemFont(QtGui.QFontDatabase.FixedFont)
         )
-        self.dumped.setPlaceholderText(
-            "Dump from selection: base+base=glyph per selected layer"
+        self.dumped.setPlaceholderText("Components of the selected layers")
+        set_help(
+            self.dumped,
+            "Selected layers",
+            "Copy component names in drawing order, without offsets or transformations. "
+            "The glyph name comes last here and must come first in a Build recipe.",
         )
         self.dumped.setMaximumHeight(90)
         form.addWidget(self.dumped)
-        self.dump_status = text_label(self.widget, form, "")
-
-    def add_buttons(self, buttons: Any) -> None:
-        button(self.widget, buttons, "Dump from selection", self.contain(self.dump))
+        selection = QtGui.QHBoxLayout()
+        form.addLayout(selection)
+        button(
+            self.widget,
+            selection,
+            "Show selection",
+            self.contain(self.dump),
+            "Lists components of the selected layers in the Font or Glyph window. "
+            "Layers without components are omitted. Your recipes above stay unchanged.",
+        )
+        self.dump_status = text_label(self.widget, selection, "")
 
     def replacing(self) -> bool:
         return bool(get(self.replace.isChecked))
@@ -246,7 +285,7 @@ class BuildPanel(_shared.ComponentPanel):
     def intro(self) -> str:
         if self.package is None:
             return NO_FONT
-        return "One recipe per line. Check runs FontLab's builder as a dry run."
+        return "Enter one recipe per line. Check tests the recipes without building glyphs."
 
     # Check / table -----------------------------------------------------------
     def refresh(self) -> None:
@@ -257,6 +296,9 @@ class BuildPanel(_shared.ComponentPanel):
         self.package = tool.package
         self.package_id = self.package.id if self.package is not None else None
         self.current_master = tool.current
+        if self.package is None:
+            self.dumped.clear()
+            self.dump_status.clear()
         self.relabel()
         self.results, self.checked = [], False
         self.show_results()
@@ -309,7 +351,7 @@ class BuildPanel(_shared.ComponentPanel):
         if not self.checked:
             self.count.setText("Press Check" if self.package else "")
         else:
-            missing = "" if ready else " · fix the red lines"
+            missing = "" if ready else " · fix the listed errors"
             self.count.setText(f"{good} of {len(self.results)} layers ready{missing}")
 
     # Dump (read-only) --------------------------------------------------------
@@ -318,11 +360,18 @@ class BuildPanel(_shared.ComponentPanel):
         self.dumped.setPlainText("")
         try:
             text, summary = dump_text()
-        except (ValueError, TimeoutError, RuntimeError) as error:
-            self.dump_status.setText(str(error))
+        except ERRORS as error:
+            message = str(error)
+            if message == "Select glyph layers before dumping component recipes.":
+                message = "Select glyphs with components, then press Show selection."
+            self.dump_status.setText(message)
             return
         self.dumped.setPlainText(text)
-        self.dump_status.setText(summary)
+        self.dump_status.setText(
+            summary
+            if text
+            else "Select glyphs with components, then press Show selection."
+        )
 
     # Build -------------------------------------------------------------------
     def add_layers(self, package: Any, results: list[Result]) -> int | None:
