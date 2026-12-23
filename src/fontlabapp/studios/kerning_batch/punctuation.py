@@ -29,7 +29,10 @@ from math import isfinite
 from typing import Any
 from unicodedata import category
 
+from PythonQt import QtGui
+
 from fontlabapp.core.scripting import kerning_tool_backends
+from fontlabapp.qt.help import set_help
 
 from .._kerning import ERRORS, Tool
 from .._kerning_ui import PlanPanel, button, check, get
@@ -198,7 +201,7 @@ def plan_rows(
             Row(
                 "All masters",
                 empty_pair,
-                note="Font-wide numeric history check failed; all masters kept. Correct the named data before applying.",
+                note="Correct the listed kerning values before changing any master.",
             ),
         ]
     selected, rows = set(), []
@@ -267,8 +270,13 @@ def row_edits(rows: list[Row]) -> dict:
 class PunctuationPanel(PlanPanel):
     ACTION = "Add Exceptions"
     UNDO = "Add exceptions"
-    COLUMNS = ("Master", "Left", "Right", "Value / kept")
+    COLUMNS = ("Master", "Left", "Right", "Value or note")
     TYPED = True
+    HELP = (
+        "Shows new exceptions in font units and explains skipped pairs. Select a pair "
+        "to preview it. Add Exceptions writes all new pairs in one Undo step, "
+        "even beyond the first 500 rows shown."
+    )
 
     def __init__(self, tool: Tool) -> None:
         self.names: list[str] | None = None
@@ -276,11 +284,34 @@ class PunctuationPanel(PlanPanel):
         super().__init__(tool)
 
     def build_controls(self, form: Any) -> None:
-        self.punctuation_only = check(
-            self.widget, form, "Unicode punctuation only", True, self.refresh
+        line = QtGui.QHBoxLayout()
+        form.addLayout(line)
+        button(
+            self.widget,
+            line,
+            "Use selection",
+            self.reselect,
+            help="Reads the glyphs now selected in the Font window. "
+            "Lists inherited class kerning that can become individual glyph pairs "
+            "without changing the classes or existing exceptions.",
         )
-        self.scope = self.scope_box(form, plain=True)
-        button(self.widget, form, "Use selection", self.reselect)
+        self.scope = self.scope_box(line, plain=True)
+        self.punctuation_only = check(
+            self.widget,
+            form,
+            "Unicode punctuation only",
+            True,
+            self.refresh,
+            help="Keeps only selected glyphs that Unicode classifies as punctuation. "
+            "An unencoded alternate uses the glyph name before the first dot. "
+            "Turn this off to include the whole selection.",
+        )
+        set_help(
+            self.subtitle,
+            "Selected glyphs",
+            "The first eight glyph names in the selection. All selected glyphs "
+            "matching the punctuation setting are included.",
+        )
 
     def reselect(self) -> None:
         """Take the Font window selection again and plan again."""
@@ -304,8 +335,10 @@ class PunctuationPanel(PlanPanel):
     def plan(self, snapshot: Any) -> tuple[dict, list[tuple], str]:
         tool, names = self.tool, self.names or []
         if not names:
+            self.subtitle.setText("")
+            self.found = []
             raise ValueError(
-                "Select glyphs in the Font window. Then press Use selection."
+                "Select glyphs in the Font window and press Use selection."
             )
         shown = ", ".join(names[:MAX_NAMES]) + (" …" if len(names) > MAX_NAMES else "")
         self.subtitle.setText(f"{plural(len(names), 'glyph')}: {shown}")

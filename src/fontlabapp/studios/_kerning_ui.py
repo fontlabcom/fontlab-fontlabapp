@@ -171,6 +171,55 @@ def number_field(
     return row(owner, layout, text, field, help)
 
 
+def apply_help(shell: Any) -> None:
+    """Match the shared button's F1 title and scope to the active kerning task."""
+    title = get(shell.apply_button.text)
+    text = {
+        "Round": "Rounds the listed kerning in the chosen masters, including filtered pairs.",
+        "Scale": "Scales the listed kerning in the chosen masters, including filtered pairs.",
+        "Clamp": "Limits kerning to −250 through 100 font units in all masters.",
+        "Remove": "Deletes every listed pair in the chosen masters, including hidden and zero pairs.",
+        "Copy": "Copies kerning to the ticked masters without asking again. Replace also removes pairs missing from the source.",
+        "Add Exceptions": "Adds all proposed glyph pairs in the chosen masters, including rows beyond the first 500. Keeps the classes and existing exceptions.",
+        "Remove ticked": "Deletes the ticked exceptions in the masters shown. The class pairs remain in place.",
+        "Apply kerning": "Sets the previewed kerning for the selected pair in its master. Class changes affect all members.",
+        "Delete in all masters": "Removes the previewed pairs across all masters, including filtered rows. Keeps more specific exceptions.",
+        "Apply matched gap": "Changes kerning for the first selected pair in the shown master. A zero result removes its kerning.",
+        "Apply pairs": "Writes every edited cell to its master. Clearing a cell removes the pair there.",
+    }.get(title, "Applies the previewed changes to the font.")
+    set_help(
+        shell.apply_button, title, f"{text} Undo all these changes with Edit > Undo."
+    )
+
+
+def follow_apply_help(shell: Any) -> None:
+    """AppShell updates the button text when a tab changes."""
+    shell.connect(shell.tabs.currentChanged, lambda *args: apply_help(shell))
+    apply_help(shell)
+
+
+def task_page(shell: Any, label: str, pages: dict[str, Any], help: str) -> Any:
+    """Group related panels in one tab, keeping the visible panel's footer actions."""
+    widget = QtGui.QWidget()
+    layout = QtGui.QVBoxLayout(widget)
+    stack = QtGui.QStackedWidget(widget)
+    for page in pages.values():
+        page.layout().setContentsMargins(0, 0, 0, 0)
+        stack.addWidget(page)
+
+    def choose() -> None:
+        index = get(selector.currentIndex)
+        stack.setCurrentIndex(index)
+        shell._actions[widget] = shell._actions[stack.widget(index)]
+        shell._update_actions()
+        apply_help(shell)
+
+    selector = row(widget, layout, label, combo(widget, list(pages), choose), help)
+    layout.addWidget(stack, 1)
+    choose()
+    return widget
+
+
 def clipboard(text: str) -> None:
     QtGui.QApplication.clipboard().setText(text)
 
@@ -361,6 +410,7 @@ class PlanPanel(Panel):
     """
 
     ACTION = "Apply"
+    HELP = "Choose a pair to preview its kerning in the indicated master."
     #: The Undo label's action when it differs from the button text (lower case, as the other tabs).
     UNDO = ""
     COLUMNS: tuple[str, ...] = ()
@@ -372,13 +422,31 @@ class PlanPanel(Panel):
         self.layout.addLayout(form)
         self.build_controls(form)
         self.grid = self.table(list(self.COLUMNS), self.row_chosen)
+        set_help(self.grid.view, self.ACTION, self.HELP)
+        set_help(
+            self.grid.filter_box,
+            "Filter",
+            "Find rows by name or value. Applying changes still includes hidden pairs.",
+        )
         self.count = label(self.widget, self.layout)
         buttons = QtGui.QHBoxLayout()
         self.layout.addLayout(buttons)
         #: Hidden in a window whose footer has the same two buttons.
         self.footer_twins = [
-            button(self.widget, buttons, "Refresh", tool.reload),
-            button(self.widget, buttons, self.ACTION, self.apply),
+            button(
+                self.widget,
+                buttons,
+                "Refresh",
+                tool.reload,
+                help="Reads the font again and updates the list of changes.",
+            ),
+            button(
+                self.widget,
+                buttons,
+                self.ACTION,
+                self.apply,
+                help="Applies all changes shown for the chosen masters in one Undo step.",
+            ),
         ]
         self.apply_button = self.footer_twins[1]
         self.snapshot: Any = None
@@ -420,6 +488,7 @@ class PlanPanel(Panel):
         self.grid.set_rows(self.rows)
         self.count.setText(text)
         self.apply_button.setEnabled(self.ready())
+        self.update_footer()
 
     def before_plan(self) -> None:
         """Hook for widgets that depend on the masters (scope and source combos)."""
@@ -470,4 +539,5 @@ __all__ = [
     "number_field",
     "row",
     "spin",
+    "task_page",
 ]

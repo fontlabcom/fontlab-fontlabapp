@@ -15,6 +15,7 @@ Used by the four tab modules in ``fontlabapp.studios.kerning_studio.tabs``.
 """
 
 from collections.abc import Callable, Mapping, Sequence
+from functools import cached_property
 from typing import Any
 
 import fontlabapp.fontui as fontui
@@ -52,6 +53,21 @@ class Studio:
     # Reads -----------------------------------------------------------------
     def font(self) -> Any:
         return self._font()
+
+    @cached_property
+    def selection(self) -> list[str]:
+        """Seed all fields once, leaving the designer's input alone on Refresh."""
+        from fontlabapp.core.scripting import names_selected_names
+        from .._kerning import ERRORS, SHOWN_GLYPHS
+
+        try:
+            return (
+                names_selected_names()[:SHOWN_GLYPHS]
+                if self.shell.package() is not None
+                else []
+            )
+        except ERRORS:
+            return []
 
     def reload(self, *, preserve: bool = False) -> bool:
         """Re-read without writes; history refresh retains the chosen master and drafts."""

@@ -16,6 +16,7 @@ from typing import Any
 from PythonQt import QtCore, QtGui
 
 from fontlabapp.core.scripting import kerning_classes, kerning_pairs
+from fontlabapp.qt.help import set_help
 
 from .._kerning import Tool
 from .._kerning_ui import Panel, SortItem, button, get, label, line_edit
@@ -47,14 +48,32 @@ class ClassesPanel(Panel):
             self.widget,
             placeholder="Filter by class name or member glyph",
             slot=self.contain(self.show_list),
+            title="Find a class",
+            help="Matches part of a class name in any case, or a complete member glyph name with its exact capitalisation.",
         )
         self.layout.addWidget(self.filter)
         self.list = QtGui.QListWidget(self.widget)
         self.list.setAccessibleName("Classes")
+        set_help(
+            self.list,
+            "Classes",
+            "Choose a class in the current master to see its members and pairs. Each row gives the pair side and number of members.",
+        )
         self.list.currentRowChanged.connect(self.contain(self.show_class))
         self.layout.addWidget(self.list, 1)
-        self.title = label(self.widget, self.layout, "No class")
-        self.members = label(self.widget, self.layout)
+        detail = QtGui.QHBoxLayout()
+        self.layout.addLayout(detail)
+        self.title = label(self.widget, detail, "No class")
+        self.members = line_edit(self.widget)
+        self.members.setAccessibleName("Class members")
+        self.members.setReadOnly(True)
+        detail.addWidget(self.members, 1)
+        set_help(
+            self.members,
+            "Class members",
+            "Lists the glyph names in this class in the current master. Select text to copy names.",
+            label=self.title,
+        )
         self.pairs = QtGui.QTableWidget(0, 1, self.widget)
         self.pairs.setAccessibleName("Pairs")
         self.pairs.horizontalHeader().setSectionResizeMode(
@@ -70,11 +89,17 @@ class ClassesPanel(Panel):
             )
         )
         self.layout.addWidget(self.pairs, 1)
-        buttons = QtGui.QHBoxLayout()
-        self.layout.addLayout(buttons)
-        button(self.widget, buttons, "Refresh", tool.reload)
+        set_help(
+            self.pairs,
+            "Class pairs",
+            "Compares this class’s kerning in font units across masters. A dash means no pair is stored. Choose a row to preview it in the current master.",
+        )
         self.select_button = button(
-            self.widget, buttons, "Select members", lambda: self.run_selection()
+            self.widget,
+            detail,
+            "Select members",
+            self.run_selection,
+            help="Selects every glyph in this class in the Font window.",
         )
         self.classes: dict = {}
         self.names: list[str] = []
@@ -135,6 +160,7 @@ class ClassesPanel(Panel):
         self.selected = name
         self.title.setText(f"@{name} · {side} side")
         self.members.setText(" ".join(members))
+        self.members.setCursorPosition(0)
         rows = pairs_using(tool.package, tool.masters, name)
         self.pair_rows = sorted(rows)
         self.pairs.setSortingEnabled(False)
@@ -152,7 +178,9 @@ class ClassesPanel(Panel):
                 )
         self.pairs.setSortingEnabled(True)
         self.select_button.setEnabled(True)
-        tool.say(f"@{name}: {len(members)} members, used in {len(rows)} pairs")
+        tool.say(
+            f"@{name}: {len(members)} member{'' if len(members) == 1 else 's'}, used in {len(rows)} pair{'' if len(rows) == 1 else 's'}"
+        )
 
     def clear(self) -> None:
         self.classes, self.names = {}, []

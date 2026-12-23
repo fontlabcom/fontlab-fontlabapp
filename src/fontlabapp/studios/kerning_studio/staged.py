@@ -64,7 +64,7 @@ class StagedStudio(Studio):
 
     def preview_changes(self) -> dict:
         if self.accepted is None:
-            self.say("Choose a named Stage action first. No changes made.")
+            self.say("Choose a pair or gap change to preview first.")
             return {}
         edits, _snapshot, label, _draft = self.accepted
         rows = [
@@ -88,7 +88,7 @@ class StagedStudio(Studio):
     def apply_changes(self) -> bool:
         if not self.ready():
             self.say(
-                "Controls changed or no plan accepted; choose a Stage action again."
+                "Choose the edit again to preview your current settings."
             )
             return False
         edits, snapshot, label, _draft = self.accepted

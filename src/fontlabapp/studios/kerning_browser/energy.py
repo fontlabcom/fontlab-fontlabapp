@@ -6,7 +6,7 @@ What: for the glyphs selected in the Font window, on the current master,
 the sum of squared effective pair values ("energy") and independent
 row/column means as left/right sidebearing suggestions. Pairs resolve on a
 typed snapshot; explicit zero exceptions win; ambiguous pairs are named and
-kept out of totals (at most 200 details). "Use selection" re-reads the
+kept out of totals (at most 200 details). "Refresh" re-reads the
 selection; "Open report" shows the full JSON in the shared read-only report
 window, as the original did. Read-only: no font edits, no history.
 ``side_index``, ``effective``, ``energy`` and ``analyze`` are the original bodies.
@@ -20,6 +20,7 @@ from typing import Any
 from PythonQt import QtGui
 
 import fontlabapp.fontui as fontui
+from fontlabapp.qt.help import set_help
 
 from .._kerning import ERRORS, Tool
 from .._kerning_ui import Panel, button
@@ -142,8 +143,8 @@ class EnergyPanel(Panel):
         self.grid = self.table(
             [
                 "Glyph",
-                "Right sidebearing Δ",
-                "Left sidebearing Δ",
+                "RSB Δ",
+                "LSB Δ",
                 "Right samples",
                 "Left samples",
             ],
@@ -151,9 +152,17 @@ class EnergyPanel(Panel):
         )
         buttons = QtGui.QHBoxLayout()
         self.layout.addLayout(buttons)
-        button(self.widget, buttons, "Use selection", tool.reload)
+        set_help(
+            self.grid.view,
+            "Spacing suggestions",
+            "Each sidebearing change is the average kerning on that side in font units for the selected glyphs in the current master. Ambiguous pairs are excluded. Choose a glyph to preview it twice.",
+        )
         self.open_button = button(
-            self.widget, buttons, "Open report", lambda: self.run(self.open_report)
+            self.widget,
+            buttons,
+            "Open report",
+            lambda: self.run(self.open_report),
+            help="Opens the full report for this selection and master. Energy is the sum of squared kerning values. The report lists up to 200 skipped pairs.",
         )
         self.result: dict | None = None
 
@@ -167,12 +176,12 @@ class EnergyPanel(Panel):
             try:
                 self.result = report(tool.package, tool.current, tool.selected_names())
             except ERRORS as error:
-                self.subtitle.setText(f"{TITLE}: {error}")
+                self.subtitle.setText(str(error))
             else:
                 r = self.result
                 self.subtitle.setText(
                     f"{r['master']}: {len(r['glyphs'])} glyphs, energy {r['energy']:g} over "
-                    f"{r['evaluated_pairs']} pairs; {r['kept_pair_count']} ambiguous pairs kept. Read-only."
+                    f"{r['evaluated_pairs']} pairs. Skipped {r['kept_pair_count']} ambiguous pairs."
                 )
                 rows = [
                     (

@@ -13,6 +13,8 @@ Used by ``fontlabapp.studios.kerning_batch`` (tab builder).
 
 from typing import Any
 
+from PythonQt import QtGui
+
 from .._kerning import counts, pair_text
 from .._kerning_ui import PlanPanel, get, row, spin
 
@@ -35,19 +37,23 @@ def small_rows(found: dict) -> tuple[dict, list[tuple]]:
 class RemoveSmallPanel(PlanPanel):
     ACTION = "Remove"
     COLUMNS = ("Pair", "Master", "Value")
+    HELP = (
+        "Select a row to preview the pair on its master. Remove deletes every "
+        "listed pair in one Undo step, including rows hidden by the filter."
+    )
 
     def build_controls(self, form: Any) -> None:
-        box = spin(
+        line = QtGui.QHBoxLayout()
+        form.addLayout(line)
+        self.threshold = row(
             self.widget,
-            1,
-            500,
-            5,
-            prefix="|value| < ",
-            suffix=" units",
-            slot=self.refresh,
+            line,
+            "Closer to zero than",
+            spin(self.widget, 1, 500, 5, suffix=" units", slot=self.refresh),
+            "Lists pairs closer to zero than this many font units in the chosen "
+            "masters. For example, 5 includes −4 through 4, including zero.",
         )
-        self.threshold = row(self.widget, form, "Remove", box)
-        self.scope = self.scope_box(form)
+        self.scope = self.scope_box(line)
 
     def subject(self) -> str:
         return "small " + super().subject()
@@ -64,7 +70,8 @@ class RemoveSmallPanel(PlanPanel):
         total = sum(len(snapshot.pairs[m]) for m in masters)
         n = len(masters)
         self.subtitle.setText(
-            f"{total} pairs in {n} master{'s' if n != 1 else ''}; pairs closer to zero than the threshold are deleted."
+            f"{total} pairs in {n} master{'s' if n != 1 else ''}. "
+            "Remove deletes the listed pairs, including those set to zero."
         )
         edits, rows = small_rows(found)
         status = (

@@ -19,6 +19,7 @@ from PythonQt import QtGui
 
 import fontlabapp.fontui as fontui
 from fontlabapp.core.scripting import kerning_pairs
+from fontlabapp.qt.help import set_help
 
 from .._kerning import Tool
 from .._kerning_ui import Panel, button, combo, get, line_edit, row
@@ -58,24 +59,36 @@ def export_csv(
 class PairsPanel(Panel):
     def __init__(self, tool: Tool) -> None:
         super().__init__(tool)
+        controls = QtGui.QHBoxLayout()
+        self.layout.addLayout(controls)
         self.master = row(
             self.widget,
-            self.layout,
+            controls,
             "Master",
             combo(self.widget, [], self.contain(self.show_rows)),
+            help="Lists the glyph and class pairs stored in this master, including zero values.",
         )
         self.filter = line_edit(
             self.widget,
-            placeholder="Filter: T, @L_A, =V …",
+            placeholder="Pair side, e.g. T, @L_A, =V",
+            title="Pair side",
+            help="Finds text on either side of a pair. Use =V for the exact glyph name V or =@L_A for that class alone. Capitalisation matters.",
             slot=self.contain(self.show_rows),
         )
-        self.layout.addWidget(self.filter)
+        controls.addWidget(self.filter, 1)
         self.grid = self.table(["Left", "Right", "Value"], self.row_chosen)
-        buttons = QtGui.QHBoxLayout()
-        self.layout.addLayout(buttons)
-        button(self.widget, buttons, "Refresh", tool.reload)
+        self.grid.filter_box.setPlaceholderText("Filter these rows by name or value")
+        set_help(
+            self.grid.view,
+            "Stored pairs",
+            "Choose a pair to preview it in this master. Classes use their first glyph. Values are in font units.",
+        )
         self.export_button = button(
-            self.widget, buttons, "Export CSV…", lambda: self.run(self.export)
+            self.widget,
+            controls,
+            "Export CSV…",
+            lambda: self.run(self.export),
+            help="Saves the visible pairs in table order, with left and right names, value in font units and master.",
         )
         self.pairs: dict = {}
         self.rows: list[tuple[str, str, float]] = []

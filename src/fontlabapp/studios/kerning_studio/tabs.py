@@ -9,30 +9,34 @@ Why: one window replaces seven Scriptmix kerning scripts (Phase D A1).
 Used by ``fontlabapp.studios.kerning_studio`` (tab builders and ``show``).
 """
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Any
 
 from PythonQt import QtGui
 
 import fontlabapp.fontui as fontui
 
-from .._kerning_ui import NUMBER_WIDTH
+from fontlabapp.qt.help import escape_help, set_help
+
+from .._kerning_ui import (
+    NUMBER_WIDTH,
+    combo,
+    get,
+    line_edit,
+    number_field,
+    row as field_row,
+    spin,
+)
 from .._kerning_ui import button as _button
 from . import model
 from .model import Pair, display
 from .session import APP, NO_FONT, Studio, pair_text
 
 NUDGES = (-10, -5, -1, 1, 5, 10)
-GRID_COLUMNS = 4  # masters in one row of value fields
+GRID_COLUMNS = 3  # masters in one row of value fields
 
 
-def _field(owner: Any, layout: Any, label: str, placeholder: str = "") -> Any:
-    layout.addWidget(QtGui.QLabel(label, owner))
-    field = QtGui.QLineEdit(owner)
-    field.setPlaceholderText(placeholder)
-    field.setAccessibleName(label)
-    layout.addWidget(field)
-    return field
+GLYPH_HELP = "Type a glyph name and press Return to list its pairs, including those of its kerning classes."
 
 
 def _names(text: str) -> list[str]:
@@ -54,6 +58,16 @@ class Tab:
         self.widget = QtGui.QWidget()
         self.layout = QtGui.QVBoxLayout(self.widget)
         studio.views.append(self.refresh)
+
+    def action(
+        self, layout: Any, title: str, slot: Callable[[], Any], help: str
+    ) -> None:
+        when = (
+            "Use Apply Changes to write the preview in one Undo step."
+            if hasattr(self.studio, "accepted")
+            else "Changes the font immediately in one Undo step."
+        )
+        _button(self.widget, layout, title, slot, help=f"{help} {when}")
 
     def refresh(self) -> None:  # pragma: no cover - overridden
         pass
@@ -81,43 +95,72 @@ class PairTab(Tab):
 
     def _controls(self) -> None:
         row = QtGui.QHBoxLayout()
-        row.addWidget(QtGui.QLabel("Preview master", self.widget))
-        self.master_box = QtGui.QComboBox(self.widget)
-        self.master_box.setAccessibleName("Preview master")
-        self.master_box.currentIndexChanged.connect(
-            lambda *args: self._master_changed()
+        self.master_box = field_row(
+            self.widget,
+            row,
+            "Master",
+            combo(self.widget, [], self._master_changed),
+            "Choose the master for the preview and single-master changes. The grid and Delete affect all masters.",
         )
-        row.addWidget(self.master_box)
         self.write_note = QtGui.QLabel("", self.widget)
+        self.write_note.setWordWrap(True)
         row.addWidget(self.write_note, 1)
+        self.action(
+            row,
+            "Delete in all masters",
+            self.delete,
+            "Removes the chosen pair in every master. Where classes exist, removes class kerning and keeps exceptions.",
+        )
         self.layout.addLayout(row)
         edit = QtGui.QHBoxLayout()
-        self.value_field = _field(self.widget, edit, "Value", "0")
-        self.value_field.setMaximumWidth(NUMBER_WIDTH)
-        _button(self.widget, edit, "Set value on selected master", self.set_value)
+        self.value_field = number_field(
+            self.widget,
+            edit,
+            "Value",
+            "0",
+            "Kerning for the chosen pair in font units. Negative values bring glyphs closer. Editing a class pair affects its other members too.",
+        )
+        self.action(
+            edit,
+            "Set pair",
+            self.set_value,
+            "Sets the chosen pair to this value in the selected master. Uses the existing exception or the class pair where available.",
+        )
         self.extra_buttons(edit)
+        self.action(
+            edit,
+            "Kern to max",
+            self.kern_to_max,
+            "Sets kerning for two glyphs in the selected master to minus half the narrower advance, rounded towards zero. This can change a class pair.",
+        )
         self.layout.addLayout(edit)
         self.grid_row = QtGui.QHBoxLayout()
         self.grid_box = QtGui.QHBoxLayout()
         self.grid_row.addLayout(self.grid_box)
-        _button(self.widget, self.grid_row, "Set values on all masters", self.set_grid)
+        self.action(
+            self.grid_row,
+            "Set all masters",
+            self.set_grid,
+            "Uses the grid values for the chosen pair across masters. A blank deletes kerning in that master, including a class value if inherited.",
+        )
         self.layout.addLayout(self.grid_row)
         steps = QtGui.QHBoxLayout()
         for step in NUDGES:
-            _button(
-                self.widget,
+            self.action(
                 steps,
-                f"Nudge {step:+d}",
+                f"{step:+d}",
                 lambda step=step: self.nudge(step),
+                f"Adds {step:+d} font units to the chosen pair in the selected master. A class change also affects other members.",
             )
-        _button(self.widget, steps, "Kern To Max", self.kern_to_max)
-        _button(self.widget, steps, "Delete pair on all masters", self.delete)
         self.layout.addLayout(steps)
 
     def extra_buttons(self, layout: Any) -> None:
         """Hook for tab-specific buttons on the value row."""
 
     # Table -----------------------------------------------------------------
+    def empty_hint(self) -> str:
+        return "Enter two adjacent glyphs and choose Show pairs."
+
     def rows(self) -> list[Pair]:  # pragma: no cover - overridden
         return []
 
@@ -131,16 +174,19 @@ class PairTab(Tab):
             self.master_box.setCurrentIndex(masters.index(studio.master))
         self.master_box.blockSignals(False)
         self.write_note.setText(
-            f"Writes go to the selected master: {studio.master}."
-            if studio.master
-            else NO_FONT
+            f"Editing {studio.master}." if studio.master else NO_FONT
         )
-        columns = (self.FIRST, *masters, "Record")
+        columns = (self.FIRST, *masters, "Value from")
         if columns != self.columns:
             self._build_grid(masters)
             if self.table is not None:
                 self.table.close()
             self.table = fontui.glyph_table(list(columns), self.widget)
+            set_help(
+                self.table.view,
+                "Kerning pairs",
+                "Choose a pair to fill the value fields in font units. The last column shows which glyph or class pair supplies the value in the selected master.",
+            )
             self.table.row_selected.connect(self.row_chosen)
             self.table_box.addWidget(studio.shell.embed(self.table))
             self.columns = columns
@@ -167,6 +213,8 @@ class PairTab(Tab):
             studio.say(f"{APP}: {error}")
             self.pairs, records = {}, []
         self.table.set_rows(records)
+        if not records and studio.master:
+            self.write_note.setText(self.empty_hint())
         if self.selected is not None:
             self.table.select(pair_text(*self.selected))
 
@@ -187,8 +235,17 @@ class PairTab(Tab):
         self.grid = {}
         for index, master in enumerate(masters):
             pair = QtGui.QHBoxLayout()
-            self.grid[master] = _field(self.grid_widget, pair, master, "none")
-            self.grid[master].setMaximumWidth(NUMBER_WIDTH)
+            field = line_edit(self.grid_widget, placeholder="none")
+            field.setFixedWidth(NUMBER_WIDTH)
+            self.grid[master] = field_row(
+                self.grid_widget,
+                pair,
+                master.replace("&", "&&"),
+                field,
+                "Kerning for the chosen pair in this master, in font units. Set all masters deletes a blank entry and keeps an explicit zero.",
+                title=escape_help(master),
+            )
+            field.setAccessibleName(master)
             pair.insertStretch(0, 1)
             cells.addLayout(pair, *divmod(index, GRID_COLUMNS))
         self.grid_box.addWidget(self.grid_widget)
@@ -275,16 +332,34 @@ class TextPairsTab(PairTab):
     """Pairs From Text + Text Preview: type text, see and set its adjacent pairs."""
 
     def __init__(self, studio: Studio) -> None:
-        self.text = ""
+        initial = "".join(f"/{name}" for name in studio.selection)
         super().__init__(studio)
         row = QtGui.QHBoxLayout()
-        self.text_field = _field(self.widget, row, "Text", "Type text or /names")
+        self.text_field = field_row(
+            self.widget,
+            row,
+            "Text",
+            line_edit(self.widget, initial, "Type text or /A/V"),
+            "Starts with up to 60 selected glyphs. Enter text or names such as /A/V and press Return. Spaces break pairs.",
+        )
+        self.text = get(self.text_field.text)
         self.text_field.returnPressed.connect(lambda *args: self.show_text())
-        _button(self.widget, row, "Show pairs of text", self.show_text)
+        _button(
+            self.widget,
+            row,
+            "Show pairs",
+            self.show_text,
+            help="Previews the text and lists each adjacent pair once, with kerning for every master.",
+        )
         self.layout.insertLayout(0, row)
 
     def extra_buttons(self, layout: Any) -> None:
-        _button(self.widget, layout, "Set value on all listed pairs", self.set_all)
+        self.action(
+            layout,
+            "Set all pairs",
+            self.set_all,
+            "Uses this value for every pair in the text on the selected master, including filtered rows. Class edits may affect other pairs.",
+        )
 
     def show_text(self, text: str | None = None) -> None:
         if text is None:
@@ -318,12 +393,24 @@ class GlyphPairsTab(PairTab):
     """Pair Editor: every record involving one glyph, one column per master."""
 
     def __init__(self, studio: Studio) -> None:
-        self.glyph = ""
+        self.glyph = studio.selection[0] if studio.selection else ""
         super().__init__(studio)
         row = QtGui.QHBoxLayout()
-        self.glyph_field = _field(self.widget, row, "Glyph", "Glyph name")
+        self.glyph_field = field_row(
+            self.widget,
+            row,
+            "Glyph",
+            line_edit(self.widget, self.glyph, "Enter a glyph name"),
+            GLYPH_HELP,
+        )
         self.glyph_field.returnPressed.connect(lambda *args: self.show_glyph())
-        _button(self.widget, row, "Show pairs of glyph", self.show_glyph)
+        _button(
+            self.widget,
+            row,
+            "Show pairs",
+            self.show_glyph,
+            help="Lists the glyph’s pairs as first or second partner in any master. Blank cells mean the pair has no entry in that master.",
+        )
         self.layout.insertLayout(0, row)
 
     def show_glyph(self, glyph: str | None = None) -> None:
@@ -332,6 +419,13 @@ class GlyphPairsTab(PairTab):
             glyph = glyph() if callable(glyph) else glyph
         self.glyph = glyph.strip()
         self.refresh()
+
+    def empty_hint(self) -> str:
+        return (
+            "No pairs for this glyph."
+            if self.glyph
+            else "Enter a glyph name and choose Show pairs."
+        )
 
     def rows(self) -> list[Pair]:
         return model.glyph_pairs(self.studio.masters, self.glyph) if self.glyph else []
@@ -352,17 +446,37 @@ class GroupsTab(Tab):
 
     def __init__(self, studio: Studio) -> None:
         super().__init__(studio)
-        self.glyph = ""
+        self.glyph = studio.selection[0] if studio.selection else ""
         row = QtGui.QHBoxLayout()
-        self.glyph_field = _field(self.widget, row, "Glyph", "Glyph name")
+        self.glyph_field = field_row(
+            self.widget,
+            row,
+            "Glyph",
+            line_edit(self.widget, self.glyph, "Enter a glyph name"),
+            "Type a glyph name and press Return to find other glyphs in its kerning classes on this master.",
+        )
         self.glyph_field.returnPressed.connect(lambda *args: self.show_glyph())
-        _button(self.widget, row, "Show kerning groups", self.show_glyph)
+        _button(
+            self.widget,
+            row,
+            "Show classes",
+            self.show_glyph,
+            help="Lists the other glyphs that share left or right kerning with this glyph in the current master.",
+        )
         self.layout.addLayout(row)
         self.table = fontui.glyph_table(
-            ["Glyph", "Side", "Group", "Same-group glyphs"], self.widget
+            ["Glyph", "Side", "Class", "Other glyphs"], self.widget
+        )
+        set_help(
+            self.table.view,
+            "Shared classes",
+            "Choose a row to preview this glyph and the other class members. L and R mark the side where they share kerning.",
         )
         self.table.row_selected.connect(self.row_chosen)
         self.layout.addWidget(studio.shell.embed(self.table), 1)
+        self.hint = QtGui.QLabel(self.widget)
+        self.hint.setWordWrap(True)
+        self.layout.addWidget(self.hint)
         self.peers: dict[str, list[str]] = {}
         self.message = ""
 
@@ -384,13 +498,19 @@ class GroupsTab(Tab):
         glyph, data = self.glyph, self.studio.masters.get(self.studio.master or "")
         if not glyph or data is None:
             self.table.set_rows([])
+            self.hint.setText(
+                NO_FONT
+                if data is None
+                else "Enter a glyph name and choose Show classes."
+            )
             return
         try:
             peers = model.group_peers(data.groups, glyph, self._order())
             kern1, kern2 = model.side_groups(data.groups, glyph)
         except ValueError as error:
             self.table.set_rows([])
-            self.message = f"Ambiguous Kerning Groups: {error}"
+            self.message = f"Check the kerning classes. {error}"
+            self.hint.setText(self.message)
             return
         for side, group in (("L", kern2), ("R", kern1)):
             if group and peers[side]:
@@ -405,9 +525,10 @@ class GroupsTab(Tab):
                 )
         self.table.set_rows(rows)
         if not rows:
-            self.message = "No Kerning Groups: The selected glyph has no other left or right kerning-group members."
+            self.message = "No other glyphs share a kerning class with this glyph."
         else:
-            self.message = f"{APP}: {glyph} shares kerning groups on {self.studio.master} (read-only)."
+            self.message = f"{glyph} shares kerning classes in {self.studio.master}."
+        self.hint.setText("" if rows else self.message)
 
     def row_chosen(self, key: str, _layer: Any = None) -> None:
         names = self.peers.get(key)
@@ -421,18 +542,45 @@ class TightenTab(Tab):
     def __init__(self, studio: Studio) -> None:
         super().__init__(studio)
         row = QtGui.QHBoxLayout()
-        self.glyphs_field = _field(
-            self.widget, row, "Glyphs", "Four glyphs: pair, then reference pair"
+        self.layout.addWidget(
+            QtGui.QLabel(
+                "Enter four glyph names, first the pair to change, then the reference pair.",
+                self.widget,
+            )
         )
-        row.addWidget(QtGui.QLabel("Height", self.widget))
-        self.height_box = QtGui.QDoubleSpinBox(self.widget)
-        self.height_box.setRange(-10000, 10000)
-        self.height_box.setAccessibleName("Height")
-        row.addWidget(self.height_box)
+        self.glyphs_field = field_row(
+            self.widget,
+            row,
+            "Glyphs",
+            line_edit(
+                self.widget,
+                " ".join(studio.selection[:4]),
+                "Enter two pairs, e.g. A V T o",
+            ),
+            "Starts with the first four selected glyphs. Separate four names with spaces or slashes. The first pair takes its gap from the second in the master chosen under Glyph pairs.",
+        )
+        self.height_box = field_row(
+            self.widget,
+            row,
+            "Height",
+            spin(self.widget, -10000, 10000, 0, decimals=2),
+            "Height above the baseline in font units where the outlines are compared. Starts at half the x-height when available.",
+        )
         self.layout.addLayout(row)
         buttons = QtGui.QHBoxLayout()
-        _button(self.widget, buttons, "Measure gaps", self.measure)
-        _button(self.widget, buttons, "Apply matched kerning to first pair", self.apply)
+        _button(
+            self.widget,
+            buttons,
+            "Measure gaps",
+            self.measure,
+            help="Previews both pairs and reports their unkerned gaps and the proposed kerning in font units. Leaves the font unchanged.",
+        )
+        self.action(
+            buttons,
+            "Match gap",
+            self.apply,
+            "Matches the first pair to the second pair’s kerned gap in the selected master. A zero result removes the effective pair, which can be a class pair.",
+        )
         self.layout.addLayout(buttons)
         self.layout.addStretch(1)
         self.height_set = False

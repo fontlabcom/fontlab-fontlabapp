@@ -10,6 +10,7 @@ from itertools import pairwise
 from time import monotonic
 from typing import Any
 from fontlabapp.core import scripting
+from fontlabapp.qt.help import set_help
 from fontlabapp.studios._kerning_ui import Panel, button
 
 TITLE = "Delete Kerning Pair From All Masters"
@@ -169,9 +170,28 @@ class DeletePanel(Panel):
         self.stage = DeleteStage(tool.shell.package)
         self.grid = self.table(["Pair", "Master", "Action"])
         self.subtitle.setText(
-            "Select at least two consecutive Glyph-window slots. Delete their class or glyph records on every master; exceptions remain."
+            "Select two or more consecutive glyphs in a Glyph window to remove kerning in all masters."
         )
-        button(self.widget, self.layout, "Discard deletion preview", self.refresh)
+        set_help(
+            self.grid.view,
+            "Pairs to delete",
+            "Lists the kerning to remove for each adjacent pair in the selection, "
+            "using classes where available. Deleting a class pair affects all its members. "
+            "More specific exceptions stay in the font.",
+            label=self.subtitle,
+        )
+        set_help(
+            self.grid.filter_box,
+            "Filter",
+            "Find a pair or master in the list. Deletion still includes hidden rows.",
+        )
+        button(
+            self.widget,
+            self.layout,
+            "Discard preview",
+            self.contain(self.refresh),
+            help="Clears the list of pairs to delete without changing the font.",
+        )
         tool.shell.set_actions(
             self.widget,
             refresh=self.refresh,
@@ -179,7 +199,7 @@ class DeletePanel(Panel):
             apply=self.apply,
             ready=self.stage.ready,
             dirty=self.stage.ready,
-            apply_label="Delete selected pairs on all masters",
+            apply_label="Delete in all masters",
         )
 
     def refresh(self) -> None:
@@ -198,14 +218,16 @@ class DeletePanel(Panel):
         )
         left, right = data["pairs"][0]
         self.tool.show_pair(left.glyph_name, right.glyph_name, str(left.layer.name))
-        self.tool.say(
-            f"{data['removed']} records to remove. " + "; ".join(data["overrides"])
-        )
+        text = f"Pairs to remove across all masters: {data['removed']}."
+        if data["overrides"]:
+            text += " Exceptions kept: " + "; ".join(data["overrides"])
+        self.tool.say(text)
 
     def apply(self) -> None:
         result = self.stage.apply()
+        count = result["removed"]
         self.tool.say(
-            f"Removed {result['removed']} pair/master records."
+            f"Removed {count} kerning pair{'s' if count != 1 else ''} across all masters."
             if result["changed"]
             else "No kerning to delete for the selected pairs."
         )

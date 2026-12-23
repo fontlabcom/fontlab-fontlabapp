@@ -6,11 +6,11 @@ Launch inside FontLab with::
 
     from fly.ap.studios.kerning_browser import show; show()
 
-One ``AppShell`` window, read-only TMetrics on top, six tabs: Pairs (Pair
-List Browser), Classes (Classes Browser), Exceptions (Exceptions Finder),
-Missing (Missing Pairs), Masters (Compare Masters) and Energy (Kerning
-Energy Report). Choosing a pair previews it on its master. Read-only except
-Exceptions, whose "Remove ticked" deletes exactly the ticked exceptions as
+One ``AppShell`` window, read-only TMetrics on top, five task tabs: Pairs (stored and
+missing pairs), Classes, Exceptions, Masters and Energy. The consolidated
+window includes shared classes and VFJ range checks. Choosing a pair previews
+it on its master. Read-only except Exceptions, whose "Remove ticked" deletes
+exactly the ticked exceptions as
 one ``Kerning Browser: Remove <n> exceptions`` Undo step.
 """
 

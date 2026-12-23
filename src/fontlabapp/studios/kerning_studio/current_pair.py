@@ -17,6 +17,7 @@ from fontlabapp.core.scripting import (
     kerning_tool_backends,
     layer_selection_api,
 )
+from fontlabapp.qt.help import set_help
 from fontlabapp.studios._kerning_ui import Panel, button
 
 TITLE = "Kern To Max"
@@ -165,13 +166,25 @@ class CurrentPairPanel(Panel):
     def __init__(self, tool: Any) -> None:
         super().__init__(tool)
         self.stage = CurrentPairStage(tool.shell.package)
-        self.grid = self.table(
-            ["Glyph pair", "Master", "Value", "Overriding exceptions kept"]
-        )
+        self.grid = self.table(["Glyph pair", "Master", "Value", "Exceptions kept"])
         self.subtitle.setText(
-            "Select exactly two adjacent slots in a Glyph window. Preview captures their shown master and advances."
+            "Select two adjacent glyphs in the same master in a Glyph window, then preview."
         )
-        button(self.widget, self.layout, "Discard current-pair preview", self.refresh)
+        set_help(
+            self.grid.view,
+            "Kern to max",
+            "Sets kerning in the shown master to minus half the narrower advance width, "
+            "rounded towards zero in font units. This changes the whole kerning class "
+            "where one exists. More specific exceptions still take priority.",
+            label=self.subtitle,
+        )
+        button(
+            self.widget,
+            self.layout,
+            "Discard preview",
+            self.contain(self.refresh),
+            help="Clears the proposed value for the selected pair without changing the font.",
+        )
         tool.shell.set_actions(
             self.widget,
             refresh=self.refresh,
@@ -179,7 +192,7 @@ class CurrentPairPanel(Panel):
             apply=self.apply,
             ready=self.stage.ready,
             dirty=self.stage.ready,
-            apply_label="Apply Kern To Max",
+            apply_label="Apply kerning",
         )
 
     def refresh(self) -> None:
@@ -199,14 +212,12 @@ class CurrentPairPanel(Panel):
             ]
         )
         self.tool.show_pair(*report["glyphs"], report["master"])
-        self.tool.say(
-            f"Kern To Max preview: {report['value']} units; overriding exceptions are kept."
-        )
+        self.tool.say(f"Preview: {report['value']} units. Exceptions take priority.")
 
     def apply(self) -> None:
         report = self.stage.apply()
         self.tool.say(
-            f"Kern To Max: {'Set' if report['changed'] else 'Unchanged at'} {report['value']} units."
+            f"{'Set kerning to' if report['changed'] else 'Unchanged at'} {report['value']} units."
         )
         if self.tool.preview is not None:
             self.tool.preview.refresh()

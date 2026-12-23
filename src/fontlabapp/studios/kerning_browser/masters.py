@@ -17,9 +17,10 @@ from typing import Any
 from PythonQt import QtCore, QtGui
 
 from fontlabapp.core.scripting import kerning_pairs
+from fontlabapp.qt.help import set_help
 
 from .._kerning import Tool
-from .._kerning_ui import Panel, SortItem, button, check, get, label, line_edit, spin
+from .._kerning_ui import Panel, SortItem, check, get, line_edit, row, spin
 
 TITLE = "Compare Kerning Across Masters"
 
@@ -55,16 +56,27 @@ class MastersPanel(Panel):
             self.widget,
             placeholder="Filter pairs, e.g. A or @L_",
             slot=self.contain(self.fill),
+            title="Filter pairs",
+            help="Matches part of a glyph or class name on either side of the pair. Capitalisation matters.",
         )
         controls.addWidget(self.search, 1)
-        label(self.widget, controls, "Jump above")
         self.threshold = spin(
             self.widget, 0, 1000, 40, suffix=" units", slot=self.contain(self.fill)
         )
-        self.threshold.setAccessibleName("Jump above")
-        controls.addWidget(self.threshold)
+        row(
+            self.widget,
+            controls,
+            "Jump above",
+            self.threshold,
+            help="Flags differences greater than this many font units between successive master values. Missing values are skipped.",
+        )
         self.only_flagged = check(
-            self.widget, controls, "Only flagged", False, self.contain(self.fill)
+            self.widget,
+            controls,
+            "Only flagged",
+            False,
+            self.contain(self.fill),
+            help="Shows only pairs with a missing value, a change of sign or a jump between masters.",
         )
         self.grid = QtGui.QTableWidget(0, 2, self.widget)
         self.grid.setAccessibleName("Pairs")
@@ -79,9 +91,11 @@ class MastersPanel(Panel):
             )
         )
         self.layout.addWidget(self.grid, 1)
-        buttons = QtGui.QHBoxLayout()
-        self.layout.addLayout(buttons)
-        button(self.widget, buttons, "Reload", tool.reload)
+        set_help(
+            self.grid,
+            "Compare masters",
+            "Shows each pair’s kerning in font units across masters. A dash means no pair is stored. Choose a row to preview it in the current master.",
+        )
         self.rows: dict = {}
         self.shown: list[tuple] = []
 
@@ -93,9 +107,7 @@ class MastersPanel(Panel):
         else:
             self.rows = table(tool.package, tool.masters)
             self.subtitle.setText(
-                f"{len(self.rows)} pairs across {len(tool.masters)} masters. Flags: sign = the value "
-                "changes sign, missing = absent on some masters, jump = neighbouring masters "
-                "differ by more than the threshold."
+                f"{len(self.rows)} pairs across {len(tool.masters)} masters. Check missing values, sign changes and jumps."
             )
         self.fill()
 

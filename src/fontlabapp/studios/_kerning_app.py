@@ -9,14 +9,14 @@ shows the current master in the preview; any failure closes the shell and
 re-raises. Used by ``kerning_browser.app`` and ``kerning_batch.app``.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any
 
 import fontlabapp.fontui as fontui
 from fontlabapp.core.scripting import current_package
-from fontlabapp.studios import tabs
+from fontlabapp.studios import TabSpec, tabs
 
-from ._kerning import Tool
+from ._kerning import ERRORS, SHOWN_GLYPHS, Tool
 
 ATTRIBUTE = "kerning_tool"
 
@@ -40,6 +40,7 @@ def show(
     preview: Any = None,
     title: str | None = None,
     tab_titles: tuple[str, ...] | None = None,
+    specs: Sequence[TabSpec] | None = None,
 ) -> Any:
     """Open ``app`` for the current font; return the shell."""
     shell = fontui.app_shell(title or app, "tmetrics", parent=parent, package=package)
@@ -62,8 +63,10 @@ def show(
         tool = Tool(shell, app, font=frozen_font)
         setattr(shell, ATTRIBUTE, tool)
         tool.preview_factory = lambda: (preview or metrics_preview)(shell, tool)
-        register_tabs()
-        for spec in tabs(app):
+        if specs is None:
+            register_tabs()
+            specs = tabs(app)
+        for spec in specs:
             if tab_titles is None or spec.title in tab_titles:
                 shell.add_tab(spec)
         bind_actions(shell, tool)
@@ -76,6 +79,17 @@ def show(
         tool.reload()
         if tool.current and tool.preview is not None:
             tool.preview.set_layer(tool.current)
+        if app in ("Kerning Browser", "Kerning Batch"):
+            from ._kerning_ui import follow_apply_help
+
+            follow_apply_help(shell)
+            if tool.current and tool.preview is not None:
+                try:
+                    names = tool.selected_names()[:SHOWN_GLYPHS]
+                    if names:
+                        tool.preview.set_text("/" + "/".join(names))
+                except ERRORS as error:
+                    tool.say(f"Cannot preview the selected glyphs. {error}")
         shell.show()
     except BaseException:
         shell.close()

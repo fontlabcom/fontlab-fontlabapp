@@ -131,14 +131,14 @@ def test_selected_panels_route_preview_apply_and_discard(current_pair, monkeypat
         lambda height: {"changed": False, "value": 0, "notices": []},
     )
     matching.apply()
-    assert "Pair record already absent." in shell.status.text()
+    assert "No kerning to remove." in shell.status.text()
     monkeypatch.setattr(
         matching.stage,
         "apply",
         lambda height: {"changed": True, "value": 0, "notices": []},
     )
     matching.apply()
-    assert "Pair record removed." in shell.status.text()
+    assert "Kerning removed." in shell.status.text()
 
 
 @pytest.mark.parametrize(
@@ -220,4 +220,4 @@ def test_selected_delete_preview_discloses_kept_exceptions(current_pair):
     shell.add_tab(TabSpec("Delete", lambda owner: panel.widget))
     shell.preview_button.click()
     assert f"Light: {f.names[0]} · {f.names[1]} = -17" in shell.status.text()
-    assert "1 records to remove" in shell.status.text() and not f.history
+    assert "Pairs to remove across all masters: 1" in shell.status.text() and not f.history

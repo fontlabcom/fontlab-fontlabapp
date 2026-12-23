@@ -108,8 +108,8 @@ def test_proof_shell_when_opened_then_tabs_preview_actions_and_symmetry(
     )
     proof_qt.owned.append(shell)
     assert [shell.tabs.tabText(i) for i in range(shell.tabs.count())] == [
-        "Pairs From Text",
-        "Text Preview",
+        "Pairs",
+        "Text",
         "Symmetry",
         "About",
     ]
@@ -179,11 +179,47 @@ def open_proof(monkeypatch, proof_qt, *, with_preview=True, empty=False):
     return shell, kerns, history, state, names, calls
 
 
+def test_proof_when_opened_then_selection_and_help_on_every_tab(monkeypatch, proof_qt):
+    from fontlabapp.qt.help import missing_help
+
+    _kerning = importlib.import_module("fontlabapp.studios._kerning")
+
+    monkeypatch.setattr(_kerning, "names_selected_names", lambda: ["a.sc", "v.sc"])
+    shell, _, history, _, _, calls = open_proof(monkeypatch, proof_qt)
+    pairs, text, symmetry = shell.kerning_proof_tabs.values()
+    assert pairs.text.text() == text.text.text() == "/a.sc/v.sc"
+    assert pairs.ticked() == [("a.sc", "v.sc")] and not pairs.ready()
+    assert [row[0] for row in text.rows] == ["a.sc", "v.sc"]
+    assert ("text", "/a.sc/v.sc") in calls
+    for index in range(shell.tabs.count()):
+        shell.tabs.setCurrentIndex(index)
+        assert missing_help(shell.tabs.widget(index)) == []
+        assert shell.apply_button.statusTip().startswith(
+            f"**{shell.apply_button.text()}**"
+        )
+    assert missing_help(shell.widget) == []
+    symmetry.preview_changes()
+    assert "a.sc" in symmetry.details.toPlainText()
+    assert "–" in symmetry.table.rows[0][2][1]
+    assert not history
+
+
+def test_proof_when_one_glyph_then_prompt_for_pair(monkeypatch, proof_qt):
+    _kerning = importlib.import_module("fontlabapp.studios._kerning")
+
+    monkeypatch.setattr(_kerning, "names_selected_names", lambda: ["a.sc"])
+    shell, _, history, _, _, _ = open_proof(monkeypatch, proof_qt)
+    pairs = shell.kerning_proof_tabs["Pairs"]
+    assert pairs.text.text() == "/a.sc"
+    assert "two" in pairs.subtitle.text()
+    assert not pairs.ticked() and not pairs.ready() and not history
+
+
 def test_pairs_when_sorted_and_ticked_then_add_explicit_values_on_all_masters(
     monkeypatch, proof_qt
 ):
     shell, kerns, history, _, names, calls = open_proof(monkeypatch, proof_qt)
-    panel = shell.kerning_proof_tabs["Pairs From Text"]
+    panel = shell.kerning_proof_tabs["Pairs"]
     panel.text.setText("/a.sc/v.sc /w.sc/y.sc")
     panel.refresh()
     panel.grid.view.sortByColumn(0, proof_qt.QtCore.Qt.DescendingOrder)
@@ -217,7 +253,7 @@ def test_pairs_when_controls_change_or_snapshot_stales_then_no_hidden_write(
     shell, kerns, history, _, names, _ = open_proof(
         monkeypatch, proof_qt, with_preview=False
     )
-    panel = shell.kerning_proof_tabs["Pairs From Text"]
+    panel = shell.kerning_proof_tabs["Pairs"]
     panel.text.setText("/a.sc/v.sc")
     panel.preview_changes()
     assert panel.ready()
@@ -241,12 +277,12 @@ def test_pairs_when_no_font_or_capture_changes_then_no_accepted_plan(
     shell, _, history, _, _, _ = open_proof(
         monkeypatch, proof_qt, empty=True, with_preview=False
     )
-    panel = shell.kerning_proof_tabs["Pairs From Text"]
+    panel = shell.kerning_proof_tabs["Pairs"]
     panel.preview_changes()
     assert not panel.ready() and not history
-    shell.kerning_proof_tabs["Text Preview"].refresh()
+    shell.kerning_proof_tabs["Text"].refresh()
     shell, _, _, _, _, _ = open_proof(monkeypatch, proof_qt)
-    panel = shell.kerning_proof_tabs["Pairs From Text"]
+    panel = shell.kerning_proof_tabs["Pairs"]
     from fontlabapp.kerning import selection
 
     original = selection.text_values
@@ -266,7 +302,7 @@ def test_text_controls_and_symmetry_rows_keep_selected_layer_and_refresh_preview
     monkeypatch, proof_qt
 ):
     shell, _, _, _, names, calls = open_proof(monkeypatch, proof_qt)
-    panel = shell.kerning_proof_tabs["Text Preview"]
+    panel = shell.kerning_proof_tabs["Text"]
     panel.text.setText("/a.sc/v.sc")
     panel.master.setCurrentIndex(0)
     panel.size.setValue(96)
@@ -328,11 +364,11 @@ def test_native_text_canvas_when_noncurrent_master_then_paints_exact_values(
     monkeypatch, proof_qt
 ):
     shell, _, history, _, _, _ = open_proof(monkeypatch, proof_qt)
-    panel = shell.kerning_proof_tabs["Text Preview"]
+    panel = shell.kerning_proof_tabs["Text"]
     panel.text.setText("/a.sc/v.sc")
     panel.master.setCurrentIndex(0)
     assert panel.rows[-1][3] == -17
-    assert "1 kerned gaps, -17 units" in shell.status.text()
+    assert "Kerned gaps  1 · Total  -17 units" in shell.status.text()
     panel.canvas.resize(600, 240)
     image = panel.canvas.grab()
     assert not image.isNull() and panel.canvas.paint_error is None and not history
@@ -354,7 +390,7 @@ def test_native_text_canvas_when_painter_or_owner_fails_then_cleanup_is_containe
     from fontlabapp.studios.kerning_proof import text
 
     shell, _, _, state, _, _ = open_proof(monkeypatch, proof_qt)
-    panel = shell.kerning_proof_tabs["Text Preview"]
+    panel = shell.kerning_proof_tabs["Text"]
     state.package = None
     panel.canvas.grab()
     assert "no longer current" in panel.canvas.paint_error
@@ -390,7 +426,7 @@ def test_text_pairs_when_value_columns_sorted_then_numeric_order_and_tick_identi
     shell, kerns, _, _, names, _ = open_proof(monkeypatch, proof_qt, with_preview=False)
     kerns["Light"].values[names[0], names[1]] = -2
     kerns["Light"].values[names[2], names[3]] = -100
-    panel = shell.kerning_proof_tabs["Pairs From Text"]
+    panel = shell.kerning_proof_tabs["Pairs"]
     panel.text.setText("/a.sc/v.sc /w.sc/y.sc")
     panel.refresh()
     panel.grid.view.sortByColumn(1, proof_qt.QtCore.Qt.AscendingOrder)
@@ -419,7 +455,7 @@ def test_proof_when_source_getter_switches_then_all_plans_refuse_original_target
     with pytest.raises(ValueError, match="no longer current"):
         symmetry.apply()
     with pytest.raises(ValueError, match="no longer current"):
-        shell.kerning_proof_tabs["Pairs From Text"].refresh()
+        shell.kerning_proof_tabs["Pairs"].refresh()
     assert not history
 
 
@@ -427,7 +463,7 @@ def test_text_pairs_when_no_write_and_preview_fails_then_no_false_apply_claim(
     monkeypatch, proof_qt
 ):
     shell, _, _, _, _, _ = open_proof(monkeypatch, proof_qt, with_preview=False)
-    panel = shell.kerning_proof_tabs["Pairs From Text"]
+    panel = shell.kerning_proof_tabs["Pairs"]
     panel.text.setText("/a.sc/v.sc")
     panel.refresh()
     panel.value.setValue(-50)

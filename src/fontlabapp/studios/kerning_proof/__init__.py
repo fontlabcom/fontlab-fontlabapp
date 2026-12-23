@@ -5,7 +5,7 @@
 from typing import Any
 
 APP = "Kerning Proof"
-TAB_TITLES = ("Pairs From Text", "Text Preview", "Symmetry")
+TAB_TITLES = ("Pairs", "Text", "Symmetry")
 
 
 def show(*args: Any, **kwargs: Any) -> Any:

@@ -10,13 +10,18 @@ import fontlabapp.fontui as fontui
 from fontlabapp.core import scripting
 from fontlabapp.core.scripting import kerning_editor_api
 
-from fontlabapp.studios._kerning_ui import Panel, button, combo, get, line_edit
+from fontlabapp.qt.help import set_help
+from fontlabapp.studios._kerning import ERRORS
+from fontlabapp.studios._kerning_ui import Panel, button, combo, get, line_edit, row
 
 model = kerning_editor_api()
 
 
 def current_glyph_name(package: Any) -> str | None:
-    names = scripting.names_selected_names() if package is not None else []
+    try:
+        names = scripting.names_selected_names() if package is not None else []
+    except ERRORS:
+        return None
     return names[0] if names else None
 
 
@@ -27,7 +32,7 @@ def write_kerning(package: Any, edits: dict) -> None:
 class PairEditorPanel(Panel):
     """Editable master cells retain explicit zero, absence and side-specific classes."""
 
-    ACTION = "Apply staged pairs"
+    ACTION = "Apply pairs"
 
     def __init__(self, tool: Any) -> None:
         super().__init__(tool)
@@ -37,9 +42,27 @@ class PairEditorPanel(Panel):
         self.draft_target = None
         self.table_masters: tuple[str, ...] = ()
         self.slot_error = ""
-        self.glyph_field = line_edit(self.widget, placeholder="Glyph name")
-        self.glyph_field.setText(current_glyph_name(tool.shell.package()) or "")
-        self.layout.addWidget(self.glyph_field)
+        glyphs = QtGui.QHBoxLayout()
+        self.layout.addLayout(glyphs)
+        self.glyph_field = row(
+            self.widget,
+            glyphs,
+            "Glyph",
+            line_edit(
+                self.widget,
+                current_glyph_name(tool.shell.package()) or "",
+                "Glyph name",
+            ),
+            "Lists pairs for the first selected glyph or the current glyph, including "
+            "its kerning classes. To see another glyph, type its name and use Refresh.",
+        )
+        self.revert_button = button(
+            self.widget,
+            glyphs,
+            "Revert edits",
+            self.contain(self.revert),
+            help="Discards all unapplied edits in this table and reloads the pairs from the font.",
+        )
         self.table = QtGui.QTableWidget(self.widget)
         self.table.setAccessibleName("Kerning pairs and master values")
         self.table.horizontalHeader().setSortIndicator(0, QtCore.Qt.AscendingOrder)
@@ -47,17 +70,40 @@ class PairEditorPanel(Panel):
             QtGui.QHeaderView.Interactive
         )
         self.layout.addWidget(self.table, 1)
-        self.side = combo(self.widget, ["Glyph + partner", "Partner + glyph"])
-        self.layout.addWidget(self.side)
-        self.partner = line_edit(self.widget, placeholder="Partner glyph or @class")
-        self.layout.addWidget(self.partner)
+        set_help(
+            self.table,
+            "Kerning pairs",
+            "Edit kerning in each master’s column, rounded to whole font units. "
+            "Clear a cell to delete the pair in that master, or enter 0 to keep a zero value. "
+            "Apply writes all bold values and deletions in one Undo step.",
+            label=self.subtitle,
+        )
+        line = QtGui.QHBoxLayout()
+        self.layout.addLayout(line)
+        self.side = row(
+            self.widget,
+            line,
+            "Order",
+            combo(self.widget, ["Glyph + partner", "Partner + glyph"]),
+            "Choose whether the new partner comes before or after the glyph in the pair.",
+        )
+        self.partner = row(
+            self.widget,
+            line,
+            "Partner",
+            line_edit(self.widget, placeholder="Glyph or @class"),
+            "Type a glyph name or a kerning class with an @ prefix. "
+            "The class must work on this side of the pair in at least one master.",
+        )
         self.add_button = button(
-            self.widget, self.layout, "Add row", self.contain(self.add_row)
+            self.widget,
+            line,
+            "Add row",
+            self.contain(self.add_row),
+            help="Adds the pair to the table. Enter a value in each master you want to "
+            "change before applying. Existing pairs keep their values.",
         )
         self.partner.returnPressed.connect(self.contain(self.add_row))
-        self.revert_button = button(
-            self.widget, self.layout, "Revert staged pairs", self.revert
-        )
         self.table.itemChanged.connect(self.contain(self.cell_edited))
         self.table.currentCellChanged.connect(
             self.contain(lambda row, *args: self.row_chosen(row))
@@ -99,7 +145,8 @@ class PairEditorPanel(Panel):
     def refresh(self) -> None:
         if self.staged or self.errors or self.history_stale:
             self.tool.say(
-                "Staged pairs kept. Preview Changes to refresh their baseline, or Revert to discard."
+                "Your edits are still here. Use Preview Changes to compare them with the font "
+                "or Revert edits to discard them."
             )
             return
         glyph = get(self.glyph_field.text).strip()
@@ -165,7 +212,7 @@ class PairEditorPanel(Panel):
                 not self.history_stale
                 and fontui.kerning_snapshot(package) != self.snapshot
             ):
-                raise ValueError("Kerning results are stale; use Refresh.")
+                raise ValueError("Kerning changed in the font. Use Preview Changes.")
         except (ValueError, RuntimeError, TypeError, AttributeError) as error:
             self.history_stale = True
             self.slot_error = str(error)
@@ -192,7 +239,7 @@ class PairEditorPanel(Panel):
         self.preview()
         if not valid:
             self.tool.say(
-                f"“{text}” is not a valid kerning value; other valid edits remain staged"
+                f"“{text}” is not a kerning value. Your other edits are still here."
             )
 
     def set_cell(self, left: str, right: str, master: str, text: str) -> None:
@@ -205,7 +252,7 @@ class PairEditorPanel(Panel):
     def add_row(self) -> None:
         if self.history_stale:
             self.tool.say(
-                "Preview Changes before adding rows; existing drafts are kept."
+                "Use Preview Changes before adding rows. Your edits are still here."
             )
             return
         glyph, partner = (
@@ -218,7 +265,9 @@ class PairEditorPanel(Panel):
             (glyph, partner) if get(self.side.currentIndex) == 0 else (partner, glyph)
         )
         if not model.partner_exists(self.tool.package, self.tool.masters, pair):
-            self.tool.say(f"No glyph or side-compatible class named “{partner}”")
+            self.tool.say(
+                f"No glyph or class named “{partner}” fits this side of the pair."
+            )
             return
         self.rows.setdefault(pair, {})
         self.fill()
@@ -231,13 +280,13 @@ class PairEditorPanel(Panel):
         if self.tool.package is None:
             text = "Open a font first."
         elif glyph is None:
-            text = "Select a glyph in the Font window, then run this script again."
+            text = "Enter a glyph name and use Refresh to see its pairs."
         else:
             left, right = model.class_sides(
                 self.tool.package, self.tool.masters[0], glyph
             )
             classes = ", ".join(c for c in (left, right) if c) or "no kerning class"
-            text = f"Pairs with {glyph} ({classes}) on either side. Empty cell = no pair; clear a cell to delete that pair."
+            text = f"Pairs with {glyph} ({classes}). Clear a cell to delete its kerning. Zero keeps the pair."
         self.subtitle.setText(text)
         count = len(self.staged)
         self.tool.say(
@@ -259,9 +308,7 @@ class PairEditorPanel(Panel):
         """Validate the captured font and displayed master columns before touching drafts."""
         package = self.tool.shell.package()
         if package is None or self.draft_target != (self.glyph, tuple(package.masters)):
-            raise ValueError(
-                "The captured glyph or master layout changed; reopen this tool."
-            )
+            raise ValueError("The glyph or master list changed. Reopen this tool.")
         return package
 
     def accept_preview(self) -> None:
@@ -289,7 +336,7 @@ class PairEditorPanel(Panel):
                     self.rows[pair].get(master),
                 )
         if errors:
-            raise ValueError("Correct invalid cells before accepting the preview.")
+            raise ValueError("Correct the invalid cells and preview again.")
         for pair, master in staged:
             self.tool.backends().batch.validate_pair(package, master, pair)
         rows = model.involving(package, list(self.table_masters), self.glyph)
@@ -318,9 +365,7 @@ class PairEditorPanel(Panel):
             edits.setdefault(master, {})[pair] = value
         done = bool(
             self.run(
-                lambda: self.tool.write(
-                    "Edit pairs", "staged cells", edits, self.snapshot
-                )
+                lambda: self.tool.write("Edit", "kerning pairs", edits, self.snapshot)
             )
         )
         if done:
@@ -335,7 +380,10 @@ class PairEditorPanel(Panel):
                     f"Kerning was applied; preview failed: {error}. Use Edit > Undo or Refresh."
                 )
                 return False
-            self.tool.say(f"Wrote {count} cells in {len(edits)} masters")
+            self.tool.say(
+                f"Changed {count} kerning value{'s' if count != 1 else ''} "
+                f"in {len(edits)} master{'s' if len(edits) != 1 else ''}."
+            )
         else:
             self.history_stale = True
         return done
