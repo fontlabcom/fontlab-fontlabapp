@@ -624,6 +624,11 @@ def test_originals_when_ported_then_pure_functions_match_the_script_ast(
         assert title == "Dump Component Recipes" and source == ""
         return
     module = importlib.import_module(f"{PKG}.{TAB_MODULES[title]}")
+    if title == "Build From Recipes":
+        # Studio disables Build until the user runs Check again.
+        source = source.replace(
+            "new glyph: press Build again for", "new glyph: press Check, then Build for"
+        )
     expected = ast.parse(source.replace(LOCAL_IMPORT, ""))
     ported = [ast.parse(inspect.getsource(getattr(module, name))) for name in names]
     found = {getattr(n, "name", ""): n for tree in ported for n in tree.body}
@@ -1371,7 +1376,7 @@ def test_build_when_new_glyph_and_missing_layer_then_layers_added_in_one_step_an
             ("=A+acute@acute[_acute]", "valid: adds layer Bold first"),
         ),
         ("Anew", "Regular", ("=A+acute", "valid: A + acute")),
-        ("Anew", "Bold", ("=A+acute", "new glyph: press Build again for Bold")),
+        ("Anew", "Bold", ("=A+acute", "new glyph: press Check, then Build for Bold")),
     ]
     assert panel.apply() is True
     assert app.history.calls == [
@@ -1385,8 +1390,9 @@ def test_build_when_new_glyph_and_missing_layer_then_layers_added_in_one_step_an
     ]
     assert (
         app.tool.status
-        == "Built 6 components in 2 glyphs. Added 1 empty layer. Press Build again for 1 remaining master."
+        == "Built 6 components in 2 glyphs. Added 1 empty layer. Press Check, then Build for 1 remaining master."
     )
+    assert not panel.apply_button.isEnabled()
     app.facts.value = history.auto_facts([("Aacute.sc", True, ())])
     panel.reloaded()
     assert rows(panel)[0] == (
@@ -1519,6 +1525,30 @@ def test_build_when_existing_target_layer_locked_then_check_refuses(opened):
         for call in app.fontpr.calls
         if call[0] == "build_glyph"
     )
+
+
+def test_build_when_replacing_locked_outline_then_check_refuses(opened):
+    app = opened()
+    app.pkg.add("Aacute.alt", {"Regular": outline(locked=True)})
+    panel = app.panels["Build"]
+    panel.replace.setChecked(True)
+    panel.scan()
+    assert panel.results[0].message == "locked outline"
+    assert not panel.can_apply()
+    assert not panel.apply()
+    assert all(args["dry_run"] for _, args in builds(app))
+
+
+def test_build_when_only_component_and_other_master_locked_then_replace(opened):
+    app = opened()
+    app.pkg.layer("Aacute", "Regular").shapes[0].contentLocked = True
+    app.pkg.layer("Aacute", "Bold").shapes = [Shape(app.pkg, locked=True)]
+    panel = app.panels["Build"]
+    panel.recipes.setPlainText("Aacute = A + acute")
+    panel.replace.setChecked(True)
+    panel.scan()
+    assert panel.apply()
+    assert not builds(app)[-1][1]["dry_run"]
 
 
 def test_dump_when_pressed_then_read_only_recipes_and_summary(opened, monkeypatch):

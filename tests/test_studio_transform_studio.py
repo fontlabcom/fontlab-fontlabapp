@@ -440,6 +440,69 @@ def test_apply_when_hinted_then_refused_until_opt_in_or_hints_removed():
     )
 
 
+def test_remove_hints_when_later_glyph_missing_then_no_history():
+    s = studio()
+    s.set_glyphs(["H", "A"])
+    del s.shell.pkg.glyphs["A"]
+    assert s.remove_hints() == 0
+    assert not s.shell.calls and s.shell.pkg.layer("H").hasHints
+    assert "Glyph A" in s.status
+
+
+@pytest.mark.parametrize("failure", ["error", "refused"])
+def test_remove_hints_when_second_step_fails_then_report_first(failure):
+    s = studio()
+    history = s.shell.history
+
+    def fail_second(*args, **kwargs):
+        if s.shell.calls:
+            if failure == "error":
+                raise RuntimeError("Cannot edit Bold")
+            s.shell.set_status("Cannot edit Bold")
+            return None
+        return history(*args, **kwargs)
+
+    s.shell.history = fail_second
+    assert s.remove_hints(["H"], all_masters=True) == 1
+    assert not s.shell.pkg.layer("H").hasHints and s.shell.pkg.layer("H", "Bold").hasHints
+    assert "1 layer" in s.status and "Cannot edit Bold" in s.status
+    assert "Undo" in s.status
+
+
+def test_remove_hints_when_next_layer_locks_during_history_then_stop():
+    s = studio()
+    history = s.shell.history
+    bold = s.shell.pkg.layer("H", "Bold")
+
+    def lock_bold(*args, **kwargs):
+        result = history(*args, **kwargs)
+        bold.isLocked = True
+        return result
+
+    s.shell.history = lock_bold
+    assert s.remove_hints(["H"], all_masters=True) == 1
+    assert bold.hasHints and len(s.shell.calls) == 1
+    assert "Bold" in s.status and "Undo" in s.status
+
+
+@pytest.mark.parametrize("reason", ["hinted", "locked"])
+def test_apply_when_skipped_master_has_origin_problem_then_edit_only_regular(reason):
+    s = studio()
+    bold = s.shell.pkg.layer("A", "Bold")
+    bold.anchors[0].point._x = 30
+    if reason == "locked":
+        bold.shapes[0].contentLocked = True
+    else:
+        bold.hasHints = True
+
+    def move(name, master, snap):
+        return _geo().transform_changes(snap, _geo().translate(-30, -100), True, "Move")
+
+    assert s.apply("transform", move, ["A"], all_masters=True), s.status
+    assert s.shell.calls[0][2] == [("A", "Regular")]
+    assert bold.anchors[0].point.x() == 30
+
+
 def test_apply_when_some_layers_protected_then_skip_and_name_them():
     m, s = _model(), studio()
     pkg = s.shell.pkg
@@ -599,14 +662,15 @@ def ss(studio_qt, monkeypatch):  # noqa: F811
 
     monkeypatch.setattr("fontlabapp.core.scripting.names_selected_names", lambda: ["A"])
     pkg, preview = package(), QtPreview()
+    active = SimpleNamespace(pkg=pkg)
     shell = studios.show(
-        package=lambda: pkg,
-        font=lambda: object(),
+        package=lambda: active.pkg.fresh(),
+        font=lambda: active.pkg,
         preview=lambda shell, studio: preview,
     )
     studio_qt.owned.append(shell)
     shell.transform_studio._metrics = Metrics
-    yield SimpleNamespace(shell=shell, studio=shell.transform_studio, pkg=pkg, preview=preview, commits=commits,
+    yield SimpleNamespace(shell=shell, studio=shell.transform_studio, pkg=pkg, active=active, preview=preview, commits=commits,
                           tabs=sys.modules[TABS], studios=studios)  # fmt: skip
 
 
@@ -638,6 +702,20 @@ def test_show_when_built_then_three_tabs(ss):
     assert ss.studios.studio_for(ss.shell) is ss.studio
 
 
+def test_show_when_font_switches_before_preview_then_neither_font_changes(ss):
+    t = tab(ss, 0)
+    t.move_x.setValue(20)
+    ss.active.pkg = package()
+    click(t, "Preview transform")
+    click(t, "Transform")
+    assert not ss.commits and not ss.active.pkg.writes() and not ss.pkg.writes()
+    assert ss.studio.font() == ss.pkg
+    ss.active.pkg = ss.pkg
+    click(t, "Preview transform")
+    click(t, "Transform")
+    assert len(ss.commits) == 1 and ss.pkg.layer("A").nodes()[0].x == 20
+
+
 def test_transform_tab_when_preview_then_ghost_and_apply_labelled(ss):
     t = tab(ss, 0)
     replace_text(t.glyphs_field, "A")
@@ -657,6 +735,18 @@ def test_transform_tab_when_preview_then_ghost_and_apply_labelled(ss):
     assert (
         t.scale_x.value() == 1
     )  # the 1% floor keeps the original's flatten refusal unreachable from the UI
+
+
+def test_preview_when_first_glyph_hinted_then_no_ghost_and_one_layer(ss):
+    t = tab(ss, 0)
+    replace_text(t.glyphs_field, "H A")
+    t.move_x.setValue(20)
+    click(t, "Preview transform")
+    assert overlays(ss)[-1] is None
+    assert "1 proposed change across 1 layer." in ss.studio.status
+    assert "Skipped: H (Regular)" in ss.studio.status
+    click(t, "Transform")
+    assert ss.commits == [("Transform Studio: transform A", [("A", "Regular")], ["A"])]
 
 
 def test_transform_when_skipped_layer_loses_hints_then_refuse_batch(ss):
@@ -832,6 +922,47 @@ def test_reflection_when_mark_detaches_after_preview_then_require_new_preview(
     click(t, "Reflect horizontal")
     assert len(ss.commits) == 1 and shape.transform is not None
     assert layer.shapes[0].contours[0].nodes()[0].x == 410
+
+
+@pytest.mark.parametrize("kind", ["outline", "component", "attached"])
+def test_rotate_when_other_shape_locked_then_only_selection_moves(ss, monkeypatch, kind):
+    from fontlabapp.core import scripting
+
+    layer = ss.pkg.layer("A")
+    other = NShape(
+        [square(ss.pkg.log)] if kind == "outline" else [],
+        component=kind != "outline", selected=kind == "attached",
+        locked=True, log=ss.pkg.log,
+    )
+    layer.shapes.append(other)
+    monkeypatch.setattr(scripting, "attached_component_ids", lambda *args: {other.id})
+    t = tab(ss, 2)
+    click(t, "Preview rotation")
+    assert overlays(ss)[-1] is not None
+    other.contentLocked = False
+    click(t, "Rotate")
+    assert len(ss.commits) == 1 and other.transform is None
+    assert layer.nodes()[0].y != 0
+    assert ss.pkg.log.count(("changed",)) == 1
+
+
+def test_rotate_when_selected_owner_locked_in_bold_then_edit_regular_only(ss):
+    ss.pkg.layer("A", "Bold").shapes[0].contentLocked = True
+    t = tab(ss, 2)
+    t.all_masters.setChecked(True)
+    click(t, "Preview rotation")
+    assert "1 proposed change across 1 layer." in ss.studio.status
+    click(t, "Rotate")
+    assert ss.commits == [("Transform Studio: rotate A", [("A", "Regular")], ["A"])]
+    assert "A (Bold): locked shape" in ss.studio.status
+
+
+def test_rotate_when_owner_locked_after_preview_then_no_history(ss):
+    t = tab(ss, 2)
+    click(t, "Preview rotation")
+    ss.pkg.layer("A").shapes[0].contentLocked = True
+    click(t, "Rotate")
+    assert not ss.commits and not ss.pkg.writes()
 
 
 def test_rotate_tab_when_presets_and_reflections_then_selection_moves(ss):

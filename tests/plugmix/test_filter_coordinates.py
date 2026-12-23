@@ -349,6 +349,71 @@ def test_unchanged_deletion_keeps_original_target_and_one_history_step(deletion)
     assert deletion.layer.anchors[0].point.values == (50, 110)
 
 
+@pytest.mark.parametrize("delete", [False, True])
+@pytest.mark.parametrize("lock", ["layer", "shape"])
+@pytest.mark.parametrize("after_plan", [False, True])
+def test_filter_refuses_locked_targets_before_history(
+    deletion, delete, lock, after_plan
+):
+    plugin = deletion.plugin if delete else Move()
+    selection = replace(deletion.selected, context=(1, "Regular", "font", 0))
+    if after_plan:
+        plan, facts = api.plan_filter(plugin, {}, selection, outlines, history)
+    if lock == "layer":
+        deletion.layer.isLocked = True
+    else:
+        deletion.shape.contentLocked = True
+    if after_plan:
+        with pytest.raises(ValueError, match="locked"):
+            writer.apply_work(
+                plan.work, plugin.title, facts, api.LayerEditEditor(outlines)
+            )
+    else:
+        plan, result = api.apply_filter(plugin, {}, selected=selection)
+        assert result is None and not plan.work
+        assert plan.skipped == ["a/Regular"] and "locked" in plan.rows[0][1].new
+    assert deletion.commits == [] and deletion.nodes[0].position.x() == 0
+    assert deletion.shape.contours == [deletion.contour, deletion.large]
+
+
+@pytest.mark.parametrize("delete", [False, True])
+def test_filter_never_writes_unchanged_locked_outline(deletion, delete):
+    other = deepcopy(deletion.shape)
+    other.id, other.contentLocked = 90, True
+    other.contours = [deletion.shape.contours.pop()]
+    deletion.layer.shapes[:0] = [other, NS(isComponent=True, contentLocked=True)]
+    untouched = deletion.large.nodes()[0]
+    plugin = deletion.plugin if delete else Move()
+    if not delete:
+        plugin.compute = lambda before, values: LayerEdit(
+            contours=(before.contours[0], Move().compute(before, values).contours[1])
+        )
+    plan, facts = api.plan_filter(plugin, {}, deletion.selected, outlines, history)
+    untouched.position = Point(80, 90)
+    result = writer.apply_work(
+        plan.work, plugin.title, facts, api.LayerEditEditor(outlines)
+    )
+    assert result["layers"] == 1 and untouched.position.values == (80, 90)
+    if delete:
+        assert plan.rows[0][1].key == (1,) and not deletion.shape.contours
+    else:
+        assert deletion.nodes[0].position.x() == 10
+
+
+def test_coordinate_filter_lost_owner_never_redirects_move(deletion):
+    other = deepcopy(deletion.shape)
+    other.id = 90
+    other.contours = [deletion.shape.contours.pop()]
+    deletion.layer.shapes.append(other)
+    plan, _ = api.plan_filter(Move(), {}, deletion.selected, outlines, history)
+    editor = api.LayerEditEditor(outlines)
+    steps = editor.prepare(deletion.layer, plan.work[0][2])
+    deletion.layer.shapes.pop(0)
+    with pytest.raises(ValueError, match="stale"):
+        editor.write(deletion.layer, steps)
+    assert deletion.large.nodes()[1].position.x() == 100
+
+
 def test_unfenced_deletion_refuses_before_history(deletion):
     plan, facts = api.plan_filter(
         deletion.plugin, {}, deletion.selected, outlines, history

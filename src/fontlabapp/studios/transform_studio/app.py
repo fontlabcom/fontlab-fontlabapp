@@ -8,6 +8,7 @@ import fontlabapp.fontui as fontui
 from fontlabapp.studios import tabs
 
 from . import APP
+from .actions import capture
 from .session import Studio
 
 
@@ -30,7 +31,7 @@ def show(
     """
     shell = fontui.app_shell(APP, "tglyph", parent=parent, package=package)
     try:
-        studio = shell.transform_studio = Studio(shell, font=font)
+        studio = shell.transform_studio = Studio(shell, font=capture(shell, font))
         studio.preview = (preview or _glyph_preview)(shell, studio)
         if studio.preview is not None:
             shell.set_preview(studio.preview)

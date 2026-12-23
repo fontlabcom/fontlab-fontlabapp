@@ -4,8 +4,8 @@
 
 Copy the chosen content kinds (contours, components, anchors, metrics)
 of the selected glyphs, or all glyphs, from one master layer to another.
-The planning, component-graph check and ``CopyContent`` editor are the
-original's, verbatim: refused pairs are listed as "kept: <reason>" and
+The planner keeps locked destination outlines when copying contours.
+Refused pairs are listed as "kept: <reason>" and
 removed components keep their history alive (``retain``). Copy plans
 again, refuses a plan that differs from the list, and writes every target
 layer as ONE ``Layer Manager: copy twins <subject>`` Undo step through
@@ -25,6 +25,7 @@ import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package 
 from fontlabapp.core import linked_metrics as links
 
 from .._kerning_ui import check, combo, get, plural, row
+from .._records import _locked_outline
 from ._from_font import registered_fonts
 from ._shared import (
     FactPlanTab,
@@ -159,6 +160,8 @@ def copy_work(
             )
             if reason:
                 raise ValueError(reason)
+            if content.contours and _locked_outline(new):
+                raise ValueError("locked destination outline")
             if content.anchors:
                 anchor_edits(old, new)
             for layer in (old, new):

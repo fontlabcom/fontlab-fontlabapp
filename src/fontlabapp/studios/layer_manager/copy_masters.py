@@ -5,10 +5,10 @@
 For each selected glyph, replace the contours of the checked target
 master layers with repaired clones of the source master's contours;
 optionally move same-named anchors to the source positions and set the
-source advance width. Components of the targets stay. The planning
-functions are the original's, verbatim: auto layers, glyphs refused by
-the auto-glyph facts, locked layers, metrics links or expressions, a
-source without outline, duplicated anchor names and anchors that would
+source advance width. Components of the targets stay. Auto layers, glyphs
+refused by the auto-glyph facts, locked layers or destination outlines,
+metrics links or expressions, a source without outline, duplicated anchor
+names and anchors that would
 move to 0, 0 (fl#8527) are listed and skipped. Copy plans again, refuses
 a plan that differs from the list, and writes every target layer as one
 ``Layer Manager: copy layers <subject>`` Undo step through
@@ -25,11 +25,13 @@ import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package 
 from fontlabapp.qt.help import escape_help, set_help
 
 from .._kerning_ui import check, combo, get, row
+from .._records import _locked_outline, _pin_content
 from ._modes import ModesPanel
 from ._shared import (
     Modules,
     PlanTab,
     Qt,
+    _copy_state,
     append_note,
     commit,
     ident,
@@ -170,6 +172,8 @@ def plan_pair(
         note = f"{reason} (skipped)"
     elif target.isLocked:
         note = "locked layer (skipped)"
+    elif _locked_outline(target):
+        note = "locked outline (skipped)"
     elif has_metrics_link(target):
         note = "metrics link or expression (skipped)"
     elif not outline_shapes(source):
@@ -454,9 +458,25 @@ class CopyMastersPanel(PlanTab):
         ]  # fmt: skip
 
     def key(self, items: list[Pair]) -> Any:
-        return tuple(
-            (ident(p.target), *self.rows([p])[0][2], p.moves, p.missing) for p in items
-        )
+        copy_width = get(self.copy_width.isChecked)
+        keys = []
+        for pair in items:
+            if pair.note:
+                continue
+            state = _copy_state(
+                pair.source, pair.target, components=False, anchors=False, metrics=False
+            )
+            moved = {name for name, _, _ in pair.moves}
+            pins = ()
+            if moved:
+                pins = tuple(
+                    _pin_content(pin) for pin in pair.target.anchors if str(pin.name) in moved
+                )
+            widths = (pair.width_now, pair.width_after) if copy_width else ()
+            keys.append(
+                (ident(pair.glyph), pair.master, state, widths, pins, pair.moves, pair.missing)
+            )
+        return tuple(keys)
 
     def ready_items(self, items: list[Pair]) -> bool:
         return any(not p.note for p in items)

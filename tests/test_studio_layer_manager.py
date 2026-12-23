@@ -30,8 +30,9 @@ ENVS = {
     "scriptmix": os.environ.get("FONTLAB_SCRIPTMIX", ""),
     "examples": os.environ.get("FONTLAB_EXAMPLES", ""),
 }
-#: Ported definitions that differ on purpose: embedded masks and package identity.
+#: Ported definitions that differ on purpose, including destination outline locks.
 CHANGED_PORTS = {
+    "Copy Layer Between Masters": {"plan_pair"},
     "Copy Layers From Font": {
         "layer_data",
         "usable",
@@ -39,9 +40,10 @@ CHANGED_PORTS = {
         "registered_fonts",
         "resolve",
     },
-    "Deliver Glyphs": {"delivery_plan"},
+    "Deliver Glyphs": {"delivery_plan", "usable_layer"},
     "Empty Layers": {"doomed_layers", "plan"},
     "Layer Cleanup": {"survey", "undo_layers"},
+    "Master Twins": {"copy_work"},
     "Restore Backup Layer": {"_plan"},
     "Use Layer As Master": {"_mask_of"},
 }
@@ -854,10 +856,11 @@ def test_twins_when_opened_then_copy_and_kept_rows_without_writing(opened):
     assert app.pkg.log == []
 
 
+@pytest.mark.parametrize("mode", ["Twins", "Between masters"])
 @pytest.mark.parametrize("master", ["Regular", "Bold"])
-def test_twins_when_shape_replaced_after_preview_then_no_history(opened, master):
+def test_copy_when_shape_replaced_after_preview_then_no_history(opened, master, mode):
     app = opened(selection=["A"])
-    panel = copy_mode(app, "Twins")
+    panel = copy_mode(app, mode)
     layer = app.pkg.layer("A", master)
     layer.shapes[0] = Shape()
     before = snapshot(app.pkg)
@@ -1593,6 +1596,76 @@ def deliver_app(opened, selection=("A", "C")):
     destination = Package()
     app.native.flWorkspace.fonts.append(destination)
     return app, destination, made
+
+
+def _replace_preview(opened, mode, *, locked=False):
+    app, destination, made = deliver_app(opened, selection=("A",))
+    if mode == "Deliver glyphs":
+        panel = deliver_mode(app, mode)
+        destination.add("A", {"Regular": {}, "Bold": dict(shapes=outline())})
+        app.active.package = destination
+        panel.replace_box.setChecked(True)
+    else:
+        panel = copy_mode(app, mode)
+    target = app.active.package.layer("A", "Bold")
+    target.anchors.append(Pin("keep", 15, 20))
+    target.shapes[0].contentLocked = locked
+    if mode == "Deliver glyphs":
+        panel.preview()
+    else:
+        panel.reselect()
+    return app, panel, target, made
+
+
+@pytest.mark.parametrize("mode", ["Twins", "Deliver glyphs"])
+def test_copy_when_destination_only_pin_expression_changes_then_refuses(opened, mode):
+    app, panel, target, made = _replace_preview(opened, mode)
+    assert panel.apply_button.isEnabled()
+    target.anchors[-1].expressionX = "width/2"
+    panel.press()
+    assert not app.history.calls and not made
+    assert target.anchors[-1].name == "keep"
+    assert "changed" in text(panel.status)
+
+
+@pytest.mark.parametrize("mode", ["Twins", "Between masters", "Deliver glyphs"])
+def test_copy_when_destination_outline_locked_then_keeps_layer(opened, mode):
+    app, panel, target, made = _replace_preview(opened, mode, locked=True)
+    assert not panel.apply_button.isEnabled()
+    assert "locked" in rows(panel)[0][2][-1]
+    panel.press()
+    assert not app.history.calls and not made
+    assert target.shapes[0].contentLocked
+
+
+@pytest.mark.parametrize("moved", [True, False])
+def test_between_masters_checks_only_moved_pin_metadata(opened, moved):
+    app, panel, target, _ = _replace_preview(opened, "Between masters")
+    target.anchors[0 if moved else 1].expressionY = "ascender"
+    panel.press()
+    assert bool(app.history.calls) != moved
+
+
+def test_twins_ignores_locked_outline_when_contours_unchecked(opened):
+    app, panel, target, _ = _replace_preview(opened, "Twins", locked=True)
+    panel.switches[0].setChecked(False)
+    target.shapes[0].shapeData.note = "unrelated"
+    panel.press()
+    assert app.history.calls and target.shapes[0].shapeData.note == "unrelated"
+
+
+@pytest.mark.parametrize("mode", ["Twins", "Between masters"])
+def test_copy_when_component_untouched_then_ignores_its_lock_and_changes(opened, mode):
+    app, panel, target, _ = _replace_preview(opened, mode)
+    component = Shape(0, "C")
+    component.contentLocked = True
+    target.shapes.append(component)
+    if mode == "Twins":
+        panel.switches[1].setChecked(False)
+    panel.reselect()
+    component.shapeData.note = "unrelated"
+    panel.press()
+    assert app.history.calls and component in target.shapes
 
 
 @pytest.mark.parametrize("existing", [True, False])

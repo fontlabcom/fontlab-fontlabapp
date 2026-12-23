@@ -23,9 +23,11 @@ from fontlabapp.core import linked_metrics as links
 from fontlabapp.core.scripting import (
     ALL_ATTACHED,
     ATTACHED_NOTE,
+    _native_id,
     attached_component_ids,
 )
 
+from .._records import _shape_content
 from ..transform_studio.geometry import (
     Contour,
     Layer,
@@ -68,7 +70,7 @@ class Row(NamedTuple):
 
     def review(self) -> tuple:
         """Compare planned results without retaining native edit wrappers as identity."""
-        changes = tuple(i._replace(edit=i.edit is not None) for i in self.issues)
+        changes = tuple(i._replace(edit=True) for i in self.issues if i.edit is not None)
         return self.glyph, self.master, self.note, self.scope, self.snap, changes
 
     @property
@@ -118,6 +120,37 @@ def _skipped(rows: Sequence[Row]) -> str:
         if r.note
     )
     return " Skipped: " + "; ".join(notes) if notes else ""
+
+
+def _outline_row(row: Row) -> Row:
+    """Destructive edits start with the shape or contour they rewrite."""
+
+    def key(item: Any) -> tuple:
+        return type(item), _native_id(item)
+
+    targets = {key(edit[0]) for edit in row.edits}
+    facts = []
+    for shape in row.layer.shapes:
+        if shape.isComponent:
+            continue
+        matched = targets.intersection(map(key, (shape, *shape.contours)))
+        if not matched:
+            continue
+        if shape.contentLocked:
+            return Row(row.glyph, row.master, None, (), "locked shape")
+        targets.difference_update(matched)
+        facts.append(_shape_content(shape))
+    if targets:
+        return Row(row.glyph, row.master, None, (), "outline changed, preview again")
+    return row._replace(scope=(getattr(row.layer, "id", None), tuple(facts)))
+
+
+def _freeze(row: Row, scope: tuple) -> Row:
+    if row.note or not row.edits:
+        return row._replace(scope=scope)
+    # Linked metrics can shift even the shapes outside the planned outlines.
+    snap = snapshot(row.layer) if not row.scope or links.formulas(row.layer) else None
+    return row._replace(scope=scope + row.scope, snap=snap)
 
 
 class Doctor(Studio):
@@ -177,7 +210,7 @@ class Doctor(Studio):
             allow_hinted,
         )
         self.rows = [
-            row._replace(scope=scope, snap=snapshot(row.layer) if row.edits else None)
+            _freeze(row, scope)
             for row in rows
             if row.master in targets or row.layer is None
         ]
@@ -186,6 +219,11 @@ class Doctor(Studio):
     def _rows(self, check: Check, options: Mapping[str, Any] | None, names: Sequence[str], masters: Sequence[str],
               *, allow_hinted: bool, guard: bool = False, editing: bool = False) -> list[Row]:  # fmt: skip
         values = {**check.defaults(), **(options or {})}
+        destructive = check.structural or check.key in (
+            "curve_all_straights",
+            "straighten_all_curves",
+            "correct_direction",
+        )
         measures = self._measures(self.package()) if check.key == "near_miss" else None
         rows = []
         for name in names:
@@ -202,8 +240,16 @@ class Doctor(Studio):
                     note = MISSING_NOTE
                 elif editing:
                     note = _protected_note(
-                        layer, rounding=check.key == "round_coordinates"
+                        layer,
+                        check_shapes=not destructive
+                        and check.key != "round_coordinates",
                     )
+                    if destructive and not note:
+                        locks = [
+                            s.contentLocked for s in layer.shapes if not s.isComponent
+                        ]
+                        if locks and all(locks):
+                            note = "locked shape"
                 else:
                     note = AUTO_NOTE if layer.autoLayer else ""
                 if guard and note:
@@ -232,7 +278,10 @@ class Doctor(Studio):
                 if any(i.edit is not None for i in issues) and not allow_hinted:
                     hinted = fontui.layer_is_hinted(layer)
                     note = hinted.text() + HINT_NOTE if hinted else ""
-                rows.append(Row(name, master, layer, issues, note))
+                row = Row(name, master, layer, issues, note)
+                if editing and destructive and row.edits and not note:
+                    row = _outline_row(row)
+                rows.append(row)
         return rows
 
     @staticmethod
@@ -242,7 +291,7 @@ class Doctor(Studio):
         for name in dict.fromkeys(row.glyph for row in rows):
             mine = [row for row in rows if row.glyph == name]
             reason = held_back(
-                {row.master: list(row.issues) for row in mine if row.layer is not None},
+                {row.master: [] if row.note else list(row.issues) for row in mine},
                 targets,
             )
             for row in mine:
@@ -294,8 +343,9 @@ class Doctor(Studio):
         if check.key == "round_coordinates" and _only_attached(rows):
             self.say(ALL_ATTACHED)
             return False
-        if reviewed is not None and [r.review() for r in rows] != [
-            r.review() for r in reviewed
+        pending = [row for row in rows if row.edits and not row.note]
+        if reviewed is not None and [r.review() for r in pending] != [
+            r.review() for r in reviewed if r.edits and not r.note
         ]:
             self.say("The targets or proposed fixes changed. Preview again.")
             return False
@@ -305,7 +355,6 @@ class Doctor(Studio):
                 f"{app}: refused. {blocked.glyph} ({blocked.master}): {blocked.problem}"
             )
             return False
-        pending = [row for row in rows if row.edits and not row.note]
         skipped = _skipped(rows)
         if not pending:
             self.say(f"{app}: no change." + skipped)

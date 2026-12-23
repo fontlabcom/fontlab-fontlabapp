@@ -317,19 +317,17 @@ class Tab:
         )
         self._preview_action = action
         self._preview_attachments = self.studio.attachments()
-        changes = sum(1 for row in rows if not row.note for change in row.changes if change.edit)
+        pending = [row for row in rows if row._executable]
+        changes = sum(1 for row in pending for change in row.changes if change.edit)
         note = links.preview(
             row.glyph
-            for row in rows
+            for row in pending
             if row.snap
             and row.snap.formulas
-            and row.steps
-            and not row.note
-            and not row.blocked
             and model.extent_changed(row.snap, simulate(row.snap, row.steps))
         )
         summary = (
-            f"{plural(changes, 'proposed change')} across {plural(len(rows), 'layer')}."
+            f"{plural(changes, 'proposed change')} across {plural(len(pending), 'layer')}."
             if changes
             else no_change(rows)
         )

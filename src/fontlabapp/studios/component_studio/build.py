@@ -20,8 +20,8 @@ builds need are added first as ONE ``Component Studio: add master layers
 by FontLab's ``build_glyph`` data tool with ``auto_layer=False``, as in the
 original; that tool records its own history, so ``AppShell.history`` cannot
 wrap it and the builder's Undo is FontLab's (native history is qualified
-in T29). A new glyph is built on its first master; press Build again for
-the others.
+in T29). A new glyph is built on its first master. Press Check, then Build
+for the others.
 
 "Show selection" (Dump Component Recipes) only reads: it captures the
 selected Font/Glyph-window layers and shows their ``base+base=glyph``
@@ -31,7 +31,7 @@ the Build syntax, so it is never pasted into the recipe editor.
 """
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from PythonQt import QtGui
@@ -45,10 +45,10 @@ from fontlabapp.qt.help import set_help
 from .._kerning import ERRORS, NO_FONT
 from .._kerning_ui import button, check, get
 from .._kerning_ui import label as text_label
-from .._records import layer_content
+from .._records import _locked_outline, layer_content
 from . import _shared
 
-#: The original's module names, read by the verbatim functions below.
+#: The original's module names, read by the functions below.
 component_writer = _shared.Modules("components")
 pr = _shared.Modules("pr")
 recipes_model = _shared.Modules("recipes")
@@ -64,7 +64,7 @@ LAYER_MISSING = "Target layer not found."
 STALE = "Recipes or target layers changed since Check. Press Check again."
 
 
-# ---------------------------------------------------------------- verbatim original
+# ---------------------------------------------------------------- original with updated Check guidance
 # Build From Recipes
 @dataclass(frozen=True)
 class Line:
@@ -174,7 +174,7 @@ def check_lines(
             continue
         for index, master in enumerate(masters):
             if glyph is None and index > 0:
-                note = f"new glyph: press Build again for {master}"
+                note = f"new glyph: press Check, then Build for {master}"
                 results.append(Result(line.target, master, line.recipe, True, note))
                 continue
             ok, message = build(package, line, master, replace, dry_run=True)
@@ -187,7 +187,9 @@ def check_lines(
     return results
 
 
-def protect_locked(package: Any, results: list[Result]) -> list[Result]:
+def protect_locked(
+    package: Any, results: list[Result], *, replacing: bool = False
+) -> list[Result]:
     """Turn checked existing locked targets into blocking rows."""
     protected = []
     for result in results:
@@ -197,11 +199,11 @@ def protect_locked(package: Any, results: list[Result]) -> list[Result]:
             if glyph is not None and result.master
             else None
         )
-        protected.append(
-            Result(result.target, result.master, result.recipe, False, "locked layer")
-            if layer is not None and layer.isLocked
-            else result
-        )
+        if layer is not None and layer.isLocked:
+            result = replace(result, ok=False, message="locked layer")
+        elif replacing and layer is not None and _locked_outline(layer):
+            result = replace(result, ok=False, message="locked outline")
+        protected.append(result)
     return protected
 
 
@@ -350,15 +352,17 @@ class BuildPanel(_shared.ComponentPanel):
         self.facts = history.auto_facts(())
         if self.package is not None:
             self.facts = history.scan_auto_facts(self.package)
+            replace = self.replacing()
             self.results = protect_locked(
                 self.package,
                 check_lines(
                     self.package,
                     self.lines(),
                     self.chosen_masters(),
-                    self.replacing(),
+                    replace,
                     self.facts,
                 ),
+                replacing=replace,
             )
             self._targets = self._target_state(self.package)
             self.checked = True
@@ -474,15 +478,17 @@ class BuildPanel(_shared.ComponentPanel):
                 raise ValueError(STALE)
             ids = edit_guards.pending_updates()
             facts = history.scan_auto_facts(package)
+            replace = self.replacing()
             results = protect_locked(
                 package,
                 check_lines(
                     package,
                     self.lines(),
                     self.chosen_masters(),
-                    self.replacing(),
+                    replace,
                     facts,
                 ),
+                replacing=replace,
             )
             failed = [r for r in results if not r.ok]
             if failed:
@@ -504,9 +510,7 @@ class BuildPanel(_shared.ComponentPanel):
                     built.append(result)
                     continue
                 line = Line(0, result.target, result.recipe)
-                ok, message = build(
-                    package, line, result.master, self.replacing(), False
-                )
+                ok, message = build(package, line, result.master, replace, False)
                 built.append(
                     Result(result.target, result.master, result.recipe, ok, message)
                 )
@@ -532,7 +536,7 @@ class BuildPanel(_shared.ComponentPanel):
             if added:
                 text += f" Added {_shared.plural(added, 'empty layer')}."
             if left:
-                text += f" Press Build again for {_shared.plural(left, 'remaining master')}."
+                text += f" Press Check, then Build for {_shared.plural(left, 'remaining master')}."
             if errors:
                 text += f" {_shared.plural(len(errors), 'layer')} failed. {errors[0].message}"
             pending = edit_guards.pending_note(ids)

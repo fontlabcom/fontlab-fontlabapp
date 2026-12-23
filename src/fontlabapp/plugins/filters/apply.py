@@ -4,6 +4,7 @@
 from dataclasses import dataclass, replace
 from importlib import import_module
 from math import isfinite
+from types import SimpleNamespace
 from typing import Any
 
 from fontlabapp import _native
@@ -81,6 +82,23 @@ class _Deletion:
     before: tuple
     state: tuple
     targets: tuple = ()
+
+
+def _target_layer(layer: Any, state: tuple) -> SimpleNamespace:
+    """Limit contour reads and writes to affected owners, preserving sharing context."""
+    owners = {row[0] for row in state}
+    shapes = [
+        shape
+        for shape in layer.shapes
+        if not shape.isComponent and int(shape.id) in owners
+    ]
+    return SimpleNamespace(
+        shapes=shapes,
+        glyph=getattr(layer, "glyph", None),
+        name=getattr(layer, "name", ""),
+        locked=getattr(layer, "isLocked", False)
+        or any(getattr(shape, "contentLocked", False) for shape in shapes),
+    )
 
 
 def _native_state(layer: Any) -> tuple:
@@ -248,17 +266,32 @@ def plan_filter(
     def planner(glyph: Any, master_name: str, layer: Any) -> list[Any]:
         before = snapshot.capture(snapshot.NativeSource(package, layer))
         original_state = _native_state(layer)
-        identities = tuple((s, c) for s, c, _, _, _ in original_state)
+        if len(original_state) != len(before.contours):
+            raise ValueError("Filter native contour count changed during capture")
         edit = plugin.compute(before, values)
         coordinates = _coordinates(before, edit)
+        changed = (
+            _removed(before, edit)
+            if coordinates is None
+            else tuple(i for i, c in enumerate(coordinates) if c != before.contours[i])
+        )
+        if not changed:
+            return []
+        owners = {original_state[i][0] for i in changed}
+        indices = [i for i, row in enumerate(original_state) if row[0] in owners]
+        original_state = tuple(original_state[i] for i in indices)
+        original = tuple(before.contours[i] for i in indices)
+        layer = _target_layer(layer, original_state)
+        if layer.locked:
+            plan.skipped.append(f"{glyph.name}/{master_name}")
+            return [outlines.Change("layer", "", "locked layer or shape, skipped")]
         if coordinates is not None:
-            if coordinates == before.contours:
-                return []
             if not _coordinate_safe(layer, outlines):
                 unsafe.append(str(glyph.name))
                 return _unsafe_rows(layer, outlines)
+            coordinates = tuple(coordinates[i] for i in indices)
             state = _native_state(layer)
-            if tuple((s, c) for s, c, _, _, _ in state) != identities:
+            if [r[:2] for r in state] != [r[:2] for r in original_state]:
                 raise ValueError("Filter native contour identities changed")
             return [
                 outlines.Change(
@@ -266,7 +299,7 @@ def plan_filter(
                     "",
                     "updated",
                     edit=_Coordinates(
-                        before.contours,
+                        original,
                         coordinates,
                         _local_coordinates(coordinates, state),
                         state,
@@ -275,9 +308,8 @@ def plan_filter(
             ]
         if _native_state(layer) != original_state:
             raise ValueError("Filter native contour state changed during compute")
-        removed = _removed(before, edit)
-        if not removed:
-            return []
+        deleted = set(changed)
+        removed = tuple(i for i, index in enumerate(indices) if index in deleted)
         if not _targets_safe(layer, removed, outlines):
             unsafe.append(str(glyph.name))
             return [
@@ -292,8 +324,8 @@ def plan_filter(
                 "contours",
                 str(len(before.contours)),
                 str(len(before.contours) - len(removed)),
-                edit=_Deletion(removed, before.contours, original_state),
-                key=removed,
+                edit=_Deletion(removed, original, original_state),
+                key=changed,
             )
         ]
 
@@ -336,8 +368,15 @@ class LayerEditEditor:
 
     def prepare(self, layer: Any, edits: list[Any]) -> Any:
         """Resolve all targets and validate source state before opening history."""
-        if len(edits) == 1 and isinstance(edits[0], _Coordinates):
-            change = edits[0]
+        if len(edits) != 1 or not isinstance(edits[0], (_Coordinates, _Deletion)):
+            raise ValueError(
+                "Filter deletion requires an original contour identity fence"
+            )
+        change = edits[0]
+        layer = _target_layer(layer, change.state)
+        if layer.locked:
+            raise ValueError("Filter target layer or shape is locked")
+        if isinstance(change, _Coordinates):
             if (
                 not _coordinate_safe(layer, self.outlines)
                 or _native_state(layer) != change.state
@@ -347,11 +386,6 @@ class LayerEditEditor:
             if actual != change.before:
                 raise ValueError("Filter source coordinates changed")
             return change
-        if len(edits) != 1 or not isinstance(edits[0], _Deletion):
-            raise ValueError(
-                "Filter deletion requires an original contour identity fence"
-            )
-        change = edits[0]
         if _native_state(layer) != change.state:
             raise ValueError("Filter deletion plan is stale")
         if snapshot._contours(layer, lambda read: list(read())) != change.before:
@@ -381,10 +415,15 @@ class LayerEditEditor:
         """Write coordinates in place or remove contours from their owning shapes."""
         if isinstance(steps, _Coordinates):
             qt = _native("PythonQt")
-            contours = [
-                c for s in layer.shapes if not s.isComponent for c in s.contours
-            ]
-            for contour, target in zip(contours, steps.local):
+            layer = _target_layer(layer, steps.state)
+            if layer.locked:
+                raise ValueError("Filter target layer or shape is locked")
+            contours = [(s.id, c) for s in layer.shapes for c in s.contours]
+            if [(int(s), int(c.id)) for s, c in contours] != [
+                r[:2] for r in steps.state
+            ]:
+                raise ValueError("Filter coordinate plan is stale")
+            for (_, contour), target in zip(contours, steps.local):
                 for node, point in zip(contour.nodes(), target.nodes):
                     flags = int(node.nodeState)
                     node.position = qt.QtCore.QPointF(point.x, point.y)
@@ -400,6 +439,7 @@ class LayerEditEditor:
         errors = []
         for layer, steps in prepared:
             if isinstance(steps, _Coordinates):
+                layer = _target_layer(layer, steps.state)
                 actual = snapshot._contours(layer, lambda read: list(read()))
                 state = _native_state(layer)
                 expected = tuple(

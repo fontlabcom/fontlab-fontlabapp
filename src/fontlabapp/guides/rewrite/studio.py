@@ -39,13 +39,22 @@ class Plan:
     snapshot: "_Snapshot | None" = None
 
 
+def _identity(glyph: Any, layer: Any, native: list) -> tuple:
+    raw = tuple(
+        (g.centerPoint.x(), g.centerPoint.y(), g.angle, str(g.name)) for g in native
+    )
+    return int(glyph.id), int(layer.id), raw
+
+
 def _copy(
     plan: Plan, glyph: Any, targets: list, source: str, replace: bool, scale: bool
-) -> None:
+) -> list:
     origin = glyph.findLayer(source)
     if origin is None or origin.isNull:
-        return
-    if guides.glyph_guides(origin):
+        return []
+    facts = []
+    source_guides = guides.glyph_guides(origin)
+    if source_guides:
         plan.empty = ""
     for master, layer in targets:
         label = f"{glyph.name} · {master}"
@@ -59,18 +68,24 @@ def _copy(
         if new is None:
             plan.rows.append((label, "Nonpositive width, skipped"))
             continue
-        old = [guides.guide_record(g) for g in guides.glyph_guides(layer)]
+        native = guides.glyph_guides(layer)
+        old = [guides.guide_record(g) for g in native]
         if old == new:
             continue
+        if not facts:
+            facts.append(_identity(glyph, origin, source_guides))
+        widths = (origin.advanceWidth, layer.advanceWidth) if scale else ()
+        facts.append((master, _identity(glyph, layer, native), widths))
         plan.jobs.append((glyph, layer, new))
         before, after = Counter(old), Counter(new)
         if before == after:
             plan.rows.append((label, "Reorder"))
         for action, changes in (("Remove", before - after), ("Add", after - before)):
             plan.rows.extend((label, action, *record) for record in changes.elements())
+    return facts
 
 
-def _edit(plan: Plan, glyph: Any, targets: list, cells: tuple | None) -> None:
+def _edit(plan: Plan, glyph: Any, targets: list, cells: tuple | None) -> list:
     wanted = {
         master: []
         for master, layer in targets
@@ -92,12 +107,16 @@ def _edit(plan: Plan, glyph: Any, targets: list, cells: tuple | None) -> None:
                 f"Unknown master on row {index + 1}. Revert and try again."
             )
         wanted[master].append(record)
+    facts = []
     for master, layer in targets:
         if master in wanted:
-            old = [guides.guide_record(g) for g in guides.glyph_guides(layer)]
+            native = guides.glyph_guides(layer)
+            facts.append((master, _identity(glyph, layer, native)))
+            old = [guides.guide_record(g) for g in native]
             plan.rows.extend((master, *record) for record in old)
             if cells is not None and old != wanted[master]:
                 plan.jobs.append((glyph, layer, wanted[master]))
+    return facts
 
 
 @dataclass(frozen=True)
@@ -127,11 +146,7 @@ def _capture(package: Any, action: str, live: dict) -> _Snapshot:
             native = guides.glyph_guides(layer)
             live[glyph.name, master] = glyph, layer, native
             records = tuple(guides.guide_record(g) for g in native)
-            raw = tuple(
-                (g.centerPoint.x(), g.centerPoint.y(), g.angle, str(g.name))
-                for g in native
-            )
-            identity = (int(glyph.id), int(layer.id), raw)
+            identity = _identity(glyph, layer, native)
             targets.append(
                 (glyph.name, master, identity, layer.autoLayer, layer.isLocked, records)
             )
@@ -273,7 +288,8 @@ def _verify(package: Any, expected: dict) -> None:
     for (name, master), wanted in expected.items():
         try:
             layer = package.findName(name).findLayer(master)
-            actual = Counter(map(guides.guide_record, guides.glyph_guides(layer)))
+            records = map(guides.guide_record, guides.glyph_guides(layer))
+            actual = Counter(records) if isinstance(wanted, Counter) else tuple(records)
         except (AttributeError, RuntimeError, TypeError, ValueError):
             actual = None
         if actual != wanted:
@@ -363,48 +379,38 @@ def run(
     glyphs = guides.selected_glyphs(package)
     if not glyphs:
         raise ValueError("Select glyphs in the Font window, then refresh.")
-    names = [glyph.name for glyph in glyphs]
-    all_masters = list(package.masters)
-    source = guides.source_values(package, names, all_masters)
-    widths = (
-        tuple(
-            layer.advanceWidth
-            for g in glyphs
-            for _, layer in guides.master_layers(g, all_masters)
-        )
-        if action == COPY
-        else ()
-    )
-    plan = Plan(
-        (
-            package.id,
-            package.master,
-            tuple(all_masters),
-            names,
-            source[1:],  # Dependency safety is recomputed below for the actual jobs.
-            widths,
-            action,
-            masters,
-        )
-    )
+    if action == EDIT:
+        glyphs = glyphs[:1]
+    names = tuple(glyph.name for glyph in glyphs)
+    plan = Plan((package.id, package.master, names, action, masters))
     planner = {COPY: _copy, EDIT: _edit}[action]
+    facts = []
+    inputs = options
     if action == COPY:
         plan.empty = "This master has no guides."
-    locked = []
-    for glyph in glyphs[:1] if action == EDIT else glyphs:
+    elif expected is not None:
+        # An untouched table row must never turn into a write after Preview.
+        unchanged = set(expected[-1][1])
+        facts.extend(row for row in expected[-2] if row[0] in unchanged)
+        masters = tuple(m for m in masters if m not in unchanged)
+        inputs = (tuple(row for row in options[0] if row[0] not in unchanged),)
+    for glyph in glyphs:
         targets = guides.master_layers(glyph, masters)
         if any(is_view(layer) for _, layer in targets):
             raise ValueError("Choose a foreground layer to edit glyph guides.")
-        locked.extend(
-            (glyph.name, master) for master, layer in targets if layer.isLocked
-        )
-        planner(plan, glyph, targets, *options)
-    plan.facts += (tuple(locked), options)
-    _block_unsafe(plan, source[0], {g.name for g, _, _ in plan.jobs})
+        facts.extend(planner(plan, glyph, targets, *inputs))
+    if action == EDIT:
+        facts.sort()
+        changed = {layer.name for _, layer, _ in plan.jobs}
+        options = (options, tuple(master for master, _ in facts if master not in changed))
+    plan.facts += (tuple(facts), options)
+    _block_unsafe(
+        plan, guides.dependency_values(package), {g.name for g, _, _ in plan.jobs}
+    )
     if expected is not None:
         _check(plan, expected)
         wanted = {
-            (g.name, layer.name): Counter(records) for g, layer, records in plan.jobs
+            (g.name, layer.name): tuple(records) for g, layer, records in plan.jobs
         }
         result = rewrite.replace_guides(package, plan.jobs, action)
         _verify(package, wanted)
