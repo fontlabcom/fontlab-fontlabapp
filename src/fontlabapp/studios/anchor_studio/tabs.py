@@ -776,13 +776,13 @@ class RenameTab(Tab):
         self.rename_button.setEnabled(False)
         self.show_current([])
         whole = _get(self.scope.currentIndex) == 1
-        if typing and whole:
+        if not whole and not self.names():
+            return
+        if typing:
             self.timer.start()
-        elif whole or self.names():
+        else:
             self.guard(
-                lambda: self.preview(
-                    self.rename_planner(), action="rename anchors", typing=typing
-                )
+                lambda: self.preview(self.rename_planner(), action="rename anchors")
             )
 
     def preview(
@@ -791,7 +791,6 @@ class RenameTab(Tab):
         *,
         masters: Sequence[str] | None = None,
         action: str | None = None,
-        typing: bool = False,
     ) -> list[Row]:
         import fontlabapp.core.history.glyphs as history
 
@@ -806,9 +805,6 @@ class RenameTab(Tab):
         if not pending:
             return rows
         # Even a short glyph list needs a whole-font scan for automatic users.
-        if typing:
-            self.timer.start()
-            return rows
         try:
             facts = history.scan_auto_facts(self.studio.package())
         except ERRORS as error:
@@ -1045,7 +1041,7 @@ class OverlaysTab(Tab):
         self.cloud_api = anchors_api()
         self.cloud_view = anchors_view_types().CloudView(owner)
         self.cloud_view.setMinimumHeight(0)
-        self.cloud_view.before_draw = self.cloud_guard
+        self.cloud_view.before_draw = self.cloud_paint_guard
         self.cloud_view.on_error = self.cloud_failed
         set_help(
             self.cloud_view,
@@ -1117,13 +1113,17 @@ class OverlaysTab(Tab):
         super()._glyphs_changed()
         self._discard_cloud()
 
-    def _cloud_source(self, names: Sequence[str]) -> tuple:
+    def _cloud_font(self) -> tuple[Any, str]:
+        """Font and master of the cloud; cheap enough for every repaint."""
         package = self.studio.package()
-        masters = [str(name) for name in package.masters]
-        if masters != self.studio.masters:
+        if [str(name) for name in package.masters] != self.studio.masters:
             raise ValueError("The masters changed. Refresh Anchor Studio.")
-        return str(package.master), self.cloud_api.source_values(
-            package, list(names), masters, list(names)
+        return package.id, str(package.master)
+
+    def _cloud_source(self, names: Sequence[str]) -> tuple:
+        font = self._cloud_font()
+        return font, self.cloud_api.source_values(
+            self.studio.package(), list(names), list(self.studio.masters), list(names)
         )
 
     def _anchor_changed(self) -> None:
@@ -1135,8 +1135,14 @@ class OverlaysTab(Tab):
             return
         self.show_cloud()
 
-    def cloud_guard(self, *, changing_anchor: bool = False) -> None:
-        """Refuse to paint cached cloud geometry after its source changes."""
+    def cloud_paint_guard(self) -> None:
+        """Before each paint: same font, master, glyphs and anchor. Refresh compares outlines."""
+        self.cloud_guard(painting=True)
+
+    def cloud_guard(
+        self, *, changing_anchor: bool = False, painting: bool = False
+    ) -> None:
+        """Refuse to show cached cloud geometry after its source changes."""
         if self.cloud_source is None:
             return
         names, selected, expected = self.cloud_source
@@ -1144,7 +1150,11 @@ class OverlaysTab(Tab):
             if (
                 (not changing_anchor and str(_get(self.anchor.currentText)) != selected)
                 or tuple(self.names()) != names
-                or self._cloud_source(names) != expected
+                or (
+                    self._cloud_font() != expected[0]
+                    if painting
+                    else self._cloud_source(names) != expected
+                )
             ):
                 raise ValueError("Anchor cloud changed. Show cloud again.")
         except ERRORS as error:
