@@ -58,17 +58,18 @@ class _Master:
         return self._rows[name]
 
     def follows(self, name: str, edited: set[str]) -> bool:
-        """Whether the metrics links of ``name`` lead to an edited glyph."""
+        """Whether the links of ``name`` lead to an edited glyph, also through components."""
         todo, seen = [name], set()
         while todo:
             name = todo.pop()
             if name in seen:
                 continue
             seen.add(name)
-            words = self.row(name)[4]
-            if words & edited:
+            _, _, bases, _, words = self.row(name)
+            reach = bases | words
+            if reach & edited:
                 return True
-            todo += words
+            todo += reach
         return False
 
 

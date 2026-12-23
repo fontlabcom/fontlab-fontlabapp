@@ -89,31 +89,40 @@ class Font:
     def layer(self, name):
         return self.glyphs[name].layers[0]
 
+    def left(self, name):
+        """The left side as FontLab measures it: own outline and components."""
+        layer = self.layer(name)
+        sides = [node.x for node in layer.nodes]
+        sides += [s.transform.x + self.left(s.shapeData.componentGlyph) for s in layer.parts()
+                  if s.shapeData.componentGlyph in self.glyphs]  # fmt: skip
+        return min(sides)
+
     def flItems(self):
         return self
 
     def metrics(self):
-        """Links in their order first, then the opposite shift of all users (``applyNewData``)."""
+        """Links in their order; each shift moves the components of all users back (``applyNewData``)."""
 
         def depth(name):
-            link = self.layer(name).metricsLeft.lstrip("=")
-            return 1 + depth(link) if link else 0
+            layer = self.layer(name)
+            needs = {s.shapeData.componentGlyph for s in layer.parts()} | {layer.metricsLeft.lstrip("=")}
+            return max((1 + depth(need) for need in needs if need in self.glyphs), default=0)
 
-        shifts = {}
         for name in sorted(self.glyphs, key=depth):
             layer = self.layer(name)
             link = layer.metricsLeft.lstrip("=")
-            shift = self.layer(link).nodes[0].x - layer.nodes[0].x if link else 0
-            if shift:
-                shifts[name] = shift
-                layer.nodes[0].x += shift
-                layer.advanceWidth += shift
-                for part in layer.parts():
-                    part.transform = Transform(part.transform.x + shift)
-        for glyph in self.glyphs.values():
-            for part in glyph.layers[0].parts():
-                shift = shifts.get(part.shapeData.componentGlyph, 0)
-                part.transform = Transform(part.transform.x - shift)
+            shift = self.left(link) - self.left(name) if link else 0
+            if not shift:
+                continue
+            layer.advanceWidth += shift
+            for node in layer.nodes:
+                node.x += shift
+            for part in layer.parts():
+                part.transform = Transform(part.transform.x + shift)
+            for glyph in self.glyphs.values():
+                for part in glyph.layers[0].parts():
+                    if part.shapeData.componentGlyph == name:
+                        part.transform = Transform(part.transform.x - shift)
 
     def notifyChangesApplied(self, title, items):
         self.metrics()
@@ -171,6 +180,10 @@ def font():
     font.add("cents", None, [("cent", 10)])
     font.add("n", 60)
     font.add("ntilde", None, [("n", 0)])
+    font.add("idotless", 40)
+    font.add("i", None, [("idotless", 0)])
+    font.add("iogonek", 40, left="=i")
+    font.add("ij", None, [("i", 0), ("iogonek", 250)])
     return font
 
 
@@ -180,6 +193,7 @@ def font():
         (["j"], ["lj"]),
         (["c"], ["cent", "cents"]),
         (["o", "eogonek"], ["e"]),
+        (["idotless", "ij"], ["iogonek"]),  # the link leads to a composite of the edited glyph
         (["n"], []),
         (["o"], []),
     ],
@@ -189,12 +203,12 @@ def test_commit_when_linked_side_moves_then_undo_and_redo_restore_every_glyph(fo
     font.slant(*names)
     after = font.read()
     assert before != after
-    assert [n for n in font.glyphs if font.layer(n).states and n not in names] == sorted(others, key=list(font.glyphs).index)
     font.go(0)
     assert font.read() == before
     font.go(1)
     assert font.read() == after
     assert font.titles == ["Slant"], "no extra step for glyphs without records"
+    assert [n for n in font.glyphs if font.layer(n).states and n not in names] == sorted(others, key=list(font.glyphs).index)
 
 
 def test_commit_when_repeated_after_undo_then_no_before_step(font):
