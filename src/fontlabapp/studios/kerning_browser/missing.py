@@ -13,12 +13,12 @@ Used by ``fontlabapp.studios.kerning_browser`` (tab builder).
 
 from typing import Any
 
-import fontlabapp.fontui as fontui
-
 from PythonQt import QtGui
 
+import fontlabapp.fontui as fontui
 from fontlabapp.core.scripting import kerning_class_lists as class_lists
 from fontlabapp.core.scripting import kerning_pairs
+from fontlabapp.qt.help import set_help
 
 from .._kerning import Tool
 from .._kerning_ui import Panel, button, clipboard, combo, get, line_edit, row
@@ -82,40 +82,51 @@ def missing(
 class MissingPanel(Panel):
     def __init__(self, tool: Tool) -> None:
         super().__init__(tool)
+        controls = QtGui.QHBoxLayout()
+        self.layout.addLayout(controls)
         self.left_text = row(
             self.widget,
-            self.layout,
+            controls,
             "Left",
             line_edit(
                 self.widget,
                 "AFLPTVWY",
-                "Left glyphs: names, characters or @class",
+                "Glyphs or @class",
                 self.contain(self.show_rows),
             ),
+            help="Tests each left glyph against every glyph on the right. Separate glyph names, characters or @class names with spaces.",
         )
         self.right_text = row(
             self.widget,
-            self.layout,
+            controls,
             "Right",
             line_edit(
                 self.widget,
                 "aeosuy",
-                "Right glyphs: names, characters or @class",
+                "Glyphs or @class",
                 self.contain(self.show_rows),
             ),
+            help="Tests each right glyph against every glyph on the left. Separate glyph names, characters or @class names with spaces.",
         )
         self.master = row(
             self.widget,
-            self.layout,
+            controls,
             "Master",
             combo(self.widget, [], self.contain(self.show_rows)),
+            help="Checks for missing kerning in this master only. A stored zero counts as kerning.",
         )
         self.grid = self.table(["Left", "Right"], self.row_chosen)
-        buttons = QtGui.QHBoxLayout()
-        self.layout.addLayout(buttons)
-        button(self.widget, buttons, "Refresh", tool.reload)
+        set_help(
+            self.grid.view,
+            "Missing pairs",
+            "Lists combinations with no glyph or class kerning in this master. Choose a row to preview the pair.",
+        )
         self.copy_button = button(
-            self.widget, buttons, "Copy list", lambda: self.run(self.copy)
+            self.widget,
+            controls,
+            "Copy list",
+            lambda: self.run(self.copy),
+            help="Copies the visible pairs in table order, one pair of glyph names per line.",
         )
         self.lefts: list[str] = []
         self.rights: list[str] = []
@@ -153,8 +164,7 @@ class MissingPanel(Panel):
         self.missing = missing(tool.package, master, self.lefts, self.rights)
         combos = len(self.lefts) * len(self.rights)
         self.subtitle.setText(
-            f"{len(self.lefts)} left × {len(self.rights)} right glyphs = {combos} combinations on "
-            f"{master}; listed are those no glyph or class pair covers."
+            f"{master}: {len(self.missing)} of {combos} combinations have no glyph or class kerning."
         )
         self.grid.set_rows([(a, master, (b,)) for a, b in self.missing])
         share = f" ({100 * len(self.missing) // combos} %)" if combos else ""

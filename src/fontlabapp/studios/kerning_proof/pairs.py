@@ -4,10 +4,11 @@
 
 from typing import Any
 
-from PythonQt import QtCore
+from PythonQt import QtCore, QtGui
 
 import fontlabapp.fontui as fontui
 from fontlabapp.core.scripting import kerning_selection_api
+from fontlabapp.qt.help import set_help
 
 from fontlabapp.studios._kerning_ui import (
     Panel,
@@ -33,26 +34,73 @@ def write_kerning(package: Any, edits: dict) -> None:
 class PairsPanel(Panel):
     """Read effective values, then stage only checked explicit glyph pairs."""
 
-    def __init__(self, tool: Any) -> None:
+    def __init__(self, tool: Any, text: str = "") -> None:
         super().__init__(tool)
-        self.text = line_edit(self.widget, "AVATAR Type", "Words or /glyph/name tokens")
-        row(self.widget, self.layout, "Text", self.text)
-        self.mode = combo(self.widget, ["Set to", "Add to current"])
-        row(self.widget, self.layout, "Ticked pairs", self.mode)
-        self.value = spin(self.widget, -2000, 2000, 0, suffix=" units")
-        row(self.widget, self.layout, "Value", self.value)
-        self.scope = combo(self.widget, ["Current master", "All masters"])
-        row(self.widget, self.layout, "Masters", self.scope)
+        self.text = row(
+            self.widget,
+            self.layout,
+            "Text",
+            line_edit(self.widget, text, "Words or glyph names such as /A/V"),
+            "Starts with up to 60 selected glyphs. Lists each neighbouring pair once per text, skipping unknown glyphs and word breaks. "
+            "Use Refresh after typing to list and tick all pairs.",
+        )
+        line = QtGui.QHBoxLayout()
+        self.layout.addLayout(line)
+        self.mode = row(
+            self.widget,
+            line,
+            "Action",
+            combo(self.widget, ["Set to", "Add to current"]),
+            "Set gives every ticked pair the same value. Add adjusts each master's "
+            "current value, including any kerning from classes.",
+        )
+        self.value = row(
+            self.widget,
+            line,
+            "Units",
+            spin(self.widget, -2000, 2000, 0),
+            "Kerning or adjustment in font units. Negative values bring glyphs closer. "
+            "Setting zero overrides class kerning for the ticked pairs.",
+        )
+        self.scope = row(
+            self.widget,
+            line,
+            "Masters",
+            combo(self.widget, ["Current master", "All masters"]),
+            "Applies the ticked pairs to the master active when you opened this window "
+            "or to every master. The table always shows all masters.",
+        )
         self.grid = self.table(["Pair", *tool.masters], self.row_chosen)
         self.grid.proxy.setSortRole(QtCore.Qt.UserRole)
-        button(self.widget, self.layout, "Discard preview and refresh", self.discard)
+        self.fit_pairs = True
+        set_help(
+            self.grid.filter_box,
+            "Filter",
+            "Find pairs by glyph name or value. Ticked pairs still change when hidden by the filter.",
+        )
+        set_help(
+            self.grid.view,
+            "Glyph pairs",
+            "Select a row to see the pair in the current master. Tick the pairs to change. "
+            "Apply writes glyph pairs in one Undo step, overriding any class values shown.",
+        )
         self.snapshot: Any = None
         self.accepted: Any = None
         self.values: dict = {}
         self.pairs: list = []
         self.source_text = ""
         self.filling = False
-        self.count_label = label(self.widget, self.layout)
+        summary = QtGui.QHBoxLayout()
+        self.layout.addLayout(summary)
+        self.count_label = label(self.widget, summary)
+        summary.setStretch(0, 1)
+        button(
+            self.widget,
+            summary,
+            "Discard preview",
+            self.discard,
+            "Cancels the preview and ticks all pairs from the text again. The font stays unchanged.",
+        )
         for signal in (
             self.grid.model.itemChanged,
             self.mode.currentIndexChanged,
@@ -114,8 +162,14 @@ class PairsPanel(Panel):
                     values[pairs[index], master][0], QtCore.Qt.UserRole
                 )
         self.filling = False
+        if self.fit_pairs and pairs:
+            # GlyphTable measures before the tick boxes are added.
+            self.grid.view.resizeColumnToContents(0)
+            self.fit_pairs = False
         self.subtitle.setText(
-            f"{len(pairs)} pairs from the text; class values are inherited. Writes create explicit glyph pairs."
+            "Apply overrides class kerning for the ticked glyph pairs."
+            if pairs
+            else "Type at least two adjacent glyphs, then press Refresh."
         )
         self.count()
 
@@ -132,7 +186,7 @@ class PairsPanel(Panel):
         edits = self.plan()
         cells = sum(len(pairs) for pairs in edits.values())
         self.count_label.setText(
-            f"{len(self.ticked())} of {len(self.pairs)} pairs ticked · {cells} values to write"
+            f"Pairs ticked  {len(self.ticked())} of {len(self.pairs)} · Values to set  {cells}"
         )
 
     def plan(self) -> dict:
@@ -151,7 +205,9 @@ class PairsPanel(Panel):
         self.accepted = self.plan() if self.snapshot is not None else None
         count = sum(len(pairs) for pairs in (self.accepted or {}).values())
         self.tool.say(
-            f"{count} explicit values staged. Apply writes only the ticked pairs."
+            f"Kerning values ready to apply  {count}"
+            if count
+            else "Tick at least one pair to change its kerning."
         )
         if self.tool.preview is not None:
             self.tool.preview.set_text(self.source_text)
@@ -165,9 +221,7 @@ class PairsPanel(Panel):
 
     def apply(self) -> bool:
         if not self.ready():
-            raise ValueError(
-                "Preview Changes before applying the current text-pair controls."
-            )
+            raise ValueError("Use Preview Changes before applying the ticked pairs.")
         edits, self.accepted = self.accepted, None
         try:
             result = self.tool.write(
@@ -189,7 +243,7 @@ class PairsPanel(Panel):
                 f"{outcome}; preview failed: {error}. {guidance}"
             ) from error
         self.tool.say(
-            f"Wrote {sum(len(pairs) for pairs in edits.values())} pair values"
+            f"Kerning values set  {sum(len(pairs) for pairs in edits.values())}"
             if result
             else "No values changed."
         )

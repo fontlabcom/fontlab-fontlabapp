@@ -24,6 +24,14 @@ class ScalePanel(ValuesPanel):
     ACTION = "Scale"
     PARAMETER = "Scale by"
     ZERO = "Delete pairs that become 0"
+    PARAMETER_HELP = (
+        "Scales all kerning in the chosen masters by this percentage. "
+        "Values round to whole font units, with halves rounded away from zero."
+    )
+    ZERO_HELP = (
+        "Deletes pairs that become zero after scaling. Pairs already set to zero "
+        "stay in the font."
+    )
 
     def make_parameter(self) -> Any:
         return spin(

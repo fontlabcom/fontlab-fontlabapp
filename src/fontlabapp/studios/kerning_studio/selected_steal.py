@@ -7,12 +7,15 @@ Preserves selected OR active slot capture and exact typed native writer semantic
 """
 
 import math
-from fontlabapp.studios._kerning_ui import line_edit, get, row
 from itertools import pairwise
 from time import monotonic
 from typing import Any
+
+from PythonQt import QtGui
+
 from fontlabapp.core import scripting
-from fontlabapp.studios._kerning_ui import Panel, button
+from fontlabapp.qt.help import set_help
+from fontlabapp.studios._kerning_ui import Panel, button, get, number_field
 
 TITLE = "Steal Kerning From Next Pair"
 selection = scripting.layer_selection_api()
@@ -223,7 +226,7 @@ def write(preview: dict) -> dict:
         )
     except RuntimeError as error:
         raise RuntimeError(
-            f"{error} Native changes may remain; use Edit > Undo."
+            f"{error} Some kerning may have changed. Please use Edit > Undo."
         ) from error
     return {
         "value": preview["value"],
@@ -286,16 +289,39 @@ class StealPanel(Panel):
     def __init__(self, tool: Any) -> None:
         super().__init__(tool)
         self.stage = StealStage(tool.shell.package)
-        self.height_edit = line_edit(self.widget, "0", slot=self.height_changed)
-        row(self.widget, self.layout, "Height", self.height_edit)
+        line = QtGui.QHBoxLayout()
+        self.layout.addLayout(line)
+        self.height_edit = number_field(
+            self.widget,
+            line,
+            "Height",
+            "Auto",
+            help="Measure the gaps between outlines at this height above the baseline, "
+            "in font units. The first preview uses half the x-height unless you enter "
+            "a value. Open contours are ignored.",
+        )
+        self.height_edit.textChanged.connect(self.height_changed)
         button(
-            self.widget, self.layout, "Use half the shown x-height", self.use_default
+            self.widget,
+            line,
+            "Half x-height",
+            self.contain(self.use_default),
+            help="Sets the measuring height to half the x-height of the master shown "
+            "by the first selected glyph, or the current master if none is shown.",
         )
         self.grid = self.table(
-            ["Target", "Master", "Reference", "Record", "Height", "Computed value"]
+            ["First pair", "Master", "Reference", "Pair to edit", "Height", "Kerning"]
         )
         self.subtitle.setText(
-            "Select four consecutive Glyph-window slots. Match the first pair to the second at Height. Open contours are skipped and reported."
+            "Select four consecutive glyphs in a Glyph window to match the first pair’s gap to the second."
+        )
+        set_help(
+            self.grid.view,
+            "Match gaps",
+            "Shows the kerning in font units that matches the gaps in the shown master. "
+            "Apply changes the first pair’s most specific exception or uses classes where available. "
+            "A zero result removes that pair’s kerning.",
+            label=self.subtitle,
         )
         tool.shell.set_actions(
             self.widget,
@@ -310,7 +336,9 @@ class StealPanel(Panel):
 
     def height_changed(self, *args: Any) -> None:
         self.default_pending = False
+        self.height_edit.setPlaceholderText("Units")
         self.refresh()
+        self.tool.say("Use Preview Changes to measure both gaps at this height.")
 
     def use_default(self) -> None:
         self.height_edit.setText(f"{default_height(self.tool.shell.package()):g}")
@@ -319,7 +347,6 @@ class StealPanel(Panel):
     def refresh(self) -> None:
         self.stage.accepted = None
         self.grid.set_rows([])
-        self.tool.say("Preview Changes to measure the selected pairs at Height.")
 
     def preview(self) -> None:
         if self.default_pending:
@@ -356,9 +383,7 @@ class StealPanel(Panel):
         result = self.stage.apply(float(get(self.height_edit.text)))
         if result["value"] == 0:
             message = (
-                "Pair record removed."
-                if result["changed"]
-                else "Pair record already absent."
+                "Kerning removed." if result["changed"] else "No kerning to remove."
             )
         else:
             message = f"Kerning {'set to' if result['changed'] else 'unchanged at'} {result['value']} units."

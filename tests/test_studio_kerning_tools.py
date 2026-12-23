@@ -212,10 +212,8 @@ def opened(studio_qt, monkeypatch):  # noqa: F811
         )
         studio_qt.owned.append(shell)
         tool = shell.kerning_tool
-        panels = {
-            title: view.__self__
-            for title, view in zip(studio.TAB_TITLES, tool.views, strict=True)
-        }
+        by_class = {type(view.__self__).__name__: view.__self__ for view in tool.views}
+        panels = {title: by_class[cls] for title, (_, cls) in studio.PANELS.items()}
         return SimpleNamespace(
             shell=shell,
             tool=tool,
@@ -237,11 +235,11 @@ def test_show_when_opened_then_six_tabs_preview_and_current_master(opened):
     for name, titles in (
         (
             "kerning_browser",
-            ["Pairs", "Classes", "Exceptions", "Missing", "Masters", "Energy"],
+            ["Pairs", "Classes", "Exceptions", "Masters", "Energy"],
         ),
         (
             "kerning_batch",
-            ["Round", "Scale", "Remove small", "Clamp", "Copy masters", "Punctuation"],
+            ["Round && scale", "Remove small", "Clamp", "Copy masters", "Punctuation"],
         ),
     ):
         app = opened(name)
@@ -357,7 +355,7 @@ def test_round_when_applied_then_exactly_the_dry_run_set_on_current_master(opene
     assert ("A  W", "Regular", ("Regular", -43, -45)) in _grid_rows(panel)
     assert (
         panel.subtitle.text()
-        == "5 pairs in 1 master. Values snap to multiples of 5; halves round away from zero."
+        == "5 pairs in 1 master. Round to the nearest multiple of 5 units."
     )
     shown = dict(panel.edits)
     bold_before = dict(app.pkg.values("Bold"))
@@ -476,8 +474,8 @@ def test_clamp_when_applied_then_inclusive_range_all_masters_and_absent_never_ad
     assert bold[("A", "W")] == -250 and bold[("O", "O")] == 100  # limits are inclusive
     assert {m: set(app.pkg.values(m)) for m in app.pkg.masters} == before_keys
     assert statuses(app) == (
-        "Kerning Cutoff: Regular: 0 pairs changed; inclusive [-250, 100]. "
-        "Kerning Cutoff: Bold: 2 pairs changed; inclusive [-250, 100]."
+        "Changed 0 pairs in Regular to fit -250 through 100 units. "
+        "Changed 2 pairs in Bold to fit -250 through 100 units."
     )
 
 
@@ -540,10 +538,9 @@ def test_copy_when_scaled_missing_mode_then_kept_pairs_and_explicit_zero(opened)
     assert panel.mode_key() == "missing"
     assert panel.edits["Bold"] == {("A", "O"): 0, ("@A", "@P"): -25}
     assert [panel.mode.itemText(i) for i in range(3)] == [
-        t
-        for t, _ in importlib.import_module(
-            "fontlabapp.studios.kerning_batch.copy_masters"
-        ).MODES
+        "Replace all pairs",
+        "Add missing pairs",
+        "Overwrite matching pairs",
     ]
     panel.source.setCurrentIndex(1)
     assert panel.source_master() == "Bold" and panel.targets.text(0, 0) == "Regular"
@@ -618,7 +615,10 @@ def test_punctuation_when_numeric_problem_anywhere_then_whole_font_kept(opened):
     app.tool.selected_names = lambda: ["period"]
     panel.reselect()
     assert panel.edits == {}
-    assert panel.found[-1].note.startswith("Font-wide numeric history check failed")
+    assert (
+        panel.found[-1].note
+        == "Correct the listed kerning values before changing any master."
+    )
     assert not panel.apply_button.isEnabled()
 
 
@@ -725,7 +725,7 @@ def test_classes_tab_when_filtered_then_items_detail_and_status(opened):
         classes.pairs.item(0, 0).text() == "@A  @V"
         and classes.pairs.item(0, 2).text() == "-300"
     )
-    assert statuses(app) == "@V: 2 members, used in 1 pairs"
+    assert statuses(app) == "@V: 2 members, used in 1 pair"
     classes.pair_chosen(0)
     classes.filter.setText("zzz")
     assert classes.title.text() == "No class" and not classes.select_button.isEnabled()
@@ -767,7 +767,7 @@ def test_exceptions_tab_when_ticked_then_only_those_removed(opened):
     tab = app.panels["Exceptions"]
     tab.refresh()
     assert [r[1] for r in tab.rows] == [("A", "W"), ("Aacute", "@V")]
-    assert tab.subtitle.text().startswith("2 exceptions, 1 of them redundant")
+    assert tab.subtitle.text().startswith("2 exceptions, 1 redundant")
     assert statuses(app) == "0 of 2 ticked" and not tab.apply_button.isEnabled()
     tab.tick(lambda r: r[2] == r[4])
     assert [tab.rows[n][1] for n in tab.grid.ticked()] == [("A", "W")] and statuses(
@@ -779,7 +779,7 @@ def test_exceptions_tab_when_ticked_then_only_those_removed(opened):
     assert tab.apply()
     assert labels(pkg) == ["Kerning Browser: Remove 1 exception"]
     assert pkg.values("Regular") == {("@A", "@V"): -80, ("Aacute", "@V"): -30}
-    assert statuses(app) == "Removed 1 exceptions"
+    assert statuses(app) == "Removed 1 exception"
 
 
 def test_exceptions_tab_when_stale_then_refused(opened):
@@ -798,10 +798,7 @@ def test_energy_tab_when_no_selection_then_message_and_report_opens(
     energy = app.panels["Energy"]
     app.tool.selected_names = lambda: []
     energy.refresh()
-    assert (
-        energy.subtitle.text()
-        == "Kerning Energy Report: Select glyphs in the Font window first."
-    )
+    assert energy.subtitle.text() == "Select glyphs in the Font window first."
     assert not energy.open_button.isEnabled()
     with pytest.raises(ValueError):
         energy.open_report()
@@ -1207,7 +1204,7 @@ def test_wp03_pair_editor_when_batch_applied_then_exact_masters_zero_delete_and_
     assert panel.apply()
     assert app.pkg.values("Regular")[("A", "V")] == 0
     assert app.pkg.values("Bold")[("A", "V")] == -25
-    assert labels(app.pkg) == ["Kerning Batch: Edit pairs staged cells"]
+    assert labels(app.pkg) == ["Kerning Batch: Edit kerning pairs"]
     panel.set_cell("A", "V", "Regular", "")
     panel.set_cell("A", "V", "Bold", "-30")
     app.pkg.kerns["Regular"].values[("A", "W")] = -41

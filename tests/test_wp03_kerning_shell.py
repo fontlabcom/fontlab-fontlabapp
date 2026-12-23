@@ -51,7 +51,11 @@ def test_consolidated_browser_when_opened_then_persistence_and_groups(studio_qt)
     shell = show(package=lambda: None, font=lambda: None, consolidated=True)
     try:
         titles = [shell.tabs.tabText(i) for i in range(shell.tabs.count())]
-        assert titles[-3:] == ["Same groups", "Persistence", "About"]
+        assert titles == ["Pairs", "Classes", "Exceptions", "Masters", "Energy", "About"]
+        assert any(
+            type(v.__self__).__name__ == "PersistencePanel"
+            for v in shell.kerning_tool.views
+        )
         assert shell.kerning_tool.package is None
         exceptions = next(
             v.__self__
@@ -98,9 +102,7 @@ def test_consolidated_studio_when_opened_then_mapped_tabs_and_frozen_font(studio
         assert [shell.tabs.tabText(i) for i in range(shell.tabs.count())] == [
             "Glyph pairs",
             "Tighten",
-            "Kern To Max",
-            "Delete selected pairs",
-            "Steal next pair",
+            "Selection",
             "Pair Editor",
             "Punctuation",
             "About",

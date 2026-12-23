@@ -4,11 +4,13 @@
 
 from typing import Any
 
+from PythonQt import QtGui
+
 from fontlabapp.core.scripting import kerning_tool_backends
+from fontlabapp.qt.help import set_help
 from fontlabapp.studios._kerning_ui import Panel, button, get, line_edit
 from fontlabapp.studios.kerning_studio.session import Studio
 from fontlabapp.studios.kerning_studio.tabs import GroupsTab
-
 
 model = kerning_tool_backends().persistence
 
@@ -19,18 +21,22 @@ class GroupsPanel(Panel):
     def __init__(self, tool: Any) -> None:
         super().__init__(tool)
         self.studio = Studio(tool.shell, font=tool.font)
-        self.studio.preview = tool.preview
         self.groups = GroupsTab(self.studio)
         self.layout.addWidget(self.groups.widget)
         button(
             self.widget,
             self.layout,
-            "Open same-group proof for selection",
+            "Proof selected glyph",
             lambda: self.run(kerning_tool_backends().group_proof.run),
+            help="Opens a proof tab with the first selected glyph and others that share its left or right kerning class. Uses the FontLab selection even if you typed a different glyph.",
         )
 
     def refresh(self) -> None:
-        self.studio.reload()
+        self.studio.preview = self.tool.preview
+        if self.studio.reload():
+            self.subtitle.clear()
+        else:
+            self.subtitle.setText(self.studio.status)
 
     def clear(self) -> None:
         self.groups.peers = {}
@@ -42,15 +48,25 @@ class PersistencePanel(Panel):
 
     def __init__(self, tool: Any) -> None:
         super().__init__(tool)
-        self.scope = self.scope_box(self.layout, plain=True)
+        controls = QtGui.QHBoxLayout()
+        self.layout.addLayout(controls)
+        self.scope = self.scope_box(controls, plain=True)
         self.search = line_edit(
             self.widget,
             placeholder="Search master, pair, value or reason",
             slot=self.contain(self.refresh),
+            title="Search VFJ results",
+            help="Finds text in the master, pair, units per em, value or reason. Clear the field to see all results for the chosen masters.",
         )
-        self.layout.addWidget(self.search)
+        controls.addWidget(self.search, 1)
         self.grid = self.table(
             ["Pair", "Master", "UPM", "Value", "Reason"], self.contain(self.row_chosen)
+        )
+        self.grid.filter_box.setPlaceholderText("Filter these results")
+        set_help(
+            self.grid.view,
+            "VFJ limits",
+            "Flags kerning beyond twice the units per em in either direction. FontLab 9.0.9784 clipped these values when reopening VFJ files. Choose a pair to preview it in its master.",
         )
         self.rows = {}
         self.snapshot = None
@@ -63,6 +79,7 @@ class PersistencePanel(Panel):
         self.clear()
         self.fill_scope(self.scope)
         if self.tool.package is None:
+            self.subtitle.setText("Open a font first.")
             return
         snapshot = model.capture(self.tool.package)
         rows = model.report(snapshot, all_masters=get(self.scope.currentIndex) == 1)
@@ -85,8 +102,8 @@ class PersistencePanel(Panel):
             ]
         )
         self.subtitle.setText(
-            f"{len(rows)} explicit pairs; {sum(r.at_risk for r in rows)} at risk; "
-            f"{len(shown)} shown. The measured VFJ range is not a complete persistence guarantee."
+            f"{len(shown)} of {len(rows)} pairs shown. {sum(r.at_risk for r in rows)} outside the tested VFJ range. "
+            "Other values may still change when you reopen the file."
         )
 
     def row_chosen(self, name: str, master: str) -> None:

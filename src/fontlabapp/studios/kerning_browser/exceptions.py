@@ -18,6 +18,7 @@ from typing import Any
 from PythonQt import QtCore, QtGui
 
 import fontlabapp.fontui as fontui
+from fontlabapp.qt.help import set_help
 
 from .._kerning import Tool
 from .._kerning_ui import CheckTable, Panel, button, get
@@ -55,13 +56,25 @@ class ExceptionsPanel(Panel):
             form,
             "Tick redundant",
             lambda: self.tick(lambda r: r[2] == r[4]),
+            help="Ticks only the exceptions that match their class value. This replaces any ticks you made by hand.",
         )
-        button(self.widget, form, "Untick all", lambda: self.tick(lambda r: False))
+        button(
+            self.widget,
+            form,
+            "Untick all",
+            lambda: self.tick(lambda r: False),
+            help="Clears all ticks without deleting any exceptions.",
+        )
         self.grid = CheckTable(
             self.widget,
             self.layout,
             ["Exception", "Master", "Value", "Overrides", "Class value", "Δ"],
             self.count,
+        )
+        set_help(
+            self.grid.view,
+            "Exceptions",
+            "Choose a pair to preview it in its master. The last column shows how far its value differs from the class pair, in font units. Tick the ones you want to remove, then choose Remove ticked.",
         )
         self.grid.view.currentCellChanged.connect(
             self.contain(
@@ -70,10 +83,7 @@ class ExceptionsPanel(Panel):
                 )
             )
         )
-        buttons = QtGui.QHBoxLayout()
-        self.layout.addLayout(buttons)
-        button(self.widget, buttons, "Refresh", tool.reload)
-        self.apply_button = button(self.widget, buttons, "Remove ticked", self.apply)
+        self.apply_button = button(self.widget, form, "Remove ticked", self.apply)
         self.rows: list[tuple] = []
         self.snapshot: Any = None
         tool.shell.set_actions(
@@ -83,7 +93,9 @@ class ExceptionsPanel(Panel):
             apply=self.apply,
             ready=lambda: self.snapshot is not None and bool(self.ticked()),
             dirty=lambda: bool(self.ticked()),
-            apply_label="Remove ticked exceptions",
+            apply_label="Remove ticked",
+            replaces=[self.apply_button],
+            in_tab=("preview",),
         )
 
     def refresh(self) -> None:
@@ -105,8 +117,8 @@ class ExceptionsPanel(Panel):
             )
             redundant = sum(1 for r in self.rows if r[2] == r[4])
             self.subtitle.setText(
-                f"{len(self.rows)} exceptions, {redundant} of them redundant (same value as the class pair "
-                "they override). Tick the ones to delete."
+                f"{len(self.rows)} exception{'' if len(self.rows) == 1 else 's'}, {redundant} redundant. "
+                "Tick the exceptions to remove."
             )
         self.grid.set_rows([cells(r) for r in self.rows])
         self.count()
@@ -158,7 +170,9 @@ class ExceptionsPanel(Panel):
             self.refresh()
             if tool.preview is not None:
                 tool.preview.refresh()
-            tool.say(f"Removed {total if done else 0} exceptions")
+            tool.say(
+                f"Removed {total if done else 0} exception{'' if done and total == 1 else 's'}"
+            )
             return done
         except (
             ValueError,

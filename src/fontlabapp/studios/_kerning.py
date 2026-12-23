@@ -25,6 +25,7 @@ from fontlabapp.core.scripting import (
 )
 
 NO_FONT = "Open a font first."
+SHOWN_GLYPHS = 60  # initial text preview, as in Spacing Studio
 #: Failures shown in the status line instead of raised.
 ERRORS = (
     ValueError,
@@ -190,7 +191,7 @@ class Tool:
             )
         except RuntimeError as error:
             raise RuntimeError(
-                f"{error} Native changes may remain; use Edit > Undo."
+                f"{error} Some changes may remain. Use Edit > Undo."
             ) from error
 
 

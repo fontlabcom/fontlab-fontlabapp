@@ -2,12 +2,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """Read-only text preview and staged original symmetry with complete diagnostics."""
 
-import json
 from typing import Any
 
 from PythonQt import QtGui
 
 from fontlabapp.core.scripting import current_package, kerning_layout
+from fontlabapp.qt.help import set_help
+from fontlabapp.studios._kerning import side_name
 from fontlabapp.studios._kerning_ui import (
     Panel,
     button,
@@ -26,28 +27,60 @@ from .text import Canvas, outline, parse_text
 class TextPanel(Panel):
     """Control the captured TMetrics without allowing edits through its preview."""
 
-    def __init__(self, tool: Any) -> None:
+    def __init__(self, tool: Any, text: str = "") -> None:
         super().__init__(tool)
-        self.text = line_edit(
-            self.widget, "AVATAR LTAVA Tyre WAVE /Aacute/V", "Text or /glyphname tokens"
+        self.text = row(
+            self.widget,
+            self.layout,
+            "Text",
+            line_edit(self.widget, text, "Text or glyph names such as /Aacute/V"),
+            "Starts with up to 60 selected glyphs in the chosen master. Mix letters and slash-prefixed "
+            "glyph names. Missing glyphs are skipped.",
         )
-        row(self.widget, self.layout, "Text", self.text)
-        self.master = combo(self.widget, tool.masters)
-        row(self.widget, self.layout, "Master", self.master)
+        line = QtGui.QHBoxLayout()
+        self.layout.addLayout(line)
+        self.master = row(
+            self.widget,
+            line,
+            "Master",
+            combo(self.widget, tool.masters),
+            "Shows outlines and kerning from this master in the proof. "
+            "The font's current master stays the same.",
+        )
         if tool.current in tool.masters:
             self.master.setCurrentIndex(tool.masters.index(tool.current))
-        self.size = spin(self.widget, 16, 240, 72, suffix=" px")
-        row(self.widget, self.layout, "Size", self.size)
-        self.kerned = check(self.widget, self.layout, "Kerning", True)
-        self.show_values = check(self.widget, self.layout, "Show values", True)
+        self.size = row(
+            self.widget,
+            line,
+            "Size",
+            spin(self.widget, 16, 240, 72, suffix=" px"),
+            "Sets the proof size in pixels per em. The outlines shrink to fit long lines.",
+        )
+        self.kerned = check(
+            self.widget,
+            line,
+            "Kerning",
+            True,
+            help="Shows the text with kerning from this master. Turn it off to judge spacing alone.",
+        )
+        self.show_values = check(
+            self.widget,
+            line,
+            "Show values",
+            True,
+            help="Shows nonzero kerning in font units under the outlines when Kerning is on.",
+        )
         self.rows, self.paths = [], {}
         self.upm, self.ascender, self.descender = 1000, 800, -200
         self.canvas = Canvas(self)
-        self.layout.addWidget(self.canvas, 1)
-        self.subtitle.setText(
-            "Native outline proof below includes effective kerning on every master."
+        self.layout.insertWidget(0, self.canvas, 1)
+        set_help(
+            self.canvas,
+            "Outline proof",
+            "Shows the chosen master's glyph outlines and pair spacing. "
+            "The upper preview only supports kerning in the font's current master.",
         )
-        tool.shell.set_actions(self.widget, refresh=self.refresh, preview=self.refresh)
+        tool.shell.set_actions(self.widget, refresh=self.refresh)
         for signal in (
             self.text.textChanged,
             self.master.currentIndexChanged,
@@ -56,12 +89,14 @@ class TextPanel(Panel):
         ):
             tool.shell.connect(signal, lambda *args: self.run(self.refresh))
         tool.shell.connect(self.show_values.toggled, lambda *args: self.canvas.update())
+        if text:
+            self.run(self.refresh)
 
     def ensure_target(self) -> None:
         package = self.tool.package
         if package is not None and current_package(package.id) is None:
             raise ValueError(
-                "Results are stale: the original font is no longer current; reopen this tool."
+                "The original font is no longer current. Reopen this tool."
             )
 
     def clear(self) -> None:
@@ -96,7 +131,7 @@ class TextPanel(Panel):
                 f"{master} master · glyph outlines with {'kerning applied' if self.kerned.isChecked() else 'kerning off'}"
             )
             self.tool.say(
-                f"{len(rows)} glyphs · {len(kerned)} kerned gaps, {sum(row[3] for row in kerned):g} units in total"
+                f"Glyphs  {len(rows)} · Kerned gaps  {len(kerned)} · Total  {sum(row[3] for row in kerned):g} units"
             )
         else:
             self.subtitle.setText("Open a font first.")
@@ -109,6 +144,48 @@ class TextPanel(Panel):
             preview.refresh()
 
 
+def _before(item: dict) -> str:
+    return " / ".join(
+        "–" if value is None else f"{value:g}" for value in item["before"]
+    )
+
+
+def _details(report: dict) -> str:
+    """Keep the original comparison order, including repeated uses of the same class."""
+    lines = [
+        report["result"],
+        "A new value of zero removes both pairs. Matching zeros stay.",
+        "Glyphs checked  " + " ".join(report["targets"]),
+    ]
+    if report["skipped_masters"]:
+        lines.append("Skipped masters  " + ", ".join(report["skipped_masters"]))
+    for master in report["masters"]:
+        lines.append(
+            f"\n{master['master']} · Comparisons  {master['comparisons']} · "
+            f"Differences  {master['mismatch_count']} · Pair changes  {master['net_changed_keys']}"
+        )
+        for choice in master["class_ambiguities"]:
+            side = "left" if choice["side"] == "KernLeft" else "right"
+            classes = ", ".join(choice["competing_classes_in_native_order"])
+            lines.append(
+                f"{choice['glyph']} on the {side} uses the first class of {classes}."
+            )
+        for item in master["mismatches"]:
+            pairs = [
+                " ".join(
+                    side_name(tuple(side)) if isinstance(side, list) else side
+                    for side in item[direction]
+                )
+                for direction in ("forward", "reverse")
+            ]
+            value = item["requested_value"]
+            result = f"{value:g}" if value else "delete both"
+            lines.append(
+                f"{' '.join(item['glyph_pair'])} · {' / '.join(pairs)} · {_before(item)} → {result}"
+            )
+    return "\n".join(lines)
+
+
 class SymmetryPanel(Panel):
     """All original configured targets, class choices, warnings and master counts."""
 
@@ -116,16 +193,43 @@ class SymmetryPanel(Panel):
         super().__init__(tool)
         self.stage = SymmetryStage(tool.shell.package)
         self.table = self.table(
-            ["Pair", "Master", "Before", "Requested", "Warning"], self.row_chosen
+            ["Pair", "Master", "Before", "New", "Warning"], self.row_chosen
+        )
+        set_help(
+            self.table.filter_box,
+            "Filter",
+            "Find pairs by glyph name, master or value. Apply Symmetry includes hidden pairs.",
+        )
+        set_help(
+            self.table.view,
+            "Symmetry",
+            "Compare kerning in both directions in font units. A dash marks a missing direction. "
+            "Select a pair to preview it, but Apply Symmetry affects every listed pair, including classes.",
         )
         self.details = QtGui.QPlainTextEdit(self.widget)
         self.details.setReadOnly(True)
-        self.details.setAccessibleName("Complete symmetry diagnostics")
-        self.layout.addWidget(self.details)
-        self.subtitle.setText(
-            "Preview all Science Gothic targets. Apply checks unchanged glyphs, classes and kerning."
+        self.details.setAccessibleName("Symmetry report")
+        self.layout.addWidget(self.details, 1)
+        set_help(
+            self.details,
+            "Symmetry report",
+            "Shows each comparison that differs, in the order checked. "
+            "Class names start with an at sign. Later comparisons can change the same class pair again.",
         )
-        button(self.widget, self.layout, "Discard symmetry preview", self.discard)
+        self.subtitle.setText(
+            "Preview Changes compares the Science Gothic pairs in both directions. "
+            "Masters with # or Ctr in their names are skipped."
+        )
+        line = QtGui.QHBoxLayout()
+        self.layout.addLayout(line)
+        button(
+            self.widget,
+            line,
+            "Discard preview",
+            self.discard,
+            "Clears the symmetry report and cancels all proposed changes without editing the font.",
+        )
+        line.addStretch(1)
         tool.shell.set_actions(
             self.widget,
             refresh=self.discard,
@@ -143,17 +247,18 @@ class SymmetryPanel(Panel):
         self.stage.before, self.stage.result = None, None
         self.table.set_rows([])
         self.details.setPlainText("")
+        self.update_footer()
 
     def render(self, report: dict) -> None:
-        self.details.setPlainText(json.dumps(report, indent=2, ensure_ascii=False))
+        self.details.setPlainText(_details(report))
         rows = [
             (
                 "  ".join(item["glyph_pair"]),
                 master["master"],
                 (
                     master["master"],
-                    str(item["before"]),
-                    item["requested_value"],
+                    _before(item),
+                    item["requested_value"] or "Delete both",
                     "Missing direction" if item["warning"] else "",
                 ),
             )
@@ -164,7 +269,7 @@ class SymmetryPanel(Panel):
         self.tool.say(
             "Symmetry applied."
             if report["applied"]
-            else f"{len(rows)} symmetry comparisons differ; preview makes no changes."
+            else f"Differences in kerning  {len(rows)} · The font is unchanged."
         )
 
     def preview_changes(self) -> None:

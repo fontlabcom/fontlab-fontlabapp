@@ -22,6 +22,7 @@ from typing import Any
 from PythonQt import QtGui
 
 import fontlabapp.fontui as fontui
+from fontlabapp.qt.help import set_help
 
 from .._kerning import ERRORS, Tool
 from .._kerning_ui import CheckTable, Panel, button, combo, get, label, row, spin
@@ -32,6 +33,11 @@ MODES = [
     ("Add missing pairs only", "missing"),
     ("Overwrite matching pairs, keep others", "matching"),
 ]
+MODE_LABELS = {
+    "replace": "Replace all pairs",
+    "missing": "Add missing pairs",
+    "matching": "Overwrite matching pairs",
+}
 
 
 def copy_edits(
@@ -50,12 +56,19 @@ class CopyPanel(Panel):
     def __init__(self, tool: Tool) -> None:
         super().__init__(tool)
         form = self.layout
+        line = QtGui.QHBoxLayout()
+        form.addLayout(line)
         self.source = row(
-            self.widget, form, "From", combo(self.widget, [], self.rebuild)
+            self.widget,
+            line,
+            "From",
+            combo(self.widget, [], self.rebuild),
+            "Copies glyph pairs, class pairs and exceptions from this master. "
+            "Its own kerning stays unchanged.",
         )
         self.percent = row(
             self.widget,
-            form,
+            line,
             "Scale",
             spin(
                 self.widget,
@@ -66,25 +79,42 @@ class CopyPanel(Panel):
                 decimals=1,
                 slot=self.update,
             ),
+            "Scales copied kerning before rounding to whole font units. "
+            "At 100% the values stay the same. Zero values are copied too.",
         )
         self.mode = row(
             self.widget,
             form,
             "Mode",
-            combo(self.widget, [text for text, _ in MODES], self.update),
+            combo(self.widget, [MODE_LABELS[key] for _, key in MODES], self.update),
+            "Replace deletes pairs missing from the source. Add fills gaps only. "
+            "Overwrite changes only pairs that exist in both masters.",
         )
-        label(self.widget, form, "To masters")
+        caption = label(self.widget, form, "To masters")
         self.targets = CheckTable(
             self.widget,
             form,
             ["Master", "Pairs now", "Added", "Changed", "Removed"],
             self.toggled,
         )
+        set_help(
+            self.targets.view,
+            "To masters",
+            "Tick each master that should receive the kerning and check the counts. "
+            "Copy makes all the changes in one Undo step without asking again.",
+            label=caption,
+        )
         self.count = label(self.widget, form)
         buttons = QtGui.QHBoxLayout()
         form.addLayout(buttons)
-        button(self.widget, buttons, "Refresh", tool.reload)
-        self.apply_button = button(self.widget, buttons, "Copy", self.apply)
+        self.apply_button = button(
+            self.widget,
+            buttons,
+            "Copy",
+            self.apply,
+            help="Copies kerning to the ticked masters in one Undo step.",
+        )
+        self.footer_twins = [self.apply_button]
         self.checked: dict[str, bool] = {}
         self.snapshot: Any = None
         self.edits: dict = {}
@@ -148,6 +178,7 @@ class CopyPanel(Panel):
         """Re-plan from one fresh snapshot and fill the counts in place."""
         tool = self.tool
         self.snapshot, self.edits = None, {}
+        self.update_footer()
         if tool.package is None:
             self.subtitle.setText("Open a font first.")
             self.count.setText("")
@@ -199,6 +230,7 @@ class CopyPanel(Panel):
             else "Tick at least one target master"
         )
         self.apply_button.setEnabled(bool(chosen) and total > 0)
+        self.update_footer()
 
     def ready(self) -> bool:
         """The displayed snapshot must contain a nonempty copy plan."""

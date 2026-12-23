@@ -15,6 +15,8 @@ Used by ``fontlabapp.studios.kerning_batch`` (tab builder).
 
 from typing import Any
 
+from PythonQt import QtGui
+
 from .._kerning import counts, pair_text
 from .._kerning_ui import PlanPanel, check, get, row, spin
 
@@ -47,11 +49,34 @@ class ValuesPanel(PlanPanel):
     COLUMNS = ("Pair", "Master", "Value", "New value")
     PARAMETER = "Round to"
     ZERO = "Delete pairs that round to 0"
+    PARAMETER_HELP = (
+        "Rounds every kerning value in the chosen masters to the nearest multiple "
+        "of this many font units. Halfway values round away from zero."
+    )
+    ZERO_HELP = (
+        "Removes pairs that round to zero, including existing zero pairs. "
+        "Leave this off to keep a zero value that overrides class kerning."
+    )
+    HELP = (
+        "Compare each pair’s current and proposed kerning in font units. "
+        "Select a row to preview its pair. The action changes all listed pairs "
+        "in the chosen masters in one Undo step, including rows hidden by the filter."
+    )
 
     def build_controls(self, form: Any) -> None:
-        self.parameter = row(self.widget, form, self.PARAMETER, self.make_parameter())
-        self.drop_zero = check(self.widget, form, self.ZERO, True, self.refresh)
-        self.scope = self.scope_box(form)
+        line = QtGui.QHBoxLayout()
+        form.addLayout(line)
+        self.parameter = row(
+            self.widget,
+            line,
+            self.PARAMETER,
+            self.make_parameter(),
+            self.PARAMETER_HELP,
+        )
+        self.scope = self.scope_box(line)
+        self.drop_zero = check(
+            self.widget, form, self.ZERO, True, self.refresh, help=self.ZERO_HELP
+        )
 
     def make_parameter(self) -> Any:
         return spin(self.widget, 2, 100, 5, suffix=" units", slot=self.refresh)
@@ -60,9 +85,7 @@ class ValuesPanel(PlanPanel):
         return get(self.parameter.value)
 
     def explain(self) -> str:
-        return (
-            f"Values snap to multiples of {self.value()}; halves round away from zero."
-        )
+        return f"Round to the nearest multiple of {self.value()} units."
 
     SNAP = True
 

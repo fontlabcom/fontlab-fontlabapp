@@ -44,6 +44,10 @@ class ClampPanel(PlanPanel):
     ACTION = "Clamp"
     COLUMNS = ("Pair", "Master", "Value", "New value")
     TYPED = True
+    HELP = (
+        "Shows kerning outside the limits in every master. Select a row to preview "
+        "the pair. Clamp changes all these values to the nearest limit in one Undo step."
+    )
 
     def plan(self, snapshot: Any) -> tuple[dict, list[tuple], str]:
         cutoff = self.tool.backends().cutoff
@@ -51,8 +55,8 @@ class ClampPanel(PlanPanel):
         self.lower, self.upper = cutoff.LOWER, cutoff.UPPER
         n = len(snapshot.masters)
         self.subtitle.setText(
-            f"Every explicit pair on all {n} master{'s' if n != 1 else ''} is clamped to the inclusive range "
-            f"[{cutoff.LOWER}, {cutoff.UPPER}]. Zero pairs stay; absent pairs are never added."
+            f"Limit kerning to {cutoff.LOWER} through {cutoff.UPPER} font units "
+            f"in {n} master{'s' if n != 1 else ''}. No pairs are added or removed."
         )
         total = self.changed_in(edits)
         status = f"{total} pairs to clamp" if total else "Nothing to clamp"
@@ -64,7 +68,7 @@ class ClampPanel(PlanPanel):
 
     def result(self, edits: dict) -> str:
         return " ".join(
-            f"{TITLE}: {master}: {len(changes)} pairs changed; inclusive [{self.lower}, {self.upper}]."
+            f"Changed {len(changes)} pairs in {master} to fit {self.lower} through {self.upper} units."
             for master, changes in edits.items()
         )
 

@@ -7,6 +7,7 @@ from typing import Any
 import fontlabapp.fontui as fontui
 from fontlabapp.core.scripting import current_package
 from fontlabapp.studios import tabs
+from fontlabapp.qt.help import set_help
 
 from . import APP
 from .session import Studio
@@ -52,7 +53,13 @@ def show(
             if not consolidated or spec.title in ("Glyph pairs", "Tighten"):
                 shell.add_tab(spec)
         if consolidated:
+            from PythonQt import QtGui
             from fontlabapp.studios import TabSpec, _kerning_app
+            from fontlabapp.studios._kerning_ui import (
+                button,
+                follow_apply_help,
+                task_page,
+            )
             from fontlabapp.studios.kerning_batch.punctuation import PunctuationPanel
             from .pairs import PairEditorPanel
             from .current_pair import CurrentPairPanel
@@ -62,15 +69,20 @@ def show(
             tool = _kerning_app.tool_for(shell, APP)
             tool._font = lambda: captured_font
             tool.preview = studio.preview
-            shell.add_tab(
-                TabSpec("Kern To Max", lambda owner: CurrentPairPanel(tool).widget)
-            )
-            shell.add_tab(
-                TabSpec("Delete selected pairs", lambda owner: DeletePanel(tool).widget)
-            )
-            shell.add_tab(
-                TabSpec("Steal next pair", lambda owner: StealPanel(tool).widget)
-            )
+
+            def selection(owner: Any) -> Any:
+                return task_page(
+                    owner,
+                    "Action",
+                    {
+                        "Kern to max": CurrentPairPanel(tool).widget,
+                        "Delete pairs": DeletePanel(tool).widget,
+                        "Match next pair": StealPanel(tool).widget,
+                    },
+                    "Choose how to kern consecutive glyphs in a Glyph window. Preview the selected pairs before applying the change.",
+                )
+
+            shell.add_tab(TabSpec("Selection", selection))
             shell.add_tab(
                 TabSpec("Pair Editor", lambda owner: PairEditorPanel(tool).widget)
             )
@@ -78,21 +90,25 @@ def show(
                 TabSpec("Punctuation", lambda owner: PunctuationPanel(tool).widget)
             )
             _kerning_app.bind_actions(shell, tool)
+            follow_apply_help(shell)
             tool.reload()
         for view in studio.views:
             panel = view.__self__
             if consolidated:
-                from fontlabapp.studios.spacing_studio.staged import buttons
-                from fontlabapp.studios._kerning_ui import button
-
-                for control in buttons(panel.layout):
-                    text = control.text() if callable(control.text) else control.text
-                    if text.startswith(
-                        ("Set ", "Nudge ", "Kern To", "Delete ", "Apply matched")
-                    ):
-                        control.setText("Stage " + text)
+                line = QtGui.QHBoxLayout()
+                panel.layout.addLayout(line)
+                line.addWidget(
+                    QtGui.QLabel(
+                        "Choose an edit to preview it before applying.", panel.widget
+                    )
+                )
+                line.addStretch(1)
                 button(
-                    panel.widget, panel.layout, "Discard staged action", studio.discard
+                    panel.widget,
+                    line,
+                    "Discard preview",
+                    studio.discard,
+                    help="Drops the last proposed pair or gap change and reloads kerning from the font.",
                 )
                 shell.set_actions(
                     panel.widget,
@@ -103,18 +119,22 @@ def show(
                     dirty=lambda: studio.accepted is not None,
                 )
             else:
-                shell.set_actions(
-                    panel.widget, refresh=studio.reload, preview=panel.refresh
-                )
+                shell.set_actions(panel.widget, refresh=studio.reload)
         shell.set_about(
-            "Kerning Studio\nChoose a glyph pair and master before using the named editing actions. "
-            "Blank master values delete records; zero is an explicit value.\n"
+            "Kerning Studio — FontLab App contributors (Apache-2.0)\n"
             "Source: https://github.com/fontlabcom/fontlab-fontlabapp\n"
-            "Credits: FontLab App contributors. Alex Slobzheninov: Kern To Max, Delete Pair, Steal Kerning (Apache-2.0).\n"
+            "Alex Slobzheninov: Kern To Max, Delete Pair, Steal Kerning (Apache-2.0).\n"
             "https://github.com/slobzheninov/Glyphs-Scripts\n"
             "Punctuation: independent MIT rewrite after Simon Cozens. https://github.com/simoncozens/GlyphsScripts"
         )
         studio.reload()
+        if studio.snapshot is not None and not studio.status:
+            first = studio.views[0].__self__
+            studio.say(
+                "Choose a pair to see its kerning in each master."
+                if first.pairs
+                else first.empty_hint()
+            )
         for actions in shell._actions.values():
             actions["refresh"] = lambda: _refresh(shell, studio)
         before = len(shell.connections)
@@ -123,19 +143,28 @@ def show(
             note = (
                 ""
                 if attached == 2
-                else "Automatic Undo/Redo refresh incomplete; use Refresh, or Preview Changes for staged pairs."
+                else "After Undo or Redo, use Refresh to see the latest kerning."
             )
         except Exception as error:  # noqa: BLE001 - preserve a usable manual Refresh
             attached = len(shell.connections) - before
-            note = f"Automatic Undo/Redo refresh incomplete; use Refresh, or Preview Changes for staged pairs. {error}"
+            note = f"After Undo or Redo, use Refresh to see the latest kerning. {error}"
         shell._history_connections = attached
-        if note:
-            about = shell.about.text
-            shell.set_about((about() if callable(about) else about) + "\n" + note)
-            if studio.snapshot is not None:
-                shell.set_status(note)
+        if note and studio.snapshot is not None:
+            shell.set_status(note)
+        set_help(
+            shell.refresh_button,
+            "Refresh",
+            "Reads kerning again in the same font. Keeps your fields and clears previews, so check the values again before applying.",
+        )
+        set_help(
+            shell.preview_button,
+            "Preview Changes",
+            "Checks the current task or shows the last proposed pair or gap change. Leaves the font unchanged.",
+        )
         if studio.current and studio.preview is not None:
             studio.preview.set_layer(studio.current)
+            if studio.selection:
+                studio.preview.set_text("/" + "/".join(studio.selection))
         shell.show()
     except BaseException:
         shell.close()
@@ -180,7 +209,7 @@ def _refresh(shell: Any, studio: Studio) -> None:
         if callable(refresh):
             refresh()
         studio.say(
-            "Kerning refreshed. Drafts kept; preview or stage actions again before Apply."
+            "Kerning refreshed. Your entries are intact. Preview changes again before applying."
         )
     except Exception as error:  # noqa: BLE001 - never escape a native history callback
         studio.snapshot = None
@@ -196,7 +225,7 @@ def _refresh(shell: Any, studio: Studio) -> None:
                     except Exception:
                         pass  # keep the original refresh failure visible
         studio.say(
-            f"Kerning refresh refused: {error}. Use Refresh, or Preview Changes for staged pairs."
+            f"Could not refresh kerning. {error} Check the font and use Refresh."
         )
 
 

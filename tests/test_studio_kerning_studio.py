@@ -584,6 +584,78 @@ def _tabs(ks):
     return [view.__self__ for view in ks.studio.views]
 
 
+@pytest.mark.parametrize("consolidated", [False, True])
+def test_open_when_glyphs_selected_then_populated_and_help_on_every_tab(
+    studio_qt, monkeypatch, consolidated
+):
+    from PySide6.QtWidgets import QComboBox, QLabel
+    from fontlabapp.core import scripting
+    from fontlabapp.qt.help import missing_help
+    from fontlabapp.studios.kerning_studio import show
+
+    pkg, fnt = package(), font()
+    monkeypatch.setattr(scripting, "names_selected_names", lambda: ["A", "W", "V", "O"])
+    shell = show(
+        package=lambda: pkg,
+        font=lambda: fnt,
+        preview=lambda *_: None,
+        consolidated=consolidated,
+    )
+    studio_qt.owned.append(shell)
+    panels = {type(v.__self__).__name__: v.__self__ for v in shell.kerning_studio.views}
+    glyph = panels["GlyphPairsTab"]
+    assert glyph.glyph_field.text() == "A" and glyph.table.rows
+    assert panels["TightenTab"].glyphs() == ["A", "W", "V", "O"]
+    if consolidated:
+        shell.tabs.setCurrentIndex(2)
+        selection = shell.tabs.currentWidget()
+        action = selection.findChild(QComboBox)
+        assert action.count() == 3
+        for index, view in enumerate(shell.kerning_tool.views[:3]):
+            action.setCurrentIndex(index)
+            assert shell._actions[selection]["apply"] == view.__self__.apply
+            assert shell.apply_button.statusTip().startswith(
+                f"**{shell.apply_button.text()}**"
+            )
+            assert missing_help(selection) == []
+        shell.tabs.setCurrentIndex(0)
+        glyph.table.select("A W")
+        glyph.nudge(5)
+        assert shell.apply_button.isEnabled() and not pkg.writes
+    else:
+        assert panels["GroupsTab"].table.rows
+        assert panels["TextPairsTab"].text_field.text() == "/A/W/V/O"
+        assert panels["TextPairsTab"].table.rows
+    for index in range(shell.tabs.count()):
+        shell.tabs.setCurrentIndex(index)
+        assert missing_help(shell.widget) == []
+    for label in shell.widget.findChildren(QLabel):
+        if label.buddy() is not None:
+            assert label.statusTip() and label.statusTip() == label.buddy().statusTip()
+    assert not pkg.writes and not pkg.history
+
+
+def test_open_when_large_selection_then_text_and_preview_use_same_glyphs(
+    studio_qt, monkeypatch
+):
+    from PySide6.QtWidgets import QLabel
+    from fontlabapp.core import scripting
+    from fontlabapp.studios.kerning_studio import show
+
+    pkg, fnt = package(), font()
+    preview = QLabel()
+    preview.set_layer = lambda *_: None
+    preview.set_text = preview.setText
+    names = ["A", "V"] * 30 + ["W"]
+    monkeypatch.setattr(scripting, "names_selected_names", lambda: names)
+    shell = show(package=lambda: pkg, font=lambda: fnt, preview=lambda *_: preview)
+    studio_qt.owned.append(shell)
+    text = shell.kerning_studio.views[0].__self__
+    assert text.text_field.text() == preview.text() == "/A/V" * 30
+    assert list(text.pairs) == ["A V", "V A"]
+    assert not pkg.writes
+
+
 def test_show_when_opened_then_four_tabs_preview_and_current_master(ks):
     assert [ks.shell.tabs.tabText(i) for i in range(ks.shell.tabs.count())] == [
         "Text pairs",
@@ -596,7 +668,7 @@ def test_show_when_opened_then_four_tabs_preview_and_current_master(ks):
         ks.shell.preview is ks.preview and ("set_layer", "Regular") in ks.preview.calls
     )
     text = tab(ks, 0)
-    assert text.write_note.text() == "Writes go to the selected master: Regular."
+    assert text.write_note.text() == "Enter two adjacent glyphs and choose Show pairs."
     assert [text.master_box.itemText(i) for i in range(text.master_box.count())] == [
         "Regular",
         "Bold",
@@ -693,7 +765,7 @@ def test_text_tab_when_preview_master_changed_then_layer_and_write_target_follow
     assert ks.studio.master == "Bold" and ("set_layer", "Bold") in ks.preview.calls
     text.table.select("A V")
     assert text.value_field.text() == "-60"
-    assert text.write_note.text() == "Writes go to the selected master: Bold."
+    assert text.write_note.text() == "Editing Bold."
     assert text.nudge(1)
     assert (
         ks.pkg.values("Bold")[("@A", "@V")] == -59
@@ -708,7 +780,7 @@ def test_text_tab_when_masters_change_then_table_rebuilt(ks):
     old = text.table
     ks.pkg.kerns.pop("Bold")
     ks.studio.reload()
-    assert text.table is not old and text.columns == ("Pair", "Regular", "Record")
+    assert text.table is not old and text.columns == ("Pair", "Regular", "Value from")
 
 
 def test_glyph_tab_when_glyph_shown_then_records_per_master(ks):
@@ -744,18 +816,15 @@ def test_groups_tab_when_glyph_shown_then_read_only_peers(ks):
     assert [(r.glyph_name, r.values) for r in groups.table.rows] == [
         ("W L", ("L", "@V", "V"))
     ]
-    assert (
-        ks.shell.status.text()
-        == "Kerning Studio: W shares kerning groups on Regular (read-only)."
-    )
+    assert ks.shell.status.text() == "W shares kerning classes in Regular."
     assert groups.table.select("W L")
     assert ("set_text", "/W/V") in ks.preview.calls
     groups.show_glyph("O")
-    assert ks.shell.status.text().startswith("No Kerning Groups:")
+    assert ks.shell.status.text().startswith("No other glyphs share a kerning class")
     ks.pkg.kerns["Regular"].groups["B"] = (["A"], "KernLeft")
     ks.studio.reload()
     groups.show_glyph("A")
-    assert ks.shell.status.text().startswith("Ambiguous Kerning Groups:")
+    assert ks.shell.status.text().startswith("Check the kerning classes.")
     assert ks.pkg.writes == [] and ks.pkg.history == []
 
 
@@ -1188,7 +1257,8 @@ def test_history_when_unavailable_or_connection_refused_then_manual_refresh_work
     shell.close()
     monkeypatch.delitem(sys.modules, "fontlab")
     second, _, _ = open_history_studio(studio_qt, monkeypatch)
-    assert second._history_connections == 0 and "use Refresh" in second.about.text()
+    assert second._history_connections == 0 and "use Refresh" in second.status.text()
+    assert "use Refresh" not in second.about.text()
 
 
 def test_history_when_secondary_view_fails_then_keeps_refusal_visible(

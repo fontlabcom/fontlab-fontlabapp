@@ -56,7 +56,6 @@ class Canvas(QtGui.QWidget):
         QtGui.QWidget.__init__(self, owner.widget)
         self.owner = owner
         self.paint_error: str | None = None
-        self.setMinimumHeight(180)
 
     def paintEvent(self, event: Any) -> None:
         painter = None
@@ -92,7 +91,7 @@ class Canvas(QtGui.QWidget):
                 int(QtCore.Qt.AlignCenter),
                 "Open a font first."
                 if owner.tool.package is None
-                else "Type some text above.",
+                else "Type text in the field below.",
             )
             return
         painter.setRenderHint(QtGui.QPainter.Antialiasing, True)
