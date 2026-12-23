@@ -26,7 +26,7 @@ def setup(monkeypatch, repeated=True, auto=False, queue=()):
     layer.insertShape = lambda index, shape: layer.shapes.insert(index, shape)
     layer.changed = lambda: events.append("changed")
     layer.update = lambda: True
-    glyph = NS(id=20, name="A", isNull=False)
+    glyph = NS(id=20, name="A", isNull=False, layers=[layer])
     glyph.checkInitHistoryState = lambda value: events.append("glyph:history")
     layer.glyph = glyph
     package = NS(id=30, findName=lambda name: glyph)
