@@ -449,10 +449,19 @@ def names_muted(widget: Any) -> str:
     return muted(widget)
 
 
-def names_font_glyphs() -> list[tuple[str, list[int]]]:
+def names_font_glyphs(
+    *, check: Callable[[], None] | None = None
+) -> list[tuple[str, list[int]]]:
     """Read names and encodings in current font order without changing masters."""
     font = _native("fontlab").CurrentFont()
-    return [(g.name, list(g.unicodes)) for g in font.glyphs] if font else []
+    if not font:
+        return []
+    records = []
+    for glyph in font.glyphs:
+        if check is not None:
+            check()
+        records.append((glyph.name, list(glyph.unicodes)))
+    return records
 
 
 def _carrier_id(font: Any, expected_fg_id: int) -> int:
@@ -1200,14 +1209,21 @@ def unreferenced_api() -> Any:
     return import_module("fontlabapp.glyphs.unreferenced")
 
 
-def names_legacy_font() -> list[str]:
+def names_legacy_font(*, check: Callable[[], None] | None = None) -> list[str]:
     """Glyph names of the legacy ``FL.fl.font`` in its index order; [] with no font.
 
     The order the three Font Info ``glyph_records`` copies iterate; read only
     names, never ``flGlyph.fgGlyph``. Used by ``fontlabapp.studios._records``.
     """
     font = _native("FL").fl.font
-    return [font[index].name for index in range(len(font))] if font is not None else []
+    if font is None:
+        return []
+    names = []
+    for index in range(len(font)):
+        if check is not None:
+            check()
+        names.append(font[index].name)
+    return names
 
 
 def font_audit_backends() -> Any:

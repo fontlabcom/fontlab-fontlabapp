@@ -115,6 +115,21 @@ def test_editor_occurrences_keep_duplicates_order_and_explicit_mixed_layers(sour
     assert row.layer is source.regular and row.index == 1
 
 
+def test_editor_capture_rejects_same_id_mask_switch_between_reads(source):
+    source.workspace.activeFontPanel = None
+    view = NS(**vars(source.regular), isGeometryView=True)
+    source.records[:] = [source.info()]
+    slots = iter((source.regular, view))
+
+    def read_slot(index):
+        source.records[index].activeLayer = next(slots)
+        return source.records[index]
+
+    source.block.getGlyphAt = read_slot
+    with pytest.raises(ValueError, match="changed"):
+        capture()
+
+
 @pytest.mark.parametrize("problem", ["glyph", "layer", "foreign", "master"])
 def test_invalid_selected_records_never_return_a_partial_prefix(source, problem):
     source.workspace.activeFontPanel = None

@@ -31,10 +31,11 @@ from ._from_font import FromFontPanel, registered_fonts
 from ._modes import ModesPanel
 from ._shared import (
     Modules,
-    _copy_changes_x,
+    _copy_state,
     apply_editor,
     displayed_selection,
     hline,
+    ident,
     label as undo_label,
     refusal_text,
     require_visible,
@@ -180,7 +181,7 @@ def delivery_plan(
                     "Unicode already held by another destination glyph: "
                     + ", ".join(f"U+{c:04X}" for c in conflicts)
                 )
-            layers = []
+            layers, copies = [], []
             for destination, origin, guessed in pairs:
                 layer = glyph.findLayer(origin)
                 usable_layer(layer)
@@ -192,6 +193,7 @@ def delivery_plan(
                     for point in points.values()
                 ):
                     raise ValueError("Anchor positions must be finite")
+                old = None
                 if job["existing"]:
                     old = existing.findLayer(destination)
                     usable_layer(old)
@@ -203,9 +205,13 @@ def delivery_plan(
                         for n, point in points.items()
                     ):
                         raise ValueError("an existing anchor would move to the origin")
+                copies.append(_copy_state(layer, old))
                 layers.append((destination, origin, guessed, layer, points))
             job.update(
                 layers=layers,
+                copies=tuple(copies),
+                glyph_ids=(ident(glyph), ident(existing) if job["existing"] else None),
+                target_links=links.formulas(existing, keep_slots=True) if job["existing"] else (),
                 unicodes=target_codes[name] if job["existing"] else source_codes[name],
                 metrics={key: getattr(glyph, key) for key in METRICS[1:]},
                 unicode_changes=bool(source_codes[name]) and not job["existing"],
@@ -533,7 +539,25 @@ class DeliverGlyphsPanel(Panel):
             f"{name}: {glyph_creation.rebuild_note(owners)}"
             for name, owners in candidates.items()
         ]
-        return (int(target.id), tuple(rows), tuple(warnings)), rows, warnings
+        copies = tuple(
+            (
+                j["glyph_ids"],
+                tuple(j["metrics"].values()),
+                j["target_links"],
+                j["copies"],
+            )
+            for j in jobs
+            if not j["note"]
+        )
+        token = (
+            self.source_id,
+            int(target.id),
+            bool(self.replace_box.isChecked()),
+            tuple(rows),
+            tuple(warnings),
+            copies,
+        )
+        return token, rows, warnings
 
     def preview(self) -> None:
         """Display every master mapping, plus any automatic rebuild warning."""
@@ -564,15 +588,7 @@ class DeliverGlyphsPanel(Panel):
         note = links.preview(
             job["name"]
             for job in jobs
-            if not job["note"]
-            for master, _, _, layer, _ in job["layers"]
-            if links.formulas(layer)
-            and _copy_changes_x(
-                layer,
-                target.findName(job["name"]).findLayer(master)
-                if job["existing"]
-                else None,
-            )
+            if not job["note"] and any(state.warn for state in job["copies"])
         )
         if note:
             more.append(note)

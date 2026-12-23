@@ -17,7 +17,7 @@ FontGate attribute is probed. Read-only and Qt-free. Used by
 ``fontlabapp.studios.font_audit``; A12/A29/A30 replace their copies with it.
 """
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Any
 
@@ -78,13 +78,15 @@ def component_names(layer: Any) -> list[str]:
     return names
 
 
-def glyph_records(package: Any) -> list[tuple[str, list[int]]]:
+def glyph_records(
+    package: Any, *, check: Callable[[], None] | None = None
+) -> list[tuple[str, list[int]]]:
     """``[(name, [code, ...])]`` in legacy font order; the Font Info copies' contract."""
     active = current_package()
     if active is None or active.id != package.id:
         raise ValueError(STALE)
-    names = names_legacy_font()
-    encoded = names_font_glyphs()
+    names = names_legacy_font(check=check)
+    encoded = names_font_glyphs(check=check)
     if [name for name, _ in encoded] != names:
         raise ValueError(ORDER)
     return [(name, list(codes)) for name, codes in encoded]

@@ -13,6 +13,7 @@ from time import monotonic
 from typing import Any
 
 from fontlabapp import _native
+from fontlabapp.masters.background.mask import is_view
 from fontlabapp.qt.safe import qt_list
 from fontlabapp.core.scripting import (
     _require_selection_window,
@@ -37,6 +38,7 @@ class LayerOccurrence:
     layer_id: int = field(init=False)
     glyph_name: str = field(init=False)
     layer_name: str = field(init=False)
+    geometry_view: bool = field(init=False)
 
     def __post_init__(self) -> None:
         for name, value in (
@@ -45,6 +47,7 @@ class LayerOccurrence:
             ("layer_id", int(self.layer.id)),
             ("glyph_name", str(self.glyph.name)),
             ("layer_name", str(self.layer.name)),
+            ("geometry_view", is_view(self.layer)),
         ):
             object.__setattr__(self, name, value)
 

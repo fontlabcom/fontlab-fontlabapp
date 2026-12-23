@@ -60,6 +60,7 @@ def studio(studio_qt, isolated_studio_modules, monkeypatch):  # noqa: F811
 
     def layer(name, width, guides):
         return NS(
+            id=next(ids),
             name=name,
             advanceWidth=width,
             shapes=[],
@@ -86,6 +87,7 @@ def studio(studio_qt, isolated_studio_modules, monkeypatch):  # noqa: F811
         )
         bold = layer("Bold", 600, [guide(0, 0, 0, "Grid H 1")])
         return NS(
+            id=next(ids),
             name=name,
             layers=[regular, bold],
             isNull=False,
@@ -121,7 +123,15 @@ def studio(studio_qt, isolated_studio_modules, monkeypatch):  # noqa: F811
     monkeypatch.setitem(sys.modules, "fontlab", native)
     shell = show(parent=None, package=lambda: font)
     studio_qt.owned.append(shell)
-    return NS(shell=shell, history=history, a=a, b=b, font=font, selected=selected)
+    return NS(
+        shell=shell,
+        history=history,
+        a=a,
+        b=b,
+        font=font,
+        selected=selected,
+        glyph=glyph,
+    )
 
 
 def test_tabs_help_no_font_or_selection(studio_qt, isolated_studio_modules):  # noqa: F811
@@ -299,7 +309,7 @@ def test_guide_text_waits_for_typing_before_scanning_dependencies(
         field.insert(char)
     assert not scans and not shell.apply_button.isEnabled()
     field.editingFinished.emit()
-    assert scans == [studio.font.id] and shell.apply_button.isEnabled()
+    assert not scans and shell.apply_button.isEnabled()
     field.insert("s")
     assert not shell.apply_button.isEnabled()
     tab.apply()
@@ -562,3 +572,192 @@ def test_perpendicular_font_selection_explains_required_glyph_selection(
         == "Open a glyph and select at least two nodes or a component."
     )
     assert not shell.apply_button.isEnabled()
+
+
+def named_bar(studio):
+    studio.selected[:] = [studio.a]
+    shell = studio.shell
+    shell.tabs.setCurrentIndex(2)
+    tab = shell.children[2]
+    tab.kind.setCurrentIndex(2)
+    tab.guide_name.setText("Bar")
+    tab.guide_name.editingFinished.emit()
+    assert shell.apply_button.isEnabled()
+    return tab
+
+
+@pytest.mark.parametrize("kind", [0, 2, 3])
+@pytest.mark.parametrize("failure", ["ignored", "duplicate", "lost existing"])
+def test_create_checks_stored_guides_after_notification(studio, kind, failure):
+    tab = named_bar(studio)
+    tab.kind.setCurrentIndex(kind)
+    layer = studio.a.layers[0]
+    if failure == "ignored":
+        layer.appendGuidelines = lambda values: None
+    else:
+
+        def disturb():
+            if failure == "duplicate":
+                layer.guidelines.append(deepcopy(layer.guidelines[-1]))
+            else:
+                layer.guidelines.pop(0)
+
+        sys.modules["fontlab"].UpdateAll = disturb
+    shell = studio.shell
+    shell.apply_button.click()
+    status = shell.status.text()
+    assert "A" in status and "Regular" in status and "Undo" in status
+    assert "Added" not in status and not shell.apply_button.isEnabled()
+    assert len(studio.history) == 1
+    if failure == "ignored":
+        shell.preview_button.click()
+        assert shell.apply_button.isEnabled()
+
+
+def test_create_allows_unrelated_auto_change_but_rejects_new_dependant(studio):
+    named_bar(studio)
+    bold = studio.b.layers[1]
+    bold.autoLayer = True
+    studio.shell.apply_button.click()
+    assert records(studio.a.layers[0])[-1][-1] == "Bar"
+    tab = studio.shell.children[2]
+    tab.position.setValue(30)
+    assert studio.shell.apply_button.isEnabled()
+    bold.shapes.append(NS(isComponent=True, shapeData=NS(componentGlyph="A")))
+    studio.shell.apply_button.click()
+    assert len(studio.history) == 1
+    assert "automatic" in studio.shell.status.text()
+
+
+def native_selection(studio, monkeypatch, glyphs, select):
+    from fontlabapp.guides.inspect import model, sources
+
+    studio.font.fgPackage.glyphs = glyphs
+    studio.font.findName = {g.name: g for g in glyphs}.get
+    monkeypatch.setitem(sys.modules, "FL", NS(fl=NS(font=glyphs, Selected=select)))
+    monkeypatch.setattr(model, "selected_glyphs", sources.selected_glyphs)
+
+
+def test_create_explains_current_glyph_and_reports_pending_dates(studio, monkeypatch):
+    native_selection(studio, monkeypatch, [studio.a, studio.b], lambda index: False)
+    native = sys.modules["fontlab"]
+    native.CurrentGlyph = lambda: studio.b
+    native.flGlyph.updatedFgGlyphs = lambda: (4, 12)
+    named_bar(studio)
+    shell = studio.shell
+    shell.apply_button.click()
+    assert records(studio.b.layers[0])[-1][-1] == "Bar"
+    assert records(studio.a.layers[0])[-1][-1] == "Cap"
+    assert "2 other glyphs" in shell.status.text()
+    assert "current glyph" in shell.apply_button.statusTip().lower()
+
+
+def test_create_grid_paint_and_controls_reuse_selection_and_dependencies(
+    studio, monkeypatch
+):
+    glyphs = [studio.a, studio.b] + [
+        NS(name=f"x{k}", layers=[], isNull=False) for k in range(998)
+    ]
+    selected, finds = [], []
+    native_selection(
+        studio, monkeypatch, glyphs, lambda k: selected.append(k) or k == 0
+    )
+    lookup = studio.font.findName
+    studio.font.findName = lambda name: finds.append(name) or lookup(name)
+    shell = studio.shell
+    shell.tabs.setCurrentIndex(2)
+    tab = shell.children[2]
+    tab.preview()
+    selected.clear()
+    finds.clear()
+    for _ in range(3):
+        tab.grid_preview.grab()
+    assert not selected and set(finds) <= {"A"}
+    tab.numbers[1].setValue(87)
+    assert not selected and set(finds) <= {"A"}
+    tab.kind.setCurrentIndex(2)
+    assert not selected
+    selected.clear()
+    finds.clear()
+    for c in "Bar":
+        tab.guide_name.insert(c)
+    tab.guide_name.editingFinished.emit()
+    tab.position.setValue(75)
+    assert not selected and not finds
+    shell.preview_button.click()
+    assert len(selected) == 1000 and "x997" in finds
+    sys.modules["FL"].fl.Selected = lambda k: k == 1
+    shell.apply_button.click()
+    assert not studio.history and not shell.apply_button.isEnabled()
+    shell.preview_button.click()
+    assert tab.table.item(0, 0).text() == "B · Regular"
+
+
+def test_create_limits_display_but_rechecks_and_writes_hidden_rows(studio, monkeypatch):
+    glyphs = [studio.a, studio.b] + [studio.glyph(f"x{k}") for k in range(49)]
+    native_selection(studio, monkeypatch, glyphs, lambda k: k < 51)
+    shell = studio.shell
+    shell.tabs.setCurrentIndex(2)
+    tab = shell.children[2]
+    tab.kind.setCurrentIndex(3)
+    tab.scope.setCurrentIndex(1)
+    assert tab.table.rowCount() == 500
+    assert "500 of 510" in shell.status.text() and "510 eligible" in shell.status.text()
+    last = glyphs[-1].layers[1]
+    last.isLocked = True
+    shell.apply_button.click()
+    assert not studio.history
+    last.isLocked = False
+    shell.preview_button.click()
+    shell.apply_button.click()
+    assert len(studio.history) == 1 and len(records(last)) == 6
+    assert "Added 510 guides on 102 layers" in shell.status.text()
+    assert "0 eligible" in shell.status.text()
+
+
+def test_edit_keeps_all_editable_rows(studio):
+    layer = studio.a.layers[0]
+    layer.guidelines.extend(deepcopy(layer.guidelines[0]) for _ in range(500))
+    studio.shell.tabs.setCurrentIndex(1)
+    assert studio.shell.children[1].table.rowCount() == 502
+
+
+def test_create_invalidates_selection_on_return_to_window(studio):
+    from PySide6.QtCore import QCoreApplication, QEvent
+
+    tab = named_bar(studio)
+    shell = studio.shell
+    QCoreApplication.sendEvent(shell.widget, QEvent(QEvent.WindowActivate))
+    assert shell.apply_button.isEnabled()
+    studio.selected[:] = [studio.b]
+    QCoreApplication.sendEvent(shell.widget, QEvent(QEvent.WindowActivate))
+    assert not shell.apply_button.isEnabled() and not tab.table.rowCount()
+    shell.preview_button.click()
+    assert tab.table.item(0, 0).text() == "B · Regular"
+    shell.apply_button.click()
+    assert records(studio.b.layers[0])[-1][-1] == "Bar"
+
+
+def test_clear_rejects_subpixel_change_to_removed_guide(studio):
+    shell = studio.shell
+    shell.tabs.setCurrentIndex(3)
+    studio.a.layers[0].guidelines[0].centerPoint = QPointF(20.001, 0)
+    shell.apply_button.click()
+    assert not studio.history
+    shell.preview_button.click()
+    shell.apply_button.click()
+    assert len(studio.history) == 1
+
+
+@pytest.mark.parametrize("index", [0, 1])
+def test_copy_and_edit_ignore_unrelated_auto_changes(studio, index):
+    studio.selected[:] = [studio.a]
+    shell = studio.shell
+    shell.tabs.setCurrentIndex(index)
+    if index == 1:
+        shell.children[1].table.item(0, 4).setText("Bar")
+    shell.preview_button.click()
+    assert shell.apply_button.isEnabled()
+    studio.b.layers[1].autoLayer = True
+    shell.apply_button.click()
+    assert len(studio.history) == 1

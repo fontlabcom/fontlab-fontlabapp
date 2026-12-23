@@ -1734,8 +1734,37 @@ def test_calculate_exported_glyph_records_keeps_deadline_and_secondary_codes(ope
     calculate = importlib.import_module(f"{PKG}.calculate")
     records = calculate._records
     monkeypatch.setattr(records, "current_package", lambda: app.pkg)
-    monkeypatch.setattr(records, "names_legacy_font", lambda: ["H"])
-    monkeypatch.setattr(records, "names_font_glyphs", lambda: [("H", [72, 0xFF28])])
+    monkeypatch.setattr(sys.modules["FL"].fl, "font", [NS(name="H")])
+    font = NS(glyphs=[NS(name="H", unicodes=[72, 0xFF28])])
+    monkeypatch.setattr(sys.modules["fontlab"], "CurrentFont", lambda: font)
     with pytest.raises(ValueError, match="too large"):
         calculate.glyph_records(app.pkg, deadline=-1)
     assert calculate.glyph_records(app.pkg) == [("H", [72, 0xFF28])]
+    assert calculate.glyph_records(app.pkg, deadline=calculate.time.monotonic() + 10) == [
+        ("H", [72, 0xFF28])
+    ]
+
+
+@pytest.mark.parametrize("limit", [10, 1010], ids=["legacy", "encodings"])
+def test_calculate_glyph_records_stops_mid_scan(opened, monkeypatch, limit):
+    app = opened()
+    calculate = importlib.import_module(f"{PKG}.calculate")
+    monkeypatch.setattr(calculate._records, "current_package", lambda: app.pkg)
+    reads = []
+
+    class LegacyGlyph:
+        @property
+        def name(self):
+            reads.append(self)
+            return "H"
+
+    class EncodedGlyph(LegacyGlyph):
+        unicodes = [72, 0xFF28]
+
+    monkeypatch.setattr(sys.modules["FL"].fl, "font", [LegacyGlyph() for _ in range(1000)])
+    font = NS(glyphs=[EncodedGlyph() for _ in range(1000)])
+    monkeypatch.setattr(sys.modules["fontlab"], "CurrentFont", lambda: font)
+    monkeypatch.setattr(calculate, "time", NS(monotonic=lambda: len(reads)))
+    with pytest.raises(ValueError, match="too large"):
+        calculate.glyph_records(app.pkg, deadline=limit - 0.5)
+    assert len(reads) == limit
