@@ -113,7 +113,7 @@ def _only_attached(rows: Sequence[Row]) -> bool:
 
 def _skipped(rows: Sequence[Row]) -> str:
     notes = dict.fromkeys(
-        f"{r.glyph} ({r.master}): {r.note.removesuffix(', skipped')}"
+        f"{r.glyph} ({r.master}): {r.note.removesuffix(', skipped').rstrip('.')}"
         for r in rows
         if r.note
     )

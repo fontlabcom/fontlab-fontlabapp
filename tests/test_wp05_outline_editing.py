@@ -642,3 +642,20 @@ def test_lock_changed_since_preview_invalidates_approval(editor):
     with pytest.raises(ValueError, match="Preview"):
         tab.apply_changes()
     assert not editor.pkg.writes()
+
+
+@pytest.mark.parametrize(("handle_x", "expected"), [(50, []), (40, ["Regular"])])
+def test_curve_check_when_a_handle_sits_on_its_node_then_a_sharp_node_is_accepted(
+    handle_x, expected
+):
+    """FontLab cannot make a node smooth when its rounded handle has no length."""
+    from fontlabapp.fontui.outline_routes import curve_all_straights as route
+
+    def node(x, on, smooth=False):
+        return NS(x=x, y=0, smooth=smooth, isOn=lambda: on)
+
+    nodes = [node(0, True, True), node(handle_x, False), node(50, True), node(60, False)]
+    contour = NS(nodes=lambda: nodes, nodesCount=4)
+    prepared = [(NS(name="Regular"), [(contour, [], 4)])]
+
+    assert route.ConversionEditor().check(prepared) == expected

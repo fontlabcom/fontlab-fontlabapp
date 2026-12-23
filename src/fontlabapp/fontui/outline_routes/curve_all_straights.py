@@ -101,6 +101,22 @@ def changes(layer: Any, reference: Any | None = None) -> list[writer.Change]:
     return rows + writer.note_rows(notes)
 
 
+def _unsmoothed(contour: Any) -> bool:
+    """Find a corner that could be smooth.
+
+    A handle on its own node has no direction, so FontLab keeps that node sharp.
+    A line of one or two units gives such handles after rounding.
+    """
+    nodes = list(contour.nodes())
+    for index, node in enumerate(nodes):
+        if not node.isOn() or node.smooth:
+            continue
+        near = (nodes[index - 1], nodes[(index + 1) % len(nodes)])
+        if all((other.x, other.y) != (node.x, node.y) for other in near):
+            return True
+    return False
+
+
 class ConversionEditor(writer.Editor):
     """Convert the planned native endpoints and check every segment count."""
 
@@ -126,7 +142,7 @@ class ConversionEditor(writer.Editor):
             if contour.nodesCount != expected
             or (
                 MODE == "curve"
-                and any(not n.smooth for n in contour.nodes() if n.isOn())
+                and _unsmoothed(contour)
             )
         ]
 

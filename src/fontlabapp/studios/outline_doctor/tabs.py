@@ -333,7 +333,7 @@ class FixTab(CheckTab):
                 message += f"\n{note}"
         else:
             message = _nothing_to_change(rows)
-        self.studio.say(message + _skipped(rows))
+        self.studio.say(message + ("." if message[-1:].isalnum() else "") + _skipped(rows))
         if names:
             self.studio.show_glyph(names[0])
             self.studio.ghost(rows, names[0])
