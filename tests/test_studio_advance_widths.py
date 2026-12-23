@@ -474,6 +474,21 @@ def test_apply_when_layer_changed_after_dry_run_then_refused_press_refresh(opene
     )
 
 
+def test_apply_when_component_locked_after_dry_run_then_refused_press_refresh(opened, monkeypatch):
+    """The lock is no metric, so the fingerprint of the layer cannot show it."""
+    from fontlabapp.core import scripting
+
+    app = opened(selection=("V",))
+    p = app.panels["Round & scale"]
+    p.action.setCurrentIndex(1)
+    p.percent.setValue(110.0)
+    assert QSignalSpy(p._timer.timeout).wait(1000) and p.work
+    monkeypatch.setattr(scripting, "_shift_note", lambda glyph, layer: "locked component, kept")
+    assert not p.apply()
+    assert app.history.calls == [] and writes(app.pkg) == []
+    assert app.tool.status.endswith("press Refresh.")
+
+
 @pytest.mark.parametrize("native_ids", [False, True])
 def test_apply_when_equal_metrics_replace_layer_then_refuse_before_history(
     opened, native_ids

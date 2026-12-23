@@ -18,6 +18,7 @@ import unicodedata
 from collections.abc import Iterable
 from typing import Any
 
+from fontlabapp.core import scripting, sharing
 from fontlabapp.core.scripting import _native_id, advance_widths_backends
 
 _backends = advance_widths_backends()
@@ -296,6 +297,9 @@ def apply(
         raise ValueError("Nothing to change.")
     if tool.package is None or live_fingerprint(tool.package, work) != shown:
         raise ValueError(STALE)
+    with sharing.sharing_operation():  # one export per composite
+        if any(e.plan.dx and scripting._shift_note(e.glyph, e.layer) for e in work):
+            raise ValueError(STALE)
     label = f"{APP}: {action} {subject(e.glyph.name for e in work)}"
     glyphs = list({e.glyph.name: e.glyph for e in work}.values())
     before = [metrics_panel.ink_edges(e.layer) for e in work]
