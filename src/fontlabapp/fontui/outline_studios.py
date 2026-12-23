@@ -174,6 +174,7 @@ class OutlineTask(Owned):
 
     @_selection_action()
     def preview(self) -> None:
+        self.panel._captured = None  # Preview always reads the current selection.
         self.accepted = None
         self.studio.package()
         if hasattr(self.panel, "capture_layers"):
