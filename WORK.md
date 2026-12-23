@@ -2,6 +2,33 @@
 this_file: WORK.md
 ---
 
+## 2026-12-23 — 1.2.44 release preparation
+
+The branch adds Guide Studio and Background Tools, expands the other studios,
+and updates editing for FontLab 9.2 masks, locked layers and linked metrics.
+Developer demos moved to `examples/demos/`. The release notes cover the
+changes since v1.2.43.
+
+The T40 record below reports 1,299 focused passes and six skips. Its broader
+run reported 18,421 passes, 22 skips, 13 failures and eight setup errors.
+All 85 tests in the four files affected by the additional Markdown and batch
+failures passed separately in the cached App test environment. Later commits
+include offline regression cases for the Qt window-list crash and macOS
+hotkey lifecycle and restore pinned bytes for the shim, lifecycle and batch
+checks. No application tests were rerun for this documentation pass.
+
+Release-heading, historical-entry and checklist checks passed. The
+documentation suite did not pass under the default Python 3.9 environment.
+It lacked the locked dependencies and reported a checksum mismatch for the
+existing generated JavaScript bundle. A read-only rerun of two site tests on
+Python 3.13 passed the search check against the checked-in output, but the
+rendered API map lacked modules already present in the source map. The search
+test still expects the old module count. Repeat in the locked environment
+against freshly built output after reconciling that expectation.
+
+Release artifacts, installed FontLab behavior, Windows, the light theme and
+publication still need verification. See [TODO](TODO.md).
+
 ## 2026-12-23 — Issue 280, T40
 
 Align and Overlap bind selected background views directly. A foreground

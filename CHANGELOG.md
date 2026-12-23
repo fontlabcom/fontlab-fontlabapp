@@ -2,15 +2,20 @@
 this_file: CHANGELOG.md
 ---
 
-## Unreleased
+## 1.2.44 — 2026-12-23
 
 - macOS `HotkeyManager.run()` no longer blocks by default: it installs the event tap on the running main loop and returns. Inside FontLab the nested `CFRunLoopRun()` returned at once and its cleanup removed the tap, so no hotkey ever fired. `run(block=True)` keeps the old standalone behaviour; `stop()` no longer stops a run loop it did not start.
 
 ### New
 - Press F1 over any control of a tool window to read what it does (`statusTip`). `fontlabapp.ui` offers `set_help`, `missing_help` and `polish`.
 - Guide Studio and Background Tools replace eight single Scriptmix scripts.
+- The App replacements are available in this checkout. Scriptmix menu adoption is tracked separately.
 - Studio tabs took over the options of the small Scriptmix scripts: anchors, components, layers, masters, metrics, names, proofs and reports.
 - Tools open without a Glyph window, fit the screen, and use slightly smaller text in large windows.
+- Guide Studio added an outline-grid preview, named guides and metric presets. Background Tools counted only changes stored by FontLab. The background layer API added sticker preview and removal.
+- Layer Manager duplicated any displayed layer and preserved its notes. Vertical Metrics added an Overview tab, and Interpolation Doctor previewed both source masters. The proof, naming, feature and audit tools gained options from the separate scripts, with one Feature Explorer.
+- Anchor Studio added access to the duplicate finder and canvas rings. Proof Studio expanded its sample and master comparisons.
+- Tables opened in A–Z order, F1 help persisted after controls were rebuilt, and multi-master views gave lists and previews room to fit.
 
 ### FontLab 9.2
 - Masks stored inside their layer are read, changed and undone correctly.
@@ -20,6 +25,7 @@ this_file: CHANGELOG.md
 - Components that you lock stay where they are. Rotate, Reflect, Align and Round leave only the locked component alone. Transform, Slant and sidebearing changes leave the whole glyph alone. The status line counts and names what was skipped.
 - Linked sidebearings (`=H`) that FontLab applies again no longer count as a failed write.
 - Glyphs shown at a layer or a location in text keep that layer or location.
+- Reports read locked layers and named glyphs skipped at intermediate locations. Background writes protected masks shared with locked or automatic layers.
 
 ### Fixed
 - `compact_dialog` no longer risks a crash when Python frees an old window while the App looks for the main window.
@@ -29,6 +35,7 @@ this_file: CHANGELOG.md
 - Transform and Slant leave a glyph with components alone, and say why, when FontLab places its components by anchors or when the same command also changes its base glyph. Before, the change could be applied twice.
 - Undo is complete when a linked sidebearing moves a glyph. FontLab also shifts the components of that glyph in other glyphs, but does not record them; the App now adds those glyphs to the same Undo step. In a Glyph window that does not show them, and after Angularizzle, Node Duplicator or Raise Ascender, the result text names the glyphs that Undo can leave wrong. Redo can still be 1 unit off in a glyph that is linked to its own component, such as cent.
 - Outline tools refuse while the Glyph window shows the background (Edit Mask), and tell you to turn it off. Before, they changed the hidden foreground.
+- Align and Overlap allowed edits on explicitly selected backgrounds. Switching to the background still invalidated a foreground preview.
 - Transform Studio stores a slant or move of a glyph with linked sidebearings and an element group, such as Hbar built from H. FontLab renews the internal node IDs of the group; the App took that for a changed structure and reported a failed write.
 - Contour tools, the node table and Outline Doctor leave groups, smart corners and strokes alone and say so. FontLab makes their contours again from the elements inside, so an edit there is lost. Make Compatible keeps such an element when it matches in all masters, and still changes the plain outlines beside it.
 - To curves in Curve Editor previews and applies on glyphs with linked sidebearings. Before, Preview stopped with an error.
@@ -48,11 +55,21 @@ this_file: CHANGELOG.md
 - Glyph and text previews draw with FontLab's own Qt; reports no longer crash on `QObject` and `fontMetrics`.
 - The documentation site builds again: outdated test values are updated and repeated rows in the API map are removed.
 - Anchor Studio's anchor cloud keeps its drawing until you press Refresh after you edit an anchor or an outline.
+- Component and anchor tools checked the full edit plan even when the preview showed only the first 500 rows. Component usage counted masters, and per-master previews wrapped into rows.
+- Layer Manager refused stale layer and metric-link plans. Interpolation Doctor refused stale blends. Zones retained reload errors, and Font Audit cleared incomplete results after a display failure.
+- Kerning Browser read only the displayed pair during repaint. Spacing Studio kept captured targets and enrolled only affected glyphs in the hint removal Undo step.
+- Advance Widths reused component lock reads while entering values and rechecked locks on Apply. Vertical Metrics accepted Apply when the original master was restored without a repaint.
+- Angularizzle restored elements without contours on Cancel, and direct Rotate presets used the current selection on the first click. Outline tools matched native objects across wrapper refreshes and refused to move existing anchors to the origin.
+- Linked metric read-back handled nested component chains and fractional advances. Anchor-only edits excluded unrelated glyphs from Undo.
+- Pending-update notices counted other glyphs whose dates could change. Font-level history refreshed elements after a failed Undo. Nastaliq Connections directed users to Reload.
+- The Qt text lab used the same guarded window listing as compact dialogs to prevent garbage collection while Qt wraps the native window list.
+- Matched all 1,049 API-map entries and domain counts to source.
+- The generated shim, the batch worker and the window lifecycle file have their recorded bytes again; a formatter had changed them in v1.2.43. The full suite passes: 18,896 tests on Python 3.11 with no failure. The eight panel-override tests fail only on Python 3.14, which FontLab does not use.
 
 ### Moved
 - Developer demos: from `Scripts` to `examples/demos`.
 
-### Earlier notes
+## Earlier notes
 
 - Documentation now uses fly-january 0.4.0 or later (remote theme assets).
 
@@ -97,6 +114,17 @@ this_file: CHANGELOG.md
 - S65/S66 have table-based Open Contours and Nodes Near Zones views (`test_wp08_open_contours.py`, `test_wp08_nodes_near_zones.py`); installed and native checks remain open.
 
 - WP05’s rebuilt API map contains all 1,030 source module names in the generated HTML (merge `8c48230`, source-to-HTML comparison).
+
+### Completed source work from the checklist
+
+- Connected Kerning Studio, Spacing Studio and Metrics to history and tracked stale Pair Editor drafts.
+- Covered compact defaults and inspector layout and made Node Table follow history.
+- Reused TMetrics outlines and read current-master kerning.
+- Preserved translated elements in selected-layer filters.
+- Added the Style Linker editor and shared teaching lab host and writers.
+- Used shared Pens for preview paths and contour area and declared Pens, fontTools and uharfbuzz.
+- Delegated installation to Instamix and recorded the Scriptmix S1/S2 checks for changes to UI wording.
+- Pinned the Batch UFO Recipe Workbench demo filename and recorded P2 generated-page parity.
 
 ## 2026-11-18 — v1.2.40: TMetrics kerning follows the active master
 

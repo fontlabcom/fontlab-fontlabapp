@@ -6,17 +6,6 @@ this_file: TODO.md
 
 The [plan](PLAN.md) gives the shared test conditions and release requirements. Issue 123 remains paused. Private Pages and publication need owner approval. For Issue 234 upstream defects, include a privacy-safe reproducer and suggested fix in [fontlab/fl issues](https://github.com/fontlab/fl/issues) only. Do not open Proteus, FontGate or pyfontgate pull requests.
 
-**Closed in source.** Paths below are relative to `src/fontlabapp/` unless they start at the repository root.
-
-- Kerning Studio, Spacing Studio and Metrics subscribe to history in `studios/kerning_studio/app.py`, `studios/spacing_studio/app.py` and `metrics/panel/ui.py`. The Pair Editor tracks stale drafts in `studios/kerning_studio/pairs.py`.
-- Compact defaults and inspector layout have regression tests in `tests/test_compact_default.py` and `tests/test_issue253_reporters_inspectors_layout.py`. Node Table follows history in `fontui/teaching_writers/node_table.py`.
-- TMetrics reuses outlines and reads current-master kerning. See `tests/test_fontui_tmetrics_outline_once.py`, `tests/test_tmetrics_font_reads.py` and the v1.2.40 Lato readback in [CHANGELOG](CHANGELOG.md).
-- Selected-layer filters handle translated coordinates in `plugins/filters/apply.py` with cases in `tests/plugmix/test_filter_coordinates.py`.
-- Style Linker has a panel and `apply_links` in `glyphs/identity_tools/character_consistency/style_linker.py`. The teaching labs have a host in `fontui/teaching/host.py` and writers in `fontui/teaching_writers/`.
-- Shared Pens draw the paths in `contours/transform/model.py` and measure area in `contours/selection/model.py`. `pyproject.toml` requires Pens, fontTools and uharfbuzz.
-- `install.vfpy` delegates to Instamix. [WORK](WORK.md) records the Issue 271 template match. [PLAN](PLAN.md#delivery-checks) now requires Scriptmix S1/S2 after UI wording changes.
-- The batch recipe demo filename is pinned by `tests/test_fontui_batch_recipes_demo.py`. The [changelog](CHANGELOG.md) records P2 generated-page parity.
-
 ## Native checks for the owner
 
 Use matching installed packages and check cached code origins. Run only on owned fixtures after D43 recovery and admission. Preserve unrelated fonts, selection, pending edits, caches and history. For each writer, compare the whole font after Apply, Undo, Redo and save/reopen. For each window, test both themes, failed Close, cleanup and reopen.
@@ -89,8 +78,8 @@ Use matching installed packages and check cached code origins. Run only on owned
 
 ## Defects
 
-- [ ] In `objects/json_data.py::paste_glyphs`, skip automatic rebuilds before reserving names and Unicode values for later glyphs.
-- [ ] Fix missed dotless and default recipes in `glyphs/creation.py::auto_candidates`. Keep `auto_changes` and consent checks until prediction is reliable.
+- [ ] In `src/fontlabapp/objects/json_data.py::paste_glyphs`, skip automatic rebuilds before reserving names and Unicode values for later glyphs.
+- [ ] Fix missed dotless and default recipes in `src/fontlabapp/glyphs/creation.py::auto_candidates`. Keep `auto_changes` and consent checks until prediction is reliable.
 - [ ] Reproduce stale automatic layers after Add Glyph Redo on a shareable Regular-only fixture. Document reopening as recovery and update the unfiled report 18 draft.
 - [ ] Recheck `contentLocked` on locked and unlocked outlines for fontlab/fl#8637. Compare UI component locks with VFJ `locked` and restore the prototype guard if they differ.
 - [ ] Reproduce VFJ fractional kerning rounding (report 37). Align App and Fontport refusal scope only after testing loss on an untouched master.
@@ -100,11 +89,8 @@ Use matching installed packages and check cached code origins. Run only on owned
 - [ ] Show and log Node Table `follow_change` read failures. Confirm whether glyph or context switches should change its target.
 - [ ] Stop TGlyph refitting on live changes before the first zoom. Read once per notification and match font as well as glyph name.
 - [ ] Detect same-type point reorders before reusing TGlyph selections or committing edits.
-- [ ] Investigate the intermittent Qt teardown crash in `tests/_text_lab.py` and Master Text’s unconfirmed native lifetime failure.
+- [ ] Check whether the Qt teardown crash recurs in a full test run. Investigate Master Text’s native lifetime separately.
 - [ ] Reproduce the coordinate-filter NaN failure and check whether selection alone should invalidate a plan. Replace `outline_shapes(layer)[1]` with named unpacking.
-- [ ] Investigate the partial-disconnect test failure and compare regenerated shim output with the delivered source.
-- [ ] Reconcile the eight WP05 G12 panel overrides with installed public hooks and resolve the B09 nonblocking read fixture errors.
-- [ ] Reconcile API-map counts with source and verify both provenance hashes, immutable links and generated output.
 - [ ] Replace stale WORK references in `src_docs/md/assets/NOTICE` with specific evidence or open checks and regenerate the site.
 - [ ] Recheck Issue 211’s four fixes and native probes against Issue 207 and the later 208/209/M12 changes.
 - [ ] Check affine singular limits, Matrix types, main-window identity and non-finite painter cleanup. Reproduce dialog coercion, duplicate layer scans and anchor refusal wording before changing them.
@@ -117,7 +103,7 @@ Use matching installed packages and check cached code origins. Run only on owned
 - [ ] Support lossless named and layer-specific Glyph-window text and literal U+2029 feature edits.
 - [ ] Add Common Glyphs’ all-font charcoal action after fontlab/fl#8564 supplies glyph-only mark history. Preserve inherited layer marks.
 - [ ] Add the Alignment Zones menu after route A passes. Keep serializer capture blocked on ABI and payload verification in fontlab/fl#8554.
-- [ ] Finish Resistenza ShortNames from `fonts/style_names.py` and check exported instance names.
+- [ ] Finish Resistenza ShortNames from `src/fontlabapp/fonts/style_names.py` and check exported instance names.
 - [ ] Compare A19 Node Inspector branches and WP04/04b/07 with current source. Port missing actions and add About and credits to Phase D studios.
 - [ ] Complete WP08 S28–S36 and S56–S58 gaps. Embed Revision Compare and add the TMetrics sidebearing overlay before retiring standalone tools.
 - [ ] Verify S27, S55, S59 and S60–S66 launcher parity before adoption, including reference images, geometry and master audits, revision and metric reports. Retain Live Glyph Info and TGlyph routes until equivalent.

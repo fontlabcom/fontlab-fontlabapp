@@ -14,20 +14,23 @@ Open [install.vfpy](install.vfpy) from this checkout in FontLab 9. Instamix
 installs the library into FontLab’s Python environment. Install
 [Fly 1.3.0 or later and its providers](https://github.com/fontlabcom/fontlab-fly#install)
 in the same interpreter for scripts, demos and plugin startup, then restart
-FontLab. FontParts editors also need the `fontport` extra.
+FontLab. FontParts editors also need the `fontport` extra, which requires
+Fontport 1.2.2 or later.
 
-For development with Python 3.11 or later, place `fontlab-python-pens` beside
-this checkout and run `uv sync --extra test`. See the
-[installation guide](src_docs/md/installation.md) for optional dependencies.
+For development, place `fontlab-python-pens` 1.0.0 or later beside this checkout
+and run `uv sync --python 3.11 --extra test`. See the
+[installation guide](src_docs/md/installation.md) for optional dependencies and
+the [testing guide](src_docs/md/development-and-limits.md#testing) for the full suite.
 
 ## Three examples
 
-Run the first two examples inside FontLab. This one reads the application version without loading preferences.
+Run the first two examples inside FontLab. This one reads the application version
+with the optional UI and PrefLib setup disabled.
 
 ```python
 from fly.ap import Application
 
-app = Application(with_ui=True, with_preflib=False)
+app = Application(with_ui=False, with_preflib=False)
 print(app.versions.app_version)
 ```
 
@@ -43,7 +46,7 @@ print(scripting.font_id(package))
 Move a point 50 units to the right and 10 down, even outside FontLab.
 
 ```python
-from fly.ap.contours.affine import apply
+from fontlabapp.contours.affine import apply
 
 print(apply((1, 0, 0, 1, 50, -10), 20, 30))  # (70, 20)
 ```
@@ -51,9 +54,9 @@ print(apply((1, 0, 0, 1, 50, -10), 20, 30))  # (70, 20)
 ## Developer demos
 
 The developer examples in `examples/demos/` show how to use App through `fly.ap`.
-They stay out of FontLab’s Script menu. With a font open, use **File > Open** in
-FontLab’s Script panel to open and run **Kerning Inspect Demo.py**, or run
-`fontlab-remopy run "examples/demos/Kerning/Kerning Inspect Demo.py"` from the checkout.
+They stay out of FontLab’s Script menu. With a font open, open and run
+[Kerning Inspect Demo.py](examples/demos/Kerning/Kerning%20Inspect%20Demo.py) in
+FontLab’s Script panel.
 
 ## Main modules
 
@@ -68,6 +71,7 @@ Import these modules under `fly.ap`.
 | `contours`, `guides`, `hints` | Work with outlines, guides and hints |
 | `metrics`, `kerning` | Compare spacing, audit pairs and prepare adjustments |
 | `features`, `proof` | Inspect feature code and build proofs |
+| `studios` | Open multi-tab tools for outlines, metrics, anchors and other font edits |
 | `fontui` | Open FontParts editors and UFO inspectors |
 | `plugins` | Discover and run plugin bundles |
 

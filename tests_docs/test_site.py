@@ -147,7 +147,7 @@ class SiteTests(unittest.TestCase):
             "N86",
             "INCOMPLETE",
             "Stem Thickness",
-            "1025",
+            "1049",
         ):
             self.assertIn(term, text)
 

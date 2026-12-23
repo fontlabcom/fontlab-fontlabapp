@@ -45,7 +45,7 @@ is not native acceptance.
 
 `fontlabapp.qt.dialogs.run_standard_message_box(qt, parent, title, text, icon, buttons, default_button=None)` runs an owned priority dialog with static warning/question semantics. Pass `"Warning"` or `"Question"` for the icon; the title and primary text stay separate. It preserves standard-button results, explicit No defaults and automatic defaults, and deletes the box on every exit.
 
-`fontlabapp.fontui` also holds the editors for FontParts-style fonts: `font_info_editor(font, parent=None, on_apply=None)`, `groups_editor(font, parent=None, on_apply=None)`, `kerning_editor(font, parent=None, on_apply=None)`, `transform_editor(font, name=None, parent=None, on_change=None, on_invalidate=None)` (a detached affine glyph transform), `batch_panel(recipe, parent=None, on_finish=None, python=None)` (a recipe over source UFOs) and `glyph_sequence(font, parent=None, on_select=None)` (text or slash-separated glyph names). They validate and apply data with Fontport, so install it with `pip install "fontlab-fontlabapp[fontport]"`; without it a factory raises `ImportError` that names the extra. Importing `fontlabapp.fontui` loads neither PythonQt nor an editor module. Batch work runs in a separate Python 3.11+ that has `fontlab-fontport`: pass `python=` or set `FONTLABAPP_BATCH_PYTHON`. [The transform example](https://github.com/fontlabcom/fontlab-fontlabapp/blob/a5a8732e4cdf2cd5a5bfb75f51f33708868cdec3/examples/font_transform.py) connects preview and batch. Fontport has no UI (issue 201); these editors lived in `fontlab_fontport.ui` for one release. Moved editor interaction still needs native acceptance.
+`fontlabapp.fontui` also holds the editors for FontParts-style fonts: `font_info_editor(font, parent=None, on_apply=None)`, `groups_editor(font, parent=None, on_apply=None)`, `kerning_editor(font, parent=None, on_apply=None)`, `transform_editor(font, name=None, parent=None, on_change=None, on_invalidate=None)` (a detached affine glyph transform), `batch_panel(recipe, parent=None, on_finish=None, python=None)` (a recipe over source UFOs) and `glyph_sequence(font, parent=None, on_select=None)` (text or slash-separated glyph names). They validate and apply data with Fontport, so install it with `pip install "fontlab-fontlabapp[fontport]"`; without it a factory raises `ImportError` that names the extra. Importing `fontlabapp.fontui` loads neither PythonQt nor an editor module. Batch work runs in a separate Python 3.11+ that has `fontlab-fontport`: pass `python=` or set `FONTLABAPP_BATCH_PYTHON`. [The transform example](https://github.com/fontlabcom/fontlab-fontlabapp/blob/a5a8732e4cdf2cd5a5bfb75f51f33708868cdec3/examples/font_transform.py) connects preview and batch. These editors moved from `fontlab_fontport.ui` after one release. Moved editor interaction still needs native acceptance.
 
 [The external native UI example](https://github.com/fontlabcom/fontlab-fontlabapp/blob/a5a8732e4cdf2cd5a5bfb75f51f33708868cdec3/examples/native_ui.py) uses `fontlab-remopy` in
 ordinary external Python to create a native panel, modeless dialog and removable
@@ -279,7 +279,7 @@ directories. Proof words and kerning texts are packaged in
 `proof/random_proof_words.json` and `kerning/kerning_proof_texts.json`.
 Tests, examples and captured shim output stay in their existing directories.
 
-### Migration from flat module names (issue 205)
+### Migration from flat module names
 
 All 382 reviewed old module names remain importable through `fontlabapp._legacy`. Old imports such as
 `fontlabapp.qtsafe`, `from fontlabapp import qtsafe`, `fly.ap.qtsafe` and
@@ -351,14 +351,19 @@ and returns `{"changed": 0 or 1}`. Unexpected host failures can leave partial ch
 ## Demo scripts
 
 The developer examples in `examples/demos/` show how to use App through `fly.ap`.
-They stay out of FontLab’s Script menu. With a font open, use **File > Open** in
-FontLab’s Script panel to open and run **Kerning Inspect Demo.py**, or run
-`fontlab-remopy run "examples/demos/Kerning/Kerning Inspect Demo.py"` from the checkout.
+They stay out of FontLab’s Script menu. With a font open, open and run
+**Kerning Inspect Demo.py** from `examples/demos/Kerning/` in FontLab’s Script panel.
 
 Named but not run, and why. The coverage test counts a module that a demo names, so some are named or summarised without running, for these reasons:
 
 - `components.panel`, `contours.panel`, `anchors.panel` and `guides.rewrite` hold the writer panels of the component, contour, anchor and guide scripts, and `contours.copy` and `anchors.edit` copy contours and run point transactions. Their buttons change glyphs, so Component Writers, Contour Panels, Anchor Plans and Guide Plans compute the plans on made-up data and only name the panels.
-- `core.hotkey`: its macOS `HotkeyManager` creates a session-wide Quartz event tap and needs the Accessibility permission, and on Windows it raises `NotImplementedError`. A demo would register global hotkeys, so Signals And Hotkeys only reports whether the backend can load.
+- On macOS, `core.hotkey.HotkeyManager.run()` installs a Quartz event tap on
+  the current run loop and returns. In FontLab, call it on the main thread.
+  `stop()` removes the tap and leaves FontLab's run loop running.
+  `run(block=True)` is for a caller with an application context and no running
+  loop. Global capture needs Accessibility permission and still needs native
+  verification. Windows raises `NotImplementedError`. Signals And Hotkeys
+  only checks whether the backend can load.
 - `core.legacy`: `examples` launches relocated scripts with `runpy`, and `vanilla` is a tombstone that raises `ImportError` naming Glyport. Core Utilities shows their summaries.
 - `fontlabapp.ui.actions`, `canvas`, `dialogs`, `panels`, `widgets` and `windows` re-export objects of `qt` and `core`. Owned Lifetime runs `create_widget`, `create_panel` and `create_dialog` through that facade; the rest need live native objects or act on FontLab (`actions` triggers menu items, `canvas` registers painters on the glyph editor, `windows` wraps native glyph and preview windows), so Toolkit Reference lists their `__all__` only.
 

@@ -8,13 +8,14 @@ this_file: src_docs/md/installation.md
 
 To install into FontLab 9, open `install.vfpy` from a checkout in FontLab
 (double-click it or drop it onto FontLab), then restart FontLab. The file is a
-short stub that hands the work to
-[fontlab-instamix](https://github.com/fontlabcom/fontlab-python-instamix); if
-instamix is not installed yet, the stub installs it from PyPI first. Instamix
-installs the package into FontLab's own `site-packages` and records the install
-under the extension id `com.fontlab.fontlabapp`.
+stub that uses [fontlab-instamix](https://github.com/fontlabcom/fontlab-python-instamix)
+1.0.13 or later. It can bootstrap Instamix from a compatible local wheel or from
+PyPI. Instamix installs the package into FontLab's own `site-packages` and records
+the install under the extension ID `com.fontlab.fontlabapp`.
 
-Use Python 3.11 arm64. The test extra supplies pytest, Markdown/PyMdown, ufoLib2, fontParts, fontTools and PySide6-Essentials. PySide6 is an offline test binding; it does not replace FontLab's PythonQt.
+The package requires Python 3.11 or later. Use arm64 Python 3.11 for the host
+checks. The test extra includes pytest, Markdown, PyMdown, ufoLib2, fontParts and
+PySide6-Essentials. PySide6 serves the offline tests. FontLab uses PythonQt.
 
 For `./test.sh -q`, keep sibling checkouts of fontlab-python-pens, fontlab-fontport, fontlab-glyport, fontlab-fly and fontlab-python-plugmix. The script adds Fly’s source to `PYTHONPATH`. For tests that need installed packages, follow the [testing guide](development-and-limits.md#testing).
 
@@ -28,7 +29,7 @@ Optional extras:
 | `hotkeys`        | macOS Quartz hooks; needs existing Accessibility permission                                                                                                                                                       |
 | `unicode`        | Extended Unicode data through unicodedata2                                                                                                                                                                        |
 | `fontui`         | Kept for existing install lines; fontTools is now a core dependency                                                                                                                                               |
-| `fontport`       | `fontlab-fontport` and its fontParts/UFO stack, which the six FontParts editors and feature helpers in `fontlabapp.fontui` need                                                                                   |
+| `fontport`       | `fontlab-fontport>=1.2.2` and its FontParts/UFO stack for editors and feature helpers in `fontlabapp.fontui` |
 | `fontui-shaping` | Kept for existing install lines; fontTools and uharfbuzz are now core dependencies. TMetrics shapes with them; if the import fails on an odd platform it maps characters one to one and says the text is unshaped |
 
 Windows global hotkeys are not implemented. macOS global capture remains unverified. No feature compiler is supplied.

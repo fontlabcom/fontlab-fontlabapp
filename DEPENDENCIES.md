@@ -2,26 +2,34 @@
 this_file: DEPENDENCIES.md
 ---
 
+## Common Glyphs
+
+The Common Glyphs report in Coverage reads production names from
+`glyphsLib.glyphdata`. Supply glyphsLib in FontLab's Python environment to use
+this report. App does not declare it as a dependency or extra.
+
 ## 2026-11-16 — python-box (vfjo)
 
 `python-box>=7.1,<9` casts FontLab 9.1 object JSON onto attribute-access trees for `fontlabapp.vfjo`, so scripts write `objs.data.glyph.layers[0].advanceWidth` instead of nested dict lookups. A small `Box` subclass refuses misspelt new keys on known levels and reading a missing key raises. Box is imported only inside `fontlabapp.vfjo`. Pydantic models may replace or complement it later. Canonical docs: [python-box wiki](https://github.com/cdgriffith/Box/wiki). FontLab's Python needs the package installed: python-box 7.4.1 in FontLab 9.1.9812's venv was checked live with the Lato VFJ (load, edit, paste).
 
 ## 2026-11-15 — Transient installer marker parser
 
-Conditional requirements in `install.vfpy` use `packaging==26.3` through `uv run --no-project --with` in an external Python matching final uv resolution. This is a transient parser dependency, not a package runtime requirement or FontLab-host import. Bare requirements avoid the helper. uv's cache or normal package access must provide the parser; failure stops sibling staging with an explicit error. The host installer still imports only the standard library.
+The installer implementation recorded on this date used `packaging==26.3`
+through uv to evaluate conditional requirements in an external Python. This
+checkout's `install.vfpy` is a standard-library bootstrap that delegates to
+Instamix. App's runtime metadata does not declare `packaging`.
 
 Canonical APIs: [Requirement.marker](https://packaging.pypa.io/en/stable/requirements.html) and [Marker.evaluate](https://packaging.pypa.io/en/stable/markers.html). No custom PEP 508 parser is used. Cold-cache and native installation qualification remain separate.
 
 ## 2026-11-07 — fontlab-python-pens (Issue 235)
 
-App now requires `fontlab-python-pens` (import name `fontlab_pens`): a
+App requires `fontlab-python-pens>=1.0.0` (import name `fontlab_pens`), a
 zero-dependency, fontTools-compatible Pen/PointPen protocol for FontLab layers
 and elements. `outline_path` (transform, interpolation and inspector painters)
 draws through `fontlab_pens.qt`, and Select Small Contours measures with
-`fontlab_pens.AreaPen`, so it no longer needs the `fontui` extra. The package
-is unpublished: `[tool.uv.sources]` resolves the sibling checkout, unpinned
-because its untagged hatch-vcs version is a dev release. The `fontui` extra
-keeps fontTools for the browser and preview helpers.
+`fontlab_pens.AreaPen`. For development, `[tool.uv.sources]` points to the
+editable sibling checkout. The `fontui` extra retains its fontTools
+requirement for compatibility.
 
 ## Documentation environment
 
@@ -40,8 +48,9 @@ No dependencies added. Existing injected Qt identifies PythonQt by its module
 name. Its measured transfer defect is refused; ordinary Qt and storage retain
 existing NUL behavior. Tests use existing read-only Qt5/Qt6 installations.
 
-No runtime pip dependency. FontLab supplies `fontlab`, `fontgate`, `fontpr` and
-PythonQt (Qt 5.15), imported only on native access.
+FontLab supplies `fontlab`, `fontgate`, `fontpr` and PythonQt (Qt 5.15).
+App declares four runtime dependencies in `pyproject.toml`: Pens, python-box,
+fontTools and uharfbuzz.
 
 Optional extras, all imported lazily with fallbacks:
 
@@ -51,7 +60,9 @@ Optional extras, all imported lazily with fallbacks:
   for global hotkeys.
 - `unicode`: unicodedata2>=15 (Apache-2.0) provides newer Unicode data for
   normalisation; otherwise the stdlib `unicodedata` is used.
-- Core: fontTools>=4.59 and uharfbuzz>=0.39 (shipped as core dependencies since v1.2.40; TMetrics needs both to shape, and the first shaped display compiles the font once (about 3 s on Lato, about 0.2 s per later refresh); it falls back to an unshaped layout with a status note if the import fails). The `fontui` and `fontui-shaping` extras remain, repeating them, so old install lines resolve.
+- `fontui-shaping`: fontTools>=4.59 and uharfbuzz>=0.39, both also declared
+  as core dependencies. TMetrics uses them to shape text and reports when
+  it falls back to unshaped text.
 - `fontui`: fontTools>=4.59 for outline decomposition, curve bounds and Qt paths
   in the original explicit-model browsers and glyph preview. The caller supplies
   its FontParts, defcon or ufoLib2 model; nothing is opened implicitly.

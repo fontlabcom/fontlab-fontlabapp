@@ -32,26 +32,25 @@ Record deferred checks and known limits plainly. Do not call untested native, in
 
 Choose the next substantial useful feature or shared fix and carry its affected providers and consumers together. Timebox supporting investigation; once focused checks establish a usable increment, continue functionality work. Queue detailed testing for a later pass with its concrete remaining checks instead of letting test infrastructure displace product delivery.
 
-## Current scope — 2026-11-05
+## Historical reconciliation — 2026-11-05
 
-Issue 230 documentation reconciliation is current. Issue 123 remains paused. The qualified Issue 207 isolated candidate is separate from canonical source, installed artifacts, native acceptance and publication. Reconcile that candidate with later work before integration. Issue 210 specifies future architecture; Issue 211 retains unfinished follow-up checks. Retained dated receipts describe their original source and acceptance surface only.
+Issue 123 remains paused. The qualified Issue 207 isolated candidate is separate from canonical source, installed artifacts, native acceptance and publication. Reconcile that candidate with later work before integration. Issue 211 retains unfinished follow-up checks. Retained dated receipts describe their original source and acceptance surface only.
 
 Canonical source inspected for this proposal: `6c48291ca654`. This is a dated source observation, not an installed or native acceptance claim.
 
-Implement Issue 210 in an isolated successor: framework and lifecycle in `src/fontlabapp/plugins`, concrete plugins in Plugmix Extensions, and migrate all callers together.
+The Issue 210 framework and lifecycle now live in `src/fontlabapp/plugins`, with concrete plugins in Plugmix Extensions. Reconcile remaining callers together in an isolated successor.
 
 Complete Issue 211 native probes and four minor fixes with independent regression review; reconcile Issue 207 before integrating over current Issue 208/209/M12 code.
 
 ## Organization and checks
 
-`src/fontlabapp/` owns domain packages; `examples/demos/` holds package demonstrations; `tests/` contains source and offline UI checks; `examples/` holds external/native drivers. Current plugins live in `src/fontlabapp/plugmix/`, with tests in `tests/plugmix/`.
+`src/fontlabapp/` owns the domain packages, including the multi-tab tools in `studios/`. `examples/demos/` holds package demonstrations and `examples/` also holds external/native drivers. `tests/` contains source and offline UI checks. Plugin tests live in `tests/plugmix/`. `src/fontlabapp/plugmix/` is the deprecated import shim for `src/fontlabapp/plugins/`.
 
-Use [the testing guide](src_docs/md/development-and-limits.md#testing) to prepare arm64 Python 3.11 with App[test], Fontport, Glyport and Fly. Run that interpreter with `python -B -m pytest -q -p no:cacheprovider`. `./test.sh` uses sibling Fontport/Glyport checkouts and Fly source when present; classify missing peers and skips.
+Use [the testing guide](src_docs/md/development-and-limits.md#testing) to prepare arm64 Python 3.11 with App[test], Pens, Fontport, Glyport and Fly. Run that interpreter with `python -B -m pytest -q -p no:cacheprovider`. `./test.sh` requires a sibling Pens checkout, uses sibling Fontport/Glyport checkouts and Fly source when present, and defaults Qt to offscreen. Some reporter tests also read the sibling Plugmix checkout. Classify missing peers and skips.
 
 ## Issue 205 domain layout — 2026-11-03
 
-The current request authorizes this source restructure; the older docs-only
-handoff above is historical. Implementations live in core, qt, glyphs, proof,
+The source restructure is complete. Implementations live in core, qt, glyphs, proof,
 fonts, masters, components, anchors, contours, metrics, kerning, guides,
 features and hints. fontui and root public exports stay in place. New imports
 use domain paths; \_legacy preserves all 382 old module names plus three old
@@ -109,14 +108,16 @@ Purpose: share FontLab application, UI, drawing and guarded editing mechanics.
 - From an active Glyph window (canvas history), FontLab attaches a multi-glyph
   notifyChangesApplied Undo step only to the canvas glyphs; other glyphs keep
   the change, and new glyphs get no Undo (fl#8573, 9790). history.commit and
-  create_glyphs refuse via edit_guards.require_history_scope; the eight App
-  direct notifiers call it too (Glyport/Fontport host notifiers do not yet).
+  create_glyphs refuse via edit_guards.require_history_scope. App writers that
+  notify directly also call it (Glyport/Fontport host notifiers do not yet).
+  Linked sidebearing writes can move dependent glyphs.
+  Preserve their history enrollment or disclose the affected glyphs in the result.
   Match canvas glyphs by font id and name: CurrentGlyph().id differs from the
   canvas slot id. Close Glyph windows before a .vfc save (fl#8572).
 - Preserve canonical installs, owner edits, reference corpora and archived inputs.
   Read git with `GIT_OPTIONAL_LOCKS=0 /opt/homebrew/bin/git --no-optional-locks`.
   Git mutations, publication and deletion need explicit scope authorization.
-- Plugmix (`src/fontlabapp/plugmix`, tests in `tests/plugmix`): keep glyph
+- Plugin core (`src/fontlabapp/plugins`, tests in `tests/plugmix`): keep glyph
   geometry and metrics reads in `snapshot.py`, canvas painter access in
   `backend.py` and startup imports in `boot.py`. Reporter `compute()` stays
   pure and FontLab-free. Never let an exception escape a paint or Qt signal
@@ -161,7 +162,7 @@ installing into its user folder or publishing a site.
 
 ## Documentation source/build site
 
-Configure fly-january 0.4.0 or later (remote theme assets) and FontLab chrome in `src_docs/mkdocs.yml`. Author `src_docs/md/`; `docs/` is generated output. Keep both complete maintained guides and all catalogue/native qualifiers. Use a separate Python 3.13 hash-locked environment for `sh src_docs/build.sh` and `python -m unittest discover -s tests_docs -v`; host checks remain explicit arm64 Python 3.11. The every-main immutable X/Y workflow is build-only. Private Pages configuration, requests and deployment remain owner-held. Preserve complete generated-output parity, the actual source epoch and normal concurrent-update rejection.
+The site uses `fly-january-remote` and FontLab chrome in `src_docs/mkdocs.yml`. Author `src_docs/md/`. The build generates `docs/`. Keep both complete maintained guides and all catalogue/native qualifiers. Use a separate Python 3.13 environment with hash-locked `src_docs/requirements.txt`, which pins fly-january 0.4.0, for `sh src_docs/build.sh` and `python -m unittest discover -s tests_docs -v`. Host checks remain explicit arm64 Python 3.11. The every-main immutable X/Y workflow is build-only. Private Pages configuration, requests and deployment remain owner-held. Preserve complete generated-output parity, the actual source epoch and normal concurrent-update rejection.
 
 ## Integration rounds
 

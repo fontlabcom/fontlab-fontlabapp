@@ -16,8 +16,8 @@ base App still installs without Fontport. Scriptmix scripts and App's `examples/
 - [Install and use App](installation.md) with the host interpreter and lazy imports.
 - [Domains and shared UI](domains-and-usage.md) separates App, Fontport and Glyport responsibilities.
 - [Plugmix](plugmix.md) retains all 39 reporter descriptions and four other plugin kinds.
-- [Complete API map](guides/api-map.md) lists all 1025 modules and their public names.
+- [Complete API map](guides/api-map.md) lists all 1049 modules and their public names.
 - [Complete runtime reference](guides/runtime-reference.md) covers usage, migration and writer limitations.
-- [Background tools](guides/background-family.md) retain their explicit N86 HOLD and N92 source-review blocker.
+- [Background tools](guides/background-family.md) describes the rich-copy hold and remaining native checks.
 
 Source and ordinary Qt checks do not establish native FontLab behavior. Private Pages configuration and publication remain owner-held.
