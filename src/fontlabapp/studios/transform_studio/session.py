@@ -40,6 +40,12 @@ ERRORS = (ValueError, KeyError, TypeError, IndexError, RuntimeError, ZeroDivisio
 Planner = Callable[[str, str, geometry.Layer], "list[Change] | str"]
 
 
+def _selected(shape: geometry.Shape) -> bool:
+    if shape.component:
+        return shape.selected
+    return any(n.selected for c in shape.contours for n in c.nodes)
+
+
 class Row(NamedTuple):
     """One glyph layer of a plan: its snapshot, its changes and a skip note."""
 
@@ -59,16 +65,21 @@ class Row(NamedTuple):
     @property
     def has_selection(self) -> bool:
         """A free component or node can be selected even when it needs no move."""
-        return self.snap is not None and any(
-            shape.selected
-            if shape.component
-            else any(n.selected for c in shape.contours for n in c.nodes)
-            for shape in self.snap.shapes
-        )
+        return self.snap is not None and any(map(_selected, self.snap.shapes))
 
     @property
     def blocked(self) -> bool:
-        return any(change.problem for change in self.changes)
+        return not self.note and any(change.problem for change in self.changes)
+
+    @property
+    def _executable(self) -> bool:
+        return not self.note and not self.blocked and bool(self.steps)
+
+    def _owners(self) -> tuple[geometry.Shape, ...]:
+        indices = dict.fromkeys(
+            step[1] for step in self.steps if step[0] in ("shape", "node", "remove")
+        )
+        return tuple(self.snap.shapes[i] for i in indices) if self.snap else ()
 
 
 def _movable_selection(
@@ -95,14 +106,13 @@ def _auto_master(glyph: Any) -> str:
     return ""
 
 
-def _protected_note(layer: Any, *, rounding: bool = False) -> str:
+def _protected_note(layer: Any, *, check_shapes: bool = True) -> str:
     """Keep automatic or locked outlines out of the plan and history."""
     if layer.autoLayer:
         return AUTO_NOTE
     if layer.isLocked:
         return "locked layer"
-    # Rounding checks only the outlines and free offsets it would move.
-    if not rounding and any(s.contentLocked for s in layer.shapes):
+    if check_shapes and any(s.contentLocked for s in layer.shapes):
         return "locked shape"
     return ""
 
@@ -270,7 +280,7 @@ class Studio:
                 if layer is None:
                     rows.append(Row(name, master, None, (), MISSING_NOTE))
                     continue
-                if note := _protected_note(layer):
+                if note := _protected_note(layer, check_shapes=False):
                     rows.append(Row(name, master, None, (), note))
                     continue
                 snap = native.snapshot(layer)
@@ -285,11 +295,17 @@ class Studio:
                 if isinstance(result, str):
                     rows.append(Row(name, master, snap, (), result, attached))
                     continue
-                note = ""
-                if any(change.edit for change in result) and not allow_hinted:
+                row = Row(name, master, snap, tuple(result), "", attached)
+                # Selection planners can reject a locked owner before emitting steps.
+                if any(shape.locked for shape in row._owners()) or (
+                    row.blocked and any(s.locked and _selected(s) for s in snap.shapes)
+                ):
+                    row = Row(name, master, None, (), "locked shape")
+                elif row.steps and not allow_hinted:
                     hinted = fontui.layer_is_hinted(layer)
-                    note = hinted.text() + HINT_NOTE if hinted else ""
-                rows.append(Row(name, master, snap, tuple(result), note, attached))
+                    if hinted:
+                        row = row._replace(note=hinted.text() + HINT_NOTE)
+                rows.append(row)
         self.rows = rows
         self._scope = (
             getattr(self.package(), "id", None),
@@ -300,8 +316,11 @@ class Studio:
         return rows
 
     def attachments(self) -> tuple:
-        """Bind omitted attachments to the complete immutable plan they came from."""
-        return self._scope, tuple(self.rows)
+        """Bind the proposed edits to their owners, ignoring untouched shapes."""
+        return self._scope, tuple(
+            row._replace(snap=row.snap._replace(shapes=row._owners()))
+            for row in self.rows if row.snap and row._executable
+        )
 
     def ghost(self, rows: Sequence[Row]) -> geometry.Overlay | None:
         """Draw the planned outline of the previewed glyph on the preview master; None when there is none."""
@@ -311,7 +330,7 @@ class Studio:
                 row.glyph == shown
                 and row.master == self.master
                 and row.snap is not None
-                and row.steps
+                and row._executable
             ):
                 overlay = geometry.ghost(geometry.simulate(row.snap, row.steps))
                 if self.preview is not None:
@@ -349,7 +368,7 @@ class Studio:
             )
             self._refresh()
             return False
-        pending = [row for row in rows if row.steps and not row.note]
+        pending = [row for row in rows if row._executable]
         if not pending:
             self.say(f"{app}: {no_change(rows)}{_skipped(rows)}")
             self._refresh()
@@ -462,11 +481,12 @@ class Studio:
     ) -> int:
         """Remove PostScript hints from the chosen layers: one ``"<App>: remove hints <glyph>"`` step each."""
         app = self.APP
+        removed = 0
+        pending = []
+        skipped = []
         try:
             chosen, targets = self._names(names), self.targets(all_masters)
-            removed = 0
-            skipped = []
-            for name in chosen:
+            for name in dict.fromkeys(chosen):
                 glyph = self.native_glyph(name)
                 if automatic := _auto_master(glyph):
                     skipped.append(f"{name} ({automatic}): automatic layer")
@@ -478,16 +498,33 @@ class Studio:
                     if note := _protected_note(layer):
                         skipped.append(f"{name} ({master}): {note}")
                         continue
-                    state = fontui.remove_hints(
-                        layer,
-                        f"{app}: remove hints {name}",
-                        glyph=glyph,
-                        commit=self._commit,
-                    )
-                    removed += 0 if state.ps_hints else 1
-        except ERRORS as error:
-            self.say(f"{app}: {error}")
-            return 0
+                    pending.append((name, master, glyph.id, layer.id))
+            for name, master, glyph_id, layer_id in pending:
+                # Each separate Undo step can dispatch native callbacks.
+                glyph = self.native_glyph(name)
+                layer = glyph.findLayer(master)
+                if (
+                    glyph.id != glyph_id
+                    or layer is None
+                    or getattr(layer, "isNull", False)
+                    or layer.id != layer_id
+                    or _protected_note(layer)
+                    or not fontui.layer_is_hinted(layer).ps_hints
+                ):
+                    raise ValueError(f"{name} ({master}) changed. Check the targets again.")
+                state = fontui.remove_hints(
+                    layer, f"{app}: remove hints {name}", glyph=glyph, commit=self._commit
+                )
+                if state.ps_hints:
+                    raise ValueError(f"{name} ({master}): PostScript hints remain.")
+                removed += 1
+        except (*ERRORS, TimeoutError) as error:
+            message = f"{app}: {error}"
+            if removed:
+                message += f" Removed PostScript hints from {plural(removed, 'layer')}. Use Edit > Undo once per layer."
+                self._refresh()
+            self.say(message)
+            return removed
         summary = (
             f"Removed PostScript hints from {plural(removed, 'layer')}."
             if removed
@@ -505,6 +542,9 @@ class Studio:
         mutate: Any,
         read_back: Any,
     ) -> Any:
-        return self.shell.history(
+        result = self.shell.history(
             label, glyphs, mutate, layers=layers, read_back=read_back
         )
+        if result is None or getattr(result, "mismatches", ()):
+            raise RuntimeError(self.shell_status())
+        return result

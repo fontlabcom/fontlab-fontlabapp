@@ -9,8 +9,8 @@ Preview, check the rows, then Deliver. Missing glyphs are added with
 FontLab's Add Glyph (``glyphs.creation``: one Undo step per new glyph,
 the original's route), then every eligible master layer is filled as ONE
 ``Layer Manager: deliver glyphs <subject>`` Undo step through
-``AppShell.history``. Only the destination font is written. The planning,
-master pairing and the ``Delivery`` editor are the original's, verbatim;
+``AppShell.history``. Only the destination font is written. Deliver keeps
+existing glyphs with locked outlines in any destination master.
 Deliver refuses a destination or plan that differs from the Preview
 ("The delivery changed; click Preview again."). Native cross-font Undo
 and Redo are not qualified here (Scriptmix TODO, T29).
@@ -27,6 +27,7 @@ from fontlabapp.core import linked_metrics as links
 
 from .._kerning import Tool
 from .._kerning_ui import Panel, button, check, label as text_label, plural
+from .._records import _locked_outline
 from ._from_font import FromFontPanel, registered_fonts
 from ._modes import ModesPanel
 from ._shared import (
@@ -80,7 +81,7 @@ def master_pairs(
     ]
 
 
-def usable_layer(layer: Any) -> None:
+def usable_layer(layer: Any, *, destination: bool = False) -> None:
     """Refuse content that this cross-font writer cannot retain faithfully."""
     if layer is None or layer.isNull:
         raise ValueError("A master layer is missing.")
@@ -92,6 +93,8 @@ def usable_layer(layer: Any) -> None:
         raise ValueError(
             "Hinted layers cannot be delivered; no hint writer is available."
         )
+    if destination and _locked_outline(layer):
+        raise ValueError("locked destination outline")
     if any(shape.isComponent for shape in layer.shapes):
         raise ValueError(
             "Components cannot be delivered; use plain outlines or FontLab's native Paste."
@@ -196,7 +199,7 @@ def delivery_plan(
                 old = None
                 if job["existing"]:
                     old = existing.findLayer(destination)
-                    usable_layer(old)
+                    usable_layer(old, destination=True)
                     if anchors.duplicated(old, [str(pin.name) for pin in old.anchors]):
                         raise ValueError("Duplicate anchor names in destination")
                     before = anchors.anchor_points(old)
@@ -308,7 +311,7 @@ def deliver(
                 raise RuntimeError(f"FontLab did not keep {job['name']}.")
             for master, shapes, points, metrics in layers:
                 layer = glyph.findLayer(master)
-                usable_layer(layer)
+                usable_layer(layer, destination=True)
                 before = anchors.anchor_points(layer)
                 edits = [("remove", n, None) for n in before if n not in points] + [
                     ("set", n, point)

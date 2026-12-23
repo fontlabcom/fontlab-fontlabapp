@@ -69,6 +69,21 @@ class Catalogue:
         return out
 
 
+def _locked_outline(layer: Any) -> bool:
+    """FontLab reports contentLocked even for ordinary unlocked components."""
+    return any(
+        not shape.isComponent and getattr(shape, "contentLocked", False)
+        for shape in layer.shapes
+    )
+
+
+def _node_state(node: Any) -> int | tuple:
+    state = getattr(node, "nodeState", None)
+    if state is not None:
+        return state & ~0x20  # Ignore selection.
+    return node.isOn(), bool(node.smooth)
+
+
 def _shape_content(shape: Any) -> tuple:
     data = shape.shapeData
     if shape.isComponent:
@@ -76,11 +91,18 @@ def _shape_content(shape: Any) -> tuple:
     else:
         body = tuple(
             (
+                getattr(c, "id", None),
                 getattr(c, "closed", None),
                 getattr(c, "isTT", None),
                 getattr(c, "name", ""),
                 links._matrix(c),
-                tuple((n.x, n.y, n.nodeState & ~0x20, n.name) for n in c.nodes()),
+                tuple(
+                    (
+                        getattr(n, "id", None), n.x, n.y,
+                        _node_state(n), getattr(n, "name", ""),
+                    )
+                    for n in c.nodes()
+                ),
             )
             for c in shape.contours
         )
@@ -89,15 +111,25 @@ def _shape_content(shape: Any) -> tuple:
         for field in ("contentLocked", "excluded", "opacity", "pen", "brush")
     )
     return (
-        shape.id,
-        shape.name,
+        getattr(shape, "id", None),
+        getattr(shape, "name", ""),
         getattr(data, "id", None),
         getattr(data, "name", ""),
-        data.note,
+        getattr(data, "note", ""),
         links._matrix(shape),
         style,
         bool(shape.isComponent),
         body,
+    )
+
+
+def _pin_content(pin: Any) -> tuple:
+    return (
+        str(pin.name), pin.point.x(), pin.point.y(),
+        getattr(pin, "id", None), getattr(pin, "appearance", None),
+        getattr(pin, "anchor", None), getattr(pin, "expressionX", None),
+        getattr(pin, "expressionY", None), getattr(pin, "style", None),
+        getattr(pin, "cloudEnabled", None), getattr(pin, "markEnabled", None),
     )
 
 
@@ -116,10 +148,7 @@ def layer_content(
         if (components if shape.isComponent else contours)
     )
     pins = (
-        tuple(
-            (str(a.name), a.point.x(), a.point.y())
-            for a in getattr(layer, "anchors", ())
-        )
+        tuple(_pin_content(a) for a in getattr(layer, "anchors", ()))
         if anchors
         else ()
     )

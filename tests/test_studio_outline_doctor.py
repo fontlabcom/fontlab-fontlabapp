@@ -257,6 +257,75 @@ def test_fix_when_hinted_then_refused_until_opt_in():
     assert d.shell.calls[-1][0] == "Outline Doctor: delete small contours H"
 
 
+@pytest.mark.parametrize("lock_after_preview", [False, True])
+def test_compatible_fix_when_one_master_hinted_then_only_other_glyph_changes(
+    lock_after_preview,
+):
+    pkg = font(A=same_small, B=same_small)
+    layer(pkg, "A", "Bold").hasHints = True
+    d, remove = doctor(pkg), check("delete_small_contours")
+    rows = d.plan(remove, names=["A", "B"], all_masters=True)
+    assert [r.glyph for r in rows if r.edits and not r.note] == ["B", "B"]
+    if lock_after_preview:
+        layer(pkg, "A", "Bold").isLocked = True  # A remains held back.
+    assert d.fix(remove, names=["A", "B"], all_masters=True, reviewed=rows)
+    assert d.shell.calls[0][2] == [("B", "Regular"), ("B", "Bold")]
+    assert all(len(layer(pkg, "A", m).shapes[0].contours) == 2 for m in pkg.masters)
+
+
+@pytest.mark.parametrize(
+    "target,field",
+    [
+        ("shape", "id"),
+        ("contour", "id"),
+        ("node", "id"),
+        ("node", "name"),
+        ("contour", "name"),
+        ("data", "note"),
+    ],
+)
+def test_deletion_when_reviewed_outline_replaced_or_named_then_refused(target, field):
+    pkg = font(A=same_small)
+    d, remove = doctor(pkg), check("delete_small_contours")
+    reviewed = d.plan(remove, names=["A"], all_masters=True)
+    shape = layer(pkg, "A").shapes[0]
+    contour = shape.contours[1]
+    owners = dict(
+        shape=shape, data=shape.shapeData, contour=contour, node=contour.nodes()[0]
+    )
+    setattr(owners[target], field, 123 if field == "id" else "keep me")
+    assert not d.fix(remove, names=["A"], all_masters=True, reviewed=reviewed)
+    assert not d.shell.calls and "Preview again" in d.status
+    assert len(shape.contours) == 2
+
+
+def test_deletion_ignores_locks_and_changes_on_untouched_shapes():
+    pkg = font(A=same_small)
+    d, remove = doctor(pkg), check("delete_small_contours")
+    layer(pkg, "A").shapes[0].id = 32
+    other = OShape([box(0, 0, 100, pkg.log)])
+    other.contours[0].id = 32  # A contour ID need not identify the edited shape.
+    component = OShape([box(0, 0, 10, pkg.log)], component="B")
+    layer(pkg, "A").shapes.extend((other, component))
+    reviewed = d.plan(remove, names=["A"], all_masters=True)
+    other.contentLocked = True
+    other.contours[0].nodes()[0].x = 5
+    component.contours[0].id = 32
+    component.contours[0].nodes()[0].id = 42
+    assert d.fix(remove, names=["A"], all_masters=True, reviewed=reviewed), d.status
+    assert len(other.contours) == 1 and len(component.contours) == 1
+
+
+@pytest.mark.parametrize("field,value", [("smooth", True), ("on", False)])
+def test_deletion_refuses_changed_node_type_without_raw_state(field, value):
+    pkg = font(A=same_small)
+    d, remove = doctor(pkg), check("delete_small_contours")
+    reviewed = d.plan(remove, names=["A"], all_masters=True)
+    setattr(layer(pkg, "A").shapes[0].contours[1].nodes()[0], field, value)
+    assert not d.fix(remove, names=["A"], all_masters=True, reviewed=reviewed)
+    assert not d.shell.calls
+
+
 def test_fix_when_report_or_refused_or_mismatch_then_false():
     pkg = font(A=same_small)
     d = doctor(pkg)

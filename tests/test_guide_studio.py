@@ -494,6 +494,63 @@ def preview_rewrite(studio, index):
     return studio.a.layers[1 if index == 0 else 0]
 
 
+@pytest.mark.parametrize("index", [0, 1], ids=["copy", "edit"])
+@pytest.mark.parametrize("replaced", ["glyph", "layer"])
+def test_rewrite_refuses_replaced_destination(studio, index, replaced):
+    studio.shell.children[0].mode.setCurrentIndex(1)
+    layer = preview_rewrite(studio, index)
+    original = records(layer)
+    target = studio.a if replaced == "glyph" else layer
+    target.id += 100
+    studio.shell.apply_button.click()
+    assert not studio.history and records(layer) == original
+    assert "Preview again" in studio.shell.status.text()
+
+
+@pytest.mark.parametrize("all_masters", [False, True])
+@pytest.mark.parametrize("lock", [False, True])
+def test_edit_ignores_changes_outside_edited_master(studio, all_masters, lock):
+    studio.shell.tabs.setCurrentIndex(1)
+    if all_masters:
+        studio.shell.children[1].scope.setCurrentIndex(1)
+    layer = preview_rewrite(studio, 1)
+    other = studio.a.layers[1]
+    other.id += 100
+    other.guidelines[0].name = "Changed"
+    other.isLocked = lock
+    studio.shell.apply_button.click()
+    assert len(studio.history) == 1 and records(layer)[0][-1] == "Bar"
+    assert records(other) == [(0, 0, 0, "Changed")]
+
+
+def test_copy_ignores_changes_on_skipped_destination(studio):
+    skipped = studio.b.layers[1]
+    skipped.isLocked = True
+    layer = preview_rewrite(studio, 0)
+    skipped.id += 100
+    skipped.guidelines[0].name = "Changed"
+    studio.shell.apply_button.click()
+    assert len(studio.history) == 1 and len(records(layer)) == 3
+    assert records(skipped) == [(0, 0, 0, "Changed")]
+
+
+def test_edit_reports_missed_reorder_after_notification(studio):
+    shell = studio.shell
+    shell.tabs.setCurrentIndex(1)
+    layer = studio.a.layers[0]
+    old = records(layer)
+    table = shell.children[1].table
+    for row, record in enumerate(reversed(old)):
+        for column, value in enumerate(record, 1):
+            table.item(row, column).setText(str(value))
+    shell.preview_button.click()
+    assert shell.apply_button.isEnabled(), shell.status.text()
+    layer.appendGuidelines = lambda values: layer.guidelines.extend(reversed(values))
+    shell.apply_button.click()
+    assert len(studio.history) == 1 and records(layer) == old
+    assert "Undo" in shell.status.text() and not shell.apply_button.isEnabled()
+
+
 @pytest.mark.parametrize("index", [0, 1, 3], ids=["copy", "edit", "clear"])
 @pytest.mark.parametrize("failure", ["ignored", "duplicate"])
 def test_rewrite_checks_stored_guides_after_notification(studio, index, failure):
