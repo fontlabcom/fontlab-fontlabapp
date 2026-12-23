@@ -104,7 +104,8 @@ assert missing_help(window) == []  # in the test of the tool
   the right. It hides a button that no tab uses and greys it on tabs that do not.
   `set_actions(panel, ..., replaces=[self.refresh_button])` hides a button of the
   tab that does the same; `in_tab=("preview",)` leaves Preview to the tab.
-- Small dialogs start with `panel_root` and end with `panel_footer` from
+- Small dialogs start with `panel_root` and end with `panel_footer` (other buttons,
+  status text, main action, Close) from
   `fontlabapp.qt.compact`.
 
 ## Module map

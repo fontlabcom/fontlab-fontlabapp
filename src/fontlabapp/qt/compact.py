@@ -172,20 +172,15 @@ def panel_root(dialog: Any, color: str = "") -> tuple[Any, Any]:
 
 
 def panel_footer(status: Any, secondary: Sequence[Any], main: Any, close: Any) -> Any:
-    """Status line, then one row: other buttons at the left, main action and Close at the right."""
-    gui = _qt().QtGui
-    footer = gui.QVBoxLayout()
-    footer.setSpacing(SPACING)
-    footer.addWidget(status)
-    row = gui.QHBoxLayout()
+    """One row: other buttons left, the status text, then the main action and Close at the right."""
+    row = _qt().QtGui.QHBoxLayout()
     row.setSpacing(SPACING)
     for button in secondary:
         row.addWidget(button)
-    row.addStretch(1)
+    row.addWidget(status, 1)
     row.addWidget(main)
     row.addWidget(close)
-    footer.addLayout(row)
-    return footer
+    return row
 
 
 def _opted_out(layout: Any) -> bool:

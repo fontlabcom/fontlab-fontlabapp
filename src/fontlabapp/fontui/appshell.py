@@ -78,6 +78,11 @@ def available_geometry(widget: Any) -> Any:
     return QtGui.QApplication.desktop().availableGeometry(widget)
 
 
+def _offers(actions: dict[str, Any], name: str) -> bool:
+    """True when a tab with these ``actions`` wants the footer button ``name``."""
+    return callable(actions.get(name)) and name not in actions.get("in_tab", ())
+
+
 def _tab_title(text: str) -> str:
     """``text`` as Qt shows it literally: a single ``&`` would mark a shortcut and vanish."""
     return text.replace("&&", "&").replace("&", "&&")
@@ -240,19 +245,12 @@ class AppShell(Owned):
             set_help(button, "In the footer", "Use the button below the tabs.")
         self._update_actions()
 
-    def _offered(self, name: str) -> bool:
-        """True when a tab wants the footer button ``name``."""
-        return any(
-            callable(actions.get(name)) and name not in actions["in_tab"]
-            for actions in self._actions.values()
-        )
-
     def _update_actions(self) -> None:
         actions = self._actions.get(value(self.tabs, "currentWidget"), {})
         for name in ("refresh", "preview", "apply"):
-            getattr(self, name + "_button").setVisible(self._offered(name))
-        self.refresh_button.setEnabled(callable(actions.get("refresh")))
-        self.preview_button.setEnabled(callable(actions.get("preview")))
+            button = getattr(self, name + "_button")
+            button.setVisible(any(_offers(tab, name) for tab in self._actions.values()))
+            button.setEnabled(callable(actions.get(name)))
         self.apply_button.setText(actions.get("apply_label", "Apply Changes"))
         ready = actions.get("ready")
         try:

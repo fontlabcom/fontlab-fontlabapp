@@ -151,7 +151,9 @@ def line_edit(
     title: str = "",
     help: str = "",
 ) -> Any:
-    edit = QtGui.QLineEdit(text, owner)
+    edit = QtGui.QLineEdit(owner)
+    if text:
+        edit.setText(text)
     edit.setPlaceholderText(placeholder)
     edit.setAccessibleName(placeholder or text)
     if slot is not None:
@@ -251,7 +253,7 @@ class Panel:
 
     def update_footer(self) -> None:
         """Let the window's Apply button follow what this tab can write now."""
-        update = getattr(self.tool.shell, "_update_actions", None)
+        update = getattr(getattr(self.tool, "shell", None), "_update_actions", None)
         if callable(update):
             update()
 
