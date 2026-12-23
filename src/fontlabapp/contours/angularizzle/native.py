@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any
 
 from fontlabapp import _native
 from fontlabapp.contours.angularizzle._native_records import (
+    _rounded_paths_match,
     clone_shape,
     fixed_fields,
     read_layer,
@@ -359,8 +360,8 @@ class NativeBackend:
         *,
         restore: bool,
         deadline: float,
-    ) -> None:
-        """Stage every replacement before history; poison on any native write error."""
+    ) -> dict[str, LayerSnapshot]:
+        """Stage before history and return verified native snapshots for the next preview."""
         self.check(source, selection=not restore, deadline=deadline)
         required = {row.key for row in source.layers}
         if (
@@ -408,14 +409,20 @@ class NativeBackend:
                         shapes.pop(index)
                     else:
                         shapes[index : index + 1] = [shape]
-                paths, record, _ = read_layer(bound.layer, deadline, staged=shapes)
-                if replacements and paths != new.paths:
+                paths, record, owners = read_layer(bound.layer, deadline, staged=shapes)
+                if paths != new.paths and (
+                    restore
+                    or not replacements
+                    or not _rounded_paths_match(
+                        new.paths, paths, owners, shapes, deadline
+                    )
+                ):
                     raise ValueError(
                         "Angularizzle staged geometry differs from the plan."
                     )
                 if bound.opening:
                     record, linked[old.key] = _linked_plan(bound, shapes, record)
-                expected[old.key] = (record[0], 280, *record[2:])
+                expected[old.key] = paths, (record[0], 280, *record[2:])
         except (ValueError, TimeoutError):
             raise
         except BaseException as error:
@@ -432,14 +439,13 @@ class NativeBackend:
             self._previewed = True
             for bound in self._bound.values():
                 fresh = self._resolve(bound, deadline)
-                planned = next(
-                    (row for row in after if row.key == bound.snapshot.key),
-                    bound.snapshot,
+                key = bound.snapshot.key
+                paths, want = expected.get(
+                    key, (bound.snapshot.paths, bound.fingerprint)
                 )
-                want = expected.get(planned.key, bound.fingerprint)
-                if planned.key in linked and not restore:
+                if key in linked and not restore:
                     try:
-                        links.shift(linked[planned.key], fresh.layer, tolerance=0)
+                        links.shift(linked[key], fresh.layer, tolerance=0)
                     except ValueError as error:
                         raise NativeAdapterError(
                             f"Angularizzle post-write verification failed: {error}"
@@ -447,14 +453,14 @@ class NativeBackend:
                     matches = fixed_fields(fresh.fingerprint) == fixed_fields(want)
                 else:
                     matches = (
-                        fresh.snapshot.paths == planned.paths
-                        and fresh.fingerprint == want
+                        fresh.snapshot.paths == paths and fresh.fingerprint == want
                     )
                 if not matches:
                     raise NativeAdapterError(
                         "Angularizzle post-write verification failed; native data changed. Review history before reopening."
                     )
                 bound.fingerprint, bound.history = fresh.fingerprint, fresh.history
+                bound.snapshot = fresh.snapshot
             if (
                 self._context_now(deadline) != self._context
                 or self._dependencies(
@@ -469,13 +475,12 @@ class NativeBackend:
                 self._bound[key].glyph_name: geometry.formulas
                 for key, geometry in linked.items()
             }
-            for new in after:
-                self._bound[new.key].snapshot = new
         except BaseException as error:
             self.poisoned = True
             self.error = str(error)
             raise
         self.recovery = ()
+        return {key: self._bound[key].snapshot for key in expected}
 
 
 __all__ = ["NativeAdapterError", "NativeBackend"]

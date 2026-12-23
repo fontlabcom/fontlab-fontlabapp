@@ -2,6 +2,66 @@
 this_file: WORK.md
 ---
 
+## 2026-12-23 — Issue 280, T35 Angularizzle on stored outlines
+
+Angularizzle compares generated segments in order and maps each position
+difference through the owning shape's inverse linear transform. Only new
+geometry may differ by half a local unit per axis plus 1e-9. After publication
+it checks the staged paths and fingerprint exactly, allowing the existing
+common horizontal shift for linked metrics. The next Process checks the
+verified stored snapshot and samples the original input. Restore uses the
+opening clone even when the last preview has identical coordinates but
+different raw flags. The colour mark remains.
+
+The shared shape record ignores regenerated component contour and node IDs.
+It retains component coordinates, flags, names, references and placement,
+including on linked layers. Real outline IDs remain in the fingerprint.
+The Background tools consume the same record.
+
+### Audit of both failure modes
+
+Paths are relative to `src/fontlabapp/`.
+
+| Place | Verdict |
+|---|---|
+| `contours/angularizzle/` | Fixed staging, readback, repeat Process, exact Restore and component fingerprints. |
+| `studios/shape_generators/angular.py` | Refresh counts from stored results after Process, discard and Restore. |
+| `studios/shape_generators/app.py`, `panel.py` | Host and dispatch to operation-specific editors. No separate node comparison. |
+| `studios/shape_generators/comb.py`, `sandblast.py` | Both already compare contour sizes, on-curve status and local coordinates within half a unit per axis. |
+| `studios/shape_generators/medial.py`, `myanmar.py` | The shared glyph copy writer checks contour counts and widths. |
+| `studios/shape_generators/sansomatic.py` | Checks shape and contour counts and advance. |
+| `studios/_contours.py` | Already checks local axes separately and component matrices independently. |
+| `studios/transform_studio/` | Fixed scaled and diagonal rounding for node moves and baked transforms. Capture local positions before linked updates, then verify placement. Component snapshots exclude derived contours. Align & Nudge shares this route. |
+| `studios/outline_doctor/` | Checks counts, flags, grid positions or coincident handles. Delete Close Points compares surviving originals exactly. No component contour identities. |
+| `contours/raise_ascender/` | Fixed exact fractional setter comparison. Skip unchanged nodes and verify moved nodes locally. The existing final check already uses the staged clone. |
+| `contours/nodes/duplicator/` | Restores captured coordinates after insertion rounds them. Keep exact copy verification and own-node identities. |
+| `contours/transform/` | Already checks baked positions per axis. Component transforms are checked separately. |
+| `contours/selection/`, including its panel | Selection changes only. Identity checks use own paths. |
+| `contours/affine.py`, `extent.py`, `reflect.py` | Detached computation or measurement only. |
+| `contours/copy.py`, `writer.py`, `panel/` | Copy construction, metadata repair and shared dispatch. No separate exact fractional readback. |
+| `contours/dangerous_offcurves/`, `near_miss/`, `point_counts/`, `svg_path/` | Inspect own geometry and skip component contours in repeat reads. |
+| `contours/nodes/coordinates.py`, `nodes_near_zones/`, `open_contours/` | Measurements, reports or glyph selection only. |
+
+### Offline verification
+
+Rounding new nodes and regenerating component IDs in the doubles exposed
+31 failures before the fix. All 90 Angularizzle native-double tests passed
+afterwards. A separate Qt affine check covered the reported S coordinate,
+four transforms including shear and reflection, and both half-unit limits.
+The two focused runs passed 1,904 and 196 tests. Statement coverage reached
+96–100% on all nine changed production modules. Ruff 0.14.10 F821 passed.
+Independent review found no remaining blockers. Live FontLab verification
+on S and quotesinglbase remains open.
+
+Full offscreen arm64 Python 3.11 runs used the same existing environment
+with `python -B -m pytest -q -p no:cacheprovider --tb=short`. Passes rose
+from 18,251 to 18,266. Both runs had 15 failures, 8 errors and 22 skips.
+All 23 failing test IDs and causes matched. Eleven passed separately with
+Markdown and editable Fontport in an existing cached environment. The
+other failures concern the Geometry Audit API map and tab width, lifecycle
+source hash and generated shim. All eight errors concern the UI B09 reader
+source hash.
+
 ## 2026-12-23 — Issue 280, T34 element transform history
 
 After history initialisation, `core.history.glyphs.commit` now captures stale

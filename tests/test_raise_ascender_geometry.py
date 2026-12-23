@@ -125,6 +125,26 @@ def test_actual_affine_map_own_quadratic_controls_and_component_nonexpansion():
     assert clone.contours[0].isTT and clone.contours[0].closed
 
 
+def test_staged_move_allows_only_half_a_unit_in_shape_space(monkeypatch):
+    layer = fixture(G.QTransform(2, 0, 0, 2, 3, 5))
+    points, *_ = geometry.read(layer, deadline())
+    step = plan((Layer("a", 1010, points),), 3)[0]
+
+    def store(node, value):
+        x, y = value
+        node.xy = (round(x), round(y) + error)
+
+    monkeypatch.setattr(Node, "position", Node.position.setter(store))
+    error = 0
+    _, shapes = geometry.prepare(
+        layer, step, tuple(layer.shapes), NS(QtCore=C), deadline()
+    )
+    assert shapes[0].contours[0].nodes()[1].position.y() == 522
+    error = 1
+    with pytest.raises(ValueError, match="coordinate setter"):
+        geometry.prepare(layer, step, tuple(layer.shapes), NS(QtCore=C), deadline())
+
+
 def test_repeated_staged_changes_use_previous_detached_shape_not_attached_original():
     layer = fixture()
     points, *_ = geometry.read(layer, deadline())

@@ -60,7 +60,7 @@ class Backend(Protocol):
         *,
         restore: bool,
         deadline: float,
-    ) -> None: ...
+    ) -> dict[str, LayerSnapshot] | None: ...
 
 
 def parse_plane(text: str) -> int:
@@ -141,14 +141,15 @@ class Session:
             draft[opening.key] = _plan(original, plane, keep_detail, deadline)
         self.backend.check(self.source, selection=True, deadline=deadline)
         _check_deadline(deadline)
-        self.backend.apply(
+        stored = self.backend.apply(
             self.source,
             tuple(self.current.values()),
             tuple(draft.values()),
             restore=False,
             deadline=deadline,
         )
-        self.current, self.processed = draft, True
+        self.current = draft if stored is None else stored
+        self.processed = True
         self.closed = self.batch
         return True
 

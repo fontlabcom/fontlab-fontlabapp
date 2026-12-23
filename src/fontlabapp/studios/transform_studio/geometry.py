@@ -26,6 +26,7 @@ from collections.abc import Iterable, Sequence
 from typing import NamedTuple
 
 from fontlabapp.core import linked_metrics as links
+from fontlabapp.core.outline import _within_node_rounding
 
 Affine = tuple[float, float, float, float, float, float]
 IDENTITY: Affine = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
@@ -384,6 +385,24 @@ def ghost(layer: Layer) -> Overlay:
             )
             contours.append(OverlayContour(points, contour.closed))
     return Overlay(tuple(contours))
+
+
+def _stored_plan(expected: Layer, actual: Layer, steps: Sequence[tuple]) -> Layer | None:
+    """Check only written nodes before linked metrics can move the layer."""
+    moved = {step[1:4] for step in steps if step[0] == "node"}
+    baked = {step[1] for step in steps if step[0] == "shape" and step[3]}
+    rounded = []
+    for s, (want, got) in enumerate(zip(expected.shapes, actual.shapes)):
+        for c, (left, right) in enumerate(zip(want.contours, got.contours)):
+            for i, (p, q) in enumerate(zip(left.nodes, right.nodes)):
+                if s not in baked and (s, c, i) not in moved:
+                    continue
+                if (p.x, p.y) == (q.x, q.y):
+                    continue
+                if not _within_node_rounding(q.x - p.x, q.y - p.y):
+                    return None
+                rounded.append(("node", s, c, i, q.x, q.y, None))
+    return simulate(expected, rounded) if rounded else expected
 
 
 def verify(

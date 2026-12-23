@@ -136,6 +136,42 @@ def test_geometry_when_simulated_then_ghost_and_verify_report_differences():
     assert any("advance" in p for p in problems)
 
 
+@pytest.mark.parametrize("linked", [False, True])
+def test_apply_when_scaled_nodes_round_then_check_each_local_axis(linked):
+    from PySide6.QtGui import QTransform
+
+    pkg = Package()
+    pkg.add("R", lambda log: [NShape([square(log, rounding=True)], log=log)])
+    layer = pkg.layer("R")
+    layer.shapes[0].transform = QTransform(2, 0, 1, 3, 5, 6)
+    if linked:
+        layer.metricsLeft = "=H"
+
+    def move(name, master, snap):
+        return [_geo().Change("n", "", "", (("node", 0, 0, 0, 2.5, -1.5, None),))]
+
+    s = studio(pkg)
+    assert s.apply("nudge", move, ["R"]), s.status
+    assert (layer.nodes()[0].x, layer.nodes()[0].y) == (2, -2)
+
+
+def test_apply_when_scaled_down_then_glyph_distance_cannot_hide_local_damage(monkeypatch):
+    from PySide6.QtGui import QTransform
+
+    pkg = package()
+    layer = pkg.layer("A")
+    layer.shapes[0].transform = QTransform.fromScale(0.25, 0.25)
+    native = importlib.import_module(f"{PKG}.native")
+    monkeypatch.setattr(native, "write", lambda layer, steps: None)
+
+    def move(name, master, snap):
+        return [_geo().Change("n", "", "", (("node", 0, 0, 0, 0.51, 0, None),))]
+
+    s = studio(pkg)
+    assert not s.apply("nudge", move, ["A"])
+    assert "rounding tolerance" in s.status
+
+
 def test_anchor_steps_when_moved_near_origin_then_problem():
     g = _geo()
     layer = g.Layer(anchors=(("top", 1, 1),))
