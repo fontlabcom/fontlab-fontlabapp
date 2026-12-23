@@ -174,3 +174,30 @@ def test_execute_when_invalid_profile_then_refuses_before_any_native_access():
 
     with pytest.raises(ValueError, match="profile"):
         execute("invalid", native=Forbidden(), qt=Forbidden(), report=False)
+
+
+@pytest.mark.parametrize("mode", ["current", "handles", "all"])
+@pytest.mark.parametrize("mask", [False, True])
+def test_execute_when_embedded_background_replaces_preview_then_no_history(mode, mask):
+    from copy import deepcopy
+    from fontlabapp.masters.layers.selection import LayerOccurrence
+
+    owned, native, qt, calls, contour, provider, selected = host(mode)
+    glyph, layer = owned.bound[30]
+    expected = capture(mode, monotonic() + 2, native, provider)
+    background = deepcopy(layer)
+    background.isGeometryView = True
+    background.isMaskLayer = mask
+    selected.occurrences = (LayerOccurrence(glyph.package, glyph, background, 0, 0),)
+    with pytest.raises(ValueError, match="foreground|preview changed"):
+        execute(mode, native=native, qt=qt, provider=provider, expected=expected)
+    assert not calls and not glyph.events and not layer.events and not background.events
+    assert len(contour.nodes()) == 1
+    if mode == "all":
+        with pytest.raises(ValueError, match="foreground"):
+            capture(mode, monotonic() + 2, native, provider)
+    else:
+        expected = capture(mode, monotonic() + 2, native, provider)
+        execute(mode, native=native, qt=qt, provider=provider, expected=expected)
+        assert len(contour.nodes()) == 1 and not layer.events
+        assert len(background.shapes[0].contours[0].nodes()) > 1

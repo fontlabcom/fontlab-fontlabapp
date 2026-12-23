@@ -13,7 +13,11 @@ from time import monotonic
 from typing import Any
 
 from fontlabapp import _native
-from fontlabapp.masters.layers.selection import capture as selected_layers
+from fontlabapp.masters.layers.selection import (
+    _geometry_view,
+    _require_foreground,
+    capture as selected_layers,
+)
 from fontlabapp.contours.nodes.duplicator.model import Layer, Node, Path, Source
 from fontlabapp.qt.safe import qt_list
 
@@ -243,6 +247,7 @@ def capture(
     package = first.package
     bound = {} if mode == "all" else {int(first.layer.id): (first.glyph, first.layer)}
     if mode == "all":
+        _require_foreground(selected.occurrences)
         for occurrence in selected.occurrences:
             if int(occurrence.package.id) != int(package.id):
                 raise ValueError("Selected occurrences cross fonts.")
@@ -312,7 +317,7 @@ def capture(
         any_selection,
     )
     selection_facts = tuple(
-        (o.package_id, o.glyph_id, o.layer_id, o.block_id, o.index)
+        (o.package_id, o.glyph_id, o.layer_id, o.block_id, o.index, _geometry_view(o))
         for o in selected.occurrences
     )
     check(deadline)

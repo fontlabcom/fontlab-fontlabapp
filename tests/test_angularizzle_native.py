@@ -1224,3 +1224,11 @@ def test_linked_angularizzle_rejects_independent_damage(host, damage):
     with pytest.raises(NativeAdapterError, match="verification"):
         session.process("100", True)
     assert host.backend.poisoned
+
+
+def test_process_refuses_embedded_background_switch(host):
+    session = Session(host.backend)
+    host.selection.occurrences[0].layer = NS(id=host.layer.id, isGeometryView=True)
+    with pytest.raises(ValueError, match="Select the foreground layer first"):
+        session.process("80", True)
+    assert not host.layer.events

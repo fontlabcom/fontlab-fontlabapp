@@ -143,14 +143,16 @@ class NativeBackend:
         self._previewed = False
 
     def _selection(self, deadline: float) -> Any:
+        from fontlabapp.masters.layers.selection import _require_foreground, capture
+
         _check_deadline(deadline)
         if self.provider is None:
-            from fontlabapp.masters.layers.selection import capture
-
             selection = capture(deadline, editing=True)
         else:
             selection = self.provider(deadline)
         _check_deadline(deadline)
+
+        _require_foreground(selection.occurrences)
         return selection
 
     def _context_now(self, deadline: float) -> tuple:

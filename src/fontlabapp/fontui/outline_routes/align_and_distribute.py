@@ -51,6 +51,7 @@ from time import monotonic
 from types import SimpleNamespace
 from typing import Any
 
+from fontlabapp.masters.background.mask import is_view
 from fontlabapp.qt.help import set_help
 
 import fontlabapp.contours.affine as affine  # noqa: PLR0402
@@ -232,7 +233,7 @@ def plan_layer(
     )
     if not has_nodes and not has_components:
         return []
-    if layer.isLocked or layer.isMaskLayer or layer.isService:
+    if layer.isLocked or (layer.isMaskLayer and not is_view(layer)) or layer.isService:
         return [kept("layer", "locked or non-body layer")]
     groups, notes = node_groups(layer, all_nodes, distribute)
     if not distribute and not all_nodes:
@@ -388,6 +389,7 @@ class GeometryPanel(outline_panel.panel_type()):
         """Capture once per scan or action; never from a control-change preview."""
         selected = layer_selection.capture(monotonic() + 2, editing="outline")
         self.validate_selection(selected)
+        self._bind_backgrounds(selected.occurrences)
         self.layer_keys = {(i.glyph.name, i.layer.name) for i in selected.occurrences}
         self.layer_names = list(
             dict.fromkeys(i.layer.name for i in selected.occurrences)
@@ -396,6 +398,8 @@ class GeometryPanel(outline_panel.panel_type()):
 
     def chosen_masters(self) -> list[str]:
         """Use cached editor layers or every declared master."""
+        if self.scope.currentIndex == 1 and self._backgrounds:
+            raise ValueError("Choose Selected layers to edit a background.")
         return (
             list(self.masters)
             if self.scope.currentIndex == 1

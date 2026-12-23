@@ -52,6 +52,16 @@ class LayerOccurrence:
             object.__setattr__(self, name, value)
 
 
+def _geometry_view(item: LayerOccurrence) -> bool:
+    return item.geometry_view if hasattr(item, "geometry_view") else is_view(item.layer)
+
+
+def _require_foreground(occurrences: tuple[LayerOccurrence, ...]) -> None:
+    """Name-based master lookup cannot address an embedded background."""
+    if any(_geometry_view(item) for item in occurrences):
+        raise ValueError("Select the foreground layer first.")
+
+
 @dataclass(frozen=True)
 class LayerSelection:
     """Document context separate from occurrence selection; retain native owners."""

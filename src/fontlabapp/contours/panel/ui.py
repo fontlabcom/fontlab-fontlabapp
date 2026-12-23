@@ -12,7 +12,10 @@ their modules, never through names copied at import, so a replaced function
 """
 
 from collections.abc import Callable
+from time import monotonic
 from typing import Any
+
+import fontlabapp.masters.layers.selection as layer_selection
 
 import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
 import fontlabapp.contours.writer as outline_writer  # noqa: PLR0402 - the package __getattr__ is native
@@ -255,8 +258,27 @@ class OutlinePanel(QtGui.QDialog):
         """Subclass hook: return the write strategy."""
         raise NotImplementedError
 
+    def _bind_backgrounds(self, occurrences: tuple) -> None:
+        """Keep selected background views out of foreground name resolution."""
+        views = [item for item in occurrences if layer_selection._geometry_view(item)]
+        if self.scope.currentIndex == 1 or len(views) != len(occurrences):
+            layer_selection._require_foreground(occurrences)
+        ids = frozenset((item.glyph.id, item.layer.id) for item in views)
+        if self._background_ids is not None and ids != self._background_ids:
+            layer_selection._require_foreground(occurrences)
+            raise ValueError("The background changed. Reload selection.")
+        self._background_ids = ids
+        self._backgrounds = {
+            (item.glyph.name, item.layer.name): item.layer for item in views
+        }
+
     def chosen_masters(self) -> list[str]:
         """Masters in scope: current or all."""
+        try:
+            selected = layer_selection.capture(monotonic() + 2, editing="outline")
+        except TimeoutError as error:
+            raise ValueError(str(error)) from error
+        layer_selection._require_foreground(selected.occurrences)
         if self.scope.currentIndex == 0:
             return [self.current_master]
         return list(self.masters)
@@ -301,6 +323,8 @@ class OutlinePanel(QtGui.QDialog):
             found = (self.package.findName(n) for n in scripting.names_selected_names())
             self.glyphs = [glyph for glyph in found if glyph is not None]
             self.facts = history.scan_auto_facts(self.package)
+        self._backgrounds = None
+        self._background_ids = None
         self.on_reload()
         self.refresh()
 
@@ -332,6 +356,7 @@ class OutlinePanel(QtGui.QDialog):
                     self.chosen_masters(),
                     self.planner(),
                     self.facts,
+                    backgrounds=self._backgrounds,
                     **self.options(),
                 )
             except (ValueError, RuntimeError) as error:
@@ -450,7 +475,12 @@ class OutlinePanel(QtGui.QDialog):
             facts = history.scan_auto_facts(package)
             options = self.options()
             plan = outline_writer.collect(
-                glyphs, self.chosen_masters(), self.planner(), facts, **options
+                glyphs,
+                self.chosen_masters(),
+                self.planner(),
+                facts,
+                backgrounds=self._backgrounds,
+                **options,
             )
             if plan.problems:
                 raise ValueError(plan.problems[0])
@@ -470,6 +500,7 @@ class OutlinePanel(QtGui.QDialog):
                 facts,
                 self.editor(),
                 allow_bases=options["allow_bases"],
+                linked_geometry=not self._backgrounds,
             )
         except (ValueError, RuntimeError, TimeoutError) as error:
             self.slot_error = repr(error)

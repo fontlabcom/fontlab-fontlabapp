@@ -2,6 +2,25 @@
 this_file: WORK.md
 ---
 
+## 2026-12-23 — Issue 280, T40
+
+Align and Overlap bind selected background views directly. A foreground
+preview followed by a switch to an embedded background stops before history.
+Master-only outline actions, Angularizzle and all-layer duplication require
+foreground. Duplicate Nodes and Two Handles compare the captured view on
+Apply. Unicase uses the shared plural helper for glyphs and layers.
+
+Offline regressions failed before the fixes. The focused run passed 1,299
+tests with six skips. All 19 targeted cases passed after the final adjustment.
+Independent review, Ruff F821 and diff checks passed.
+
+Ran `./test.sh -q` once with existing Python 3.11 and editable sources on
+PYTHONPATH in place of uv editable installs. 18,421 passed, 22 skipped,
+13 failed and eight setup errors. Lifecycle, shim generation and the eight
+B09 reader errors match T38. Eleven additional failures involved Markdown
+and isolated batch children. All 85 tests across the four affected files
+passed in the cached App test environment. Native behavior remains untested.
+
 ## 2026-12-23 — Issue 280, T38, review 15 findings 5–8
 
 Source paths start at `src/fontlabapp/`. Test files are in `tests/`.

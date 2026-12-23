@@ -189,9 +189,6 @@ class SelectionPanel(outline_panel.panel_type()):
 
     def chosen_masters(self) -> list[str]:
         """Use exact selected editor layers, or all declared masters."""
-        if self.scope.currentIndex == 1:
-            self.current_layers = None
-            return list(self.masters)
         try:
             selected = layer_selection.capture(monotonic() + 2.0, editing="outline")
         except TimeoutError as error:
@@ -203,6 +200,10 @@ class SelectionPanel(outline_panel.panel_type()):
             raise ValueError(
                 "Selected layers belong to another font; reload selection."
             )
+        self._bind_backgrounds(selected.occurrences)
+        if self.scope.currentIndex == 1:
+            self.current_layers = None
+            return list(self.masters)
         self.current_layers = {
             (item.glyph.name, item.layer.name) for item in selected.occurrences
         }
