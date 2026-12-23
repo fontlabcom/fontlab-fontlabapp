@@ -51,7 +51,7 @@ class Page(HTMLParser):
 # Reviewed guide text. Update a hash only after you check the changed guide:
 # API map rows and domain counts against each module's __all__ (2026-12-23, 1048 modules).
 GUIDE_BODY_HASHES = {
-    "api-map": "1850f0747bc04228bd6cc3023a81ec37e034dede721fe2b7da72251e8fe60f4f",
+    "api-map": "ea1b109cd86320e1a505d2af4895e373f2f2ea79ac135dbc146dabce6eafd4d5",
     "background-family": "e21974446c96e2b62eb979de69e117993399cad99f0ec1a5887e81ec1bca5f11",
 }
 

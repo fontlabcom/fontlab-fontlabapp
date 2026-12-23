@@ -3,15 +3,19 @@
 """Backups tab, Use as master mode: the Scriptmix "Use Layer As Master" (Scripts/Masters/).
 
 Swap the roles of a chosen layer and the master layer it belongs to by
-renaming only: the old master layer becomes "<Master>@ HH:MM:SS, DD/MM/YY",
+renaming only: the old master layer becomes "<Master> backup HH:MM:SS, DD/MM/YY",
 the chosen layer takes the master name, and their masks follow FontLab's
-mask-name rule. The naming and swap planning (``mask_name_for``,
-``plan_swap``, ``_mask_of``) are the original's, verbatim, and every
-original refusal is kept. Host-mode deviation (disclosed): the original
+mask-name rule. ``mask_name_for`` is the original's, verbatim,
+and every original refusal is kept. The original wrote
+"<Master>@ <time>", but FontLab 9.2 cuts a layer name at "@" on Undo and
+Redo, which left two master layers. The backup name now follows the shared
+rule (``masters.inspect.model.backup_layer_name``). Old "@" backups in the
+glyphs are first renamed to plain backup names in an Undo step of their own,
+because Undo restores every layer of a glyph. Host-mode deviation (disclosed): the original
 promoted the layer selected in a Glyph window; here the tab lists the
 selected glyphs' layers that belong to a master but are not its master
 layer, and the "Layer" choice names the layer to promote. Use as master
-writes all renames as ONE ``Layer Manager: use as master <subject>`` Undo
+writes the swap as ONE ``Layer Manager: use as master <subject>`` Undo
 step through ``AppShell.history`` (names put back on failure, as the
 original did).
 """
@@ -51,6 +55,21 @@ def mask_name_for(layer_name: str, masters: Sequence[str]) -> str:
     return f"mask.{layer_name}"
 
 
+def _plain_backup(
+    master: str, taken: Collection[str], suffix: str, masters: Sequence[str]
+) -> str:
+    """A shared-rule backup name without "@" whose mask name is free as well."""
+    owners = [name[5:] for name in taken if name.lower().startswith("mask.")]
+    return masters_api.backup_layer_name(master, [*taken, *owners], suffix, masters)
+
+
+def master_of(name: str, masters: Sequence[str]) -> str | None:
+    """The master of an alternate layer, or of a plain or old "@" backup."""
+    return masters_api.associated_master(name, masters) or masters_api.backup_master(
+        name, masters
+    )
+
+
 def plan_swap(
     master: str,
     chosen: str,
@@ -66,11 +85,7 @@ def plan_swap(
     Raise ValueError when a new name would clash. Names are compared without case.
     """
     used = {name.lower() for name in taken}
-    backup = f"{master}@ {stamp}"
-    number = 2
-    while backup.lower() in used or mask_name_for(backup, masters).lower() in used:
-        backup = f"{master}@ {stamp} ({number})"
-        number += 1
+    backup = _plain_backup(master, taken, stamp, masters)
     steps = []
     if masks[0]:
         steps.append(
@@ -126,7 +141,7 @@ def candidates(glyphs: Sequence[Any], masters: Sequence[str]) -> list[str]:
     for glyph in glyphs:
         for layer in glyph.layers:
             name = str(layer.name)
-            master = masters_api.associated_master(name, masters)
+            master = master_of(name, masters)
             if (
                 master is not None
                 and name != master
@@ -135,6 +150,34 @@ def candidates(glyphs: Sequence[Any], masters: Sequence[str]) -> list[str]:
             ):
                 found.add(name)
     return sorted(found)
+
+
+def _without_at(
+    glyph: Any, taken: Sequence[str], masters: Sequence[str]
+) -> list[tuple[Any, str]]:
+    """[(layer or mask, plain name)] for the old "@" backups of ``glyph``."""
+    renames, used = [], list(taken)
+    for layer in glyph.layers:
+        name = str(layer.name)
+        if (
+            "@" not in name
+            or layer.isMaskLayer
+            or layer.isService
+            or layer.autoLayer
+            or layer.isLocked
+        ):
+            continue
+        master = masters_api.backup_master(name, masters)
+        if master is None:
+            continue
+        suffix = name.split("@", 1)[1].replace("@", "_").strip() or "old"
+        plain = _plain_backup(master, used, suffix, masters)
+        used.append(plain)
+        mask = mask_api.separate(layer)
+        if mask is not None:
+            renames.append((mask, mask_name_for(plain, masters)))
+        renames.append((layer, plain))
+    return renames
 
 
 def plan_layers(
@@ -154,7 +197,7 @@ def plan_layers(
         chosen = glyph.findLayer(layer_name)
         if not _valid(chosen):
             continue
-        master = masters_api.associated_master(layer_name, masters)
+        master = master_of(layer_name, masters)
         if master is None:
             raise ValueError(
                 f"Layer '{layer_name}' of '{glyph_name}' belongs to no master."
@@ -182,10 +225,11 @@ def plan_layers(
                     f"Layer '{layer.name}' has an image layer; not supported."
                 )
         old_mask, new_mask = _mask_of(old, masters), _mask_of(chosen, masters)
+        taken = [str(x.name) for x in glyph.layers]
         steps = plan_swap(
             master,
             layer_name,
-            [str(x.name) for x in glyph.layers],
+            taken,
             stamp,
             masters,
             (old_mask is not None, new_mask is not None),
@@ -196,39 +240,55 @@ def plan_layers(
             "master mask": old_mask,
             "chosen mask": new_mask,
         }
-        jobs.append({"glyph": glyph, "steps": steps, "targets": targets})
+        first = _without_at(glyph, [*taken, *(new for _, _, new in steps)], masters)
+        jobs.append(
+            {"glyph": glyph, "steps": steps, "targets": targets, "first": first}
+        )
     return jobs
 
 
 def apply_renames(
     tool: Any, jobs: Sequence[dict[str, Any]], title: str = TITLE
 ) -> dict[str, Any] | None:
-    """Rename all planned layers in ONE Undo step; restore the names on failure (the original's).
+    """Swap all planned layers in ONE Undo step; None when refused.
 
-    The step goes through ``tool.shell.history`` titled ``title`` with
-    every renamed layer as a target (None when refused).
+    Old "@" backups first lose the "@" in a step named ``Before <title>``, so
+    that Undo of the swap brings back names FontLab can restore.
     """
-    layers = [t for job in jobs for t in job["targets"].values() if t is not None]
-    glyphs = [job["glyph"] for job in jobs]
+    legacy = [(job["glyph"], job["first"]) for job in jobs if job.get("first")]
+    if legacy and _rename(tool, legacy, f"Before {title}") is None:
+        return None
+    swaps = [
+        (job["glyph"], [(job["targets"][role], new) for role, _, new in job["steps"]])
+        for job in jobs
+    ]
+    return _rename(tool, swaps, title)
+
+
+def _rename(
+    tool: Any, work: Sequence[tuple[Any, list[tuple[Any, str]]]], title: str
+) -> dict[str, Any] | None:
+    """One Undo step of (layer, new name); put the names back on failure (the original's)."""
+    pairs = [pair for _, renames in work for pair in renames]
 
     def mutate() -> Sequence[Any]:
         done: list[tuple[Any, str]] = []
         try:
-            for job in jobs:
-                for role, old, new in job["steps"]:
-                    layer = job["targets"][role]
-                    layer.name = new
-                    done.append((layer, old))
-                    if str(layer.name) != new:
-                        raise RuntimeError(
-                            f"FontLab kept the name '{layer.name}' instead of '{new}'."
-                        )
+            for layer, new in pairs:
+                old = str(layer.name)
+                layer.name = new
+                done.append((layer, old))
+                if str(layer.name) != new:
+                    raise RuntimeError(
+                        f"FontLab kept the name '{layer.name}' instead of '{new}'."
+                    )
         except Exception:
             for layer, old in reversed(done):
                 layer.name = old
             raise
         return ()
 
+    layers, glyphs = [layer for layer, _ in pairs], [glyph for glyph, _ in work]
     done = commit(tool, title, layers, glyphs, mutate)
     return None if done is None else result_dict(done)
 
@@ -239,7 +299,7 @@ class UseMasterPanel(PlanTab):
     ACTION = "Use as master"
     APPLY_HELP = (
         "Renames the chosen layer as the master in each listed glyph and keeps the old master with a dated name. "
-        "All renames use one Undo step."
+        "The swap is one Undo step. Old backups with @ in the name are renamed first, as a separate step."
     )
     HEADERS = ("Glyph", "Role", "Layer", "Renamed to")
     NO_FONT_TEXT = "Select a glyph first."
@@ -318,9 +378,15 @@ class UseMasterPanel(PlanTab):
         )
         if captured is None:
             return None
-        return append_note("; ".join(f"{job['glyph'].name}: '{job['steps'][-1][1]}' is now the master layer"
-                                     for job in items), captured)  # fmt: skip
+        text = "; ".join(f"{job['glyph'].name}: '{job['steps'][-1][1]}' is now the master layer"
+                         for job in items)  # fmt: skip
+        if any(job["first"] for job in items):
+            text += (
+                ". The @ was first removed from old backup names. Undo only one step: "
+                "FontLab cuts layer names at @ when it undoes that rename"
+            )
+        return append_note(text, captured)
 
 
-__all__ = ["STAMP_FORMAT", "TITLE", "UseMasterPanel", "apply_renames", "candidates", "mask_name_for", "plan_layers",
+__all__ = ["STAMP_FORMAT", "TITLE", "UseMasterPanel", "apply_renames", "candidates", "mask_name_for", "master_of", "plan_layers",
            "plan_swap"]  # fmt: skip

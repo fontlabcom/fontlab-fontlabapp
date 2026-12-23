@@ -25,6 +25,9 @@ this_file: CHANGELOG.md
 - Transform and Slant leave a glyph with components alone, and say why, when FontLab places its components by anchors or when its base glyph is selected too. Before, the change could be applied twice.
 - Commands on hundreds of selected glyphs no longer freeze FontLab: the selection is scanned once per action, not once per glyph.
 - The first edit in a freshly opened font is written correctly: element and component offsets that FontLab rounds no longer count as a failed write.
+- Use as master in Layer Manager names the old master `<Master> backup <time>`, without `@`. FontLab 9.2 cuts layer names at `@` on Undo and Redo, which could leave two master layers. Old `@` backups are still recognised; they get a plain name in a separate step first.
+- Stickers are found and removed again. FontLab 9.2 returns the element type as text, not as a number.
+- Node Editor: a second Preview after Apply works at once. Apply names both glyphs and refuses when the selection moved to another glyph after the preview.
 - Vertical Metrics lists masters in font order.
 - Glyph and text previews draw with FontLab's own Qt; reports no longer crash on `QObject` and `fontMetrics`.
 - The documentation site builds again: outdated test values are updated and repeated rows in the API map are removed.

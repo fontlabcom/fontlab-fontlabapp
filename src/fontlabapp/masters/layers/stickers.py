@@ -16,6 +16,21 @@ from fontlabapp import _native
 from fontlabapp.core import scripting
 
 
+def is_sticker(shape: Any) -> bool:
+    """Whether ``shape`` is a sticker; ``shapeType`` can be the enum name or its number.
+
+    FontLab 9.2 returns the text ``"ShapeSticker"``. A number is compared with
+    ``fontlab.ShapeType``. Scriptmix's Start From Scratch uses this check too.
+    """
+    kind = shape.shapeType
+    if isinstance(kind, str):
+        return kind.strip() == "ShapeSticker"
+    for name, number in _native("fontlab").ShapeType.items():
+        if str(name).strip() == "ShapeSticker":
+            return kind == number
+    raise ValueError("FontLab does not expose the ShapeSticker enum.")
+
+
 @dataclass(frozen=True)
 class Row:
     """One sticker-bearing layer. An embedded mask shares its owner's ID."""
@@ -68,11 +83,6 @@ def _layers(glyph: Any, masters: set[str] | None) -> Iterator[tuple[Any, str]]:
 def _scan(
     package: Any, names: tuple[str, ...] | None, masters_only: bool
 ) -> tuple[Preview, history.AutoFacts, dict[Row, tuple[Any, Any, list[Any]]]]:
-    for key, kind in _native("fontlab").ShapeType.items():
-        if str(key).strip() == "ShapeSticker":
-            break
-    else:
-        raise ValueError("FontLab does not expose the ShapeSticker enum.")
     facts = history.scan_auto_facts(package)
     masters = set(package.masters) if masters_only else None
     targets = {}
@@ -85,7 +95,7 @@ def _scan(
             raise ValueError(f"{name} changed. Preview again.")
         reason = history.refusal(facts, name, "metadata")
         for layer, note in _layers(glyph, masters):
-            shapes = [s for s in layer.shapes if s.shapeType == kind]
+            shapes = [s for s in layer.shapes if is_sticker(s)]
             if shapes:
                 row = Row(
                     name,
@@ -173,4 +183,4 @@ def remove(plan: Preview) -> dict[str, Any]:
     }
 
 
-__all__ = ["Preview", "Row", "preview", "remove"]
+__all__ = ["Preview", "Row", "is_sticker", "preview", "remove"]

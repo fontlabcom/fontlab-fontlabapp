@@ -34,6 +34,11 @@ from fontlabapp.core.edit_guards import (
 )
 
 
+def _glyph_names(captured: Any) -> list[str]:
+    """Names of the glyphs whose layers a capture would edit."""
+    return sorted({str(glyph.name) for glyph, _ in captured.bound.values()})
+
+
 def execute(
     mode: Mode,
     *,
@@ -52,6 +57,11 @@ def execute(
     queued = pending_updates(native)
     before = capture(mode, deadline, native, provider)
     if expected is not None and before._preview_facts() != expected._preview_facts():
+        shown, now = _glyph_names(expected), _glyph_names(before)
+        if shown != now:
+            raise ValueError(
+                f"The preview shows {', '.join(shown)}, but {', '.join(now)} is selected now. Preview again."
+            )
         raise ValueError("Node duplication preview changed; preview again.")
     result = plan(before.source, mode)
     layer_names = {row[0]: row[1] for row in before.metadata}
