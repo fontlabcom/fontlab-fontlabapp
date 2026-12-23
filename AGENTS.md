@@ -162,7 +162,7 @@ installing into its user folder or publishing a site.
 
 ## Documentation source/build site
 
-The site uses `fly-january-remote` and FontLab chrome in `src_docs/mkdocs.yml`. Author `src_docs/md/`. The build generates `docs/`. Keep both complete maintained guides and all catalogue/native qualifiers. Use a separate Python 3.13 environment with hash-locked `src_docs/requirements.txt`, which pins fly-january 0.4.0, for `sh src_docs/build.sh` and `python -m unittest discover -s tests_docs -v`. Host checks remain explicit arm64 Python 3.11. The every-main immutable X/Y workflow is build-only. Private Pages configuration, requests and deployment remain owner-held. Preserve complete generated-output parity, the actual source epoch and normal concurrent-update rejection.
+The site uses `fly-january-remote` and FontLab chrome in `src_docs/mkdocs.yml`. Author `src_docs/md/`. The build generates `docs/`. Keep both complete maintained guides and all catalogue/native qualifiers. Use a separate Python 3.13 environment with hash-locked `src_docs/requirements.txt`, which pins fly-january 0.4.0, for `sh src_docs/build.sh` and `python -m unittest discover -s tests_docs -v`. Host checks remain explicit arm64 Python 3.11. The every-main immutable X/Y workflow is build-only. Check the [published documentation](https://code.fontlab.com/fontlab-fontlabapp/) separately. Preserve complete generated-output parity, the actual source epoch and normal concurrent-update rejection.
 
 ## Integration rounds
 
@@ -196,9 +196,9 @@ TODO flat and unchecked, update PLAN to remaining work, and continue the next
 authorized task. Unverified native, SDK, UI, history, artifact, adoption and
 publication checks stay open. The workspace root remains non-Git. Preserve
 excluded repositories, recovery, licences and private data; this workflow does
-not authorize FontLab installation or native operations, resume Issue 123, or
-lift private Pages holds. Native upstream fixes use reviewed PRs to the
-cause-appropriate Proteus, FontGate or pyfontgate repository.
+not authorize FontLab installation or native operations or resume Issue 123.
+Native upstream fixes use reviewed PRs to the cause-appropriate Proteus,
+FontGate or pyfontgate repository.
 
 ## Isolated successors
 

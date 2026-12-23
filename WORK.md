@@ -26,8 +26,9 @@ rendered API map lacked modules already present in the source map. The search
 test still expects the old module count. Repeat in the locked environment
 against freshly built output after reconciling that expectation.
 
-Release artifacts, installed FontLab behavior, Windows, the light theme and
-publication still need verification. See [TODO](TODO.md).
+CI at the release commit, GitHub release files, PyPI, the published site,
+installed FontLab behavior, Windows and the light theme still need
+verification. See [TODO](TODO.md).
 
 ## 2026-12-23 — Issue 280, T40
 

@@ -20,4 +20,4 @@ base App still installs without Fontport. Scriptmix scripts and App's `examples/
 - [Complete runtime reference](guides/runtime-reference.md) covers usage, migration and writer limitations.
 - [Background tools](guides/background-family.md) describes the rich-copy hold and remaining native checks.
 
-Source and ordinary Qt checks do not establish native FontLab behavior. Private Pages configuration and publication remain owner-held.
+Source and ordinary Qt checks do not establish native FontLab behavior.

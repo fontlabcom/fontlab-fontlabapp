@@ -28,6 +28,7 @@ this_file: CHANGELOG.md
 - Reports read locked layers and named glyphs skipped at intermediate locations. Background writes protected masks shared with locked or automatic layers.
 
 ### Fixed
+- The installer now updates Instamix to 1.0.21 or later, which never deletes the user’s own links or folders.
 - `compact_dialog` no longer risks a crash when Python frees an old window while the App looks for the main window.
 - Previews that no longer match the font are refused. Apply changes only what the preview shows.
 - A kerning pair that names a missing class no longer blocks its master. The pair is named and left alone. Kerning that cannot be read is never written.

@@ -4,7 +4,14 @@ this_file: TODO.md
 
 # FontLab App
 
-The [plan](PLAN.md) gives the shared test conditions and release requirements. Issue 123 remains paused. Private Pages and publication need owner approval. For Issue 234 upstream defects, include a privacy-safe reproducer and suggested fix in [fontlab/fl issues](https://github.com/fontlab/fl/issues) only. Do not open Proteus, FontGate or pyfontgate pull requests.
+The [plan](PLAN.md) gives the shared test conditions and release requirements. Issue 123 remains paused. For Issue 234 upstream defects, include a privacy-safe reproducer and suggested fix in [fontlab/fl issues](https://github.com/fontlab/fl/issues) only. Do not open Proteus, FontGate or pyfontgate pull requests.
+
+## Release checks
+
+- [ ] Verify CI at the 1.2.44 release commit.
+- [ ] Check the 1.2.44 GitHub release and its wheel and source archive.
+- [ ] Check that PyPI serves the 1.2.44 wheel and source archive.
+- [ ] Check the [published documentation](https://code.fontlab.com/fontlab-fontlabapp/), including that the rendered API map matches the source.
 
 ## Native checks for the owner
 

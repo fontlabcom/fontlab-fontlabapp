@@ -9,7 +9,7 @@ this_file: src_docs/md/installation.md
 To install into FontLab 9, open `install.vfpy` from a checkout in FontLab
 (double-click it or drop it onto FontLab), then restart FontLab. The file is a
 stub that uses [fontlab-instamix](https://github.com/fontlabcom/fontlab-python-instamix)
-1.0.13 or later. It can bootstrap Instamix from a compatible local wheel or from
+1.0.21 or later. It can bootstrap Instamix from a compatible local wheel or from
 PyPI. Instamix installs the package into FontLab's own `site-packages` and records
 the install under the extension ID `com.fontlab.fontlabapp`.
 

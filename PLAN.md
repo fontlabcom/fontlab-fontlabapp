@@ -30,7 +30,7 @@ Keep all 8,723 compatibility obligations and the minimum of eighteen Issue 234 w
 - Qualify the A0/I1 Tabular Width Audit and keyed Tool capture with the matching inspection clients. For A1, verify complete archives, the wheel and sdist, a wheel rebuilt from that sdist and two fresh ordinary installs. Retain the 21 whole-module gates at 80% or above, original test identities, actual callbacks and reviewed lifecycle-origin record path and SHA.
 - Exercise Kerning Proof and Kerning Group Explorer on both fonts, both previews, representative-member overrides, refusals, four-owner cleanup and exact readback. Carry Feature Source and Proof, exact UFO source and scoped literal-U+2029 refusals into installed and native tests. Full paragraph-separator editing remains open. Detached Transform Preview needs captured targets, generation, current proof, preserved caches, the common final font digest and acknowledgements from all three owners.
 - For Batch UFO Recipe Workbench, verify the full filename literal on the public page and use the matching ordinary and native installations to check actual child/stdout/scratch cleanup, No Font behavior, external Python choice, cancellation and failure recovery. Retain separate editor `_close_complete` and panel `_batch_close["complete"]` acknowledgements, the `READ_BYTES` budget, first-EAGAIN stop, lossless next poll, active-window isolation and dispatch retries. Verify independent reopened output geometry and unchanged source files. For UFO Roundtrip and Representation/Notification Explorer, check pending edits, source preservation, failure cleanup and actual native notifications. On Darwin qualify socket output and child collection; check the PIPE path separately on supported platforms.
-- Verify the dual-hash API-map provenance contract and immutable catalogue links at their actual source commits. Check exact main CI, generated-output identity and the source epoch. Private Pages configuration, requests and deployment remain owner-held.
+- Verify the dual-hash API-map provenance contract and immutable catalogue links at their actual source commits. Check exact main CI, generated-output identity and the source epoch. Verify the [published documentation](https://code.fontlab.com/fontlab-fontlabapp/).
 
 ## Original tools, writers and native lifetimes
 
@@ -41,6 +41,8 @@ Keep all 8,723 compatibility obligations and the minimum of eighteen Issue 234 w
 - Check for recurrence of the Qt test teardown crash. Investigate Master Text’s lifetime and the other native diagnostics on their original cohorts. Use a privacy-safe reproducer for an upstream FontLab defect and include the suggested change in the fontlab/fl issue. Unproved host behavior stays open.
 
 ## Delivery checks
+
+For 1.2.44, verify CI at the release commit, the GitHub release and its files, and the PyPI distribution. [The release workflow](.github/workflows/release.yml) publishes to PyPI through GitHub Trusted Publishing.
 
 Use [the testing guide](src_docs/md/development-and-limits.md#testing) for the arm64 Python 3.11 environment with App[test], Fontport, Glyport and Fly. Run `python -B -m pytest -q -p no:cacheprovider`, record skips, and check the changed production modules at the existing coverage threshold. Run the affected Scriptmix S1/S2 checks when App changes user-visible text. Use the pinned Python 3.13 environment for documentation.
 
