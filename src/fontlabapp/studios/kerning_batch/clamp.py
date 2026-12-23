@@ -21,8 +21,9 @@ Used by ``fontlabapp.studios.kerning_batch`` (tab builder).
 
 from typing import Any
 
+
 from .._kerning import pair_text, side_name
-from .._kerning_ui import PlanPanel
+from .._kerning_ui import PlanPanel, plural
 
 TITLE = "Kerning Cutoff"
 
@@ -68,7 +69,7 @@ class ClampPanel(PlanPanel):
 
     def result(self, edits: dict) -> str:
         return " ".join(
-            f"Changed {len(changes)} pairs in {master} to fit {self.lower} through {self.upper} units."
+            f"Changed {plural(len(changes), 'pair')} in {master} to fit {self.lower} through {self.upper} units."
             for master, changes in edits.items()
         )
 

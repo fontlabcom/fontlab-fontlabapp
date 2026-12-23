@@ -17,8 +17,9 @@ from typing import Any
 
 from PythonQt import QtGui
 
+
 from .._kerning import counts, pair_text
-from .._kerning_ui import PlanPanel, check, get, row, spin
+from .._kerning_ui import PlanPanel, check, get, plural, row, spin
 
 TITLE = "Round Kerning"
 
@@ -108,7 +109,7 @@ class ValuesPanel(PlanPanel):
         return edits, rows, value_status(changes)
 
     def result(self, edits: dict) -> str:
-        return f"Changed {self.changed_count(edits)} pairs ({counts({m: len(c) for m, c in edits.items()})})"
+        return f"Changed {plural(self.changed_count(edits), 'pair')} ({counts({m: len(c) for m, c in edits.items()})})"
 
     @staticmethod
     def changed_count(edits: dict) -> int:

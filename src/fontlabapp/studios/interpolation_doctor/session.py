@@ -21,7 +21,7 @@ from fontlabapp.core import scripting
 import fontlabapp.core.sharing as sharing
 import fontlabapp.fontui as fontui
 
-from ..transform_studio.geometry import Overlay, OverlayContour, OverlayPoint, subject
+from ..transform_studio.geometry import Overlay, OverlayContour, OverlayPoint, plural, subject
 from ..transform_studio.session import (
     AUTO_NOTE,
     ERRORS,
@@ -330,7 +330,7 @@ class Doctor(Studio):
             raise ValueError(f"No {what} glyphs to select.")
         selected = self._select_names(self.package(), list(names))
         self.say(
-            f"{self.APP}: Selected {len(selected)} {what} glyphs in the Font window"
+            f"{self.APP}: Selected {plural(len(selected), what + ' glyph')} in the Font window"
         )
         return selected
 
@@ -483,12 +483,15 @@ class Doctor(Studio):
             return False
         mismatches = tuple(getattr(committed, "mismatches", ()) or ())
         if mismatches:
-            self.say(f"Partly applied: {label}. " + "; ".join(mismatches)
+            self.say("Partly applied: " + "; ".join(mismatches)
                      + f". Some changes may remain; use Edit > Undo. {ROUNDING_NOTE}")  # fmt: skip
         else:
-            self.say(
-                f"{label}." + (" Skipped: " + "; ".join(skipped) if skipped else "")
-            )
+            count = sum(len(ends) for fix in pending for _, ends, _ in fix.edits)
+            curve = "a cubic curve" if count == 1 else "cubic curves"
+            text = f"Converted {plural(count, 'segment')} to {curve} in {plural(len(glyphs), 'glyph')}."
+            if note := getattr(committed, "pending_note", ""):
+                text += " " + note
+            self.say(text + (" Skipped: " + "; ".join(skipped) if skipped else ""))
         if self.preview is not None:
             self.preview.set_overlay(None)
             self.preview.refresh()

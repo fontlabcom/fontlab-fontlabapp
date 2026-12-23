@@ -140,7 +140,7 @@ class AnchorPanel(TransferPanel):
         self.count.setText("")
         self.sync()
 
-    def plan(self) -> transfer.Dry | None:
+    def plan(self, *, reuse_facts: bool = False) -> transfer.Dry | None:
         """One dry run from the live font and the current options; None when there is nothing to plan."""
         tool = self.tool
         if tool.package is None:
@@ -153,9 +153,12 @@ class AnchorPanel(TransferPanel):
         masters = self.masters()
         planner = self.planner(glyphs, masters)
         self.glyphs = glyphs
-        dry = transfer.dry_run(
-            glyphs, masters, planner, transfer.auto_facts(tool.package)
-        )
+        facts = self._facts if reuse_facts else None
+        if facts is None:
+            facts = transfer.auto_facts(tool.package)
+            if reuse_facts:
+                self._facts = facts
+        dry = transfer.dry_run(glyphs, masters, planner, facts)
         dry.shown = (dry.shown, tuple(glyph.name for glyph in glyphs), tuple(masters))
         return dry
 

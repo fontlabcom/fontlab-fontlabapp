@@ -279,6 +279,7 @@ def test_session_when_applied_then_label_names_align_and_nudge():
     assert s.apply(
         "align", lambda n, ma, snap: model.align_changes(snap, "left"), ["A"]
     )
+    assert s.status == "Aligned the selection on 1 layer in 1 glyph."
     assert s.shell.calls == [("Align & Nudge: align A", ["A"], [("A", "Regular")])]
     assert not s.apply(
         "simplify", lambda n, ma, snap: model.simplify_changes(snap), ["H"]

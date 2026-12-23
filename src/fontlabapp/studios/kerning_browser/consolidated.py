@@ -54,7 +54,7 @@ class PersistencePanel(Panel):
         self.search = line_edit(
             self.widget,
             placeholder="Search master, pair, value or reason",
-            slot=self.contain(self.refresh),
+            slot=self.contain(self.filter_rows),
             title="Search VFJ results",
             help="Finds text in the master, pair, units per em, value or reason. Clear the field to see all results for the chosen masters.",
         )
@@ -70,9 +70,10 @@ class PersistencePanel(Panel):
         )
         self.rows = {}
         self.snapshot = None
+        self.results = ()
 
     def clear(self) -> None:
-        self.rows, self.snapshot = {}, None
+        self.rows, self.snapshot, self.results = {}, None, ()
         self.grid.set_rows([])
 
     def refresh(self) -> None:
@@ -83,6 +84,14 @@ class PersistencePanel(Panel):
             return
         snapshot = model.capture(self.tool.package)
         rows = model.report(snapshot, all_masters=get(self.scope.currentIndex) == 1)
+        model.ensure_snapshot(self.tool.package, snapshot)
+        self.snapshot, self.results = snapshot, rows
+        self.filter_rows()
+
+    def filter_rows(self) -> None:
+        if self.snapshot is None:
+            return
+        rows = self.results
         query = get(self.search.text).strip().casefold()
         shown = [
             r
@@ -92,8 +101,6 @@ class PersistencePanel(Panel):
                 str(v) for v in (r.master, r.upm, r.left, r.right, r.value, r.reason)
             ).casefold()
         ]
-        model.ensure_snapshot(self.tool.package, snapshot)
-        self.snapshot = snapshot
         self.rows = {(f"{r.left}  {r.right}", r.master): r for r in shown}
         self.grid.set_rows(
             [

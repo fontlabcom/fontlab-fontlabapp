@@ -211,14 +211,13 @@ class Studio:
         except WRITE_ERRORS as error:
             self.say(f"{APP}: {error}")
             return False
-        self.reload()
+        refreshed = self.reload()
         where = ", ".join(edits) or self.master
-        if not done:
-            self.say(f"{APP}: no change to {subject} on {where}.")
-            return False
-        self.say(f"{label} on {where}.")
-        self.last_edits = edits
-        return True
+        if done:
+            self.last_edits = edits
+        if refreshed:
+            self.say(_result(action, subject, where) if done else f"{APP}: no change to {subject} on {where}.")
+        return done
 
     def _target(self) -> tuple[str, MasterData]:
         if self.master not in self.masters:
@@ -308,11 +307,8 @@ class Studio:
 
         done = self.write("delete", subject, plan)
         if done and kept:
-            self.say(
-                f"{self.status} Exceptions kept: "
-                + "; ".join(dict.fromkeys(kept))
-                + "."
-            )
+            self._kept = " Exceptions kept: " + "; ".join(dict.fromkeys(kept)) + "."
+            self.say(self.status + self._kept)
         return done
 
     def steal(self, glyphs: Sequence[str], height: float) -> tuple[int, float, float]:
@@ -348,6 +344,13 @@ class Studio:
             return {master: {model.target_key(data, left, right): value}}
 
         return self.write("Steal Kerning", pair_text(left, right), plan)
+
+
+def _result(action: str, subject: str, where: str) -> str:
+    if action.startswith("nudge "):
+        return f"Adjusted kerning for {subject} by {action.removeprefix('nudge ')} on {where}."
+    verb = "Deleted" if action == "delete" else "Updated"
+    return f"{verb} kerning for {subject} on {where}."
 
 
 def pair_text(left: str, right: str) -> str:

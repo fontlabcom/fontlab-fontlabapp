@@ -376,6 +376,7 @@ def test_round_when_step_one_then_dry_run_and_one_labelled_undo(opened):
     assert app.history.calls == [
         ("Advance Widths: round advances H", ["H"], [("H", "Regular")], False)
     ]
+    assert app.tool.status == "Rounded advances on 1 layer in 1 glyph."
     assert writes(app.pkg) == [("set", "H", "Regular", "advanceWidth", 603)]
 
 
@@ -521,7 +522,7 @@ def test_apply_when_read_back_mismatch_then_partly_applied_with_rounding_note(op
     p = app.panels["Round & scale"]
     assert p.apply()
     assert app.tool.status == (
-        "Partly applied: Advance Widths: round advances H. "
+        "Partly applied: "
         "H · Regular: advance 603.2, planned 600. Check Preferences > Rounding."
     )
 

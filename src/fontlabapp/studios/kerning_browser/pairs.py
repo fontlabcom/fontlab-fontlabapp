@@ -73,7 +73,7 @@ class PairsPanel(Panel):
             placeholder="Pair side, e.g. T, @L_A, =V",
             title="Pair side",
             help="Finds text on either side of a pair. Use =V for the exact glyph name V or =@L_A for that class alone. Capitalisation matters.",
-            slot=self.contain(self.show_rows),
+            slot=self.contain(self.filter_rows),
         )
         controls.addWidget(self.filter, 1)
         self.grid = self.table(["Left", "Right", "Value"], self.row_chosen)
@@ -122,8 +122,6 @@ class PairsPanel(Panel):
             if tool.package is not None and master
             else {}
         )
-        text = get(self.filter.text)
-        self.rows = filtered(self.pairs, text)
         if tool.package is None:
             self.subtitle.setText("Open a font first.")
         else:
@@ -133,6 +131,12 @@ class PairsPanel(Panel):
             self.subtitle.setText(
                 f"{master}: {len(self.pairs)} pairs, {classes} of them with a class side"
             )
+        self.filter_rows()
+
+    def filter_rows(self) -> None:
+        tool, master = self.tool, self.chosen()
+        text = get(self.filter.text)
+        self.rows = filtered(self.pairs, text)
         self.grid.set_rows([(a, master, (b, v)) for a, b, v in self.rows])
         self.export_button.setEnabled(bool(self.rows))
         if tool.package is not None:

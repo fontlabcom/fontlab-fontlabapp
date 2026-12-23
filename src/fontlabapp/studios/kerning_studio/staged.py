@@ -6,7 +6,7 @@ from typing import Any
 
 import fontlabapp.fontui as fontui
 
-from .session import APP, NO_FONT, WRITE_ERRORS, Studio
+from .session import APP, NO_FONT, WRITE_ERRORS, Studio, _result
 
 
 class StagedStudio(Studio):
@@ -40,6 +40,7 @@ class StagedStudio(Studio):
 
     def write(self, action: str, subject: str, plan: Any) -> bool:
         self.accepted = None
+        self._kept = ""
         try:
             if self.shell.package() is None or self.snapshot is None:
                 raise ValueError(NO_FONT)
@@ -53,7 +54,7 @@ class StagedStudio(Studio):
             self.accepted = (
                 native,
                 self.snapshot,
-                f"{APP}: {action} {subject}",
+                (action, subject),
                 self.draft(),
             )
             self.preview_changes()
@@ -66,13 +67,13 @@ class StagedStudio(Studio):
         if self.accepted is None:
             self.say("Choose a pair or gap change to preview first.")
             return {}
-        edits, _snapshot, label, _draft = self.accepted
+        edits, _snapshot, _action, _draft = self.accepted
         rows = [
             f"{master}: {left} {right} → {'delete' if value is None else value}"
             for master, pairs in edits.items()
             for (left, right), value in pairs.items()
         ]
-        self.say(f"{label} — preview only. " + "; ".join(rows))
+        self.say("Preview only. " + "; ".join(rows) + self._kept)
         return edits
 
     def ready(self) -> bool:
@@ -91,7 +92,8 @@ class StagedStudio(Studio):
                 "Choose the edit again to preview your current settings."
             )
             return False
-        edits, snapshot, label, _draft = self.accepted
+        edits, snapshot, (action, subject), _draft = self.accepted
+        label = f"{APP}: {action} {subject}"
         self.accepted = None
         try:
             done = bool(
@@ -102,5 +104,6 @@ class StagedStudio(Studio):
         except WRITE_ERRORS as error:
             self.say(f"{APP}: {error}")
             return False
-        self.reload()
+        if self.reload():
+            self.say(_result(action, subject, ", ".join(edits)) + self._kept if done else "No kerning changed.")
         return done

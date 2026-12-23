@@ -20,7 +20,7 @@ from PythonQt import QtGui
 
 from fontlabapp.qt.help import set_help
 
-from .._kerning_ui import check, combo, get, line_edit, row, spin
+from .._kerning_ui import check, combo, debounce_text, get, line_edit, row, spin
 from . import transfer
 from ._panel import TransferPanel, show_glyph
 
@@ -100,7 +100,7 @@ class FontsPanel(TransferPanel):
             self.widget,
             form,
             "Names",
-            line_edit(self.widget, "", "top, left", refresh),
+            line_edit(self.widget, "", "top, left"),
             help="List the anchor names to copy, separated by commas. This list is used only for Specific anchors.",
         )
         position = QtGui.QHBoxLayout()
@@ -159,7 +159,7 @@ class FontsPanel(TransferPanel):
             self.widget,
             conflicts,
             "Suffix",
-            line_edit(self.widget, ".bak", ".bak", refresh),
+            line_edit(self.widget, ".bak", ".bak"),
             help="Text added to the renamed anchor, including any dot. For example, .bak changes top to top.bak.",
         )
         self.changes(
@@ -178,6 +178,13 @@ class FontsPanel(TransferPanel):
         self.layout.addWidget(self.details)
         self.fonts: tuple = ()
         self.plan: Any = None
+        self._previous = None
+        self._timer = debounce_text(
+            self.tool.shell,
+            (self.anchor_names, self.suffix),
+            self.contain(self._invalidate),
+            self.contain(lambda: self.refresh(reread=False, previous=self._previous)),
+        )
         self.ready = True
 
     # options -----------------------------------------------------------------
@@ -237,6 +244,11 @@ class FontsPanel(TransferPanel):
             self.fill_layers(box, layers)
 
     # state -------------------------------------------------------------------
+    def _invalidate(self) -> None:
+        if self.plan is not None:
+            self._previous = self.plan
+            self.clear()
+
     def clear(self) -> None:
         self.plan = None
         self.details.clear()
@@ -262,9 +274,11 @@ class FontsPanel(TransferPanel):
         self.fill_layers(self.destination_font, self.destination_layer)
         self.refresh(reread=False)
 
-    def refresh(self, reread: bool = True) -> None:
+    def refresh(self, reread: bool = True, previous: Any = None) -> None:
         if not self.ready:
             return
+        self._timer.stop()
+        self._previous = None
         self.clear()
         if reread:
             self.fill_fonts()
@@ -281,6 +295,7 @@ class FontsPanel(TransferPanel):
         self.plan = transfer.fonts_preview(
             source.identity, destination.identity, str(get(self.source_layer.currentText)),
             str(get(self.destination_layer.currentText)), get(self.selected.currentIndex) == 1, self.options(),
+            previous=previous,
         )  # fmt: skip
         plan = self.plan
         self.grid.set_rows(plan.rows)

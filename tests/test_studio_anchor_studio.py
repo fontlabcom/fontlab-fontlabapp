@@ -565,7 +565,7 @@ def test_apply_place_when_link_restores_layer_then_anchor_shift_succeeds():
     assert s.apply("place anchors", planner, ["O", "A", "B"])
     assert layer.where() == {"top": (340, 720), "bottom": (340, 0)}
     status = s.shell.statuses[-1]
-    assert "Changed 2 anchors on 1 layer." in status
+    assert "Placed 2 anchors on 1 layer." in status
     assert "Skipped automatic layer: A (Regular)." in status
     assert "B (Regular): locked layer, skipped" in status
     assert "O keeps its linked sidebearings (=H)." in status
@@ -693,7 +693,7 @@ def test_apply_when_auto_layer_skipped_then_reports_actual_edits_and_skip():
         ["O", "Auto"],
     )
     assert s.shell.statuses[-1].endswith(
-        "Changed 2 anchors on 1 layer. Skipped automatic layer: Auto (Regular)."
+        "Placed 2 anchors on 1 layer. Skipped automatic layer: Auto (Regular)."
     )
 
     assert not s.apply(
@@ -748,7 +748,7 @@ def test_apply_when_fontlab_rounds_sub_unit_move_then_partly_applied_not_success
     assert s.shell.calls[0][0] == "Anchor Studio: round anchors R" and s.shell.calls[0][
         2
     ] == [("R", "Regular")]
-    assert s.shell.statuses[-1] == ("Partly applied: Anchor Studio: round anchors R. R (Regular): top x move 100 → "
+    assert s.shell.statuses[-1] == ("Partly applied: R (Regular): top x move 100 → "
                                     "100.4 rounded to no change. Check Preferences > Rounding.")  # fmt: skip
     # A whole-unit move survives the same rounding fake.
     assert (
@@ -1244,7 +1244,7 @@ def test_apply_when_inactive_tab_has_unknown_glyph_then_keep_write_status(ss):
     click(place, "Place anchors")
     assert ss.commits == [("Anchor Studio: place anchors O", [("O", "Regular")], ["O"])]
     assert ss.shell.status.text() == (
-        "Anchor Studio: place anchors O. Changed 2 anchors on 1 layer."
+        "Placed 2 anchors on 1 layer."
     )
     assert other.write_note.text() == "Glyph NOT_IN_FONT is not in the font."
     assert not other.table.rows

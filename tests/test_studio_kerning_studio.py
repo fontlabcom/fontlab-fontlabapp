@@ -390,7 +390,7 @@ def test_set_pair_when_selected_master_then_one_labelled_write_and_master_named(
         ("@A", "@V"): -60
     }
     assert history_labels(pkg) == ["Kerning Studio: kerning A W"]
-    assert studio.shell.statuses[-1] == "Kerning Studio: kerning A W on Regular."
+    assert studio.shell.statuses[-1] == "Updated kerning for A W on Regular."
 
 
 def test_set_pair_when_unkerned_then_class_record_created():
@@ -412,7 +412,7 @@ def test_write_when_other_master_chosen_then_written_there_only():
         pkg.values("Bold")[("@A", "@V")] == -1
         and pkg.values("Regular")[("@A", "@V")] == -80
     )
-    assert studio.shell.statuses[-1] == "Kerning Studio: kerning A V on Bold."
+    assert studio.shell.statuses[-1] == "Updated kerning for A V on Bold."
 
 
 def test_set_grid_when_values_per_master_then_one_undo_step_for_all():
@@ -428,7 +428,7 @@ def test_set_grid_when_values_per_master_then_one_undo_step_for_all():
         "@V",
     ) not in pkg.values("Bold")
     assert history_labels(pkg) == ["Kerning Studio: kerning A V"]
-    assert studio.shell.statuses[-1] == "Kerning Studio: kerning A V on Regular, Bold."
+    assert studio.shell.statuses[-1] == "Updated kerning for A V on Regular, Bold."
     assert not studio.set_grid("A", "V", {"Regular": -70, "Bold": None})
     assert studio.shell.statuses[-1] == "Kerning Studio: no change to A V on Regular."
 
@@ -478,8 +478,20 @@ def test_delete_when_class_pair_then_every_master_in_one_undo_step():
     assert pkg.values("Regular")[("A", "W")] == -40
     assert history_labels(pkg) == ["Kerning Studio: delete A W"]
     status = studio.shell.statuses[-1]
-    assert status.startswith("Kerning Studio: delete A W on Regular, Bold.")
+    assert status.startswith("Deleted kerning for A W on Regular, Bold.")
     assert "Exceptions kept: Regular: A W = -40." in status
+
+
+def test_staged_delete_reports_kept_exceptions_after_apply():
+    from fontlabapp.studios.kerning_studio.staged import StagedStudio
+
+    studio = StagedStudio(Shell(package()), font=lambda: None)
+    assert studio.reload()
+    assert studio.delete([("A", "W")])
+    assert studio.apply_changes()
+    assert studio.status == (
+        "Deleted kerning for A W on Regular, Bold. Exceptions kept: Regular: A W = -40."
+    )
 
 
 def test_delete_when_nothing_to_delete_then_status_and_no_write():
@@ -779,7 +791,7 @@ def test_text_tab_when_set_value_nudge_and_all_then_labelled_writes(ks):
         and ks.pkg.values("Regular")[("@A", "@V")] == -30
     )
     assert ks.pkg.values("Bold") == {("@A", "@V"): -60}
-    assert ks.shell.status.text() == "Kerning Studio: kerning A W, A V on Regular."
+    assert ks.shell.status.text() == "Updated kerning for A W, A V on Regular."
     assert text.table.rows[0].values[0] == -30
 
 
@@ -816,7 +828,7 @@ def test_text_tab_when_kern_to_max_and_delete_then_written(ks):
         text.delete()
     )  # class record @A @V on every master, as the original script; A W kept
     assert ks.shell.status.text() == (
-        "Kerning Studio: delete A W on Regular, Bold. Exceptions kept: Regular: A W = -300."
+        "Deleted kerning for A W on Regular, Bold. Exceptions kept: Regular: A W = -300."
     )
     assert (
         ks.pkg.values("Regular") == {("A", "W"): -300} and ks.pkg.values("Bold") == {}
@@ -842,7 +854,7 @@ def test_text_tab_when_preview_master_changed_then_layer_and_write_target_follow
         and ks.pkg.values("Regular")[("@A", "@V")] == -80
     )
     assert ks.studio.last_edits == {"Bold": {(K1 + "A", K2 + "V"): -59}}
-    assert ks.shell.status.text() == "Kerning Studio: nudge +1 A V on Bold."
+    assert ks.shell.status.text() == "Adjusted kerning for A V by +1 on Bold."
 
 
 def test_text_tab_when_masters_change_then_table_rebuilt(ks):

@@ -334,6 +334,7 @@ def test_apply_when_scaled_then_one_labelled_step_on_explicit_layer():
     )
     assert layer_of(s.shell.pkg, "A", "Bold").shapes[0].contours[0].nodes[1].x == 100
     assert s.apply("transform", scale(m), ["A", "O"], all_masters=True)
+    assert s.status == "Transformed 4 layers in 2 glyphs."
     assert s.shell.calls[-1] == ("Transform Studio: transform 2 glyphs", ["A", "O"],
                                  [("A", "Regular"), ("A", "Bold"), ("O", "Regular"), ("O", "Bold")])  # fmt: skip
 
@@ -462,7 +463,7 @@ def test_apply_when_native_drops_a_write_then_partly_applied(monkeypatch):
     )
     assert not s.apply("nudge", moved, ["R"])
     assert (
-        s.status.startswith("Partly applied: Transform Studio: nudge R.")
+        s.status.startswith("Partly applied: R (Regular)")
         and "Undo" in s.status
     )
 
@@ -766,6 +767,7 @@ def test_rotate_tab_when_presets_and_reflections_then_selection_moves(ss):
     click(t, "Preview horizontal reflection")
     click(t, "Reflect horizontal")
     assert ss.commits[-1][0] == "Transform Studio: reflect horizontal A"
+    assert ss.studio.status == "Reflected the selection horizontally on 1 layer in 1 glyph."
     click(t, "Reflect vertical")
     assert ss.commits[-1][0] == "Transform Studio: reflect vertical A"
     assert not t.allow_bases.isVisibleTo(t.widget)
@@ -787,7 +789,7 @@ def test_tabs_when_master_row_selection_and_hints_then_follow(ss):
     assert t.glyphs_field.text() == "H"
     ss.studio._commit = lambda label, layers, glyphs, mutate, read_back: mutate()
     click(t, "Remove PostScript hints")
-    assert "removed PostScript hints from 1 layer(s)" in ss.shell.status.text()
+    assert "Removed PostScript hints from 1 layer." in ss.shell.status.text()
     replace_text(t.glyphs_field, "")
     click(t, "Preview transform")
     assert ss.shell.status.text().startswith(f"{APP_LABEL}: ")

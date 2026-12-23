@@ -416,7 +416,7 @@ def test_apply_when_tune_current_master_then_one_labelled_step_on_explicit_layer
         ("shift", "O", "Regular", 5),
     ]
     assert advances(s.shell.pkg) == [("H", "Regular", 605), ("O", "Regular", 605)]
-    assert s.shell.statuses[-1] == "Spacing Studio: add sidebearings 2 glyphs."
+    assert s.shell.statuses[-1] == "Adjusted sidebearings on 2 layers in 2 glyphs."
     assert (
         history_flags(s.shell.pkg) == []
     )  # the fake shell owns history; no stray flags
@@ -856,7 +856,7 @@ def test_sidebearings_tab_when_tune_then_label_layers_and_table(ss):
             ["H", "O"],
         )
     ]
-    assert ss.shell.status.text() == "Spacing Studio: add sidebearings 2 glyphs."
+    assert ss.shell.status.text() == "Adjusted sidebearings on 2 layers in 2 glyphs."
     assert side.table.rows[0].values == ("50 → 55", "50", "600 → 605", "")
     assert ("set_text", "/H/O") in ss.preview.calls
     side.table.row_selected.emit("O", "Bold")
@@ -1198,7 +1198,7 @@ def test_allow_bases_when_on_then_write_reaches_explicit_layer_with_label(
     assert commits == [("Spacing Studio: add sidebearings n", [("n", "Regular")], True)]
     assert shifts(ss.pkg) == [("shift", "n", "Regular", 5)]
     assert advances(ss.pkg) == [("n", "Regular", 505)]
-    assert ss.shell.status.text() == "Spacing Studio: add sidebearings n."
+    assert ss.shell.status.text() == "Adjusted sidebearings on 1 layer in 1 glyph."
 
 
 def test_allow_bases_when_tabs_built_then_on_writing_tabs_only(ss, monkeypatch):

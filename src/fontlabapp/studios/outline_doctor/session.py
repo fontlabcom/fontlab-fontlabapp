@@ -307,12 +307,21 @@ class Doctor(Studio):
             return False
         mismatches = tuple(getattr(committed, "mismatches", ()) or ())
         if mismatches:
-            self.say(f"Partly applied: {label}. " + "; ".join(mismatches)
+            self.say("Partly applied: " + "; ".join(mismatches)
                      + f". Some changes may remain. Use Edit > Undo. {ROUNDING_NOTE}")  # fmt: skip
         else:
             advice = list(dict.fromkeys(
                 text for row in pending if check.advise for text in check.advise(row.layer, row.edits)))  # fmt: skip
-            self.say(f"{label}." + (" Skipped: " + "; ".join(skipped) if skipped else "")
+            verb, _, what = check.action.partition(" ")
+            past = {
+                "fix": "Fixed", "retract": "Retracted", "add": "Added",
+                "delete": "Deleted", "round": "Rounded", "straighten": "Straightened",
+                "curve": "Curved", "remove": "Removed",
+            }.get(verb, "Updated")
+            text = f"{past} {what} on {plural(len(layers), 'layer')} in {plural(len(glyphs), 'glyph')}."
+            if note := getattr(committed, "pending_note", ""):
+                text += " " + note
+            self.say(text + (" Skipped: " + "; ".join(skipped) if skipped else "")
                      + (" · " + "; ".join(advice) if advice else "")
                      + (" " + links.result(linked) if linked else ""))  # fmt: skip
             links.tooltip(getattr(self.shell, "status", None), linked)

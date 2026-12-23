@@ -24,7 +24,7 @@ import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package 
 
 from fontlabapp.core import linked_metrics as links
 
-from .._kerning_ui import check, combo, get, row
+from .._kerning_ui import check, combo, get, plural, row
 from ._from_font import registered_fonts
 from ._shared import (
     FactPlanTab,
@@ -465,7 +465,7 @@ class TwinsPanel(FactPlanTab):
             ) from error
         if result is None:
             return None
-        text = append_note(f"Copied {result['layers']} layers.", result)
+        text = append_note(f"Copied {plural(result['layers'], 'layer')}.", result)
         linked = result["linked"]
         links.tooltip(self.status, linked)
         links.tooltip(self.tool.shell.status, linked)

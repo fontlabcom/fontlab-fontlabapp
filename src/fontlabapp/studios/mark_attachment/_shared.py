@@ -155,7 +155,7 @@ def apply(
         return False
     if committed.mismatches:
         tool.say(
-            f"Partly applied: {title}. "
+            "Partly applied: "
             + "; ".join(committed.mismatches)
             + f". {ROUNDING_NOTE}"
         )
@@ -166,7 +166,7 @@ def apply(
         note += "\n" + links.result(linked)
     links.tooltip(getattr(tool.shell, "status", None), linked)
     tool.say(
-        f"{title}. {edit.done} {plural(live.edits, edit.noun)} on {plural(len(work), 'layer')}{note}"
+        f"{edit.done} {plural(live.edits, edit.noun)} on {plural(len(work), 'layer')}{note}"
     )
     return True
 

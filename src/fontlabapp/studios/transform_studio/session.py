@@ -28,7 +28,7 @@ from fontlabapp.core import scripting, sharing
 from fontlabapp.studios._kerning_ui import get
 
 from . import APP, geometry, native
-from .geometry import Change
+from .geometry import Change, plural
 
 NO_FONT = "Open a font first."
 NO_GLYPHS = "Choose glyphs first: type names or use the font selection."
@@ -371,7 +371,7 @@ class Studio:
         mismatches = list(getattr(committed, "mismatches", ()) or ())
         if mismatches:
             self.say(
-                f"Partly applied: {label}. "
+                "Partly applied: "
                 + "; ".join(mismatches)
                 + f". Some changes may remain. Use Edit > Undo. {ROUNDING_NOTE}"
             )
@@ -381,10 +381,24 @@ class Studio:
                 for row, want in zip(pending, expected)
                 if want.formulas
             }
-            if linked or skipped:
-                note = " Skipped: " + " ".join(skipped) if skipped else ""
-                self.say(f"{self.shell_status()}{note} {links.result(linked)}".strip())
-                links.tooltip(getattr(self.shell, "status", None), linked)
+            done = {
+                "transform": "Transformed",
+                "rotate": "Rotated the selection on",
+                "slant": "Slanted",
+                "align": "Aligned the selection on",
+                "nudge": "Nudged nodes on",
+                "overlap": "Overlapped nodes on",
+                "simplify": "Simplified outlines on",
+                "reflect horizontal": "Reflected the selection horizontally on",
+                "reflect vertical": "Reflected the selection vertically on",
+            }.get(action, "Updated")
+            text = f"{done} {plural(len(layers), 'layer')} in {plural(len(glyphs), 'glyph')}."
+            if note := getattr(committed, "pending_note", ""):
+                text += " " + note
+            if skipped:
+                text += " Skipped: " + " ".join(skipped)
+            self.say(f"{text} {links.result(linked)}".strip())
+            links.tooltip(getattr(self.shell, "status", None), linked)
         if self.preview is not None:
             self.preview.set_overlay(None)
             self.preview.refresh()

@@ -223,7 +223,7 @@ def test_fix_when_compatible_all_masters_then_one_labelled_step_on_explicit_laye
         for n in "AB"
         for m in ("Regular", "Bold")
     )
-    assert d.status == "Outline Doctor: delete small contours 2 glyphs."
+    assert d.status == "Deleted small contours on 4 layers in 2 glyphs."
 
 
 def test_ghost_when_planned_then_after_outline_and_highlight_without_writes():
@@ -548,7 +548,7 @@ def test_remove_overlap_when_merge_introduces_final_smooth_offcurve_then_save_ri
     assert d.fix(entry, names=["A"], all_masters=True) is True, d.status
     advice = ("{}: a final off-curve with raw Smooth was introduced; FontLab may change on save (fl#8517). "
               "Check node types after VFJ reopen.")  # fmt: skip
-    assert d.status == "Outline Doctor: remove overlap A. · " + "; ".join(
+    assert d.status == "Removed overlap on 2 layers in 1 glyph. · " + "; ".join(
         advice.format(m) for m in ("Regular", "Bold")
     )
 

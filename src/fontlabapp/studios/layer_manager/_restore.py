@@ -442,7 +442,7 @@ class RestorePanel(PlanTab):
         if result["deleted"]:
             text += f" · deleted {plural(result['deleted'], 'layer')}"
         if result["kept"]:
-            text += f" · kept {result['kept']} shown or protected backup(s)"
+            text += f" · kept {plural(result['kept'], 'shown or protected backup')}"
         if result["mismatches"]:
             text += " · did not match the preview: " + "; ".join(
                 user_text(message) for message in result["mismatches"][:5]

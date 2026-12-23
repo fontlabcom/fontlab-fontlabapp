@@ -400,7 +400,13 @@ class AppShell(Owned):
             self.set_status(f"Error: {error}")
             return None
         note = getattr(committed, "pending_note", "") or ""
-        self.set_status(f"{label}. {note}".strip())
+        mismatches = getattr(committed, "mismatches", ())
+        summary = (
+            "Partly applied: " + "; ".join(mismatches)
+            if mismatches
+            else f"Updated {len(glyphs)} glyph{'s' if len(glyphs) != 1 else ''}."
+        )
+        self.set_status(f"{summary} {note}".strip())
         return committed
 
     def show(self) -> None:

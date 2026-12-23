@@ -701,7 +701,7 @@ def test_align_when_applied_all_masters_then_one_labelled_step_and_offsets(opene
     assert ("layer changed", "aacute", "Regular") in app.pkg.log
     assert (
         app.tool.status
-        == "Mark Attachment: align components aacute. Moved 1 component on 1 layer"
+        == "Moved 1 component on 1 layer"
     )
     assert panel.count.text() == "Nothing to change"
     assert not panel.apply_button.isEnabled()
@@ -970,7 +970,7 @@ def test_cursive_when_sample_chosen_then_missing_exit_and_entry_planned(
     ]
     assert (
         app.tool.status
-        == "Mark Attachment: add cursive anchors 2 glyphs. Added 2 anchors on 2 layers"
+        == "Added 2 anchors on 2 layers"
     )
     assert panel.count.text() == "Nothing to change"
 

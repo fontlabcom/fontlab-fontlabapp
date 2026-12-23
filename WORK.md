@@ -31,6 +31,21 @@ glyphs that block a rename. No new controls.
 - The adjacent `T28a.tsv` lists all 13 menu recommendations. No live
   FontLab session or native Undo verification.
 
+## 2026-12-23 — Issue 280, T28c
+
+Layer Manager now reuses automatic-layer facts while typing a backup suffix
+and checks them again before writing. Six keystrokes cause one delayed preview
+and zero additional full scans. Anchor Transfer, Guide Studio, Derived Glyphs
+and Kerning Browser also delay expensive reads or filter captured results.
+Studio completion messages use action verbs and counts. Component Studio
+remains with its owner. See `../T28c.md` for the handoff and menu verdict.
+
+Focused tests passed 1,209 with one skip. The single offscreen full run in
+the existing editable UV environment passed 18,084 with 22 skips, 12 failures
+and 8 errors. Nineteen matched the baseline. The new studio import failure
+was fixed by sharing a studio count formatter. The expanded focused run
+including package boundaries and the API map passed 1,226 with one skip.
+
 ## 2026-12-23 — Issue 280, T26m merge with issue280
 
 Attached components stay out of individual moves. The remaining edits

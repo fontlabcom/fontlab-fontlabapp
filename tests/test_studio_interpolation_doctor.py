@@ -528,7 +528,7 @@ def test_make_compatible_when_line_vs_cubic_then_one_labelled_step_on_explicit_l
     assert d.shell.allowed == [False]
     assert pkg.writes() == [("curve",)]
     assert pkg.layer("E", "Regular").shapes[0].contours[0].nodesCount == 6
-    assert d.status == "Interpolation Doctor: make compatible E."
+    assert d.status == "Converted 1 segment to a cubic curve in 1 glyph."
     assert ("set_overlay", None) in d.preview.calls and ("refresh",) in d.preview.calls
 
 
@@ -611,7 +611,7 @@ def test_make_compatible_when_shell_refuses_or_mismatch_or_error_then_false():
     try:
         assert not d.make_compatible(["E"])
         assert d.status.startswith(
-            "Partly applied: Interpolation Doctor: make compatible E. Regular. Some changes"
+            "Partly applied: Regular. Some changes"
         )
     finally:
         session.m.write_compatible = original
@@ -763,7 +763,7 @@ def test_check_tab_when_kind_changes_then_original_default_scope(ss):
     assert [r[0] for r in t.records] == ["C"] * 3
     click(t, "Select mismatches")
     assert (
-        ss.selected == [["C"]] and "Selected 1 mismatching glyphs" in ss.studio.status
+        ss.selected == [["C"]] and "Selected 1 mismatching glyph in" in ss.studio.status
     )
     assert ss.commits == [] and ss.pkg.writes() == []
 

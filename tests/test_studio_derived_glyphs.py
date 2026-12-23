@@ -993,7 +993,9 @@ def test_unicase_confirm_when_asked_then_standard_question_box_default_no(monkey
 
 
 # ---------------------------------------------------------------- Placeholders
-def test_placeholders_when_typed_then_live_list_and_read_only(opened):
+def test_placeholders_when_typed_then_live_list_and_read_only(opened, monkeypatch):
+    from PySide6.QtTest import QTest
+
     app = opened()
     panel = app.panels["Placeholders"]
     assert panel.advance.value() == 600 and (
@@ -1001,8 +1003,21 @@ def test_placeholders_when_typed_then_live_list_and_read_only(opened):
         panel.advance.maximum(),
     ) == (0, 4000)
     panel.consent.setChecked(True)
-    panel.text.setPlainText("A.alt ₿ A, &")
+    module = sys.modules[f"{PKG}.placeholders"]
+    codes = module.font_codes
+    scans = []
+
+    def scan():
+        scans.append(True)
+        return codes()
+
+    monkeypatch.setattr(module, "font_codes", scan)
+    for word in ("A.alt ", "₿ ", "A, &"):
+        panel.text.insertPlainText(word)
     assert not panel.consent.isChecked(), "a text change clears the rebuild consent"
+    assert not scans and not panel.apply_button.isEnabled() and panel.key is None
+    QTest.qWait(350)
+    assert scans == [True]
     assert rows(panel) == [
         ("A.alt", ("", "create on 2 masters")),
         ("uni20BF", ("U+20BF", "create on 2 masters")),
@@ -1022,6 +1037,7 @@ def test_placeholders_when_created_then_add_glyph_route_with_code_point_guards(o
     app = opened()
     panel = app.panels["Placeholders"]
     panel.text.setPlainText("A.alt ₿")
+    panel.refresh()
     panel.advance.setValue(610)
     assert panel.apply() is True
     [(kind, title, specs, allow)] = app.writes
@@ -1047,6 +1063,7 @@ def test_placeholders_when_unsafe_or_taken_then_original_refusals(opened):
         "remove it and type the names again."
     )
     panel.text.setPlainText("A.alt \u20bf")
+    panel.refresh()
     app.pkg.glyphs["H"].unicodes, app.pkg.glyphs["H"].fgGlyphId = (0x20BF,), 5
     assert panel.apply() is False and app.tool.status == STALE_TEXT
     row = module.Row("uni20BE", 0x20BE)

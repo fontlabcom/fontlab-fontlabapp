@@ -24,7 +24,7 @@ from PythonQt import QtGui
 import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
 from fontlabapp.qt.help import escape_help
 
-from .._kerning_ui import get, row as form_row, spin
+from .._kerning_ui import get, plural, row as form_row, spin
 from ._shared import (
     FactPlanTab,
     Modules,
@@ -341,7 +341,7 @@ class IntermediatePanel(FactPlanTab):
     def summary(self, items: list[IntermediateRow]) -> str:
         count = sum(not r.note for r in items)
         return (
-            f"{count} intermediate layer(s) will be added"
+            f"{plural(count, 'intermediate layer')} will be added"
             if count
             else "Nothing to add"
         )
@@ -353,7 +353,7 @@ class IntermediatePanel(FactPlanTab):
                             undo_label("add intermediate layers", names))  # fmt: skip
         if result is None:
             return None
-        text = f"Added {result['layers']} intermediate layer(s)"
+        text = f"Added {plural(result['layers'], 'intermediate layer')}"
         if result.get("kept"):
             text += "; " + "; ".join(result["kept"])
         return append_note(text, result)

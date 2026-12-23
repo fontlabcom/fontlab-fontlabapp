@@ -35,7 +35,7 @@ from fontlabapp.core.scripting import kerning_tool_backends
 from fontlabapp.qt.help import set_help
 
 from .._kerning import ERRORS, Tool
-from .._kerning_ui import PlanPanel, button, check, get
+from .._kerning_ui import PlanPanel, button, check, get, plural
 
 TITLE = "Unbundle Punctuation Kerning"
 MAX_ROWS = 500
@@ -155,11 +155,6 @@ class Row:
     pair: tuple
     value: float = 0
     note: str = ""
-
-
-def plural(count: int, word: str) -> str:
-    """``"1 glyph"`` / ``"2 glyphs"``, as the shared selection panel wrote it."""
-    return f"{count} {word}{'' if count == 1 else 's'}"
 
 
 def glyph_codes(font: Any, name: str) -> list[int]:
@@ -372,7 +367,7 @@ class PunctuationPanel(PlanPanel):
             self.tool.show_pair(row.values[0], row.values[1], master)
 
     def result(self, edits: dict) -> str:
-        return f"Added {sum(len(items) for items in edits.values())} exceptions. Classes kept."
+        return f"Added {plural(sum(len(items) for items in edits.values()), 'exception')}. Classes kept."
 
 
 __all__ = [
