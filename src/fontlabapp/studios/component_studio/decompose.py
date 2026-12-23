@@ -37,7 +37,6 @@ from typing import Any
 
 from PythonQt import QtGui
 
-import fontlabapp.core.edit_guards as edit_guards  # noqa: PLR0402 - the package __getattr__ is native
 import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
 
 from .._kerning_ui import combo, get, line_edit, row
@@ -345,10 +344,10 @@ class DecomposePanel(_shared.ComponentPanel):
         return component_writer.EjectEditor(unlock=True)
 
     def done_text(self, result: dict, plan: Any) -> str:
-        if not self.named():
-            return super().done_text(result, plan)
-        message = f"Decomposed {result['edits']} occurrences on {result['layers']} layers; review kept rows above."
-        return edit_guards.append_note(message, result)
+        message = super().done_text(result, plan)
+        if self.named() and len(plan.rows) > result["edits"]:
+            message += " Review kept rows above."
+        return message
 
 
 __all__ = [

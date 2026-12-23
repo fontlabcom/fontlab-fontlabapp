@@ -488,22 +488,32 @@ class BuildPanel(_shared.ComponentPanel):
                 )
             self.results, self.checked = built, False
             self.show_results()
-            done = sum(
-                1 for r in built if r.ok and not r.message.startswith("new glyph:")
-            )
+            completed = [
+                r for r in built if r.ok and not r.message.startswith("new glyph:")
+            ]
+            done = len(completed)
             errors = [r for r in built if not r.ok]
-            note = (
-                f" · added {component_writer.plural(added, 'empty layer')}"
-                if added
-                else ""
+            left = len(
+                {r.master for r in built if r.ok and r.message.startswith("new glyph:")}
             )
-            left = sum(1 for r in built if r.message.startswith("new glyph:"))
-            more = f" · {component_writer.plural(left, 'master')} still to build: press Build again"
-            tail = f" · {len(errors)} failed: {errors[0].message}" if errors else ""
+            glyphs = len({r.target for r in completed})
+            # The pinned builder returns resolved components as "built: A + acute".
+            parts = [r.message.partition(": ")[2] for r in completed]
+            count = _shared.plural(done, "layer")
+            if done and all(parts):
+                count = _shared.plural(
+                    sum(p.count(" + ") + 1 for p in parts), "component"
+                )
+            text = f"Built {count} in {_shared.plural(glyphs, 'glyph')}."
+            if added:
+                text += f" Added {_shared.plural(added, 'empty layer')}."
+            if left:
+                text += f" Press Build again for {_shared.plural(left, 'remaining master')}."
+            if errors:
+                text += f" {_shared.plural(len(errors), 'layer')} failed. {errors[0].message}"
             pending = edit_guards.pending_note(ids)
             self.last_result = {"pending_note": pending, "built": done, "failed": len(errors), "added": added,
                                 "pending_updates": ids}  # fmt: skip
-            text = f"Built {component_writer.plural(done, 'layer')}{note}{more if left else ''}{tail}"
             self.tool.say(text + (" · " + pending if pending else ""))
             self.count.setText(text)
             return True

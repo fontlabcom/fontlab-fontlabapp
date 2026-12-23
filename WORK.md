@@ -2,6 +2,34 @@
 this_file: WORK.md
 ---
 
+## 2026-12-23 — Issue 280, T34 element transform history
+
+After history initialisation, `core.history.glyphs.commit` now captures stale
+layers and their owners together before mutation. The empty `Before <title>`
+step preserves the transforms missing from font-level history records.
+Angularizzle uses the same helper before its first live preview. Repeated
+previews and Cancel keep their existing history calls.
+
+Transform Studio, Outline Doctor and Component Studio use App Shell history.
+The component and contour writers and the four selection and rounding routes
+use the shared layer writer. Both paths already reach `commit`. The standalone
+`studios._contours.write_selection` has no App command caller, and
+`core.scripting` does not write element transforms.
+
+Component Studio reports edited components and distinct glyphs in a sentence.
+Build counts successful layers when the builder omits resolved components.
+Undo labels stay unchanged.
+
+Offscreen arm64 Python 3.11 passed 721 focused tests including the API map,
+public exports and pinned Scriptmix checks. Statement coverage ranged from
+96% to 100% across the nine changed production modules. Ruff 0.14.10 F821
+and diff checks passed. Native Undo and Redo were outside this source run.
+
+The full suite went from 18,252 to 18,263 passes with 22 skips on both
+runs. Both failures and all eight errors matched by test ID and assertion
+cause. The existing failures concern the lifecycle source hash and generated
+shim. The eight setup errors concern the UI B09 reader source hash.
+
 ## 2026-12-23 — Issue 280, T32 nine-master previews
 
 Mark Attachment and Anchor Cloud share Contour Order’s wrapping layout,

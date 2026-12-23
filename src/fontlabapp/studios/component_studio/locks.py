@@ -149,7 +149,7 @@ class LockEditor(component_writer.Editor):
 class LocksPanel(_shared.ComponentPanel):
     """Action (Lock or Unlock) plus master scope; one row per component."""
 
-    ACTION, DONE = "Apply", "Changed"
+    ACTION = "Apply"
     TABLE_HELP = (
         "Compare each component’s stored lock with the proposed lock or unlock action."
     )
@@ -177,6 +177,10 @@ class LocksPanel(_shared.ComponentPanel):
 
     def locking(self) -> bool:
         return get(self.action.currentIndex) == 0
+
+    @property
+    def DONE(self) -> str:  # noqa: N802 - the panel attribute the base reads
+        return "Locked" if self.locking() else "Unlocked"
 
     @property
     def UNDO(self) -> str:  # noqa: N802 - the panel attribute the base reads

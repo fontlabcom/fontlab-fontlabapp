@@ -82,7 +82,7 @@ class OffsetsPanel(_shared.ComponentPanel):
     """Source master, target checklist, scale option; one row per component."""
 
     defer_large = True
-    ACTION, DONE, UNDO = "Copy", "Moved", "copy component offsets"
+    ACTION, DONE, UNDO = "Copy", "Copied offsets for", "copy component offsets"
     TABLE_HELP = (
         "Compare current and proposed horizontal and vertical offsets in font units."
     )

@@ -31,7 +31,6 @@ from typing import Any
 
 from PythonQt import QtGui
 
-import fontlabapp.core.edit_guards as guards  # noqa: PLR0402 - the package __getattr__ is native
 import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
 
 from fontlabapp.qt.help import set_help
@@ -289,7 +288,7 @@ class LocationEditor(writer.Editor):
 class LocationsPanel(_shared.ComponentPanel):
     """Per-occurrence coordinate table and read-only action preview."""
 
-    ACTION, DONE = "Apply", "Changed"
+    ACTION = "Apply"
     TABLE_HELP = "Compare current and proposed source layers or axis locations for each component."
     APPLY_HELP = (
         "Sets edited component locations or resets all matching components in the chosen masters "
@@ -502,9 +501,15 @@ class LocationsPanel(_shared.ComponentPanel):
     def editor(self) -> Any:
         return LocationEditor()
 
+    @property
+    def DONE(self) -> str:  # noqa: N802 - the panel attribute the base reads
+        return "Reset locations for" if self.resetting() else "Set locations for"
+
     def done_text(self, result: dict, plan: Any) -> str:
-        message = f"Changed {result['edits']} components; review kept rows above."
-        return guards.append_note(message, result)
+        message = super().done_text(result, plan)
+        if len(plan.rows) > result["edits"]:
+            message += " Review kept rows above."
+        return message
 
 
 __all__ = [
