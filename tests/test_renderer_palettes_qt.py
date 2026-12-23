@@ -446,6 +446,7 @@ def test_glyph_when_guides_are_close_and_anchor_at_edge_then_labels_fit(
     font = layered_font()
     font.info.capHeight = font.info.ascender - 10
     font["a"].width = 800
+    font["a"].anchors[0].y = font.info.ascender - 70
     font["a"].appendAnchor("ogonek", (800, 0))
     labels = {}
 
@@ -472,5 +473,9 @@ def test_glyph_when_guides_are_close_and_anchor_at_edge_then_labels_fit(
         assert not labels["ascender"].intersects(labels["cap height"])
         assert labels["baseline"].right() < owner.model.view.to_screen(0, 0)[0]
         assert QtCore.QRectF(owner.canvas.rect).contains(labels["ogonek"])
+        assert QtCore.QRectF(owner.canvas.rect).contains(labels["top"])
+        for name, level in owner.model.metrics.lines():
+            y = owner.model.view.to_screen(0, level)[1]
+            assert not labels["top"].top() <= y <= labels["top"].bottom(), name
     finally:
         owner.close()

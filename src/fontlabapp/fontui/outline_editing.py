@@ -335,10 +335,14 @@ class OperationTab(FixTab):
             self.discard,
             help="Clears the preview for this action. Its settings and the font stay unchanged.",
         )
-        options = self.line() if check.options else None
-        self.inputs = {
-            check.key: {o.key: self.option(options, o) for o in check.options}
-        }
+        self.inputs = {check.key: {}}
+        if check.options:
+            options = self.line()
+            for index, option in enumerate(check.options):
+                if index and option.kind == "spin":
+                    options.addSpacing(8)  # Separate adjacent label/field pairs.
+                self.inputs[check.key][option.key] = self.option(options, option)
+            options.addStretch(1)
 
     def discard(self) -> None:
         self.accepted = self.reviewed = None

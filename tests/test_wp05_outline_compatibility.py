@@ -28,11 +28,15 @@ def test_all_outline_operations_have_help(qt_doctor, monkeypatch):  # noqa: F811
 
 
 @pytest.fixture
-def compatibility(qt_doctor, monkeypatch):  # noqa: F811 - imported fixture
+def compatibility(qt_doctor, monkeypatch, request):  # noqa: F811 - imported fixture
     for name in ("outline_compatibility", "outline_editing"):
         monkeypatch.delitem(sys.modules, "fontlabapp.fontui." + name, raising=False)
     module = importlib.import_module("fontlabapp.fontui.outline_compatibility")
     package = font(A=same_small)
+    if hasattr(request, "param"):
+        package.masters = request.param
+        package.master = package.masters[0]
+        package.add("A", same_small)
     package.id = 7
     for master in package.masters:
         object.__setattr__(package.layer("A", master), "advanceWidth", 600)
@@ -258,3 +262,100 @@ def test_compatibility_unavailable_selection_recovers_on_refresh(
         shell.tabs.setCurrentIndex(index)
         shell.refresh_button.click()
         assert tab.table.rows
+
+
+MASTERS = [
+    width + (" " if width and weight == "ExtraBold" else "") + weight
+    for width in ("Condensed", "", "Expanded")
+    for weight in ("Thin", "Medium", "ExtraBold")
+]
+
+
+@pytest.mark.parametrize("compatibility", [MASTERS], indirect=True)
+def test_order_table_shows_nodes_at_open(compatibility):
+    tab = compatibility.shell.read_tabs[0]
+    table = tab.table.view
+    assert len(tab.table.rows) == 18
+    assert [tab.table.model.horizontalHeaderItem(i).toolTip() for i in (3, 4)] == [
+        "Start X",
+        "Start Y",
+    ]
+    assert table.horizontalHeader().length() <= table.viewport().width()
+
+
+def test_order_nine_masters_fit_labels_outlines_and_start_nodes(compatibility):
+    from PySide6 import QtGui
+    from PySide6.QtTest import QTest
+
+    view = compatibility.shell.read_tabs[0].view
+    names = MASTERS
+    headers, outlines, dots, numbers, tips = [], [], [], [], []
+
+    class Painter(QtGui.QPainter):
+        def drawText(self, rect, flags, text):
+            (numbers if text.isdigit() else headers).append((rect, text, self.font()))
+            super().drawText(rect, flags, text)
+
+        def drawPath(self, path):
+            outlines.append((path.boundingRect(), self.pen().color().alpha()))
+            super().drawPath(path)
+
+        def drawPolygon(self, polygon):
+            tips.append(polygon.boundingRect())
+            super().drawPolygon(polygon)
+
+        def drawEllipse(self, center, rx, ry):
+            dots.append((center, rx, len(outlines)))
+            super().drawEllipse(center, rx, ry)
+
+    points = [(196, 0, True), (950, 1800, True), (1600, 0, True)]
+    view.columns = [
+        (name, [(0, points, points[0][:2], points[1][:2], "cw")]) for name in names
+    ]
+    view.setFixedSize(564, 300)
+    image = QtGui.QImage(view.size(), QtGui.QImage.Format_ARGB32)
+    with Painter(image) as painter:
+        view.draw(painter)
+
+    assert len(headers) == len(dots) == len(numbers) == len(names)
+    assert any("…" in title for _, title, _ in headers)
+    for i, (rect, title, font) in enumerate(headers):
+        assert (
+            title
+            and QtGui.QFontMetrics(font).boundingRect(title).width() <= rect.width()
+        )
+        assert all(not rect.intersects(prev) for prev, *_ in headers[:i])
+        QTest.mouseMove(view, rect.center().toPoint())
+        assert names[i] in view.toolTip() and names[i] in view.statusTip()
+        center, radius, count = dots[i]
+        bounds, alpha = outlines[count - 1]
+        assert count and 0 < alpha < 255
+        assert bounds.width() > 0.65 * rect.width() and bounds.height() > 75
+        assert bounds.top() >= rect.bottom() and bounds.bottom() <= image.height()
+        assert (
+            abs(center.x() - bounds.left()) < 1
+            and abs(center.y() - bounds.bottom()) < 1
+        )
+        assert 1 < radius < bounds.width() / 10
+        assert numbers[i][1] == "1"
+        assert not numbers[i][0].intersects(tips[i])
+
+    for start, end in [(0, 2400), (2400, 0)]:
+        bar = [
+            (start, 500, True),
+            (end, 500, True),
+            (end, 1000, True),
+            (start, 0, True),
+        ]
+        view.columns = [("Regular", [(0, bar, bar[0][:2], bar[1][:2], "cw")])]
+        with Painter(image) as painter:
+            view.draw(painter)
+        assert not numbers[-1][0].intersects(tips[-1])
+
+    # Without a drawable outline a start node still has to fit in the view.
+    view.columns = [
+        ("Regular", [(0, [(1300, 900, False)], (1300, 900), (1300, 900), "cw")])
+    ]
+    with Painter(image) as painter:
+        view.draw(painter)
+    assert image.rect().contains(dots[-1][0].toPoint())

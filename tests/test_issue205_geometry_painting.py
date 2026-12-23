@@ -134,7 +134,11 @@ def test_inspector_geometry_when_fitted_then_curve_commands_and_contour_arrows_m
     order.columns = [("Regular", info), ("Bold", info)]
     result = render(order)
     assert result.labels == ["Regular", "1", "2", "Bold", "1", "2"]
-    assert len(result.paths) == 4 and len(result.lines) == 3
+    # Fill and stroke share one drawPath per master.
+    assert len(result.paths) == 2 and len(result.lines) == 3
+    assert (
+        result.paths[0].boundingRect().right() < result.paths[1].boundingRect().left()
+    )
     seen = []
     order.report = seen.append
     order.report_error("owned failure")

@@ -782,6 +782,26 @@ def test_refresh_when_on_overview_then_help_explains_csv_scope_reset(fa):
     assert "All glyphs" in help_text and "two or more" in help_text
 
 
+def test_empty_preview_starts_small_and_splitter_remains_adjustable(studio_qt, world):
+    from PySide6.QtWidgets import QWidget
+    from fontlabapp.studios.font_audit import practical
+
+    preview = QWidget()
+    preview.set_text = lambda text: None
+    shell = practical.show(
+        package=lambda: world.current,
+        preview=lambda shell, studio: preview,
+        backends=lambda: Backends(world),
+    )
+    studio_qt.owned.append(shell)
+    studio_qt.app.processEvents()
+    top, bottom = shell.splitter.sizes()
+    assert 0 < top <= bottom / 3
+    shell.splitter.setSizes([top + 50, bottom - 50])
+    shell.refresh_button.click()
+    assert shell.splitter.sizes()[0] > top
+
+
 def test_show_when_opened_then_six_tabs_in_order(fa):
     titles = [
         fa.shell.tabs.tabText(i).replace("&&", "&")
@@ -839,6 +859,17 @@ def test_overview_tab_when_no_font_then_one_hint(fa):
     )
     tab.mark_chosen("Unmarked")
     assert "Refresh the report before selecting glyphs." in fa.studio.shell.statuses[-1]
+
+
+def test_glyph_table_when_unicode_looks_decimal_then_align_like_other_codes(fa):
+    fa.world.selected = {"space", "Aacute"}
+    tab = _tab(fa, "Glyph table")
+    model = tab.view.model
+    assert [model.item(i, 1).text() for i in range(2)] == ["00C1", "0020"]
+    assert model.item(0, 1).textAlignment() == model.item(1, 1).textAlignment()
+    assert model.item(1, 1).textAlignment() & fa.qt.QtCore.Qt.AlignLeft
+    assert model.item(1, 1).toolTip() == "0020"
+    assert model.item(1, 2).textAlignment() & fa.qt.QtCore.Qt.AlignRight
 
 
 def test_glyph_table_tab_when_selection_then_default_scope_copy_and_export(
@@ -1036,11 +1067,14 @@ def test_show_when_default_preview_then_read_only_metrics_preview(monkeypatch):
     import fontlabapp.studios.font_audit.app as app
 
     calls = []
+    sizes = []
+    preview = NS(set_view=sizes.append)
     monkeypatch.setattr(
-        fontui, "metrics_preview", lambda *a, **k: calls.append((a, k)) or "preview"
+        fontui, "metrics_preview", lambda *a, **k: calls.append((a, k)) or preview
     )
     shell = NS(widget="w", hint_check="check")
-    assert app._metrics_preview(shell, NS(font=lambda: "font")) == "preview"
+    assert app._metrics_preview(shell, NS(font=lambda: "font")) is preview
+    assert sizes == [48]
     assert calls == [
         (("font", "w"), {"controls": False, "hint_check": "check", "read_only": True})
     ]

@@ -646,6 +646,38 @@ def stacked(ps, monkeypatch):
     return made
 
 
+@pytest.mark.parametrize("title", ["Waterfall", "By master"])
+def test_stacked_proof_when_resized_then_list_grows_above_three_lines(ps, stacked, title):
+    from PySide6.QtGui import QFontMetrics
+    from PySide6.QtWidgets import QScrollArea
+
+    tab = _tab(ps, title)
+    tab.widget.resize(540, 400)
+    tab.widget.show()
+    ps.qt.app.processEvents()
+    scroll = tab.pages.currentWidget().findChild(QScrollArea)
+    height = scroll.height()
+    line = QFontMetrics(tab.text.font()).height()
+    assert 3 * line <= tab.text.height() <= 4 * line + 8
+    assert height > 2 * tab.text.height()
+    tab.widget.resize(540, 550)
+    ps.qt.app.processEvents()
+    assert scroll.height() == height + 150
+    if title == "By master":
+        _pick(tab, "master-text")
+        ps.qt.app.processEvents()
+        assert tab.text.height() > 5 * line
+
+
+@pytest.mark.parametrize("title", ["Text", "Word finder"])
+def test_text_proofs_keep_tall_copy_box(ps, title):
+    tab = _tab(ps, title)
+    tab.widget.resize(540, 400)
+    tab.widget.show()
+    ps.qt.app.processEvents()
+    assert tab.text.height() > tab.widget.height() // 3
+
+
 def test_waterfall_tab_when_built_then_stacked_cascade_red_boxes_and_status(
     ps, stacked
 ):

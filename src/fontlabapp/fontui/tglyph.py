@@ -959,6 +959,9 @@ def _paint_anchors(
     font = _font_metrics(canvas)
     ascent, descent = _value(font, "ascent"), _value(font, "descent")
     advance = getattr(font, "width", None) or font.horizontalAdvance
+    guides = sorted(
+        (view.to_screen(0, y)[1] for _, y in model.metrics.lines()), reverse=True
+    )
     for anchor in model.data.anchors:
         x, y = view.to_screen(anchor.x, anchor.y)
         if not (0 <= x <= canvas.width and 0 <= y <= canvas.height):
@@ -974,6 +977,9 @@ def _paint_anchors(
             tx, ty = x - size - width, y + size + ascent
         tx = max(1, min(tx, canvas.width - width - 1))
         ty = max(ascent, min(ty, canvas.height - descent))
+        for guide in guides:
+            if ty - ascent <= guide <= ty + descent and guide >= ascent + descent + 1:
+                ty = guide - descent - 1
         painter.drawText(QtCore.QPointF(tx, ty), anchor.name)
 
 

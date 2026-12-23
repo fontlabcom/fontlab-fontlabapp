@@ -127,6 +127,16 @@ pytest command to UV. The suite recorded 18,028 passes, 22 skips, 11 failures
 and 8 errors. All 19 failure and error IDs matched the supplied baseline.
 The baseline API map failure did not recur. No native FontLab session.
 
+## 2026-12-23 — Issue 280, T29 layout check
+
+- Proof Studio gives Waterfall and By master the spare height above about three lines of proof text. Text, Word finder and Master text comparison keep their tall text area.
+- Outline Compatibility uses the App painter already called by the menu script. Contour Order View wraps crowded columns at a common scale, elides headers with full names on hover and F1, and draws faint outlines behind numbered starts. The table fits the opening panel font and retains Start X and Start Y as tooltips for X and Y. A start without a drawable outline remains visible.
+- Font Audit aligns Unicode codes left and widths right. The adjustable preview starts at one fifth of the split with 48 px/em text.
+- Geometry Audit reduces tab padding in the combined window, keeps all titles and separates About credits. Align and Nudge fits the change table on opening. Curve Editor separates the two Short curves measurements. The shared glyph preview moves anchor names clear of crossing metric guides.
+- Offscreen checks passed 450 focused tests. Ruff F821 and `git diff --check` passed. No FontLab session.
+- One `./test.sh -q` run on Python 3.14 recorded 18,009 passed, 22 skipped, 14 failed and 8 errors. Eleven failures and all eight errors matched `../../baseline-app-failures.txt`. The baseline API map failure did not recur. The other three failures were the new checks for contour table width, painter bounds and Geometry Audit tab width. After fixing them, the 450 focused tests passed again. Both affected files also passed all 29 tests with Helvetica and PythonQt-style properties on Python 3.11 and 3.14. No second full run.
+- To avoid creating another environment, a temporary launcher verified the four editable paths and passed the runner’s unchanged pytest command to `uv run --no-project --no-sync` in the existing environment. Glyport requires App 1.2.44 or later. The installed metadata still reports 1.2.44.dev65, while the editable source points to this worktree.
+
 ## 2026-12-23 — Issue 280, T25m merge with issue280
 
 Resolved the eight conflicted files in the worktree and left the index untouched. Both logs follow. The API map matches the integration version byte for byte, pending regeneration.

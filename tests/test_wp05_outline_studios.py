@@ -323,6 +323,12 @@ def test_menu_when_opened_then_real_panel_controls_have_help(
         for index in range(shell.tabs.count()):
             shell.tabs.setCurrentIndex(index)
             assert missing_help(shell.widget) == []
+            if title == "Align and Nudge":
+                c.qt.app.processEvents()
+                for table in shell.tabs.currentWidget().findChildren(gui.QTableWidget):
+                    assert table.horizontalHeader().length() <= table.viewport().width(), (
+                        shell.tabs.tabText(index)
+                    )
             for label in shell.tabs.currentWidget().findChildren(gui.QLabel):
                 if label.text() in {
                     "Action",

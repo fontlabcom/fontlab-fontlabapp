@@ -4,7 +4,7 @@
 
 from typing import Any
 
-from PythonQt import QtGui
+from PythonQt import QtCore, QtGui
 
 import fontlabapp.fontui as fontui
 from fontlabapp.core import scripting
@@ -12,6 +12,7 @@ from fontlabapp.proof.inspectors import model as readers
 from fontlabapp.proof.inspectors.views import OrderView
 from fontlabapp.qt.widgets import _cleanup_failure
 from fontlabapp.qt.help import set_help
+from fontlabapp.qt.polish import fit_columns
 from fontlabapp.studios import TabSpec
 from fontlabapp.studios.outline_doctor.model import Check
 from fontlabapp.studios.outline_doctor.session import Doctor
@@ -56,7 +57,7 @@ class ReadTab(Owned):
         self.whole.setVisible(mode == "statistics")
         self.only_flagged.setVisible(mode == "statistics")
         headers = (
-            ("Glyph", "Master", "Contour", "Start X", "Start Y", "Direction", "Nodes")
+            ("Glyph", "Master", "Contour", "X", "Y", "Direction", "Nodes")
             if mode == "order"
             else ("Glyph", "Master", "Contours", "Nodes", "Status")
         )
@@ -64,6 +65,10 @@ class ReadTab(Owned):
         self.layout.addWidget(shell.embed(self.table), 1)
         self.connect(self.table.row_selected, self.row_selected)
         if mode == "order":
+            for column, title in enumerate(("Start X", "Start Y"), 3):
+                self.table.model.setHeaderData(
+                    column, QtCore.Qt.Horizontal, title, QtCore.Qt.ToolTipRole
+                )
             self.view = OrderView(self.widget)
             self.view.report = shell.set_status
             self.view.before_draw = self.ensure_current
@@ -263,6 +268,7 @@ def show(
             "Full credits and terms: Scriptmix NOTICE and LICENSES."
         )
         shell.show()
+        fit_columns(order.table.view)  # Size for the panel font applied on show.
     except BaseException as error:
         _cleanup_failure(shell, error)
         raise
