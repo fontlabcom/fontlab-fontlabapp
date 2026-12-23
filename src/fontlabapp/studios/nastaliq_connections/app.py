@@ -43,7 +43,11 @@ def show(*, tab: str | None = None, parent: Any = None, **kwargs: Any) -> Any:
             lambda parent, module=module, factory=factory: build(
                 module, factory, parent
             ),
+            short_title="Connection",
             refresh="refresh",
+            refresh_help="Reads saved connections from the font and drops changes to the current pair.",
+            preview_help="Checks the selected pair and shows the rlig code that saving would write. The drawing aligns the entry and exit anchors in this master.",
+            apply_help="Saves this connection in the font’s rlig code for all masters in one Undo step. Compile it in the Features panel.",
             preview="preview_pair",
             apply=action,
             apply_label=label or "Apply Changes",

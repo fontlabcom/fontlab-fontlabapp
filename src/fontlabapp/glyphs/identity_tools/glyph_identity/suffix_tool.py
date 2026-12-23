@@ -203,7 +203,7 @@ def apply_suffix(
             if clear_unicode:
                 entry.record.unicodes = []
                 if list(entry.record.unicodes or []):
-                    raise RuntimeError(f"Native Unicode of {new} was not cleared.")
+                    raise RuntimeError(f"{new} still has a Unicode assignment.")
 
     _done = names_edit.commit(
         TITLE,
@@ -224,6 +224,7 @@ def apply_suffix(
 def _dialog_type() -> type:
     """Build the panel class lazily. Import Qt and App code only inside FontLab."""
     import PythonQt as qt
+    from fontlabapp.qt.help import set_help
     from fontlabapp.core.scripting import names_dialog_type, names_selected_names
 
     import fontlab as native
@@ -240,13 +241,11 @@ def _dialog_type() -> type:
 
         def __init__(self, parent: Any = None) -> None:
             super().__init__(parent, TITLE, KEY)
-            self.setMinimumWidth(520)
+            self.subtitle.setTextFormat(QtCore.Qt.PlainText)
             self.facts: names_edit.Facts | None = None
             self.names: list[str] = []
             self.plan: list[tuple[str, str, str]] = []
             form = QtGui.QGridLayout()
-            form.setHorizontalSpacing(10)
-            form.setVerticalSpacing(8)
             self.mode = QtGui.QComboBox()
             for label, _ in MODES:
                 self.mode.addItem(label)
@@ -258,10 +257,8 @@ def _dialog_type() -> type:
                 self.suffix.addItem(preset)
                 self.replacement.addItem(preset)
             self.replacement_label = QtGui.QLabel("With")
-            self.clear_unicode = QtGui.QCheckBox(
-                "Also remove Unicode from renamed glyphs (alternates are unencoded)"
-            )
-            form.addWidget(QtGui.QLabel("Operation"), 0, 0)
+            self.clear_unicode = QtGui.QCheckBox("Clear Unicode on renamed glyphs")
+            form.addWidget(QtGui.QLabel("Action"), 0, 0)
             form.addWidget(self.mode, 0, 1, 1, 3)
             form.addWidget(QtGui.QLabel("Suffix"), 1, 0)
             form.addWidget(self.suffix, 1, 1)
@@ -275,15 +272,14 @@ def _dialog_type() -> type:
                 ["Glyph", "New name", "Check", "Unicode removed"]
             )
             self.table.setSelectionMode(QtGui.QAbstractItemView.NoSelection)
-            header = self.table.horizontalHeader()
-            header.setSectionResizeMode(QtGui.QHeaderView.Stretch)
-            header.setSectionResizeMode(0, QtGui.QHeaderView.ResizeToContents)
-            self.table.setMinimumHeight(200)
+            self.table.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAsNeeded)
+            self.table.horizontalHeader().setStretchLastSection(True)
             self.root.addWidget(self.table, 1)
             footer = QtGui.QHBoxLayout()
             self.status = QtGui.QLabel()
+            self.status.setWordWrap(True)
             footer.addWidget(self.status, 1)
-            self.reload_button = QtGui.QPushButton("Reload selection")
+            self.reload_button = QtGui.QPushButton("Refresh")
             self.close_button = QtGui.QPushButton("Close")
             self.apply_button = QtGui.QPushButton("Apply")
             self.apply_button.setDefault(True)
@@ -291,6 +287,32 @@ def _dialog_type() -> type:
             footer.addWidget(self.close_button)
             footer.addWidget(self.apply_button)
             self.root.addLayout(footer)
+            set_help(
+                self.mode,
+                "Action",
+                "Add a suffix to the selected glyph names, or remove or replace their last suffix. Add skips names that already end with that suffix.",
+            )
+            set_help(
+                self.suffix,
+                "Suffix",
+                "Choose or type a suffix, with or without the dot. For Remove suffix, leave it empty to drop any last suffix.",
+            )
+            set_help(
+                self.replacement,
+                "With",
+                "The new ending for names that match the last suffix. An empty replacement leaves the names unchanged.",
+                label=self.replacement_label,
+            )
+            set_help(
+                self.clear_unicode,
+                "Clear Unicode on renamed glyphs",
+                "Removes every code point from each renamed glyph. Close all Glyph windows and activate the Font window first.",
+            )
+            set_help(
+                self.table,
+                "Suffix changes",
+                "A tick marks each name that can change. The last column lists code points the renamed glyph will lose.",
+            )
             self._connect(self.mode.currentIndexChanged, lambda *a: self.mode_changed())
             for combo in (self.suffix, self.replacement):
                 self._connect(combo.editTextChanged, lambda *a: self.refresh())
@@ -343,14 +365,13 @@ def _dialog_type() -> type:
                 count = len(self.names)
                 if not count:
                     self.subtitle.setText(
-                        "Select glyphs in the Font window, then press Reload selection."
+                        "Select glyphs in the Font window, then press Refresh."
                     )
                 else:
                     shown = ", ".join(self.names[:8]) + (" …" if count > 8 else "")
                     self.subtitle.setText(
                         f"{count} glyph{'s' if count != 1 else ''}: {shown}. "
-                        "Components are expected to follow (native check pending); "
-                        "kerning and features keep the old names."
+                        "Check components after renaming. Kerning and feature code keep the old names."
                     )
                 pairs = [
                     (
@@ -372,19 +393,14 @@ def _dialog_type() -> type:
                         for old, codes in unicode_loss(self.facts, self.plan).items()
                     }
                 accent = QtGui.QColor(self.palette.color(QtGui.QPalette.Link))
-                alert = QtGui.QColor("#d33")
                 self.table.setRowCount(len(self.plan))
                 for row, (old, new, status) in enumerate(self.plan):
                     for column, text in enumerate(
                         (old, new, "✓" if status == "ok" else status, lost.get(old, ""))
                     ):
                         item = QtGui.QTableWidgetItem(text)
-                        if column == 1 and status == "ok":
+                        if column in (1, 2) and status == "ok":
                             item.setForeground(QtGui.QBrush(accent))
-                        if column == 2:
-                            item.setForeground(
-                                QtGui.QBrush(accent if status == "ok" else alert)
-                            )
                         self.table.setItem(row, column, item)
                 good = sum(1 for r in self.plan if r[2] == "ok")
                 refused = len(self.plan) - good
@@ -396,9 +412,6 @@ def _dialog_type() -> type:
                     parts.append(f"{count - len(self.plan)} not affected")
                 self.status.setText(" · ".join(parts))
             finally:
-                self.table.horizontalHeader().setSectionResizeMode(
-                    QtGui.QHeaderView.Interactive
-                )
                 self.table.setSortingEnabled(True)
 
         def apply(self) -> None:

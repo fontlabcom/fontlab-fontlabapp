@@ -42,6 +42,7 @@ from collections.abc import Sequence
 from typing import Any
 
 import fontlabapp.glyphs.names.model as names_edit
+from fontlabapp.qt.help import set_help
 from fontlabapp.qt.properties import value as qt_value
 
 TITLE = "Glyph Tags"
@@ -124,7 +125,9 @@ def apply_tags(
         for entry, new in plans:
             entry.glyph.tags = new
             if list(entry.glyph.tags or []) != new:
-                raise RuntimeError(f"Native tags of {entry.name} differ from the plan.")
+                raise RuntimeError(
+                    f"The tags saved for {entry.name} differ from the preview."
+                )
 
     _done = names_edit.commit(
         TITLE,
@@ -157,17 +160,15 @@ def _dialog_type() -> type:
 
         def __init__(self, parent: Any = None) -> None:
             super().__init__(parent, TITLE, KEY)
-            self.resize(620, 460)
-            self.setMinimumWidth(600)
             self.facts: names_edit.Facts | None = None
             self.names: list[str] = []
             self.targets: list[str] = []
             self.refused: dict[str, str] = {}
             self.counts: list[tuple[str, int]] = []
             row = QtGui.QHBoxLayout()
-            row.setSpacing(8)
+            self.tag_row = row
             self.tag = QtGui.QLineEdit()
-            self.tag.setPlaceholderText("tag, e.g. review, spacing, done")
+            self.tag.setPlaceholderText("e.g. review")
             self.completer_model = QtGui.QStringListModel()
             self.completer = QtGui.QCompleter()
             self.completer.setModel(self.completer_model)
@@ -183,7 +184,18 @@ def _dialog_type() -> type:
             header = self.table.horizontalHeader()
             header.setSectionResizeMode(QtGui.QHeaderView.Interactive)
             header.setSectionResizeMode(1, QtGui.QHeaderView.ResizeToContents)
+            header.setSectionResizeMode(0, QtGui.QHeaderView.Stretch)
             self.root.addWidget(self.table, 1)
+            set_help(
+                self.tag,
+                "Tag",
+                "Enter one tag of up to 64 characters without spaces or commas. Suggestions include tags from the whole font.",
+            )
+            set_help(
+                self.table,
+                "Tags in the selection",
+                "Shows how many editable glyphs in the selection have each tag. Tick tags to remove them from all those glyphs.",
+            )
             footer = QtGui.QHBoxLayout()
             self.status = QtGui.QLabel()
             self.status.setWordWrap(True)
@@ -236,9 +248,7 @@ def _dialog_type() -> type:
             if self.facts is None:
                 self.subtitle.setText(message or "Open a font first.")
             elif not self.names:
-                self.subtitle.setText(
-                    "Select glyphs in the Font window, then press Reload selection."
-                )
+                self.subtitle.setText("Select glyphs in the Font window, then refresh.")
             else:
                 shown = ", ".join(self.targets[:8]) + (" …" if count > 8 else "")
                 self.subtitle.setText(
@@ -249,20 +259,16 @@ def _dialog_type() -> type:
                 if self.facts is not None
                 else []
             )
-            accent = QtGui.QColor(self.palette.color(QtGui.QPalette.Link))
+            accent = QtGui.QColor(qt_value(self, "palette").color(QtGui.QPalette.Link))
             self.table.blockSignals(True)
             self.table.setSortingEnabled(False)
             self.table.setRowCount(len(self.counts))
             for row, (tag, used) in enumerate(self.counts):
                 item = QtGui.QTableWidgetItem(tag)
-                item.setFlags(
-                    int(QtCore.Qt.ItemIsEnabled | QtCore.Qt.ItemIsUserCheckable)
-                )
+                item.setFlags(QtCore.Qt.ItemIsEnabled | QtCore.Qt.ItemIsUserCheckable)
                 item.setCheckState(QtCore.Qt.Unchecked)
                 share = QtGui.QTableWidgetItem(f"{used} of {count}")
-                share.setTextAlignment(
-                    int(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter)
-                )
+                share.setTextAlignment(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter)
                 if used == count:
                     share.setForeground(QtGui.QBrush(accent))
                 self.table.setItem(row, 0, item)
@@ -273,21 +279,21 @@ def _dialog_type() -> type:
             text = f"{len(self.counts)} tag{'s' if len(self.counts) != 1 else ''} in the selection"
             if self.refused:
                 first = next(iter(self.refused.items()))
-                text += f" · {len(self.refused)} refused ({first[0]}: {first[1]})"
+                text += f" · {len(self.refused)} skipped ({first[0]}: {first[1]})"
             self.status.setText(text)
 
         def ticked(self) -> list[str]:
             """Return the tags whose row is ticked."""
             return [
                 qt_value(self.table.item(row, 0), "text")
-                for row in range(self.table.rowCount)
+                for row in range(qt_value(self.table, "rowCount"))
                 if self.table.item(row, 0).checkState() == QtCore.Qt.Checked
             ]
 
         def update_buttons(self) -> None:
             """Enable Add for a valid tag and Remove for ticked tags."""
             self.add_button.setEnabled(
-                bool(self.targets) and valid_tag(self.tag.text.strip())
+                bool(self.targets) and valid_tag(qt_value(self.tag, "text").strip())
             )
             self.remove_button.setEnabled(bool(self.targets) and bool(self.ticked()))
 
@@ -317,7 +323,7 @@ def _dialog_type() -> type:
 
         def add_tag(self) -> None:
             """Add the typed tag to the selected glyphs."""
-            tag = self.tag.text.strip()
+            tag = qt_value(self.tag, "text").strip()
             self._write([tag], [], f"Added '{tag}'")
             self.tag.clear()
 

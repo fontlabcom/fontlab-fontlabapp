@@ -142,6 +142,7 @@ def apply_renames(
 def _dialog_type() -> type:
     """Build the panel class lazily. Import Qt and App code only inside FontLab."""
     import PythonQt as qt
+    from fontlabapp.qt.help import set_help
     from fontlabapp.core.scripting import names_dialog_type, names_selected_names
 
     import fontlab as native
@@ -153,13 +154,10 @@ def _dialog_type() -> type:
 
         def __init__(self, parent: Any = None) -> None:
             super().__init__(parent, TITLE, KEY)
-            self.setMinimumWidth(540)
             self.facts: names_edit.Facts | None = None
             self.names: list[str] = []
             self.plan: list[tuple[str, str, str]] = []
             form = QtGui.QGridLayout()
-            form.setHorizontalSpacing(10)
-            form.setVerticalSpacing(8)
             self.find = QtGui.QLineEdit()
             self.find.setPlaceholderText("text or pattern, e.g. ^uni or \\.alt$")
             self.replace = QtGui.QLineEdit()
@@ -167,27 +165,26 @@ def _dialog_type() -> type:
             self.regex = QtGui.QCheckBox("Regular expression")
             self.scope = QtGui.QComboBox()
             self.scope.addItem("Selected glyphs (0)")
-            self.scope.addItem("All glyphs in the font")
+            self.scope.addItem("All glyphs")
             form.addWidget(QtGui.QLabel("Find"), 0, 0)
-            form.addWidget(self.find, 0, 1)
+            form.addWidget(self.find, 0, 1, 1, 2)
             form.addWidget(QtGui.QLabel("Replace"), 1, 0)
-            form.addWidget(self.replace, 1, 1)
+            form.addWidget(self.replace, 1, 1, 1, 2)
             form.addWidget(QtGui.QLabel("Glyphs"), 2, 0)
             form.addWidget(self.scope, 2, 1)
-            form.addWidget(self.regex, 3, 1)
+            form.addWidget(self.regex, 2, 2)
             form.setColumnStretch(1, 1)
             self.root.addLayout(form)
             self.table = self.make_table(["Glyph", "New name", "Check"])
             self.table.setSelectionMode(QtGui.QAbstractItemView.NoSelection)
-            header = self.table.horizontalHeader()
-            header.setSectionResizeMode(QtGui.QHeaderView.Stretch)
-            header.setSectionResizeMode(0, QtGui.QHeaderView.ResizeToContents)
-            self.table.setMinimumHeight(220)
+            self.table.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAsNeeded)
+            self.table.horizontalHeader().setStretchLastSection(True)
             self.root.addWidget(self.table, 1)
             footer = QtGui.QHBoxLayout()
             self.status = QtGui.QLabel()
+            self.status.setWordWrap(True)
             footer.addWidget(self.status, 1)
-            self.reload_button = QtGui.QPushButton("Reload selection")
+            self.reload_button = QtGui.QPushButton("Refresh")
             self.close_button = QtGui.QPushButton("Close")
             self.apply_button = QtGui.QPushButton("Rename")
             self.apply_button.setDefault(True)
@@ -195,6 +192,31 @@ def _dialog_type() -> type:
             footer.addWidget(self.close_button)
             footer.addWidget(self.apply_button)
             self.root.addLayout(footer)
+            set_help(
+                self.find,
+                "Find",
+                "Finds every occurrence of this text in each glyph name. Uppercase and lowercase letters differ.",
+            )
+            set_help(
+                self.replace,
+                "Replace",
+                "Replaces each match in the glyph name. Leave this empty to delete the matched text.",
+            )
+            set_help(
+                self.regex,
+                "Regular expression",
+                r"Reads Find as a pattern. For example, ^uni matches the start of a name. Use \1 in Replace for the first group in parentheses.",
+            )
+            set_help(
+                self.scope,
+                "Glyphs",
+                "Search the last selection read from the Font window or the whole font. With no selection or current glyph, the search starts on all glyphs.",
+            )
+            set_help(
+                self.table,
+                "Name changes",
+                "A tick marks each name that can change. Conflicts, reserved glyphs and glyphs linked to automatic layers are skipped.",
+            )
             for line in (self.find, self.replace):
                 self._connect(line.textChanged, lambda *a: self.refresh())
             self._connect(self.regex.toggled, lambda *a: self.refresh())
@@ -236,9 +258,7 @@ def _dialog_type() -> type:
                     self.table.setRowCount(0)
                     return
                 self.subtitle.setText(
-                    "Renames the glyphs. Components that use them are expected to follow "
-                    "(native check pending). Kerning and features keep the old names. "
-                    "Glyphs tied to auto layers are refused."
+                    "Kerning and feature code keep the old names. Check components after renaming."
                 )
                 names = (
                     self.names
@@ -263,19 +283,14 @@ def _dialog_type() -> type:
                     pairs, error = [], f"Pattern error: {exc}"
                 self.plan = plan_renames(self.facts, pairs)
                 accent = QtGui.QColor(self.palette.color(QtGui.QPalette.Link))
-                alert = QtGui.QColor("#d33")
                 self.table.setRowCount(len(self.plan))
                 for row, (old, new, status) in enumerate(self.plan):
                     for column, text in enumerate(
                         (old, new, "✓" if status == "ok" else status)
                     ):
                         item = QtGui.QTableWidgetItem(text)
-                        if column == 1 and status == "ok":
+                        if column in (1, 2) and status == "ok":
                             item.setForeground(QtGui.QBrush(accent))
-                        if column == 2:
-                            item.setForeground(
-                                QtGui.QBrush(accent if status == "ok" else alert)
-                            )
                         self.table.setItem(row, column, item)
                 good = sum(1 for r in self.plan if r[2] == "ok")
                 refused = len(self.plan) - good
@@ -283,16 +298,15 @@ def _dialog_type() -> type:
                 if error:
                     self.status.setText(error)
                 elif not self.find.text:
-                    self.status.setText("Type the text to find.")
+                    self.status.setText(
+                        f"Type the text to find in {len(names)} glyph name{'s' if len(names) != 1 else ''}."
+                    )
                 else:
                     note = f" · {refused} refused" if refused else ""
                     self.status.setText(
                         f"{good} glyph{'s' if good != 1 else ''} to rename{note}"
                     )
             finally:
-                self.table.horizontalHeader().setSectionResizeMode(
-                    QtGui.QHeaderView.Interactive
-                )
                 self.table.setSortingEnabled(True)
 
         def apply(self) -> None:

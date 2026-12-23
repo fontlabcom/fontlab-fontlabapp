@@ -4,6 +4,8 @@
 
 from typing import Any
 
+from fontlabapp.qt.polish import fit_columns
+
 
 def selected_row(dialog: Any) -> int:
     """Resolve the selected unique source key rather than a visual row number."""
@@ -23,16 +25,17 @@ def fill(dialog: Any, rows: list[tuple]) -> None:
 
     qt = _native("PythonQt")
     table = dialog.table
-    selected = (
-        selected_row(dialog) if isinstance(getattr(dialog, "rows", None), list) else -1
-    )
+    first = not isinstance(getattr(dialog, "rows", None), list)
+    selected = -1 if first else selected_row(dialog)
     key = dialog.rows[selected][0] if selected >= 0 else None
     table.blockSignals(True)
     table.setSortingEnabled(False)
     try:
         dialog.rows = rows
         table.setRowCount(len(rows))
+        table.setHorizontalScrollBarPolicy(qt.QtCore.Qt.ScrollBarAsNeeded)
         table.horizontalHeader().setSectionResizeMode(qt.QtGui.QHeaderView.Interactive)
+        table.horizontalHeader().setStretchLastSection(True)
         for row, cells in enumerate(rows):
             for column, value in enumerate(cells):
                 item = qt.QtGui.QTableWidgetItem()
@@ -43,3 +46,5 @@ def fill(dialog: Any, rows: list[tuple]) -> None:
     finally:
         table.setSortingEnabled(True)
         table.blockSignals(False)
+    if first:
+        fit_columns(table)

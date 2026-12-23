@@ -155,7 +155,7 @@ def apply_links(
             fl.UpdateAll()
     except Exception as error:
         raise RuntimeError(
-            f"{error} Native changes may remain; use Edit > Undo"
+            f"{error} Some changes may remain. Use Edit > Undo."
         ) from error
     return len(changes)
 
@@ -164,6 +164,7 @@ def panel_type() -> type:
     """Build the non-modal preview with the shared owned-signal shell."""
     import fontlabapp.core.scripting as scripting  # noqa: PLR0402 - lazy Fly module alias
     import PythonQt as qt
+    from fontlabapp.qt.help import set_help
 
     gui = qt.QtGui
 
@@ -178,7 +179,13 @@ def panel_type() -> type:
             self.table = self.make_table(
                 ["Style", "Style group", "Bold", "Italic", "Action"]
             )
-            self.table.setMinimumHeight(230)
+            self.table.setHorizontalScrollBarPolicy(qt.QtCore.Qt.ScrollBarAsNeeded)
+            self.table.horizontalHeader().setStretchLastSection(True)
+            set_help(
+                self.table,
+                "Style links",
+                "Shows the proposed style group and Bold and Italic settings for each exportable instance. A ‘kept’ row explains why that instance stays unchanged.",
+            )
             self.root.addWidget(self.table)
             self.status = gui.QLabel("")
             self.status.setWordWrap(True)
@@ -224,18 +231,18 @@ def panel_type() -> type:
                                 f"kept: {reason}" if reason else "link",
                             )
                         ):
-                            self.table.setItem(row, column, gui.QTableWidgetItem(text))
+                            item = gui.QTableWidgetItem(text)
+                            if column == 4 and reason:
+                                item.setToolTip(reason)
+                            self.table.setItem(row, column, item)
                     self.subtitle.setText(
                         f"{len(self.proposals)} links · other instances stay as they are"
                     )
-                    self.status.setText("Check the native style groups, then Apply.")
+                    self.status.setText("Check the style groups before applying links.")
                     self.apply_button.setEnabled(bool(self.proposals))
                 except (ValueError, RuntimeError, TimeoutError) as error:
                     self.status.setText(str(error))
             finally:
-                self.table.horizontalHeader().setSectionResizeMode(
-                    gui.QHeaderView.Interactive
-                )
                 self.table.setSortingEnabled(True)
 
         def write_links(self) -> None:

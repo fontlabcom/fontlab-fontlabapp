@@ -9,6 +9,9 @@ from PythonQt import QtCore, QtGui
 
 import fontlabapp.fontui as fontui
 from fontlabapp.fontui.lifecycle import Owned
+from fontlabapp.qt.help import set_help
+from fontlabapp.qt.polish import polish
+from fontlabapp.qt.properties import value
 from fontlabapp.studios import TabSpec
 
 
@@ -28,11 +31,10 @@ class Route:
     preview_target: Callable[[Any], tuple[str, str | None]] | None = None
     preview_text: Callable[[Any], str] | None = None
     preview_signals: tuple[tuple[str, str], ...] = ()
-
-
-def value(obj: Any, name: str) -> Any:
-    result = getattr(obj, name)
-    return result() if callable(result) else result
+    short_title: str = ""
+    refresh_help: str = ""
+    preview_help: str = ""
+    apply_help: str = ""
 
 
 def fingerprint(widget: Any) -> tuple:
@@ -66,13 +68,14 @@ def view_state(view: Any) -> tuple:
     if model is None:
         return ()
 
+    # Qt makes columnCount private on list models, which have one column.
+    single_column = model.inherits("QAbstractListModel")
+
     def rows(parent: Any) -> tuple:
         result = []
         for row in range(model.rowCount(parent)):
-            cells = [
-                model.index(row, column, parent)
-                for column in range(model.columnCount(parent))
-            ]
+            columns = 1 if single_column else model.columnCount(parent)
+            cells = [model.index(row, column, parent) for column in range(columns)]
             result.append(
                 tuple(
                     (
@@ -87,6 +90,13 @@ def view_state(view: Any) -> tuple:
         return tuple(result)
 
     return rows(QtCore.QModelIndex())
+
+
+def clear_warning(shell: Any) -> None:
+    """A pending refresh confirmation belongs only to the current tab and action."""
+    if not value(shell.discard_button, "isHidden"):
+        shell.discard_button.hide()
+        shell.status.clear()
 
 
 class EscapeGuard(QtGui.QWidget):
@@ -121,24 +131,24 @@ class Panel(Owned):
             widget.setParent(self.widget)
             widget.setWindowFlags(QtCore.Qt.Widget)
             widget.setMinimumSize(0, 0)
+            if isinstance(widget, QtGui.QDialog):
+                # Hide the standalone heading before the shell sets its title.
+                polish(widget)
+                if widget.layout() is not None:
+                    widget.layout().setContentsMargins(0, 0, 0, 0)
             self.layout.addWidget(widget)
             self.content = widget
             self.escape_guard = EscapeGuard(widget, shell)
             if isinstance(widget, QtGui.QDialog):
                 self.connect(widget.finished, lambda *args: self.dismissed())
-            names = ("close_button", "reload_button", "refresh_button") + route.buttons
-            if route.apply is not None:
+            names = ("close_button", "reload_button", "refresh_button")
+            if route.apply:
                 names += ("apply_button",)
-            for name in names:
-                button = getattr(self.panel, name, None)
-                if button is not None:
-                    button.hide()
-            if route.apply and route.refresh:
-                self.discard_button = QtGui.QPushButton(
-                    "Refresh anyway (staged edits may be discarded)", self.widget
-                )
-                self.layout.addWidget(self.discard_button)
-                self.connect(self.discard_button.clicked, lambda *args: self.discard())
+            twins = [
+                button
+                for name in dict.fromkeys(names + route.buttons)
+                if (button := getattr(self.panel, name, None)) is not None
+            ]
             self.baseline = fingerprint(widget)
             self.accepted = None
             current = shell.package()
@@ -168,12 +178,10 @@ class Panel(Owned):
                 )
             shell.set_actions(
                 self,
-                refresh=self.reload if route.refresh else None,
+                refresh=self.refresh if route.refresh else None,
                 preview=self.preview if route.preview else None,
                 apply=self.apply if route.apply else None,
-                dirty=(lambda: fingerprint(widget) != self.baseline)
-                if route.apply
-                else None,
+                replaces=twins,
                 ready=self.ready,
                 apply_label=route.apply_label,
             )
@@ -181,9 +189,33 @@ class Panel(Owned):
             self.close()
             raise
 
+    def refresh(self) -> None:
+        """Ask before reloading a tab that may discard edits."""
+        if self.route.apply and fingerprint(self.content) != self.baseline:
+            self.shell.discard_button.show()
+            self.shell.set_status(
+                "Refreshing may discard edits. Choose Continue to refresh this tab."
+            )
+            return
+        self.reload()
+
+    def footer_help(self) -> None:
+        for name in ("refresh", "preview", "apply"):
+            button = getattr(self.shell, name + "_button")
+            text = getattr(self.route, name + "_help")
+            if text:
+                set_help(button, value(button, "text"), text)
+            elif not getattr(self.route, name):
+                set_help(
+                    button,
+                    value(button, "text"),
+                    "This action is unavailable on this tab.",
+                )
+
     def discard(self) -> None:
         try:
             self.reload()
+            self.shell._update_actions()
         except Exception as error:  # noqa: BLE001 - native button boundary
             self.shell.set_status(f"Refresh: {error}")
 
@@ -248,10 +280,11 @@ class Panel(Owned):
         if current is None or getattr(current, "id", None) != self.package_id:
             self.accepted = None
             raise ValueError(
-                "Captured font is no longer active; reopen this studio for the new font."
+                "The original font is no longer active. Reopen this window for the new font."
             )
 
     def reload(self) -> None:
+        clear_warning(self.shell)
         self.require_target()
         getattr(self.panel, self.route.refresh)()
         self.baseline = fingerprint(self.content)
@@ -259,6 +292,7 @@ class Panel(Owned):
         self.sync_preview()
 
     def preview(self) -> None:
+        clear_warning(self.shell)
         self.require_target()
         self.accepted = None
         getattr(self.panel, self.route.preview)()
@@ -275,6 +309,7 @@ class Panel(Owned):
         )
 
     def apply(self) -> None:
+        clear_warning(self.shell)
         getattr(self.panel, self.route.apply)()
         self.baseline = fingerprint(self.content)
         self.accepted = None
@@ -313,7 +348,7 @@ def show(
             else:
                 if not isinstance(layer, str) or not layer.strip():
                     raise ValueError(
-                        "The captured font has no active master; select a master and reopen this studio."
+                        "This font has no active master. Select a master and reopen this window."
                     )
                 factory = (
                     fontui.glyph_view if preview == "tglyph" else fontui.metrics_preview
@@ -331,15 +366,43 @@ def show(
         shell.route_panels = []
         for route in routes:
             panel = shell.add_tab(
-                TabSpec(route.title, lambda owner, item=route: Panel(owner, item))
+                TabSpec(
+                    route.short_title or route.title,
+                    lambda owner, item=route: Panel(owner, item),
+                )
             )
             shell.route_panels.append(panel)
         shell.set_about(
-            title + "\nTask controls preserve the original FontLab sample operations.\n"
-            "Preview Changes accepts the current inputs; edits require a new preview.\n"
-            "Source: https://github.com/fontlabcom/fontlab-fontlabapp\n"
-            "Credits and original licences: package NOTICE and each task module."
+            "FontLab App contributors · Apache 2.0\n"
+            "See NOTICE for credits and individual tool licences.\n"
+            "https://github.com/fontlabcom/fontlab-fontlabapp"
         )
+        shell.preview_button.setText("Preview")
+        shell.discard_button = set_help(
+            QtGui.QPushButton("Continue", shell.widget),
+            "Continue",
+            "Refreshes this tab even if it discards unsaved edits. Changes already applied to the font stay in place.",
+        )
+        # Put the confirmation next to the warning, away from a double-click on Refresh.
+        status_row = QtGui.QHBoxLayout()
+        shell.layout.removeWidget(shell.status)
+        status_row.addWidget(shell.status, 1)
+        status_row.addWidget(shell.discard_button)
+        shell.discard_button.hide()
+        shell.layout.insertLayout(shell.layout.indexOf(shell.splitter) + 1, status_row)
+
+        def active_panel() -> Panel | None:
+            current = shell.tabs.currentWidget()
+            return next(
+                (panel for panel in shell.route_panels if panel.widget is current), None
+            )
+
+        def discard(*args: Any) -> None:
+            panel = active_panel()
+            if panel and panel.route.refresh and panel.route.apply:
+                panel.discard()
+
+        shell.connect(shell.discard_button.clicked, discard)
         if tab is not None:
             names = [route.title for route in routes]
             if tab not in names:
@@ -347,10 +410,11 @@ def show(
             shell.tabs.setCurrentIndex(names.index(tab))
 
         def sync_active(*args: Any) -> None:
-            for panel in shell.route_panels:
-                if panel.widget is shell.tabs.currentWidget():
-                    panel.sync_preview()
-                    break
+            panel = active_panel()
+            clear_warning(shell)
+            if panel:
+                panel.footer_help()
+                panel.sync_preview()
 
         shell.connect(shell.tabs.currentChanged, sync_active)
         sync_active()

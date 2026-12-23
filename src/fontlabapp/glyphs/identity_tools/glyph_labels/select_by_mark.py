@@ -39,6 +39,7 @@ from fontlabapp.core.scripting import (
     names_snapshot_refresh,
     show_script_dialog,
 )
+from fontlabapp.qt.help import set_help
 from fontlabapp.qt.properties import value as qt_value
 
 QtCore, QtGui = qt.QtCore, qt.QtGui
@@ -138,8 +139,6 @@ class SelectByMark(names_dialog_type()):
     def __init__(self, parent: Any = None) -> None:
         """Build original controls; refresh once and retain only owned resources."""
         super().__init__(parent, TITLE, KEY)
-        self.setMinimumWidth(520)
-        self.resize(540, 460)
         self.groups = []
         root = self.root
 
@@ -149,10 +148,21 @@ class SelectByMark(names_dialog_type()):
         header.setSectionResizeMode(QtGui.QHeaderView.Interactive)
         header.setSectionResizeMode(0, QtGui.QHeaderView.ResizeToContents)
         header.setSectionResizeMode(1, QtGui.QHeaderView.ResizeToContents)
+        header.setStretchLastSection(True)
         root.addWidget(self.table, 1)
+        set_help(
+            self.table,
+            "Marks in the font",
+            "Choose one or more colours to select every matching glyph. Double-click one row to select that group immediately.",
+        )
 
-        self.add = QtGui.QCheckBox("Add to the current selection")
+        self.add = QtGui.QCheckBox("Add to selection")
         root.addWidget(self.add)
+        set_help(
+            self.add,
+            "Add to selection",
+            "Keep the glyphs already selected in the Font window. With this off, the matching glyphs replace the selection.",
+        )
 
         footer = QtGui.QHBoxLayout()
         self.status = QtGui.QLabel()
@@ -186,19 +196,20 @@ class SelectByMark(names_dialog_type()):
         else:
             marked = sum(len(names) for mark, names in self.groups if mark)
             self.subtitle.setText(
-                f"{marked} of {len(marks)} glyphs carry a mark. Pick colours and click Select "
-                "(or double-click a row).",
+                f"{marked} of {len(marks)} glyphs have marks. Choose rows or double-click one to select it immediately.",
             )
         self.table.setSortingEnabled(False)
         self.table.setRowCount(len(self.groups))
         for row, (mark, names) in enumerate(self.groups):
             label = QtGui.QTableWidgetItem(swatch(mark), mark_label(mark))
             count = QtGui.QTableWidgetItem(str(len(names)))
-            count.setTextAlignment(int(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter))
+            count.setTextAlignment(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter)
             sample = QtGui.QTableWidgetItem(
                 " ".join(names[:6]) + (" …" if len(names) > 6 else ""),
             )
-            sample.setForeground(QtGui.QBrush(self.palette.color(QtGui.QPalette.Link)))
+            sample.setForeground(
+                QtGui.QBrush(qt_value(self, "palette").color(QtGui.QPalette.Link))
+            )
             for column, item in enumerate((label, count, sample)):
                 self.table.setItem(row, column, item)
         self.table.setSortingEnabled(True)

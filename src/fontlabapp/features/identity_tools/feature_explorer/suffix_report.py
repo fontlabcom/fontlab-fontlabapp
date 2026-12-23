@@ -1,6 +1,6 @@
 # this_file: src/fontlabapp/features/identity_tools/feature_explorer/suffix_report.py
 # SPDX-License-Identifier: Apache-2.0
-"""Suffix inventory across the whole font. Suggestions are naming hints; review the generated code.
+"""Choose a suffix to see suggested substitutions.
 
 What it does:
     Run with a font active. All original controls use the shared fly panel lifecycle.
@@ -28,6 +28,9 @@ Benefit:
 import re
 from collections.abc import Iterable
 from typing import Any
+
+from fontlabapp.features.identity_tools import prepare
+from fontlabapp.qt.help import set_help
 import fontlabapp as ap
 from fontlabapp.features.identity_tools.table import fill, selected_row
 from fontlabapp.core.scripting import (
@@ -50,7 +53,7 @@ FeaturesDialog = features_dialog_type()
 
 TITLE = "Suffix Feature Report"
 KEY = "features_suffix_report"
-SUBTITLE = "Suffix inventory across the whole font. Suggestions are naming hints; review the generated code."
+SUBTITLE = "Choose a suffix to see suggested substitutions."
 ACTION = "Copy snippet"
 SUGGESTIONS = {
     "sc": "smcp",
@@ -126,8 +129,11 @@ class Dialog(FeaturesDialog):
 
     def setup(self) -> None:
         """Build the original controls inside the shared owned panel."""
-        root = self.prepare()
-        self.apply_button.setText(ACTION)
+        root = prepare(
+            self,
+            ACTION,
+            "Copies the suggested feature code for this suffix. Review and compile it in the Features panel.",
+        )
         self.table = self.make_table(["Suffix", "Glyphs", "With base", "Suggested tag"])
         root.addWidget(self.table, 1)
         self.code = QtGui.QPlainTextEdit()
@@ -136,6 +142,16 @@ class Dialog(FeaturesDialog):
         self.code.setFont(mono)
         self.code.setReadOnly(True)
         root.addWidget(self.code, 1)
+        set_help(
+            self.table,
+            "Glyph suffixes",
+            "Choose a suffix to see the base and alternate pairs in the font. Glyphs includes names without a base, while With base counts usable pairs.",
+        )
+        set_help(
+            self.code,
+            "Suggested substitutions",
+            "Shows possible rules for the selected suffix. The feature tag is a suggestion based on glyph names.",
+        )
         self._connect(self.table.itemSelectionChanged, lambda *a: self.preview())
 
     def refresh(self) -> None:
@@ -164,9 +180,7 @@ class Dialog(FeaturesDialog):
             or "No matching base glyphs. Select a suffix with usable pairs."
         )
         self.apply_button.setEnabled(bool(pairs))
-        self.status.setText(
-            f"{len(self.rows)} suffixes · {len(pairs)} safe substitution pairs selected"
-        )
+        self.status.setText(f"Suffixes: {len(self.rows)} · Usable pairs: {len(pairs)}")
 
     def reload(self) -> None:
         """Reread glyph names from the captured font before grouping suffixes."""

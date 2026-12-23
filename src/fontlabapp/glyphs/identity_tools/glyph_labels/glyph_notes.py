@@ -40,6 +40,7 @@ FontLab samples. The edit is recorded as one Undo step.
 from typing import Any
 
 import fontlabapp.glyphs.names.model as names_edit
+from fontlabapp.qt.help import set_help
 from fontlabapp.qt.properties import value as qt_value
 
 TITLE = "Glyph Notes"
@@ -92,7 +93,7 @@ def save_note(
     def mutate() -> None:
         entry.glyph.note = text
         if str(entry.glyph.note or "") != text:
-            raise RuntimeError(f"Native note of {name} differs from the text.")
+            raise RuntimeError(f"The note saved for {name} differs from the text.")
 
     _done = names_edit.commit(
         TITLE,
@@ -129,19 +130,17 @@ def _dialog_type() -> type:
 
         def __init__(self, parent: Any = None) -> None:
             super().__init__(parent, TITLE, KEY)
-            self.resize(500, 540)
             self.facts: names_edit.Facts | None = None
             self.glyph_name: str | None = None
             self.entries: list[tuple[str, str]] = []
             self.loaded = ""
-            bold = self.subtitle.font
+            bold = qt_value(self.subtitle, "font")
             bold.setBold(True)
             self.editor_label = QtGui.QLabel()
             self.editor_label.setFont(bold)
             self.root.addWidget(self.editor_label)
             self.editor = QtGui.QPlainTextEdit()
             self.editor.setPlaceholderText("Write a note for this glyph…")
-            self.editor.setMinimumHeight(110)
             self.root.addWidget(self.editor)
             self.list_label = QtGui.QLabel()
             self.list_label.setFont(bold)
@@ -151,7 +150,20 @@ def _dialog_type() -> type:
             header = self.list.horizontalHeader()
             header.setSectionResizeMode(QtGui.QHeaderView.Interactive)
             header.setSectionResizeMode(0, QtGui.QHeaderView.ResizeToContents)
+            header.setStretchLastSection(True)
             self.root.addWidget(self.list, 1)
+            set_help(
+                self.editor,
+                "Glyph note",
+                "Edit the note shared by all masters of the named glyph. Save changes before switching glyphs.",
+                label=self.editor_label,
+            )
+            set_help(
+                self.list,
+                "Glyphs with notes",
+                "Shows the first line of every note in the font. Choose a row to edit its note or double-click to select the glyph in the Font window too.",
+                label=self.list_label,
+            )
             footer = QtGui.QHBoxLayout()
             self.status = QtGui.QLabel()
             self.status.setWordWrap(True)
@@ -195,8 +207,7 @@ def _dialog_type() -> type:
                 ]
                 self.entries = notes_in_font(self.facts)
                 self.subtitle.setText(
-                    "Notes travel with the glyph in .vfc and .vfj files. Select a glyph "
-                    "in the Font window, or pick one below."
+                    "Select a glyph in the Font window and refresh, or choose a note below."
                 )
             except ValueError as error:
                 self.facts, selected, self.entries = None, [], []

@@ -1,6 +1,6 @@
 # this_file: src/fontlabapp/features/identity_tools/feature_authoring/classes_browser.py
 # SPDX-License-Identifier: Apache-2.0
-"""Browse feature classes and their members. Filter by class name or glyph; font-wide across masters.
+"""Choose a feature class to see its glyphs and copy its definition.
 
 What it does:
     Run with a font active. All original controls use the shared fly panel lifecycle.
@@ -24,6 +24,9 @@ Benefit:
 """
 
 from typing import Any
+
+from fontlabapp.features.identity_tools import prepare
+from fontlabapp.qt.help import set_help
 import fontlabapp as ap
 from fontlabapp.features.identity_tools.table import fill, selected_row
 from fontlabapp.core.scripting import (
@@ -39,7 +42,7 @@ QtCore, QtGui = (qt.QtCore, qt.QtGui)
 FeaturesDialog = features_dialog_type()
 TITLE = "OpenType Class Browser"
 KEY = "features_classes_browser"
-SUBTITLE = "Browse feature classes and their members. Filter by class name or glyph; font-wide across masters."
+SUBTITLE = "Choose a feature class to see its glyphs and copy its definition."
 ACTION = "Copy class"
 
 
@@ -70,8 +73,11 @@ class Dialog(FeaturesDialog):
 
     def setup(self) -> None:
         """Build the original controls inside the shared owned panel."""
-        root = self.prepare()
-        self.apply_button.setText(ACTION)
+        root = prepare(
+            self,
+            ACTION,
+            "Copies the selected class definition for pasting into feature code.",
+        )
         self.search = QtGui.QLineEdit()
         self.search.setPlaceholderText("Filter class names or members…")
         root.addWidget(self.search)
@@ -80,6 +86,21 @@ class Dialog(FeaturesDialog):
         self.members = QtGui.QPlainTextEdit()
         self.members.setReadOnly(True)
         root.addWidget(self.members, 1)
+        set_help(
+            self.search,
+            "Filter classes",
+            "Finds text in class names and glyph names, ignoring case. Clear the field to see all feature classes.",
+        )
+        set_help(
+            self.table,
+            "Feature classes",
+            "Choose a class to see its members in the preview. Classes used only for kerning are omitted.",
+        )
+        set_help(
+            self.members,
+            "Class definition",
+            "Shows the selected class as OpenType code. Copy class copies the entire definition.",
+        )
         self.all_rows = run(self.font_data.groups) if self.font_data else []
         self._connect(self.search.textChanged, lambda *a: self.refresh())
         self._connect(self.table.itemSelectionChanged, lambda *a: self.preview())
@@ -97,7 +118,9 @@ class Dialog(FeaturesDialog):
         if self.rows:
             self.table.selectRow(0)
         self.preview()
-        self.status.setText(f"{len(self.rows)} of {len(self.all_rows)} feature classes")
+        self.status.setText(
+            f"Feature classes: {len(self.rows)} of {len(self.all_rows)}"
+        )
         self._preview_valid = True
 
     def preview(self) -> None:

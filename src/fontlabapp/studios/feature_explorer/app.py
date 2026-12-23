@@ -9,6 +9,16 @@ ROUTES = [
     ("Ligature Finder", "ligature_finder", "Dialog", None, ""),
     ("Suffix Report", "suffix_report", "Dialog", None, ""),
 ]
+TAB_NAMES = {
+    "alternate_preview": "Alternates",
+    "ligature_finder": "Ligatures",
+    "suffix_report": "Suffixes",
+}
+REFRESH_HELP = {
+    "alternate_preview": "Reads the font’s glyphs and masters again and redraws the alternates for this base.",
+    "ligature_finder": "Checks the font’s glyph names for ligatures again and reapplies your filter.",
+    "suffix_report": "Counts suffixes and usable base pairs across the font again.",
+}
 SIGNALS = {
     "alternate_preview": (("base", "textChanged"), ("scope", "currentIndexChanged")),
     "ligature_finder": (("search", "textChanged"),),
@@ -42,24 +52,16 @@ def show(*, tab: str | None = None, parent: Any = None, **kwargs: Any) -> Any:
             lambda parent, module=module, factory=factory: build(
                 module, factory, parent
             ),
-            refresh="reload"
-            if module
-            in (
-                "classes_browser",
-                "feature_code_viewer",
-                "alternate_preview",
-                "ligature_finder",
-                "suffix_report",
-            )
-            else "refresh",
-            preview="refresh",
+            short_title=TAB_NAMES[module],
+            refresh="reload",
+            refresh_help=REFRESH_HELP[module],
+            preview=None,
+            buttons=("apply_button",) if module == "alternate_preview" else (),
             apply=action,
             apply_label=label or "Apply Changes",
             preview_signals=SIGNALS[module],
             preview_text=lambda panel: panel.proof_text(),
-            glyph_column=0
-            if module in ("suffix_substitution", "ligature_finder")
-            else None,
+            glyph_column=0 if module == "ligature_finder" else None,
         )
         for title, module, factory, action, label in ROUTES
     ]

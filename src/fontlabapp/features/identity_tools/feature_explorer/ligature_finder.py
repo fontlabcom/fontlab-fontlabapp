@@ -1,6 +1,6 @@
 # this_file: src/fontlabapp/features/identity_tools/feature_explorer/ligature_finder.py
 # SPDX-License-Identifier: Apache-2.0
-"""Find underscore-named glyphs and existing input glyphs. Name-derived recipes do not imply outline components.
+"""Find possible ligatures by glyph name and copy their liga rules.
 
 What it does:
     Run with a font active. All original controls use the shared fly panel lifecycle.
@@ -26,6 +26,9 @@ Benefit:
 
 from collections.abc import Iterable
 from typing import Any
+
+from fontlabapp.features.identity_tools import prepare
+from fontlabapp.qt.help import set_help
 import fontlabapp as ap
 from fontlabapp.features.identity_tools.table import fill
 from fontlabapp.core.scripting import (
@@ -44,7 +47,7 @@ FeaturesDialog = features_dialog_type()
 
 TITLE = "Ligature Recipe Finder"
 KEY = "features_ligature_finder"
-SUBTITLE = "Find underscore-named glyphs and existing input glyphs. Name-derived recipes do not imply outline components."
+SUBTITLE = "Find possible ligatures by glyph name and copy their liga rules."
 ACTION = "Copy liga snippet"
 
 
@@ -102,8 +105,11 @@ class Dialog(FeaturesDialog):
 
     def setup(self) -> None:
         """Build the original controls inside the shared owned panel."""
-        root = self.prepare()
-        self.apply_button.setText(ACTION)
+        root = prepare(
+            self,
+            ACTION,
+            "Copies liga rules for every visible row marked Ready. Paste them into the Features panel to review and compile.",
+        )
         self.search = QtGui.QLineEdit()
         self.search.setPlaceholderText("Filter ligature names or input glyphs…")
         root.addWidget(self.search)
@@ -114,6 +120,21 @@ class Dialog(FeaturesDialog):
         self.code = QtGui.QPlainTextEdit()
         self.code.setReadOnly(True)
         root.addWidget(self.code, 1)
+        set_help(
+            self.search,
+            "Filter ligatures",
+            "Filters the list by ligature name, input glyph or status, ignoring case. The code includes only matching rows.",
+        )
+        set_help(
+            self.table,
+            "Ligature candidates",
+            "Underscores in a glyph name suggest its input glyphs. Ready means the names are usable and all inputs exist in the font.",
+        )
+        set_help(
+            self.code,
+            "Ligature rules",
+            "Shows proposed rules for all visible rows marked Ready. Check them against the font’s existing ligatures before use.",
+        )
         self.all_rows = run(self.names)
         self._connect(self.search.textChanged, lambda *a: self.refresh())
 
@@ -127,11 +148,11 @@ class Dialog(FeaturesDialog):
         self.fill([row for row in self.all_rows if needle in " ".join(row).lower()])
         self.snippet = liga_text(self.rows)
         self.code.setPlainText(
-            self.snippet or "No usable underscore recipes in this view."
+            self.snippet or "No matching ligatures have all the required input glyphs."
         )
         self.apply_button.setEnabled(bool(self.snippet))
         self.status.setText(
-            f"{len(self.rows)} candidates · {sum(row[2] == 'Ready' for row in self.rows)} usable recipes"
+            f"Candidates: {len(self.rows)} · Ready: {sum(row[2] == 'Ready' for row in self.rows)}"
         )
         self._preview_valid = True
 

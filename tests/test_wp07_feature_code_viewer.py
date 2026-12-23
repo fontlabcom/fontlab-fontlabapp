@@ -12,6 +12,8 @@ from types import ModuleType, SimpleNamespace as NS
 
 import pytest
 
+import fontlabapp
+
 ROOT = Path(__file__).parents[1]
 SOURCE = (
     ROOT
@@ -73,6 +75,9 @@ class Edit:
         self.finds, self.found = [], [False, True]
         self.cursor = Cursor()
 
+    def setPlaceholderText(self, text):
+        self.placeholder = text
+
     def setReadOnly(self, v):
         pass
 
@@ -107,7 +112,8 @@ class Base:
         )
         self.status = NS(setText=lambda t: setattr(self, "status_text", t))
         self.palette = NS(color=lambda role: NS(name=lambda: "#" + str(role)))
-        self.root = NS(addWidget=lambda *a: None)
+        self.table = self.close_button = NS()
+        self.root = NS(addWidget=lambda *a: None, addLayout=lambda layout: None)
         self.fonts = 0
         self.previews = 0
 
@@ -130,6 +136,7 @@ def module(monkeypatch):
     qt = NS(
         QtCore=NS(),
         QtGui=NS(
+            QHBoxLayout=lambda: NS(addWidget=lambda *a: None),
             QComboBox=Combo,
             QLineEdit=Line,
             QTextEdit=Edit,
@@ -140,6 +147,7 @@ def module(monkeypatch):
     glyphs = [NS(name="b"), NS(name="a")]
     fl = NS(CurrentFont=lambda: NS(glyphs=glyphs))
     app = ModuleType("fontlabapp")
+    app.__path__ = fontlabapp.__path__
     app._native = lambda name: qt if name == "PythonQt" else fl
     scripting = ModuleType("fontlabapp.core.scripting")
     scripting.features_dialog_type = lambda: Base
@@ -202,7 +210,7 @@ def test_highlight_when_needle_then_counts_matches_case_insensitively_and_escape
     d.search.text = "FI"
     d.search.textChanged.slot()
     assert d.match_count == 1
-    assert d.status_text == "2 features · 1 search matches"
+    assert d.status_text == "Features: 2 · Matches: 1"
     assert d.code.html.startswith('<pre style="white-space:pre-wrap">')
     assert "<span" in d.code.html
 

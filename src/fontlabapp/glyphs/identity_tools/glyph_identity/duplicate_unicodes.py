@@ -18,6 +18,21 @@ preservation remains unqualified; no UpdateAll or fgGlyph conversion is used.
 from typing import Any
 
 
+def studio_panel(parent: Any) -> Any:
+    """Explain the shared editor’s checkboxes in the Duplicates tab."""
+    from fontlabapp.glyphs.unicode.duplicates.ui import dialog_type
+    from fontlabapp.qt.help import set_help
+
+    panel = dialog_type()(parent)
+    set_help(
+        panel.tree,
+        "Shared code points",
+        "Tick a glyph to remove this code point from it, leaving the glyph itself intact. "
+        "Ticking every glyph in a group removes that character from the font.",
+    )
+    return panel
+
+
 def main() -> Any:
     """Open the complete owned editor lazily through the shared App utility."""
     from fontlabapp.glyphs.unicode.duplicates.model import show

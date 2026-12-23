@@ -31,6 +31,7 @@ Benefit:
 from typing import Any
 import fontlabapp as ap
 from fontlabapp import _native
+from fontlabapp.qt.help import set_help
 from fontlabapp.core.scripting import (
     current_package,
     font_info_dialog_type,
@@ -348,14 +349,21 @@ class Dialog(FontInfoDialog):
             self,
             parent,
             title=TITLE,
-            subtitle="Report OS/2 range bits and complete printable codepage coverage from every glyph encoding; no font changes.",
+            subtitle="Check Unicode ranges and codepages across the whole font.",
             key=KEY,
         )
 
     def setup(self) -> None:
         """Build all original controls and connect owned signals."""
-        self.records = glyph_records(self.package) if self.package else []
         self.apply_button.setText("Refresh report")
+        self.table.setMinimumHeight(0)
+        self.table.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAsNeeded)
+        set_help(
+            self.table,
+            "Character coverage",
+            "Counts distinct characters across all Unicode assignments in the font. A range appears with even one character, while a complete codepage needs every printable character. Check multibyte codepages by hand.",
+        )
+        self.records = glyph_records(self.package) if self.package else []
 
     def refresh(self) -> None:
         """Validate and display a complete preview before enabling Apply."""
@@ -369,7 +377,7 @@ class Dialog(FontInfoDialog):
         self.last_result = {"bits": bits, "rows": rows}
         self.rows(["OS/2 flag", "Range / encoding", "Covered", "Assessment"], rows)
         self.status.setText(
-            f"{len(bits)} Unicode bits · codepage hints are coverage checks, not export flag recommendations.",
+            f"Found {len(bits)} Unicode ranges. Export flags stay unchanged.",
         )
         self.apply_button.setEnabled(True)
         self._preview_valid = True

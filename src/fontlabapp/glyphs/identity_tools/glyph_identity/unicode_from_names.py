@@ -243,7 +243,7 @@ def apply_unicodes(
             entry.record.unicodes = [code]
             if [int(c) for c in entry.record.unicodes] != [code]:
                 raise RuntimeError(
-                    f"Native Unicode of {entry.name} differs from the plan."
+                    f"The code point on {entry.name} differs from the preview."
                 )
 
     _done = names_edit.commit(
@@ -270,6 +270,7 @@ def hexes(codes: list[int]) -> str:
 def _dialog_type() -> type:
     """Build the panel class lazily. Import Qt and App code only inside FontLab."""
     import PythonQt as qt
+    from fontlabapp.qt.help import set_help
     from fontlabapp.core.scripting import names_dialog_type, names_selected_names
 
     import fontlab as native
@@ -281,32 +282,25 @@ def _dialog_type() -> type:
 
         def __init__(self, parent: Any = None) -> None:
             super().__init__(parent, TITLE, KEY)
-            self.setMinimumWidth(560)
             self.facts: names_edit.Facts | None = None
             self.names: list[str] = []
             self.plan: list[tuple[str, list[int], int, str, str]] = []
             form = QtGui.QGridLayout()
-            form.setHorizontalSpacing(10)
-            form.setVerticalSpacing(8)
             self.scope = QtGui.QComboBox()
             self.scope.addItem("Selected glyphs (0)")
-            self.scope.addItem("All glyphs in the font")
-            self.overwrite = QtGui.QCheckBox(
-                "Replace existing code points (the glyph's other code points are dropped)"
-            )
+            self.scope.addItem("All glyphs")
+            self.overwrite = QtGui.QCheckBox("Replace codes (other codes dropped)")
             form.addWidget(QtGui.QLabel("Glyphs"), 0, 0)
             form.addWidget(self.scope, 0, 1)
-            form.addWidget(self.overwrite, 1, 1)
+            form.addWidget(self.overwrite, 0, 2)
             form.setColumnStretch(1, 1)
             self.root.addLayout(form)
             self.table = self.make_table(
                 ["Glyph", "Current", "From name", "Source", "Action"]
             )
             self.table.setSelectionMode(QtGui.QAbstractItemView.NoSelection)
-            header = self.table.horizontalHeader()
-            header.setSectionResizeMode(QtGui.QHeaderView.Stretch)
-            header.setSectionResizeMode(0, QtGui.QHeaderView.ResizeToContents)
-            self.table.setMinimumHeight(240)
+            self.table.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAsNeeded)
+            self.table.horizontalHeader().setStretchLastSection(True)
             self.root.addWidget(self.table, 1)
             footer = QtGui.QHBoxLayout()
             self.status = QtGui.QLabel()
@@ -314,7 +308,7 @@ def _dialog_type() -> type:
             footer.addWidget(self.status, 1)
             self.show_all = QtGui.QCheckBox("Show unchanged")
             footer.addWidget(self.show_all)
-            self.reload_button = QtGui.QPushButton("Reload selection")
+            self.reload_button = QtGui.QPushButton("Refresh")
             self.close_button = QtGui.QPushButton("Close")
             self.apply_button = QtGui.QPushButton("Assign")
             self.apply_button.setDefault(True)
@@ -322,6 +316,26 @@ def _dialog_type() -> type:
             footer.addWidget(self.close_button)
             footer.addWidget(self.apply_button)
             self.root.addLayout(footer)
+            set_help(
+                self.scope,
+                "Glyphs",
+                "Check the last selection read from the Font window or all glyphs. With no selection or current glyph, the check starts on the whole font.",
+            )
+            set_help(
+                self.overwrite,
+                "Replace codes (other codes dropped)",
+                "If the proposed code point differs, it replaces all current code points on that glyph. Glyphs that already have the proposed code point keep their other codes.",
+            )
+            set_help(
+                self.show_all,
+                "Show unchanged",
+                "Includes glyphs whose current code points already match their names. This only changes the list.",
+            )
+            set_help(
+                self.table,
+                "Unicode assignments",
+                "Only rows marked ‘assign’ will change. Names with suffixes or underscores are ignored. Glyphs tied to automatic layers are skipped.",
+            )
             self._connect(self.scope.currentIndexChanged, lambda *a: self.refresh())
             self._connect(self.overwrite.toggled, lambda *a: self.refresh())
             self._connect(self.show_all.toggled, lambda *a: self.refresh())
@@ -379,7 +393,6 @@ def _dialog_type() -> type:
                     "u1F600, Lslash or Wacute give a code point. Suffixed names are skipped."
                 )
                 accent = QtGui.QColor(self.palette.color(QtGui.QPalette.Link))
-                alert = QtGui.QColor("#d33")
                 self.table.setRowCount(len(shown))
                 for row, (name, current, code, source, status) in enumerate(shown):
                     cells = [name, hexes(current), hexes([code]), source, status]
@@ -387,8 +400,6 @@ def _dialog_type() -> type:
                         item = QtGui.QTableWidgetItem(text)
                         if column == 2 and status == "assign":
                             item.setForeground(QtGui.QBrush(accent))
-                        if column == 4 and status not in {"assign", "same"}:
-                            item.setForeground(QtGui.QBrush(alert))
                         self.table.setItem(row, column, item)
                 todo = sum(1 for r in self.plan if r[4] == "assign")
                 same = sum(1 for r in self.plan if r[4] == "same")
@@ -398,9 +409,6 @@ def _dialog_type() -> type:
                     f"{todo} to assign · {blocked} blocked · {same} already right"
                 )
             finally:
-                self.table.horizontalHeader().setSectionResizeMode(
-                    QtGui.QHeaderView.Interactive
-                )
                 self.table.setSortingEnabled(True)
 
         def apply(self) -> None:

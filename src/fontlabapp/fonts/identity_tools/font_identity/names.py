@@ -36,6 +36,8 @@ import re
 from typing import Any
 import fontlabapp as ap
 from fontlabapp import _native
+from fontlabapp.qt.properties import value
+from fontlabapp.qt.help import escape_help, set_help
 from fontlabapp.core.scripting import (
     font_info_dialog_type,
     show_script_dialog,
@@ -64,6 +66,14 @@ FIELDS = [
     ("copyright", "Copyright"),
     ("openTypeNameVersion", "Version name"),
 ]
+
+FIELD_HELP = {
+    "familyName": "The family name for the whole font. Give the family a name before applying changes.",
+    "styleName": "The style name for this master only. Reopen the window to edit a different master.",
+    "openTypeNameDesigner": "Credits the designer in the font’s OpenType names. Clear the field to remove the credit.",
+    "copyright": "The copyright notice for the whole font. Keep the notice on one line.",
+    "openTypeNameVersion": "Start with Version and a number, such as Version 1.002. Editing this name leaves the numeric version unchanged.",
+}
 
 
 def validate_names(values: dict[str, str]) -> dict[str, str]:
@@ -115,12 +125,19 @@ class Dialog(FontInfoDialog):
             self,
             parent,
             title=TITLE,
-            subtitle="Edit family, style, credits and version naming for the current font.",
+            subtitle="Style applies to the current master. The other fields apply to the whole font.",
             key=KEY,
         )
 
     def setup(self) -> None:
         """Build all original controls and connect owned signals."""
+        self.table.setMinimumHeight(0)
+        self.table.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAsNeeded)
+        set_help(
+            self.table,
+            "Name changes",
+            "Compares your edits with the current names and credits. Only changed fields appear here.",
+        )
         self.fields = {}
         for row, (field, title) in enumerate(FIELDS):
             edit = QtGui.QLineEdit(
@@ -130,14 +147,19 @@ class Dialog(FontInfoDialog):
             if (
                 field == "styleName" and self.package
             ):  # style name is stored per master (measured)
-                title = f"Style ({self.package.master} master)"
-            self.form.addWidget(QtGui.QLabel(title), row, 0)
+                title = f"Style ({self.package.master})"
+            label = QtGui.QLabel(title)
+            label.setWordWrap(True)
+            self.form.addWidget(label, row, 0)
             self.form.addWidget(edit, row, 1)
+            set_help(edit, escape_help(title), FIELD_HELP[field], label=label)
             self._connect(edit.textChanged, lambda *a: self.refresh())
 
     def values(self) -> Any:
         """Read and validate the complete names form."""
-        return validate_names({key: edit.text for key, edit in self.fields.items()})
+        return validate_names(
+            {key: value(edit, "text") for key, edit in self.fields.items()}
+        )
 
     def refresh(self) -> None:
         """Validate and display a complete preview before enabling Apply."""
@@ -164,7 +186,9 @@ class Dialog(FontInfoDialog):
         self.rows(["Field", "Current", "Proposed"], changes)
         self.apply_button.setEnabled(bool(changes))
         self.status.setText(
-            f"{len(changes)} fields changed · style name applies to the current master only",
+            f"Fields to change: {len(changes)}"
+            if changes
+            else "Edit a field to see it in the list.",
         )
         self._preview_valid = True
 

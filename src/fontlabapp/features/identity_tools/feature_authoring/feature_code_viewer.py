@@ -29,6 +29,9 @@ import html
 import re
 from collections.abc import Iterable
 from typing import Any
+
+from fontlabapp.features.identity_tools import prepare
+from fontlabapp.qt.help import set_help
 import fontlabapp as ap
 from fontlabapp.core.scripting import features_dialog_type, show_script_dialog
 from fontlabapp.fontui.feature_blocks import read_feature_blocks
@@ -40,7 +43,7 @@ fontlab = ap._native("fontlab")
 QtCore, QtGui = (qt.QtCore, qt.QtGui)
 FeaturesDialog = features_dialog_type()
 
-TITLE = "Feature Code Inspector"
+TITLE = "Feature Code"
 KEY = "features_code_viewer"
 SUBTITLE = (
     "Read-only feature source for the whole font. Choose a feature and search its code."
@@ -66,17 +69,38 @@ class Dialog(FeaturesDialog):
 
     def setup(self) -> None:
         """Build the original controls inside the shared owned panel."""
-        root = self.prepare()
-        self.apply_button.setText(ACTION)
+        root = prepare(
+            self,
+            ACTION,
+            "Selects the next match in the displayed code, returning to the top after the last match.",
+        )
         self.feature = QtGui.QComboBox()
         self.search = QtGui.QLineEdit()
         self.search.setPlaceholderText("Search in the selected feature…")
-        root.addWidget(self.feature)
-        root.addWidget(self.search)
+        row = QtGui.QHBoxLayout()
+        row.addWidget(self.feature)
+        row.addWidget(self.search, 1)
+        root.addLayout(row)
         self.code = QtGui.QTextEdit()
         self.code.setReadOnly(True)
         self.code.setAcceptRichText(False)
         root.addWidget(self.code, 1)
+        set_help(
+            self.feature,
+            "Feature",
+            "Shows the font’s feature prefix or the code for one OpenType feature.",
+        )
+        set_help(
+            self.search,
+            "Search",
+            "Highlights matching text in the displayed code, ignoring case. Find next steps through the matches.",
+        )
+        set_help(
+            self.code,
+            "Feature code",
+            "Read or copy the stored code for this feature. Make changes in the Features panel.",
+        )
+        self.code.setPlaceholderText("Choose a feature with code to read it here.")
         self.sources = [("Prefix / languagesystems", "")]
         if self.package is not None:
             blocks = read_feature_blocks(self.package)
@@ -128,7 +152,7 @@ class Dialog(FeaturesDialog):
             '<pre style="white-space:pre-wrap">' + "".join(chunks) + "</pre>"
         )
         self.status.setText(
-            f"{len(self.sources) - 1} features · {self.match_count} search matches"
+            f"Features: {len(self.sources) - 1} · Matches: {self.match_count}"
         )
         self.apply_button.setEnabled(bool(needle and self.package))
 

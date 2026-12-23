@@ -46,6 +46,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+from fontlabapp.qt.help import set_help
+from fontlabapp.qt.properties import value
+
 TITLE = "Trial Font Maker"
 KEY = "fontinfo_trial_font_maker"
 NAME_IDS = frozenset({1, 3, 4, 6, 16, 18, 21, 25})
@@ -211,7 +214,7 @@ def make_trial(
     original = source.read_bytes()
     if expected_digest is not None and sha256(original).hexdigest() != expected_digest:
         raise ValueError(
-            "Source export changed; press Refresh Exports and review again."
+            "The source export changed. Refresh the list and review it again."
         )
     with font_type(io.BytesIO(original), recalcTimestamp=False) as font:
         inspect_binary(font, names)
@@ -258,7 +261,9 @@ def preview(
         or not destination.is_absolute()
         or not destination.is_dir()
     ):
-        raise ValueError("Enter existing absolute input and output folder paths.")
+        raise ValueError(
+            f"Selected glyphs: {len(names)}. Enter full paths to two existing folders."
+        )
     if folder.resolve() == destination.resolve():
         raise ValueError("Choose different input and output folders.")
     records = scan_exports(folder, names, family, upm) if sources is None else sources
@@ -285,7 +290,7 @@ def read_field(widget: Any) -> str:
 
     qt = _native("PythonQt")
 
-    text = literal_text.read_text(qt, widget.text)
+    text = literal_text.read_text(qt, value(widget, "text"))
     if any(c in text for c in ("\0", "\u00a0", "\u2028", "\u2029")):
         raise ValueError("Field contains text that PythonQt cannot preserve.")
     return text
@@ -303,8 +308,27 @@ def panel_type() -> type:
     class TrialPanel(base):
         TITLE, KEY = TITLE, KEY
         ACTION = "Make Trial Copies"
-        HEADERS = ("Source export", "Trial copy", "Extra ligature glyphs", "Action")
+        HEADERS = ("Export", "Trial copy", "Extra glyphs", "Action")
         SCOPE, CONSENT, ALIGN = False, "", False
+        TABLE_HEIGHT = 0
+
+        def build(self) -> None:
+            super().build()
+            set_help(
+                self.table,
+                "Trial copies",
+                "Each row shows a trial file to create or why an export will be skipped. Extra glyphs come from keeping ligatures. Selecting a row does not limit the batch.",
+            )
+            set_help(
+                self.selection_button,
+                "Use selection",
+                "Replaces the glyph list for all trial copies with the current Font window selection and checks the exports again.",
+            )
+            set_help(
+                self.apply_button,
+                self.ACTION,
+                "Makes new files from matching exports, leaving existing files alone. You cannot undo file creation in FontLab.",
+            )
 
         def build_controls(self) -> None:
             """Keep the repeated workflow in three compact editable fields."""
@@ -313,23 +337,54 @@ def panel_type() -> type:
             self.input_edit = gui.QLineEdit("")
             self.target_edit = gui.QLineEdit("")
             self.prefix_edit = gui.QLineEdit("TRIAL")
-            for label, edit in (
-                ("Source export folder", self.input_edit),
-                ("Output folder", self.target_edit),
-                ("Trial prefix", self.prefix_edit),
+            for label, edit, help_text in (
+                (
+                    "Exports",
+                    self.input_edit,
+                    "Enter the full path to a folder of static OTF or TTF exports. The family name and units per em must match this font. Each export needs all selected glyphs by name.",
+                ),
+                (
+                    "Output folder",
+                    self.target_edit,
+                    "Enter the full path to a different, existing folder for the trial files. Existing files are skipped.",
+                ),
+                (
+                    "Prefix",
+                    self.prefix_edit,
+                    "Adds a prefix to trial file and font names. Use up to 30 ASCII letters, digits, spaces, underscores or hyphens, starting with a letter or digit.",
+                ),
             ):
-                self.add_row(label, edit)
+                field_label = gui.QLabel(label)
+                self.grid.addWidget(field_label, self.form_row, 0)
+                self.add_row("", edit)
+                set_help(edit, label, help_text, label=field_label)
                 self.watch(edit.textChanged)
-            self.ligature_box = gui.QCheckBox(
-                "Also keep ligatures formed by the selection"
-            )
+            self.ligature_box = gui.QCheckBox("Keep ligatures")
             self.position_box = gui.QCheckBox("Remove kerning and positioning")
+            set_help(
+                self.ligature_box,
+                "Keep ligatures",
+                "Includes extra ligatures formed by the selected glyphs. With this off, only ligatures already in the subset can work.",
+            )
+            set_help(
+                self.position_box,
+                "Remove kerning and positioning",
+                "Drops kerning and OpenType positioning from the trial copies, including mark positioning. The original exports stay unchanged.",
+            )
+            options = gui.QHBoxLayout()
             for box in (self.ligature_box, self.position_box):
                 box.setChecked(False)
-                self.add_row("", box)
+                options.addWidget(box)
                 self.watch(box.toggled)
+            self.grid.addLayout(options, self.form_row, 0, 1, 2)
+            self.form_row += 1
             self.rescan_button = gui.QPushButton("Refresh Exports")
             self.add_row("", self.rescan_button)
+            set_help(
+                self.rescan_button,
+                "Refresh Exports",
+                "Checks the export folder again for new or changed files.",
+            )
             self.watch(self.rescan_button.clicked, self.refresh_exports)
 
         def refresh_exports(self) -> None:
