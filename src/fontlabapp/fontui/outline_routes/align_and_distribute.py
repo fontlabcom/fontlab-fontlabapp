@@ -47,7 +47,6 @@ Vertically.py, Apache-2.0. The sources credit Rainer Erich Scheichelbauer
 """
 
 import math
-from time import monotonic
 from types import SimpleNamespace
 from typing import Any
 
@@ -387,7 +386,7 @@ class GeometryPanel(outline_panel.panel_type()):
 
     def capture_layers(self) -> Any:
         """Capture once per scan or action; never from a control-change preview."""
-        selected = layer_selection.capture(monotonic() + 2, editing="outline")
+        selected = layer_selection._outline_selection()
         self.validate_selection(selected)
         self._bind_backgrounds(selected.occurrences)
         self.layer_keys = {(i.glyph.name, i.layer.name) for i in selected.occurrences}
@@ -428,7 +427,12 @@ class GeometryPanel(outline_panel.panel_type()):
 
     def options(self) -> dict[str, Any]:
         """Keep automatic dependants outside the editable domain."""
-        return {"compatible": False, "allow_bases": False, "planner_handles_locks": True}
+        return {
+            "compatible": False,
+            "allow_bases": False,
+            "planner_handles_locks": True,
+            "selected_layers": None if self.scope.currentIndex == 1 else self.layer_keys,
+        }
 
     def changes_x(self, edits: list[Any]) -> bool:
         """Whether the planned operation can change horizontal bounds."""
@@ -467,6 +471,7 @@ class GeometryPanel(outline_panel.panel_type()):
         """Use one geometry writer for all eight operations."""
         return GeometryEditor()
 
+    @scripting._selection_action()
     def apply(self) -> None:
         """Capture selected layers once, then let history plan from live geometry."""
         try:

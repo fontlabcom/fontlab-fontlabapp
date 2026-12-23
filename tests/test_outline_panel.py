@@ -319,17 +319,13 @@ def test_panel_when_read_back_gap_then_status_starts_with_error_and_not_stored(
     env, monkeypatch
 ):
     modules, state = env
-    state.package = font(tow.glyph("a", {"L": []}))
+    square_glyph(state)
     panel = shift_panel(modules.panel)()
 
     def gap(*args, **kwargs):
         raise history.unstored_error(["a/outline"])
 
     monkeypatch.setattr(ow, "apply_work", gap)
-    monkeypatch.setattr(panel, "live_glyphs", lambda: (state.package, []))
-    monkeypatch.setattr(
-        ow, "collect", lambda *a, **k: ow.Plan(work=[(None, None, [1])])
-    )
     panel.apply()
     assert panel.status.text.startswith("Error: " + op.NOT_STORED), panel.status.text
     assert op.NOT_STORED in panel.slot_error
@@ -692,3 +688,28 @@ def test_panel_when_every_row_is_a_note_then_status_names_the_reason(env):
     plan = Plan(rows=[("A", Change("1 shape", "", "select on-curve nodes"))])
     panel.all_attached = lambda plan: False
     assert panel.summary(plan) == "Nothing to change: select on-curve nodes"
+
+
+def test_all_masters_without_current_layer_skips_font_selection_guard(env, monkeypatch):
+    modules, state = env
+    glyph = tow.glyph("A", {"B": [tow.Shape(tow.SQUARE)]})
+    state.package, state.names = font(glyph), ["A"]
+    selection = modules.panel.layer_selection
+    workspace = NS(activeFontPanel=object())
+    monkeypatch.setattr(selection, "_native", lambda name: NS(flWorkspace=NS(instance=lambda: workspace)))
+    monkeypatch.setattr(selection, "capture", lambda *a, **k: pytest.fail("unneeded selection scan"))
+    panel = shift_panel(modules.panel, structural=True)()
+    assert panel.apply_button.enabled, panel.status.text
+    panel.apply()
+    assert glyph.findLayer("B").shapes[0].contours[0].nodes()[0].x == 10
+
+
+def test_standalone_apply_refuses_changed_drawing_even_with_same_row(env):
+    modules, state = env
+    glyph = square_glyph(state)
+    panel = shift_panel(modules.panel)()
+    node = glyph.findLayer("L").shapes[0].contours[0].nodes()[1]
+    node.x = 250
+    panel.apply()
+    assert not fld.history_events()
+    assert node.x == 250 and "Preview again" in panel.status.text

@@ -33,7 +33,6 @@ Behaviour source: Reflect/Reflect Vertically.py.
 """
 
 import math
-from time import monotonic
 from typing import Any
 
 import fontlabapp.contours.affine as affine  # noqa: PLR0402
@@ -48,7 +47,7 @@ Move = tuple[Any, float, float, bool | None]
 
 
 def selected_contours(layer: Any) -> list[tuple[Any, Any, list[Any]]]:
-    """Read selected own contours; refuse locked or shared selected outlines."""
+    """Read selected own contours. Check locks only for actual moves."""
     result = []
     for shape in layer.shapes:
         if shape.isComponent:
@@ -59,8 +58,6 @@ def selected_contours(layer: Any) -> list[tuple[Any, Any, list[Any]]]:
                 continue
             if not all(math.isfinite(float(v)) for n in nodes for v in (n.x, n.y)):
                 raise ValueError("Selected contour has non-finite coordinates.")
-            if layer.isLocked or shape.contentLocked:
-                raise ValueError("Unlock the selected layer and shape first.")
             if outline_writer.element_shared(shape, layer) or list(shape.includesList):
                 raise ValueError("Selected outline data is shared; unlink it first.")
             if affine.from_qtransform(contour.transform) != affine.IDENTITY:
@@ -129,16 +126,17 @@ def selection_changes(
     for shape, _, nodes in selected_contours(layer):
         forward = affine.from_qtransform(shape.transform)
         backward = affine.invert(forward)
+        locked = layer.isLocked or shape.contentLocked
         for node in nodes:
             if node.selected:
                 point = affine.apply(forward, float(node.x), float(node.y))
                 coordinates.append(point)
-                entries.append((node, point, backward))
+                entries.append((node, point, backward, locked))
     for shape in layer.shapes:
         if not shape.isComponent or not shape.selected or shape.id in attached:
             continue
         if layer.isLocked or shape.contentLocked:
-            raise ValueError("Unlock the selected layer and component first.")
+            raise outline_writer._LockedTarget("locked component, kept")
         box = shape.boundingBox
         forward = affine.from_qtransform(shape.transform)
         for x in (box.x(), box.x() + box.width()):
@@ -151,9 +149,11 @@ def selection_changes(
     centre = ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2)
     matrix = selection_matrix(value, centre)
     moves = []
-    for node, point, backward in entries:
+    for node, point, backward, locked in entries:
         x, y = affine.apply(backward, *affine.apply(matrix, *point))
         if abs(x - node.x) > 1e-8 or abs(y - node.y) > 1e-8:
+            if locked:
+                raise outline_writer._LockedTarget("locked shape, kept")
             moves.append((node, x, y, None))
     shapes = [
         (shape, affine.concat(affine.from_qtransform(shape.transform), matrix))
@@ -218,10 +218,10 @@ class SelectionPanel(outline_panel.panel_type()):
 
     def chosen_masters(self) -> list[str]:
         """Use exact selected editor layers, or all declared masters."""
-        try:
-            selected = layer_selection.capture(monotonic() + 2.0, editing="outline")
-        except TimeoutError as error:
-            raise ValueError(str(error)) from error
+        if self.scope.currentIndex == 1:
+            self.current_layers = None
+            return super().chosen_masters()
+        selected = layer_selection._outline_selection()
         if any(
             int(item.package.id) != int(self.package_id)
             for item in selected.occurrences
@@ -230,9 +230,6 @@ class SelectionPanel(outline_panel.panel_type()):
                 "Selected layers belong to another font; reload selection."
             )
         layer_selection._require_foreground(selected.occurrences)
-        if self.scope.currentIndex == 1:
-            self.current_layers = None
-            return list(self.masters)
         self.current_layers = {
             (item.glyph.name, item.layer.name) for item in selected.occurrences
         }
@@ -249,7 +246,12 @@ class SelectionPanel(outline_panel.panel_type()):
 
     def options(self) -> dict[str, Any]:
         """Never allow edits to bases of automatic composites."""
-        return {"compatible": False, "allow_bases": False}
+        return {
+            "compatible": False,
+            "allow_bases": False,
+            "planner_handles_locks": True,
+            "selected_layers": self.current_layers,
+        }
 
     def editor(self) -> outline_writer.Editor:
         """Return the coordinate writer for this action."""

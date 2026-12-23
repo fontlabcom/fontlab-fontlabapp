@@ -211,6 +211,10 @@ class RemoveOverlap(outline_panel.panel_type()):
         cache: dict[int, Any] = {}  # fresh for every scan and Apply
         return lambda glyph, master, layer: overlap_changes(layer, cache)
 
+    def _edit_values(self, edits: list) -> list:
+        """Compare safe node counts for the newly detached FontGate result."""
+        return [(shape, node_counts(result), starts, count) for shape, result, starts, count in edits]
+
     def editor(self) -> outline_writer.Editor:
         self.risk_editor = MergeEditor()
         return self.risk_editor

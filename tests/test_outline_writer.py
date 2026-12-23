@@ -245,6 +245,26 @@ def test_collect_when_align_handles_shape_locks_then_still_skip_locked_layer():
     assert [layer for _, layer, _ in plan.work] == [a.by_master["L"]]
 
 
+def test_collect_when_selected_pairs_then_only_resolve_and_report_those_pairs():
+    a, b = [glyph(name, {"L": [Shape(SQUARE)], "B": [Shape(SQUARE)]}) for name in "AB"]
+    a.by_master["B"].isLocked = b.by_master["L"].isLocked = True
+    plan = ow.collect(
+        [a, b], ["L", "B"], planner_with(), NO_FACTS,
+        selected_layers={("A", "L"), ("B", "B")},
+    )
+    assert not plan.skipped
+    assert [label for label, _ in plan.rows] == ["A · L", "B · B"]
+
+
+def test_collect_when_selected_pairs_then_keep_compatibility_checks():
+    a = glyph("A", {"L": [Shape(SQUARE)], "B": [Shape(SQUARE)]})
+    plan = ow.collect(
+        [a], ["L", "B"], planner_with(key=1), NO_FACTS,
+        compatible=True, selected_layers={("A", "L")},
+    )
+    assert plan.held == ["A"] and not plan.work
+
+
 def test_collect_when_compatibility_needs_locked_reference_then_skip_glyph():
     a, b = [glyph(name, {"L": [Shape(SQUARE)], "B": [Shape(SQUARE)]}) for name in "AB"]
     a.by_master["B"].isLocked = True

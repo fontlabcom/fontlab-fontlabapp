@@ -659,3 +659,68 @@ def test_curve_check_when_a_handle_sits_on_its_node_then_a_sharp_node_is_accepte
     prepared = [(NS(name="Regular"), [(contour, [], 4)])]
 
     assert route.ConversionEditor().check(prepared) == expected
+
+
+@pytest.fixture
+def curve_shell(editor, qt_doctor):
+    shell = editor.module.show(
+        "Curve Editor", package=lambda: editor.pkg, font=object, preview=lambda *a: None
+    )
+    qt_doctor.owned.append(shell)
+    for tab in shell.operation_tabs[:2]:
+        replace_text(tab.glyphs_field, "A")
+    return shell
+
+
+@pytest.mark.parametrize("operation", [0, 1])
+def test_conversion_refuses_embedded_background_before_planning(
+    editor, curve_shell, monkeypatch, operation
+):
+    tab = curve_shell.operation_tabs[operation]
+    layer = editor.pkg.layer("A", "Regular")
+    row = NS(glyph_name="A", layer=layer, geometry_view=True)
+    monkeypatch.setattr(
+        editor.module.layer_selection, "capture", lambda *a, **k: NS(occurrences=(row,))
+    )
+    with pytest.raises(ValueError, match="foreground"):
+        tab.preview_changes()
+    assert not tab.ready() and not editor.pkg.writes()
+
+
+def test_conversion_captures_once_per_action_across_masters(
+    editor, curve_shell, monkeypatch
+):
+    layer = editor.pkg.layer("A", "Regular")
+    row = NS(glyph_name="A", layer=layer)
+    selected = NS(occurrences=(row,))
+    calls = []
+    monkeypatch.setattr(
+        editor.module.layer_selection,
+        "capture",
+        lambda *a, **k: calls.append(1) or selected,
+    )
+    curve_shell.preview_button.click()
+    assert curve_shell.apply_button.isEnabled(), curve_shell.status.text()
+    assert len(calls) == 1
+    row.geometry_view = True
+    curve_shell.apply_button.click()
+    assert len(calls) == 2 and not editor.pkg.writes()
+    assert not curve_shell.apply_button.isEnabled()
+
+
+def test_conversion_ignores_unrelated_master_and_selection(
+    editor, curve_shell, monkeypatch
+):
+    tab = curve_shell.operation_tabs[0]
+    tab.all_masters.setChecked(False)
+    tab.compatible.setChecked(False)
+    reference = NS(glyph_name="A", layer=editor.pkg.layer("A", "Regular"))
+    other = NS(glyph_name="B", layer=NS(isGeometryView=True))
+    monkeypatch.setattr(
+        editor.module.layer_selection,
+        "capture",
+        lambda *a, **k: NS(occurrences=(reference, other)),
+    )
+    tab.preview_changes()
+    editor.pkg.layer("A", "Bold").shapes[0].contentLocked = True
+    assert tab.ready()

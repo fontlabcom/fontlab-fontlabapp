@@ -145,3 +145,30 @@ def test_raise_tab_when_direct_apply_without_preview_then_refuse(panel):
     with pytest.raises(ValueError, match="Preview"):
         view.apply()
     assert not backend.calls
+
+
+def test_raise_preview_refuses_embedded_background_before_loading_foreground(panel):
+    view, backend, shell, state = panel
+    state.rows[0].layer.isGeometryView = True
+    seen = []
+    view.studio.preview = NS(load=lambda *args: seen.append(args))
+    shell.preview_button.click()
+    assert not view.ready() and "foreground" in shell.status.text()
+    assert not seen and not shell.apply_button.isEnabled()
+
+
+def test_raise_footer_does_not_repeat_capture(panel):
+    view, backend, shell, state = panel
+    shell.preview_button.click()
+    assert backend.calls == [("capture", False)]
+    shell.apply_button.click()
+    assert backend.calls[1:] == [("capture", False), ("execute", "10", False)]
+
+
+def test_raise_apply_rejects_switch_to_background_with_same_layer_id(panel):
+    view, backend, shell, state = panel
+    shell.preview_button.click()
+    state.rows[0].layer.isGeometryView = True
+    shell.apply_button.click()
+    assert not shell.apply_button.isEnabled()
+    assert not any(c[0] == "execute" for c in backend.calls)

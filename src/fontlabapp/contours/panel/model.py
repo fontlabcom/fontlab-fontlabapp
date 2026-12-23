@@ -43,6 +43,8 @@ How to use (a script)::
         def editor(self): ...
 """
 
+from typing import Any
+
 import fontlabapp.core.history.glyphs as _history
 from fontlabapp.anchors.panel.model import (
     ERROR_COLOR,
@@ -103,6 +105,50 @@ MEMBERS = (
 NOT_STORED = _history.NOT_STORED
 #: The recovery text of a failure after history started (``history.UNDO_HINT``).
 UNDO_HINT = _history.UNDO_HINT
+
+
+def _node(node: Any) -> tuple:
+    from fontlabapp.core import scripting
+
+    return (
+        scripting._native_id(node), node.x, node.y, node.isOn(),
+        getattr(node, "smooth", False), getattr(node, "selected", False),
+        getattr(node, "nodeState", None), getattr(node, "name", ""),
+    )
+
+
+def _drawing(layer: Any, targets: frozenset | None) -> tuple:
+    """Copy only edited owners. Components regenerate their rendered nodes."""
+    from fontlabapp.core import linked_metrics as links, scripting, sharing
+    from fontlabapp.studios.transform_studio.native import matrix_of
+
+    shapes = []
+    for shape in layer.shapes:
+        whole = targets is None or scripting._native_id(shape) in targets
+        contours = []
+        for contour in () if shape.isComponent else shape.contours:
+            nodes = contour.nodes()
+            cid = scripting._native_id(contour)
+            if whole or cid in targets or any(scripting._native_id(n) in targets for n in nodes):
+                contours.append((
+                    cid, getattr(contour, "name", ""), getattr(contour, "closed", None),
+                    getattr(contour, "isTT", False), matrix_of(getattr(contour, "transform", None)),
+                    tuple(_node(n) for n in nodes),
+                ))
+        if whole or contours:
+            data = shape.shapeData
+            shapes.append((
+                scripting._native_id(shape), matrix_of(shape.transform),
+                getattr(data, "note", ""), getattr(shape, "contentLocked", False),
+                sharing._name(getattr(data, "componentGlyph", None)),
+                sharing._name(getattr(data, "componentLayer", None)), tuple(contours),
+            ))
+    pins = tuple(
+        (scripting._native_id(pin), pin.name, pin.point.x(), pin.point.y())
+        for pin in layer.anchors
+        if targets is None or scripting._native_id(pin) in targets or pin.name in targets
+    )
+    return tuple(shapes), pins, links.formulas(layer, keep_slots=True)
 
 
 def panel_type() -> type:

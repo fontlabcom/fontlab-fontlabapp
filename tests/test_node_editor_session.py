@@ -180,3 +180,72 @@ def test_studio_entrypoints_use_public_fontui_services(monkeypatch):
     assert node_editor.show(parent="parent") == "window"
     assert node_editor.duplicate_selected_nodes("handles") == "result"
     assert calls == [{"parent": "parent"}, "handles"]
+
+
+def test_per_glyph_mixed_selection_only_reads_target_layers(monkeypatch):
+    package = NS(id=7, master="Light")
+    targets = {"A": "Light", "B": "Bold"}
+    glyphs = []
+    work = []
+    occurrences = []
+    for name, master in targets.items():
+        layers = {m: NS(name=m, isNull=False) for m in targets.values()}
+        glyph = NS(name=name, findLayer=layers.get)
+        glyphs.append(glyph)
+        work.append((glyph, layers[master], []))
+        occurrences.append(NS(glyph=glyph, layer=layers[master]))
+    panel = NS(
+        live_glyphs=lambda: (package, glyphs),
+        chosen_masters=lambda: list(targets.values()),
+        options=lambda: {"selected_layers": set(targets.items())},
+        planner=lambda: None,
+        _selection_snapshot="selection",
+        _selected_occurrences=occurrences,
+        fill=lambda p: None,
+    )
+    plan = NS(work=work, problems=[], rows=[])
+    monkeypatch.setattr(session.scripting, "current_package", lambda *a: package)
+    monkeypatch.setattr(session.history, "scan_auto_facts", lambda p: "facts")
+    monkeypatch.setattr(session.writer, "collect", lambda *a, **k: plan)
+    reads = []
+    monkeypatch.setattr(
+        session.native,
+        "read_layer",
+        lambda layer, glyph, d: reads.append((glyph.name, layer.name)) or (),
+    )
+    session.PerGlyphPlan(package, panel).preview()
+    assert reads == list(targets.items())
+
+
+def test_literal_apply_captures_slots_once_but_still_checks_geometry(monkeypatch):
+    from time import monotonic
+
+    from fontlabapp.contours.nodes.duplicator import _capture
+    from fontlabapp.masters.layers import selection
+    from test_node_duplicator_native import host
+
+    _, native, qt, notifications, contour, provider, selected = host()
+    package = selected.occurrences[0].package
+    package.master = "Regular"
+    plan = session.NativePlan(package, "current")
+    plan.accepted = session.native.capture("current", monotonic() + 3, native, provider)
+    reads = []
+
+    def capture(deadline, *, editing):
+        reads.append(editing)
+        return selected
+
+    def change_after_staging(*a, **k):
+        contour.nodes()[0].position._x = 20
+        return {}
+
+    monkeypatch.setattr(selection, "capture", capture)
+    monkeypatch.setattr(_capture, "selected_layers", capture)
+    monkeypatch.setattr(session.scripting, "current_package", lambda *a: package)
+    monkeypatch.setattr(
+        session.native, "_native", lambda n: native if n == "fontlab" else qt
+    )
+    monkeypatch.setattr(session.native, "stage", change_after_staging)
+    with pytest.raises(ValueError, match="changed before history"):
+        plan.apply()
+    assert reads == ["outline"] and not notifications and len(contour.nodes()) == 1

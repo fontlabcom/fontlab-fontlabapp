@@ -9,14 +9,14 @@ from typing import Any
 from PythonQt import QtCore, QtGui
 
 import fontlabapp.fontui as fontui
-from fontlabapp.core.scripting import ATTACHED_HELP, _native_id
+from fontlabapp.core.scripting import ATTACHED_HELP, _native_id, _selection_action
 from fontlabapp.qt.help import set_help
 from fontlabapp.qt.polish import fit_columns
 from fontlabapp.qt.properties import value
 from fontlabapp.qt.widgets import _cleanup_failure
 from fontlabapp.studios import TabSpec
 from fontlabapp.studios.transform_studio.actions import capture
-from fontlabapp.studios.transform_studio.native import snapshot
+from fontlabapp.contours.panel.model import _drawing
 from fontlabapp.studios.transform_studio.session import Studio
 from .lifecycle import Owned
 from .outline_group import group
@@ -57,18 +57,22 @@ class OutlineTask(Owned):
             def fill(self, plan: Any) -> None:
                 self.table.setSortingEnabled(False)
                 panel_class.fill(self, plan)
+                masters = getattr(self, "_preview_masters", None)
+                if masters is None:
+                    masters = self.chosen_masters()
+                self._row_masters = masters
+                targets = {
+                    f"{glyph.name} · {master}": (glyph, master)
+                    for glyph in self.glyphs for master in masters
+                }
                 for row in range(int(value(self.table, "rowCount"))):
-                    label = str(value(self.table.item(row, 0), "text"))
-                    for glyph in self.glyphs:
-                        for master in self.chosen_masters():
-                            if label == f"{glyph.name} · {master}":
-                                layer = glyph.findLayer(master)
-                                key = (
-                                    glyph.name,
-                                    master,
-                                    _native_id(layer),
-                                )
-                                self.table.item(row, 0).setData(QtCore.Qt.UserRole, key)
+                    item = self.table.item(row, 0)
+                    target = targets.get(str(value(item, "text")))
+                    if target and not getattr(self, "_backgrounds", None):
+                        glyph, master = target
+                        layer = glyph.findLayer(master)
+                        key = (glyph.name, master, _native_id(layer))
+                        item.setData(QtCore.Qt.UserRole, key)
                 self.table.setSortingEnabled(True)
 
             def apply(self) -> None:
@@ -77,6 +81,7 @@ class OutlineTask(Owned):
                 except (ValueError, RuntimeError, TimeoutError) as error:
                     owner.studio.shell.set_status(str(error))
 
+            @_selection_action()
             def apply_preset(self, angle: float) -> None:
                 """Quick angle buttons: plan the angle for the live selection, then apply."""
                 self.degrees.setValue(angle)
@@ -135,8 +140,9 @@ class OutlineTask(Owned):
         package, glyphs = self.panel.live_glyphs()
         if package is None or _native_id(package) != _native_id(self.studio.package()):
             raise ValueError("The active font changed. Reopen the studio.")
-        chosen = list(self.panel.chosen_masters())
-        masters = list(dict.fromkeys([*chosen, *self.panel.masters]))
+        if getattr(self.panel, "_backgrounds", None):
+            raise ValueError("Select the foreground layer first.")
+        chosen = self.panel._row_masters
         fields = []
         for kind, getter in (
             (QtGui.QDoubleSpinBox, "value"),
@@ -147,42 +153,31 @@ class OutlineTask(Owned):
             fields.extend(
                 value(control, getter) for control in self.panel.findChildren(kind)
             )
+        by_name = {g.name: g for g in glyphs}
+        preview = getattr(self.panel, "preview_attachments", None)
+        if preview is None:
+            targets = ((g.name, m, None) for g in glyphs for m in chosen)
+        else:
+            targets = ((name, master, ids) for name, master, ids, *_ in preview[2])
         layers = []
-        for glyph in glyphs:
-            for master in masters:
-                layer = glyph.findLayer(master)
-                if layer is None or getattr(layer, "isNull", False):
-                    layers.append((glyph.name, master, None))
-                    continue
-                raw = tuple(
-                    (
-                        getattr(shape.shapeData, "note", ""),
-                        tuple(
-                            tuple(
-                                (getattr(n, "nodeState", None), getattr(n, "name", ""))
-                                for n in contour.nodes()
-                            )
-                            for contour in shape.contours
-                        ),
-                    )
-                    for shape in layer.shapes
-                )
-                layers.append(
-                    (
-                        glyph.name,
-                        master,
-                        _native_id(glyph),
-                        _native_id(layer),
-                        bool(layer.autoLayer),
-                        snapshot(layer),
-                        raw,
-                    )
-                )
-        return (tuple(chosen), tuple(fields), self.panel.options(), tuple(layers))
+        for name, master, ids in targets:
+            glyph = by_name[name]
+            layer = glyph.findLayer(master)
+            if layer is None or getattr(layer, "isNull", False):
+                layers.append((name, master, None))
+                continue
+            layers.append((
+                name, master, _native_id(glyph), _native_id(layer), bool(layer.autoLayer),
+                bool(layer.isLocked), _drawing(layer, ids),
+            ))
+        return tuple(chosen), tuple(fields), self.panel.options(), tuple(layers), preview
 
+    @_selection_action()
     def preview(self) -> None:
         self.accepted = None
-        before = self.signature()
+        self.studio.package()
+        if hasattr(self.panel, "capture_layers"):
+            self.panel.capture_layers()
         self.panel.table.setSortingEnabled(False)
         self.panel.slot_error = ""
         self.panel.refresh()
@@ -190,8 +185,9 @@ class OutlineTask(Owned):
         self.studio.shell.set_status(str(value(self.panel.status, "text")))
         if self.panel.slot_error:
             raise ValueError(self.panel.slot_error)
-        if self.panel.glyphs and before[0] and self.studio.preview is not None:
-            self.studio.preview.load(self.panel.glyphs[0].name, before[0][0])
+        before = self.signature()
+        if before[3] and self.studio.preview is not None:
+            self.studio.preview.load(*before[3][0][:2])
         if before != self.signature():
             raise ValueError("The drawing changed. Preview again.")
         if bool(value(self.panel.apply_button, "isEnabled")):
@@ -200,6 +196,7 @@ class OutlineTask(Owned):
     def ready(self) -> bool:
         return self.accepted is not None and self.signature() == self.accepted
 
+    @_selection_action()
     def apply(self) -> None:
         if not self.ready():
             raise ValueError("Preview again after changing the selection or settings.")
@@ -245,6 +242,7 @@ class OutlineTask(Owned):
         super().close()
 
 
+@_selection_action()
 def show(
     title: str,
     parent: Any = None,

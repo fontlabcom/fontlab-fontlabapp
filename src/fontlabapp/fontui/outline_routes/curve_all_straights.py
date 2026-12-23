@@ -22,7 +22,6 @@ MIT, copyright 2017 Simon Cozens. Repository:
 https://github.com/simoncozens/GlyphsScripts . No source code was copied.
 """
 
-from time import monotonic
 from typing import Any
 
 import fontlabapp.contours.panel.model as outline_panel
@@ -177,7 +176,7 @@ class ToolPanel(outline_panel.panel_type()):
 
     def planner(self) -> writer.Planner:
         """Capture the selected editor layers through the public layer-selection API."""
-        captured = layer_selection.capture(monotonic() + 2.0, editing="outline")
+        captured = layer_selection._outline_selection()
         sources = {}
         for occurrence in captured.occurrences:
             sources.setdefault(occurrence.glyph.name, occurrence.layer)

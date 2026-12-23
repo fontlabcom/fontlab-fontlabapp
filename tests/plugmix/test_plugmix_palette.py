@@ -731,10 +731,14 @@ def test_repeat_no_selection_and_zero_count(monkeypatch, glyph):
     )
 
 
-def test_repeat_refuses_displayed_nonmaster_layer(monkeypatch, glyph):
+@pytest.mark.parametrize("embedded", [False, True])
+def test_repeat_refuses_displayed_nonmaster_layer(monkeypatch, glyph, embedded):
     from fontlabapp.plugins.palettes import apply as module
 
     master, displayed = Layer([]), Layer([])
+    if embedded:
+        master.id = displayed.id = 42
+        displayed.isGeometryView = True
     active = ActiveGlyph(
         NS(master="Regular"),
         NS(name="a", findLayer=lambda name: master),

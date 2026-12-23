@@ -415,3 +415,22 @@ def test_real_node_controls_have_help_on_every_tab(ui, monkeypatch):
     finally:
         for name in modules:
             sys.modules.pop(name, None)
+
+
+@pytest.mark.parametrize("index", [1, 2])
+def test_node_preview_refuses_embedded_background_before_loading_foreground(
+    ui, monkeypatch, index
+):
+    shell = ui.module.show()
+    shell.tabs.setCurrentIndex(index)
+    tab = next(t for t in shell.children if t.widget == shell.tabs.currentWidget())
+    layer = NS(name="Regular", id=1, isGeometryView=True)
+
+    def accepted():
+        tab.session.accepted = NS(bound={1: (NS(name="A"), layer)}, skipped_layers=())
+        return NS(inserted=1, skipped=(), operations=(NS(layer=1),))
+
+    monkeypatch.setattr(tab.session, "preview", accepted)
+    shell.preview_button.click()
+    assert not tab.session.dirty and "foreground" in shell.status.text()
+    assert all(call[0] != "load" for call in ui.views[0].calls)

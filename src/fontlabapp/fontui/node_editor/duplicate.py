@@ -203,6 +203,7 @@ class DuplicatePanel(outline_panel.panel_type()):
         )
         self.watch(self.editor_layers.toggled, self.sync_scope_controls)
 
+    @scripting._selection_action()
     def sync_scope_controls(self) -> None:
         """Make the explicit layer-only mode visible in the master controls."""
         selected = self.editor_layers.isChecked()
@@ -214,32 +215,31 @@ class DuplicatePanel(outline_panel.panel_type()):
 
     def chosen_masters(self) -> list[str]:
         """Capture once per plan; both scope and planner use the same facts."""
-        self._capture_problem = ""
-        self._selection_snapshot = None
-        self._selected_occurrences = ()
-        try:
-            self._selection_snapshot = layer_selection.capture(
-                monotonic() + CAPTURE_SECONDS, editing="outline"
-            )
-            self._selected_occurrences = self._selection_snapshot.occurrences
-        except (ValueError, TimeoutError) as error:
-            self._capture_problem = str(error)
+        self._selection_snapshot = layer_selection._outline_selection(
+            monotonic() + CAPTURE_SECONDS
+        )
+        self._selected_occurrences = self._selection_snapshot.occurrences
+        layer_selection._require_foreground(self._selected_occurrences)
         if self.editor_layers.isChecked():
             return list(
                 dict.fromkeys(str(r.layer.name) for r in self._selected_occurrences)
             )
-        return super().chosen_masters()
+        return (
+            [self.current_master]
+            if self.scope.currentIndex == 0
+            else list(self.masters)
+        )
 
     def options(self) -> dict[str, Any]:
         values = super().options()
         if self.editor_layers.isChecked():
             values["compatible"] = False
+            values["selected_layers"] = {
+                (r.glyph.name, r.layer.name) for r in self._selected_occurrences
+            }
         return values
 
     def planner(self) -> outline_writer.Planner:
-        if self._capture_problem:
-            # The shared refresh catches ValueError; preserve capture diagnostics.
-            raise ValueError(self._capture_problem)
         handles = self.add_handles.isChecked()
         selected = self.editor_layers.isChecked()
         occurrences = self._selected_occurrences

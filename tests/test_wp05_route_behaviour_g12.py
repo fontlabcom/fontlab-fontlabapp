@@ -1854,3 +1854,15 @@ def test_master_action_refuses_background_switch(world, monkeypatch, title):
     press(panel)
     assert not world.history() and world.points("a") == before
     assert "Select the foreground layer first." in panel.status.text
+
+
+def test_delete_small_contours_does_not_remove_new_contours(world):
+    world.same("a", square(0, 0, 10))
+    panel = load("Delete Small Contours")["main"]()
+    assert panel.apply_button.enabled, panel.status.text
+    for layer in world.glyphs["a"].layers:
+        layer._shapes.append(world.outline(square(40, 0, 10)))
+    press(panel)
+    assert not world.history()
+    assert "Preview again" in panel.status.text
+    assert all(len(world.points("a", m)) == 2 for m in world.masters)

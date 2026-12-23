@@ -13,6 +13,7 @@ from time import monotonic
 from typing import Any, Literal
 
 from fontlabapp import _native
+from fontlabapp.core import scripting
 from fontlabapp.masters.background.mask import is_view
 from fontlabapp.qt.safe import qt_list
 from fontlabapp.core.scripting import (
@@ -256,6 +257,26 @@ def _outline_reference(info: Any) -> Any:
     return editable_layer(info)
 
 
+def _outline_selection(deadline: float | None = None) -> LayerSelection:
+    """Resolve the selected slots once for all panels in the current action."""
+    reads = scripting._selection_reads
+    if reads is not None and "outline" in reads:
+        return reads["outline"]
+    selected = capture(monotonic() + 2 if deadline is None else deadline, editing="outline")
+    if reads is not None:
+        reads["outline"] = selected
+    return selected
+
+
+def _editor_occurrences() -> tuple[LayerOccurrence, ...]:
+    """Only a Glyph window can present an embedded background."""
+    workspace = getattr(_native("fontlab"), "flWorkspace", None)
+    if workspace and getattr(workspace.instance(), "activeFontPanel", None) is not None:
+        return ()
+    return _outline_selection().occurrences
+
+
+@scripting._selection_action()
 def _capture(deadline: float, resolve: Callable) -> LayerSelection:
     """Fence both reads using the same operation-specific slot resolver."""
     first, second = _read(deadline, resolve), _read(deadline, resolve)

@@ -1136,8 +1136,9 @@ def test_nonfinite_nodes_refused_before_history(world: Any, title: str) -> None:
     assert not world.history()
 
 
+@pytest.mark.parametrize("locked", (False, True))
 def test_mixed_editor_layers_do_not_edit_cross_product(
-    world: Any, monkeypatch: pytest.MonkeyPatch
+    world: Any, monkeypatch: pytest.MonkeyPatch, locked: bool
 ) -> None:
     seed(world, "Reflect Horizontally")
     original = world.layer("A").shapes[0].contours[0].xy()
@@ -1165,8 +1166,11 @@ def test_mixed_editor_layers_do_not_edit_cross_product(
     monkeypatch.setattr(
         selection, "capture", lambda deadline, *, editing: NS(occurrences=rows)
     )
+    world.layer("A", "Bold").isLocked = world.layer("B", "Light").isLocked = locked
     panel = load("Reflect Horizontally")["main"]()
+    assert "Skipped" not in panel.status.text
     press(panel)
+    assert panel.last_result["skipped"] == 0
     assert world.notifications()[0][2] == ["A/Light", "B/Bold", "A", "B"]
     assert world.points("A", "Bold")[0] == original
     assert world.points("B", "Light")[0] == original
@@ -1304,14 +1308,59 @@ def test_explicit_fly_app_paths_have_no_private_names() -> None:
                 assert all(not part.startswith("_") for part in parts), (path, parts)
 
 
+@pytest.mark.parametrize("title", NAMES)
+@pytest.mark.parametrize("lock", ("layer", "shape"))
+def test_selection_keeps_locked_master_and_edits_other_master(
+    world: Any, title: str, lock: str
+) -> None:
+    selected = seed(world, title)
+    bold = world.layer("A", "Bold")
+    for node, source in zip(bold.shapes[0].contours[0].nodes(), selected, strict=True):
+        node.selected = source.selected
+    bold.isLocked = lock == "layer"
+    bold.shapes[0].contentLocked = lock == "shape"
+    panel = load(title)["main"]()
+    panel.scope.setCurrentIndex(1)
+    assert panel.apply_button.enabled, panel.status.text
+    press(panel)
+    one_step(world, title, ["A/Light"], ["A"])
+    assert panel.last_result["skipped"] == 1
+
+
+@pytest.mark.parametrize("title", NAMES)
+@pytest.mark.parametrize("centre_selected", (False, True))
+def test_selection_ignores_untouched_locked_shapes(
+    world: Any, title: str, centre_selected: bool
+) -> None:
+    seed(world, title)
+    layer = world.layer("A")
+    outline = world.outline([(50, 25, 1), (60, 25, 1), (60, 35, 1)])
+    component = Shape(world, base="acute")
+    for shape in (outline, component):
+        shape.selected, shape.contentLocked = False, True
+        layer._shapes.append(shape)
+    contour = outline.contours[0]
+    contour.transform = Transform()
+    for node in contour.nodes():
+        node.selected = node.smooth = False
+    contour.nodes()[0].selected = centre_selected
+    before = contour.xy(), component.transform.values
+    panel = load(title)["main"]()
+    assert panel.apply_button.enabled, panel.status.text
+    press(panel)
+    one_step(world, title, ["A/Light"], ["A"])
+    assert (contour.xy(), component.transform.values) == before
+
+
 @pytest.mark.parametrize("title", NAMES[:3])
+@pytest.mark.parametrize("locked", (False, True))
 def test_attached_mark_stays_out_of_selection_pivot_and_write(
-    world: Any, title: str, monkeypatch: pytest.MonkeyPatch
+    world: Any, title: str, monkeypatch: pytest.MonkeyPatch, locked: bool
 ) -> None:
     nodes = seed(world, title)
     layer = world.layer("A")
     mark = Shape(world, base="acute", dx=200, dy=50)
-    mark.selected, mark.contentLocked = True, False
+    mark.selected, mark.contentLocked = True, locked
     mark.boundingBox = Rect(0, 0, 40, 20)
     layer._shapes.append(mark)
     placed, update = mark.transform, layer.update
@@ -1463,3 +1512,35 @@ def test_embedded_background_target(world, monkeypatch):
     assert world.points("A") == before
     assert world.points("A", "Bold") != before, panel.status.text
     assert len(world.notifications()) == 1
+
+
+def test_overlap_refuses_unpreviewed_master(world, monkeypatch):
+    seed(world, "Overlap Nodes")
+    module = load("Overlap Nodes")
+    glyph = world.glyphs["A"]
+    bold = world.layer("A", "Bold")
+    bold.shapes[0].contours[0].nodes()[0].selected = True
+    panel = module["main"]()
+    assert panel.apply_button.enabled
+    slot = NS(package=world.package, glyph=glyph, layer=bold, geometry_view=False)
+    monkeypatch.setattr(module["layer_selection"], "capture", lambda *a, **k: NS(occurrences=(slot,)))
+    before = world.points("A", "Bold")
+    press(panel)
+    assert not world.history() and world.points("A", "Bold") == before
+    assert "Preview again" in panel.status.text
+
+
+def test_rotate_unrelated_changes_do_not_invalidate_selection(world):
+    seed(world, "Rotate Selection")
+    layer = world.layer("A")
+    other = world.outline([(0, 0, 1), (10, 0, 1), (0, 10, 1)])
+    other.contentLocked = other.selected = False
+    for node in other.contours[0].nodes():
+        node.selected = node.smooth = False
+    layer._shapes.append(other)
+    panel = load("Rotate Selection")["main"]()
+    assert panel.apply_button.enabled, panel.status.text
+    other.contentLocked = True
+    other.contours[0].nodes()[0].x += 7
+    press(panel)
+    one_step(world, "Rotate Selection", ["A/Light"], ["A"])

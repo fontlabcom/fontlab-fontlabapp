@@ -278,3 +278,35 @@ def test_locked_instance_or_auxiliary_never_supplies_outline_reference(source, r
     setattr(source.records[0].symbol if role == "hasLocation" else layer, role, True)
     with pytest.raises(ValueError, match="instance"):
         api.capture(api.monotonic() + 2, editing="outline")
+
+
+@pytest.mark.parametrize("size", [50, 500])
+def test_outline_font_selection_scans_once_per_action(source, monkeypatch, size):
+    ticks = [0.0]
+    calls = []
+    monkeypatch.setattr(api, "monotonic", lambda: ticks[0])
+    monkeypatch.setattr(scripting, "monotonic", lambda: ticks[0])
+    names = [f"g{i}" for i in range(size)]
+    glyphs = {
+        name: NS(id=i, name=name, isNull=False, package=source.package,
+                 findLayer=source.glyph.findLayer)
+        for i, name in enumerate(names)
+    }
+    source.package.findName = glyphs.get
+
+    class Font(list):
+        id = 100
+
+    source.legacy.font = Font(glyphs.values())
+
+    def selected(index):
+        calls.append(index)
+        ticks[0] += 0.0021
+        return True
+
+    source.legacy.Selected = selected
+    for _ in range(2):
+        calls.clear()
+        result = api.capture(ticks[0] + 2, editing="outline")
+        assert result.glyph_names == tuple(names)
+        assert calls == list(range(size))

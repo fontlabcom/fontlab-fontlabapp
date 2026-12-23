@@ -1236,7 +1236,7 @@ def test_capture_is_once_per_plan_and_shared_between_scope_and_planner(
     assert len(world.captures) == 1, world.captures
     world.captures.clear()
     ui.apply()
-    assert len(world.captures) == 2, "one Apply plan, one post-write refresh plan"
+    assert len(world.captures) == 1, "Apply and its refresh share one selection"
 
 
 @pytest.mark.parametrize(
@@ -1300,3 +1300,28 @@ def test_native_constructor_fakes_require_keyword_optional_arguments(
         native.flNode(Point(1, 2), "on")
     with pytest.raises(TypeError):
         native.flContour([], True)
+
+
+def test_per_glyph_selected_layers_refuse_embedded_background(
+    world: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    glyph = drawing(world, "Node Duplicator")
+    foreground = glyph.layers[0]
+    view = Layer(world, "A", foreground.name, 600, False)
+    view.isGeometryView = True
+    view._shapes = [world.outline(square(200, 20, 40))]
+    view.shapes[0].contours[0].nodes()[0].selected = True
+    module = load("Node Duplicator")
+    active = NS(glyph=glyph, layer=foreground)
+    monkeypatch.setattr(
+        module["layer_selection"], "capture", lambda *a, **k: NS(occurrences=(active,))
+    )
+    ui = module["main"]()
+    ui.editor_layers.setChecked(True)
+    assert ui.apply_button.enabled
+    active.layer = view
+    ui.apply()
+    assert "foreground" in ui.status.text and not world.notifications()
+    assert all(
+        len(layer.shapes[0].contours[0].nodes()) == 4 for layer in (foreground, view)
+    )

@@ -32,7 +32,6 @@ Behaviour source: Overlap nodes.py.
 """
 
 import math
-from time import monotonic
 from typing import Any
 
 import fontlabapp.contours.affine as affine  # noqa: PLR0402
@@ -48,7 +47,7 @@ Move = tuple[Any, float, float, bool | None]
 
 
 def selected_contours(layer: Any) -> list[tuple[Any, Any, list[Any]]]:
-    """Read selected own contours; refuse locked or shared selected outlines."""
+    """Read selected own contours. Check locks only for actual moves."""
     result = []
     for shape in layer.shapes:
         if shape.isComponent:
@@ -59,8 +58,6 @@ def selected_contours(layer: Any) -> list[tuple[Any, Any, list[Any]]]:
                 continue
             if not all(math.isfinite(float(v)) for n in nodes for v in (n.x, n.y)):
                 raise ValueError("Selected contour has non-finite coordinates.")
-            if layer.isLocked or shape.contentLocked:
-                raise ValueError("Unlock the selected layer and shape first.")
             if outline_writer.element_shared(shape, layer) or list(shape.includesList):
                 raise ValueError("Selected outline data is shared; unlink it first.")
             if affine.from_qtransform(contour.transform) != affine.IDENTITY:
@@ -147,7 +144,7 @@ def tip_changes(layer: Any, angle: float) -> list[outline_writer.Change]:
                     (handle, x, handle.y, None),
                 ]
                 for item in proposed:
-                    key = id(item[0])
+                    key = scripting._native_id(item[0])
                     if key in planned and planned[key][1:] != item[1:]:
                         raise ValueError(
                             "Selected tips give conflicting targets; select one tip per corner."
@@ -162,6 +159,8 @@ def tip_changes(layer: Any, angle: float) -> list[outline_writer.Change]:
             or (item[3] is not None and bool(item[0].smooth) != item[3])
         ]
         if moves:
+            if layer.isLocked or shape.contentLocked:
+                raise outline_writer._LockedTarget("locked shape, kept")
             rows.append(
                 outline_writer.Change(
                     "tip neighbours",
@@ -189,10 +188,10 @@ class SelectionPanel(outline_panel.panel_type()):
 
     def chosen_masters(self) -> list[str]:
         """Use exact selected editor layers, or all declared masters."""
-        try:
-            selected = layer_selection.capture(monotonic() + 2.0, editing="outline")
-        except TimeoutError as error:
-            raise ValueError(str(error)) from error
+        if self.scope.currentIndex == 1:
+            self.current_layers = None
+            return super().chosen_masters()
+        selected = layer_selection._outline_selection()
         if any(
             int(item.package.id) != int(self.package_id)
             for item in selected.occurrences
@@ -201,13 +200,19 @@ class SelectionPanel(outline_panel.panel_type()):
                 "Selected layers belong to another font; reload selection."
             )
         self._bind_backgrounds(selected.occurrences)
-        if self.scope.currentIndex == 1:
-            self.current_layers = None
-            return list(self.masters)
+        self._slots = tuple(
+            (scripting._native_id(item.glyph), scripting._native_id(item.layer),
+             getattr(item, "block_id", None), getattr(item, "index", None))
+            for item in selected.occurrences
+        )
         self.current_layers = {
             (item.glyph.name, item.layer.name) for item in selected.occurrences
         }
         return list(dict.fromkeys(item.layer.name for item in selected.occurrences))
+
+    def attachment_keys(self, plan: outline_writer.Plan) -> tuple:
+        slots = getattr(self, "_slots", ()) if self.scope.currentIndex == 0 else ()
+        return (*super().attachment_keys(plan), slots)
 
     def selected_planner(self, plan: outline_writer.Planner) -> outline_writer.Planner:
         """Exclude unselected glyph/layer combinations from a mixed-layer batch."""
@@ -220,7 +225,12 @@ class SelectionPanel(outline_panel.panel_type()):
 
     def options(self) -> dict[str, Any]:
         """Never allow edits to bases of automatic composites."""
-        return {"compatible": False, "allow_bases": False}
+        return {
+            "compatible": False,
+            "allow_bases": False,
+            "planner_handles_locks": True,
+            "selected_layers": self.current_layers,
+        }
 
     def editor(self) -> outline_writer.Editor:
         """Return the coordinate writer for this action."""

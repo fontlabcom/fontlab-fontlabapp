@@ -9,6 +9,7 @@ from fontlabapp.core import linked_metrics as links
 from fontlabapp.core import scripting
 from fontlabapp.fontui.appshell import AppShell
 from fontlabapp.fontui.lifecycle import Owned
+from fontlabapp.masters.background.mask import is_view
 from fontlabapp.masters.layers.writer import plural
 from . import preview as overlays
 from fontlabapp.studios import TabSpec
@@ -173,6 +174,8 @@ class WriteTab(Owned):
         changed = [before.bound[key] for key in keys]
         glyph, layer = changed[0]
         try:
+            if is_view(layer):
+                raise ValueError("Select the foreground layer first.")
             self.preview_view.load(str(glyph.name), str(layer.name))
             overlay = overlays.literal(
                 self.preview_view.model.data, before, result, layer.id

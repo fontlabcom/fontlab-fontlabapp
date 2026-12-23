@@ -5,7 +5,8 @@ Import outside FontLab is supported; call these helpers inside FontLab scripts.
 Selection changes only the Font window selection, never glyph geometry.
 """
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager
 from time import monotonic
 from typing import Any
 
@@ -500,6 +501,22 @@ def _carrier_id(font: Any, expected_fg_id: int) -> int:
     return font_id(package)
 
 
+_selection_reads: dict | None = None
+
+
+@contextmanager
+def _selection_action() -> Iterator[None]:
+    """Share selection reads only within one synchronous GUI action."""
+    global _selection_reads
+    outer = _selection_reads
+    if outer is None:
+        _selection_reads = {}
+    try:
+        yield
+    finally:
+        _selection_reads = outer
+
+
 def names_font_window_selection(
     *,
     expected_fg_id: int | None = None,
@@ -537,6 +554,11 @@ def names_font_window_selection(
     font = fl.font
     if font is None:
         return []
+    if _selection_reads is not None:
+        package = current_package()
+        key = ("font", getattr(package, "id", None), len(font))
+        if key in _selection_reads:
+            return _selection_reads[key][:limit]
     selected = []
     for index in range(len(font)):
         check()
@@ -546,6 +568,8 @@ def names_font_window_selection(
                 break
         check()
     check()
+    if _selection_reads is not None and limit is None:
+        _selection_reads[key] = selected.copy()
     return selected
 
 

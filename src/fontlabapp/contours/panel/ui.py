@@ -12,7 +12,6 @@ their modules, never through names copied at import, so a replaced function
 """
 
 from collections.abc import Callable
-from time import monotonic
 from typing import Any
 
 import fontlabapp.masters.layers.selection as layer_selection
@@ -22,10 +21,11 @@ import fontlabapp.contours.writer as outline_writer  # noqa: PLR0402 - the packa
 import fontlabapp.core.scripting as scripting  # noqa: PLR0402 - the package __getattr__ is native
 
 from fontlabapp import _native
-from fontlabapp.core import linked_metrics as links, sharing
+from fontlabapp.core import linked_metrics as links
 from fontlabapp.contours.panel.model import (
     ERROR_COLOR,
     MAX_ROWS,
+    _drawing,
     ink,
     muted,
     readable_palette,
@@ -37,15 +37,17 @@ from fontlabapp.qt.tables.items import _change_item
 QtCore, QtGui = _native("PythonQt").QtCore, _native("PythonQt").QtGui
 
 
-def _moves(value: Any) -> Any:
-    """Copy the coordinates and target IDs from nested node and component moves."""
+def _moves(value: Any, targets: set) -> Any:
+    """Freeze nested edit operands without retaining mutable native wrappers."""
     if isinstance(value, (tuple, list)):
-        return tuple(_moves(item) for item in value)
-    if hasattr(value, "isComponent"):
-        return value.id
-    if hasattr(value, "isOn"):
-        return value.x, value.y
-    return value
+        return tuple(_moves(item, targets) for item in value)
+    if isinstance(value, set):
+        return frozenset(value)
+    if isinstance(value, (str, int, float, type(None))):
+        return value
+    key = scripting._native_id(value)
+    targets.add(key)
+    return key
 
 
 class OutlinePanel(QtGui.QDialog):
@@ -231,20 +233,30 @@ class OutlinePanel(QtGui.QDialog):
         ]
         return notes + operation(layer, *args, attached=attached)
 
-    @sharing.sharing_operation()
-    def attachment_keys(self, plan: outline_writer.Plan) -> tuple:
-        """Freeze selection and edit values, including skipped attachment rows."""
-        from fontlabapp.studios.transform_studio.native import snapshot
+    def _edit_values(self, edits: list) -> list:
+        """Allow native scratch objects to be replaced with comparable values."""
+        return edits
 
+    def attachment_keys(self, plan: outline_writer.Plan) -> tuple:
+        """Bind the preview to the executable rows, their sources and exact moves."""
         rows = tuple(
-            (label, row.name, row.old, row.new, row.problem, row.key)
+            (label, row.name, row.old, row.new, row.key)
             for label, row in plan.rows
+            if row.edit is not None or row.new == scripting.ATTACHED_NOTE
         )
-        work = tuple(
-            (glyph.name, layer.name, snapshot(layer), _moves(edits))
-            for glyph, layer, edits in plan.work
-        )
-        return self.scope.currentIndex, rows, work
+        work = []
+        for glyph, layer, edits in plan.work:
+            targets = set()
+            moves = _moves(self._edit_values(edits), targets)
+            for edit in edits:
+                if isinstance(edit, tuple) and edit[0] == "anchors":
+                    targets.update(move[1] for move in edit[1] if move[0] == "set")
+            owners = frozenset(targets)
+            work.append((
+                glyph.name, layer.name, owners, scripting._native_id(glyph),
+                scripting._native_id(layer), _drawing(layer, owners), moves,
+            ))
+        return self.scope.currentIndex, rows, tuple(work)
 
     def all_attached(self, plan: outline_writer.Plan) -> bool:
         """Only anchor-attached components are in the preview."""
@@ -274,11 +286,7 @@ class OutlinePanel(QtGui.QDialog):
 
     def chosen_masters(self) -> list[str]:
         """Masters in scope: current or all."""
-        try:
-            selected = layer_selection.capture(monotonic() + 2, editing="outline")
-        except TimeoutError as error:
-            raise ValueError(str(error)) from error
-        layer_selection._require_foreground(selected.occurrences)
+        layer_selection._require_foreground(layer_selection._editor_occurrences())
         if self.scope.currentIndex == 0:
             return [self.current_master]
         return list(self.masters)
@@ -309,6 +317,7 @@ class OutlinePanel(QtGui.QDialog):
             links.tooltip(self.status, ())
             self.status.setText(f"Error: {error}")
 
+    @scripting._selection_action()
     def scan(self) -> None:
         """Read font, selection and the auto-composite map again.
 
@@ -320,7 +329,13 @@ class OutlinePanel(QtGui.QDialog):
         self.relabel()
         self.glyphs, self.facts = [], history.auto_facts(())
         if self.package is not None:
-            found = (self.package.findName(n) for n in scripting.names_selected_names())
+            workspace = getattr(_native("fontlab"), "flWorkspace", None)
+            if workspace and getattr(workspace.instance(), "activeFontPanel", False) is None:
+                rows = layer_selection._outline_selection().occurrences
+                names = dict.fromkeys(row.glyph.name for row in rows)
+            else:
+                names = scripting.names_selected_names()
+            found = (self.package.findName(n) for n in names)
             self.glyphs = [glyph for glyph in found if glyph is not None]
             self.facts = history.scan_auto_facts(self.package)
         self._backgrounds = None
@@ -345,21 +360,24 @@ class OutlinePanel(QtGui.QDialog):
         """Whether the planned operation can change horizontal bounds."""
         return self.MAY_CHANGE_X
 
+    @scripting._selection_action()
     def refresh(self) -> None:
         """Recompute the plan; fill the table; enable Apply only when it is safe."""
         self.subtitle.setText(self.intro())
+        self._preview_masters = []
         plan, problem = outline_writer.Plan(), ""
         if self.package is not None and self.glyphs:
             try:
+                self._preview_masters = self.chosen_masters()
                 plan = outline_writer.collect(
                     self.glyphs,
-                    self.chosen_masters(),
+                    self._preview_masters,
                     self.planner(),
                     self.facts,
                     backgrounds=self._backgrounds,
                     **self.options(),
                 )
-            except (ValueError, RuntimeError) as error:
+            except (ValueError, RuntimeError, TimeoutError) as error:
                 problem = str(error)
         if plan.problems:
             problem = plan.problems[0]
@@ -368,8 +386,7 @@ class OutlinePanel(QtGui.QDialog):
                 outline_writer.require_safe()
             except ValueError as error:
                 problem = str(error)
-        if self.MOVES_COMPONENTS:
-            self.preview_attachments = self.attachment_keys(plan)
+        self.preview_attachments = self.attachment_keys(plan)
         self.fill(plan)
         self.apply_button.setEnabled(bool(plan.work) and not problem)
         names = [
@@ -453,8 +470,7 @@ class OutlinePanel(QtGui.QDialog):
         if package.master != self.current_master:
             raise ValueError("Master changed; press Reload selection.")
         if (
-            self.MOVES_COMPONENTS
-            and self.scope.currentIndex == 1
+            self.scope.currentIndex == 1
             and list(package.masters) != self.masters
         ):
             raise ValueError("Masters changed; press Reload selection.")
@@ -463,6 +479,7 @@ class OutlinePanel(QtGui.QDialog):
             raise ValueError("Glyphs changed; press Reload selection.")
         return package, glyphs
 
+    @scripting._selection_action()
     def apply(self) -> None:
         """Plan again from live data, re-check safety, write once.
 
@@ -473,10 +490,11 @@ class OutlinePanel(QtGui.QDialog):
             package, glyphs = self.live_glyphs()
             outline_writer.require_safe()
             facts = history.scan_auto_facts(package)
+            masters = self.chosen_masters()
             options = self.options()
             plan = outline_writer.collect(
                 glyphs,
-                self.chosen_masters(),
+                masters,
                 self.planner(),
                 facts,
                 backgrounds=self._backgrounds,
@@ -487,10 +505,7 @@ class OutlinePanel(QtGui.QDialog):
             if not plan.work and self.all_attached(plan):
                 self.refresh()
                 return
-            if (
-                self.MOVES_COMPONENTS
-                and self.attachment_keys(plan) != self.preview_attachments
-            ):
+            if self.attachment_keys(plan) != self.preview_attachments:
                 raise ValueError("Selection or proposed edits changed. Preview again.")
             if not plan.work:
                 raise ValueError("Nothing to change.")

@@ -3,12 +3,11 @@
 """Named outline/curve task tabs over the existing Doctor and native strategies."""
 
 from importlib import import_module
-from time import monotonic
 from typing import Any
 
 import fontlabapp.fontui as fontui  # noqa: PLR0402 - native package lookup
 from fontlabapp.core import linked_metrics as links
-from fontlabapp.core.scripting import _native_id, current_package
+from fontlabapp.core.scripting import _native_id, _selection_action, current_package
 from fontlabapp.masters.layers import selection as layer_selection
 from fontlabapp.qt.help import set_help
 from fontlabapp.qt.widgets import _cleanup_failure
@@ -265,13 +264,14 @@ def checks(title: str) -> tuple[Check, ...]:
 
 
 def _conversion(module: Any, layer: Any, context: Any) -> list:
-    selected = layer_selection.capture(monotonic() + 2, editing="outline")
+    selected = layer_selection._outline_selection()
     reference = next(
-        (o.layer for o in selected.occurrences if o.glyph_name == context.glyph), None
+        (o for o in selected.occurrences if o.glyph_name == context.glyph), None
     )
     if reference is None:
         return [module.writer.Change("glyph", "", "no current selected layer, kept")]
-    return module.changes(layer, reference)
+    layer_selection._require_foreground((reference,))
+    return module.changes(layer, reference.layer)
 
 
 class OperationTab(FixTab):
@@ -295,7 +295,7 @@ class OperationTab(FixTab):
             refresh=self.studio.reload,
             preview=self.preview_changes,
             apply=self.apply_changes,
-            ready=self.ready,
+            ready=self._inputs_ready,
             dirty=lambda: self.accepted is not None,
         )
 
@@ -354,13 +354,28 @@ class OperationTab(FixTab):
             self.studio.preview.set_overlay(None)
         self.studio.say("Preview cleared. The font is unchanged.")
 
+    def _inputs(self) -> tuple:
+        self.studio.package()
+        return tuple(self.names()), self.studio.master, self.options(), self._kwargs()
+
+    def _inputs_ready(self) -> bool:
+        """Footer updates only need inputs. Apply checks the live drawing once."""
+        return (
+            self.targets.valid
+            and self.accepted is not None
+            and self.accepted[:4] == self._inputs()
+        )
+
     def signature(self) -> tuple:
         """Include lock and automatic flags so a changed target needs a new preview."""
         studio = self.studio
-        studio.package()
+        inputs = self._inputs()
+        names, _, _, options = inputs
+        compatible = self.check().structural and options["compatible"]
+        masters = studio.targets(options["all_masters"] or compatible)
         facts = []
-        for name in self.names():
-            for master in studio.masters:
+        for name in names:
+            for master in masters:
                 layer = studio.layer(name, master)
                 if layer is None:
                     facts.append((name, master, None))
@@ -389,17 +404,17 @@ class OperationTab(FixTab):
                 )
         selected = None
         if self.check().key in ("curve_all_straights", "straighten_all_curves"):
-            source = layer_selection.capture(monotonic() + 2, editing="outline")
-            selected = (source, tuple(snapshot(o.layer) for o in source.occurrences))
-        return (
-            tuple(self.names()),
-            studio.master,
-            self.options(),
-            self._kwargs(),
-            selected,
-            tuple(facts),
-        )
+            source = layer_selection._outline_selection()
+            chosen = set(names)
+            rows = tuple(o for o in source.occurrences if o.glyph_name in chosen)
+            layer_selection._require_foreground(rows)
+            selected = (
+                getattr(source, "context", source),
+                tuple((o, snapshot(o.layer)) for o in rows),
+            )
+        return (*inputs, selected, tuple(facts))
 
+    @_selection_action()
     def preview_changes(self) -> list:
         self.accepted = None
         before = self.signature()
@@ -419,19 +434,24 @@ class OperationTab(FixTab):
             and self.accepted == self.signature()
         )
 
+    @_selection_action()
     def apply_changes(self) -> bool:
-        if not self.ready():
-            message = "Preview Changes first; inputs or source changed."
-            if self.check().key == "round_coordinates" and self.accepted is not None:
-                self.studio.say(message)
-                return False
-            raise ValueError(message)
         try:
+            if not self.ready():
+                message = "Preview Changes first; inputs or source changed."
+                if (
+                    self.check().key == "round_coordinates"
+                    and self.accepted is not None
+                ):
+                    self.studio.say(message)
+                    return False
+                raise ValueError(message)
             return self.apply_fix()
         finally:
             self.accepted = None
 
 
+@_selection_action()
 def show(
     title: str = "Outline Doctor",
     parent: Any = None,

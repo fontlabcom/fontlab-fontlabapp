@@ -11,7 +11,8 @@ from PythonQt import QtCore, QtGui
 from fontlabapp.contours.raise_ascender.model import plan
 from fontlabapp.contours.raise_ascender.native import Backend
 from fontlabapp.core.edit_guards import append_note
-from fontlabapp.core.scripting import _native_id
+from fontlabapp.core.scripting import _native_id, _selection_action
+from fontlabapp.masters.layers.selection import _require_foreground
 from fontlabapp.masters.layers.writer import plural
 from fontlabapp.qt.help import set_help
 from fontlabapp.qt.properties import value
@@ -75,7 +76,9 @@ class RaiseAscender(Owned):
             preview=self.preview,
             apply=self.apply,
             dirty=lambda: self.accepted is not None,
-            ready=self.ready,
+            ready=lambda: (
+                self.accepted is not None and self.inputs() == self.accepted[0]
+            ),
             apply_label="Raise Ascenders",
         )
 
@@ -98,6 +101,7 @@ class RaiseAscender(Owned):
             value(self.scope, "currentIndex")
         ) == 1
 
+    @_selection_action()
     def preview(self) -> None:
         """Read and stage the exact ordered operation without writing any layer."""
         self.accepted = None
@@ -107,6 +111,7 @@ class RaiseAscender(Owned):
         if self.backend is None:
             self.backend = Backend()
         before = self.backend.capture(every, deadline)
+        _require_foreground(before.rows)
         steps = plan(tuple(row.source for row in before.rows), amount, deadline)
         self.table.set_rows(
             [
@@ -119,11 +124,11 @@ class RaiseAscender(Owned):
             ]
         )
         changed = sum(step.changed for step in steps)
-        if changed:
-            self.accepted = (self.inputs(), before)
         if before.rows and self.studio.preview is not None:
             row = before.rows[0]
             self.studio.preview.load(row.name, str(row.layer.name))
+        if changed:
+            self.accepted = ((amount, every), before)
         message = (
             f"{changed} node moves in this preview."
             if changed
@@ -131,20 +136,24 @@ class RaiseAscender(Owned):
         )
         self.studio.shell.set_status(f"{message} {before.skipped}".strip())
 
+    @_selection_action()
     def ready(self) -> bool:
         self.require_target()
         if self.accepted is None or self.inputs() != self.accepted[0]:
             return False
-        return (
-            self.backend.capture(self.inputs()[1], monotonic() + 5) == self.accepted[1]
-        )
+        current = self.backend.capture(self.inputs()[1], monotonic() + 5)
+        _require_foreground(current.rows)
+        return current == self.accepted[1]
 
+    @_selection_action()
     def apply(self) -> None:
         """Use the existing writer's preflight, partial-failure and Undo policies."""
-        if not self.ready():
-            raise ValueError("Preview the unchanged target before applying.")
+        try:
+            if not self.ready():
+                raise ValueError("Preview the unchanged target before applying.")
+        finally:
+            self.accepted = None
         amount, every = self.inputs()
-        self.accepted = None
         disclosure = {"pending_updates": (), "pending_note": ""}
         try:
             result = self.backend.execute(amount, every, disclosure=disclosure)

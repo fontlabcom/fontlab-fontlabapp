@@ -406,3 +406,37 @@ def test_menu_when_opened_then_real_panel_controls_have_help(
     finally:
         for key in modules:
             sys.modules.pop(key, None)
+
+
+@pytest.mark.parametrize("size", [50, 500])
+def test_embedded_rows_resolve_masters_at_most_once(composition, monkeypatch, size):
+    c = composition
+    panel = c.task.panel
+    panel.glyphs = []
+    for index in range(size):
+        name = f"g{index}"
+        c.pkg.add(name, lambda log: [NShape([square(log)], log=log)])
+        panel.glyphs.append(c.pkg.findName(name))
+    captures = []
+
+    def chosen():
+        captures.append(1)
+        assert len(captures) <= 1
+        return ["Regular"]
+
+    monkeypatch.setattr(panel, "chosen_masters", chosen)
+    panel.fill(None)
+    assert panel.table.rowCount() == size
+    for row in range(size):
+        item = panel.table.item(row, 0)
+        assert item.data(c.qt.QtCore.Qt.UserRole)[0] == item.text().split(" · ")[0]
+
+
+def test_studio_cannot_preview_embedded_background_as_foreground(composition):
+    c = composition
+    layer = c.pkg.layer("A", "Regular")
+    c.task.panel._backgrounds = {("A", "Regular"): NS(id=layer.id, isGeometryView=True)}
+    with pytest.raises(ValueError, match="foreground"):
+        c.task.preview()
+    assert not c.task.ready()
+    assert not any(call[0] == "load" for call in c.calls)

@@ -8,6 +8,7 @@ import fontlabapp.core.history.glyphs as history
 import fontlabapp.core.scripting as scripting
 import fontlabapp.contours.writer as writer
 from fontlabapp.contours.nodes.duplicator import native
+from fontlabapp.masters.layers import selection
 
 
 def _skip_note(names: tuple | list) -> str:
@@ -51,13 +52,19 @@ class NativePlan:
         self.accepted = before
         return result
 
+    @scripting._selection_action()
     def apply(self):
         self.target()
         if self.accepted is None:
             raise ValueError("Preview changes before Apply.")
         accepted = self.accepted
         self.discard()
-        return native.execute(self.mode, expected=accepted, report=False)
+        return native.execute(
+            self.mode,
+            expected=accepted,
+            report=False,
+            provider=selection._outline_selection,
+        )
 
 
 class PerGlyphPlan(NativePlan):
@@ -80,9 +87,7 @@ class PerGlyphPlan(NativePlan):
         relevant = {
             (glyph.name, layer.name): (glyph, layer) for glyph, layer, _ in plan.work
         }
-        names = set(masters)
-        if options.get("compatible"):
-            names.update(options["all_masters"])
+        names = options["all_masters"] if options.get("compatible") else ()
         edited = {glyph.name: glyph for glyph, _, _ in plan.work}
         for glyph in edited.values():
             for name in names:
@@ -115,6 +120,7 @@ class PerGlyphPlan(NativePlan):
         self.accepted = stamp
         return plan
 
+    @scripting._selection_action()
     def apply(self):
         if self.accepted is None:
             raise ValueError("Preview changes before Apply.")

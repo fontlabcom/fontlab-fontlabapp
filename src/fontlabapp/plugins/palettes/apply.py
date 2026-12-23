@@ -6,6 +6,7 @@ from math import isfinite
 from typing import Any
 
 from fontlabapp.core.scripting import LayerEditRefused, _native_id
+from fontlabapp.masters.background.mask import is_view
 from fontlabapp.plugins import snapshot
 from fontlabapp.plugins.filters.apply import _targets_safe
 from fontlabapp.plugins.kinds import Services
@@ -107,6 +108,8 @@ def repeat_selected(
         return None, None, str(error)
     if active is None:
         return None, None, "No active glyph."
+    if is_view(active.layer):
+        return None, None, "Step and Repeat requires the foreground master layer."
     outlines = outlines or import_module("fontlabapp.contours.writer")
     master_layer = outlines.layer_of(active.glyph, str(active.package.master))
     if master_layer is None or _native_id(active.layer) != _native_id(master_layer):
