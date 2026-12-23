@@ -129,8 +129,10 @@ class AngularizzleDialog(QtGui.QDialog):
                 self._persist((prefs.PLANE, prefs.CHECK, prefs.WINDOW))
             except Exception as error:  # noqa: BLE001 - contain errors at the native UI boundary
                 self.persistence_error = str(error)
-                self.status.setText(f"Processed; settings were not saved: {error}")
+                self.status.setText(f"Processed; settings were not saved: {error} {note}".strip())
             if self.session.closed:
+                if note:  # the window closes now
+                    print(f"Angularizzle: {note}")
                 self.close()
         except Exception as error:  # noqa: BLE001 - contain errors at the native UI boundary
             self._failure(error)

@@ -88,7 +88,7 @@ def test_missing_source_does_not_prevent_closing_and_never_creates_a_fake_previe
     assert widget._closed
 
 
-def test_batch_process_closes_and_defaults_and_window_placement_reopen(tool):
+def test_batch_process_closes_and_defaults_and_window_placement_reopen(tool, capsys):
     _, _, _, mod = tool
     values = {
         mod.prefs.PLANE: "40",
@@ -98,9 +98,11 @@ def test_batch_process_closes_and_defaults_and_window_placement_reopen(tool):
     widget = mod.AngularizzleDialog(
         backend=OwnedBackend((layer("A"), layer("B"))), preferences=values
     )
+    widget._backend.undo_note = "Undo note."
     assert widget.plane_input.text == "40" and not widget.detail_input.isChecked()
     widget.process_button.click()
     assert widget._closed and values[mod.prefs.CHECK] is False
+    assert "Undo note." in capsys.readouterr().out, "the closed window cannot show it"
     assert len(values[mod.prefs.WINDOW]) == 4
 
 
@@ -160,7 +162,9 @@ def test_settings_failure_reports_processed_result_without_reverting_font(
         raise OSError("owned settings unavailable")
 
     monkeypatch.setattr(mod.prefs, "save", refused)
+    backend.undo_note = "Undo note."
     widget.process_button.click()
+    assert "Undo note." in widget.status.text()
     assert backend.current["A"].paths != layer().paths
     assert "Processed; settings were not saved" in widget.status.text()
     assert widget.persistence_error == "owned settings unavailable"

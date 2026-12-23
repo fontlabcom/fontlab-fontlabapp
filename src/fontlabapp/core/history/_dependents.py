@@ -139,25 +139,28 @@ def unrecorded(package: Any, layers: Iterable[Any]) -> list[Any]:
 def remember(layers: Iterable[Any], glyphs: Sequence[Any], native: Any) -> None:
     """Note the placement that FontLab holds for the current record of each layer.
 
-    Skip layers that their glyph no longer has. Forget a layer that cannot be read.
+    Skip layers that their glyph no longer has. This memory only saves a "Before"
+    step, so a failed read forgets the layer and never fails the edit.
     """
-    package = getattr(getattr(glyphs[0], "package", None), "id", None) if glyphs else None
-    if package is None:
+    try:
+        package = glyphs[0].package.id
+        present = {layer.id for glyph in glyphs for layer in glyph.layers}
+    except Exception:  # noqa: BLE001 - see above
         return
     if package not in _recorded:
         _drop_closed(native)
     known = _recorded.setdefault(package, {})
-    present = {getattr(x, "id", None) for glyph in glyphs for x in getattr(glyph, "layers", ())}
     for layer in layers:
-        key = getattr(layer, "id", None)
-        if key is None or key not in present:
+        key = None
+        try:
+            key = layer.id
+            if key not in present:
+                continue
+            number, placement = layer.currentHistoryState(), _placement(layer)
+        except Exception:  # noqa: BLE001 - see above
+            known.pop(key, None)
             continue
         states = known.setdefault(key, {})
-        try:
-            number, placement = layer.currentHistoryState(), _placement(layer)
-        except (AttributeError, RuntimeError, TypeError):
-            del known[key]
-            continue
         states.pop(number, None)
         states[number] = placement
         while len(states) > _KEPT_STATES:
@@ -168,7 +171,7 @@ def _drop_closed(native: Any) -> None:
     """Forget the fonts that are no longer open."""
     try:
         opened = {native.flPackage(item).id for item in native.flWorkspace.instance().packages()}
-    except (AttributeError, RuntimeError):  # no readable workspace: keep the memory
+    except Exception:  # noqa: BLE001 - no readable workspace: keep the memory
         return
     for package in _recorded.keys() - opened:
         del _recorded[package]

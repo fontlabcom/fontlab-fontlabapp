@@ -429,7 +429,7 @@ def commit(
     or ``None``. ``operation`` and ``facts``: the refusal policy (``facts``
     from a fresh ``scan_auto_facts``). ``"geometry"`` also records the other
     glyphs that FontLab shifts for a linked sidebearing; use ``"marks"`` for
-    anchors and hints, which cannot move the left side. ``allow_bases``: let bases of auto
+    anchors and hints: they cannot move the left side of a layer without components. ``allow_bases``: let bases of auto
     composites through after the user agreed. ``read_back()``: return one text
     per mismatch between font and plan. ``settled``: refuse queued native
     updates (explicit opt-in; default False discloses pre-write ids in
@@ -472,8 +472,14 @@ def commit(
         else stamp
     )
     others, left_out = [], []
-    if operation == "geometry":
-        others = _dependents.dependents(layers, glyphs, facts)
+    # An attached component follows an anchor, so in a composite marks can move the left side.
+    moving = [
+        x for x in layers
+        if operation == "geometry"
+        or (operation == "marks" and any(s.isComponent for s in getattr(x, "shapes", ())))
+    ]  # fmt: skip
+    if moving:
+        others = _dependents.dependents(moving, glyphs, facts)
         others, left_out = _shown(others, edit_guards, module)
     if others:
         owners = {str(glyph.name): glyph for glyph, _ in others}

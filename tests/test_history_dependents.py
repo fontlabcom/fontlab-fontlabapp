@@ -290,6 +290,29 @@ def test_commit_when_anchors_or_hints_change_then_no_other_glyph(font):
     assert not font.layer("lj").states
 
 
+def test_commit_when_anchors_of_a_linked_composite_change_then_its_users_share_the_step(font):
+    """An attached component follows an anchor, so the left side can move."""
+    font.slant("cent", by=0, operation="marks")
+    assert font.layer("cents").states
+
+
+@pytest.mark.parametrize("error", [RuntimeError, ValueError, TypeError])
+@pytest.mark.parametrize("name", ["id", "shapes"])
+def test_commit_when_a_layer_cannot_be_read_afterwards_then_the_edit_still_succeeds(font, monkeypatch, name, error):
+    notify, gone = font.notifyChangesApplied, []
+    monkeypatch.setattr(font, "notifyChangesApplied", lambda *args: gone.append(notify(*args)))
+
+    class Removed(Layer):
+        def __getattribute__(self, key):
+            if key == name and gone:
+                raise error("flObject expected")
+            return super().__getattribute__(key)
+
+    font.layer("n").__class__ = Removed
+    font.slant("n")
+    assert font.titles == ["Slant"]
+
+
 def test_undo_note_when_a_tool_sends_its_own_notification_then_users_are_named(font):
     facts = history.auto_facts([("lj", False, ("l", "j")), ("ntilde", False, ("n",))])
     note = lambda name: history._undo_note([font.layer(name)], [font.glyphs[name]], facts)
