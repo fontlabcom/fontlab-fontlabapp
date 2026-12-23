@@ -592,7 +592,7 @@ def test_make_compatible_when_shell_refuses_or_mismatch_or_error_then_false():
     try:
         assert not d.make_compatible(["E"])
         assert d.status.startswith(
-            "Partly applied: Interpolation Doctor: make compatible E. Regular. Native changes"
+            "Partly applied: Interpolation Doctor: make compatible E. Regular. Some changes"
         )
     finally:
         session.m.write_compatible = original
@@ -602,7 +602,7 @@ def test_make_compatible_when_shell_refuses_or_mismatch_or_error_then_false():
     assert not d.make_compatible(["E"])
     assert (
         d.status
-        == "Interpolation Doctor: FontLab refused cubic conversion. Native changes may remain; use Edit > Undo."
+        == "Interpolation Doctor: FontLab refused cubic conversion. Some changes may remain; use Edit > Undo."
     )
     assert not d.make_compatible([])
     assert d.status.startswith("Interpolation Doctor: Choose glyphs first")
@@ -643,6 +643,7 @@ def ss(studio_qt, monkeypatch):  # noqa: F811
 
     import fontlabapp.core.edit_guards as guards
     import fontlabapp.core.history.glyphs as history
+    import fontlabapp.core.scripting as scripting
 
     studios = importlib.import_module(PKG)
     commits = []
@@ -659,6 +660,7 @@ def ss(studio_qt, monkeypatch):  # noqa: F811
         history, "scan_auto_facts", lambda package: SimpleNamespace(users={})
     )
     monkeypatch.setattr(history, "commit", commit)
+    monkeypatch.setattr(scripting, "names_selected_names", lambda: ["A", "B"])
 
     class QtPreview(QWidget, Preview):
         def __init__(self):
@@ -707,6 +709,14 @@ def test_show_when_built_then_four_tabs(ss):
     assert len(ss.studio.views) == 4
     assert mod("app").studio_for(ss.shell) is ss.studio
     assert importlib.import_module(PKG).studio_for(ss.shell) is ss.studio
+    assert ss.shell.about.text() == (
+        "Credits: FontLab App contributors.\n"
+        "Licence: Apache-2.0; see the package NOTICE and source licences."
+    )
+    assert all(tab(ss, index).glyphs_field.text() == "A B" for index in range(4))
+    assert tab(ss, 0).records and ss.studio.status == (
+        "Interpolation Doctor: 1 of 2 glyphs incompatible"
+    )
     for index in (0, 2, 3):
         t = tab(ss, index)
         assert (
@@ -747,9 +757,9 @@ def test_check_tab_when_masters_row_chosen_then_loaded_and_highlighted(ss):
     assert ("load", "B", "Bold") in ss.preview.calls
     assert ("highlight", {"points": ((0, 0), (0, 1), (0, 2))}) in ss.preview.calls
     t.row_chosen("")
-    click(t, "Why You Not Compatible")
+    click(t, "Explain incompatibility")
     assert t.report_box.toPlainText().startswith("A is compatible")
-    click(t, "Master Node Compatibility Report")
+    click(t, "Master node report")
     assert t.report_box.toPlainText().startswith("🔠 Glyph: A")
     assert ss.commits == [] and ss.pkg.writes() == []
     t.glyphs_field.setText("")
@@ -768,9 +778,9 @@ def test_node_tab_when_count_then_rows_reports_and_select(ss):
     assert ss.selected == [["B", "E"]]
     t.whole_font.setChecked(False)
     t.glyphs_field.setText("E")
-    click(t, "Point Counter")
+    click(t, "Point report")
     assert t.report_box.toPlainText().startswith("---------- E ----------")
-    click(t, "Point Counter (Master Layers)")
+    click(t, "Master point report")
     assert t.report_box.toPlainText().startswith("Layer: Regular\nTotal: 4 Points")
     assert ss.commits == [] and ss.pkg.writes() == []
     t.found = None
@@ -781,6 +791,9 @@ def test_node_tab_when_count_then_rows_reports_and_select(ss):
 
 def test_fix_tab_when_preview_then_apply_one_labelled_commit(ss):
     t = tab(ss, 1)
+    assert t.layout.itemAt(1).layout().indexOf(t.allow_bases) == -1
+    assert t.layout.itemAt(2).layout().indexOf(t.allow_bases) >= 0
+    assert t.layout.itemAt(2).layout().indexOf(t.write_note) >= 0
     assert (
         t.all_masters.isChecked()
         and t.allow_bases.isVisibleTo(t.widget)
@@ -791,14 +804,14 @@ def test_fix_tab_when_preview_then_apply_one_labelled_commit(ss):
     assert ss.commits == [] and ss.pkg.writes() == []
     assert (
         ss.studio.status
-        == f"{APP_LABEL}: 1 change(s) planned on 4 layer(s); nothing written."
+        == f"{APP_LABEL}: 1 change in 4 layers checked. Nothing changed in the font."
     )
     assert t.records[0] == (
         "E",
         "Regular",
         ("Regular", "contour 1", "1", "line to cubic", ""),
     )
-    click(t, "Make compatible on chosen glyphs")
+    click(t, "Make compatible")
     assert ss.commits == [
         ("Interpolation Doctor: make compatible E", [("E", "Regular")], ["E"], False)
     ]
@@ -809,7 +822,7 @@ def test_fix_tab_when_bases_ticked_then_allow_bases_passed(ss):
     t = tab(ss, 1)
     t.allow_bases.setChecked(True)
     t.glyphs_field.setText("E")
-    click(t, "Make compatible on chosen glyphs")
+    click(t, "Make compatible")
     assert ss.commits[0][3] is True
 
 
@@ -820,6 +833,10 @@ def test_preview_tab_when_slider_moves_then_ghost_updates_without_writes(ss):
         and t.second.currentText() == "Bold"
         and t.slider.value() == 50
     )
+    t.slider.setValue(20)
+    assert t.percent.text() == "20 %"
+    assert t.percent.statusTip() == t.slider.statusTip() == t.position_label.statusTip()
+    t.slider.setValue(50)
     t.glyphs_field.setText("A")
     click(t, "Show blend")
     overlays = [
@@ -938,7 +955,39 @@ def test_preview_tab_when_blend_from_other_master_then_write_master_unchanged(ss
     assert ss.studio.master == "Regular" and fix.write_note.text() == note
     fix.all_masters.setChecked(False)
     fix.glyphs_field.setText("E")
-    click(fix, "Make compatible on chosen glyphs")
+    click(fix, "Make compatible")
     assert ss.commits == [
         ("Interpolation Doctor: make compatible E", [("E", "Regular")], ["E"], False)
     ]
+
+
+def test_window_when_opened_then_every_tab_control_has_help(ss):
+    from fontlabapp.qt.help import missing_help
+
+    for index in range(4):
+        ss.shell.tabs.setCurrentIndex(index)
+        panel = tab(ss, index)
+        assert missing_help(panel.widget) == []
+        assert panel.TABLE_HELP in panel.table.view.statusTip()
+    assert missing_help(ss.shell.widget) == []
+
+
+def test_open_selection_when_empty_then_shows_clear_instruction(ss):
+    ss.studio._selection = lambda: []
+    mod("app")._open_selection(ss.studio)
+    assert all(tab(ss, index).glyphs_field.text() == "" for index in range(4))
+    assert ss.studio.status == (
+        "Interpolation Doctor: Select glyphs in the Font window, or type glyph names."
+    )
+
+
+def test_open_selection_when_selection_read_fails_then_window_stays_usable(ss):
+    ss.studio._selection = lambda: (_ for _ in ()).throw(
+        RuntimeError("selection unavailable")
+    )
+    mod("app")._open_selection(ss.studio)
+    assert not ss.shell.closed
+    assert all(tab(ss, index).glyphs_field.text() == "" for index in range(4))
+    assert ss.studio.status.startswith(
+        "Interpolation Doctor: Could not read the Font window selection."
+    )

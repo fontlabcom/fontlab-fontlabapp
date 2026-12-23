@@ -31,6 +31,24 @@ APP = "Layer Manager"
 STALE = "The layers changed since the list was made; check the list again."
 
 
+def user_text(error: Any) -> str:
+    """Replace implementation terms before an error reaches the window."""
+    return (
+        str(error)
+        .replace("Native changes may remain", "Some changes may remain")
+        .replace("FontLab's native Paste", "FontLab Paste")
+        .replace(
+            "Native clone changed contour topology",
+            "FontLab changed the contour topology while copying",
+        )
+        .replace(", planned ", ", preview showed ")
+        .replace(
+            "Make some with Duplicate Current Layer",
+            "Make one with Backups > Back up",
+        )
+    )
+
+
 def backends() -> Any:
     """The reused App backends (tests replace this)."""
     return layer_manager_backends()
@@ -174,6 +192,14 @@ class PlanTab(Panel):
     ACTION = "Apply"
     HEADERS: tuple[str, ...] = ("Glyph",)
     RESELECT = "Use selection"
+    RESELECT_HELP = (
+        "Reads the glyphs selected in the Font window and rebuilds this list. "
+        "The font stays unchanged."
+    )
+    APPLY_HELP = (
+        "Writes the listed layer changes to the selected glyphs as one Undo step. "
+        "Rows marked as kept are left unchanged."
+    )
     NO_FONT_TEXT = "Open a font and select glyphs. Then run this script again."
     CHANGED_TEXT = "The font changed. Run this script again."
     #: Plan refusals the original showed in the status line (the rest go to the subtitle).
@@ -202,9 +228,20 @@ class PlanTab(Panel):
     def build_buttons(self, line: Any) -> None:
         if self.RESELECT:
             self.reselect_button = button(
-                self.widget, line, self.RESELECT, self.contain(self.reselect)
+                self.widget,
+                line,
+                self.RESELECT,
+                self.contain(self.reselect),
+                self.RESELECT_HELP,
             )
-        self.apply_button = button(self.widget, line, self.ACTION, self.press)
+        line.addStretch()
+        self.apply_button = button(
+            self.widget,
+            line,
+            self.ACTION,
+            self.press,
+            self.APPLY_HELP,
+        )
 
     def plan(self) -> Any:
         return []
@@ -270,7 +307,7 @@ class PlanTab(Panel):
         except ERRORS as error:
             self.package_id, self.names = None, []
             self.clear()
-            self.subtitle.setText(str(error))
+            self.subtitle.setText(user_text(error))
             self.status.setText("")
             return
         self.redraw()
@@ -289,12 +326,12 @@ class PlanTab(Panel):
         except ERRORS as error:
             self.clear()
             if str(error) in self.STATUS_REFUSALS:
-                self.status.setText(str(error))
+                self.status.setText(user_text(error))
             else:
                 self.subtitle.setText(
                     NO_FONT
                     if self.tool.package is None and not str(error)
-                    else str(error)
+                    else user_text(error)
                 )
                 self.status.setText("")
             return
@@ -331,8 +368,8 @@ class PlanTab(Panel):
         try:
             return action()
         except ERRORS as error:
-            self.status.setText(str(error))
-            self.tool.say(f"{self.tool.app}: {error}")
+            self.status.setText(user_text(error))
+            self.tool.say(f"{self.tool.app}: {user_text(error)}")
             return None
 
     def row_chosen(self, name: str, layer: Any) -> None:
@@ -342,5 +379,5 @@ class PlanTab(Panel):
 
 __all__ = [
     "APP", "STALE", "Modules", "PlanTab", "Qt", "append_note", "apply_editor", "backends", "commit", "hline",
-    "ident", "label", "result_dict", "subject",
+    "ident", "label", "result_dict", "subject", "user_text",
 ]  # fmt: skip

@@ -6,9 +6,9 @@ Launch inside FontLab with::
 
     from fly.ap.studios.layer_manager import show; show()
 
-One ``AppShell`` window, control-less TGlyph preview on the right, six
-tabs: Copy between masters (Copy Layer Between Masters), Twins (Master
-Twins), Backups (Duplicate Current Layer, Restore Backup Layer and Use
+One ``AppShell`` window, control-less TGlyph preview on the right, five
+task tabs: Copy (Copy Layer Between Masters and Master Twins), Backups
+(Duplicate Current Layer, Restore Backup Layer and Use
 Layer As Master), Intermediate (Set Intermediate Layer), Clean-up (Layer
 Cleanup and Empty Layers) and Deliver (Deliver Glyphs and the Examples
 Copy Layers From Font). Every tab lists its plan first; choosing a row
@@ -26,8 +26,7 @@ from fontlabapp.studios import TabSpec
 
 APP = "Layer Manager"
 TAB_TITLES = (
-    "Copy between masters",
-    "Twins",
+    "Copy",
     "Backups",
     "Intermediate",
     "Clean-up",
@@ -35,8 +34,7 @@ TAB_TITLES = (
 )
 #: Tab title -> (tab module, panel class).
 PANELS = {
-    "Copy between masters": ("copy_masters", "CopyMastersPanel"),
-    "Twins": ("twins", "TwinsPanel"),
+    "Copy": ("copy_masters", "CopyPanel"),
     "Backups": ("backups", "BackupsPanel"),
     "Intermediate": ("intermediate", "IntermediatePanel"),
     "Clean-up": ("cleanup", "CleanupPanel"),

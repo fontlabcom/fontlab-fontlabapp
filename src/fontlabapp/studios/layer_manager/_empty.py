@@ -24,6 +24,7 @@ from ._shared import (
     commit,
     label as undo_label,
     result_dict,
+    user_text,
 )
 
 mask_api = Modules("masks")
@@ -172,6 +173,10 @@ class EmptyPanel(PlanTab):
     """The original's run as a dry-run list: empty layers to delete, skipped ones kept."""
 
     ACTION = "Delete Empty Layers"
+    APPLY_HELP = (
+        "Deletes the listed empty auxiliary layers from the selected glyphs as one Undo step. "
+        "Master, shown, locked and other protected layers are kept."
+    )
     HEADERS = ("Glyph", "Layer", "Action")
     NO_FONT_TEXT = "Open a font first."
     CHANGED_TEXT = "The font changed. Run this script again."
@@ -223,8 +228,8 @@ class EmptyPanel(PlanTab):
             text += f" Skipped {len(skipped)}: {'; '.join(skipped[:MAX_LISTED])}{more}."
         if result["mismatches"]:
             text += (
-                " Did not read back as planned: "
-                + "; ".join(result["mismatches"])
+                " Did not match the preview: "
+                + "; ".join(user_text(message) for message in result["mismatches"])
                 + "."
             )
         return append_note(text, result)

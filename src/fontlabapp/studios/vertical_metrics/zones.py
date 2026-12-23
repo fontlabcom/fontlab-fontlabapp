@@ -5,16 +5,16 @@
 Refresh captures every master's zones (``metrics.zones.native.capture``) into
 one ``metrics.zones.model.Editor``. The zone table shows the staged zones of
 the chosen master (Kind, Position, Width, Name; double-click to edit); "Add
-top zone", "Add bottom zone", "Remove selected" and "Suggest from o / O"
+top", "Add bottom", "Remove selected" and "Replace from o and O"
 stage edits as in Alignment Zones, and edits of other masters are kept when
-you switch. "Suggest from overshoots" measures H, O, x and o (outline
+you switch. "Merge overshoots" measures H, O, x and o (outline
 geometry, never the cached box, fl#8575) in the current or every master and
 stages the original suggestions (``suggestions``/``merge``: replace the zone
 of the same kind at the same position, else the one of the same name, else
 add; a replaced zone keeps its name, tags and lock), listed with the zone
 each one replaces. The pending list names every master with a change.
 
-"Set zones" writes the staged plan of every changed master through the
+"Apply Changes" writes the staged plan of every changed master through the
 original route-A writer (``metrics.zones.native``, ``commit_masters``) as ONE
 ``Vertical Metrics: set zones of <masters>`` Undo step. It refuses first when
 H, O, x or o changed since the overshoot preview, then the writer refuses
@@ -36,8 +36,10 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 
 from PythonQt import QtGui
 
+from fontlabapp.qt.help import set_help
+
 from .._kerning import Tool
-from .._kerning_ui import Panel, button, combo, get, label, row
+from .._kerning_ui import button, combo, get, row
 from . import _shared
 from ._shared import MasterTable
 
@@ -238,57 +240,93 @@ def unchanged(error: ValueError, found: Any) -> bool:
     )
 
 
-class ZonesPanel(Panel):
+class ZonesPanel(_shared.EditPanel):
     """Alignment Zones with Suggest Zones From Overshoots."""
 
     def __init__(self, tool: Tool) -> None:
         super().__init__(tool)
         self.master = combo(self.widget, [], _shared.keep(self, self.choose))
-        row(self.widget, self.layout, "Master", self.master)
+        row(
+            self.widget,
+            self.layout,
+            "Master",
+            self.master,
+            "Shows this master’s zones. Switching masters keeps your edits. "
+            "Apply changes every edited master in one Undo step.",
+        )
         self.grid = MasterTable(self.widget, self.layout, ["Kind", "Position", "Width", "Name"],
                                 editable=(0, 1, 2, 3), changed=_shared.keep(self, self.store))  # fmt: skip
+        set_help(
+            self.grid.view,
+            "Alignment zones",
+            "Double-click to edit Top or Bottom, position, width or name. "
+            "Position and width round to whole font units. Width extends up for Top and down for Bottom.",
+        )
         edits = QtGui.QHBoxLayout()
         self.layout.addLayout(edits)
         button(
             self.widget,
             edits,
-            "Add top zone",
+            "Add top",
             _shared.keep(self, lambda: self.add("Top")),
+            "Adds a 12-unit zone starting at the displayed master’s x-height. Edit its position or width in the table.",
         )
         button(
             self.widget,
             edits,
-            "Add bottom zone",
+            "Add bottom",
             _shared.keep(self, lambda: self.add("Bottom")),
+            "Adds a zone from the baseline down 12 font units in the displayed master.",
         )
         self.remove_button = button(
-            self.widget, edits, "Remove selected", _shared.keep(self, self.remove)
+            self.widget,
+            edits,
+            "Remove selected",
+            _shared.keep(self, self.remove),
+            "Removes the selected zones from the displayed master’s list. The font changes only on Apply.",
         )
-        button(
-            self.widget, edits, "Suggest from o / O", _shared.keep(self, self.suggest)
-        )
-        label(self.widget, self.layout, "Suggest Zones From Overshoots: each zone starts at the edge of H or x "
-                                        "and covers the overshoot of O or o. Matching zones are replaced; all "
-                                        "other zones are kept.")  # fmt: skip
-        self.scope = combo(self.widget, ["Current master", "All masters"])
-        row(self.widget, self.layout, "Masters", self.scope)
         button(
             self.widget,
-            self.layout,
-            "Suggest from overshoots",
+            edits,
+            "Replace from o and O",
+            _shared.keep(self, self.suggest),
+            "Replaces all zones in the displayed master’s list using the bounds of o and O. "
+            "Only overshoots beyond the baseline, x-height or cap height produce zones.",
+        )
+        suggestions = QtGui.QHBoxLayout()
+        self.layout.addLayout(suggestions)
+        self.scope = combo(self.widget, ["Current master", "All masters"])
+        row(
+            self.widget,
+            suggestions,
+            "Measure",
+            self.scope,
+            "Measure the master active in the font at the last refresh, or all masters. "
+            "The Master menu above only changes which zones you see and edit.",
+        )
+        button(
+            self.widget,
+            suggestions,
+            "Merge overshoots",
             _shared.keep(self, self.overshoots),
+            "Measures H and O for baseline and cap zones, x and o for x-height. "
+            "Replaces zones of the same kind at the same position or with the same name. "
+            "Other zones stay in place.",
         )
         self.suggested = MasterTable(
             self.widget,
             self.layout,
             ["Master", "Zone", "Position", "Width", "Replaces"],
         )
-        self.status = label(self.widget, self.layout)
-        buttons = QtGui.QHBoxLayout()
-        self.layout.addLayout(buttons)
-        button(self.widget, buttons, "Refresh", tool.reload)
-        self.apply_button = button(
-            self.widget, buttons, "Set zones", lambda: self.run(self.apply)
+
+        set_help(
+            self.suggested.view,
+            "Measured overshoots",
+            "Shows which zones the last measurement added or replaced in each master. "
+            "Widths in font units are positive above the line and negative below.",
+        )
+        self.actions(
+            "Discards zone edits and suggestions for all masters and reads their zones from the font."
         )
         self.editor: Any = None
         self.current = ""
@@ -300,7 +338,7 @@ class ZonesPanel(Panel):
         self.editor, self.measured = None, {}
         self.grid.set_rows([])
         self.suggested.set_rows([])
-        self.apply_button.setEnabled(False)
+        self.can_apply = False
 
     def refresh(self) -> None:
         self.editor, self.measured = None, {}
@@ -326,8 +364,7 @@ class ZonesPanel(Panel):
             self.master.addItem(name)
         self.master.setCurrentIndex(names.index(self.current))
         self.master.blockSignals(False)
-        self.subtitle.setText(f"{_shared.plural(len(names), 'master')}: stage zones per master, then Set zones "
-                              "writes every changed master as one Undo step.")  # fmt: skip
+        self.subtitle.setText("Apply changes all edited masters in one Undo step.")
         self.fill()
 
     def fill(self) -> None:
@@ -341,7 +378,7 @@ class ZonesPanel(Panel):
         count = len(self.editor.rows(self.current)) if self.editor is not None else 0
         note = " · unsaved: " + ", ".join(pending) if pending else ""
         self.status.setText(f"{self.current}: {_shared.plural(count, 'zone')}{note}")
-        self.apply_button.setEnabled(bool(pending))
+        self.can_apply = bool(pending)
         self.remove_button.setEnabled(count > 0)
 
     def require(self) -> Any:
@@ -366,7 +403,7 @@ class ZonesPanel(Panel):
                 self.current, self.texts(), origins=editor.origins(self.current)
             )
         except ValueError:
-            self.apply_button.setEnabled(False)
+            self.can_apply = False
             raise
         self.show_status()
 

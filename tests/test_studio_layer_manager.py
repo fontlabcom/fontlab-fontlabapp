@@ -456,15 +456,44 @@ def text(widget):
 
 
 # ---------------------------------------------------------------- shell, registry, parity
-def test_show_when_opened_then_six_tabs_tglyph_preview_and_masters(opened):
+def test_show_when_opened_then_five_task_tabs_about_preview_and_masters(opened):
     app = opened(history_type=lambda shell: Forbidden())
-    assert app.studio.TAB_TITLES == ("Copy between masters", "Twins", "Backups", "Intermediate", "Clean-up",
-                                     "Deliver")  # fmt: skip
+    assert app.studio.TAB_TITLES == (
+        "Copy",
+        "Backups",
+        "Intermediate",
+        "Clean-up",
+        "Deliver",
+    )
     assert list(app.panels) == list(app.studio.TAB_TITLES)
     assert app.tool.app == "Layer Manager"
     assert app.tool.masters == ["Regular", "Bold"]
     assert app.tool.preview is app.preview
     assert app.pkg.log == []
+    assert app.shell.tabs.count() == 6
+
+
+def test_show_when_opened_then_every_control_has_help(opened):
+    from fontlabapp.qt.help import missing_help
+
+    app = opened(history_type=lambda shell: Forbidden())
+    for tab_index, title in enumerate(app.studio.TAB_TITLES):
+        app.shell.tabs.setCurrentIndex(tab_index)
+        panel = app.panels[title]
+        for mode_index in range(len(getattr(panel, "MODES", ())) or 1):
+            if hasattr(panel, "mode"):
+                panel.mode.setCurrentIndex(mode_index)
+            assert missing_help(app.shell.widget) == [], (title, mode_index)
+    app.shell.tabs.setCurrentIndex(app.shell.tabs.count() - 1)
+    assert missing_help(app.shell.widget) == [], "About"
+
+
+def test_intermediate_when_axis_renamed_then_rebuilt_field_escapes_separator(opened):
+    app = opened()
+    panel = app.panels["Intermediate"]
+    app.pkg.axes[0].name = "Weight | Optical"
+    panel.bind()
+    assert "Weight &#124; Optical" in panel.axis_controls["wt"].statusTip()
 
 
 def test_registry_when_imported_then_lazy_and_idempotent():
@@ -580,9 +609,16 @@ def test_label_when_one_or_many_glyphs_then_name_or_count(studio_qt):  # noqa: F
 
 
 # ---------------------------------------------------------------- Copy between masters
+def copy_mode(app, mode):
+    tab = app.panels["Copy"]
+    tab.mode.setCurrentIndex([title for title, _ in tab.MODES].index(mode))
+    assert tab.current().widget.isVisibleTo(tab.widget)
+    return tab.current()
+
+
 def test_copy_when_opened_then_plan_lists_targets_and_skips_without_writing(opened):
     app = opened(history_type=lambda shell: Forbidden())
-    panel = app.panels["Copy between masters"]
+    panel = copy_mode(app, "Between masters")
     assert rows(panel) == [
         ("A", "Bold", ("Bold", 1, 2, "650", "600", "")),
         ("B", "Bold", ("Bold", "", "", "", "", "locked layer (skipped)")),
@@ -598,7 +634,7 @@ def test_copy_when_opened_then_plan_lists_targets_and_skips_without_writing(open
 
 def test_copy_when_applied_then_one_labelled_step_on_target_layer(opened):
     app = opened()
-    panel = app.panels["Copy between masters"]
+    panel = copy_mode(app, "Between masters")
     target = app.pkg.layer("A", "Bold")
     panel.press()
     (call,) = app.history.calls
@@ -619,7 +655,7 @@ def test_copy_when_applied_then_one_labelled_step_on_target_layer(opened):
 
 def test_copy_when_options_off_then_width_and_anchors_kept(opened):
     app = opened(selection=["A"])
-    panel = app.panels["Copy between masters"]
+    panel = copy_mode(app, "Between masters")
     panel.copy_width.setChecked(False)
     panel.anchors.setChecked(False)
     panel.press()
@@ -629,7 +665,7 @@ def test_copy_when_options_off_then_width_and_anchors_kept(opened):
 
 def test_copy_when_source_changed_then_targets_rechecked_and_source_disabled(opened):
     app = opened(selection=["A"])
-    panel = app.panels["Copy between masters"]
+    panel = copy_mode(app, "Between masters")
     panel.target_checks["Bold"].setChecked(False)
     assert (
         text(panel.status) == "Nothing to copy" and not panel.apply_button.isEnabled()
@@ -664,7 +700,7 @@ def test_copy_when_anchor_problems_then_original_notes(opened):
         },
     )
     app = opened(pkg, selection=["D", "E", "F", "G"])
-    panel = app.panels["Copy between masters"]
+    panel = copy_mode(app, "Between masters")
     assert [r[2][-1] for r in rows(panel)] == [
         "anchor top would move to 0, 0; FontLab cannot redo it (fl#8527)",
         "several anchors named top (skipped)",
@@ -680,7 +716,7 @@ def test_copy_when_anchor_problems_then_original_notes(opened):
 
 def test_copy_when_no_selection_or_font_changed_then_original_refusals(opened):
     app = opened(selection=[])
-    panel = app.panels["Copy between masters"]
+    panel = copy_mode(app, "Between masters")
     assert (
         text(panel.subtitle)
         == "Select glyphs in the Font window. Then press Use selection."
@@ -703,7 +739,7 @@ def test_copy_when_no_selection_or_font_changed_then_original_refusals(opened):
 
 def test_copy_when_font_edited_after_list_then_stale_refusal_and_no_write(opened):
     app = opened(selection=["A"])
-    panel = app.panels["Copy between masters"]
+    panel = copy_mode(app, "Between masters")
     app.pkg.layer("A", "Regular").shapes.append(Shape(1))
     panel.press()
     assert (
@@ -721,7 +757,7 @@ def test_copy_when_history_refuses_or_read_back_misses_then_status_kept(
         selection=["A"],
         history_type=lambda shell: Recorder(shell, refuse="Refused: Glyph window"),
     )
-    panel = app.panels["Copy between masters"]
+    panel = copy_mode(app, "Between masters")
     panel.press()
     assert app.shell.status.text() == "Refused: Glyph window"
     assert len(app.pkg.layer("A", "Bold").shapes) == 1
@@ -730,7 +766,7 @@ def test_copy_when_history_refuses_or_read_back_misses_then_status_kept(
     target = app.pkg.layer("A", "Bold")
     monkeypatch.setattr(target, "addShape", lambda shape: None, raising=False)
     panel.press()
-    assert "did not read back as planned: A · Bold: 0 contours, planned 2" in text(
+    assert "did not match the preview: A · Bold: 0 contours, preview showed 2" in text(
         panel.status
     )
 
@@ -750,7 +786,7 @@ def test_copy_when_clone_loses_contours_or_update_fails_then_runtime_errors(
     app.pkg.layer("A", "Bold").update = lambda: False
     app.history.calls.clear()
     with pytest.raises(RuntimeError, match="FontLab could not update 'A' in 'Bold'."):
-        pairs = app.panels["Copy between masters"].plan()
+        pairs = copy_mode(app, "Between masters").plan()
         copy.copy_pairs(NS(shell=NS(history=lambda *a, **k: k and a[2]())), pairs)
     assert copy.copy_pairs(app.tool, [])["layers"] == 0
 
@@ -768,14 +804,14 @@ def test_name_only_selections_keep_skipped_glyphs_once_in_order(opened, panel) -
 
     app = opened(extra={"selection": NS(capture=capture)})
     if panel == "Twins":
-        assert app.panels["Twins"].names == ["C", "A"]
+        assert copy_mode(app, "Twins").names == ["C", "A"]
     else:
         assert deliver_mode(app, "Deliver glyphs").source_names == ["C", "A"]
 
 
 def test_twins_when_opened_then_copy_and_kept_rows_without_writing(opened):
     app = opened(history_type=lambda shell: Forbidden())
-    panel = app.panels["Twins"]
+    panel = copy_mode(app, "Twins")
     assert rows(panel) == [
         ("A", "Bold", ("Regular", "Bold", "copy")),
         ("C", "Bold", ("Regular", "Bold", "copy")),
@@ -802,7 +838,7 @@ def test_twins_when_copied_then_one_step_retains_removed_components(
         "D", {"Regular": dict(shapes=outline(1)), "Bold": dict(shapes=[Shape(0, "A")])}
     )
     app.selection[:] = ["D"]
-    panel = app.panels["Twins"]
+    panel = copy_mode(app, "Twins")
     panel.reselect()
     removed = pkg.layer("D", "Bold").shapes[0]
     panel.press()
@@ -817,7 +853,7 @@ def test_twins_when_copied_then_one_step_retains_removed_components(
 
 def test_twins_when_options_change_then_original_refusals(opened):
     app = opened(selection=[])
-    panel = app.panels["Twins"]
+    panel = copy_mode(app, "Twins")
     assert text(panel.subtitle) == "Select glyphs or choose All glyphs."
     panel.all_glyphs.setChecked(True)
     assert {r[0] for r in rows(panel)} == {"A", "B", "C"}
@@ -836,11 +872,11 @@ def test_twins_when_options_change_then_original_refusals(opened):
 
 def test_twins_when_read_back_fails_then_undo_hint_appended(opened):
     app = opened(selection=["A"])
-    panel = app.panels["Twins"]
+    panel = copy_mode(app, "Twins")
     app.pkg.layer("A", "Bold").addShape = lambda shape: None
     panel.press()
     assert text(panel.status).endswith(
-        " Native changes may remain; use Edit > Undo"
+        " Some changes may remain; use Edit > Undo"
     ) or "Edit > Undo" in text(panel.status)
     assert len(app.history.calls) == 1
 
@@ -967,7 +1003,7 @@ def test_backups_when_no_backup_then_original_refusal_in_status(opened):
     panel = backups(app, "Restore")
     assert (
         text(panel.status)
-        == "No backup layers in these glyphs. Make some with Duplicate Current Layer."
+        == "No backup layers in these glyphs. Make one with Backups > Back up."
     )
     assert not panel.apply_button.isEnabled()
 
@@ -1081,7 +1117,7 @@ def test_intermediate_when_no_axes_or_add_fails_then_original_refusals(
     monkeypatch.setattr(Glyph, "addLayer", lambda self, layer: None)
     panel.press()
     assert text(panel.status) == (
-        "FontLab did not finish adding layers: A: FontLab did not add the layer.. Native changes may remain; use Edit > Undo."
+        "FontLab did not finish adding layers: A: FontLab did not add the layer.. Some changes may remain; use Edit > Undo."
     )
 
 
@@ -1256,11 +1292,11 @@ def test_deliver_when_previewed_and_delivered_then_only_destination_written_in_o
             (
                 "",
                 "",
-                "kept: Components cannot be delivered; use plain outlines or FontLab's native Paste.",
+                "kept: Components cannot be delivered; use plain outlines or FontLab Paste.",
             ),
         ),
     ]
-    assert text(panel.status) == "1 glyphs to deliver · 1 kept"
+    assert text(panel.status) == "1 glyph to deliver · 1 kept"
     assert app.history.calls == []
     app.window_checks.clear()
     panel.press()
@@ -1300,9 +1336,9 @@ def test_deliver_when_same_font_stale_or_reloaded_then_original_refusals(opened)
 def test_deliver_when_no_source_selection_then_original_refusal(opened):
     app, _, _ = deliver_app(opened, selection=())
     panel = deliver_mode(app, "Deliver glyphs")
-    assert text(panel.status) == "Select source glyphs, then reopen this panel."
+    assert text(panel.status) == "Select glyphs in the source font, then press Use selection as source."
     panel.preview()
-    assert text(panel.status) == "Reopen this tool with a source selection."
+    assert text(panel.status) == "Select glyphs in the source font, then press Use selection as source."
 
 
 def from_font_app(opened):
@@ -1683,13 +1719,13 @@ def rewrap(monkeypatch):
 
 def _rewrap_setup(app, tab):
     if tab == "Copy between masters":
-        return app.panels[tab]
+        return copy_mode(app, "Between masters")
     if tab == "Twins":
         app.pkg.add(
             "D", {"Regular": dict(shapes=outline(2)), "Bold": dict(shapes=outline(1))}
         )
         app.selection[:] = ["D"]
-        panel = app.panels[tab]
+        panel = copy_mode(app, "Twins")
         panel.reselect()
         return panel
     if tab == "Back up":

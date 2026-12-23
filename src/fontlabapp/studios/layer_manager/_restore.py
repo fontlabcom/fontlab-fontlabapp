@@ -31,6 +31,7 @@ from ._shared import (
     ident,
     label as undo_label,
     result_dict,
+    user_text,
 )
 
 masters_api = Modules("masters")
@@ -343,6 +344,10 @@ class RestorePanel(PlanTab):
     """Backup and "Delete the backup…", the per-glyph table, Use selection and Restore."""
 
     ACTION = "Restore"
+    APPLY_HELP = (
+        "Restores outlines, matching anchor positions and advance width into the listed master layers as one Undo step. "
+        "Components stay in place, and locked target layers are skipped."
+    )
     HEADERS = ("Glyph", "Into master", "Contours", "Width", "Note")
     STATUS_REFUSALS = (NO_BACKUP,)
 
@@ -352,12 +357,14 @@ class RestorePanel(PlanTab):
             form,
             "Backup",
             combo(self.widget, [], self.contain(self.redraw)),
+            "The backup whose outlines, matching anchor positions and advance width are restored into its master layer.",
         )
         self.delete_after = check(
             self.widget,
             form,
-            "Delete the backup layer and its mask after restoring",
+            "Delete backup and mask after restore",
             False,
+            help="Deletes the restored backup and its mask unless either layer is shown or locked. The master keeps the restored content.",
         )
 
     def bind(self) -> None:
@@ -430,8 +437,8 @@ class RestorePanel(PlanTab):
         if result["kept"]:
             text += f" · kept {result['kept']} shown backup(s)"
         if result["mismatches"]:
-            text += " · did not read back as planned: " + "; ".join(
-                result["mismatches"][:5]
+            text += " · did not match the preview: " + "; ".join(
+                user_text(message) for message in result["mismatches"][:5]
             )
         return append_note(text, result)
 

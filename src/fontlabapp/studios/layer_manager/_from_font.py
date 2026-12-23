@@ -21,9 +21,11 @@ from typing import Any
 
 import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
 
+from fontlabapp.qt.help import set_help
+
 from .._kerning import Tool
 from .._kerning_ui import Panel, button, combo, get, line_edit, row as form_row
-from ._shared import Modules, Qt, commit, label as undo_label, refusal_text
+from ._shared import Modules, Qt, commit, label as undo_label, refusal_text, user_text
 
 anchors = Modules("anchors")
 copies = Modules("contour_copy")
@@ -532,38 +534,88 @@ class FromFontPanel(Panel):
         self.source_ids: list[int] = []
         self.destination_id: int | None = None
         self.source_picker = combo(self.widget, [], self.invalidate)
-        form_row(self.widget, self.layout, "Source font", self.source_picker)
+        form_row(
+            self.widget,
+            self.layout,
+            "Source font",
+            self.source_picker,
+            "Copies layers from this open font into the current font. Both fonts need the same units per em.",
+        )
+        options = gui.QHBoxLayout()
+        self.layout.addLayout(options)
         self.mode_picker = combo(self.widget, list(MODES), self.invalidate)
-        form_row(self.widget, self.layout, "Collision", self.mode_picker)
+        form_row(
+            self.widget,
+            options,
+            "If a layer exists",
+            self.mode_picker,
+            "Chooses whether to overwrite the destination layer, keep a suffixed copy, or put the incoming content in its mask.",
+        )
         self.suffix_field = line_edit(self.widget, ".copy", "", self.invalidate)
-        form_row(self.widget, self.layout, "Suffix", self.suffix_field)
+        form_row(
+            self.widget,
+            options,
+            "Suffix",
+            self.suffix_field,
+            "Added to the incoming or destination layer name in either suffix mode. It is ignored for Overwrite and Mask.",
+        )
         self.mapping_table = gui.QTableWidget(1, 2, self.widget)
         self.mapping_table.setHorizontalHeaderLabels(
             ["Source layer", "Destination layer"]
         )
         self.mapping_table.cellChanged.connect(lambda *args: self.invalidate())
         self.layout.addWidget(self.mapping_table)
+        set_help(
+            self.mapping_table,
+            "Layer mapping",
+            "Each row maps one source layer name to one destination layer name. Add rows when the fonts use different master names.",
+        )
         self.grid = self.table(
             ["Glyph", "Source layer", "Destination layer", "Action"], self.row_chosen
         )
-        self.confirm_box = gui.QCheckBox(
-            "I confirm the previewed destination changes", self.widget
-        )
+        self.confirm_box = gui.QCheckBox("Confirm destination changes", self.widget)
         self.layout.addWidget(self.confirm_box)
+        set_help(
+            self.confirm_box,
+            "Confirm destination changes",
+            "Allows Copy to change the destination layers shown in the preview. Changing a mapping clears this confirmation.",
+        )
         self.status = gui.QLabel(
-            "Use Selection in the destination Font window, then Preview.", self.widget
+            "Select glyphs in the destination Font window, then press Use selection.", self.widget
         )
         self.status.setWordWrap(True)
         self.layout.addWidget(self.status)
         line = gui.QHBoxLayout()
         self.layout.addLayout(line)
-        for text, action in (
-            ("Use Selection / Refresh Fonts", self.reload_selection),
-            ("Add Mapping", self.add_mapping),
-            ("Preview", self.preview_copy),
-            ("Copy", self.copy_rows),
-        ):
-            button(self.widget, line, text, self.guarded(action))
+        button(
+            self.widget,
+            line,
+            "Use selection",
+            self.guarded(self.reload_selection),
+            "Reads the glyphs selected in the destination Font window and refreshes the list of other open source fonts.",
+        )
+        button(
+            self.widget,
+            line,
+            "Add mapping",
+            self.guarded(self.add_mapping),
+            "Adds another source-layer and destination-layer name pair to the mapping table.",
+        )
+        button(
+            self.widget,
+            line,
+            "Preview",
+            self.guarded(self.preview_copy),
+            "Lists the destination layers that would be copied or kept. The fonts stay unchanged.",
+        )
+        line.addStretch()
+        button(
+            self.widget,
+            line,
+            "Copy",
+            self.guarded(self.copy_rows),
+            "Copies the previewed layers into the selected glyphs of the destination font as one Undo step.",
+        )
         self.guarded(self.reload_selection)()
 
     def guarded(self, action: Any) -> Any:
@@ -573,7 +625,7 @@ class FromFontPanel(Panel):
             try:
                 action()
             except (ValueError, RuntimeError, TimeoutError) as error:
-                self.status.setText(str(error))
+                self.status.setText(user_text(error))
 
         return slot
 
@@ -613,6 +665,8 @@ class FromFontPanel(Panel):
         self.subtitle.setText(f"{len(self.names)} destination glyphs")
         self.status.setText(
             f"{len(self.names)} destination glyphs selected. Edit the mapping names."
+            if self.names
+            else "Select glyphs in the destination Font window, then press Use selection."
         )
 
     def add_mapping(self) -> None:

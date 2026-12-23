@@ -184,7 +184,11 @@ class DuplicatePanel(PlanTab):
     """Master scope and Suffix, the backup table (with the existing backups), Use selection and Back up."""
 
     ACTION = "Back up"
-    HEADERS = ("Glyph · master", "Backup layer", "Status")
+    APPLY_HELP = (
+        "Creates the listed backup layers in the selected glyphs as one Undo step. "
+        "Existing backup layers are kept."
+    )
+    HEADERS = ("Glyph", "Master", "Backup layer", "Status")
     NO_FONT_TEXT = "Select a glyph first."
     CHANGED_TEXT = "The font changed. Run this script again."
 
@@ -194,9 +198,20 @@ class DuplicatePanel(PlanTab):
             form,
             "Masters",
             combo(self.widget, list(SCOPES), self.contain(self.redraw)),
+            "Creates a backup of the current master or of every master for the selected glyphs.",
         )
-        self.suffix = row(self.widget, form, "Suffix", line_edit(
-            self.widget, masters_api.default_suffix(datetime.now().astimezone()), "", self.contain(self.redraw)))  # fmt: skip
+        self.suffix = row(
+            self.widget,
+            form,
+            "Suffix",
+            line_edit(
+                self.widget,
+                masters_api.default_suffix(datetime.now().astimezone()),
+                "",
+                self.contain(self.redraw),
+            ),
+            "Added to each master name to form the backup layer name. Existing backup layers are kept.",
+        )
 
     def masters(self, package: Any) -> list[str]:
         if get(self.scope_choice.currentIndex) == 1:

@@ -6,7 +6,7 @@ One editable row per master: ascender, descender, x-height and cap height,
 read as the writer reads them back (``master_values``). An edited cell is
 validated with the original rule (``validate_metrics``: finite 16-bit values,
 descender ≤ 0 ≤ x-height ≤ cap height ≤ ascender) and listed in the dry run
-("Master · field", "Current", "New"). "Set metrics" writes exactly that list
+("Master · field", "Current", "New"). "Apply Changes" writes exactly that list
 through the original route-A writer, ``metrics.master_writer.write_master_metrics``,
 as one ``Vertical Metrics: set metrics of <masters>`` Undo step; it first
 refuses without the Font window (``require_font_window``) and refuses a value
@@ -24,11 +24,13 @@ from typing import Any
 
 from PythonQt import QtCore, QtGui
 
+from fontlabapp.qt.help import set_help
+
 from .._kerning import ERRORS, Tool
-from .._kerning_ui import Panel, button, get, label
+from .._kerning_ui import get, label
 from . import _shared
 from ._shared import MasterTable
-from .diagram import Diagram, frame
+from .diagram import Diagram, LABEL_GAP, frame
 
 MASTER_FIELDS = ["ascender", "descender", "xHeight", "capHeight"]
 COLUMNS = ["Master", "Ascender", "Descender", "x-height", "Cap height"]
@@ -128,25 +130,26 @@ class SelectedDiagram(Diagram):
     def paintEvent(self, event: Any) -> None:
         super().paintEvent(event)
         if self.paint_error:
-            self.owner.status.setText(self.paint_error)
+            self.owner.status.setText("Check the values in the metrics table.")
 
-    def draw(self, painter: Any, width: Any, height: Any) -> None:
+    def draw(self, painter: Any, width: float, height: float) -> None:
         rows = self.owner.rows()
         if not rows:
             return
         selected = self.owner.grid.selected()
         master, values = rows[selected[0] if selected else 0]
         metrics = dict(zip(MASTER_FIELDS, values, strict=True))
-        area = frame(get(width), get(height), [metrics], 1)
+        area = frame(width, height, [metrics], 1)
+        left = 110  # Leave the guide names clear of the x-height band.
         palette = get(self.palette)
         accent = QtGui.QColor(palette.color(QtGui.QPalette.Link))
         band = QtGui.QColor(accent)
         band.setAlpha(40)
         painter.fillRect(
             QtCore.QRectF(
-                8,
+                left,
                 area.y(metrics["xHeight"]),
-                get(width) - 16,
+                width - left - 8,
                 area.y(0) - area.y(metrics["xHeight"]),
             ),
             band,
@@ -156,17 +159,20 @@ class SelectedDiagram(Diagram):
         guides = [("Baseline", 0)] + [
             (FIELD_LABELS[key], metrics[key]) for key in MASTER_FIELDS
         ]
-        for name, units in guides:
+        # Keep labels in a separate column even when two guides coincide.
+        last = 16
+        for name, units in sorted(guides, key=lambda pair: -pair[1]):
             y = area.y(units)
             painter.setPen(
                 accent if name == "Baseline" else palette.color(QtGui.QPalette.Mid)
             )
-            painter.drawLine(QtCore.QPointF(8, y), QtCore.QPointF(get(width) - 8, y))
+            painter.drawLine(QtCore.QPointF(left, y), QtCore.QPointF(width - 8, y))
             painter.setPen(palette.color(QtGui.QPalette.WindowText))
-            painter.drawText(QtCore.QPointF(8, y - 3), f"{name} {units:g}")
+            last = max(last + LABEL_GAP, y + 4)
+            painter.drawText(QtCore.QPointF(8, last), f"{name} {units:g}")
 
 
-class MetricsTablePanel(Panel):
+class MetricsTablePanel(_shared.EditPanel):
     """Master Metrics Table."""
 
     def __init__(self, tool: Tool) -> None:
@@ -179,19 +185,35 @@ class MetricsTablePanel(Panel):
             changed=_shared.keep(self, self.edited),
             chosen=self.show_master,
         )
-        label(self.widget, self.layout, "Changes")
-        self.dry = MasterTable(
-            self.widget, self.layout, ["Master · field", "Current", "New"]
+        set_help(
+            self.grid.view,
+            "Master metrics",
+            "Double-click a height to edit it in font units. Select a master to see its guides. "
+            "Apply changes the listed values in one Undo step without moving outlines.",
         )
-        self.status = label(self.widget, self.layout)
-        buttons = QtGui.QHBoxLayout()
-        self.layout.addLayout(buttons)
-        button(self.widget, buttons, "Refresh", tool.reload)
-        self.apply_button = button(
-            self.widget, buttons, "Set metrics", lambda: self.run(self.apply)
-        )
+        detail = QtGui.QHBoxLayout()
+        self.layout.addLayout(detail, 1)
+        edits = QtGui.QVBoxLayout()
+        detail.addLayout(edits, 1)
         self.diagram = SelectedDiagram(self)
-        self.layout.addWidget(self.diagram)
+        detail.addWidget(self.diagram, 1)
+        set_help(
+            self.diagram,
+            "Metric guides",
+            "Shows the selected master’s edited heights. The band runs from the baseline to the x-height.",
+        )
+        changes = label(self.widget, edits, "Changes")
+        self.dry = MasterTable(self.widget, edits, ["Master · field", "Current", "New"])
+        set_help(
+            self.dry.view,
+            "Changes",
+            "Compares each edited metric with its value in the font, in font units. "
+            "Apply includes every master listed here.",
+            label=changes,
+        )
+        self.actions(
+            "Restores this tab’s heights from the font for every master.", self.edited
+        )
         self.values: list[tuple[str, list[float]]] = []
         self.changes: list[tuple] = []
 
@@ -207,8 +229,7 @@ class MetricsTablePanel(Panel):
             self.subtitle.setText("Open a font first.")
         else:
             self.values = master_values(tool.package)
-            self.subtitle.setText(f"{_shared.plural(len(self.values), 'master')}: double-click a value to "
-                                  "edit it. Expected descender ≤ 0 ≤ x-height ≤ cap height ≤ ascender.")  # fmt: skip
+            self.subtitle.setText("Double-click a height to edit it in font units.")
         self.grid.set_rows([(m, *map(number, values)) for m, values in self.values])
         self.show_plan()
 
@@ -222,6 +243,14 @@ class MetricsTablePanel(Panel):
             except ValueError as error:
                 raise ValueError(f"{master}: enter numbers only.") from error
         return found
+
+    def dirty(self) -> bool:
+        """Keep even an invalid cell until the user explicitly reverts it."""
+        return any(
+            self.grid.cell(row, col + 1) != number(value)
+            for row, (_, values) in enumerate(self.values)
+            for col, value in enumerate(values)
+        )
 
     def edited(self) -> None:
         self.changes = []
@@ -238,8 +267,8 @@ class MetricsTablePanel(Panel):
             ]
         )
         self.status.setText(f"{_shared.plural(len(self.changes), 'metric field')} to change"
-                            if self.changes else "Edit a value to change it")  # fmt: skip
-        self.apply_button.setEnabled(bool(self.changes))
+                            if self.changes else "")  # fmt: skip
+        self.can_apply = bool(self.changes)
         self.diagram.update()
 
     def show_master(self, master: str) -> None:

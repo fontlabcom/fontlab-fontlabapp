@@ -22,7 +22,7 @@ from PythonQt import QtCore, QtGui
 
 from fontlabapp.core.scripting import vertical_metrics_backends
 
-from .._kerning_ui import SortItem
+from .._kerning_ui import Panel, SortItem, button, label as text_label
 from . import LABEL
 
 
@@ -58,7 +58,40 @@ def keep(panel: Any, slot: Callable[..., Any]) -> Callable[..., Any]:
     ``Panel.contain`` clears the tab on an error, which suits a failed read
     but would drop staged edits on one bad cell; edit slots use this instead.
     """
-    return lambda *args: panel.run(lambda: slot(*args))
+
+    def edit(*args: Any) -> Any:
+        try:
+            return panel.run(lambda: slot(*args))
+        finally:
+            panel.update_footer()
+
+    return edit
+
+
+class EditPanel(Panel):
+    """Keep edits on the tab until the designer applies or reverts them."""
+
+    def actions(
+        self, revert_help: str = "", preview: Callable[[], Any] | None = None
+    ) -> None:
+        self.can_apply = False
+        line = QtGui.QHBoxLayout()
+        self.layout.addLayout(line)
+        self.status = text_label(self.widget, line)
+        if revert_help:
+            line.setStretch(0, 1)
+            button(self.widget, line, "Revert", keep(self, self.refresh), revert_help)
+        self.tool.shell.set_actions(
+            self.widget,
+            refresh=self.refresh,
+            preview=preview,
+            apply=lambda: self.run(self.apply),
+            ready=lambda: self.can_apply,
+            dirty=self.dirty if revert_help else None,
+        )
+
+    def dirty(self) -> bool:
+        return self.can_apply
 
 
 def label(action: str, masters: Iterable[str]) -> str:

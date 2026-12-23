@@ -8,7 +8,7 @@ import fontlabapp.fontui as fontui
 from fontlabapp.studios import tabs
 
 from . import APP
-from .session import Doctor, OverlayCloser
+from .session import ERRORS, Doctor, OverlayCloser
 
 
 def studio_for(shell: Any) -> Doctor:
@@ -36,13 +36,40 @@ def show(
             shell.set_preview(studio.preview)
         for spec in tabs(APP):
             shell.add_tab(spec)
+        shell.set_about(
+            "Credits: FontLab App contributors.\n"
+            "Licence: Apache-2.0; see the package NOTICE and source licences."
+        )
         shell.children.append(OverlayCloser(studio))  # clears the ghost on close
         studio.reload()
+        _open_selection(studio)
         shell.show()
     except BaseException:
         shell.close()
         raise
     return shell
+
+
+def _open_selection(studio: Doctor) -> None:
+    """Start every tab with the glyphs selected in the Font window."""
+    if not studio.master:
+        return
+    hint = "Select glyphs in the Font window, or type glyph names."
+    try:
+        names = studio.use_selection()
+    except ERRORS:
+        names = []
+        hint = "Could not read the Font window selection. Type glyph names or try Use font selection again."
+    for view in studio.views:
+        view.__self__.glyphs_field.setText(" ".join(names))
+    if not names:
+        studio.say(f"{APP}: {hint}")
+        return
+    try:
+        studio.views[0].__self__.run_check()
+        studio.show_glyph(names[0])
+    except ERRORS as error:
+        studio.say(f"{APP}: Could not display the selection. {error}")
 
 
 def _glyph_preview(shell: Any, studio: Doctor) -> Any:

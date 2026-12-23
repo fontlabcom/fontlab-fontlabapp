@@ -373,14 +373,14 @@ class Doctor(Studio):
             committed = self.shell.history(label, glyphs, mutate, layers=layers, read_back=read_back,
                                            allow_bases=allow_bases)  # fmt: skip
         except ERRORS as error:
-            self.say(f"{app}: {error} Native changes may remain; use Edit > Undo.")
+            self.say(f"{app}: {error} Some changes may remain; use Edit > Undo.")
             return False
         if committed is None:
             return False
         mismatches = tuple(getattr(committed, "mismatches", ()) or ())
         if mismatches:
             self.say(f"Partly applied: {label}. " + "; ".join(mismatches)
-                     + f". Native changes may remain; use Edit > Undo. {ROUNDING_NOTE}")  # fmt: skip
+                     + f". Some changes may remain; use Edit > Undo. {ROUNDING_NOTE}")  # fmt: skip
         else:
             self.say(
                 f"{label}." + (" Skipped: " + "; ".join(skipped) if skipped else "")

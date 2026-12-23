@@ -22,8 +22,10 @@ from typing import Any
 from PythonQt import QtGui
 
 import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
+from fontlabapp.qt.help import escape_help, set_help
 
 from .._kerning_ui import check, combo, get, row
+from ._modes import ModesPanel
 from ._shared import (
     Modules,
     PlanTab,
@@ -33,7 +35,9 @@ from ._shared import (
     ident,
     label as undo_label,
     result_dict,
+    user_text,
 )
+from .twins import TwinsPanel
 
 contour_copy = Modules("contour_copy")
 qt = Qt
@@ -313,13 +317,17 @@ class CopyMastersPanel(PlanTab):
     """From, To, Anchors and Advance width, the per-target table, Use selection and Copy."""
 
     ACTION = "Copy"
+    APPLY_HELP = (
+        "Replaces outlines in the listed target master layers from the source master, "
+        "including matching anchor positions and advance widths when ticked. Skips locked layers. One Undo step covers all changes."
+    )
     HEADERS = (
         "Glyph",
         "Target",
-        "Contours now",
-        "Contours after",
-        "Width now",
-        "Width after",
+        "Contours",
+        "New contours",
+        "Width",
+        "New width",
         "Note",
     )
 
@@ -329,18 +337,29 @@ class CopyMastersPanel(PlanTab):
             form,
             "From",
             combo(self.widget, [], self.contain(self.source_changed)),
+            "Copies from this master for every selected glyph. Changing the source ticks all other masters again.",
         )
-        line = QtGui.QHBoxLayout()
-        form.addLayout(line)
-        self.to_line = line
+        self.targets_form = QtGui.QVBoxLayout()
+        form.addLayout(self.targets_form)
         self.target_checks: dict[str, Any] = {}
         also = QtGui.QHBoxLayout()
         form.addLayout(also)
         self.anchors = check(
-            self.widget, also, "Anchors", True, self.contain(self.redraw)
+            self.widget,
+            also,
+            "Anchors",
+            True,
+            self.contain(self.redraw),
+            "Also moves same-name anchors in each target layer to the source positions. "
+            "Anchors missing from the target are reported and left missing.",
         )
         self.copy_width = check(
-            self.widget, also, "Advance width", True, self.contain(self.redraw)
+            self.widget,
+            also,
+            "Advance width",
+            True,
+            self.contain(self.redraw),
+            "Also copies the source layer's advance width to each target layer, in font units.",
         )
         self.masters: list[str] = []
 
@@ -359,14 +378,40 @@ class CopyMastersPanel(PlanTab):
         if package is not None and str(package.master) in masters:
             self.source.setCurrentIndex(masters.index(str(package.master)))
         self.source.blockSignals(False)
-        for box in self.target_checks.values():
-            self.to_line.removeWidget(box)
-            box.deleteLater()
+        while self.targets_form.count():
+            item = self.targets_form.takeAt(0)
+            line = item.layout()
+            while line is not None and line.count():
+                widget = line.takeAt(0).widget()
+                if widget is not None:
+                    widget.deleteLater()
         self.target_checks = {}
-        for master in masters:
-            self.target_checks[master] = check(
-                self.widget, self.to_line, master, True, self.contain(self.redraw)
+        line = None
+        for index, master in enumerate(masters):
+            if index % 4 == 0:
+                line = QtGui.QHBoxLayout()
+                self.targets_form.addLayout(line)
+                if index == 0:
+                    to_label = QtGui.QLabel("To", self.widget)
+                    line.addWidget(to_label)
+                    set_help(
+                        to_label,
+                        "Target masters",
+                        "Tick the master layers that receive the copied outlines.",
+                    )
+            box = check(
+                self.widget,
+                line,
+                master.replace("&", "&&"),
+                True,
+                self.contain(self.redraw),
             )
+            set_help(
+                box,
+                escape_help(master),
+                "Copies into this master when ticked. The source master cannot be a target.",
+            )
+            self.target_checks[master] = box
         self.fill_targets()
 
     def source_master(self) -> str:
@@ -435,13 +480,19 @@ class CopyMastersPanel(PlanTab):
         if result["missing"]:
             text += " · anchors missing in targets: " + ", ".join(result["missing"])
         if result["mismatches"]:
-            text += " · did not read back as planned: " + "; ".join(
-                result["mismatches"][:5]
+            text += " · did not match the preview: " + "; ".join(
+                user_text(message) for message in result["mismatches"][:5]
             )
         return append_note(text, result)
 
 
+class CopyPanel(ModesPanel):
+    """Copy between masters or copy matching content between master twins."""
+
+    MODES = (("Between masters", CopyMastersPanel), ("Twins", TwinsPanel))
+
+
 __all__ = [
-    "LINK_FIELDS", "TITLE", "CopyMastersPanel", "Pair", "clone_shape", "contours_in", "copy_pairs",
+    "LINK_FIELDS", "TITLE", "CopyMastersPanel", "CopyPanel", "Pair", "clone_shape", "contours_in", "copy_pairs",
     "has_metrics_link", "outline_shapes", "plan_anchors", "plan_pair", "replace_outline", "survey",
 ]  # fmt: skip

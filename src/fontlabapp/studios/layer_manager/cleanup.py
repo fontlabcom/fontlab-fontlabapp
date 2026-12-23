@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
+from fontlabapp.qt.help import set_help
 
 from .._kerning_ui import button
 from ._empty import EmptyPanel
@@ -36,6 +37,7 @@ from ._shared import (
     hline,
     label as undo_label,
     result_dict,
+    user_text,
 )
 
 masters_api = Modules("masters")
@@ -246,6 +248,10 @@ class TickPanel(PlanTab):
     """Layer Cleanup: the kind Tick buttons, Tick row, the kept rows and Delete Ticked."""
 
     ACTION = "Delete Ticked"
+    APPLY_HELP = (
+        "Deletes the ticked extra layers from the selected glyphs as one Undo step. "
+        "Locked and other kept layers are left unchanged."
+    )
     HEADERS = ("Glyph", "Layer", "Kind", "Contours", "Ticked")
     STALE_TICKS = "The layers changed. Check the table and tick again."
 
@@ -253,14 +259,36 @@ class TickPanel(PlanTab):
         self.ticks: set[tuple[int, int]] = set()
         self.chosen: tuple[str, str] | None = None
         line = hline(form)
-        line.addWidget(text_widget(self.widget, "Tick"))
-        self.kind_buttons = {k: button(self.widget, line, f"all {k}s", self.contain(lambda k=k: self.tick_kind(k)))
-                             for k in KINDS}  # fmt: skip
+        tick_label = text_widget(self.widget, "Tick")
+        line.addWidget(tick_label)
+        set_help(
+            tick_label,
+            "Tick layers",
+            "Choose a layer kind below, or select a table row and use Tick row.",
+        )
+        self.kind_buttons = {
+            kind_name: button(
+                self.widget,
+                line,
+                f"All {kind_name}s",
+                self.contain(lambda kind_name=kind_name: self.tick_kind(kind_name)),
+                f"Ticks every removable {kind_name} layer in the selected glyphs and clears the other ticks.",
+            )
+            for kind_name in KINDS
+        }
         self.none_button = button(
-            self.widget, line, "none", self.contain(lambda: self.tick_kind(None))
+            self.widget,
+            line,
+            "None",
+            self.contain(lambda: self.tick_kind(None)),
+            "Clears every layer tick. Nothing is deleted until Delete Ticked.",
         )
         self.row_button = button(
-            self.widget, line, "Tick row", self.contain(self.tick_row)
+            self.widget,
+            line,
+            "Tick row",
+            self.contain(self.tick_row),
+            "Ticks or unticks the selected table row. Locked and other kept layers cannot be ticked.",
         )
 
     def plan(self) -> list[Entry]:
@@ -347,8 +375,8 @@ class TickPanel(PlanTab):
         self.ticks.clear()
         text = f"Deleted {plural(len(result['deleted']), 'layer')} from {plural(result['glyphs'], 'glyph')}"
         if result["mismatches"]:
-            text += " · did not read back as planned: " + "; ".join(
-                result["mismatches"][:5]
+            text += " · did not match the preview: " + "; ".join(
+                user_text(message) for message in result["mismatches"][:5]
             )
         return append_note(text, result)
 
