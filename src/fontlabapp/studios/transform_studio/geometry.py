@@ -64,6 +64,9 @@ class Shape(NamedTuple):
     linked: bool = (
         False  # raw element sharing (component users too): bake and ownership rule
     )
+    component_id: int | None = None
+    base: str = ""
+    source_layer: str = ""
 
 
 class Layer(NamedTuple):
@@ -73,6 +76,7 @@ class Layer(NamedTuple):
     locked: bool = False
     body: bool = True  # False for mask and service layers
     formulas: tuple[str, ...] = ()
+    layer_id: int | None = None
 
 
 class Change(NamedTuple):

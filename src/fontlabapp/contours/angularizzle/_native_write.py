@@ -10,7 +10,7 @@ from typing import Any
 
 import fontlabapp.core.edit_guards as edit_guards
 
-from fontlabapp.contours.angularizzle._native_records import clone_shape, number
+from fontlabapp.contours.angularizzle._native_records import clone_shape, matrix, number
 from fontlabapp.contours.angularizzle.model import _check_deadline
 
 
@@ -67,9 +67,9 @@ def prepare(
     deadline: float,
 ) -> tuple:
     """Keep each output on its original owner, refusing ambiguous cross-layer groups."""
-    if before.paths == after.paths:
+    if before.paths == after.paths and not (bound.opening and bound.backed_up):
         return ()
-    own = [
+    own = bound.originals or [
         (i, s)
         for i, s in enumerate(bound.layer.shapes)
         if not s.isComponent and s.contours
@@ -119,7 +119,7 @@ def prepare(
             clone.addContour(contour, True)
         if len(clone.contours) != len(grouped[index]):
             raise ValueError("Angularizzle native shape rejected an output contour.")
-        result.append((index, shape, clone))
+        result.append((index, bound.layer.shapes[index], clone))
     return tuple(result)
 
 
@@ -159,6 +159,24 @@ def swap(
             raise RuntimeError("Angularizzle attachment changed native shape identity.")
 
 
+def _placements(layer: Any, record: tuple, qt: Any, deadline: float | None) -> None:
+    """Reset only the objects moved by a previous linked update."""
+    for index, row in enumerate(record[-1]):
+        _check_deadline(deadline)
+        if not row[2]:
+            continue
+        shape = layer.shapes[index]
+        if matrix(shape.transform, editable=False) != row[4]:
+            shape.transform = qt.QtGui.QTransform(*row[4])
+            shape.changed()
+    for pin, (_, _, x, y) in zip(layer.anchors, record[-2], strict=True):
+        _check_deadline(deadline)
+        if (pin.point.x(), pin.point.y()) != (x, y):
+            pin.point = qt.QtCore.QPointF(x, y)
+    if layer.advanceWidth != record[4]:
+        layer.advanceWidth = record[4]
+
+
 def publish(jobs: tuple, native: Any, qt: Any, deadline: float) -> None:
     """One prepared history operation; diagnose all late failures without global Undo."""
     layers = [bound.layer for bound, _, _, _ in jobs]
@@ -177,6 +195,8 @@ def publish(jobs: tuple, native: Any, qt: Any, deadline: float) -> None:
             _check_deadline(deadline)
             attempted.append((bound, replacements))
             swap(bound.layer, replacements, deadline=deadline)
+            if bound.opening:
+                _placements(bound.layer, bound.opening, qt, deadline)
         for bound, _, color, _ in jobs:
             _check_deadline(deadline)
             bound.layer.mark = color
@@ -195,6 +215,8 @@ def publish(jobs: tuple, native: Any, qt: Any, deadline: float) -> None:
         for bound, replacements in reversed(attempted):
             try:
                 swap(bound.layer, tuple(reversed(replacements)), rollback=True)
+                if bound.opening:
+                    _placements(bound.layer, bound.fingerprint, qt, None)
                 bound.layer.changed()
                 if bound.layer.update() is False:
                     raise RuntimeError("Angularizzle recovery cache update failed.")

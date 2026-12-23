@@ -110,6 +110,48 @@ def test_round_when_detached_since_preview_then_no_hidden_move(editor, monkeypat
     assert target.shapes[0].log == []
 
 
+@pytest.mark.parametrize("change", ["base", "id", "source", "hints"])
+def test_round_refuses_retargeted_or_newly_eligible_offset(editor, monkeypatch, change):
+    tab, target, elements = attached_rounding(editor, monkeypatch, mixed=True)
+    free = target.shapes[1]
+    free.shapeData.componentLayer = "Regular"
+    if change == "hints":
+        target.hasHints = True
+    tab.preview_changes()
+    if change == "base":
+        free.shapeData.componentGlyph = "grave"
+        elements[1]["component"]["glyphName"] = "grave"
+    elif change == "id":
+        free.id = 3
+    elif change == "source":
+        free.shapeData.componentLayer = "Bold"
+    else:
+        target.hasHints = False
+    monkeypatch.setattr(
+        editor.shell, "history", lambda *a, **k: pytest.fail("stale write")
+    )
+    assert not tab.ready()
+    assert not tab.apply_changes()
+    assert free.transform.dx() == 11.6
+
+
+def test_round_when_locked_attachment_is_on_grid_then_round_free_offset(
+    editor, monkeypatch
+):
+    tab, target, _ = attached_rounding(editor, monkeypatch, mixed=True)
+    attached, free = target.shapes
+    attached.transform = T(10)
+
+    def history(label, glyphs, mutate, **kw):
+        mutate()
+        return NS(mismatches=kw["read_back"]())
+
+    monkeypatch.setattr(editor.shell, "history", history)
+    tab.preview_changes()
+    assert tab.ready() and tab.apply_changes()
+    assert not attached.log and free.transform.dx() == 12
+
+
 def test_round_when_free_component_is_locked_then_still_refuse(editor, monkeypatch):
     tab, target, _ = attached_rounding(editor, monkeypatch, mixed=True)
     target.shapes[1].contentLocked = True

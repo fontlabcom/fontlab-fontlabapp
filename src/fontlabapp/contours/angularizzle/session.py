@@ -96,8 +96,8 @@ class Session:
 
     Target choice is the native adapter's explicit source contract. Repeated
     batch records process the previous result, exactly like the source loop.
-    Cancel restores paths only, retaining the last color8. Window Close keeps
-    processed data; parent destruction must not trigger a hidden native edit.
+    Cancel restores the opening geometry, retaining the last color8. Window
+    Close keeps processed data; parent destruction must not trigger an edit.
     """
 
     def __init__(self, backend: Backend) -> None:

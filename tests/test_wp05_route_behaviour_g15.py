@@ -497,6 +497,8 @@ Spec = list[tuple[float, float, int]]
 
 
 class Node:
+    smooth = False
+
     def __init__(self, contour: "Contour", x: float, y: float, on: bool) -> None:
         self.contour, self._x, self._y, self.on = (
             contour,
@@ -951,6 +953,10 @@ def test_batch_all_masters_and_live_replan(world: Any) -> None:
     panel.scope.setCurrentIndex(1)
     nodes[0].selected = False
     press(panel)
+    assert not world.history()
+    assert "Preview again" in panel.status.text
+    panel.refresh()
+    press(panel)
     assert nodes[1].x == nodes[2].x == 20, "Apply uses the live selection"
     assert nodes[0].x == 0
     one_step(world, "Align And Distribute", ["A/Light", "A/Bold"], ["A"])
@@ -1201,6 +1207,7 @@ def test_grid_rounding_is_checked_with_half_unit_tolerance(world: Any) -> None:
     panel.operation_box.setCurrentIndex(6)
     for node in world.layer("A").shapes[0].contours[0].nodes():
         node.selected = True
+    panel.refresh()
     press(panel)
     assert "Error" not in panel.status.text, panel.status.text
     assert sorted(n.x for n in world.layer("A").shapes[0].contours[0].nodes()) == [
@@ -1405,6 +1412,10 @@ def test_auxiliary_editor_layer_and_live_layer_change(
     )
     panel = module["main"]()
     active[0] = auxiliary
+    press(panel)
+    assert not world.history()
+    assert "Preview again" in panel.status.text
+    panel.refresh()
     press(panel)
     assert [n.x for n in auxiliary.shapes[0].contours[0].nodes()] == [0, 0, 100]
     one_step(world, "Align And Distribute", ["A/Light@ sketch"], ["A"])

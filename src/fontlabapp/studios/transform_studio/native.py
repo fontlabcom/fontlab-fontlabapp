@@ -74,9 +74,13 @@ def snapshot(layer: Any) -> Layer:
     for shape in layer.shapes:
         component = bool(shape.isComponent)
         contours = () if component else tuple(_contour(c) for c in shape.contours)
+        data = shape.shapeData if component else None
         shapes.append(Shape(matrix_of(shape.transform), contours, component, bool(shape.contentLocked),
                             _contour_shared(shape, layer), bool(getattr(shape, "selected", False)),
-                            _box(shape) if component else None, _shared(shape)))  # fmt: skip
+                            _box(shape) if component else None, _shared(shape),
+                            getattr(shape, "id", None) if component else None,
+                            sharing._name(getattr(data, "componentGlyph", None)),
+                            sharing._name(getattr(data, "componentLayer", None))))  # fmt: skip
     anchors = tuple(
         (str(pin.name), float(pin.point.x()), float(pin.point.y()))
         for pin in layer.anchors
@@ -92,6 +96,7 @@ def snapshot(layer: Any) -> Layer:
         bool(layer.isLocked),
         body,
         links.formulas(layer, keep_slots=True),
+        getattr(layer, "id", None),
     )
 
 

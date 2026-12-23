@@ -103,7 +103,8 @@ def fixed_fields(record: tuple) -> tuple:
         shapes.append(
             (*shape[:4], transform[:6] + transform[7:], *shape[5:-1], contours)
         )
-    return (*record[:4], *record[5:-1], tuple(shapes))
+    pins = tuple((identity, name, y) for identity, name, _, y in record[-2])
+    return (*record[:4], *record[5:-2], pins, tuple(shapes))
 
 
 def read_layer(
@@ -169,7 +170,10 @@ def read_layer(
         matrix(layer.transform, editable=False),
         frozen(layer.lib, deadline),
         tuple(guides),
-        tuple(int(a.id) for a in layer.anchors),
+        tuple(
+            (int(a.id), str(a.name), number(a.point.x()), number(a.point.y()))
+            for a in layer.anchors
+        ),
         tuple(shapes),
     )
     _check_deadline(deadline)

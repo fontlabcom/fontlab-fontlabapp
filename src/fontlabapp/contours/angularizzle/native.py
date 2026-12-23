@@ -8,7 +8,7 @@ all geometry before history and retains components. Native acceptance is pending
 """
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from fontlabapp import _native
@@ -38,6 +38,7 @@ class _Bound:
     snapshot: LayerSnapshot
     fingerprint: tuple
     owners: tuple
+    opening: tuple = field(init=False)
     originals: tuple = ()
     backed_up: bool = False
     glyph_name: str = ""
@@ -46,12 +47,29 @@ class _Bound:
     history: int = 0
 
     def __post_init__(self) -> None:
+        self.opening = self.fingerprint if links.formulas(self.layer) else ()
         self.history = int(self.glyph.currentHistoryState())
         self.glyph_name, self.glyph_id, self.layer_id = (
             str(self.glyph.name),
             int(self.glyph.id),
             int(self.layer.id),
         )
+
+
+def _linked_plan(bound: _Bound, shapes: list, record: tuple) -> tuple:
+    """Combine the staged outlines with opening placements before link settlement."""
+    opening = bound.opening
+    staged = list(record[-1])
+    placed = []
+    for index, shape in enumerate(shapes):
+        if shape.isComponent:
+            staged[index] = opening[-1][index]
+            m = staged[index][4]
+            placed.append((shape, (m[0], m[1], m[3], m[4], m[6], m[7])))
+    geometry = links.planned(
+        bound.layer, (), placed, shapes=shapes, anchors=(pin[1:] for pin in opening[-2])
+    )
+    return (*opening[:-1], tuple(staged)), geometry
 
 
 def _key(package: Any, glyph: Any, layer: Any) -> str:
@@ -394,9 +412,9 @@ class NativeBackend:
                     raise ValueError(
                         "Angularizzle staged geometry differs from the plan."
                     )
+                if bound.opening:
+                    record, linked[old.key] = _linked_plan(bound, shapes, record)
                 expected[old.key] = (record[0], 280, *record[2:])
-                if geometry := links.capture(bound.layer, shapes=shapes):
-                    linked[old.key] = geometry
         except (ValueError, TimeoutError):
             raise
         except BaseException as error:
@@ -415,7 +433,7 @@ class NativeBackend:
                     bound.snapshot,
                 )
                 want = expected.get(planned.key, bound.fingerprint)
-                if planned.key in linked:
+                if planned.key in linked and not restore:
                     try:
                         links.shift(linked[planned.key], fresh.layer, tolerance=0)
                     except ValueError as error:

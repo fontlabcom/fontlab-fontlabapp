@@ -1013,3 +1013,82 @@ def test_smart_slant_when_only_advance_follows_link_then_success():
     assert any(step[0] == "advance" for step in s.rows[0].steps)
     assert layer.advanceWidth == 500
     assert s.status.endswith("A keeps its linked sidebearings (=H).")
+
+
+@pytest.mark.parametrize(
+    "change", ["selection", "layer", "component", "source", "base", "unchanged"]
+)
+def test_rotation_only_writes_reviewed_selection(change, monkeypatch):
+    from fontlabapp.core import scripting
+
+    s = studio()
+    model = _model()
+    layer = s.shell.pkg.layer("A")
+    layer.id = 41
+    if change in {"component", "source", "base"}:
+        shape = NShape(
+            component=True, selected=True, box=(0, 0, 10, 10), log=s.shell.pkg.log
+        )
+        shape.id = 23
+        shape.shapeData.componentGlyph = "acute"
+        shape.shapeData.componentLayer = "Regular"
+        layer.shapes.append(shape)
+        monkeypatch.setattr(scripting, "attached_component_ids", lambda *args: set())
+
+    def rotate(name, master, snap):
+        return model.selection_plan(snap, model.rotation_linear(90))
+
+    s.plan(rotate, ["A"], selected_components=True)
+    old = s.attachments()
+    if change == "selection":
+        for i, node in enumerate(layer.nodes()):
+            node.selected = i > 1
+    elif change == "layer":
+        layer.id += 1
+    elif change == "component":
+        shape.id += 1
+    elif change == "source":
+        shape.shapeData.componentLayer = "Bold"
+    elif change == "base":
+        shape.shapeData.componentGlyph = "grave"
+    ok = s.apply(
+        "rotate", rotate, ["A"], selected_components=True, preview_attachments=old
+    )
+    assert ok == (change == "unchanged")
+    assert len(s.shell.calls) == int(change == "unchanged")
+
+
+def test_attached_mark_row_names_base_and_occurrence(ss, monkeypatch):
+    from fontlabapp.core import scripting
+
+    mark = NShape(component=True, selected=True, box=(0, 0, 10, 10), log=ss.pkg.log)
+    mark.id = 21
+    mark.shapeData.componentGlyph = "acutecomb"
+    ss.pkg.layer("A").shapes.append(mark)
+    monkeypatch.setattr(scripting, "attached_component_ids", lambda *args: {21})
+    t = tab(ss, 2)
+    click(t, "Preview rotation")
+    assert t.records[0][2][1] == "acutecomb (component 1)"
+
+
+def test_rotate_rechecks_preview_scope_and_angle_but_preset_is_immediate(ss):
+    t = tab(ss, 2)
+    click(t, "Preview rotation")
+    t.all_masters.setChecked(True)
+    click(t, "Rotate")
+    assert not ss.commits
+    click(t, "Preview rotation")
+    t.angle.setValue(42)
+    click(t, "Rotate")
+    assert not ss.commits
+    click(t, "45° CW")
+    assert len(ss.commits) == 1
+
+
+def test_rotation_refuses_new_master_after_all_master_preview(ss):
+    t = tab(ss, 2)
+    t.all_masters.setChecked(True)
+    click(t, "Preview rotation")
+    ss.pkg.masters = [*ss.pkg.masters, "Black"]
+    click(t, "Rotate")
+    assert not ss.commits

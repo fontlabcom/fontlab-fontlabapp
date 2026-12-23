@@ -1368,3 +1368,54 @@ def test_rotate_when_link_skips_anchor_then_readback_fails(world: Any) -> None:
     press(panel)
     assert "Undo" in panel.status.text
     assert "keeps its linked" not in panel.status.text
+
+
+def test_rotate_rejects_new_node_with_same_attached_mark(world, monkeypatch):
+    nodes = seed(world, "Rotate Selection")
+    layer = world.layer("A")
+    mark = Shape(world, base="acute", dx=200, dy=50)
+    mark.selected, mark.contentLocked = True, False
+    mark.boundingBox = Rect(0, 0, 40, 20)
+    layer._shapes.append(mark)
+    module = load("Rotate Selection")
+    monkeypatch.setattr(
+        module["scripting"], "attached_component_ids", lambda *a: {mark.id}
+    )
+    panel = module["main"]()
+    nodes[3].selected = True
+    press(panel)
+    assert not world.history()
+    assert "Preview again" in panel.status.text
+    panel.refresh()
+    press(panel)
+    one_step(world, "Rotate Selection", ["A/Light"], ["A"])
+
+
+def test_rotate_rechecks_angle_even_when_centre_is_unchanged(world):
+    seed(world, "Rotate Selection")
+    panel = load("Rotate Selection")["main"]()
+    panel.degrees.value = 25  # No valueChanged signal.
+    press(panel)
+    assert not world.history()
+    assert "Preview again" in panel.status.text
+
+
+def test_rotate_preset_with_same_angle_uses_current_selection(world, monkeypatch):
+    nodes = seed(world, "Rotate Selection")
+    panel = load("Rotate Selection")["main"]()
+    nodes[3].selected = True
+    assert panel.degrees.value == 10
+    # Qt emits no valueChanged when setValue repeats the current value.
+    monkeypatch.setattr(panel.degrees.valueChanged, "emit", lambda *args: None)
+    panel.apply_preset(10)
+    one_step(world, "Rotate Selection", ["A/Light"], ["A"])
+
+
+def test_rotate_all_masters_rejects_changed_master_list(world):
+    seed(world, "Rotate Selection")
+    panel = load("Rotate Selection")["main"]()
+    panel.scope.setCurrentIndex(1)
+    world.package.masters.append("Black")
+    press(panel)
+    assert not world.history()
+    assert "master" in panel.status.text.lower()

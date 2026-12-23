@@ -525,6 +525,8 @@ Spec = list[tuple[float, float, int]]  # (x, y, on) per node
 
 
 class Node:
+    selected = False
+
     def __init__(self, contour: "Contour", x: float, y: float, on: bool) -> None:
         self.contour, self._x, self._y, self.on = contour, float(x), float(y), bool(on)
         self.smooth = False
@@ -741,6 +743,8 @@ class ShapeData:
 
 
 class Shape:
+    contentLocked = False
+
     def __init__(
         self,
         world: "World",
@@ -877,6 +881,8 @@ class Pin:
 
 
 class Layer:
+    isLocked = False
+
     isNull = False
 
     def __init__(

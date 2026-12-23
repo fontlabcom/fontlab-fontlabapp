@@ -123,7 +123,7 @@ def scenario(monkeypatch, module, canvas):
             glyph.changed = lambda: None
             glyph.update = lambda: True
         jobs = tuple(
-            (NS(glyph=g, layer=l), ((0, l.shapes[0], NS(id=3)),), 7, None)
+            (NS(glyph=g, layer=l, opening=()), ((0, l.shapes[0], NS(id=3)),), 7, None)
             for g, l in zip(glyphs, layers)
         )
         call = lambda: api.publish(jobs, native, qt, deadline)

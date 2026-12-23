@@ -19,7 +19,7 @@ import fontlabapp.contours.writer as outline_writer  # noqa: PLR0402 - the packa
 import fontlabapp.core.scripting as scripting  # noqa: PLR0402 - the package __getattr__ is native
 
 from fontlabapp import _native
-from fontlabapp.core import linked_metrics as links
+from fontlabapp.core import linked_metrics as links, sharing
 from fontlabapp.contours.panel.model import (
     ERROR_COLOR,
     MAX_ROWS,
@@ -32,6 +32,17 @@ from fontlabapp.qt.help import panel_help, set_help
 from fontlabapp.qt.tables.items import _change_item
 
 QtCore, QtGui = _native("PythonQt").QtCore, _native("PythonQt").QtGui
+
+
+def _moves(value: Any) -> Any:
+    """Copy the coordinates and target IDs from nested node and component moves."""
+    if isinstance(value, (tuple, list)):
+        return tuple(_moves(item) for item in value)
+    if hasattr(value, "isComponent"):
+        return value.id
+    if hasattr(value, "isOn"):
+        return value.x, value.y
+    return value
 
 
 class OutlinePanel(QtGui.QDialog):
@@ -217,13 +228,20 @@ class OutlinePanel(QtGui.QDialog):
         ]
         return notes + operation(layer, *args, attached=attached)
 
-    def attachment_keys(self, plan: outline_writer.Plan) -> list:
-        """Track attachments that can change without altering the shape matrix."""
-        return [
-            (label, row.key)
+    @sharing.sharing_operation()
+    def attachment_keys(self, plan: outline_writer.Plan) -> tuple:
+        """Freeze selection and edit values, including skipped attachment rows."""
+        from fontlabapp.studios.transform_studio.native import snapshot
+
+        rows = tuple(
+            (label, row.name, row.old, row.new, row.problem, row.key)
             for label, row in plan.rows
-            if row.new == scripting.ATTACHED_NOTE
-        ]
+        )
+        work = tuple(
+            (glyph.name, layer.name, snapshot(layer), _moves(edits))
+            for glyph, layer, edits in plan.work
+        )
+        return self.scope.currentIndex, rows, work
 
     def all_attached(self, plan: outline_writer.Plan) -> bool:
         """Only anchor-attached components are in the preview."""
@@ -404,6 +422,12 @@ class OutlinePanel(QtGui.QDialog):
             raise ValueError("The font changed; press Reload selection.")
         if package.master != self.current_master:
             raise ValueError("Master changed; press Reload selection.")
+        if (
+            self.MOVES_COMPONENTS
+            and self.scope.currentIndex == 1
+            and list(package.masters) != self.masters
+        ):
+            raise ValueError("Masters changed; press Reload selection.")
         glyphs = [package.findName(glyph.name) for glyph in self.glyphs]
         if any(glyph is None or glyph.isNull for glyph in glyphs):
             raise ValueError("Glyphs changed; press Reload selection.")
@@ -432,7 +456,7 @@ class OutlinePanel(QtGui.QDialog):
                 self.MOVES_COMPONENTS
                 and self.attachment_keys(plan) != self.preview_attachments
             ):
-                raise ValueError("Anchor attachments changed. Preview again.")
+                raise ValueError("Selection or proposed edits changed. Preview again.")
             if not plan.work:
                 raise ValueError("Nothing to change.")
             result = outline_writer.apply_work(
