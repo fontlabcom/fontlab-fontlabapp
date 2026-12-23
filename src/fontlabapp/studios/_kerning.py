@@ -124,11 +124,14 @@ class Tool:
         self._again: Callable[[str], None] | None = None
         self._labels: bool | None = None  # the names of the masters at the lines
         self.status = ""
+        #: The panel that is reading now; see ``Panel.speaking``.
+        self.speaker: Any = None
 
     def say(self, text: str) -> None:
-        """Show ``text`` in the shell status line."""
+        """Show ``text`` in the shell status line, unless a hidden panel says it."""
         self.status = text
-        self.shell.set_status(text)
+        if self.speaker is None or not self.speaker.hidden():
+            self.shell.set_status(text)
 
     def backends(self) -> Any:
         return self._backends()

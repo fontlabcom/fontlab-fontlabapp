@@ -32,8 +32,16 @@ from fontlabapp.core.scripting import (
 from fontlabapp.qt.help import set_help
 
 from .._kerning import Tool
-from .._kerning_ui import Panel, button, combo, get, row, spin
-from .._kerning_ui import label as text_label
+from .._kerning_ui import (
+    CountText,
+    Panel,
+    bar_button,
+    combo,
+    get,
+    label as text_label,
+    row,
+    spin,
+)
 from . import _shared
 from ._shared import ap, fontlab
 
@@ -330,6 +338,8 @@ def scan(package: Any, names: Any, tolerance: Any) -> Any:
 class DiagramPanel(Panel):
     """Vertical Metrics Diagram with Nodes Near Zones below; read only."""
 
+    BAR_STATUS = QUIET_SUBTITLE = True
+
     def __init__(self, tool: Tool) -> None:
         super().__init__(tool)
         self.masters: list[str] = []
@@ -362,7 +372,7 @@ class DiagramPanel(Panel):
         )
         row(
             self.widget,
-            filters,
+            self.page.inputs,
             "Glyphs",
             self.scope,
             "Checks the Font window selection or the whole font in every master. "
@@ -393,10 +403,11 @@ class DiagramPanel(Panel):
             "Double-click to select one glyph in the Font window. Off by is the vertical distance "
             "in font units, positive above the line and negative below.",
         )
-        self.status = text_label(self.widget, self.layout)
-        self.select_button = button(
+        self.status = CountText(self)
+        self.page.inputs.addStretch(1)
+        filters.addStretch(1)
+        self.select_button = bar_button(
             self.widget,
-            filters,
             "Select glyphs",
             self.contain(self.select_rows),
             "Selects the highlighted glyphs in the Font window. With no rows highlighted, "
@@ -406,7 +417,15 @@ class DiagramPanel(Panel):
         self.package_id: int | None = None
         self.preview_id: int | None = None
         # A full reload would discard edits in the other tabs.
-        tool.shell.set_actions(self.widget, refresh=self.reload_view)
+        tool.shell.set_actions(
+            self.widget,
+            refresh=self.reload_view,
+            more=[self.select_button],
+            primary=self.select_button,
+        )
+
+    def own_text(self) -> str:
+        return self.status.text() or self.subtitle.text()
 
     def clear(self) -> None:
         self.masters, self.metrics, self.samples, self.sample_width = [], {}, {}, 0.0

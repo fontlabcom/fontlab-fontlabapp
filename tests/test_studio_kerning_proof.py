@@ -4,6 +4,7 @@
 import importlib
 
 import pytest
+from _studio_pages import check_pages
 from _studio_qt import assert_tabs_fit, isolated_studio_modules, studio_qt  # noqa: F401
 from test_kerning_symmetry_native import fixture
 from test_studio_kerning_studio import history_actions  # noqa: F401
@@ -200,6 +201,8 @@ def test_proof_when_opened_then_selection_and_help_on_every_tab(monkeypatch, pro
             f"**{shell.apply_button.text()}**"
         )
     assert missing_help(shell.widget) == []
+    tabs = list(shell.kerning_proof_tabs.values())
+    check_pages(shell, tabs, ["process" if type(t).__name__ in ("SymmetryPanel",) else "inputs process" for t in tabs])
     symmetry.preview_changes()
     assert "a.sc" in symmetry.details.toPlainText()
     assert "–" in symmetry.table.rows[0][2][1]
@@ -637,3 +640,96 @@ def test_studio_history_keeps_ticks_and_active_preview(
     assert pairs.ticked() == [names[:2], (names[1], names[3])]
     assert shell.kerning_studio.snapshot is not None, shell.status.text()
     assert not preview.method_calls
+
+
+def test_pairs_when_nothing_to_list_then_bar_shows_the_hint(monkeypatch, proof_qt):
+    shell, *_ = open_proof(monkeypatch, proof_qt)
+    panel = shell.kerning_proof_tabs["Pairs"]
+    panel.text.setText("/a.sc")
+    shell.refresh_button.click()
+    assert shell.status.text() == (
+        "Type at least two adjacent glyphs, then press Refresh."
+    )
+    panel.text.setText("/a.sc/v.sc")
+    shell.refresh_button.click()
+    assert shell.status.text().startswith("Pairs ticked  1 of 1")
+    assert "overrides class kerning" in shell.status.text()
+    shell, *_ = open_proof(monkeypatch, proof_qt, empty=True, with_preview=False)
+    shell.refresh_button.click()
+    assert shell.status.text() == "Open a font first."
+
+
+def test_proof_tabs_when_opened_again_then_keep_error_and_ready_plan(
+    monkeypatch, proof_qt
+):
+    from fontlabapp.kerning import selection
+
+    shell, *_ = open_proof(monkeypatch, proof_qt)
+    pairs, _text, symmetry = shell.kerning_proof_tabs.values()
+
+    def fail(*args):
+        raise ValueError("no values")
+
+    monkeypatch.setattr(selection, "text_values", fail)
+    pairs.reload_view()
+    error = shell.status.text()
+    assert "no values" in error
+    shell.tabs.setCurrentWidget(symmetry.widget)
+    assert shell.status.text() == symmetry.subtitle.text()
+    shell.preview_button.click()
+    ready = shell.status.text()
+    assert symmetry.stage.ready() and ready.startswith("Differences in kerning")
+    shell.tabs.setCurrentWidget(pairs.widget)
+    assert shell.status.text() == error
+    shell.tabs.setCurrentWidget(symmetry.widget)
+    assert shell.status.text() == ready
+
+
+def test_discard_when_nothing_previewed_then_hidden_else_says_so(monkeypatch, proof_qt):
+    from PythonQt import QtGui
+
+    shell, *_ = open_proof(monkeypatch, proof_qt)
+    pairs, _text, symmetry = shell.kerning_proof_tabs.values()
+
+    def discard():
+        found = shell.widget.findChildren(QtGui.QPushButton)
+        return [b for b in found if b.text() == "Discard preview" and not b.isHidden()]
+
+    pairs.text.setText("/a.sc/v.sc")
+    shell.refresh_button.click()
+    assert discard() == []
+    shell.preview_button.click()
+    assert len(discard()) == 1
+    shell.tabs.setCurrentWidget(symmetry.widget)
+    assert discard() == []
+    shell.preview_button.click()
+    (button,) = discard()
+    button.click()
+    assert shell.status.text() == "Preview discarded." and discard() == []
+
+
+def test_studio_task_menu_when_changed_then_shows_the_text_of_each_task(
+    monkeypatch, proof_qt
+):
+    from PythonQt import QtGui
+    from fontlabapp.studios.kerning_studio import show
+
+    package, kerns, *_ = fixture(monkeypatch)
+    for kern in kerns.values():
+        kern.get = lambda pair, kern=kern: kern.values.get(pair, 0)
+    shell = show(package=lambda: package, font=lambda: None, consolidated=True)
+    proof_qt.owned.append(shell)
+    pairs, _text, symmetry = shell.kerning_proof_tabs.values()
+    shell.tabs.setCurrentIndex(3)
+    edit = shell.status.text()
+    task = shell.tabs.currentWidget().findChild(QtGui.QComboBox)
+    task.setCurrentIndex(1)
+    assert shell.status.text() == pairs.count_label.text() != edit
+    task.setCurrentIndex(3)
+    assert shell.status.text() == symmetry.subtitle.text()
+    shell.preview_button.click()
+    ready = shell.status.text()
+    task.setCurrentIndex(0)
+    assert shell.status.text() == edit
+    task.setCurrentIndex(3)
+    assert shell.status.text() == ready

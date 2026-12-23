@@ -102,6 +102,7 @@ class FlyPage(Owned):
         """Own ``child`` and return its widget."""
         if isinstance(child, Owned):
             self.children.append(child)
+            child._say_error = child._say_error or self._say_error
             return child.widget
         return child
 

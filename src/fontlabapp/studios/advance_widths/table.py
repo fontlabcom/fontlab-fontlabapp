@@ -20,7 +20,7 @@ from PythonQt import QtGui
 import fontlabapp.fontui as fontui
 
 from .._kerning import ERRORS, Tool
-from .._kerning_ui import Panel, button, check, label
+from .._kerning_ui import BarText, Panel, bar_button, button, check
 from . import widths
 from ._layers import show_glyph
 
@@ -39,6 +39,8 @@ SOURCE_CHANGED = "Source changed since preview; refresh this tool."
 class TablePanel(Panel):
     """Width Table."""
 
+    BAR_STATUS = True
+
     def __init__(self, tool: Tool) -> None:
         super().__init__(tool)
         self.only_flagged = check(self.widget, self.layout, "Show only mixed progressions", False,
@@ -47,18 +49,18 @@ class TablePanel(Panel):
         self.layout.addLayout(self.holder, 1)
         self.columns: list[str] = []
         self.grid: Any = None
-        self.status = label(self.widget, self.layout)
+        self.status = BarText(self)
         buttons = QtGui.QHBoxLayout()
         self.layout.addLayout(buttons)
         self.footer_twins = [button(self.widget, buttons, "Refresh", tool.reload)]
-        self.select_button = button(
+        self.select_button = bar_button(
             self.widget,
-            buttons,
             "Select flagged",
             lambda: self.run(self.select_flagged),
             "Selects the glyphs with a mixed progression in the Font window, so you can "
             "open or fix them there.",
         )
+        self.bar_buttons = (self.select_button,)
         self.rows: list[tuple] = []
         self.masters: list[str] = []
         self.names: list[str] = []
@@ -81,6 +83,9 @@ class TablePanel(Panel):
         if old is not None:
             self.holder.removeWidget(old.widget)
             old.close()
+
+    def own_text(self) -> str:
+        return (self.status if self.rows else self.subtitle).text()
 
     def clear(self) -> None:
         self.rows, self.names, self.domain, self.source = [], [], None, None
@@ -167,9 +172,10 @@ class TablePanel(Panel):
                                            MIXED if trend == "mixed" else trend))
                             for name, values, trend in shown])  # fmt: skip
         flagged = self.flagged()
-        self.status.setText(
-            f"{len(flagged)} of {len(self.rows)} glyphs with a mixed progression"
-        )
+        if self.rows:
+            self.status.setText(
+                f"{len(flagged)} of {len(self.rows)} glyphs with a mixed progression"
+            )
         self.select_button.setEnabled(bool(flagged))
 
     def select_flagged(self) -> None:

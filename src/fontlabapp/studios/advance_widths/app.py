@@ -37,6 +37,7 @@ def show(
                 apply=panel.apply,
                 ready=panel.ready,
                 replaces=panel.footer_twins,
+                more=getattr(panel, "extra_buttons", ()),
             )
     if tool.preview is not None and tool.package is not None:
         names = tool.selected_names()[:SHOWN_GLYPHS]

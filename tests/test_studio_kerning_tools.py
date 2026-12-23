@@ -17,6 +17,7 @@ from types import SimpleNamespace
 
 import pytest
 from _kerning_tools_originals import ORIGINALS
+from _studio_pages import check_pages
 from _studio_qt import studio_qt  # noqa: F401 - fixture
 
 HOST = SimpleNamespace(package=None)
@@ -907,7 +908,7 @@ def test_pairs_tab_when_master_changed_then_subtitle_and_dialog(opened):
     pairs.master.setCurrentIndex(1)
     assert (
         pairs.subtitle.text() == "Bold: 4 pairs, 1 of them with a class side"
-        and statuses(app) == "4 pairs"
+        and statuses(app) == pairs.subtitle.text()
     )
     pairs.export()
     assert pairs.dialog is not None
@@ -1490,3 +1491,84 @@ def test_show_pairs_when_no_class_then_the_kerning_is_not_read(monkeypatch):
     tool.show_pairs([("@A", "V")], ["Bold", "Thin"])
     assert reads == ["font"] and styles == [False, True]
     assert "/A" in lines[-1][0].text
+
+
+def test_kerning_browser_when_opened_then_fly_areas_and_no_own_apply_or_refresh(opened):
+    app = opened("kerning_browser")
+    tabs = list(app.panels.values())
+    check_pages(app.shell, tabs, ["process" if type(t).__name__ in ("EnergyPanel", "MastersPanel") else "inputs process" for t in tabs])
+
+
+# What the action bar says -------------------------------------------------------------
+def open_task(app, panel):
+    """Open the tab of ``panel`` and choose it in the task menu, as a user does."""
+    tabs = app.shell.tabs
+    for index in range(tabs.count()):
+        page = tabs.widget(index)._owner_ref()
+        owners = getattr(page, "owners", [page])
+        if any(owner is panel.page for owner in owners):
+            tabs.setCurrentIndex(index)
+            if len(owners) > 1:
+                page.selectors[0].setCurrentIndex(owners.index(panel.page))
+    assert panel.active()
+
+
+def test_refresh_when_hidden_tabs_report_then_bar_shows_only_the_visible_tab(
+    opened, monkeypatch
+):
+    app = opened("kerning_browser")
+    pairs, masters = app.panels["Pairs"], app.panels["Masters"]
+    app.shell.refresh_button.click()
+    assert app.shell.status.text() == pairs.subtitle.text() != ""
+    module = sys.modules["fontlabapp.studios.kerning_browser.masters"]
+    monkeypatch.setattr(module, "kerning_pairs", fail)
+    app.shell.refresh_button.click()
+    assert app.shell.status.text() == pairs.subtitle.text()
+    open_task(app, masters)
+    assert app.shell.status.text() == f"Kerning Browser: {FAILURE}"
+
+
+def test_shared_classes_when_hidden_read_fails_then_bar_keeps_the_visible_tab(opened):
+    from fontlabapp.studios.kerning_browser.consolidated import GroupsPanel
+
+    app = opened("kerning_browser")
+    groups = GroupsPanel(app.tool)
+    app.shell.set_actions(groups.widget, refresh=groups.reload_view)
+    before = app.shell.status.text()
+    groups.studio.shell = SimpleNamespace(package=fail, set_status=app.shell.set_status)
+    groups.reload_view()
+    assert app.shell.status.text() == before
+    assert FAILURE in groups.subtitle.text()
+
+
+def test_tab_when_opened_again_then_keeps_its_last_message(opened):
+    app = opened("kerning_browser")
+    pairs, missing, masters = (app.panels[t] for t in ("Pairs", "Missing", "Masters"))
+    open_task(app, missing)
+    assert app.shell.status.text() == missing.subtitle.text()
+    missing.copy()
+    copied = app.shell.status.text()
+    assert copied.startswith("Copied ")
+    open_task(app, pairs)
+    assert app.shell.status.text() == pairs.subtitle.text()
+    open_task(app, missing)
+    assert app.shell.status.text() == copied, "another task of the same tab"
+    open_task(app, masters)
+    open_task(app, missing)
+    assert app.shell.status.text() == copied, "another tab"
+    open_task(app, masters)
+    app.shell.refresh_button.click()
+    open_task(app, missing)
+    assert app.shell.status.text() == missing.subtitle.text(), "read again while hidden"
+
+
+def test_batch_when_tab_opened_or_refreshed_then_preview_filled_once(opened):
+    app = opened("kerning_batch")
+    panel, calls = app.panels["Remove small"], []
+    show_row = panel.show_row
+    panel.show_row = lambda: calls.append(True) or show_row()
+    open_task(app, panel)
+    assert len(calls) == 1
+    app.shell.refresh_button.click()
+    assert len(calls) == 2
+    assert app.shell.status.text() == panel.count.text()

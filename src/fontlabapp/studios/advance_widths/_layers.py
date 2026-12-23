@@ -17,7 +17,7 @@ from typing import Any
 from PythonQt import QtCore, QtGui
 
 from .._kerning import Tool
-from .._kerning_ui import Panel, button, check, get, label
+from .._kerning_ui import BarText, Panel, button, check, get
 from . import widths
 
 SHOWN_NAMES = widths.metrics_panel.MAX_NAMES
@@ -52,9 +52,10 @@ class LayerPanel(Panel):
         super().__init__(tool)
         form = QtGui.QVBoxLayout()
         self.layout.addLayout(form)
-        #: The first line: which masters and, in most tabs, which glyphs.
-        self.targets = QtGui.QHBoxLayout()
-        form.addLayout(self.targets)
+        #: The left area: which masters and, in most tabs, which glyphs.
+        self.targets = self.page.inputs
+        # ``subtitle`` names the glyphs, so it belongs beside them.
+        self.targets.addWidget(self.subtitle)
         self.scope = self.scope_box(self.targets, plain=True)
         self._timer = QtCore.QTimer(self.widget)
         self._timer.setSingleShot(True)
@@ -63,13 +64,14 @@ class LayerPanel(Panel):
         self._component_notes: dict = {}
         self._stepping = False
         self.build_controls(form)
+        self.targets.addStretch(1)
         self.grids = {
             key: self.table(["Glyph", "Master", *headers, "Note"], self.row_chosen)
             for key, _, headers in self.MODES
         }
         for grid in self.grids.values():
             grid.connect(grid.filter_box.textChanged, lambda *args: self.sync())
-        self.count = label(self.widget, self.layout)
+        self.count = BarText(self)
         self.allow = check(
             self.widget,
             self.layout,
@@ -139,6 +141,9 @@ class LayerPanel(Panel):
             self.reload_view()
         finally:
             self._stepping = False
+
+    def own_text(self) -> str:
+        return self.count.text()
 
     def clear(self) -> None:
         self._timer.stop()

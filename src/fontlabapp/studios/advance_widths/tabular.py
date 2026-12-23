@@ -15,7 +15,7 @@ from typing import Any
 from PythonQt import QtGui
 
 from .._kerning import ERRORS
-from .._kerning_ui import button, combo, get, label, row, spin
+from .._kerning_ui import bar_button, combo, get, label, row, spin
 from . import widths
 from ._layers import LayerPanel
 
@@ -69,14 +69,14 @@ class TabularPanel(LayerPanel):
         checks = QtGui.QHBoxLayout()
         self.layout.addLayout(checks)
         label(self.widget, checks, "Check tabular widths (read-only)")
-        self.check_button = button(
+        self.check_button = bar_button(
             self.widget,
-            checks,
-            "Check",
+            "Check widths",
             self.contain(self.check),
             "Compares the widths of the selected glyphs and lists which ones differ from "
             "the first. The font does not change.",
         )
+        self.extra_buttons = (self.check_button,)
         self.checked = self.table(["Glyph", "Width", "Result"])
         self.summary = label(self.widget, self.layout)
         self.report: Any = None

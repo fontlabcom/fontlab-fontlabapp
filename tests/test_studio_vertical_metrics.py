@@ -18,6 +18,7 @@ import sys
 from types import SimpleNamespace as NS
 
 import pytest
+from _studio_pages import check_pages
 from _studio_qt import studio_qt  # noqa: F401 - fixture
 from _vertical_metrics_originals import ORIGINALS
 
@@ -409,6 +410,11 @@ def opened(studio_qt, monkeypatch):  # noqa: F811
     return open_app
 
 
+def tab_buttons(panel, kind):
+    """The buttons of a tab: in its areas and in the action bar."""
+    return [*panel.widget.findChildren(kind), *getattr(panel, "tab_buttons", ())]
+
+
 def apply_button(panel):
     """Use the same Apply button as the designer, on the panel's own tab."""
     shell = panel.tool.shell
@@ -478,7 +484,7 @@ def calculate_tab(app):
 
 
 def revert(panel):
-    buttons = panel.widget.findChildren(type(apply_button(panel)))
+    buttons = tab_buttons(panel, type(apply_button(panel)))
     next(button for button in buttons if button.text() == "Revert").click()
 
 
@@ -899,7 +905,7 @@ def test_reporter_when_compared_then_reads_every_open_font_and_writes_nothing(op
     panel = calculate_tab(app)
     buttons = [
         b
-        for b in panel.widget.findChildren(type(apply_button(panel)))
+        for b in tab_buttons(panel, type(apply_button(panel)))
         if b.text() == "Compare open fonts"
     ]
     buttons[0].click()
@@ -2012,7 +2018,7 @@ def test_zones_when_field_invalid_then_refuse_and_name_it(opened, action):
         from PySide6.QtWidgets import QPushButton
 
         title = "Add top" if action == "add" else "Merge overshoots"
-        buttons = panel.widget.findChildren(QPushButton)
+        buttons = tab_buttons(panel, QPushButton)
         next(b for b in buttons if b.text() == title).click()
     assert table_rows(panel.grid) == before and panel.dirty()
     assert panel.current == panel.master.currentText() == "Regular"
@@ -2031,7 +2037,7 @@ def test_zones_when_replaced_from_o_then_old_error_is_gone(opened):
     assert "Invalid zone row" in app.tool.status and panel.invalid
     from PySide6.QtWidgets import QPushButton
 
-    buttons = panel.widget.findChildren(QPushButton)
+    buttons = tab_buttons(panel, QPushButton)
     next(b for b in buttons if b.text() == "Replace from o and O").click()
     assert not panel.invalid and "Invalid zone row" not in app.tool.status
     assert "Invalid zone row" not in app.shell.status.text()
@@ -2051,3 +2057,51 @@ def test_nodes_when_listed_then_deviation_colour_follows_the_theme(opened, base)
     color = panel.grid.view.item(0, 4).foreground().color()
     assert abs(color.lightness() - QColor(base).lightness()) > 80
     assert color.name() == ("#d04040" if base == "#ffffff" else "#ff8585")
+
+
+def test_vertical_metrics_when_opened_then_fly_areas_and_no_own_apply_or_refresh(opened):
+    app = opened()
+    tabs = [view.__self__ for view in app.tool.views]
+    check_pages(app.shell, tabs, ["process" if type(t).__name__ in ("MetricsTablePanel", "AnglePanel", "OverviewPanel") else "inputs process" for t in tabs])
+
+
+# What the action bar says ------------------------------------------------------------
+def test_zones_when_locked_and_opened_again_then_warning_stays(opened):
+    app = opened()
+    panel = app.panels["Zones"]
+    app.shell.tabs.setCurrentWidget(panel.widget)
+    panel.grid.set_cell(0, 2, "20")
+    app.found.zone_native.fail = RuntimeError("native write failed")
+    app.shell.apply_button.click()
+    failed = app.shell.status.text()
+    assert panel.locked and "native write failed" in failed
+    app.shell.tabs.setCurrentIndex(0)
+    app.shell.tabs.setCurrentWidget(panel.widget)
+    assert app.shell.status.text() == failed
+    app.shell.tabs.setCurrentIndex(0)
+    app.tool.reload()
+    app.shell.tabs.setCurrentWidget(panel.widget)
+    assert "Zones may be partly written" in app.shell.status.text()
+    assert panel.status.text() == ""
+
+
+def test_metrics_table_when_corrected_or_reverted_then_bar_drops_the_old_text(opened):
+    app = opened()
+    panel = app.panels["Metrics table"]
+    status = app.shell.status
+    app.shell.tabs.setCurrentWidget(panel.widget)
+    old = panel.grid.cell(0, 1)
+    new = str(int(old) - 1)
+    revert_ = panel.tab_buttons[-1]
+    assert revert_.text() == "Revert" and revert_.isHidden()
+    panel.grid.set_cell(0, 1, "abc")
+    assert "enter numbers only" in status.text() and not revert_.isHidden()
+    panel.grid.set_cell(0, 1, old)
+    assert status.text() == panel.subtitle.text() and revert_.isHidden()
+    panel.grid.set_cell(0, 1, new)
+    assert status.text() == "1 metric field to change" and not revert_.isHidden()
+    panel.grid.set_cell(0, 1, "abc")
+    panel.grid.set_cell(0, 1, new)
+    assert status.text() == "1 metric field to change"
+    revert_.click()
+    assert status.text() == panel.subtitle.text() and revert_.isHidden()

@@ -181,7 +181,7 @@ def location_plan(
                     except (ValueError, RuntimeError, TimeoutError) as error:
                         why = str(error)
                 if not reset and observed is not None and observed.get(key) != old:
-                    why = "component location changed; reload selection"
+                    why = "component location changed; press Refresh"
                 if not reset and row_errors is not None and key in row_errors:
                     why = row_errors[key]
                 edit = None if why or old == location else (shape.id, location)
@@ -493,7 +493,7 @@ class LocationsPanel(_shared.ComponentPanel):
 
     def cells(self, change: Any) -> tuple[str, ...]:
         base, current, result = super().cells(change)
-        if result == "kept: component location changed; reload selection":
+        if result == "kept: component location changed; press Refresh":
             result = "kept: component location changed. Press Refresh."
         return base, current, result
 

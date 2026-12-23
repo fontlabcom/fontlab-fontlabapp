@@ -652,13 +652,18 @@ def kerning_pairs(package: Any, master: str, *, typed: bool = False) -> dict:
     leading-@ glyph names cannot be encoded by that API and fail before a
     misleading view escapes; typed=True retains every identifier and mode.
     """
+    from fontlabapp.core.edit_guards import stop_background_save
     from fontlabapp.kerning.identity import read_pairs
 
+    stop_background_save()
     return read_pairs(package, master, typed=typed)
 
 
 def kerning_classes(package: Any, master: str) -> dict[str, tuple[list[str], str]]:
     """Return complete native class members and their pair-side roles."""
+    from fontlabapp.core.edit_guards import stop_background_save
+
+    stop_background_save()  # Fontlab/fl#8771
     sides = {"KernLeft": "left", "KernRight": "right", "KernBothSide": "both"}
     return {
         name: (list(members), sides.get(mode, mode))
@@ -693,6 +698,9 @@ def kerning_layout(
     package: Any, names: list[str], master: str, kerned: bool = True
 ) -> list[tuple[str, float, float, float]]:
     """Place actual glyph advances and effective kerning without changing master."""
+    from fontlabapp.core.edit_guards import stop_background_save
+
+    stop_background_save()  # Fontlab/fl#8771
     kerning = package.kerning(master)
     rows, x, previous = [], 0, None
     for name in names:

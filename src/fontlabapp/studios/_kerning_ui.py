@@ -16,7 +16,8 @@ Used by the tab modules of ``fontlabapp.studios.kerning_browser`` and
 ``fontlabapp.studios.kerning_batch``.
 """
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from typing import Any
 
 from PythonQt import QtCore, QtGui
@@ -35,6 +36,7 @@ HINTED_HELP = (
     "Edit layers with PostScript or TrueType hints without removing the hints. "
     "Check the hints afterwards. Remove PostScript hints affects only PostScript hints."
 )
+READY = "Ready."  # as ``fontui.fly.READY_TEXT``
 NUMBER_WIDTH = 72  # a field for one number, px
 SPIN_WIDTH = 110  # a spin box with its unit, px
 TABLE_WIDTH = 450  # room for the columns of a plan beside the list of masters, px
@@ -70,6 +72,17 @@ def button(
     widget.setAccessibleName(text)
     widget.clicked.connect(lambda *args: slot())
     layout.addWidget(widget)
+    return helped(widget, text, help)
+
+
+def bar_button(
+    owner: Any, text: str, slot: Callable[[], Any], help: str = ""
+) -> Any:
+    """A push button for the action bar; ``set_actions(more=)`` places it."""
+    widget = QtGui.QPushButton(text, owner)
+    widget.setAccessibleName(text)
+    widget.clicked.connect(lambda *args: slot())
+    widget.hide()
     return helped(widget, text, help)
 
 
@@ -298,13 +311,8 @@ def apply_help(shell: Any) -> None:
 
 
 def follow_apply_help(shell: Any) -> None:
-    """AppShell updates the button text when a tab changes; the tab shows its result."""
-
-    def changed(*args: Any) -> None:
-        apply_help(shell)
-        activate(shell)
-
-    shell.connect(shell.tabs.currentChanged, changed)
+    """AppShell updates the button text when a tab changes."""
+    shell.connect(shell.tabs.currentChanged, lambda *args: apply_help(shell))
     apply_help(shell)
 
 
@@ -315,13 +323,24 @@ def activate(shell: Any) -> bool:
     return any([bool(panel.activated()) for panel in panels if panel.active()])
 
 
+def reloader(shell: Any, tool: Tool) -> Callable[[], Any]:
+    """Refresh of the bar: read every tab again; only the visible one says its result."""
+
+    def reload() -> Any:
+        tool.status = ""
+        return tool.reload()
+
+    return reload
+
+
 class TaskPage(FlyPage):
     """One tab for related panels. A combo at the top of each panel's settings switches.
 
     Every panel keeps its own ``FlyPage``, so its areas, settings and action bar
     come and go with it: ``areas``, ``inputs``, ``process`` and ``extras`` are
     those of the visible panel. ``pages`` maps the title of each task to the
-    widget of its panel, after ``set_actions`` for that widget.
+    widget of its panel, after ``set_actions`` for that widget. Every task keeps
+    its own text in the action bar, as the tabs do.
     """
 
     def __init__(self, shell: Any, label: str, pages: dict[str, Any], help: str):
@@ -331,6 +350,8 @@ class TaskPage(FlyPage):
         self.process.addWidget(self.stack, 1)
         self.owners: list[Any] = []
         self.selectors: list[Any] = []
+        self.texts: dict[int, str] = {}  # the last bar text of each hidden task
+        self.on_shown = self._shown
         for widget in pages.values():
             widget.layout().setContentsMargins(0, 0, 0, 0)  # this tab has the margin
             self.stack.addWidget(widget)
@@ -349,9 +370,23 @@ class TaskPage(FlyPage):
     def _areas_changed(self) -> None:
         self.shell._tab_changed()
 
+    def _shown(self) -> None:
+        """The user opened this tab or another task of it."""
+        shown = self.owners[get(self.stack.currentIndex)].on_shown
+        if shown is not None:
+            shown()
+
     def _chosen(self, box: Any) -> None:
-        self.choose(get(box.currentIndex))
-        activate(self.shell)
+        shell, index = self.shell, get(box.currentIndex)
+        if get(shell.tabs.currentWidget) != self.widget:
+            self.choose(index)
+            return
+        self.texts[get(self.stack.currentIndex)] = shell.status_of() or ""
+        shell.set_status(self.texts.get(index, ""))
+        self.choose(index)
+        self._shown()
+        if not shell.status_of():
+            shell.set_status(READY if shell._has_font() else NO_FONT)
 
     def choose(self, index: int) -> None:
         shell = self.shell
@@ -379,7 +414,8 @@ class BarText:
     """The result line of a panel, with the ``setText`` and ``text`` of a label.
 
     The action bar shows it while the panel is the visible one. Every panel
-    plans after a reload, so a hidden one only remembers its text.
+    plans after a reload, so a hidden one only remembers its text. While it is
+    empty, the bar shows the note of the panel or "Ready.".
     """
 
     def __init__(self, panel: Any) -> None:
@@ -393,9 +429,34 @@ class BarText:
         self._text = text
         self.show()
 
+    def clear(self) -> None:
+        self._text = ""
+
     def show(self) -> None:
-        if self._text and self.panel.active():
-            self.panel.tool.say(self._text)
+        if self.panel.active():
+            self.panel.tool.say(self._text or self.panel.bar_text())
+
+
+class CountText(BarText):
+    """The count line of an edit tab: it must not replace the message of an action.
+
+    The bar shows it when it changes. ``tool.status``, the last message of an
+    action, stays as it is.
+    """
+
+    def keep(self, text: str) -> None:
+        """Remember ``text`` without replacing the message the bar shows."""
+        self._text = text
+
+    def setText(self, text: str) -> None:  # noqa: N802 - as a QLabel
+        if text != self._text:
+            self._text = text
+            self.show()
+
+    def show(self) -> None:
+        if self.panel.active():
+            text = self._text or self.panel.bar_text()
+            self.panel.tool.shell.set_status(text)
 
 
 class Panel:
@@ -405,15 +466,31 @@ class Panel:
     ``self.page.extras`` are the areas at its sides.
     """
 
+    #: True shows ``subtitle``, the result of the tab, in the action bar.
+    BAR_STATUS = False
+    #: True keeps ``subtitle`` from replacing the message of an action.
+    QUIET_SUBTITLE = False
+    #: Buttons of the tab for the action bar; the last one is the blue one.
+    bar_buttons: tuple = ()
+    #: The blue button when the tab has no ``bar_buttons``.
+    primary: str | None = "apply"
     #: The masters the tab works on, when it called ``masters_input``.
     master_input: Any = None
     _master_state: Any = None
+    #: True after a read while hidden: the text the bar keeps for the tab is old.
+    outdated = False
+    #: Why the last read or action failed; it wins over a count when the tab opens.
+    error = ""
 
     def __init__(self, tool: Tool) -> None:
         self.tool = tool
         self.page = FlyPage(None, say=lambda text: tool.say(text))
         self.widget, self.layout = self.page.widget, self.page.process
-        self.subtitle = note(self.widget, self.layout)
+        if self.BAR_STATUS:
+            self.subtitle = (CountText if self.QUIET_SUBTITLE else BarText)(self)
+        else:
+            self.subtitle = note(self.widget, self.layout)
+        self.page.on_shown = lambda: self.activated()
         tool.views.append(self.reload_view)
 
     def masters_input(self, mode: str = "ticks", **options: Any) -> Any:
@@ -453,8 +530,40 @@ class Panel:
         mine = actions.get(self.widget)
         return mine is not None and mine is actions.get(get(shell.tabs.currentWidget))
 
+    def hidden(self) -> bool:
+        """True while the window shows another panel; False before the bar knows this one."""
+        shell = getattr(self.tool, "shell", None)
+        return self.widget in getattr(shell, "_actions", {}) and not self.active()
+
+    @contextmanager
+    def speaking(self) -> Iterator[None]:
+        """Read the font for this panel: only the visible panel writes to the action bar."""
+        tool, before = self.tool, getattr(self.tool, "speaker", None)
+        tool.speaker, self.error = self, ""
+        self.outdated = self.outdated or self.hidden()
+        try:
+            yield
+        finally:
+            tool.speaker = before
+
+    def own_text(self) -> str | None:
+        """The current result of the panel for the action bar; None when it has no such text."""
+        return self.subtitle.text() if self.BAR_STATUS else None
+
+    def bar_text(self) -> str:
+        """``own_text``, else "Ready."."""
+        no_font = getattr(self.tool, "package", None) is None
+        return self.own_text() or (NO_FONT if no_font else READY)
+
     def activated(self) -> bool:
-        """The window now shows this panel; True when it filled the preview."""
+        """The window now shows this panel; True when it filled the preview.
+
+        A tab that has a text keeps it, unless the panel was read again while hidden.
+        """
+        said = self.tool.shell.status_of()
+        if self.own_text() is not None and (self.outdated or not said):
+            self.tool.say(self.error or self.bar_text())
+        self.outdated = False
         return False
 
     def table(
@@ -505,8 +614,14 @@ class Panel:
         """Show a read failure in the subtitle and status line instead of raising out of a Qt slot."""
         text = f"{self.tool.app}: {error}"
         self.clear()
+        self.error = text
         self.subtitle.setText(text)
         self.tool.say(text)
+
+    def discard_preview(self) -> None:
+        """The "Discard preview" button of a tab whose ``refresh`` drops the plan."""
+        self.refresh()
+        self.tool.say("Preview discarded.")
 
     def reload_view(self) -> None:
         """What ``Tool.reload`` runs: ``refresh`` with read failures contained (see ``failed``)."""
@@ -519,10 +634,12 @@ class Panel:
 
         def contained(*args: Any) -> Any:
             try:
-                return slot(*args)
-            except ERRORS as error:
-                self.failed(error)
-                return None
+                with self.speaking():
+                    try:
+                        return slot(*args)
+                    except ERRORS as error:
+                        self.failed(error)
+                        return None
             finally:
                 self.update_footer()
 
@@ -536,11 +653,13 @@ class Panel:
 
     def run(self, action: Callable[[], Any]) -> Any:
         """Run a button action; a refusal goes to the status line."""
+        self.error = ""
         try:
             self.tool.shell.package()
             return action()
         except ERRORS as error:
-            self.tool.say(f"{self.tool.app}: {error}")
+            self.error = f"{self.tool.app}: {error}"
+            self.tool.say(self.error)
             return None
 
 
@@ -731,8 +850,11 @@ class PlanPanel(Panel):
         self.shown = (master, (left, right))
         self.tool.show_pair(left, right, master)
 
+    def own_text(self) -> str:
+        return self.count.text()
+
     def activated(self) -> bool:
-        self.count.show()
+        super().activated()
         return self.show_row()
 
     def show_row(self) -> bool:
@@ -786,10 +908,12 @@ class PlanPanel(Panel):
 __all__ = [
     "BarText",
     "CheckTable",
+    "CountText",
     "Panel",
     "PlanPanel",
     "TaskPage",
     "activate",
+    "bar_button",
     "button",
     "check",
     "clipboard",
@@ -801,6 +925,7 @@ __all__ = [
     "note",
     "number_field",
     "plural",
+    "reloader",
     "row",
     "spin",
     "task_page",

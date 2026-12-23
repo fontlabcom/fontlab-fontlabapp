@@ -22,7 +22,7 @@ from fontlabapp.core.scripting import kerning_pairs
 from fontlabapp.qt.help import set_help
 
 from .._kerning import Tool
-from .._kerning_ui import Panel, button, combo, get, line_edit, row
+from .._kerning_ui import Panel, bar_button, combo, get, line_edit, row
 
 TITLE = "Kerning Pairs"
 
@@ -57,13 +57,14 @@ def export_csv(
 
 
 class PairsPanel(Panel):
+    BAR_STATUS = True
+
     def __init__(self, tool: Tool) -> None:
         super().__init__(tool)
-        controls = QtGui.QHBoxLayout()
-        self.layout.addLayout(controls)
+        inputs = self.page.inputs
         self.master = row(
             self.widget,
-            controls,
+            inputs,
             "Master",
             combo(self.widget, [], self.contain(self.show_rows)),
             help="Lists the glyph and class pairs stored in this master, including zero values.",
@@ -75,7 +76,8 @@ class PairsPanel(Panel):
             help="Finds text on either side of a pair. Use =V for the exact glyph name V or =@L_A for that class alone. Capitalisation matters.",
             slot=self.contain(self.filter_rows),
         )
-        controls.addWidget(self.filter, 1)
+        inputs.addWidget(self.filter)
+        inputs.addStretch(1)
         self.grid = self.table(
             ["Left", "Right", "Value"], self.contain(self.row_chosen)
         )
@@ -90,13 +92,13 @@ class PairsPanel(Panel):
             "Stored pairs",
             "Choose a pair to preview it in this master. Classes use their first glyph. Values are in font units.",
         )
-        self.export_button = button(
+        self.export_button = bar_button(
             self.widget,
-            controls,
             "Export CSV…",
             lambda: self.run(self.export),
             help="Saves the visible pairs in table order, with left and right names, value in font units and master.",
         )
+        self.bar_buttons = (self.export_button,)
         self.pairs: dict = {}
         self.rows: list[tuple[str, str, float]] = []
         self.dialog: Any = None
@@ -147,11 +149,10 @@ class PairsPanel(Panel):
         self.grid.set_rows([(a, master, (b, v)) for a, b, v in self.rows])
         self.export_button.setEnabled(bool(self.rows))
         if tool.package is not None:
-            tool.say(
-                f"{len(self.rows)} of {len(self.pairs)} pairs"
-                if text.strip()
-                else f"{len(self.pairs)} pairs"
-            )
+            if text.strip():
+                tool.say(f"{len(self.rows)} of {len(self.pairs)} pairs")
+            else:
+                self.subtitle.show()
 
     def row_chosen(self, name: str, master: Any) -> None:
         """Preview the chosen row's pair (first column left side, second column right side) on its master."""

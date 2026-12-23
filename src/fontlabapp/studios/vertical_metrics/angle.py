@@ -62,7 +62,7 @@ class AnglePanel(_shared.EditPanel):
             scroll.setFrameShape(QtGui.QFrame.NoFrame)
             scroll.setWidgetResizable(True)
             scroll.setWidget(self.gauge)
-            self.layout.insertWidget(1, scroll, 1)
+            self.layout.insertWidget(0, scroll, 1)
             set_help(
                 self.gauge,
                 "Slant preview",

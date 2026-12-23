@@ -82,7 +82,8 @@ class StagedStudio(Studio):
     def discard(self) -> None:
         self.accepted = None
         try:
-            self.reload()
+            if self.reload():
+                self.say("Preview discarded.")
         except WRITE_ERRORS as error:
             self.say(f"{APP}: {error}")
 

@@ -149,7 +149,7 @@ def chosen_masters(
     for owner, glyph, layer in occurrences:
         if package_id is not None and owner != package_id:
             raise ValueError(
-                "Selected layers belong to another font; reload selection."
+                "Selected layers belong to another font; press Refresh."
             )
         pairs.add((glyph, layer))
     return list(dict.fromkeys(layer for _, layer in sorted(pairs))), pairs

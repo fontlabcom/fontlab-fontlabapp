@@ -633,7 +633,7 @@ ORIGINALS = {
         "                    except (ValueError, RuntimeError, TimeoutError) as error:\n"
         "                        why = str(error)\n"
         "                if not reset and observed is not None and observed.get(key) != old:\n"
-        '                    why = "component location changed; reload selection"\n'
+        '                    why = "component location changed; press Refresh"\n'
         "                if not reset and row_errors is not None and key in row_errors:\n"
         "                    why = row_errors[key]\n"
         "                edit = None if why or old == location else (shape.id, location)\n"

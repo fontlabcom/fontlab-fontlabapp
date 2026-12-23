@@ -521,7 +521,7 @@ def panel_type() -> type:
                 value = slopes.get(master) if use_italic else a
                 if value is None:
                     raise ValueError(
-                        f"Master {master!r} not found in the font's italic angles; reload selection."
+                        f"Master {master!r} not found in the font's italic angles; press Refresh."
                     )
                 return changes(layer, mode, value, b, top, flip)
 

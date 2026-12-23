@@ -171,9 +171,51 @@ def test_slash_when_doubled_then_drawn_and_not_read_as_a_name():
 )
 def test_direction_when_not_set_then_first_strong_character_decides(text, rtl):
     made = model(text)
-    assert made.rtl is rtl
+    assert made._rtl == (rtl,)
     made.fixed_direction = True
-    assert not made.rtl, "a script that set the direction wins"
+    made.reshape()
+    assert made._rtl == (False,), "a script that set the direction wins"
+
+
+def test_direction_when_lines_differ_then_each_line_has_its_own():
+    font = TwoLayerFont()
+    for name, code in (("alef-hb", 0x5D0), ("space", 0x20)):
+        font.ufo.newGlyph(name).unicode = code
+    made = model("\u05d0", "AV", "\u05d0 AV A", font=font)
+    assert made._rtl == (True, False, True)
+    assert [i.name for i in made.placed if i.line == 1] == ["A", "V"]
+    names = [i.name for i in made.placed if i.line == 2]
+    assert names[:4] == ["A", "V", "space", "A"], "Latin words keep their order"
+    assert names[-1] == "alef-hb", "and stand at the left of the Hebrew before them"
+
+
+def test_layout_when_many_lines_then_the_direction_is_found_once_per_line(monkeypatch):
+    from fontlabapp.fontui import ttext_model
+
+    calls, real = [], ttext_model._starts_rtl
+    monkeypatch.setattr(ttext_model, "_starts_rtl", lambda line: calls.append(1) or real(line))
+    made = model(*["/A"] * 30)
+    for _ in range(3):
+        made.layout(400, 300)
+    made.find_pair("A", "V")
+    assert len(calls) == 30
+
+
+def test_font_when_old_one_is_closed_then_another_can_be_shown():
+    made = model("AV")
+
+    def closed():
+        raise RuntimeError("Font document has been closed")
+
+    made._reads[None].reset = closed
+    with pytest.raises(RuntimeError):
+        made.forget()
+    made.reshape()
+    made._reads[None].reset = closed
+    new = TwoLayerFont()
+    made.set_font(new)
+    made.reshape()
+    assert made.font is new and [i.name for i in made.placed] == ["A", "V"]
 
 
 def test_home_and_end_when_rtl_lines_then_first_and_last_read_glyph():

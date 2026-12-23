@@ -31,7 +31,10 @@ def press(t, text):
 
 
 def check_pages(shell, tabs, areas):
-    """Every tab: its areas, complete help, and no Apply, Preview or Refresh button of its own."""
+    """Every tab: its areas, complete help, and no Apply, Preview or Refresh button of its own.
+
+    A tab with several operations lists the buttons beside their settings in ``row_list``.
+    """
     from PySide6.QtWidgets import QPushButton
 
     from fontlabapp.qt.help import missing_help
@@ -40,7 +43,8 @@ def check_pages(shell, tabs, areas):
         shell.tabs.setCurrentWidget(t.widget)
         assert sorted(t.page.areas) == sorted(expected.split()), type(t).__name__
         assert missing_help(shell.widget) == []
-        own = [b.text() for b in t.widget.findChildren(QPushButton)]
+        beside = {b.text() for b in getattr(t, "row_list", ())}
+        own = [b.text() for b in t.widget.findChildren(QPushButton) if b.text() not in beside]
         assert not [
             text for text in own if text.split()[0] in ("Apply", "Preview", "Refresh")
         ]

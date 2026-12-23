@@ -182,13 +182,11 @@ class TText(TGlyph):
         """Show another font: the same text, or the same glyph when it has one."""
         if self.closed or font is self.font:
             return
-        self.font = self.model.font = self.lines_model.font = font
+        self.font = self.model.font = font
         self.model.layer = None if font is None else default_layer(font)
-        self.lines_model.current = None
-        self.lines_model.lines = tuple(
-            replace(line, layer=None, layers=()) for line in self.lines_model.lines
-        )
-        self._forget()
+        self.lines_model.set_font(font)
+        self._stale = False
+        self._drop_drawings()
         if self.mode == "text":
             self.refresh()
             return

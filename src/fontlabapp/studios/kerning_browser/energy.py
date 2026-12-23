@@ -23,7 +23,7 @@ import fontlabapp.fontui as fontui
 from fontlabapp.qt.help import set_help
 
 from .._kerning import ERRORS, Tool
-from .._kerning_ui import Panel, button
+from .._kerning_ui import Panel, bar_button
 
 TITLE = "Kerning Energy Report"
 KEY = "kerning_energy_report"
@@ -138,6 +138,8 @@ def report(package: Any, master: str, names: list[str]) -> dict:
 
 
 class EnergyPanel(Panel):
+    BAR_STATUS = True
+
     def __init__(self, tool: Tool) -> None:
         super().__init__(tool)
         self.grid = self.table(
@@ -150,20 +152,18 @@ class EnergyPanel(Panel):
             ],
             self.row_chosen,
         )
-        buttons = QtGui.QHBoxLayout()
-        self.layout.addLayout(buttons)
         set_help(
             self.grid.view,
             "Spacing suggestions",
             "Each sidebearing change is the average kerning on that side in font units for the selected glyphs in the current master. Ambiguous pairs are excluded. Choose a glyph to preview it twice.",
         )
-        self.open_button = button(
+        self.open_button = bar_button(
             self.widget,
-            buttons,
             "Open report",
             lambda: self.run(self.open_report),
             help="Opens the full report for this selection and master. Energy is the sum of squared kerning values. The report lists up to 200 skipped pairs.",
         )
+        self.bar_buttons = (self.open_button,)
         self.result: dict | None = None
 
     def refresh(self) -> None:

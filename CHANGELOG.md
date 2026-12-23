@@ -10,11 +10,13 @@ this_file: CHANGELOG.md
 - **The main button is blue.** `set_primary(button)` does this in any window; `FlyWidget` does it on every tab.
 - Tools with a preview open at 5:3 and 70% of the screen height. You can drag the edge between the preview and the controls.
 - `show_script_tool` keeps one window for each script.
-- Text in a preview runs from right to left when its first letter is Hebrew or Arabic.
+- A line in a preview runs from right to left when its first letter is Hebrew or Arabic. Latin words and numbers in it keep their order. This is not the full Unicode bidirectional algorithm, and glyph names have no direction.
 - `TText.set_font`, `FlyWidget.status_of`, `return_presses` and `FlyPalette(fly, escape=True)`. Errors in slots of a `FlyWidget` show in the bar.
 - Copy in a report copies the table on show as text with tabs. With Full JSON on, it copies the whole report.
 
 ### Changed
+- Kerning Browser, Kerning Studio, Kerning Batch, Kerning Proof, Advance Widths, Spacing Studio and Vertical Metrics use the new window. Preview buttons of Spacing Studio are beside their settings. Discard and Revert show only when there is something to discard.
+- Pair Editor and the kerning reports stop the background save before they read kerning classes (Fontlab/fl#8771).
 - Escape does not close a window while a tab has edits that are not applied. Close still does.
 - The button "Reload selection" is now "Refresh" everywhere, as in the other tools.
 - A `FlyWidget` whose `build` fails closes what it made.

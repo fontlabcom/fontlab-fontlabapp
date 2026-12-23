@@ -10,7 +10,7 @@ from fontlabapp.core.scripting import masters_api
 from fontlabapp.qt.help import set_help
 
 from .._kerning import Tool
-from .._kerning_ui import Panel, get, label
+from .._kerning_ui import Panel, get
 from ._shared import fontlab
 
 
@@ -21,6 +21,8 @@ def _domain(package: Any) -> tuple:
 
 class OverviewPanel(Panel):
     """The original Masters Overview with no editable cells or sorting."""
+
+    BAR_STATUS = True
 
     def __init__(self, tool: Tool) -> None:
         super().__init__(tool)
@@ -39,10 +41,11 @@ class OverviewPanel(Panel):
         self.view.setAccessibleName("Master overview")
         self.layout.addWidget(self.view, 1)
         hint = "Double-click a row to make that master current. Bold numbers differ between masters."
-        label(self.widget, self.layout, hint)
         set_help(self.view, "Master overview", hint)
         self.view.cellDoubleClicked.connect(self.contain(self.make_current))
-        tool.shell.set_actions(self.widget, refresh=self.reload_view)
+        tool.shell.set_actions(
+            self.widget, refresh=self.reload_view, primary="refresh"
+        )
         self.snapshot: tuple | None = None
 
     def clear(self) -> None:

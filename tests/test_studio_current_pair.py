@@ -221,3 +221,50 @@ def test_selected_pair_when_source_changes_during_capture_or_write_fails_then_no
     with pytest.raises(RuntimeError, match="partially changed.*Undo"):
         task.apply()
     assert not task.ready()
+
+
+def test_selection_tasks_when_previewed_then_discard_button_and_text_follow_the_plan(
+    current_pair, monkeypatch
+):
+    from PythonQt import QtGui
+    from fontlabapp.studios.kerning_studio import selected_delete, selected_steal, show
+
+    f = current_pair
+    for kern in f.kerns.values():
+        kern.get = lambda pair, kern=kern: kern.values.get(pair, 0)
+    monkeypatch.setattr(
+        selected_delete, "selected_pairs", lambda: (f.package, [tuple(f.rows)])
+    )
+    plan = {
+        "edits": {"Light": {}},
+        "names": [*f.names[:2], *f.names[:2]],
+        "record": "pair",
+        "height": 250.0,
+        "value": -5,
+        "gaps": (10, 5),
+        "notices": [],
+    }
+    monkeypatch.setattr(selected_steal, "plan", lambda height, font_id: plan)
+    monkeypatch.setattr(selected_steal, "default_height", lambda package: 250.0)
+    shell = show(package=lambda: f.package, font=lambda: None, consolidated=True)
+    f.qt.owned.append(shell)
+    shell.tabs.setCurrentIndex(2)
+    task = shell.tabs.currentWidget().findChild(QtGui.QComboBox)
+
+    def discard():
+        found = shell.widget.findChildren(QtGui.QPushButton)
+        return [b for b in found if b.text() == "Discard preview" and not b.isHidden()]
+
+    said = []
+    for index in range(3):
+        task.setCurrentIndex(index)
+        assert discard() == [], task.itemText(index)
+        shell.preview_button.click()
+        said.append(shell.status.text())
+        assert len(discard()) == 1, (task.itemText(index), said[-1])
+    for index in range(3):
+        task.setCurrentIndex(index)
+        assert shell.status.text() == said[index], "the plan is still there"
+        discard()[0].click()
+        assert shell.status.text() == "Preview discarded." and discard() == []
+    assert not f.history

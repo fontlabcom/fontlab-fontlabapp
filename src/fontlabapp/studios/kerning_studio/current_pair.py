@@ -18,7 +18,7 @@ from fontlabapp.core.scripting import (
     layer_selection_api,
 )
 from fontlabapp.qt.help import set_help
-from fontlabapp.studios._kerning_ui import Panel, button
+from fontlabapp.studios._kerning_ui import Panel, bar_button
 
 TITLE = "Kern To Max"
 selection = layer_selection_api()
@@ -163,6 +163,8 @@ def run() -> dict:
 class CurrentPairPanel(Panel):
     """Preview the selected adjacent slots before applying their derived limit."""
 
+    BAR_STATUS = True
+
     def __init__(self, tool: Any) -> None:
         super().__init__(tool)
         self.stage = CurrentPairStage(tool.shell.package)
@@ -176,13 +178,11 @@ class CurrentPairPanel(Panel):
             "Sets kerning in the shown master to minus half the narrower advance width, "
             "rounded towards zero in font units. This changes the whole kerning class "
             "where one exists. More specific exceptions still take priority.",
-            label=self.subtitle,
         )
-        button(
+        discard = bar_button(
             self.widget,
-            self.layout,
             "Discard preview",
-            self.contain(self.refresh),
+            self.contain(self.discard_preview),
             help="Clears the proposed value for the selected pair without changing the font.",
         )
         tool.shell.set_actions(
@@ -192,6 +192,7 @@ class CurrentPairPanel(Panel):
             apply=self.apply,
             ready=self.stage.ready,
             dirty=self.stage.ready,
+            more=[(discard, self.stage.ready)],
             apply_label="Apply kerning",
         )
 

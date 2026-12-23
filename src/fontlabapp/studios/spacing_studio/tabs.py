@@ -19,7 +19,9 @@ from PythonQt import QtCore, QtGui
 import fontlabapp.fontui as fontui
 
 from fontlabapp.qt.help import set_help
+from fontlabapp.ui import FlyPage
 
+from .._kerning_ui import bar_button
 from .._kerning_ui import button as _button
 from .._kerning_ui import GlyphTargets, check, combo, line_edit, number_field, row, spin
 from . import APP, model
@@ -101,40 +103,44 @@ class Tab:
 
     def __init__(self, studio: Studio) -> None:
         self.studio = studio
-        self.widget = QtGui.QWidget()
-        self.layout = QtGui.QVBoxLayout(self.widget)
+        self.page = FlyPage(None, say=studio.say)
+        self.widget, self.layout = self.page.widget, self.page.process
+        #: Buttons of the tab for the action bar.
+        self.bar_list: list[Any] = []
+        #: Buttons at the end of the settings that they use.
+        self.row_list: list[Any] = []
         self.records: list[tuple[str, str | None, tuple[Any, ...]]] = []
-        glyphs = QtGui.QHBoxLayout()
+        inputs = self.page.inputs
         self.glyphs_field = _field(
-            self.widget, glyphs, "Glyphs", "A B /Aacute", GLYPHS_HELP
+            self.widget, inputs, "Glyphs", "A B /Aacute", GLYPHS_HELP
         )
         self.targets = GlyphTargets(self.glyphs_field, studio.say)
         _button(
             self.widget,
-            glyphs,
+            inputs,
             "Use font selection",
             self.take_selection,
             SELECTION_HELP,
         )
-        self.layout.addLayout(glyphs)
-        masters = QtGui.QHBoxLayout()
         self.master_box = _combo(
-            self.widget, masters, "Preview master", [], MASTER_HELP
+            self.widget, inputs, "Preview master", [], MASTER_HELP
         )
         self.master_box.currentIndexChanged.connect(
             lambda *args: self._master_changed()
         )
         self.all_masters = check(
-            self.widget, masters, "All masters", False, help=ALL_MASTERS_HELP
+            self.widget, inputs, "All masters", False, help=ALL_MASTERS_HELP
         )
+        self.write_note = QtGui.QLabel("", self.widget)
+        self.write_note.setWordWrap(True)
+        inputs.addWidget(self.write_note)
+        self.write_note.setVisible(self.WRITES)
+        inputs.addStretch(1)
+        self.controls()
         self.allow_bases = check(
-            self.widget, masters, ALLOW_BASES_LABEL, False, help=BASES_HELP
+            self.widget, self.layout, ALLOW_BASES_LABEL, False, help=BASES_HELP
         )
         self.allow_bases.setVisible(self.WRITES)
-        self.write_note = QtGui.QLabel("", self.widget)
-        masters.addWidget(self.write_note, 1)
-        self.layout.addLayout(masters)
-        self.controls()
         self.table = fontui.glyph_table(
             list(self.COLUMNS), self.widget, layer_column=True
         )
@@ -144,6 +150,22 @@ class Tab:
 
     COLUMNS: Sequence[str] = PLAN_COLUMNS
     WRITES = True  # writing tabs show the "Edit bases of auto glyphs anyway" opt-in
+
+    def bar_action(self, title: str, slot: Callable[[], Any], help: str = "") -> Any:
+        """A button of this tab in the action bar."""
+        button = bar_button(self.widget, title, slot, help)
+        self.bar_list.append(button)
+        return button
+
+    def row_action(
+        self, row: Any, title: str, slot: Callable[[], Any], help: str = ""
+    ) -> Any:
+        """A button at the end of ``row``, for a tab with several operations."""
+        button = bar_button(self.widget, title, slot, help)
+        row.addWidget(button)
+        button.show()
+        self.row_list.append(button)
+        return button
 
     def controls(self) -> None:  # pragma: no cover - overridden
         pass
@@ -181,6 +203,7 @@ class Tab:
             self.studio.say("Preview discarded. Preview again before applying changes.")
         self.records = records
         self.table.set_rows(records)
+        self.studio.shell.update_actions()
 
     def current_records(self, names: Sequence[str]) -> list[Any]:
         """Measure the listed glyphs on the chosen master."""
@@ -344,7 +367,11 @@ class SidebearingsTab(Tab):
         self.units = QtGui.QLabel("units", self.widget)
         tune.addWidget(self.units)
         self.operation.currentIndexChanged.connect(lambda *args: self.tune_mode())
-        _button(self.widget, tune, "Apply to sidebearings", self.tune)
+        self.row_action(
+            tune,
+            "Apply to sidebearings",
+            self.tune)
+        tune.addStretch(1)
         self.layout.addLayout(tune)
         equal = QtGui.QHBoxLayout()
         self.rule = _combo(
@@ -355,7 +382,11 @@ class SidebearingsTab(Tab):
             "How the left and right sidebearings become equal: both get their average, "
             "or both get the left, right, smaller or larger one.",
         )
-        _button(self.widget, equal, "Equalize sidebearings", self.equalize)
+        self.row_action(
+            equal,
+            "Equalize sidebearings",
+            self.equalize)
+        equal.addStretch(1)
         self.layout.addLayout(equal)
         centre = QtGui.QHBoxLayout()
         self.width_mode = _combo(
@@ -376,7 +407,11 @@ class SidebearingsTab(Tab):
         )
         self.width_field.setEnabled(False)
         self.width_mode.currentIndexChanged.connect(lambda *args: self.centre_mode())
-        _button(self.widget, centre, "Centre in advance", self.centre)
+        self.row_action(
+            centre,
+            "Centre in advance",
+            self.centre)
+        centre.addStretch(1)
         self.layout.addLayout(centre)
         hints = QtGui.QHBoxLayout()
         hints.addWidget(
@@ -385,8 +420,7 @@ class SidebearingsTab(Tab):
             ),
             1,
         )
-        remove = _button(
-            self.widget,
+        remove = self.row_action(
             hints,
             "Remove PostScript hints",
             self.remove_hints,
@@ -509,7 +543,11 @@ class ReferenceTab(Tab):
             "Whole units added to every copied value. Use a negative number to make the "
             "glyphs tighter than the reference.",
         )
-        _button(self.widget, copy, "Copy from reference", self.copy)
+        self.row_action(
+            copy,
+            "Copy from reference",
+            self.copy)
+        copy.addStretch(1)
         self.layout.addLayout(copy)
         sync = QtGui.QHBoxLayout()
         self.sync_master = _combo(
@@ -528,7 +566,11 @@ class ReferenceTab(Tab):
             "How the other masters follow: with exactly the same sidebearings, or with "
             "sidebearings scaled to how wide the drawing is in each master.",
         )
-        _button(self.widget, sync, "Sync sidebearings", self.sync)
+        self.row_action(
+            sync,
+            "Sync sidebearings",
+            self.sync)
+        sync.addStretch(1)
         self.layout.addLayout(sync)
         compare = QtGui.QHBoxLayout()
         self.measure = _combo(
@@ -561,17 +603,14 @@ class ReferenceTab(Tab):
             "preview master",
             "The master or layer of the reference glyph. Empty takes the preview master.",
         )
-        _button(
-            self.widget,
+        self.row_action(
             compare,
             "Compare layers",
             self.compare,
             "Measures the listed glyphs in every master and shows the result in the "
             "table. The font does not change.",
         )
-        _button(
-            self.widget,
-            compare,
+        self.bar_action(
             "Copy table",
             self.copy_table,
             "Copies the last comparison to the clipboard, ready to paste into a "
@@ -749,7 +788,10 @@ class ItalicTab(Tab):
             "Right sidebearing measured along the slant, in units. Leave the field empty "
             "to keep it.",
         )
-        _button(self.widget, line, "Apply italic spacing", self.apply)
+        self.bar_action(
+            "Apply italic spacing",
+            self.apply)
+        line.addStretch(1)
         self.layout.addLayout(line)
 
     def refresh(self) -> None:
@@ -801,17 +843,13 @@ class StringsTab(Tab):
             "Text for judging the spacing. Type characters, or glyph names with a slash "
             "such as /a.sc. Empty shows the usual HHOHO and nnono strings.",
         )
-        _button(
-            self.widget,
-            line,
+        self.bar_action(
             "Show strings",
             self.show_strings,
             "Shows the text in the preview above and lists the spacing of each glyph in "
             "it. The font does not change.",
         )
-        _button(
-            self.widget,
-            line,
+        self.bar_action(
             "Open TMetrics window",
             self.open_window,
             "Opens the same text in a separate window where you can also edit "
@@ -835,14 +873,14 @@ class StringsTab(Tab):
             box = spin(self.widget, -limit, limit, initial)
             boxes.append(row(self.widget, offset, label, box, text))
         self.minimum_box, self.maximum_box, self.offset_box = boxes
-        _button(
-            self.widget,
+        self.row_action(
             offset,
             "Preview offset",
             self.preview_offset,
             "Lists the sidebearings the glyphs would have with this offset. This is a "
             "calculation only; the font does not change.",
         )
+        offset.addStretch(1)
         self.layout.addLayout(offset)
         slider_row = QtGui.QHBoxLayout()
         self.slider = QtGui.QSlider(self.widget)

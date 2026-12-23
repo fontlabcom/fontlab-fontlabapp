@@ -8,7 +8,7 @@ from PythonQt import QtGui
 
 from fontlabapp.core.scripting import kerning_tool_backends
 from fontlabapp.qt.help import set_help
-from fontlabapp.studios._kerning_ui import Panel, button, get, line_edit
+from fontlabapp.studios._kerning_ui import Panel, bar_button, get, line_edit
 from fontlabapp.studios.kerning_studio.session import Studio
 from fontlabapp.studios.kerning_studio.tabs import GroupsTab
 
@@ -18,23 +18,30 @@ model = kerning_tool_backends().persistence
 class GroupsPanel(Panel):
     """Reuse the exact Same Kerning Groups controller and its preview route."""
 
+    BAR_STATUS = True
+
     def __init__(self, tool: Any) -> None:
         super().__init__(tool)
         self.studio = Studio(tool.shell, font=tool.font)
-        self.groups = GroupsTab(self.studio)
-        self.layout.addWidget(self.groups.widget)
-        button(
+        self.studio.say = self.say
+        self.groups = GroupsTab(self.studio, page=self.page)
+        proof = bar_button(
             self.widget,
-            self.layout,
             "Proof selected glyph",
             lambda: self.run(kerning_tool_backends().group_proof.run),
             help="Opens a proof tab with the first selected glyph and others that share its left or right kerning class. Uses the FontLab selection even if you typed a different glyph.",
         )
+        self.bar_buttons = (proof,)
+
+    def say(self, text: str) -> None:
+        """What the controller says; the bar shows it only while this panel is visible."""
+        self.studio.status = text
+        self.tool.say(text)
 
     def refresh(self) -> None:
         self.studio.preview = self.tool.preview
         if self.studio.reload():
-            self.subtitle.clear()
+            self.subtitle.setText("")
         else:
             self.subtitle.setText(self.studio.status)
 
@@ -46,11 +53,15 @@ class GroupsPanel(Panel):
 class PersistencePanel(Panel):
     """Audit explicit values with the original complete-source stale checks."""
 
+    BAR_STATUS = True
+    primary = "refresh"
+
     def __init__(self, tool: Any) -> None:
         super().__init__(tool)
         controls = QtGui.QHBoxLayout()
         self.layout.addLayout(controls)
-        self.scope = self.scope_box(controls, plain=True)
+        self.scope = self.scope_box(self.page.inputs, plain=True)
+        self.page.inputs.addStretch(1)
         self.search = line_edit(
             self.widget,
             placeholder="Search master, pair, value or reason",

@@ -229,7 +229,7 @@ class SelectionPanel(outline_panel.panel_type()):
             for item in selected.occurrences
         ):
             raise ValueError(
-                "Selected layers belong to another font; reload selection."
+                "Selected layers belong to another font; press Refresh."
             )
         layer_selection._require_foreground(selected.occurrences)
         self.current_layers = {

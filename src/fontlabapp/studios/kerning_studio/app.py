@@ -54,10 +54,8 @@ def show(
             if not consolidated or spec.title in ("Glyph pairs", "Tighten"):
                 shell.add_tab(spec)
         if consolidated:
-            from PythonQt import QtGui
             from fontlabapp.studios import TabSpec, _kerning_app
             from fontlabapp.studios._kerning_ui import (
-                button,
                 follow_apply_help,
                 task_page,
             )
@@ -121,19 +119,12 @@ def show(
             follow_apply_help(shell)
             tool.reload()
         for view in studio.views:
+            from fontlabapp.studios._kerning_ui import bar_button
+
             panel = view.__self__
             if consolidated:
-                line = QtGui.QHBoxLayout()
-                panel.layout.addLayout(line)
-                line.addWidget(
-                    QtGui.QLabel(
-                        "Choose an edit to preview it before applying.", panel.widget
-                    )
-                )
-                line.addStretch(1)
-                button(
+                discard = bar_button(
                     panel.widget,
-                    line,
                     "Discard preview",
                     studio.discard,
                     help="Drops the last proposed pair or gap change and reloads kerning from the font.",
@@ -145,9 +136,18 @@ def show(
                     apply=studio.apply_changes,
                     ready=studio.ready,
                     dirty=lambda: studio.accepted is not None,
+                    more=[
+                        *panel.bar_more,
+                        (discard, lambda: studio.accepted is not None),
+                    ],
                 )
             else:
-                shell.set_actions(panel.widget, refresh=studio.reload)
+                shell.set_actions(
+                    panel.widget,
+                    refresh=studio.reload,
+                    more=panel.bar_more,
+                    primary=None,
+                )
         shell.set_about(
             "Kerning Studio — FontLab App contributors (Apache-2.0)\n"
             "Source: https://github.com/fontlabcom/fontlab-fontlabapp\n"
@@ -222,7 +222,8 @@ def _refresh(shell: Any, studio: Studio) -> None:
             keep_ticks = pairs.ticked(visible_only=False)
             pairs.clear()
             panels["Text"].clear()
-            panels["Symmetry"].discard()
+            with panels["Symmetry"].speaking():
+                panels["Symmetry"].discard()
             for view in tool.views:
                 panel = view.__self__
                 if isinstance(panel, PairEditorPanel):
@@ -239,7 +240,8 @@ def _refresh(shell: Any, studio: Studio) -> None:
                 panel = view.__self__
                 if panel.master_input is not None:
                     panel.follow_masters()
-                panel.refresh()
+                with panel.speaking():
+                    panel.refresh()
             pairs.contain(pairs.refresh)(keep_ticks)
             text = panels["Text"]
             text.contain(lambda: text.refresh(update_preview=text.widget.isVisible()))()

@@ -12,6 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 from _cov_qt import FontModel, ufo_font
+from _studio_pages import check_pages
 from _studio_qt import assert_tabs_fit, studio_qt  # noqa: F401 - fixture
 
 
@@ -679,7 +680,10 @@ def test_text_edit_requires_show_pairs_before_any_write(studio_qt, monkeypatch):
     assert text.table.select("A V")
     text.text_field.setText("/A/W")
     text.value_field.setText("-123")
-    buttons = {b.text(): b for b in text.widget.findChildren(QPushButton)}
+    buttons = {
+        b.text(): b
+        for b in [*text.widget.findChildren(QPushButton), *text.bar_more]
+    }
     buttons["Set all pairs"].click()
     assert not pkg.writes and not pkg.history
     shell.refresh_button.click()
@@ -1553,12 +1557,31 @@ def test_pair_callback_when_pending_drafts_then_failure_keeps_cells_and_requires
         for v in shell.kerning_tool.views
         if type(v.__self__).__name__ == "PairEditorPanel"
     )
+    shell.tabs.setCurrentIndex(3)  # a hidden tab does not write to the bar
     editor.set_cell("A", "W", "Regular", "-91")
     editor.set_cell("@A", "@V", "Regular", "bad")
     staged, errors = dict(editor.staged), dict(editor.errors)
     editor.contain(lambda: (_ for _ in ()).throw(ValueError("preview target failed")))()
     assert editor.staged == staged and editor.errors == errors and not editor.ready()
     assert "preview target failed" in shell.status.text() and pkg.writes == []
+
+
+def test_pair_editor_when_reloaded_while_hidden_then_coming_back_tells_of_the_edits(
+    studio_qt, monkeypatch, history_actions
+):  # noqa: F811
+    shell, _pkg, _ = open_history_studio(studio_qt, monkeypatch, consolidated=True)
+    editor = next(
+        v.__self__
+        for v in shell.kerning_tool.views
+        if type(v.__self__).__name__ == "PairEditorPanel"
+    )
+    shell.tabs.setCurrentIndex(3)
+    editor.set_cell("A", "W", "Regular", "-91")
+    shell.tabs.setCurrentIndex(0)
+    editor.reload_view()
+    assert "Your edits" not in shell.status.text()
+    shell.tabs.setCurrentIndex(3)
+    assert "Your edits are still here" in shell.status.text()
 
 
 def test_refused_editor_when_target_returns_and_history_repeats_then_table_only_draft_survives(
@@ -1652,3 +1675,35 @@ def test_history_when_pair_read_fails_after_partial_draft_then_apply_stays_disab
         and "partial pair read failed" in shell.status.text()
     )
     assert pkg.writes == [] and pkg.history == []
+
+
+def test_kerning_studio_when_opened_then_fly_areas_and_no_own_apply_or_refresh(ks):
+    tabs = _tabs(ks)
+    check_pages(ks.shell, tabs, ["inputs process"] * len(tabs))
+
+
+def test_glyph_pairs_when_nothing_staged_then_no_discard_button_else_it_says_so(
+    studio_qt, monkeypatch, history_actions
+):  # noqa: F811
+    from PySide6.QtWidgets import QPushButton
+
+    shell, pkg, _ = open_history_studio(studio_qt, monkeypatch, consolidated=True)
+    studio = shell.kerning_studio
+
+    def discard():
+        found = shell.widget.findChildren(QPushButton)
+        return [b for b in found if b.text() == "Discard preview" and not b.isHidden()]
+
+    assert discard() == []
+    panel = next(
+        v.__self__ for v in studio.views if type(v.__self__).__name__ == "GlyphPairsTab"
+    )
+    shell.tabs.setCurrentWidget(panel.widget)
+    panel.show_glyph("A")
+    panel.table.select("A W")
+    panel.value_field.setText("-77")
+    assert panel.set_value() and shell.status.text().startswith("Preview only.")
+    (button,) = discard()
+    button.click()
+    assert shell.status.text() == "Preview discarded." and discard() == []
+    assert pkg.writes == []

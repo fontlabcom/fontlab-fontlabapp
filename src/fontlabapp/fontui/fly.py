@@ -204,10 +204,11 @@ class FlyWidget(Owned):
 
     def _drop_half_built(self) -> None:
         """Close what a failed ``build`` left. Its own error is the one to report."""
-        try:
-            self.close()
-        except Exception:  # noqa: BLE001 - see above
-            self.widget.hide()
+        for close in (self.close, lambda: FlyWidget.close(self)):
+            try:  # a ``close`` of the script may need what ``build`` did not make
+                return close()
+            except Exception:  # noqa: BLE001 - see above
+                self.widget.hide()
 
     # --- the frame -------------------------------------------------------------------
     def _build_frame(self) -> None:
@@ -365,8 +366,9 @@ class FlyWidget(Owned):
             return
         from .ttext import TText
 
-        self._shown_font = self.font
-        self.set_preview(TText(self._shown_font, self.preview_box, mode=self.preview_kind))
+        font = self.font
+        self.set_preview(TText(font, self.preview_box, mode=self.preview_kind))
+        self._shown_font = font
 
     def _follow_font(self) -> None:
         """Before Refresh: the preview made here shows the font that is current now."""
@@ -375,8 +377,8 @@ class FlyWidget(Owned):
             return
         new = self.font
         if new is not None and not _same_font(old, new):
-            self._shown_font = new
             self.preview.set_font(new)
+            self._shown_font = new
 
     def _insert(self, built: Any, title: str) -> None:
         _tab_page(built)  # built inside the fly, so only now is it a tab page
@@ -480,6 +482,7 @@ class FlyWidget(Owned):
         """Own ``child``: an ``Owned`` closes with the fly. Return its widget."""
         if isinstance(child, Owned):
             self.children.append(child)
+            child._say_error = child._say_error or self._say_error
             return child.widget
         return child
 
@@ -532,7 +535,7 @@ class FlyWidget(Owned):
         more = [item[0] if isinstance(item, tuple) else item for item in more]
         for button in more:
             if self.action_bar.indexOf(button) >= 0:
-                if button is not primary:
+                if button is not primary and button is not self._last_in_bar():
                     continue  # bound again: the button keeps its place
                 self.action_bar.removeWidget(button)
             place = self.action_bar.indexOf(self.refresh_button)
@@ -555,6 +558,11 @@ class FlyWidget(Owned):
             button.hide()
             set_help(button, "In the action bar", "Use the button at the bottom.")
         self._update_actions()
+
+    def _last_in_bar(self) -> Any:
+        """The button at the end when it is not Apply: a main button from ``more=``."""
+        bar = self.action_bar
+        return bar.itemAt(value(bar, "count") - 1).widget()
 
     def update_actions(self) -> None:
         """Ask ``ready`` again, for example after an option of the current tab changed."""
@@ -679,6 +687,7 @@ class FlyWidget(Owned):
         It takes the place of the preview that was there, which is closed.
         """
         self._drop_preview(preview)
+        self._shown_font = None  # the owner of this preview follows the font
         self.preview = preview
         index = max(self.preview_layout.indexOf(self.preview_foot), 0)
         self.preview_layout.insertWidget(index, self.embed(preview), 1)

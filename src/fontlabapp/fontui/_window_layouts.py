@@ -275,7 +275,7 @@ def _show_proof(window: Any, view: Any) -> None:
     def follow(*args: Any) -> None:  # after Refresh another font can be the current one
         font = current_font()
         if font is not None:
-            view.font = font
+            view.set_font(font)
             view.refresh()
 
     fly.connect(window.text.textChanged, show)

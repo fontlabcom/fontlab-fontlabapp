@@ -48,6 +48,9 @@ def flags(values: list[float | None], threshold: float) -> list[str]:
 
 
 class MastersPanel(Panel):
+    BAR_STATUS = True
+    primary = "refresh"
+
     def __init__(self, tool: Tool) -> None:
         super().__init__(tool)
         controls = QtGui.QHBoxLayout()

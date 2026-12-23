@@ -8,6 +8,7 @@ from PythonQt import QtGui
 
 from fontlabapp.core.scripting import advance_widths_backends, _native_id, spacing_offset_backends
 from fontlabapp.qt.help import set_help
+from fontlabapp.studios._kerning_ui import bar_button
 
 #: Original button text: the preview button text in the window and the planning method.
 ACTIONS = {
@@ -73,6 +74,7 @@ class Staged:
         self.studio = panel.studio
         self.request: Any = None
         self.accepted: Any = None
+        self.listed: Any = None  # the rows of the last preview, also of a refused one
         self.action = next(
             (
                 getattr(panel, method)
@@ -116,6 +118,7 @@ class Staged:
         options = {"all_masters": panel.every_master(), "masters": masters}
         rows = studio.plan(planner, names, **options)
         panel.show_rows(rows)
+        self.listed = panel.records
         if names and studio.preview is not None:
             studio.preview.set_text("/" + "/".join(names))
         backend = advance_widths_backends()
@@ -157,6 +160,11 @@ class Staged:
         except ValueError:
             return False
 
+    def discardable(self) -> bool:
+        """True while the table lists a preview, accepted or refused."""
+        records = self.panel.records
+        return self.accepted is not None or bool(records and records is self.listed)
+
     def apply(self) -> bool:
         if not self.ready():
             raise ValueError("Preview the current controls before applying changes.")
@@ -187,30 +195,22 @@ def bind(studio: Any) -> None:
     for view in studio.views:
         panel = view.__self__
         if not panel.WRITES:
-            shell.set_actions(
-                panel.widget,
-                refresh=studio.reload,
-                preview=panel.show_strings,
-                in_tab=("preview",),
-            )
-            for button in buttons(panel.layout):
+            for button in panel.bar_list:
                 if value(button.text) == "Open TMetrics window":
                     button.clicked.disconnect()
                     shell.connect(
                         button.clicked, lambda *args, panel=panel: open_window(panel)
                     )
-            line = QtGui.QHBoxLayout()
-            panel.layout.addLayout(line)
-            raw = QtGui.QPushButton("Open raw spacing preview", panel.widget)
-            set_help(raw, "Open raw spacing preview", RAW_HELP)
-            line.addWidget(raw)
+            raw = bar_button(
+                panel.widget, "Open raw spacing preview", lambda: None, RAW_HELP
+            )
             shell.connect(
                 raw.clicked,
                 lambda *args, panel=panel: panel.guard(lambda: open_raw(panel)),
             )
-            selection = QtGui.QPushButton("Preview selected layers", panel.widget)
-            set_help(selection, "Preview selected layers", SELECTED_HELP)
-            line.addWidget(selection)
+            selection = bar_button(
+                panel.widget, "Preview selected layers", lambda: None, SELECTED_HELP
+            )
             shell.connect(
                 selection.clicked, lambda *args, panel=panel: selected_offset(panel)
             )
@@ -221,6 +221,18 @@ def bind(studio: Any) -> None:
             panel.table.row_selected.disconnect(panel.row_chosen)
             panel.table.row_selected.connect(
                 lambda name, layer=None, panel=panel: show_layer(panel, name, layer)
+            )
+            panel.bar_list += [raw, selection]
+            strings = next(
+                b for b in panel.bar_list if value(b.text) == "Show strings"
+            )
+            shell.set_actions(
+                panel.widget,
+                refresh=studio.reload,
+                preview=panel.show_strings,
+                in_tab=("preview",),
+                more=panel.bar_list,
+                primary=strings,
             )
             continue
         staged = panel.staged = Staged(panel)
@@ -236,7 +248,7 @@ def bind(studio: Any) -> None:
                 )
             elif isinstance(field, QtGui.QCheckBox):
                 shell.connect(field.toggled, lambda *args: shell._update_actions())
-        for button in buttons(panel.layout):
+        for button in panel.bar_list + panel.row_list:
             original = value(button.text)
             if original in ACTIONS:
                 title, method = ACTIONS[original]
@@ -250,10 +262,14 @@ def bind(studio: Any) -> None:
                         owner.choose(action)
                     ),
                 )
-        revert = QtGui.QPushButton("Discard preview", panel.widget)
-        set_help(revert, "Discard preview", DISCARD_HELP)
-        panel.layout.addWidget(revert)
-        shell.connect(revert.clicked, lambda *args, owner=staged: owner.revert())
+        revert = bar_button(
+            panel.widget, "Discard preview", staged.revert, DISCARD_HELP
+        )
+        panel.bar_list.append(revert)
+        shown = [
+            (b, staged.discardable) if b is revert else b
+            for b in panel.bar_list
+        ]
         shell.set_actions(
             panel.widget,
             refresh=studio.reload,
@@ -262,6 +278,7 @@ def bind(studio: Any) -> None:
             ready=staged.ready,
             dirty=lambda: False,
             in_tab=("preview",),
+            more=shown,
         )
 
 

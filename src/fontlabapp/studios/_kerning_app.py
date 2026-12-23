@@ -143,14 +143,20 @@ def bind_actions(shell: Any, tool: Tool) -> None:
         panel = view.__self__
         if panel.widget in getattr(shell, "_actions", {}):
             continue
+        from ._kerning_ui import reloader
+
         apply = getattr(panel, "apply", None)
+        main = getattr(panel, "bar_buttons", ())
+        more = (*getattr(panel, "extra_buttons", ()), *main)
         shell.set_actions(
             panel.widget,
-            refresh=tool.reload,
+            refresh=reloader(shell, tool),
             apply=apply,
             ready=getattr(panel, "ready", None),
             apply_label=getattr(panel, "ACTION", "Apply Changes"),
             replaces=getattr(panel, "footer_twins", ()),
+            more=more,
+            primary=main[-1] if main else getattr(panel, "primary", "apply"),
         )
 
 

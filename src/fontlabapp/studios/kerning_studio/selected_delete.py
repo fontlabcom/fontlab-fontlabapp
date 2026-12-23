@@ -11,7 +11,7 @@ from time import monotonic
 from typing import Any
 from fontlabapp.core import scripting
 from fontlabapp.qt.help import set_help
-from fontlabapp.studios._kerning_ui import Panel, button
+from fontlabapp.studios._kerning_ui import Panel, bar_button
 
 TITLE = "Delete Kerning Pair From All Masters"
 selection = scripting.layer_selection_api()
@@ -165,6 +165,8 @@ def run() -> dict:
 class DeletePanel(Panel):
     """Display every affected pair/master and retain overriding exceptions."""
 
+    BAR_STATUS = True
+
     def __init__(self, tool: Any) -> None:
         super().__init__(tool)
         self.stage = DeleteStage(tool.shell.package)
@@ -178,18 +180,16 @@ class DeletePanel(Panel):
             "Lists the kerning to remove for each adjacent pair in the selection, "
             "using classes where available. Deleting a class pair affects all its members. "
             "More specific exceptions stay in the font.",
-            label=self.subtitle,
         )
         set_help(
             self.grid.filter_box,
             "Filter",
             "Find a pair or master in the list. Deletion still includes hidden rows.",
         )
-        button(
+        discard = bar_button(
             self.widget,
-            self.layout,
             "Discard preview",
-            self.contain(self.refresh),
+            self.contain(self.discard_preview),
             help="Clears the list of pairs to delete without changing the font.",
         )
         tool.shell.set_actions(
@@ -199,6 +199,7 @@ class DeletePanel(Panel):
             apply=self.apply,
             ready=self.stage.ready,
             dirty=self.stage.ready,
+            more=[(discard, self.stage.ready)],
             apply_label="Delete in all masters",
         )
 

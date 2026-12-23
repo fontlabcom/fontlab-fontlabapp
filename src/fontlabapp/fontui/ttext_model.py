@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass, field, replace
+from itertools import groupby
 from typing import Any
 from unicodedata import bidirectional
 
@@ -171,14 +172,39 @@ def _tokens(text: str, known: Sequence[str]) -> Iterator[tuple[str, str | None, 
         i = end
 
 
-def _starts_rtl(lines: Iterable[Line]) -> bool:
-    """True when the first letter with a direction is Hebrew, Arabic or alike."""
-    for line in lines:
-        for token, _layer, is_name in _tokens(line.text, ()):
-            kind = "" if is_name else bidirectional(token)
-            if kind in ("L", "R", "AL"):
-                return kind != "L"
+def _starts_rtl(line: Line) -> bool:
+    """True when the first letter with a direction is Hebrew, Arabic or alike.
+
+    Glyph names have no direction here.
+    """
+    for token, _layer, is_name in _tokens(line.text, ()):
+        kind = "" if is_name else bidirectional(token)
+        if kind in ("L", "R", "AL"):
+            return kind != "L"
     return False
+
+
+def _by_direction(chars: Sequence[str]) -> Iterator[tuple[bool, list[str]]]:
+    """``(rtl, characters)`` parts of a right-to-left line: Latin words and numbers stay as they are.
+
+    Marks and spaces go with the letters around them, or with the line. This is
+    not the full Unicode bidirectional algorithm.
+    """
+    kinds = [bidirectional(char) for char in chars]
+    fixed = [
+        True if kind in ("R", "AL") else False if kind in ("L", "EN", "AN") else None
+        for kind in kinds
+    ]
+    after, following = True, []
+    for rtl in reversed(fixed):
+        after = after if rtl is None else rtl
+        following.append(after)
+    before, parts = True, []
+    for char, rtl, after in zip(chars, fixed, reversed(following), strict=True):
+        before = before if rtl is None else rtl
+        parts.append((before or after if rtl is None else rtl, char))
+    for rtl, part in groupby(parts, key=lambda item: item[0]):
+        yield rtl, [char for _rtl, char in part]
 
 
 def parse_line(
@@ -231,21 +257,21 @@ class TTextModel:
     status: str = ""
     selected: int | None = None
     current: str | None = None  # the layer of lines without one
-    fixed_direction: bool = False  # else the first strong character decides
+    fixed_direction: bool = False  # else the first strong character of a line decides
     generation: int = 0  # grows when the remembered reads are dropped
     _reads: dict[str | None, FontReads] = field(default_factory=dict, repr=False)
     _outlines: dict[Any, Any] = field(default_factory=dict, repr=False)
     _runs: list[TMetricsModel] = field(default_factory=list, repr=False)
+    _rtl: tuple[bool, ...] = ()  # of each line, set by ``reshape``
 
     @property
     def text(self) -> str:
         return "\n".join(line.text for line in self.lines)
 
     @property
-    def rtl(self) -> bool:
-        if self.fixed_direction or self.settings.direction == "rtl":
-            return self.settings.direction == "rtl"
-        return _starts_rtl(self.lines)
+    def _given_direction(self) -> bool:
+        """True when a script set the direction of all lines."""
+        return self.fixed_direction or self.settings.direction == "rtl"
 
     @property
     def cells(self) -> tuple[Cell, ...]:
@@ -261,8 +287,18 @@ class TTextModel:
 
     def forget(self) -> None:
         """Drop every remembered read: the font may have changed."""
-        if None in self._reads:
-            self._reads[None].reset()
+        reads = self._reads.get(None)
+        self._drop_reads()
+        if reads is not None:
+            reads.reset()
+
+    def set_font(self, font: Any) -> None:
+        """Read another font from now on. The old one may be closed, so nothing asks it."""
+        self.font, self.current = font, None
+        self.lines = tuple(replace(i, layer=None, layers=()) for i in self.lines)
+        self._drop_reads()
+
+    def _drop_reads(self) -> None:
         self._reads.clear()
         self._outlines.clear()
         self.generation += 1
@@ -284,10 +320,12 @@ class TTextModel:
         default = getattr(self._reads_for(None), "defaultLayerName", None)
         return None if wanted == default else wanted
 
-    def _run(self, layer: str | None, is_names: bool, tokens: list[str]) -> Any:
+    def _run(
+        self, layer: str | None, is_names: bool, tokens: list[str], rtl: bool
+    ) -> Any:
         text = "".join(f"/{t} " for t in tokens) if is_names else "".join(tokens)
         model = TMetricsModel(self._reads_for(layer), layer=layer)
-        direction = "rtl" if self.rtl else "ltr"
+        direction = "rtl" if rtl else "ltr"
         model.settings = replace(self.settings, text=text, direction=direction)
         with model.outline_scope(self._outlines):
             model.reshape()
@@ -310,6 +348,15 @@ class TTextModel:
                 joined.append((layer, is_names, tokens))
         return joined
 
+    def _directed(self, is_names: bool, tokens: list[str], rtl: bool) -> Iterator[Any]:
+        """``(is_names, tokens, rtl)`` parts of a run that go in one direction."""
+        if is_names or not rtl or self._given_direction:
+            yield is_names, tokens, rtl
+            return
+        for part_rtl, part in _by_direction(tokens):
+            named = _is_names_run("".join(part))  # shaping would read "/A" as a name
+            yield named, self._char_names(part) if named else part, part_rtl
+
     def _char_names(self, chars: Iterable[str]) -> list[str]:
         """Glyph names of ``chars``; an unencoded one shows as its missing ``uniXXXX``."""
         reads = self._reads_for(None)
@@ -329,6 +376,10 @@ class TTextModel:
         if shared is not None and shared.master_changed():
             self.forget()
         self.placed, self._runs, notes = (), [], []
+        given = self.settings.direction == "rtl"
+        self._rtl = tuple(
+            given if self._given_direction else _starts_rtl(line) for line in self.lines
+        )
         self.metrics = read_metrics(self.font)
         self.top, self.bottom = self.metrics.top, self.metrics.bottom
         if self.font is None:
@@ -337,13 +388,15 @@ class TTextModel:
         known = self.known_layers()
         placed: list[Placed] = []
         for number, line in enumerate(self.lines):
-            runs = []
+            runs, rtl = [], self._rtl[number]
             for layer, is_names, tokens in self._joined(parse_line(line, known)):
                 if layer is not None and layer not in known:
                     notes.append(f"Layer {layer} is not in this font")
-                runs.append(self._run(self._resolve(layer), is_names, tokens))
+                shown = self._resolve(layer)
+                for part in self._directed(is_names, tokens, rtl):
+                    runs.append(self._run(shown, *part))
             x = 0.0
-            for model in reversed(runs) if self.rtl else runs:
+            for model in reversed(runs) if rtl else runs:
                 for note in model.status.split("; "):
                     note = note.partition(_DEFAULT_ONLY)[0]
                     if note not in notes:
@@ -415,14 +468,15 @@ class TTextModel:
         """``(line, glyphs)`` per row for rows of at most ``width`` font units."""
         rows: list[tuple[int, list[Placed]]] = []
         for number, items in enumerate(lines):
-            order = items[::-1] if self.rtl else items
+            rtl = self._rtl[number]
+            order = items[::-1] if rtl else items
             split: dict[int, list[Placed]] = {0: []}
             spaces = [i.name in _SPACES for i in order]
             broken = _wrap([i.span for i in order], width, spaces)
             for item, row in zip(order, broken, strict=True):
                 split.setdefault(row, []).append(item)
             for row in split.values():
-                rows.append((number, row[::-1] if self.rtl else row))
+                rows.append((number, row[::-1] if rtl else row))
         return rows
 
     def _fit(self, lines: list[list[Placed]], width: float, height: float) -> float:
@@ -468,12 +522,12 @@ class TTextModel:
         top = MARGIN + max((tall - content) / 2, 0.0) - scroll
         where: dict[int, tuple[float, float]] = {}
         baselines = []
-        for number, (_, items) in enumerate(rows):
+        for number, (line, items) in enumerate(rows):
             baseline = top + number * step + self.top * scale
             baselines.append(baseline)
             start = min((i.x for i in items), default=0.0)
             row_width = sum(i.span for i in items) * scale
-            left = width - MARGIN - row_width if self.rtl else MARGIN
+            left = width - MARGIN - row_width if self._rtl[line] else MARGIN
             for item in items:
                 where[id(item)] = (left + (item.x - start) * scale, baseline)
         return TextLayout(
@@ -527,9 +581,9 @@ class TTextModel:
     def _line_end(self, first: bool) -> int:
         """The glyph that is read first or last. ``placed`` runs from left to right."""
         last = len(self.placed) - 1
-        if not self.rtl:
-            return 0 if first else last
         line = self.placed[0 if first else last].line
+        if not self._rtl[line]:
+            return 0 if first else last
         found = [i for i, item in enumerate(self.placed) if item.line == line]
         return found[-1] if first else found[0]
 
@@ -542,8 +596,9 @@ class TTextModel:
             first, second = self.placed[index], self.placed[index + 1]
             if first.line != second.line:
                 continue
-            if self.rtl:
+            rtl = self._rtl[first.line]
+            if rtl:
                 first, second = second, first
             if first.name == left and second.name == right:
-                return index if self.rtl else index + 1
+                return index if rtl else index + 1
         return None

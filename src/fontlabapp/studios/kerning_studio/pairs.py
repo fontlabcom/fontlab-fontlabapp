@@ -12,7 +12,7 @@ from fontlabapp.core.scripting import kerning_editor_api
 
 from fontlabapp.qt.help import set_help
 from fontlabapp.studios._kerning import ERRORS
-from fontlabapp.studios._kerning_ui import Panel, button, combo, get, line_edit, row
+from fontlabapp.studios._kerning_ui import Panel, bar_button, button, combo, get, line_edit, row
 
 model = kerning_editor_api()
 
@@ -32,6 +32,8 @@ def write_kerning(package: Any, edits: dict) -> None:
 class PairEditorPanel(Panel):
     """Editable master cells retain explicit zero, absence and side-specific classes."""
 
+    BAR_STATUS = True
+
     ACTION = "Apply pairs"
 
     def __init__(self, tool: Any) -> None:
@@ -42,11 +44,10 @@ class PairEditorPanel(Panel):
         self.draft_target = None
         self.table_masters: tuple[str, ...] = ()
         self.slot_error = ""
-        glyphs = QtGui.QHBoxLayout()
-        self.layout.addLayout(glyphs)
+        inputs = self.page.inputs
         self.glyph_field = row(
             self.widget,
-            glyphs,
+            inputs,
             "Glyph",
             line_edit(
                 self.widget,
@@ -56,9 +57,8 @@ class PairEditorPanel(Panel):
             "Lists pairs for the first selected glyph or the current glyph, including "
             "its kerning classes. To see another glyph, type its name and use Refresh.",
         )
-        self.revert_button = button(
+        self.revert_button = bar_button(
             self.widget,
-            glyphs,
             "Revert edits",
             self.contain(self.revert),
             help="Discards all unapplied edits in this table and reloads the pairs from the font.",
@@ -76,20 +76,17 @@ class PairEditorPanel(Panel):
             "Edit kerning in each master’s column, rounded to whole font units. "
             "Clear a cell to delete the pair in that master, or enter 0 to keep a zero value. "
             "Apply writes all bold values and deletions in one Undo step.",
-            label=self.subtitle,
         )
-        line = QtGui.QHBoxLayout()
-        self.layout.addLayout(line)
         self.side = row(
             self.widget,
-            line,
+            inputs,
             "Order",
             combo(self.widget, ["Glyph + partner", "Partner + glyph"]),
             "Choose whether the new partner comes before or after the glyph in the pair.",
         )
         self.partner = row(
             self.widget,
-            line,
+            inputs,
             "Partner",
             line_edit(self.widget, placeholder="Glyph or @class"),
             "Type a glyph name or a kerning class with an @ prefix. "
@@ -97,12 +94,13 @@ class PairEditorPanel(Panel):
         )
         self.add_button = button(
             self.widget,
-            line,
+            inputs,
             "Add row",
             self.contain(self.add_row),
             help="Adds the pair to the table. Enter a value in each master you want to "
             "change before applying. Existing pairs keep their values.",
         )
+        inputs.addStretch(1)
         self.partner.returnPressed.connect(self.contain(self.add_row))
         self.table.itemChanged.connect(self.contain(self.cell_edited))
         self.table.currentCellChanged.connect(
@@ -115,6 +113,7 @@ class PairEditorPanel(Panel):
             apply=self.apply,
             ready=self.ready,
             dirty=lambda: bool(self.staged or self.errors),
+            more=[self.revert_button],
             apply_label=self.ACTION,
         )
 
@@ -140,14 +139,19 @@ class PairEditorPanel(Panel):
             self.clear()
         self.history_stale = True
         self.slot_error = str(error)
-        self.tool.say(f"Error: {error} Use Refresh to scan again.")
+        self.error = f"Error: {error} Use Refresh to scan again."
+        self.tool.say(self.error)
 
     def refresh(self) -> None:
         if self.staged or self.errors or self.history_stale:
-            self.tool.say(
+            # ``error`` also tells a user who comes back to this tab later.
+            self.error = (
                 "Your edits are still here. Use Preview Changes to compare them with the font "
                 "or Revert edits to discard them."
             )
+            if not (self.staged or self.errors or self.rows) and self.slot_error:
+                self.error = f"Error: {self.slot_error} Use Refresh to scan again."
+            self.tool.say(self.error)
             return
         glyph = get(self.glyph_field.text).strip()
         self.snapshot = (

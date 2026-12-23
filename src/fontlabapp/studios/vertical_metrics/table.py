@@ -130,7 +130,11 @@ class SelectedDiagram(Diagram):
     def paintEvent(self, event: Any) -> None:
         super().paintEvent(event)
         if self.paint_error:
-            self.owner.status.setText("Check the values in the metrics table.")
+            # The edit that broke the table has already named the error in the bar.
+            status = self.owner.status
+            getattr(status, "keep", status.setText)(
+                "Check the values in the metrics table."
+            )
 
     def draw(self, painter: Any, width: float, height: float) -> None:
         rows = self.owner.rows()
@@ -251,6 +255,8 @@ class MetricsTablePanel(_shared.EditPanel):
             for row, (_, values) in enumerate(self.values)
             for col, value in enumerate(values)
         )
+
+    revertible = dirty
 
     def edited(self) -> None:
         self.changes = []

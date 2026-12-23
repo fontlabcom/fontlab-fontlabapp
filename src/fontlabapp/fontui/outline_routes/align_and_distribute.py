@@ -380,7 +380,7 @@ class GeometryPanel(outline_panel.panel_type()):
             for item in selection.occurrences
         ):
             raise ValueError(
-                "Selected layers belong to another font; reload selection."
+                "Selected layers belong to another font; press Refresh."
             )
 
     def capture_layers(self) -> Any:

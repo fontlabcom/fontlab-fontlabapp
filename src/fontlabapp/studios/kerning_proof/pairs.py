@@ -11,14 +11,14 @@ from fontlabapp.core.scripting import kerning_selection_api
 from fontlabapp.qt.help import set_help
 
 from fontlabapp.studios._kerning_ui import (
+    BarText,
     Panel,
-    button,
+    bar_button,
     combo,
     get,
     line_edit,
     row,
     spin,
-    label,
 )
 
 
@@ -34,11 +34,17 @@ def write_kerning(package: Any, edits: dict) -> None:
 class PairsPanel(Panel):
     """Read effective values, then stage only checked explicit glyph pairs."""
 
+    BAR_STATUS = True
+
+    def own_text(self) -> str:
+        return self.count_label.text()
+
     def __init__(self, tool: Any, text: str = "") -> None:
         super().__init__(tool)
+        inputs = self.page.inputs
         self.text = row(
             self.widget,
-            self.layout,
+            inputs,
             "Text",
             line_edit(self.widget, text, "Words or glyph names such as /A/V"),
             "Starts with up to 60 selected glyphs. Lists each neighbouring pair once per text, skipping unknown glyphs and word breaks. "
@@ -64,12 +70,14 @@ class PairsPanel(Panel):
         )
         self.scope = row(
             self.widget,
-            line,
+            inputs,
             "Masters",
             combo(self.widget, [f"Current master ({tool.current})", "All masters"]),
             "Applies the ticked pairs to the master active when you opened this window "
             "or to every master. The table always shows all masters.",
         )
+        inputs.addStretch(1)
+        line.addStretch(1)
         self.grid = self.table(["Pair", *tool.masters], self.row_chosen)
         self.grid.proxy.setSortRole(QtCore.Qt.UserRole)
         self.fit_pairs = True
@@ -90,13 +98,9 @@ class PairsPanel(Panel):
         self.pairs: list = []
         self.source_text = ""
         self.filling = False
-        summary = QtGui.QHBoxLayout()
-        self.layout.addLayout(summary)
-        self.count_label = label(self.widget, summary)
-        summary.setStretch(0, 1)
-        button(
+        self.count_label = BarText(self)
+        discard = bar_button(
             self.widget,
-            summary,
             "Discard preview",
             self.discard,
             "Cancels the preview and ticks all pairs from the text again. The font stays unchanged.",
@@ -117,12 +121,14 @@ class PairsPanel(Panel):
             apply=self.apply,
             ready=self.ready,
             dirty=lambda: self.accepted is not None,
+            more=[(discard, lambda: self.accepted is not None)],
         )
         self.reload_view()
 
     def clear(self) -> None:
         self.snapshot, self.accepted, self.values, self.pairs = None, None, {}, []
         self.grid.set_rows([])
+        self.subtitle.setText("Press Refresh to list the pairs.")
 
     def refresh(self, keep_ticks: list | None = None) -> None:
         self.clear()
@@ -172,7 +178,7 @@ class PairsPanel(Panel):
             self.grid.view.resizeColumnToContents(0)
             self.fit_pairs = False
         self.subtitle.setText(
-            "Apply overrides class kerning for the ticked glyph pairs."
+            ""
             if pairs
             else "Type at least two adjacent glyphs, then press Refresh."
         )
@@ -199,6 +205,9 @@ class PairsPanel(Panel):
         cells = sum(len(pairs) for pairs in edits.values())
         self.count_label.setText(
             f"Pairs ticked  {len(self.ticked())} of {self.grid.proxy.rowCount()} · Values to set  {cells}"
+            " · Apply overrides class kerning"
+            if self.pairs
+            else self.subtitle.text()
         )
         self.update_footer()
 
@@ -266,8 +275,9 @@ class PairsPanel(Panel):
 
     def failed(self, error: BaseException) -> None:
         self.clear()
-        self.tool.say(f"Kerning Proof: {error}. Use Refresh.")
-        self.subtitle.setText(self.tool.status)
+        self.error = f"Kerning Proof: {error}. Use Refresh."
+        self.subtitle.setText(self.error)
+        self.tool.say(self.error)
 
     def discard(self) -> None:
         self.accepted = None

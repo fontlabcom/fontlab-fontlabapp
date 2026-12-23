@@ -124,6 +124,7 @@ def validate_pair(
     if master not in tuple(package.masters):
         raise ValueError(f"Unknown kerning master: {master}")
     if groups is None:
+        stop_background_save()
         groups = dict(package.kerning(master).groups.items())
     for side, encoded in enumerate(pair):
         name, mode = native_side(encoded)

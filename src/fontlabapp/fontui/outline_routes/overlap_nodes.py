@@ -197,7 +197,7 @@ class SelectionPanel(outline_panel.panel_type()):
             for item in selected.occurrences
         ):
             raise ValueError(
-                "Selected layers belong to another font; reload selection."
+                "Selected layers belong to another font; press Refresh."
             )
         self._bind_backgrounds(selected.occurrences)
         self._slots = tuple(

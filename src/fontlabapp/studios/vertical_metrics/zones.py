@@ -39,7 +39,7 @@ from PythonQt import QtGui
 from fontlabapp.qt.help import set_help
 
 from .._kerning import ERRORS, Tool
-from .._kerning_ui import button, combo, get, row
+from .._kerning_ui import bar_button, button, combo, get, row
 from . import _shared
 from ._shared import MasterTable
 
@@ -248,7 +248,7 @@ class ZonesPanel(_shared.EditPanel):
         self.master = combo(self.widget, [], _shared.keep(self, self.choose))
         row(
             self.widget,
-            self.layout,
+            self.page.inputs,
             "Master",
             self.master,
             "Shows this master’s zones. Switching masters keeps your edits. "
@@ -293,8 +293,7 @@ class ZonesPanel(_shared.EditPanel):
             "Replaces all zones in the displayed master’s list using the bounds of o and O. "
             "Only overshoots beyond the baseline, x-height or cap height produce zones.",
         )
-        suggestions = QtGui.QHBoxLayout()
-        self.layout.addLayout(suggestions)
+        edits.addStretch(1)
         self.scope = combo(
             self.widget,
             ["Current master", "All masters"],
@@ -302,15 +301,15 @@ class ZonesPanel(_shared.EditPanel):
         )
         row(
             self.widget,
-            suggestions,
+            self.page.inputs,
             "Measure",
             self.scope,
             "Measure the master active in the font at the last refresh, or all masters. "
             "Changing scope discards measured suggestions and keeps manual edits.",
         )
-        button(
+        self.page.inputs.addStretch(1)
+        merge = bar_button(
             self.widget,
-            suggestions,
             "Merge overshoots",
             _shared.keep(self, self.overshoots),
             "Measures H and O for baseline and cap zones, x and o for x-height. "
@@ -329,6 +328,7 @@ class ZonesPanel(_shared.EditPanel):
             "Shows which zones the last measurement added or replaced in each master. "
             "Widths in font units are positive above the line and negative below.",
         )
+        self.extra_buttons = (merge,)
         self.actions(
             "Discards zone edits and suggestions for all masters and reads their zones from the font."
         )
@@ -343,6 +343,9 @@ class ZonesPanel(_shared.EditPanel):
     def dirty(self) -> bool:
         return self.invalid or bool(self.editor and self.editor.pending())
 
+    def revertible(self) -> bool:
+        return self.dirty() or bool(self.measured)
+
     def clear(self) -> None:
         self.editor, self.measured = None, {}
         self.invalid = False
@@ -350,6 +353,7 @@ class ZonesPanel(_shared.EditPanel):
         self.grid.set_rows([])
         self.suggested.set_rows([])
         self.can_apply = False
+        self.status.setText("")
 
     def refresh(self) -> None:
         self.clear()
@@ -588,8 +592,8 @@ class ZonesPanel(_shared.EditPanel):
             warning = str(error)
         else:
             warning = self.tool.status if self.tool.status != success else ""
-        if warning:
-            self.tool.say(f"{success} · Refresh failed. {warning}")
+        # The reload wrote the count of the tab; end with what was done.
+        self.tool.say(f"{success} · Refresh failed. {warning}" if warning else success)
 
 
 __all__ = ["GLYPHS", "RULES", "Suggestion", "ZonesPanel", "measure", "merge", "missing", "overshoot_zone",

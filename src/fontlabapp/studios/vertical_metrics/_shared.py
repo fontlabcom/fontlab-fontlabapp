@@ -22,7 +22,7 @@ from PythonQt import QtCore, QtGui
 
 from fontlabapp.core.scripting import vertical_metrics_backends
 
-from .._kerning_ui import Panel, SortItem, button, label as text_label
+from .._kerning_ui import CountText, Panel, SortItem, bar_button
 from . import LABEL
 
 
@@ -57,12 +57,16 @@ def keep(panel: Any, slot: Callable[..., Any]) -> Callable[..., Any]:
 
     ``Panel.contain`` clears the tab on an error, which suits a failed read
     but would drop staged edits on one bad cell; edit slots use this instead.
+    After a slot that said nothing the bar shows the current count.
     """
 
     def edit(*args: Any) -> Any:
+        panel.tool.status = ""
         try:
             return panel.run(lambda: slot(*args))
         finally:
+            if not panel.tool.status:
+                panel.status.show()
             panel.update_footer()
 
     return edit
@@ -71,23 +75,40 @@ def keep(panel: Any, slot: Callable[..., Any]) -> Callable[..., Any]:
 class EditPanel(Panel):
     """Keep edits on the tab until the designer applies or reverts them."""
 
+    BAR_STATUS = QUIET_SUBTITLE = True
+    #: More buttons of the tab for the action bar, before Revert.
+    extra_buttons: tuple = ()
+
+    def own_text(self) -> str:
+        """The result of this tab, else the note on it."""
+        return self.status.text() or self.subtitle.text()
+
     def actions(
         self, revert_help: str, preview: Callable[[], Any] | None = None
     ) -> None:
         self.can_apply = False
-        line = QtGui.QHBoxLayout()
-        self.layout.addLayout(line)
-        self.status = text_label(self.widget, line)
-        line.setStretch(0, 1)
-        button(self.widget, line, "Revert", keep(self, self.revert), revert_help)
+        self.status = CountText(self)
+        revert = bar_button(self.widget, "Revert", keep(self, self.revert), revert_help)
+        #: The buttons of this tab in the action bar.
+        self.tab_buttons = [*self.extra_buttons, revert]
         self.tool.shell.set_actions(
             self.widget,
-            refresh=self.refresh,
+            refresh=self.read_again,
             preview=preview,
             apply=lambda: self.run(self.apply_checked),
             ready=lambda: self.can_apply,
             dirty=self.dirty,
+            more=[*self.extra_buttons, (revert, self.revertible)],
         )
+
+    def read_again(self) -> None:
+        """Refresh of the bar: the count also replaces an older message."""
+        self.refresh()
+        self.status.show()
+
+    def revertible(self) -> bool:
+        """True while Revert has something to drop. The bar asks often: change nothing here."""
+        return self.can_apply
 
     def revert(self) -> None:
         self.refresh()

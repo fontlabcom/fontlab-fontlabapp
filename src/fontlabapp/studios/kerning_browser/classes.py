@@ -19,7 +19,15 @@ from fontlabapp.core.scripting import kerning_classes, kerning_pairs
 from fontlabapp.qt.help import set_help
 
 from .._kerning import Tool
-from .._kerning_ui import Panel, SortItem, button, debounce_text, get, label, line_edit
+from .._kerning_ui import (
+    Panel,
+    SortItem,
+    bar_button,
+    debounce_text,
+    get,
+    label,
+    line_edit,
+)
 
 TITLE = "Kerning Classes"
 SIDES = {"KernLeft": "left", "KernRight": "right", "KernBothSide": "both"}
@@ -42,6 +50,8 @@ def matches(name: str, members: list[str], text: str) -> bool:
 
 
 class ClassesPanel(Panel):
+    BAR_STATUS = True
+
     def __init__(self, tool: Tool) -> None:
         super().__init__(tool)
         self.filter = line_edit(
@@ -50,7 +60,8 @@ class ClassesPanel(Panel):
             title="Find a class",
             help="Matches part of a class name in any case, or a complete member glyph name with its exact capitalisation.",
         )
-        self.layout.addWidget(self.filter)
+        inputs = self.page.inputs
+        inputs.addWidget(self.filter)
         self.list = QtGui.QListWidget(self.widget)
         self.list.setAccessibleName("Classes")
         set_help(
@@ -59,7 +70,7 @@ class ClassesPanel(Panel):
             "Choose a class in the current master to see its members and pairs. Each row gives the pair side and number of members.",
         )
         self.list.currentRowChanged.connect(self.contain(self.show_class))
-        self.layout.addWidget(self.list, 1)
+        inputs.addWidget(self.list, 1)
         detail = QtGui.QHBoxLayout()
         self.layout.addLayout(detail)
         self.title = label(self.widget, detail, "No class")
@@ -93,13 +104,13 @@ class ClassesPanel(Panel):
             "Class pairs",
             "Compares this class’s kerning in font units across masters. A dash means no pair is stored. Choose a row to preview it in the current master.",
         )
-        self.select_button = button(
+        self.select_button = bar_button(
             self.widget,
-            detail,
             "Select members",
             self.run_selection,
             help="Selects every glyph in this class in the Font window.",
         )
+        self.bar_buttons = (self.select_button,)
         self.classes: dict = {}
         self.names: list[str] = []
         self.selected: str | None = None

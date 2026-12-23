@@ -241,8 +241,11 @@ class CopyPanel(Panel):
         self.shown = master
         self.grid.select(master)
 
+    def own_text(self) -> str:
+        return self.count.text()
+
     def activated(self) -> bool:
-        self.count.show()
+        super().activated()
         return self.show_change()
 
     def show_change(self) -> bool:

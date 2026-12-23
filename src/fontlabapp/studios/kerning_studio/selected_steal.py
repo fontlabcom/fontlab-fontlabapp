@@ -15,7 +15,13 @@ from PythonQt import QtGui
 
 from fontlabapp.core import scripting
 from fontlabapp.qt.help import set_help
-from fontlabapp.studios._kerning_ui import Panel, button, get, number_field
+from fontlabapp.studios._kerning_ui import (
+    Panel,
+    bar_button,
+    button,
+    get,
+    number_field,
+)
 
 TITLE = "Steal Kerning From Next Pair"
 selection = scripting.layer_selection_api()
@@ -287,6 +293,8 @@ class StealStage:
 class StealPanel(Panel):
     """Match the first selected pair to the second at the displayed Height."""
 
+    BAR_STATUS = True
+
     def __init__(self, tool: Any) -> None:
         super().__init__(tool)
         self.stage = StealStage(tool.shell.package)
@@ -310,6 +318,7 @@ class StealPanel(Panel):
             help="Sets the measuring height to half the x-height of the master shown "
             "by the first selected glyph, or the current master if none is shown.",
         )
+        line.addStretch(1)
         self.grid = self.table(
             ["First pair", "Master", "Reference", "Pair to edit", "Height", "Kerning"]
         )
@@ -322,7 +331,12 @@ class StealPanel(Panel):
             "Shows the kerning in font units that matches the gaps in the shown master. "
             "Apply changes the first pair’s most specific exception or uses classes where available. "
             "Zero removes the entry shown under Pair to edit. Inherited kerning may still apply.",
-            label=self.subtitle,
+        )
+        discard = bar_button(
+            self.widget,
+            "Discard preview",
+            self.contain(self.discard_preview),
+            help="Clears the proposed kerning for the first pair without changing the font.",
         )
         tool.shell.set_actions(
             self.widget,
@@ -331,6 +345,7 @@ class StealPanel(Panel):
             apply=self.apply,
             ready=self.stage.ready,
             dirty=self.stage.ready,
+            more=[(discard, self.stage.ready)],
             apply_label="Apply matched gap",
         )
         self.default_pending = True

@@ -125,14 +125,14 @@ class TTextBar(Owned):
     def _chosen(self) -> None:
         """Show the text on the chosen master, or on each of them.
 
-        Lines with different texts all stay. The same text on several masters
-        becomes one line on the chosen master.
+        Each different text stays, once for each chosen master.
         """
         if self._syncing:
             return
         lines = self.view.lines_model.lines
-        if len({line.text for line in lines}) <= 1:
-            lines = [Line(lines[0].text if lines else str(value(self.field, "text")))]
+        texts = dict.fromkeys(line.text for line in lines)
+        if len(texts) != len(lines) or not lines:  # the same text on several masters
+            lines = [Line(text) for text in texts or [str(value(self.field, "text"))]]
         chosen = str(value(self.masters, "currentText"))
         if chosen == EACH:
             layers = self._known()

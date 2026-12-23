@@ -11,7 +11,7 @@ from fontlabapp.qt.help import set_help
 from fontlabapp.studios._kerning import side_name
 from fontlabapp.studios._kerning_ui import (
     Panel,
-    button,
+    bar_button,
     check,
     combo,
     get,
@@ -27,11 +27,14 @@ from .text import Canvas, outline, parse_text
 class TextPanel(Panel):
     """Control the captured TMetrics without allowing edits through its preview."""
 
+    BAR_STATUS = True
+
     def __init__(self, tool: Any, text: str = "") -> None:
         super().__init__(tool)
+        inputs = self.page.inputs
         self.text = row(
             self.widget,
-            self.layout,
+            inputs,
             "Text",
             line_edit(self.widget, text, "Text or glyph names such as /Aacute/V"),
             "Starts with up to 60 selected glyphs in the chosen master. Mix letters and slash-prefixed "
@@ -41,7 +44,7 @@ class TextPanel(Panel):
         self.layout.addLayout(line)
         self.master = row(
             self.widget,
-            line,
+            inputs,
             "Master",
             combo(self.widget, tool.masters),
             "Shows outlines and kerning from this master in the proof. "
@@ -49,6 +52,7 @@ class TextPanel(Panel):
         )
         if tool.current in tool.masters:
             self.master.setCurrentIndex(tool.masters.index(tool.current))
+        inputs.addStretch(1)
         self.size = row(
             self.widget,
             line,
@@ -80,7 +84,7 @@ class TextPanel(Panel):
             "Shows the chosen master's glyph outlines and pair spacing. "
             "The upper preview only supports kerning in the font's current master.",
         )
-        tool.shell.set_actions(self.widget, refresh=self.refresh)
+        tool.shell.set_actions(self.widget, refresh=self.refresh, primary="refresh")
         for signal in (
             self.text.textChanged,
             self.master.currentIndexChanged,
@@ -189,6 +193,8 @@ def _details(report: dict) -> str:
 class SymmetryPanel(Panel):
     """All original configured targets, class choices, warnings and master counts."""
 
+    BAR_STATUS = True
+
     def __init__(self, tool: Any) -> None:
         super().__init__(tool)
         self.stage = SymmetryStage(tool.shell.package)
@@ -222,24 +228,21 @@ class SymmetryPanel(Panel):
             "for a fixed set of letters, small caps, digits and punctuation. "
             "Masters with # or Ctr in their names are skipped."
         )
-        line = QtGui.QHBoxLayout()
-        self.layout.addLayout(line)
-        button(
+        discard = bar_button(
             self.widget,
-            line,
             "Discard preview",
-            self.discard,
+            self.contain(self.discard_preview),
             "Clears the symmetry report and cancels all proposed changes without editing the font.",
         )
-        line.addStretch(1)
         tool.shell.set_actions(
             self.widget,
-            refresh=self.discard,
+            refresh=self.refresh,
             preview=self.preview_changes,
             apply=self.apply,
             ready=self.ready,
             dirty=self.stage.ready,
             apply_label="Apply Symmetry",
+            more=[(discard, lambda: self.stage.result is not None)],
         )
 
         tool.shell.connect(
@@ -251,6 +254,7 @@ class SymmetryPanel(Panel):
 
     def refresh(self) -> None:
         self.discard()
+        self.subtitle.show()
 
     def discard(self) -> None:
         self.stage.before, self.stage.result = None, None

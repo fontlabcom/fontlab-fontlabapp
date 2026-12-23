@@ -17,9 +17,11 @@ from PythonQt import QtCore, QtGui
 import fontlabapp.fontui as fontui
 
 from fontlabapp.qt.help import escape_help, set_help
+from fontlabapp.ui import FlyPage
 
 from .._kerning_ui import (
     NUMBER_WIDTH,
+    bar_button,
     combo,
     get,
     line_edit,
@@ -53,10 +55,12 @@ def _preview_text(pair: Pair) -> str | None:
 class Tab:
     """A tab widget bound to the studio; ``refresh`` runs after every reload."""
 
-    def __init__(self, studio: Studio) -> None:
+    def __init__(self, studio: Studio, page: Any = None) -> None:
         self.studio = studio
-        self.widget = QtGui.QWidget()
-        self.layout = QtGui.QVBoxLayout(self.widget)
+        self.page = page or FlyPage(None, say=studio.say)
+        self.widget, self.layout = self.page.widget, self.page.process
+        #: Buttons of the tab for the action bar.
+        self.bar_more: list[Any] = []
         self.action_buttons: list[Any] = []
         studio.views.append(self.refresh)
 
@@ -71,6 +75,20 @@ class Tab:
         self.action_buttons.append(
             _button(self.widget, layout, title, slot, help=f"{help} {when}")
         )
+
+    def bar_action(self, title: str, slot: Callable[[], Any], help: str) -> Any:
+        """``action`` for the action bar."""
+        holder = QtGui.QHBoxLayout()
+        self.action(holder, title, slot, help)
+        button = self.action_buttons[-1]
+        holder.removeWidget(button)
+        button.hide()
+        self.bar_more.append(button)
+        return button
+
+    def input_button(self, title: str, slot: Callable[[], Any], help: str) -> Any:
+        """A button under the field it belongs to, in the left area."""
+        return _button(self.widget, self.page.inputs, title, slot, help=help)
 
     def refresh(self) -> None:  # pragma: no cover - overridden
         pass
@@ -97,24 +115,23 @@ class PairTab(Tab):
         self._controls()
 
     def _controls(self) -> None:
-        row = QtGui.QHBoxLayout()
+        inputs = self.page.inputs
         self.master_box = field_row(
             self.widget,
-            row,
+            inputs,
             "Master",
             combo(self.widget, [], self._master_changed),
             "Choose the master for the preview and single-master changes. The grid and Delete affect all masters.",
         )
         self.write_note = QtGui.QLabel("", self.widget)
         self.write_note.setWordWrap(True)
-        row.addWidget(self.write_note, 1)
-        self.action(
-            row,
+        inputs.addWidget(self.write_note)
+        inputs.addStretch(1)
+        self.bar_action(
             "Delete in all masters",
             self.delete,
             "Removes the chosen pair in every master. Where classes exist, removes class kerning and keeps exceptions.",
         )
-        self.layout.addLayout(row)
         edit = QtGui.QHBoxLayout()
         self.value_field = number_field(
             self.widget,
@@ -136,6 +153,7 @@ class PairTab(Tab):
             self.kern_to_max,
             "Sets kerning for two glyphs in the selected master to minus half the narrower advance, rounded towards zero. This can change a class pair.",
         )
+        edit.addStretch(1)
         self.layout.addLayout(edit)
         self.grid_box = QtGui.QScrollArea(self.widget)
         self.grid_box.setFrameShape(QtGui.QFrame.NoFrame)
@@ -155,6 +173,7 @@ class PairTab(Tab):
                 lambda step=step: self.nudge(step),
                 f"Adds {step:+d} font units to the chosen pair in the selected master. A class change also affects other members.",
             )
+        steps.addStretch(1)
         self.layout.addLayout(steps)
 
     def extra_buttons(self, layout: Any) -> None:
@@ -354,14 +373,13 @@ class TextPairsTab(PairTab):
         self.text: str | None = None  # Use the original selection until the first edit.
         self.text_field.textChanged.connect(self._edited)
         self.text_field.returnPressed.connect(lambda *args: self.show_text())
-        _button(
-            self.widget,
-            row,
+        self.page.inputs.insertLayout(0, row)
+        show = self.input_button(
             "Show pairs",
             self.show_text,
-            help="Previews the text and lists each adjacent pair once, with kerning for every master.",
+            "Previews the text and lists each adjacent pair once, with kerning for every master.",
         )
-        self.layout.insertLayout(0, row)
+        self.page.inputs.insertWidget(1, show)
 
     def extra_buttons(self, layout: Any) -> None:
         self.action(
@@ -427,14 +445,13 @@ class GlyphPairsTab(PairTab):
             GLYPH_HELP,
         )
         self.glyph_field.returnPressed.connect(lambda *args: self.show_glyph())
-        _button(
-            self.widget,
-            row,
+        self.page.inputs.insertLayout(0, row)
+        show = self.input_button(
             "Show pairs",
             self.show_glyph,
-            help="Lists the glyph’s pairs as first or second partner in any master. Blank cells mean the pair has no entry in that master.",
+            "Lists the glyph’s pairs as first or second partner in any master. Blank cells mean the pair has no entry in that master.",
         )
-        self.layout.insertLayout(0, row)
+        self.page.inputs.insertWidget(1, show)
 
     def show_glyph(self, glyph: str | None = None) -> None:
         if glyph is None:
@@ -467,8 +484,8 @@ class GlyphPairsTab(PairTab):
 class GroupsTab(Tab):
     """Same Kerning Groups (read-only): a glyph's left and right group peers."""
 
-    def __init__(self, studio: Studio) -> None:
-        super().__init__(studio)
+    def __init__(self, studio: Studio, page: Any = None) -> None:
+        super().__init__(studio, page)
         self.glyph = studio.selection[0] if studio.selection else ""
         row = QtGui.QHBoxLayout()
         self.glyph_field = field_row(
@@ -479,14 +496,13 @@ class GroupsTab(Tab):
             "Type a glyph name and press Return to find other glyphs in its kerning classes on this master.",
         )
         self.glyph_field.returnPressed.connect(lambda *args: self.show_glyph())
-        _button(
-            self.widget,
-            row,
+        self.page.inputs.addLayout(row)
+        self.input_button(
             "Show classes",
             self.show_glyph,
-            help="Lists the other glyphs that share left or right kerning with this glyph in the current master.",
+            "Lists the other glyphs that share left or right kerning with this glyph in the current master.",
         )
-        self.layout.addLayout(row)
+        self.page.inputs.addStretch(1)
         self.table = fontui.glyph_table(
             ["Glyph", "Side", "Class", "Other glyphs"], self.widget
         )
@@ -565,15 +581,9 @@ class TightenTab(Tab):
     def __init__(self, studio: Studio) -> None:
         super().__init__(studio)
         row = QtGui.QHBoxLayout()
-        self.layout.addWidget(
-            QtGui.QLabel(
-                "Enter four glyph names, first the pair to change, then the reference pair.",
-                self.widget,
-            )
-        )
         self.glyphs_field = field_row(
             self.widget,
-            row,
+            self.page.inputs,
             "Glyphs",
             line_edit(
                 self.widget,
@@ -582,6 +592,7 @@ class TightenTab(Tab):
             ),
             "Starts with the first four selected glyphs. Separate four names with spaces or slashes. The first pair takes its gap from the second in the master chosen under Glyph pairs.",
         )
+        self.page.inputs.addStretch(1)
         self.height_box = field_row(
             self.widget,
             row,
@@ -589,22 +600,20 @@ class TightenTab(Tab):
             spin(self.widget, -10000, 10000, 0, decimals=2),
             "Height above the baseline in font units where the outlines are compared. Starts at half the x-height when available.",
         )
+        row.addStretch(1)
         self.layout.addLayout(row)
-        buttons = QtGui.QHBoxLayout()
-        _button(
+        measure = bar_button(
             self.widget,
-            buttons,
             "Measure gaps",
             self.measure,
             help="Previews both pairs and reports their unkerned gaps and the proposed kerning in font units. Leaves the font unchanged.",
         )
-        self.action(
-            buttons,
+        self.bar_more.append(measure)
+        self.bar_action(
             "Match gap",
             self.apply,
             "Matches the first pair to the second pair’s kerned gap in the selected master. A zero result removes the effective pair, which can be a class pair.",
         )
-        self.layout.addLayout(buttons)
         self.layout.addStretch(1)
         self.height_set = False
 

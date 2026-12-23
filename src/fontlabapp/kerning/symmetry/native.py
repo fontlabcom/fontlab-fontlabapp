@@ -11,6 +11,7 @@ from dataclasses import dataclass, replace
 from time import monotonic
 from typing import Any
 
+from fontlabapp.core.edit_guards import stop_background_save
 from fontlabapp.kerning.batch import KerningSnapshot, snapshot_kerning, write_kerning
 from fontlabapp.kerning.symmetry.model import KEY, TITLE, TOKENS, Plan, plan
 from fontlabapp.core.scripting import current_package
@@ -48,6 +49,7 @@ def capture(package: Any, check: Callable[[], None]) -> Capture:
     groups = {}
     for master in before.masters:
         check()
+        stop_background_save()  # Fontlab/fl#8771; check() may run events
         groups[master] = {
             name: (tuple(members), mode)
             for name, (members, mode) in package.kerning(master).groups.asDict().items()

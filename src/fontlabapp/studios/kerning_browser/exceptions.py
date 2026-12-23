@@ -21,7 +21,13 @@ import fontlabapp.fontui as fontui
 from fontlabapp.qt.help import set_help
 
 from .._kerning import Tool
-from .._kerning_ui import CheckTable, Panel, button, get
+from .._kerning_ui import (
+    CheckTable,
+    Panel,
+    button,
+    get,
+    reloader,
+)
 
 TITLE = "Kerning Exceptions"
 
@@ -46,11 +52,14 @@ def write_kerning(package: Any, edits: dict) -> None:
 
 
 class ExceptionsPanel(Panel):
+    BAR_STATUS = True
+
     def __init__(self, tool: Tool) -> None:
         super().__init__(tool)
         form = QtGui.QHBoxLayout()
         self.layout.addLayout(form)
-        self.scope = self.scope_box(form)
+        self.scope = self.scope_box(self.page.inputs)
+        self.page.inputs.addStretch(1)
         self.tick_redundant = button(
             self.widget,
             form,
@@ -65,6 +74,7 @@ class ExceptionsPanel(Panel):
             lambda: self.tick(lambda r: False),
             help="Clears all ticks without deleting any exceptions.",
         )
+        form.addStretch(1)
         self.grid = CheckTable(
             self.widget,
             self.layout,
@@ -88,7 +98,7 @@ class ExceptionsPanel(Panel):
         self.snapshot: Any = None
         tool.shell.set_actions(
             self.widget,
-            refresh=tool.reload,
+            refresh=reloader(tool.shell, tool),
             preview=self.count,
             apply=self.apply,
             ready=lambda: self.snapshot is not None and bool(self.ticked()),
@@ -97,6 +107,12 @@ class ExceptionsPanel(Panel):
             replaces=[self.apply_button],
             in_tab=("preview",),
         )
+
+    def own_text(self) -> str:
+        return self.ticked_text() if self.rows else self.subtitle.text()
+
+    def ticked_text(self) -> str:
+        return f"{len(self.ticked())} of {len(self.rows)} ticked"
 
     def refresh(self) -> None:
         """Re-scan (read-only): one snapshot, then the exception rows of the chosen masters."""
@@ -138,11 +154,7 @@ class ExceptionsPanel(Panel):
 
     def count(self) -> None:
         ticked = self.ticked()
-        self.tool.say(
-            f"{len(ticked)} of {len(self.rows)} ticked"
-            if self.rows
-            else "No exceptions found"
-        )
+        self.tool.say(self.ticked_text() if self.rows else "No exceptions found")
         self.apply_button.setEnabled(bool(ticked))
         self.tick_redundant.setEnabled(any(r[2] == r[4] for r in self.rows))
 

@@ -33,7 +33,7 @@ from fontlabapp.core.scripting import current_package, write_font_info
 from fontlabapp.qt.help import set_help
 
 from .._kerning import ERRORS, Tool
-from .._kerning_ui import button, check, combo, get, label, row, spin
+from .._kerning_ui import bar_button, check, combo, get, label, row, spin
 from .. import _records
 from . import _shared
 from ._shared import MasterTable, ap
@@ -183,7 +183,7 @@ class CalculatePanel(_shared.EditPanel):
         )
         row(
             self.widget,
-            settings,
+            self.page.inputs,
             "Scope",
             self.scope,
             "Fit the current master or each master separately to its own glyphs. Empty masters are skipped.",
@@ -208,35 +208,40 @@ class CalculatePanel(_shared.EditPanel):
             self.gap,
             "Extra space between lines in font units. This affects Typo and hhea only.",
         )
+        self.page.inputs.addStretch(1)
+        settings.addStretch(1)
         groups = QtGui.QHBoxLayout()
         self.layout.addLayout(groups)
         self.group_checks = [check(self.widget, groups, text, index > 0, _shared.keep(self, self.show_plan), GROUP_HELP[index])
                              for index, (text, _) in enumerate(GROUPS)]  # fmt: skip
+        groups.addStretch(1)
         self.grid = MasterTable(
             self.widget, self.layout, ["Master · field", "Current", "Proposed"]
         )
 
+        self.layout.setStretchFactor(self.grid.view, 2)
+        self.grid.view.horizontalHeader().setSectionResizeMode(
+            0, QtGui.QHeaderView.ResizeToContents
+        )
         set_help(
             self.grid.view,
             "Calculated metrics",
             "Compares the current and proposed values in font units. Apply sets the ticked "
             "groups for the chosen masters in one Undo step.",
         )
-        self.actions(
-            "Discards the calculated values. Refresh to measure the glyphs again.",
-            self.show_plan,
-        )
-        compare = QtGui.QHBoxLayout()
-        self.layout.addLayout(compare)
-        button(
+        compare_button = bar_button(
             self.widget,
-            compare,
             "Compare open fonts",
             _shared.keep(self, self.compare),
             "Compares eight stored metrics across all masters of every open font. "
             "Run again to update the report after edits.",
         )
-        self.report_status = label(self.widget, compare)
+        self.extra_buttons = (compare_button,)
+        self.actions(
+            "Discards the calculated values. Refresh to measure the glyphs again.",
+            self.show_plan,
+        )
+        self.report_status = label(self.widget, self.layout)
         self.report = QtGui.QPlainTextEdit(self.widget)
         self.report.setReadOnly(True)
         self.report.setAccessibleName("Vertical metrics report")

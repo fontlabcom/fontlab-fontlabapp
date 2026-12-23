@@ -1337,3 +1337,32 @@ def test_apply_when_selection_changed_while_step_pending_then_asks_again(opened)
     assert "apply again" in app.shell.status.text()
     app.shell.apply_button.click()
     assert [call[1] for call in app.history.calls] == [["O"]]
+
+
+def test_advance_widths_when_opened_then_fly_areas_and_no_own_apply_or_refresh(opened):
+    from PySide6.QtWidgets import QPushButton
+
+    from fontlabapp.qt.help import missing_help
+
+    app = opened()
+    for t in app.panels.values():
+        app.shell.tabs.setCurrentWidget(t.widget)
+        expected = ["process"] if type(t).__name__ in ("TablePanel", "ChartPanel") else ["inputs", "process"]
+        assert sorted(t.page.areas) == expected, type(t).__name__
+        assert missing_help(app.shell.widget) == []
+        # The footer twins exist for callers; the shell hides them behind its own bar.
+        shown = [
+            b.text() for b in t.widget.findChildren(QPushButton) if not b.isHidden()
+        ]
+        assert not [x for x in shown if x.split()[0] in ("Apply", "Preview", "Refresh")]
+
+
+def test_refresh_when_nothing_selected_then_bar_drops_the_old_count(opened):
+    app = opened()
+    panel = next(p for p in app.panels.values() if getattr(p, "grids", None))
+    app.shell.tabs.setCurrentWidget(panel.widget)
+    panel.reload_view()
+    assert app.shell.status.text() == panel.count.text() != ""
+    app.selection[:] = []
+    app.shell.refresh_button.click()
+    assert app.shell.status.text() == "Ready."

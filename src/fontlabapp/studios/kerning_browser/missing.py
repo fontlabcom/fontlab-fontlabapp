@@ -23,7 +23,7 @@ from fontlabapp.qt.help import set_help
 from .._kerning import Tool
 from .._kerning_ui import (
     Panel,
-    button,
+    bar_button,
     clipboard,
     combo,
     debounce_text,
@@ -89,44 +89,46 @@ def missing(
 
 
 class MissingPanel(Panel):
+    BAR_STATUS = True
+
     def __init__(self, tool: Tool) -> None:
         super().__init__(tool)
-        controls = QtGui.QHBoxLayout()
-        self.layout.addLayout(controls)
+        inputs = self.page.inputs
         self.left_text = row(
             self.widget,
-            controls,
+            inputs,
             "Left",
             line_edit(self.widget, "AFLPTVWY", "Glyphs or @class"),
             help="Tests each left glyph against every glyph on the right. Separate glyph names, characters or @class names with spaces.",
         )
         self.right_text = row(
             self.widget,
-            controls,
+            inputs,
             "Right",
             line_edit(self.widget, "aeosuy", "Glyphs or @class"),
             help="Tests each right glyph against every glyph on the left. Separate glyph names, characters or @class names with spaces.",
         )
         self.master = row(
             self.widget,
-            controls,
+            inputs,
             "Master",
             combo(self.widget, [], self.contain(self.show_rows)),
             help="Checks for missing kerning in this master only. A stored zero counts as kerning.",
         )
+        inputs.addStretch(1)
         self.grid = self.table(["Left", "Right"], self.row_chosen)
         set_help(
             self.grid.view,
             "Missing pairs",
             "Lists combinations with no glyph or class kerning in this master. Choose a row to preview the pair.",
         )
-        self.copy_button = button(
+        self.copy_button = bar_button(
             self.widget,
-            controls,
             "Copy list",
             lambda: self.run(self.copy),
             help="Copies the visible pairs in table order, one pair of glyph names per line.",
         )
+        self.bar_buttons = (self.copy_button,)
         self.lefts: list[str] = []
         self.rights: list[str] = []
         self.missing: list[tuple[str, str]] = []

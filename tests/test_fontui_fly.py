@@ -749,3 +749,74 @@ def test_close_when_it_fails_with_a_sentence_then_one_period(fly):
     app.on_close = refuse
     app._run_action("close")
     assert app.status.text() == "Close incomplete: Still writing. Retry Close."
+
+
+def test_all_masters_when_chosen_again_then_the_lines_do_not_multiply(fly):
+    view = fly.keep(fly.ttext.TText(EditableFont(), mode="text"))
+    bar = fly.keep(fly.ttext_bar.TTextBar(view))
+    view.set_lines([fly.ttext_model.Line("A"), fly.ttext_model.Line("V")])
+    bar.masters.setCurrentIndex(bar.masters.findText(fly.ttext_bar.EACH))
+    count = len(view.lines_model.lines)
+    for _ in range(3):
+        bar._chosen()
+    assert count == len(view.lines_model.lines) == 2 * len(bar._known())
+    bar.masters.setCurrentIndex(0)
+    assert [line.text for line in view.lines_model.lines] == ["A", "V"]
+
+
+def test_child_when_its_callback_fails_then_the_bar_says_so(fly):
+    app = tool(fly, "One")
+
+    def fail(*args):
+        raise TypeError("bad glyph")
+
+    glyphs = app.made[0].add_glyphs(on_change=fail)
+    glyphs.field.setText("A")
+    assert app.status.text() == "Error: bad glyph"
+
+
+def test_hosted_fly_when_escape_then_the_dialog_closes_unless_edits_wait(fly):
+    from PySide6 import QtTest, QtWidgets
+
+    hosting = importlib.import_module("fontlabapp.fontui.hosting")
+
+    class Dialog(QtWidgets.QDialog):
+        def closeEvent(self, event):
+            self.fly.close()
+
+    dialog = Dialog()
+    dialog.fly = hosting.host_fly(dialog, "Hosted")
+    page, edits = dialog.fly.add_page("One"), [1]
+    dialog.fly.set_actions(page, dirty=lambda: bool(edits))
+    dialog.show()
+    QtTest.QTest.keyClick(dialog, QtCore.Qt.Key_Escape)
+    assert dialog.isVisible() and not dialog.fly.closed
+    edits.clear()
+    QtTest.QTest.keyClick(dialog, QtCore.Qt.Key_Escape)
+    assert dialog.fly.closed and not dialog.isVisible()
+
+
+def test_preview_when_the_old_font_is_closed_then_refresh_shows_the_new_one(fly, monkeypatch):
+    fonts = [EditableFont(), EditableFont()]
+    current = [fonts[0]]
+    monkeypatch.setattr(fly.fly.FlyWidget, "font", property(lambda self: current[0]))
+    monkeypatch.setattr(fly.fly, "_same_font", lambda one, other: one is other)
+    app = tool(fly, "One", preview="text")
+    app.set_actions(app.made[0], refresh=lambda: None)
+    app.preview.set_text("A")
+
+    def closed():
+        raise RuntimeError("Font document has been closed")
+
+    app.preview.lines_model._reads[None].reset = closed
+    current[0] = fonts[1]
+    app.refresh_button.click()
+    assert app.preview.font is fonts[1] and "closed" not in app.status.text()
+
+
+def test_main_button_when_apply_becomes_it_again_then_apply_is_last(fly):
+    app = tool(fly, "One")
+    export = fly.fly.QtGui.QPushButton("Export", app.widget)
+    app.set_actions(app.made[0], apply=lambda: None, more=[export], primary=export)
+    app.set_actions(app.made[0], apply=lambda: None, more=[export], primary="apply")
+    assert app._last_in_bar() is app.apply_button or app._last_in_bar() == app.apply_button

@@ -14,7 +14,7 @@ from fontlabapp.core.scripting import (
 from fontlabapp.qt.help import set_help
 
 from .._kerning import Tool
-from .._kerning_ui import Panel, button, check, get, label
+from .._kerning_ui import BarText, Panel, button, check, get
 from . import widths
 from ._layers import check_source
 
@@ -24,6 +24,9 @@ MAX_AREAS = 10
 
 class ChartPanel(Panel):
     """Width Chart and Glyph Weight Chart."""
+
+    BAR_STATUS = True
+    primary = "refresh"
 
     def __init__(self, tool: Tool) -> None:
         super().__init__(tool)
@@ -56,9 +59,12 @@ class ChartPanel(Panel):
             "Shows the area of each glyph in square font units. Missing layers count as zero.",
         )
         self.layout.addWidget(self.table)
-        self.status = label(self.widget, self.layout)
+        self.status = BarText(self)
         self.footer_twins = [button(self.widget, self.layout, "Refresh", tool.reload)]
         self.data: dict[str, Any] = {}
+
+    def own_text(self) -> str:
+        return self.status.text() or self.subtitle.text()
 
     def clear(self) -> None:
         self.data = {}

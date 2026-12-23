@@ -30,6 +30,13 @@ def keep_one_generation_of_app_modules():
         for name in [n for n in content if n not in kept]:
             del content[name]
         content.update(kept)
+    # A ``_legacy`` module keeps its names, but not a submodule that is gone: a later
+    # ``monkeypatch.setattr("fontlabapp.a.b.c", ...)`` would change that one.
+    for module in before.values():
+        for name, item in list(vars(module).items()):
+            if isinstance(item, ModuleType) and item.__name__ == f"{module.__name__}.{name}":
+                if sys.modules.get(item.__name__) is not item:
+                    delattr(module, name)
 
 
 @pytest.fixture(autouse=True)

@@ -14,6 +14,7 @@ from types import SimpleNamespace
 
 import pytest
 from _contour_fakes import Native
+from _studio_pages import check_pages
 from _studio_qt import replace_text, studio_qt  # noqa: F401 - fixture
 from _vfj import serve_vfj
 
@@ -1352,7 +1353,7 @@ def test_wp03_named_buttons_stage_existing_actions(ss, index, label, setup):
     ss.shell.tabs.setCurrentIndex(index)
     for name, value in setup.items():
         getattr(panel, name).setText(value)
-    found = [b for b in panel.widget.findChildren(QPushButton) if b.text() == label]
+    found = [b for b in panel.bar_list + panel.row_list if b.text() == label]
     assert len(found) == 1
     found[0].click()
     assert ss.commits == []
@@ -1453,7 +1454,7 @@ def test_wp03_selected_offset_preserves_repeated_alternate_layers_and_refusal(
     ss.shell.tabs.setCurrentIndex(3)
     button = next(
         b
-        for b in panel.widget.findChildren(QPushButton)
+        for b in panel.bar_list + panel.row_list
         if b.text() == "Preview selected layers"
     )
     button.click()
@@ -1510,7 +1511,7 @@ def test_wp03_editable_metrics_child_button_keeps_capture_and_refuses_lost_targe
     panel = tab(ss, 3)
     button = next(
         b
-        for b in panel.widget.findChildren(QPushButton)
+        for b in panel.bar_list + panel.row_list
         if b.text() == "Open TMetrics window"
     )
     button.click()
@@ -1682,12 +1683,12 @@ def test_wp03_raw_spacing_button_embeds_owned_child_and_retries_refused_close(
     panel = tab(ss, 3)
     button = next(
         button
-        for button in panel.widget.findChildren(QtGui.QPushButton)
+        for button in panel.bar_list + panel.row_list
         if button.text() == "Open raw spacing preview"
     )
     button.click()
     child = panel.raw_preview
-    assert child.widget.parentWidget() is panel.widget and not child.widget.isWindow()
+    assert panel.widget.isAncestorOf(child.widget) and not child.widget.isWindow()
     assert not child.widget.close_button.isVisible()
     assert child in ss.shell.children
     button.click()
@@ -2200,7 +2201,7 @@ def test_selection_when_field_truncated_then_disable_hint_removal_and_preview(ss
     side.take_selection()
     remove = next(
         b
-        for b in side.widget.findChildren(QPushButton)
+        for b in side.bar_list + side.row_list
         if b.text() == "Remove PostScript hints"
     )
     side.glyphs_field.setMaxLength(1)
@@ -2358,3 +2359,72 @@ def test_open_when_glyphs_selected_then_measured_once_for_all_tabs(ss, monkeypat
     panels = [tab(ss, index) for index in range(3)]
     assert panels[0].records and all(p.records == panels[0].records for p in panels)
     assert panels[0].records is not panels[1].records
+
+
+def test_spacing_studio_when_opened_then_fly_areas_and_no_own_apply_or_refresh(ss):
+    tabs = [view.__self__ for view in ss.studio.views]
+    check_pages(ss.shell, tabs, ["inputs process"] * len(tabs))
+
+
+def test_spacing_studio_when_a_plan_is_staged_then_discard_appears_in_the_bar(ss):
+    side = tab(ss, 0)
+    ss.shell.tabs.setCurrentIndex(0)
+    revert = next(b for b in side.bar_list if b.text() == "Discard preview")
+    assert revert.isHidden(), "nothing to discard yet"
+    side.glyphs_field.setText("A")
+    side.lsb_field.setText("5")
+    next(b for b in side.row_list if b.text() == "Preview sidebearings").click()
+    assert not revert.isHidden()
+    revert.click()
+    assert revert.isHidden() and ss.commits == []
+
+
+def test_text_fields_when_window_is_wide_then_they_take_the_free_space(ss):
+    ss.shell.widget.resize(1100, 800)
+    ss.shell.tabs.setCurrentIndex(3)
+    strings = tab(ss, 3)
+    ss.studio.shell.widget.show()
+    from PySide6.QtWidgets import QApplication
+
+    QApplication.processEvents()
+    assert strings.text_field.width() > 600
+    ss.shell.tabs.setCurrentIndex(1)
+    QApplication.processEvents()
+    reference = tab(ss, 1)
+    last = next(b for b in reference.row_list if b.text() == "Compare layers")
+    assert last.geometry().right() > 0.9 * last.parentWidget().width(), "no empty end"
+
+
+def test_discard_when_preview_refused_then_button_stays_while_rows_are_listed(
+    ss, monkeypatch
+):
+    import fontlabapp.core.history.glyphs as history
+    from PySide6.QtWidgets import QPushButton
+
+    staged_module = importlib.import_module("fontlabapp.studios.spacing_studio.staged")
+    backend = staged_module.advance_widths_backends()
+    panel = SimpleNamespace(
+        auto_dependants=lambda facts, names: ["Hacute"],
+        rebuild_note=lambda names: "FontLab rebuilds auto glyphs Hacute",
+    )
+    monkeypatch.setattr(
+        staged_module,
+        "advance_widths_backends",
+        lambda: SimpleNamespace(**{**vars(backend), "history": history, "panel": panel}),
+    )
+    side = tab(ss, 0)
+    side.targets.load(["H"])
+    side.lsb_field.setText("5")
+    (discard,) = [
+        b for b in ss.shell.widget.findChildren(QPushButton) if b.text() == "Discard preview"
+        and b in side.bar_list
+    ]
+    assert discard.isHidden()
+    side.staged.choose(side.tune)
+    assert side.records and ss.shell.status.text().startswith("Refused.")
+    assert side.staged.accepted is None and not discard.isHidden()
+    discard.click()
+    assert not side.records and discard.isHidden()
+    side.staged.choose(side.tune)
+    side.show_current(["H"])
+    assert side.records and discard.isHidden(), "current metrics are not a preview"

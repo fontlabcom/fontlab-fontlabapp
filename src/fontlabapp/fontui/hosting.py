@@ -23,6 +23,23 @@ from .fly_windows import _fit, _keep_on_screen, _main_window, _split, available_
 from .hinting import package_of
 
 
+class _EscapeFilter(QtGui.QWidget):
+    """Escape in ``dialog`` closes it as Close does; ``QDialog`` itself would only hide it."""
+
+    def __init__(self, dialog: Any, fly: FlyWidget) -> None:
+        QtGui.QWidget.__init__(self, dialog)
+        self.fly = fly
+        self.hide()
+        dialog.installEventFilter(self)
+
+    def eventFilter(self, watched: Any, event: Any) -> bool:  # noqa: N802 - Qt name
+        if value(event, "type") != QtCore.QEvent.KeyPress or self.fly.closed:
+            return False
+        return value(event, "key") == QtCore.Qt.Key_Escape and self.fly.window_key(
+            QtCore.Qt.Key_Escape
+        )
+
+
 def host_fly(
     dialog: Any,
     title: str,
@@ -35,8 +52,9 @@ def host_fly(
 
     ``preview`` only reserves the area: call ``add_preview`` with a view of
     the tool's own font. Nothing here needs an open font. Close closes the dialog.
-    The dialog must then close the fly, or delete itself as ``close_script_dialog``
-    does: a dialog that only hides keeps a preview that reads the font again.
+    Escape does the same, unless a tab has edits that are not applied. The dialog
+    must then close the fly, or delete itself as ``close_script_dialog`` does: a
+    dialog that only hides keeps a preview that reads the font again.
     """
     fly = FlyWidget(title, preview, parent=dialog, about=about)
     if big is not None:
@@ -47,6 +65,8 @@ def host_fly(
     layout.setContentsMargins(0, 0, 0, 0)
     layout.addWidget(fly.widget, 1)
     fly.on_close = dialog.close
+    fly.escape_closes = True
+    fly.escape_filter = _EscapeFilter(dialog, fly)
     return fly
 
 

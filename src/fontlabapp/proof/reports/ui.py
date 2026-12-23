@@ -216,7 +216,9 @@ class ReportDialog(NamesDialog):
         else:
             section = self.sections[self.current]
             rows = [section.columns, *section.rows]
-            text = "\n".join("\t".join(str(cell) for cell in row) for row in rows)
+            text = "\n".join(  # a tab or a line break in a cell would shift the columns
+                "\t".join(" ".join(str(cell).split()) for cell in row) for row in rows
+            )
             said = f"Copied {section.title} as text with tabs."
         QtGui.QApplication.clipboard().setText(text)
         self.fly.set_status(said)
