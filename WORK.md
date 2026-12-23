@@ -62,6 +62,47 @@ other failures concern the Geometry Audit API map and tab width, lifecycle
 source hash and generated shim. All eight errors concern the UI B09 reader
 source hash.
 
+## 2026-12-23 — Issue 280, T37 review R15
+
+Each finding reproduced before its fix. Source paths below start at
+`src/fontlabapp/`. Test files are in `tests/`.
+
+- **3** · `studios/_records.py` and `studios/layer_manager/{_shared,deliver,twins}.py`
+  freeze the chosen source and target content and the Unicode assignments.
+  `test_studio_layer_manager.py` covers changed Unicode, outlines, advance,
+  anchors, notes, shape IDs, style and node positions before creation or history.
+- **4** · `studios/component_studio/build.py` uses `studios/_records.py`
+  to compare Check with Build before calling the builder.
+  `test_studio_component_studio.py` covers a new target, changed glyph and
+  layer IDs, contours, width and fresh wrappers with matching IDs.
+  The first full run after the fix exposed one shared fixture mismatch.
+  In `test_wp05_derived_outline.py` a replacement now gets a new ID so
+  it differs from a rewrapped layer. Both cases passed in a 65-test run.
+- **9** · `guides/rewrite/studio.py` checks all expected guides after
+  notification. `test_guide_studio.py` injects lost and duplicate guides
+  for Clear, Copy and Edit. Each mismatch names the layer and advises Undo.
+- **10** · `guides/rewrite/{studio,model}.py` skip locked targets in the
+  preview and refuse a changed lock before history. `test_guide_studio.py`
+  covers mixed targets, lock changes and Perpendicular.
+  `test_guide_rewrite.py` checks both writer entry points.
+- **11** · `studios/component_studio/{_shared,build}.py` recheck All masters.
+  `test_studio_component_studio.py` adds Heavy after Decompose or Build preview.
+- **12** · `studios/kerning_browser/pairs.py` rechecks the font and the
+  selected master's stored pair on row selection. `test_studio_kerning_tools.py`
+  covers another font, a changed pair and zero kerning reads while typing
+  in either filter.
+
+Offscreen arm64 Python 3.11 passed 684 focused tests with the sibling
+Scriptmix and Examples checkouts. Statement coverage ranged from 90% to
+100% across the nine changed modules. Ruff 0.14.10 F821 and diff checks
+passed. GitNexus rated the changes high risk using the older `ac08453`
+index. Current source and focused tests supplied the caller checks.
+
+The full suite went from 18,264 to 18,302 passes with 22 skips on both
+runs. Both failures (lifecycle source hash and generated shim) and all
+eight setup errors (UI B09 reader source hash) matched by test ID and
+assertion text. Native FontLab and Undo/Redo were outside this run.
+
 ## 2026-12-23 — Issue 280, T34 element transform history
 
 After history initialisation, `core.history.glyphs.commit` now captures stale

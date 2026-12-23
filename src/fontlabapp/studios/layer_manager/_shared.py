@@ -27,6 +27,7 @@ from fontlabapp.core.scripting import layer_manager_backends
 
 from .._kerning import ERRORS, NO_FONT, Tool
 from .._kerning_ui import Panel, button, get, label as text_label
+from .._records import layer_content
 
 APP = "Layer Manager"
 STALE = "The layers changed since the list was made; check the list again."
@@ -124,12 +125,13 @@ def refusal_text(tool: Tool) -> str:
 
 
 class _CopyState(NamedTuple):
-    """Native identities, formula slots and horizontal extents behind the warning."""
+    """Freeze the affected content and the inputs to the linked metrics warning."""
 
     source_id: int
     target_id: int | None
-    source_links: tuple[str, ...]
-    target_links: tuple[str, ...]
+    source_content: tuple
+    target_content: tuple | None
+    effective_links: tuple[str, ...]
     bounds: tuple
     warn: bool
 
@@ -146,12 +148,11 @@ def _copy_state(
     metrics: bool = True,
     contours: bool = True,
     components: bool = True,
+    anchors: bool = True,
 ) -> _CopyState:
-    incoming = links.formulas(source, keep_slots=True) if metrics else ()
-    current = links.formulas(target, keep_slots=True)
     bounds = ()
     warn = False
-    effective = incoming if metrics else current
+    effective = links.formulas(source if metrics else target, keep_slots=True)
     if effective and (contours or components):
         bounds = (_x_bounds(source), _x_bounds(target))
         if contours != components:
@@ -165,7 +166,12 @@ def _copy_state(
             warn = bool(source.shapes or getattr(target, "shapes", ()))
         else:
             warn = bounds[0] != bounds[1]
-    return _CopyState(ident(source), ident(target), incoming, current, bounds, warn)
+    options = dict(contours=contours, components=components, anchors=anchors, metrics=metrics)
+    return _CopyState(
+        ident(source), ident(target), layer_content(source, **options),
+        layer_content(target, **options) if target is not None else None,
+        effective, bounds, warn,
+    )
 
 
 def apply_editor(

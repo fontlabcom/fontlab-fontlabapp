@@ -76,7 +76,14 @@ class PairsPanel(Panel):
             slot=self.contain(self.filter_rows),
         )
         controls.addWidget(self.filter, 1)
-        self.grid = self.table(["Left", "Right", "Value"], self.row_chosen)
+        self.grid = self.table(
+            ["Left", "Right", "Value"], self.contain(self.row_chosen)
+        )
+        # Otherwise Qt selects a replacement row and reads kerning while typing.
+        self.grid.connect(
+            self.grid.filter_box.textEdited,
+            lambda *_: self.grid.view.selectionModel().clear(),
+        )
         self.grid.filter_box.setPlaceholderText("Filter these rows by name or value")
         set_help(
             self.grid.view,
@@ -150,7 +157,15 @@ class PairsPanel(Panel):
         """Preview the chosen row's pair (first column left side, second column right side) on its master."""
         row = self.grid.current_row()
         if row is not None:
-            self.tool.show_pair(row.glyph_name, row.values[0], master)
+            right, value = row.values
+            package = self.tool.shell.package()
+            if (
+                package is None
+                or package.id != self.tool.package.id
+                or kerning_pairs(package, master).get((row.glyph_name, right)) != value
+            ):
+                raise ValueError("This pair is stale. Refresh the list.")
+            self.tool.show_pair(row.glyph_name, right, master)
 
     def clear(self) -> None:
         self.pairs, self.rows, self.snapshot = {}, [], None

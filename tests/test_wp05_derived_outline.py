@@ -133,6 +133,7 @@ def test_outline_shell_actions_preview_and_cleanup(opened, monkeypatch):
         glyph = app.pkg.findName("H")
         original_layer = glyph._layers["Regular"]
         glyph._layers["Regular"] = copy(original_layer)
+        glyph._layers["Regular"].id = next(fixtures.t14.Shape._ids)
         shell._run_action("apply")
         assert not app.writes, "same-width replacement layer needs a new Preview"
         glyph._layers["Regular"] = original_layer

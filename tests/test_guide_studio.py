@@ -481,6 +481,86 @@ def test_clear_matches_name_direction_and_keeps_hints(studio):
     assert "Select glyphs" in shell.status.text() and not shell.apply_button.isEnabled()
 
 
+def preview_rewrite(studio, index):
+    shell = studio.shell
+    shell.tabs.setCurrentIndex(index)
+    tab = shell.children[index]
+    if index == 1:
+        tab.table.item(0, 4).setText("Bar")
+    elif index == 3:
+        tab.name.setText("Stem")
+    shell.preview_button.click()
+    assert shell.apply_button.isEnabled(), shell.status.text()
+    return studio.a.layers[1 if index == 0 else 0]
+
+
+@pytest.mark.parametrize("index", [0, 1, 3], ids=["copy", "edit", "clear"])
+@pytest.mark.parametrize("failure", ["ignored", "duplicate"])
+def test_rewrite_checks_stored_guides_after_notification(studio, index, failure):
+    layer = preview_rewrite(studio, index)
+    if failure == "ignored":
+        layer.appendGuidelines = lambda values: None
+    else:
+
+        def duplicate():
+            layer.guidelines.append(deepcopy(glyph_guides(layer)[0]))
+
+        sys.modules["fontlab"].UpdateAll = duplicate
+    shell = studio.shell
+    shell.apply_button.click()
+    status = shell.status.text()
+    assert f"A · {layer.name}" in status and "Undo" in status
+    assert not shell.apply_button.isEnabled() and len(studio.history) == 1
+
+
+@pytest.mark.parametrize("index", [0, 1, 3], ids=["copy", "edit", "clear"])
+def test_rewrite_refuses_new_lock_before_any_write(studio, index):
+    layer = preview_rewrite(studio, index)
+    before = [records(item) for g in studio.selected for item in g.layers]
+    layer.isLocked = True
+    studio.shell.apply_button.click()
+    assert not studio.history
+    assert [records(item) for g in studio.selected for item in g.layers] == before
+    assert "Unknown master" not in studio.shell.status.text()
+
+
+@pytest.mark.parametrize("index", [0, 3], ids=["copy", "clear"])
+def test_rewrite_names_locked_layer_and_edits_other_glyph(studio, index):
+    master = 1 if index == 0 else 0
+    locked = studio.a.layers[master]
+    other = studio.b.layers[master]
+    initial = records(locked)
+    locked.isLocked = True
+    preview_rewrite(studio, index)
+    table = studio.shell.children[index].table
+    assert table.item(0, 0).text() == f"A · {locked.name}"
+    assert "Locked" in table.item(0, 1).text()
+    studio.shell.apply_button.click()
+    assert records(locked) == initial and records(other) != initial
+    assert len(studio.history) == 1
+
+
+def test_edit_skips_locked_master_and_refuses_newly_unlocked_master(studio):
+    regular, bold = studio.a.layers
+    initial = records(regular)
+    regular.isLocked = True
+    shell = studio.shell
+    shell.tabs.setCurrentIndex(1)
+    tab = shell.children[1]
+    tab.scope.setCurrentIndex(1)
+    assert tab.table.rowCount() == 1 and "Regular" in shell.status.text()
+    tab.table.item(0, 4).setText("Bar")
+    shell.preview_button.click()
+    assert shell.apply_button.isEnabled()
+    regular.isLocked = False
+    shell.apply_button.click()
+    assert not studio.history and records(regular) == initial
+    regular.isLocked = True
+    shell.preview_button.click()
+    shell.apply_button.click()
+    assert records(regular) == initial and records(bold)[0][-1] == "Bar"
+
+
 def test_perpendicular_selected_nodes_and_component(studio, monkeypatch):
     from fontlabapp.guides.perpendicular import native
 
@@ -504,6 +584,12 @@ def test_perpendicular_selected_nodes_and_component(studio, monkeypatch):
     shell.apply_button.click()
     assert not studio.history and "foreground" in shell.status.text()
     layer.isGeometryView = False
+    layer.isLocked = True
+    shell.preview_button.click()
+    assert (
+        not shell.apply_button.isEnabled() and "locked" in shell.status.text().lower()
+    )
+    layer.isLocked = False
     shell.preview_button.click()
     shell.apply_button.click()
     assert records(layer)[-3:] == [(10, 0, 90, ""), (0, 50, 0, ""), (40, 0, 90, "")]

@@ -386,6 +386,15 @@ class ComponentPanel(Panel):
             self.tool.preview.load(name, master or None)
 
     # write -------------------------------------------------------------------
+    def require_masters(self, package: Any) -> None:
+        """Check All masters against the live font before replanning."""
+        if (
+            self.scope is not None
+            and get(self.scope.currentIndex) == 1
+            and list(map(str, package.masters)) != self.tool.masters
+        ):
+            raise ValueError("The masters changed. Press Refresh.")
+
     def live_glyphs(self) -> tuple[Any, list[Any]]:
         """Re-resolve the bound font and the scanned glyphs. ValueError when stale (the originals' texts)."""
         package = self.tool.shell.package()
@@ -393,6 +402,7 @@ class ComponentPanel(Panel):
             raise ValueError("The font changed. Press Refresh.")
         if str(package.master) != self.current_master:
             raise ValueError("The master changed. Press Refresh.")
+        self.require_masters(package)
         glyphs = [package.findName(glyph.name) for glyph in self.glyphs]
         if any(glyph is None or glyph.isNull for glyph in glyphs):
             raise ValueError("The glyphs changed. Press Refresh.")

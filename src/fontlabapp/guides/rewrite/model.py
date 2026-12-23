@@ -30,9 +30,11 @@ TITLE = "Glyph Guides"
 
 
 def _preflight(package: Any, work: list) -> None:
-    """Refuse direct automatic layers and all unsafe dependants before history."""
+    """Refuse locked or automatic layers and unsafe dependants before history."""
     if any(layer.autoLayer for _, layer, _ in work):
         raise ValueError("Skip automatic layers before editing guides.")
+    if any(layer.isLocked for _, layer, _ in work):
+        raise ValueError("Skip locked layers before editing guides.")
     require_safe_targets(package, {glyph.name for glyph, _, _ in work})
 
 
