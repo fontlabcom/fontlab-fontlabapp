@@ -1873,7 +1873,7 @@ def test_intermediate_keeps_pending_note_in_both_status_lines(opened):
     app.backends.guards.pending_updates = lambda: (1, 2)
     panel = app.panels["Intermediate"]
     panel.press()
-    assert "queued updates for 2 glyphs" in text(panel.status)
+    assert "modification dates of 2 other glyphs" in text(panel.status)
     assert text(panel.status) == app.tool.status
 
 
