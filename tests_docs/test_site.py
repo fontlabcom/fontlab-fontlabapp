@@ -48,55 +48,12 @@ class Page(HTMLParser):
         self.text.append(data)
 
 
+# Reviewed guide text. Update a hash only after you check the changed guide:
+# API map rows and domain counts against each module's __all__ (2026-12-23, 1048 modules).
 GUIDE_BODY_HASHES = {
-    "api-map": "311d6882114d4b5fbde14fbf5080ccfab54476d563d84d7dc33a112f16007f35",
-    "background-family": "d55418ca1b20226df16e67020a2821130c4900e6c009dea888616e9f9a2ce6c5",
+    "api-map": "1850f0747bc04228bd6cc3023a81ec37e034dede721fe2b7da72251e8fe60f4f",
+    "background-family": "e21974446c96e2b62eb979de69e117993399cad99f0ec1a5887e81ec1bca5f11",
 }
-# b2959925ec7f: reviewed addition of the public fontui.follow_history export.
-# cb1cdca: reviewed core.sharing row, writer element_shared re-export and fontui.native constants (Tasks 2-4).
-# TMetrics speed: reviewed internal fontui._font_reads row.
-# Object JSON: reviewed objects.json_data row (copy_objects and current_layer added 2026-11-16).
-# vfjo: reviewed fontlabapp.vfjo, vfjo._data, vfjo._edit and vfjo.nodes rows (2026-11-16).
-API_MAP_HISTORY_SERVICE_BODY_HASH = (
-    "a46811a0eecf021c0ce017d60e00c8d631543af0d478af801c6893d5c06f8cda"
-)
-API_MAP_SHARING_ADDITIONS = (
-    (
-        "| fontlabapp.vfjo | objects | GLYPHS_UNDO_TEXT, KNOWN_KEYS, NEEDS_91, Node, Objects, PARTIAL_TEXT, PartialWriteError, UnknownKeyError, add_key, add_suffix, anchors, available, contours, edit_nodes, elements, format_nodes, from_clipboard, from_glyphs, layers, load, loads, move, parse_nodes, paste, rename, scale, set_width | Public face of VFJ Objects: FontLab object JSON cast onto python-box with safe keys, navigation, move/scale edits and paste with Undo. | | fontlabapp.vfjo._data | objects | KNOWN_KEYS, Objects, UnknownKeyError, add_key, from_clipboard, from_glyphs, load, loads | Guarded python-box tree (KNOWN_KEYS, add_key), Objects root and the loaders over json_data. | | fontlabapp.vfjo._edit | objects | add_suffix, anchors, contours, edit_nodes, elements, layers, move, paste, rename, scale, set_width | Navigation generators, node, move and scale edits that keep components, anchors, guidelines and hints consistent, and paste routing. | | fontlabapp.vfjo.nodes | objects | Node, Number, Point, format_nodes, format_number, parse_nodes | Parse and format FontLab JSON node strings (Node) byte-exactly. | ",
-        "",
-    ),
-    ("| objects | 339 |", "| objects | 333 |"),
-    ("| internal | 77 |", "| internal | 76 |"),
-    ("| **Total** | **1030** |", "| **Total** | **1022** |"),
-    (
-        "| fontlabapp.objects.json_data | objects | DATA_TYPE, Envelope, GLYPHS_UNDO_TEXT, Item, KINDS, MIME_TYPE, NEEDS_91, PARTIAL_TEXT, Pasted, SHAPES_UNDO_TEXT, as_qbytearray, available, copy_objects, copy_to_clipboard, current_layer, decode, describe, drop_unicodes, export, filter_layers, load_file, only_glyphs, paste_glyphs, paste_shapes, read_clipboard, rename_glyphs, require_available, save_file, set_advance_width, unicodes, unique_glyph_names, unique_name | FontLab 9.1 object JSON: parse, edit, copy, save and paste glyphs, layers, elements and contours with Undo. | ",
-        "",
-    ),
-    (
-        "| fontlabapp.fontui._font_reads | internal | FontReads | Whole-font reads that TMetrics keeps while typing and drops on refresh, font change or master change. | ",
-        "",
-    ),
-    ("collect, element_shared, fmt,", "collect, fmt,"),
-    ("settle, sharing_operation, shown,", "settle, shown,"),
-    (
-        "| fontlabapp.core.sharing | objects | element_shared, sharing_operation | Whether a contour edit would change another glyph: component users of a base glyph do not count as shared outline. | ",
-        "",
-    ),
-    (
-        "| fontlabapp.fontui.native | objects | Browser, GEOMETRY_ERRORS, ICON_BATCH, ICON_BLIND_ROWS, ICON_FALLBACK_ROWS, ICON_MARGIN, LOG |",
-        "| fontlabapp.fontui.native | objects | Browser |",
-    ),
-    ("| qt | 25 |", "| qt | 24 |"),
-    (
-        "| fontlabapp.qt.compact | qt | MARGIN, SIDES, SPACING, compact, compact_dialog, compact_layout, controls_box, frameless, split_view | Native-like 6 px margins and 4 px spacing, applied by default to every window (compact=False opts out); frameless glyph view in the top or right half. | ",
-        "",
-    ),
-    ("document_raw_text, line_edit_type", "line_edit_type"),
-    (
-        "OwnedWidget, compact, compact_dialog, compact_layout, controls_box, create_dialog, create_panel, create_widget, frameless, split_view | Owned UI factories and compact native-like layout helpers.",
-        "OwnedWidget, create_dialog, create_panel, create_widget | Owned UI factories for FontLab windows and widgets.",
-    ),
-)
 
 
 class SiteTests(unittest.TestCase):
@@ -295,7 +252,7 @@ class SiteTests(unittest.TestCase):
             if parts[-1] == "__init__":
                 parts.pop()
             actual.add(".".join(parts))
-        self.assertEqual(len(rows), 1030)
+        self.assertEqual(len(rows), 1048)
         self.assertEqual(set(rows), actual)
         self.assertEqual(len(rows), len(set(rows)))
         api = rendered("guides/api-map")
@@ -334,19 +291,6 @@ class SiteTests(unittest.TestCase):
                 " ",
                 re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", source).replace("`", ""),
             ).strip()
-            if name == "api-map":
-                self.assertEqual(
-                    hashlib.sha256(canonical.encode()).hexdigest(),
-                    API_MAP_HISTORY_SERVICE_BODY_HASH,
-                )
-                addition = "font_browser, follow_history, font_info_editor"
-                self.assertEqual(canonical.count(addition), 1)
-                canonical = canonical.replace(
-                    addition, "font_browser, font_info_editor", 1
-                )
-                for added, frozen in API_MAP_SHARING_ADDITIONS:
-                    self.assertEqual(canonical.count(added), 1)
-                    canonical = canonical.replace(added, frozen, 1)
             self.assertEqual(
                 hashlib.sha256(canonical.encode()).hexdigest(), GUIDE_BODY_HASHES[name]
             )

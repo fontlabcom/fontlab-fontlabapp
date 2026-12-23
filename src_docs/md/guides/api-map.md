@@ -31,10 +31,6 @@ source inventory, not a native FontLab compatibility claim.
 | plugins | 31 |
 | plugmix | 1 |
 | **Total** | **1048** |
-| ui.windows/views | 349 |
-| plugins | 31 |
-| plugmix | 1 |
-| **Total** | **1048** |
 
 ## Modules
 
