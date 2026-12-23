@@ -30,6 +30,18 @@ class Transform:
     def __init__(self, dx=0.0, dy=0.0, affine=True):
         self._dx, self._dy, self.affine = dx, dy, affine
 
+    def m11(self):
+        return 1.0
+
+    def m12(self):
+        return 0.0
+
+    def m21(self):
+        return 0.0
+
+    def m22(self):
+        return 1.0
+
     def dx(self):
         return self._dx
 

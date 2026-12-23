@@ -556,3 +556,33 @@ assert not lazy & set(sys.modules), lazy & set(sys.modules)
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("link", ["metricsWidth", "metricsLeft"])
+def test_reverted_single_anchor_cannot_prove_link_shift(native, link):
+    glyph = Glyph("B", L=[Pin("top", 20, 700)])
+    layer = glyph.by_master["L"]
+    setattr(layer, link, "=H")
+    native.notifyChangesApplied = lambda *_: setattr(layer.anchors[0], "point", Point(20, 700))
+    with pytest.raises(RuntimeError, match="did not store"):
+        aw.apply_work([(glyph, layer, [("set", "top", (40, 700))])], "Move", NONE)
+
+
+@pytest.mark.parametrize("existing", [True, False])
+def test_linked_settled_origin_only_blocks_moved_pins(native, existing):
+    glyph = Glyph("B", L=[Pin("top", -39, 0)] if existing else [])
+    layer = glyph.by_master["L"]
+    layer.metricsLeft = "=H"
+
+    def settle(*_):
+        layer.anchors[0].point = Point(0, 0)
+        layer.advanceWidth = 540
+
+    layer.advanceWidth = 500
+    native.notifyChangesApplied = settle
+    work = [(glyph, layer, [("set", "top", (-40, 0))])]
+    if existing:
+        with pytest.raises(RuntimeError, match="Undo"):
+            aw.apply_work(work, "Move", NONE)
+    else:
+        assert aw.apply_work(work, "Place", NONE)["anchors"] == 1

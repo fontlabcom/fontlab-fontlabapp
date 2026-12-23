@@ -10,7 +10,7 @@ from _outline_fakes import T
 from fontlabapp.core import linked_metrics as links
 
 
-@pytest.mark.parametrize("field", ["metricsLeft", "metricsRight", "metricsWidth"])
+@pytest.mark.parametrize("field", ["metricsLeft", "metricsRight"])
 def test_shift_when_layer_is_linked_then_check_every_object(field):
     shape = NShape([square([])], transform=T(m11=2))
     component = NShape(component=True, transform=T(dx=10))
@@ -110,3 +110,50 @@ def test_shift_when_planned_points_are_whole_then_one_rounding_only():
     layer.anchors[0].point, layer.anchors[1].point = Point(150, 0), Point(251.2, 0)
     with pytest.raises(ValueError):
         links.shift(before, layer)
+
+
+def test_shift_when_width_only_then_advance_may_change_but_geometry_must_stay():
+    layer = NLayer("B", "Regular", [NShape(component=True, transform=T(dx=10))], log=[])
+    layer.metricsWidth = "=H"
+    before = links.capture(layer)
+    layer.advanceWidth += 40
+    assert links.shift(before, layer) == 0
+    layer.shapes[0].transform = T(dx=50)
+    with pytest.raises(ValueError):
+        links.shift(before, layer)
+
+
+@pytest.mark.parametrize("dx", [0.49, -0.49])
+def test_shift_when_subunit_translation_then_allow_two_roundings(dx):
+    x = 100 + dx
+    component = NShape(component=True, transform=T(dx=0))
+    layer = NLayer("B", "Regular", [component], [("top", x, 100)], log=[])
+    layer.metricsLeft = "=H"
+    before = links.capture(layer)
+    component.transform = T(dx=dx)
+    layer.anchors[0].point = Point(round(round(x) + dx), 100)
+    assert links.shift(before, layer) == dx
+    layer.anchors[0].point = Point(100 - (1 if dx > 0 else -1), 100)
+    with pytest.raises(ValueError):
+        links.shift(before, layer)
+
+
+def test_shift_when_sole_anchor_rounds_then_use_verified_advance_delta():
+    layer = NLayer("B", "Regular", [], [("top", 100.49, 100)], log=[])
+    layer.metricsLeft = "=H"
+    before = links.capture(layer)
+    layer.advanceWidth += 10
+    layer.anchors[0].point = Point(110, 100)
+    assert links.shift(before, layer) == 10
+
+
+def test_shift_when_width_link_then_common_shift_needs_matching_advance():
+    layer = NLayer("B", "Regular", [], [("top", 20, 700), ("bottom", 30, 0)], log=[])
+    layer.metricsWidth = "=H"
+    before = links.capture(layer)
+    layer.anchors[0].point = Point(50, 700)
+    layer.anchors[1].point = Point(60, 0)
+    with pytest.raises(ValueError):
+        links.shift(before, layer)
+    layer.advanceWidth += 30
+    assert links.shift(before, layer) == 30

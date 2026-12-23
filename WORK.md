@@ -2,6 +2,35 @@
 this_file: WORK.md
 ---
 
+## 2026-12-23 — Issue 280, T33c review R14
+
+The adjacent `T33c.tsv` lists the assigned reproductions, fixes and test
+names. Component Studio and the standalone panel compare the complete
+reviewed plan before history, including hidden component identities,
+placements and formula slots. Offsets also compares the source, scale and
+master choices. Its attachment message distinguishes unchanged components.
+
+Linked read-back rejects a reverted move supported only by the moved
+object. A width-only link needs multiple objects moving together and a
+matching advance change. Fractional points can round before and after the
+move. A moved pin that settles at the origin triggers Undo guidance.
+Background transforms verify all masks together after notification.
+
+Anchor deletion checks the editable layers for ticked names and the full
+master set. Whole font ignores edits to the unused glyph list. From glyph
+waits 250 ms before planning and reads completions on Refresh. An unrelated
+new glyph no longer blocks Copy. The census test now checks both counts.
+
+- Initial focused gate passed 657 with six optional hash checks skipped.
+- One `./test.sh -q` run passed 18,155 with 22 skips, five failures and
+  eight errors. The supplied baseline accounts for two failures and all
+  eight errors. The other failures exposed the cross-font common shift,
+  missing Undo guidance for a distorted rotation, and public names for
+  internal snapshot helpers.
+- After those three fixes, all three failing cases passed. The expanded
+  focused run passed 955 with the same six skips. No second full run.
+  No live FontLab, Undo or Redo verification.
+
 ## 2026-12-23 — Issue 280, T28a component and anchor tools
 
 Component Studio and Component Audit > Nested show the first 500 rows

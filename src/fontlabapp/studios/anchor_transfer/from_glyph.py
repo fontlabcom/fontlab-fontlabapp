@@ -32,13 +32,17 @@ class FromGlyphPanel(AnchorPanel):
 
     def build_controls(self, form: Any) -> None:
         refresh = self.contain(lambda: self.refresh(reselect=False))
+        self.timer = QtCore.QTimer(self.widget)
+        self.timer.setSingleShot(True)
+        self.timer.setInterval(250)
+        self.tool.shell.connect(self.timer.timeout, refresh)
         source = QtGui.QHBoxLayout()
         form.addLayout(source)
         self.source = row(
             self.widget,
             source,
             "Source glyph",
-            line_edit(self.widget, "", "e.g. n", refresh),
+            line_edit(self.widget, "", "e.g. n", self.contain(self.source_changed)),
             help="Type the name of the glyph whose anchors you want to copy. "
             "The source stays unchanged even if selected.",
         )
@@ -107,18 +111,27 @@ class FromGlyphPanel(AnchorPanel):
     def empty_message(self) -> str:
         return "Select the glyphs to receive anchors, then press Refresh."
 
+    def source_changed(self) -> None:
+        self.clear_plan()
+        self.timer.start()
+
     def clear(self) -> None:
+        self.timer.stop()
         super().clear()
         self.copy_source = None
         self.completion_model.setStringList([])
 
     def refresh(self, reselect: bool = True) -> None:
         """Only an explicit/shared Refresh adopts a new Font-window selection."""
+        self.timer.stop()
         if reselect or not hasattr(self, "selection_names"):
             self.selection_names = tuple(self.tool.selected_names())
+            names = transfer.catalog_names() if self.tool.package is not None else []
+            self.completion_model.setStringList(names)
         elif self.copy_source is not None:
             # An option edit must not silently adopt a changed source.
             self.require_source(*self.copy_source)
+        self.copy_source = None
         super().refresh()
 
     def require_source(self, name: str, expected: tuple) -> None:
@@ -131,8 +144,6 @@ class FromGlyphPanel(AnchorPanel):
 
     def plan(self) -> transfer.Dry | None:
         self.fill_scope(self.scope)
-        names = transfer.catalog_names() if self.tool.package is not None else []
-        self.completion_model.setStringList(names)
         manual = not self.myanmar_mode()
         for control in (self.source, self.scope, self.mode, self.scale):
             control.setEnabled(manual)
@@ -181,7 +192,6 @@ class FromGlyphPanel(AnchorPanel):
             self.copy_source = before
             dry.shown = (
                 dry.shown,
-                tuple(names),
                 self.copy_source,
                 get(self.mode.currentIndex),
                 get(self.scale.isChecked),

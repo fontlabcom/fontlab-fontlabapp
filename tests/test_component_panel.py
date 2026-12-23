@@ -412,3 +412,17 @@ def test_move_panel_reads_target_vfj_and_refuses_a_detached_preview(env, monkeyp
     panel.refresh()
     assert not panel.apply_button.enabled
     assert tips == ["Aacute", ""]
+
+
+def test_decompose_when_component_added_after_preview_then_no_history(env):
+    module, state = env
+    glyph, component = accented(state)
+    panel = decompose_panel(module, lambda: state.package)()
+    assert panel.rows == 1
+    glyph.by_master["L"].shapes.append(fld.Shape("A", parts=component.parts))
+    with pytest.raises(ValueError, match="changed"):
+        panel.apply()
+    assert not fld.history_events()
+    panel.refresh()
+    panel.apply()
+    assert panel.last_result["edits"] == 2

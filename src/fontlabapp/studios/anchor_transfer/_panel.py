@@ -135,6 +135,10 @@ class AnchorPanel(TransferPanel):
 
     # state -------------------------------------------------------------------
     def clear(self) -> None:
+        self.clear_plan()
+
+    def clear_plan(self) -> None:
+        """Invalidate the preview without discarding the source choices."""
         self.dry, self.glyphs = transfer.Dry(), []
         self.grid.set_rows([])
         self.count.setText("")
@@ -169,7 +173,7 @@ class AnchorPanel(TransferPanel):
     def refresh(self) -> None:
         if not self.ready:
             return
-        self.clear()
+        self.clear_plan()
         dry = self.plan()
         if dry is None:
             return

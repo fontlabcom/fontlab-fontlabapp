@@ -223,7 +223,8 @@ def rows(panel):
 
 def type_source(app, name):
     panel = app.panels["From glyph"]
-    panel.source.setText(name)
+    replace_text(panel.source, name)
+    panel.timer.timeout.emit()
     return panel
 
 
@@ -354,6 +355,47 @@ def test_constants_when_compared_then_short_labels_and_original_defaults(studio_
 
 
 # ---------------------------------------------------------------- From glyph
+def test_from_glyph_typing_defers_plan_and_reuses_completion_until_refresh(
+    opened, monkeypatch
+):
+    pkg = package()
+    pkg.add("nested", {"Regular": (500, {"top": (270, 720)})})
+    app = opened(pkg, selection=("m",))
+    panel = app.panels["From glyph"]
+    reads, plans = [], []
+    catalog, plan = app.transfer.catalog_names, panel.plan
+    monkeypatch.setattr(app.transfer, "catalog_names", lambda: reads.append(True) or catalog())
+    monkeypatch.setattr(panel, "plan", lambda: plans.append(True) or plan())
+
+    for letter in "nested":
+        panel.source.insert(letter)
+    assert not reads and not plans
+    assert panel.timer.isActive() and panel.timer.isSingleShot()
+    assert not app.shell.apply_button.isEnabled() and not rows(panel)
+    panel.timer.timeout.emit()
+    assert not reads and len(plans) == 1
+    assert {row[2][-1] for row in rows(panel)} == {"432, 720"}
+    assert app.shell.apply_button.isEnabled()
+    replace_text(panel.source, "n")
+    assert not rows(panel) and not app.shell.apply_button.isEnabled()
+    assert not panel.apply() and not app.history.calls
+    pkg.add("added", {})
+    panel.reload_view()
+    assert not panel.timer.isActive() and len(reads) == 1 and len(plans) == 2
+    assert "added" in panel.completion_model.stringList()
+    assert rows(panel) and app.shell.apply_button.isEnabled()
+
+
+def test_from_glyph_unrelated_new_glyph_does_not_block_copy(opened):
+    app = opened(selection=("m",))
+    panel = type_source(app, "n")
+    assert rows(panel) and app.shell.apply_button.isEnabled()
+    app.pkg.add("unrelated", {})
+    assert panel.apply()
+    assert app.pkg.layer("m", "Regular").points()["top"] == (400, 700)
+    assert len(app.history.calls) == 1
+
+
 def test_from_glyph_when_add_mode_then_original_rounded_read_and_one_labelled_undo(
     opened,
 ):
@@ -458,8 +500,7 @@ def test_from_glyph_when_source_changes_then_clear_preview_and_completion(
     opened, field, value
 ):
     app = opened(selection=("m",))
-    panel = app.panels["From glyph"]
-    replace_text(panel.source, "n")
+    panel = type_source(app, "n")
     assert rows(panel) and app.shell.apply_button.isEnabled()
     source = app.pkg.layer("n", "Regular")
     if field == "width":
@@ -480,7 +521,6 @@ def test_from_glyph_when_source_changes_during_plan_then_discard_rows(opened, mo
     from fontlabapp.studios.anchor_transfer import transfer
 
     app = opened(selection=("m",))
-    panel = app.panels["From glyph"]
     dry_run = transfer.dry_run
 
     def change_after_scan(*args):
@@ -489,7 +529,7 @@ def test_from_glyph_when_source_changes_during_plan_then_discard_rows(opened, mo
         return dry
 
     monkeypatch.setattr(transfer, "dry_run", change_after_scan)
-    replace_text(panel.source, "n")
+    panel = type_source(app, "n")
     assert not panel.apply_button.isEnabled() and not app.shell.apply_button.isEnabled()
     assert not rows(panel) and not panel.completion_model.stringList()
     assert "press Refresh" in panel.subtitle.text() and not app.history.calls
@@ -497,8 +537,7 @@ def test_from_glyph_when_source_changes_during_plan_then_discard_rows(opened, mo
 
 def test_from_glyph_when_source_width_changes_before_option_then_require_refresh(opened):
     app = opened(selection=("m",))
-    panel = app.panels["From glyph"]
-    replace_text(panel.source, "n")
+    panel = type_source(app, "n")
     app.pkg.layer("n", "Regular").advanceWidth += 1
     panel.mode.setCurrentIndex(1)
     assert not rows(panel) and not panel.completion_model.stringList()
@@ -512,8 +551,7 @@ def test_from_glyph_when_option_changed_silently_then_refuse_copy(opened, option
     pkg = package()
     pkg.add("twin", {"Regular": (500, {"top": (250, 700.4), "bottom": (250, 0)})})
     app = opened(pkg, selection=("h",))
-    panel = app.panels["From glyph"]
-    replace_text(panel.source, "n")
+    panel = type_source(app, "n")
     control = getattr(panel, option)
     blocked = control.blockSignals(True)
     try:
@@ -614,7 +652,7 @@ def test_from_glyph_when_opened_then_completion_matches_substrings(opened):
     panel = app.panels["From glyph"]
     assert panel.completion_model.stringList() == ["n", "m", "h"]
     assert panel.completer.filterMode() == QtCore.Qt.MatchContains
-    replace_text(panel.source, "unknown")
+    type_source(app, "unknown")
     assert panel.completion_model.stringList() == ["n", "m", "h"]
 
 
