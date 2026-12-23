@@ -14,6 +14,7 @@ from fontlabapp.qt.properties import value
 from fontlabapp.contours.raise_ascender.native import Backend
 from fontlabapp.core.completion import install
 from fontlabapp.core.scripting import close_script_dialog, show_script_dialog
+from fontlabapp.masters.layers.writer import plural
 
 KEY = "raise_ascender"
 
@@ -127,8 +128,8 @@ def dialog_type(qt: Any = None) -> type:
                 links.tooltip(self.status, linked)
                 self.status.setText(
                     append_note(
-                        f"Moved {result['nodes']} nodes across {result['occurrences']} occurrences. "
-                        f"{result['undo_steps']} Undo steps. {result.get('skipped', '')}".strip(),
+                        f"Moved {plural(result['nodes'], 'node')} across {plural(result['occurrences'], 'layer selection')}. "
+                        f"{plural(result['undo_steps'], 'Undo step')}. {result.get('skipped', '')}".strip(),
                         self.pending_disclosure,
                     )
                     + ("\n" + links.result(linked) if linked else "")

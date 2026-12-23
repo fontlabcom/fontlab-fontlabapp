@@ -12,6 +12,7 @@ from fontlabapp.contours.raise_ascender.model import plan
 from fontlabapp.contours.raise_ascender.native import Backend
 from fontlabapp.core.edit_guards import append_note
 from fontlabapp.core.scripting import _native_id
+from fontlabapp.masters.layers.writer import plural
 from fontlabapp.qt.help import set_help
 from fontlabapp.qt.properties import value
 from .lifecycle import Owned
@@ -151,8 +152,8 @@ class RaiseAscender(Owned):
             raise RuntimeError(append_note(str(error), disclosure)) from error
         self.studio.shell.set_status(
             append_note(
-                f"Moved {result['nodes']} nodes across {result['occurrences']} layer selections. "
-                f"{result['undo_steps']} Undo steps. {result.get('skipped', '')}".strip(),
+                f"Moved {plural(result['nodes'], 'node')} across {plural(result['occurrences'], 'layer selection')}. "
+                f"{plural(result['undo_steps'], 'Undo step')}. {result.get('skipped', '')}".strip(),
                 disclosure,
             )
         )
