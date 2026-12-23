@@ -50,9 +50,14 @@ class LegacyFont(Font):
         self.file_name = path
 
 
-def _workspace(monkeypatch, source, package):
+def _workspace(monkeypatch, source, package, identifier=700):
     ws = NS(currentPackage=package)
-    natives = {"FL": NS(fl=source), "fontlab": NS(flWorkspace=NS(instance=lambda: ws))}
+    natives = {
+        "FL": NS(fl=source),
+        "fontlab": NS(
+            flWorkspace=NS(instance=lambda: ws), CurrentFont=lambda: NS(id=identifier)
+        ),
+    }
     monkeypatch.setattr(api, "_native", lambda name: natives[name])
 
 
@@ -60,18 +65,18 @@ def test_legacy_font_without_id_when_saved_path_matches_then_selection_read(
     source, monkeypatch
 ):
     source.font = LegacyFont("/fonts/A.vfj")
-    _workspace(monkeypatch, source, NS(isNull=False, fgId=700, path="/fonts/A.vfj"))
+    _workspace(monkeypatch, source, NS(isNull=False, id=17, path="/fonts/A.vfj"))
     assert api.names_font_window_selection(expected_fg_id=700) == ["A", "C"]
 
 
 @pytest.mark.parametrize(
     "path,package",
     [
-        ("/fonts/A.vfj", NS(isNull=False, fgId=700, path="/fonts/B.vfj")),  # other file
-        ("", NS(isNull=False, fgId=700, path="")),  # unsaved: no identity
+        ("/fonts/A.vfj", NS(isNull=False, id=17, path="/fonts/B.vfj")),  # other file
+        ("", NS(isNull=False, id=17, path="")),  # unsaved: no identity
         (
             "/fonts/A.vfj",
-            NS(isNull=False, fgId=701, path="/fonts/A.vfj"),
+            NS(isNull=False, id=18, path="/fonts/A.vfj"),
         ),  # other package
         ("/fonts/A.vfj", None),  # no current package
     ],
@@ -80,7 +85,7 @@ def test_legacy_font_without_id_when_identity_unproven_then_refused(
     source, monkeypatch, path, package
 ):
     source.font = LegacyFont(path)
-    _workspace(monkeypatch, source, package)
+    _workspace(monkeypatch, source, package, 701)
     with pytest.raises(ValueError, match="carrier"):
         api.names_font_window_selection(expected_fg_id=700)
 

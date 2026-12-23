@@ -1,6 +1,6 @@
 # this_file: src/fontlabapp/proof/extrema/ui.py
 # SPDX-License-Identifier: Apache-2.0
-"""Retain all-layer extrema coordinates beside the required exact-layer proof."""
+"""Retain extrema coordinates beside the required exact-layer proof."""
 
 from typing import Any
 
@@ -20,10 +20,10 @@ def _rows(result: tuple) -> str:
     )
 
 
-def _result() -> tuple:
+def _result(current: bool) -> tuple:
     """Retain source coordinate messages even if the subsequent proof tab fails."""
     try:
-        return run("all"), ""
+        return run("current" if current else "all"), ""
     except ProofError as error:
         return error.result, str(error)
 
@@ -38,22 +38,41 @@ class ExtremaDialog(SnapshotTextDialog):
             parent,
             "Highest & Lowest Glyphs",
             self.KEY,
-            "Shows the highest and lowest y coordinates in font units across all "
-            "master and auxiliary layers of the font. Double-click a row to open its layer.",
-            _result,
+            "Find the highest and lowest y coordinates in font units. "
+            "Double-click a row to open its layer.",
+            lambda: _result(self.current_only.isChecked()),
             _rows,
             lambda result: result[1] or "Opened both layers in a new Glyph tab.",
+            auto_refresh=False,
         )
-        self.refresh_button.setText("Run Again")
+        self.current_only = QtGui.QCheckBox("Current master only", self)
+        set_help(
+            self.current_only,
+            "Current master only",
+            "Limit the scan to the current master. Leave unchecked to include all masters and auxiliary layers.",
+        )
+        self.root.insertWidget(1, self.current_only)
+        self._connect(self.current_only.toggled, self._clear_scope)
+        self.refresh_button.setText("Run")
         set_help(
             self.refresh_button,
-            "Run Again",
-            "Checks the whole font again and opens both layers in another Glyph tab.",
+            "Run",
+            "Checks the chosen layers and opens both winners in another Glyph tab.",
         )
         self._links = link_layers(
             self.output, QtCore, QtGui, self._layers, self.status.setText
         )
         self.resize(460, 190)
+
+    def _clear_scope(self, *_: Any) -> None:
+        self.report = None
+        self.output.clear()
+        self.status.clear()
+
+    def refresh(self) -> None:
+        if not self._closed:
+            self.refresh_button.setText("Run Again")
+            super().refresh()
 
     def _layers(self) -> tuple:
         if self.report is None:

@@ -112,7 +112,7 @@ def apply_links(
     import fontlab as fl
 
     package = scripting.current_package()
-    if package is None or int(package.fgId) != package_id:
+    if package is None or int(package.id) != package_id:
         raise ValueError("The font changed; refresh the preview.")
     values = list(package.instances)
     if instance_state(values) != expected:
@@ -219,7 +219,7 @@ def panel_type() -> type:
                     rows = link_rows(values)
                     self.proposals = link_plan(values)
                     self.expected = instance_state(values)
-                    self.package_id = int(package.fgId)
+                    self.package_id = int(package.id)
                     self.table.setRowCount(len(rows))
                     for row, (index, group, flags, reason) in enumerate(rows):
                         for column, text in enumerate(

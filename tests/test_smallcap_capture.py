@@ -11,12 +11,12 @@ import fontlabapp.glyphs.smallcaps.capture as capture
 def host(monkeypatch, *, groups=(), names=("A", "a", "a.sc"), skip=()):
     package = NS(
         id=12,
-        fgId=77,
         isNull=False,
         master="Regular",
         packageLib={"public.skipExportGlyphs": list(skip)},
     )
     font = NS(
+        id=77,
         info=NS(familyName="Owned"),
         glyphs=[
             NS(name=name, unicodes=[ord(name)] if len(name) == 1 else [])
@@ -38,6 +38,7 @@ def host(monkeypatch, *, groups=(), names=("A", "a", "a.sc"), skip=()):
         "fontpr": NS(call=call),
     }
     monkeypatch.setattr(capture, "_native", modules.__getitem__)
+    monkeypatch.setattr(capture.scripting, "_native", modules.__getitem__)
     monkeypatch.setattr(capture.scripting, "current_package", lambda *a: package)
     return package, font, calls
 

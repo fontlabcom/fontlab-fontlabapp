@@ -4,14 +4,18 @@
 
 Routes reuse the capture/render pair of Report Composite Differences and Report
 Glyph Set Differences (current font against the other open fonts). Read-only.
-Compare Open Font Revisions keeps its own Scriptmix dialog (no snapshot model)
-and is not routed here.
+Either tab can launch the explicit two-font and master comparison dialog.
 """
 
 from typing import Any
 
+import PythonQt
+
+from fontlabapp.core import scripting
+from fontlabapp.proof.crossfont import ui
 from fontlabapp.proof.crossfont.model import COMPOSITES_HELP, SETS_HELP
-from .snapshot_audit import show_snapshots
+from fontlabapp.qt.help import set_help
+from .snapshot_audit import SnapshotAuditTab, show_snapshots
 
 _TITLES = {
     "Report Composite Differences": "Components",
@@ -23,6 +27,30 @@ ABOUT = (
     "Menus: https://github.com/fontlabcom/fontlab-python-scriptmix\n"
     "Credits: Jens Kutilek (MIT, Copyright (c) 2017) composite and glyph-set workflows; FontLab App contributors (Apache-2.0)."
 )
+
+
+class RevisionTab(SnapshotAuditTab):
+    """Offer the explicit comparison alongside either current-font report."""
+
+    output_type = ui.output_type(PythonQt)
+
+    def __init__(self, *args: Any) -> None:
+        super().__init__(*args)
+        self.compare_button = PythonQt.QtGui.QPushButton("Compare Open Font Revisions…")
+        set_help(
+            self.compare_button,
+            "Compare Open Font Revisions",
+            "Choose two open fonts and masters to compare glyph fields and inspect each difference.",
+        )
+        self.layout.addWidget(self.compare_button)
+        self.connect(self.compare_button.clicked, self.compare)
+
+    def compare(self, *args: Any) -> None:
+        try:
+            dialog = scripting.revision_compare_dialog_type()
+            scripting.show_script_dialog(dialog, dialog.KEY)
+        except Exception as error:
+            self.set_message(str(error))
 
 
 def routes() -> tuple:
@@ -68,5 +96,6 @@ def show(*, only: str | None = None, parent: Any = None) -> Any:
         routes(),
         ABOUT,
         parent=parent,
+        tab_type=RevisionTab,
         only=_TITLES.get(only, only),
     )

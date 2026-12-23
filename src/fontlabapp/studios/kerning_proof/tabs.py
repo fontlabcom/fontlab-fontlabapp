@@ -103,7 +103,7 @@ class TextPanel(Panel):
         self.rows, self.paths = [], {}
         self.canvas.update()
 
-    def refresh(self) -> None:
+    def refresh(self, *, update_preview: bool = True) -> None:
         self.clear()
         self.ensure_target()
         package = self.tool.package
@@ -137,7 +137,7 @@ class TextPanel(Panel):
             self.subtitle.setText("Open a font first.")
         self.canvas.update()
         preview = self.tool.preview
-        if preview is not None:
+        if preview is not None and update_preview:
             preview.set_layer(get(self.master.currentText))
             preview.set_text(get(self.text.text))
             preview.set_view(size=get(self.size.value), kerning=self.kerned.isChecked())
@@ -198,7 +198,7 @@ class SymmetryPanel(Panel):
         set_help(
             self.table.filter_box,
             "Filter",
-            "Find pairs by glyph name, master or value. Apply Symmetry includes hidden pairs.",
+            "Find pairs by glyph name, master or value. Clear the filter before applying symmetry.",
         )
         set_help(
             self.table.view,
@@ -237,10 +237,17 @@ class SymmetryPanel(Panel):
             refresh=self.discard,
             preview=self.preview_changes,
             apply=self.apply,
-            ready=self.stage.ready,
+            ready=self.ready,
             dirty=self.stage.ready,
             apply_label="Apply Symmetry",
         )
+
+        tool.shell.connect(
+            self.table.filter_box.textChanged, lambda *_: self.update_footer()
+        )
+
+    def ready(self) -> bool:
+        return self.stage.ready() and not get(self.table.filter_box.text)
 
     def refresh(self) -> None:
         self.discard()
@@ -278,9 +285,15 @@ class SymmetryPanel(Panel):
 
     def preview_changes(self) -> None:
         self.discard()
-        self.render(self.stage.preview())
+        try:
+            self.render(self.stage.preview())
+        except Exception:
+            self.discard()
+            raise
 
     def apply(self) -> None:
+        if get(self.table.filter_box.text):
+            raise ValueError("Clear the filter before applying symmetry.")
         self.render(self.stage.apply())
         if self.tool.preview is not None:
             self.tool.preview.refresh()

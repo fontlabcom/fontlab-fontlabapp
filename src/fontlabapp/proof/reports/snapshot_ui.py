@@ -24,6 +24,7 @@ class SnapshotTextDialog(NamesDialog):
         render: Callable[[Any], str],
         status: Callable[[Any], str],
         *,
+        auto_refresh: bool = True,
         refresh_help: str = "Replaces this report with the latest values from FontLab.",
     ) -> None:
         """Create Close and diagnostic output before the first native capture."""
@@ -61,7 +62,8 @@ class SnapshotTextDialog(NamesDialog):
         self._completion_lifetime.on_destroyed.append(self._destroyed)
         if parent is not None:
             self._connect(parent.destroyed, lambda *args: self._destroyed())
-        self.refresh()
+        if auto_refresh:
+            self.refresh()
 
     def refresh(self) -> None:
         """Replace the whole snapshot, or clear it and show the read failure."""

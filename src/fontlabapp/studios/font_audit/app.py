@@ -55,6 +55,9 @@ def show(
             shell.set_preview(state.preview)
         else:
             shell.preview_box.hide()
+        state.preview_factory = preview or _metrics_preview
+        active = state.package()
+        state.preview_id = active.id if active is not None else None
         register_tabs()
         for spec in tabs(APP) if task_specs is None else task_specs:
             shell.add_tab(spec)
@@ -69,7 +72,7 @@ def show(
         set_help(
             shell.refresh_button,
             "Refresh",
-            "Reads the font and selection again for the current report. "
+            "Switches to the active font and reads its selection and reports again. "
             "For CSV, more than one selected glyph sets the scope to the selection.",
         )
         set_help(

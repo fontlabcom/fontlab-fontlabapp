@@ -66,7 +66,7 @@ class PairsPanel(Panel):
             self.widget,
             line,
             "Masters",
-            combo(self.widget, ["Current master", "All masters"]),
+            combo(self.widget, [f"Current master ({tool.current})", "All masters"]),
             "Applies the ticked pairs to the master active when you opened this window "
             "or to every master. The table always shows all masters.",
         )
@@ -76,7 +76,7 @@ class PairsPanel(Panel):
         set_help(
             self.grid.filter_box,
             "Filter",
-            "Find pairs by glyph name or value. Ticked pairs still change when hidden by the filter.",
+            "Find pairs by glyph name or value. Only visible ticked pairs change.",
         )
         set_help(
             self.grid.view,
@@ -103,6 +103,8 @@ class PairsPanel(Panel):
         )
         for signal in (
             self.grid.model.itemChanged,
+            self.grid.filter_box.textChanged,
+            self.text.textChanged,
             self.mode.currentIndexChanged,
             self.value.valueChanged,
             self.scope.currentIndexChanged,
@@ -130,6 +132,10 @@ class PairsPanel(Panel):
             self.count()
             return
         before = fontui.kerning_snapshot(package)
+        if before.masters != tuple(self.tool.masters):
+            raise ValueError(
+                "The masters changed. Reopen this tool to rebuild the columns."
+            )
         self.source_text = get(self.text.text)
         pairs = selection.adjacent_pairs(
             selection.parse_words(self.source_text, package)
@@ -137,7 +143,6 @@ class PairsPanel(Panel):
         values = selection.text_values(package, self.tool.masters, pairs)
         if fontui.kerning_snapshot(package) != before:
             raise ValueError("Kerning changed while reading text pairs; refresh again.")
-        self.snapshot, self.pairs, self.values = before, pairs, values
         rows = []
         for pair in pairs:
             cells = [
@@ -171,13 +176,20 @@ class PairsPanel(Panel):
             if pairs
             else "Type at least two adjacent glyphs, then press Refresh."
         )
+        self.snapshot, self.pairs, self.values = before, pairs, values
         self.count()
 
-    def ticked(self) -> list:
+    def ticked(self, *, visible_only: bool = True) -> list:
         return [
             pair
             for index, pair in enumerate(self.pairs)
             if self.grid.model.item(index, 0).checkState() == QtCore.Qt.Checked
+            and (
+                not visible_only
+                or self.grid.proxy.mapFromSource(
+                    self.grid.model.index(index, 0)
+                ).isValid()
+            )
         ]
 
     def count(self) -> None:
@@ -186,8 +198,9 @@ class PairsPanel(Panel):
         edits = self.plan()
         cells = sum(len(pairs) for pairs in edits.values())
         self.count_label.setText(
-            f"Pairs ticked  {len(self.ticked())} of {len(self.pairs)} · Values to set  {cells}"
+            f"Pairs ticked  {len(self.ticked())} of {self.grid.proxy.rowCount()} · Values to set  {cells}"
         )
+        self.update_footer()
 
     def plan(self) -> dict:
         masters = self.tool.scope(get(self.scope.currentIndex) == 1)
@@ -200,8 +213,12 @@ class PairsPanel(Panel):
         )
 
     def preview_changes(self) -> None:
+        self.accepted = None
         if get(self.text.text) != self.source_text:
             self.refresh()
+        if self.tool.preview is not None:
+            self.tool.preview.set_layer(self.tool.current)
+            self.tool.preview.set_text(self.source_text)
         self.accepted = self.plan() if self.snapshot is not None else None
         count = sum(len(pairs) for pairs in (self.accepted or {}).values())
         self.tool.say(
@@ -209,8 +226,6 @@ class PairsPanel(Panel):
             if count
             else "Tick at least one pair to change its kerning."
         )
-        if self.tool.preview is not None:
-            self.tool.preview.set_text(self.source_text)
 
     def ready(self) -> bool:
         return (
@@ -233,7 +248,7 @@ class PairsPanel(Panel):
         try:
             if self.tool.preview is not None:
                 self.tool.preview.refresh()
-            keep_ticks = self.ticked()
+            keep_ticks = self.ticked(visible_only=False)
             self.refresh(keep_ticks)
         except Exception as error:
             self.clear()

@@ -39,12 +39,23 @@ def _read(composites: bool, deadline: float) -> Snapshot:
     )
     packages = {}
     if composites:
-        for item in native.flWorkspace.instance().packages():
+        registered = set()
+        items = tuple(native.flWorkspace.instance().packages())
+        if len(items) > len(ids):
+            raise ValueError("Invalid open font registration.")
+        for item in items:
             check(deadline)
             package = native.flPackage(item)
-            identifier = int(package.fgId)
-            if identifier in packages:
-                raise ValueError("Duplicate open font registration.")
+            if package is None or package.isNull or int(package.id) <= 0:
+                raise ValueError("Invalid open font registration.")
+            identifier = int(package.fgPackage.id)
+            if (
+                identifier not in ids
+                or int(package.id) in registered
+                or identifier in packages
+            ):
+                raise ValueError("Invalid or duplicate open font registration.")
+            registered.add(int(package.id))
             packages[identifier] = package
     rows = []
     for font, identifier in zip(opened, ids, strict=True):

@@ -117,6 +117,13 @@ class CharsetCompare(names_dialog_type()):
         for label, _ in PRESETS:
             self.preset.addItem(label)
         row.addWidget(self.preset, 1)
+        self.common_button = QtGui.QPushButton("Common Glyphs…")
+        set_help(
+            self.common_button,
+            "Common Glyphs",
+            "Lists names shared by all open fonts, including unencoded glyphs. Copy the first font’s characters or the complete report.",
+        )
+        row.addWidget(self.common_button)
         root.addLayout(row)
         self.text = QtGui.QPlainTextEdit()
         self.text.setPlaceholderText("Paste a text or a list of characters…")
@@ -177,6 +184,7 @@ class CharsetCompare(names_dialog_type()):
             lambda *a: self.use_preset(self.preset.currentIndex),
         )
         self._connect(self.text.textChanged, lambda *a: self.refresh())
+        self._connect(self.common_button.clicked, lambda *a: self.show_common())
         self._connect(self.copy_button.clicked, lambda *a: self.copy_missing())
         self._connect(self.select_button.clicked, lambda *a: self.select_extra())
         self._connect(self.close_button.clicked, lambda *a: self.close())
@@ -240,6 +248,24 @@ class CharsetCompare(names_dialog_type()):
             f"Coverage {covered}/{count}"
             + (f" · {100.0 * covered / count:.0f}%" if count else ""),
         )
+
+    def show_common(self) -> None:
+        """The detached all-font report needs no active font or text sample."""
+        from fontlabapp.glyphs.common.controller import show
+        from fontlabapp.glyphs.identity_tools.character_consistency.common import (
+            metadata,
+        )
+
+        try:
+            show(metadata)
+        except (
+            ValueError,
+            RuntimeError,
+            OSError,
+            ExceptionGroup,
+            ImportError,
+        ) as error:
+            self.status.setText(f"Common Glyphs: {error}")
 
     def copy_missing(self) -> None:
         """Copy the missing character set from a valid comparison snapshot."""

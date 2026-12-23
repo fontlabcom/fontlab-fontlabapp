@@ -12,7 +12,7 @@ custom text, then the chosen preset; "Open preset" runs that preset
 whatever the custom text (the original double-click); both save the
 custom field afterwards, as the original does when it is readable. ``analyze`` builds the
 preview (one part per master, on that master's layer) and the exact text;
-Open captures the font afresh, opens one new comparison tab through
+Open rechecks the preview source, opens one new comparison tab through
 ``masters.text.proof.open_proof`` and then saves ``inputCustom``/``layout``
 in QSettings ("FontLabScriptmix", "MasterTextComparison"), as the original.
 """
@@ -47,6 +47,11 @@ def _text(values: dict[str, Any], immediate: bool = False) -> str:
     presets = _presets(values)
     if immediate:
         return _mt().model.select_text("", presets, selected, immediate=selected)
+    if values.get("custom_held"):
+        raise ValueError(
+            values.get("custom_error")
+            or "Edit the unreadable saved custom text or open a preset."
+        )
     return _mt().model.select_text(str(values.get("custom", "")), presets, selected)
 
 
@@ -56,17 +61,27 @@ def make(mode: str, options: Options) -> Proof:
     if facts is None:
         return Proof((), note="Open a font first.")
     values = options.values
-    result = _mt().model.analyze(
-        _text(values),
-        dict(facts.cmap),
-        set(facts.names),
-        facts.masters,
-        int(values.get("layout", 1)),
-        mode=mode,
-    )
+    model = _mt().model
+    aliases = values.get("aliases", ())
+    try:
+        result = model.analyze(
+            _text(values),
+            dict(facts.cmap),
+            set(facts.names),
+            facts.masters,
+            int(values.get("layout", 1)),
+            mode=mode,
+        )
+    except model.NoUsableGlyphs as error:
+        return Proof(
+            (),
+            note=str(error),
+            report=_mt().ui.comparison_report(error.comparison, aliases),
+        )
     run = names_run([name for word in result.words for name in word])
     return Proof(
         tuple(result.preview for _ in facts.masters),
+        report=_mt().ui.comparison_report(result, aliases),
         labels=facts.masters,
         previews=tuple(run for _ in facts.masters),
         layers=facts.masters,
@@ -95,6 +110,7 @@ def load(settings: Any, *, directory: Path | None = None) -> Outcome:
         status + note,
         values={
             "custom": custom,
+            "custom_held": bool(status),
             "layout": layout,
             "presets": presets.lines,
             "preset": 0,
@@ -121,24 +137,33 @@ def _open(
     mt.owners.require_clear()
     deadline = clock() + 3.0
     check = lambda: mt.model.checkpoint(deadline - 0.5, clock, context.cancelled)  # noqa: E731
-    opening = mt.capture.read(deadline - 0.5, check=check)
+    opening = context.values.get("opening") or mt.capture.read(
+        deadline - 0.5, check=check
+    )
     cmap, names, _aliases = opening.maps(check)
     layout = int(context.values.get("layout", 1))
-    result = mt.model.analyze(
-        _text(context.values, immediate),
-        cmap,
-        names,
-        opening.masters,
-        layout,
-        mode=mode,
-        check=check,
-    )
+    try:
+        result = mt.model.analyze(
+            _text(context.values, immediate),
+            cmap,
+            names,
+            opening.masters,
+            layout,
+            mode=mode,
+            check=check,
+        )
+    except mt.model.NoUsableGlyphs as error:
+        context.show_report(
+            mt.ui.comparison_report(error.comparison, _aliases, check)
+        )
+        raise
+    context.show_report(mt.ui.comparison_report(result, _aliases, check))
     mt.proof.open_proof(opening, result, deadline=deadline, cancelled=context.cancelled)
     mt.settings.save(
         context.settings,
         str(context.values.get("custom", "")),
         layout,
-        preserve_custom=False,
+        preserve_custom=bool(context.values.get("custom_held")),
         check=check,
     )
     return (

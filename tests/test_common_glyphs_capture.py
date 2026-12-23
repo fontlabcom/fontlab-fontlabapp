@@ -9,15 +9,15 @@ from fontlabapp.glyphs.common.model import Production
 
 
 def host():
-    packages = [NS(id=17, fgId=117, isNull=False), NS(id=18, fgId=118, isNull=False)]
     fonts = [
         NS(
-            id=p.fgId,
-            info=NS(familyName=f"Family {p.id}"),
+            id=ident + 100,
+            info=NS(familyName=f"Family {ident}"),
             glyphs=[NS(name="a", unicodes=[97, 65])],
         )
-        for p in packages
+        for ident in (17, 18)
     ]
+    packages = [NS(id=font.id - 100, fgPackage=font, isNull=False) for font in fonts]
     native = NS(
         flWorkspace=NS(instance=lambda: NS(packages=lambda: packages)),
         flPackage=lambda p: p,
@@ -66,11 +66,11 @@ def test_invalid_registration_or_fact_refuses_instead_of_partial_report(
     if bad == "null":
         packages[0].isNull = True
     elif bad == "zero":
-        packages[0].fgId = 0
+        packages[0].id = 0
     elif bad == "duplicate":
         packages.append(packages[0])
     elif bad == "unregistered":
-        fonts[0].id = 999
+        packages[0].fgPackage = NS(id=999)
     elif bad == "missing":
         fonts.pop()
     elif bad == "repeat":
@@ -121,3 +121,26 @@ def test_native_read_overrun_and_non_gui_thread_are_refused(monkeypatch):
     monkeypatch.setattr(capture, "current_thread", lambda: object())
     with pytest.raises(ValueError, match="GUI"):
         capture.read(lambda: None)
+
+
+@pytest.mark.parametrize("package_id", [0, 17, 19])
+def test_unbacked_or_invalid_package_refuses_before_fontgate_getter(
+    monkeypatch, package_id
+):
+    native, packages, _ = host()
+
+    class Unbacked:
+        isNull = False
+        id = package_id
+
+        @property
+        def fgPackage(self):
+            raise AssertionError("A report must not allocate FontGate backing")
+
+    if package_id == 19:
+        packages.append(Unbacked())
+    else:
+        packages[1] = Unbacked()
+    monkeypatch.setattr(capture, "_native", lambda name: native)
+    with pytest.raises(ValueError, match="registration"):
+        capture.capture(Mock())

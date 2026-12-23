@@ -21,18 +21,21 @@ ROUTES = [
         "apply",
         "Write feature",
     ),
+    ("Feature Explorer", "explorer", "Reports", None, ""),
 ]
 TAB_NAMES = {
     "suffix_substitution": "Substitutions",
     "classes_browser": "Classes",
     "feature_code_viewer": "Code",
     "random_alternates": "Random alternates",
+    "explorer": "Explorer",
 }
 REFRESH_HELP = {
     "suffix_substitution": "Reads the font’s glyphs and feature code again and updates the proposed substitutions.",
     "classes_browser": "Reads feature classes from the current font again and reapplies your filter.",
     "feature_code_viewer": "Reads the font’s prefix and feature code again, keeping your chosen tag if it still exists.",
     "random_alternates": "Regenerates rules from the current font and settings. Clears permission to replace existing feature code.",
+    "explorer": "Rereads the original font for the selected report, keeping the base, master scope and filter.",
 }
 PREVIEW_HELP = {
     "suffix_substitution": "Checks the pairs and the existing feature code before you append substitutions.",
@@ -47,6 +50,14 @@ SIGNALS = {
     "classes_browser": (("table", "itemSelectionChanged"), ("search", "textChanged")),
     "feature_code_viewer": (("feature", "currentIndexChanged"),),
     "random_alternates": (("source_edit", "textChanged"),),
+    "explorer": (
+        ("reports", "currentChanged"),
+        ("base", "textChanged"),
+        ("scope", "currentIndexChanged"),
+        ("search", "textChanged"),
+        ("ligatures", "itemSelectionChanged"),
+        ("suffixes", "itemSelectionChanged"),
+    ),
 }
 
 

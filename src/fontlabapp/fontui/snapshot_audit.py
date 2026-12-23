@@ -27,6 +27,9 @@ _HANDLES: list[Any] = []
 class SnapshotAuditTab(Owned):
     """One report tab: selectable read-only text and an atomic Refresh."""
 
+    on_demand = False
+    by_title: dict[str, type] = {}
+    output_type = QtGui.QPlainTextEdit
     refresh_help = "Reads the fonts again and replaces only the report on this tab."
 
     def __init__(
@@ -45,28 +48,35 @@ class SnapshotAuditTab(Owned):
         self.message = ""
         self.description = QtGui.QLabel(description)
         self.description.setWordWrap(True)
-        self.output = QtGui.QPlainTextEdit()
+        self.output = self.output_type()
         self.output.setReadOnly(True)
         set_help(self.output, title, description, label=self.description)
         self.layout.addWidget(self.description)
         self.layout.addWidget(self.output, 1)
         shell.set_actions(self, refresh=self.refresh)
 
+    def set_message(self, message: str) -> None:
+        """Keep the result or refusal visible on return to this tab."""
+        self.message = message
+        self.shell.set_status(message)
+
+    def _display(self, report: Any, text: str) -> None:
+        """Finish drawing before publishing the report for selection."""
+        self.output.setPlainText(text)
+
     def refresh(self) -> None:
         """Replace the whole snapshot, or clear it and show the read failure."""
         self.report = None
         try:
-            self.output.clear()
             report = self._capture()
             text, status = self._render(report), self._status(report)
-        except Exception as error:  # noqa: BLE001 - native capture failures are shown, not raised
-            self.message = str(error)
-            self.shell.set_status(self.message)
+            self._display(report, text)
+        except Exception as error:  # noqa: BLE001 - contain capture and display failures
+            self.output.clear()
+            self.set_message(str(error))
             return
-        self.output.setPlainText(text)
         self.report = report
-        self.message = status
-        self.shell.set_status(status)
+        self.set_message(status)
 
 
 class _Spec:
@@ -120,11 +130,15 @@ def show_snapshots(
     _HANDLES.append(shell)
     try:
         for route in chosen:
-            shell.add_tab(_Spec(*route, tab_type=tab_type))
+            cls = tab_type.by_title.get(route[0], tab_type)
+            shell.add_tab(_Spec(*route, tab_type=cls))
         shell.set_about(about)
         shell.status.setTextFormat(QtCore.Qt.PlainText)
         for tab in shell.snapshot_tabs:
-            tab.refresh()
+            if tab_type.on_demand and only is None:
+                tab.message = "Press Refresh to run this report."
+            else:
+                tab.refresh()
         shell.connect(shell.tabs.currentChanged, shell.show_status)
         shell.show_status(value(shell.tabs, "currentIndex"))
         set_help(

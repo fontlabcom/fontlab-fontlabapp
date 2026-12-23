@@ -8,6 +8,7 @@ from typing import Any
 from fontlabapp.glyphs.names.ui import NamesDialog, QtCore, QtGui, muted
 from fontlabapp.core.scripting import close_script_dialog, current_package
 from fontlabapp.qt.help import set_help
+from fontlabapp.proof.inspect import clear_canvas
 
 
 def snapshot_refresh(method: Any) -> Any:
@@ -180,13 +181,7 @@ class ProofDialog(NamesDialog):
             grid.cells, grid.masters, grid.painted = [], [], 0
             grid.update()
         view = getattr(self, "view", None)
-        if view is not None:
-            if hasattr(view, "rows") and view.rows:
-                view.rows = []
-                view.update()
-            elif hasattr(view, "run") and (view.run or view.sizes):
-                view.run, view.sizes, view.width_units = [], [], 0
-                view.update()
+        clear_canvas(view)
         listing = getattr(self, "result_view", None)
         if listing is not None:
             listing.setPlainText("")

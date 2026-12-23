@@ -66,6 +66,7 @@ def source(monkeypatch):
     workspace.getActiveCanvas = lambda: canvas
     messages = []
     native = NS(
+        CurrentFont=lambda: NS(id=100),
         flWorkspace=NS(instance=lambda: workspace),
         MainWindow=lambda: NS(statusBar=lambda: NS(showMessage=messages.append)),
     )
@@ -92,6 +93,8 @@ def capture():
 
 
 def test_font_window_reads_actual_selection_and_matching_master_without_writes(source):
+    # The fixture also serves legacy background tools. The proof host lacks fgId.
+    del source.package.fgId
     result = capture()
     assert result.glyph_names == ("A",)
     (row,) = result.occurrences

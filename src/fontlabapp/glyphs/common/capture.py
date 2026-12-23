@@ -20,7 +20,7 @@ def read(check: Callable) -> tuple[Font, ...]:
     if current_thread() is not main_thread():
         raise ValueError("Common Glyphs capture requires the FontLab GUI thread.")
     native = _native("fontlab")
-    registered, identities = {}, set()
+    packages = {}
     items = native.flWorkspace.instance().packages()
     check()
     for item in items:
@@ -29,13 +29,22 @@ def read(check: Callable) -> tuple[Font, ...]:
         check()
         if package is None or package.isNull:
             raise ValueError("Open font registration changed; run again.")
-        fg_id, identity = int(package.fgId), int(package.id)
-        if fg_id <= 0 or identity <= 0 or fg_id in registered or identity in identities:
+        identity = int(package.id)
+        if identity <= 0 or identity in packages:
+            raise ValueError("Open fonts have invalid or duplicate registrations.")
+        packages[identity] = package
+    raw_fonts = tuple(native.AllFonts())
+    check()
+    # Reading fgPackage can allocate a missing FontGate backing.
+    if len(packages) != len(raw_fonts):
+        raise ValueError("Open font registration and FontGate backing disagree.")
+    registered = {}
+    for identity, package in packages.items():
+        check()
+        fg_id = int(package.fgPackage.id)
+        if fg_id <= 0 or fg_id in registered:
             raise ValueError("Open fonts have invalid or duplicate registrations.")
         registered[fg_id] = identity
-        identities.add(identity)
-    raw_fonts = native.AllFonts()
-    check()
     rows, seen = [], set()
     for font in raw_fonts:
         check()

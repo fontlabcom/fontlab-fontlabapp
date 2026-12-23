@@ -29,7 +29,15 @@ from . import model
 APP = "Font Audit"
 SHOWN_GLYPHS = 60
 #: Failures shown in the status line instead of raised.
-ERRORS = (ValueError, TimeoutError, RuntimeError, ImportError, OSError)
+ERRORS = (
+    AttributeError,
+    TypeError,
+    ValueError,
+    TimeoutError,
+    RuntimeError,
+    ImportError,
+    OSError,
+)
 REFRESH_FIRST = "Refresh the report before selecting glyphs."
 STALE = "Activate the original font and refresh the report."
 
@@ -40,6 +48,33 @@ def selected_names() -> list[str]:
         return list(names_font_window_selection())
     except (AttributeError, RuntimeError, TypeError):
         return []
+
+
+def audit_catalogue(package: Any) -> _records.Catalogue:
+    """Read in FontGate order, independent of legacy order and export policy."""
+    import fontlab
+
+    font = fontlab.CurrentFont()
+    if font is None:
+        raise ValueError(STALE)
+    masters = tuple(package.masters)
+    current = package.master
+    records, labels = [], []
+    for glyph in font.glyphs:
+        record = _records._record(
+            package, glyph.name, glyph.unicodes, masters, current, frozenset()
+        )
+        labels.append((glyph.name, int(glyph.mark or 0)))
+        records.append(record)
+    return model.AuditCatalogue(
+        package.id,
+        package.info.familyName,
+        int(package.upm),
+        current,
+        masters,
+        tuple(records),
+        tuple(labels),
+    )
 
 
 def font_metrics(package: Any) -> list[tuple]:
@@ -71,6 +106,7 @@ class Studio:
         *,
         font: Callable[[], Any] | None = None,
         package: Callable[[], Any] | None = None,
+        bind_package: Callable | None = None,
         read: Callable[[Any], Any] | None = None,
         metrics: Callable[[Any], list] | None = None,
         selection: Callable[[], list[str]] | None = None,
@@ -83,8 +119,10 @@ class Studio:
 
         self.shell = shell
         self._font = font or fontui.current_font
-        self.package = package or current_package
-        self.read = read or _records.catalogue
+        self.active = package or current_package
+        self.bind_package = bind_package
+        self.package = bind_package(self.active) if bind_package else self.active
+        self.read = read or audit_catalogue
         self.metrics = metrics or font_metrics
         self.selection = selection or selected_names
         self._select = select or select_glyphs
@@ -94,6 +132,8 @@ class Studio:
         self.catalogue: _records.Catalogue | None = None
         self.views: list[Callable[[], Any]] = []
         self.preview: Any = None
+        self.preview_factory: Callable | None = None
+        self.preview_id: Any = None
 
     def font(self) -> Any:
         return self._font()
@@ -101,21 +141,41 @@ class Studio:
     def say(self, text: str) -> None:
         self.shell.set_status(text)
 
-    def reload(self) -> _records.Catalogue | None:
-        """Read the current package once and refresh every tab; None with no font or on failure."""
+    def capture(self) -> None:
+        """Read one fresh report snapshot, discarding the previous one on error."""
         self.catalogue = None
         try:
             package = self.package()
             if package is not None:
-                self.catalogue = self.read(package)
+                result = self.read(package)
+                self.check(package.id)
+                self.catalogue = result
         except ERRORS as error:
             self.say(f"{APP}: {error}")
+
+    def reload(self) -> _records.Catalogue | None:
+        """Read the current package once and refresh every tab."""
+        self.capture()
         for view in list(self.views):
             view()
         return self.catalogue
 
     def refresh(self) -> None:
         """Restore the current selection after the background reports finish."""
+        if self.bind_package:
+            self.package = self.bind_package(self.active)
+        package = self.package()
+        identity = package.id if package is not None else None
+        if self.preview_factory and self.preview_id != identity:
+            self.shell.preview_box.hide()
+            if self.preview is not None:
+                self.preview.close()
+                self.preview = self.shell.preview = None
+            self.preview = self.preview_factory(self.shell, self)
+            if self.preview is not None:
+                self.shell.set_preview(self.preview)
+                self.shell.preview_box.show()
+            self.preview_id = identity
         catalogue = self.reload()
         names = self.selection() if catalogue is not None else []
         if self.preview is not None:
@@ -141,8 +201,10 @@ class Studio:
         if package is None or package.id != package_id:
             raise ValueError(STALE)
 
-    def select(self, names: Any, package_id: Any) -> list[str]:
-        """Select exactly ``names`` in the Font window of the scanned font (replace, not add)."""
+    def select(self, names: Any, package_id: Any, *, add: bool = False) -> list[str]:
+        """Use the shared writer's non-clearing Add path for label groups."""
+        if add:
+            return list(self._select(list(names), package_id=package_id, add=True))
         return list(self._select(list(names), package_id=package_id))
 
 

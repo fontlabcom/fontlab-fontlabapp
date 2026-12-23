@@ -20,6 +20,7 @@ import pytest
                 "Classes Browser",
                 "Feature Code Viewer",
                 "Generate Random Alternates Feature",
+                "Feature Explorer",
             ],
         ),
         (

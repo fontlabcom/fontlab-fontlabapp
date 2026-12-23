@@ -25,7 +25,7 @@ def _parents(deadline: float) -> tuple:
     package, slots = document.package, []
     if document.context[2] == "font":
         names = selection.names_font_window_selection(
-            expected_fg_id=int(package.fgId), deadline=deadline
+            expected_fg_id=scripting.font_id(package), deadline=deadline
         )
         for name in names:
             selection._check(deadline)

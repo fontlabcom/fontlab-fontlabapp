@@ -432,7 +432,7 @@ def test_text_filter_when_loaded_saved_reset_then_original_keys_only():
     settings = Settings({"input": "kept", "output": "old", "characters": "a-z"})
     loaded = gen.load(settings)
     assert (
-        loaded.values == {"input": "kept", "characters": "a-z"}
+        loaded.values == {"input": "kept", "characters": "a-z", "output": "old"}
         and settings.writes == []
     )
     assert loaded.status == "Input and output are saved for the next session."
@@ -449,7 +449,8 @@ def test_text_filter_when_loaded_saved_reset_then_original_keys_only():
         ("remove", "characters"),
     ] and settings.values == {"input": "in"}
     assert outcome.values == {
-        "characters": scripting.proof_studio_backends().text_filter.DEFAULT_CHARACTERS
+        "output": "",
+        "characters": scripting.proof_studio_backends().text_filter.DEFAULT_CHARACTERS,
     }
     with pytest.raises(OSError, match="read-only"):
         gen.save(Settings(writable=False), {"input": "", "characters": ""}, Proof(()))
@@ -652,6 +653,7 @@ def test_master_text_when_opened_then_clear_capture_open_then_save(monkeypatch):
         maps=lambda check: (dict(FACTS.cmap), set(FACTS.names), ()),
     )
     fake = NS(
+        ui=real.ui,
         model=real.model,
         settings=NS(
             save=lambda settings, custom, layout, *, preserve_custom, check: (
@@ -710,3 +712,24 @@ def test_master_text_when_opened_then_clear_capture_open_then_save(monkeypatch):
     with pytest.raises(RuntimeError, match="cleanup"):
         master_text.open_current("characters", context)
     assert events == [], "nothing captured, opened or saved when owners are pending"
+
+
+def test_master_text_when_held_then_preset_leaves_saved_custom_untouched(monkeypatch):
+    from fontlabapp.studios.proof_studio.generators import master_text
+
+    mt = master_text._mt()
+    opening = NS(
+        masters=FACTS.masters, maps=lambda check: (FACTS.cmap, FACTS.names, ())
+    )
+    monkeypatch.setattr(mt.capture, "read", lambda *a, **k: opening)
+    monkeypatch.setattr(mt.proof, "open_proof", lambda *a, **k: None)
+    settings = Settings({"inputCustom": "original"})
+    context = Context(
+        "characters",
+        {"custom": "bad", "custom_held": True, "presets": ("Ham",), "preset": 1},
+        settings,
+    )
+    master_text.open_preset(context)
+    assert settings.values["inputCustom"] == "original"
+    with pytest.raises(ValueError, match="custom"):
+        master_text.open_current("characters", context)

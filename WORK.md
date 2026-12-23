@@ -2,6 +2,31 @@
 this_file: WORK.md
 ---
 
+## 2026-12-23 — Issue 280, T16 group C
+
+The parent worktree report `T16-c.tsv` covers all 46 group C commands.
+Each has an App route and an offscreen REMOVE recommendation. No scripts
+were removed. Kerning Studio keeps six tabs including About. Pair Editor
+hosts the three proof tasks. History refresh preserves ticks and the active
+preview. The proof and audit tools check the source before acting, and
+Highest & Lowest Glyphs waits for the scope before scanning. Feature
+Authoring includes Explorer. Common Glyphs uses the old script’s optional
+glyphsLib dependency.
+
+The complete Python 3.14 offscreen `./test.sh -q` run on an isolated copy
+returned 17,483 passes, 22 skips, 18 failures and 8 errors. The copy used
+writable peers for editable builds. The first collection attempt lacked the
+Plugmix fixtures. The full run included all 12 failures and 8 errors in
+`baseline-app-failures.txt`. Of the six additional failures, the module
+inventory and three shared-fixture tests passed after updating the group C
+API map and isolating the proof test. Both Vertical Metrics refresh-button
+failures reproduced on unchanged `eded8df` and remain outside group C.
+The baseline public-name check still finds stale Component Audit entries.
+
+The final focused run passed 813 tests. All 69 TSV test references resolved
+against collection. Ruff F821 and diff checks passed. Native drawing,
+selection, clipboard handoff and Undo remain unverified.
+
 ## 2026-12-23 — Issue 280, T06 shared masks
 
 Scale, Shift and Replace check all owners of a separate mask, including
