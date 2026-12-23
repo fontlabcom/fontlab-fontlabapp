@@ -29,6 +29,8 @@ EXPORTS = {
         "controls_box": "qt.compact",
         "escape_help": "qt.help",
         "frameless": "qt.compact",
+        "host_fly": "fontui.hosting",
+        "open_fly": "fontui.hosting",
         "missing_help": "qt.help",
         "polish": "qt.polish",
         "set_primary": "qt.polish",

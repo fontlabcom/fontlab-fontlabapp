@@ -99,6 +99,25 @@ def test_more_buttons_when_tab_changes_then_only_the_current_ones_show(fly):
     assert export.isHidden() and not app.refresh_button.isHidden()
 
 
+def test_more_button_when_its_condition_changes_then_update_actions_shows_it(fly):
+    app = tool(fly, "One", preview=None)
+    export, state = fly.fly.QtGui.QPushButton("Export", app.widget), {"rows": 0}
+    app.set_actions(app.made[0], more=[(export, lambda: state["rows"] > 0)])
+    assert export.isHidden()
+    state["rows"] = 1
+    app.update_actions()
+    assert not export.isHidden()
+
+
+def test_preview_when_a_tab_does_not_use_it_then_hidden_only_there(fly):
+    app = tool(fly, "Glyphs", "Names", preview="tglyph")
+    app.made[1].uses_preview = False
+    app.tabs.setCurrentIndex(1)
+    assert app.preview_box.isHidden()
+    app.tabs.setCurrentIndex(0)
+    assert not app.preview_box.isHidden()
+
+
 def blue(app):
     buttons = app.widget.window().findChildren(app.apply_button.__class__)
     return [button.text() for button in buttons if button.isDefault()]

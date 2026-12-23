@@ -40,6 +40,7 @@ class FlyPage(Owned):
         self.areas: dict[str, Any] = {}
         self.on_areas_changed: Callable[[], Any] | None = None
         self.on_shown: Callable[[], Any] | None = None  # the user opened this tab
+        self.uses_preview = True  # False: this tab is about something without glyphs
         self.splitter = QtGui.QSplitter(QtCore.Qt.Horizontal, self.widget)
         self.splitter.setChildrenCollapsible(False)
         self.splitter.setHandleWidth(1)  # a line; Qt still gives it a wide grip

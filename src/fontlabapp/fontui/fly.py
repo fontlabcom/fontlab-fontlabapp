@@ -404,6 +404,10 @@ class FlyWidget(Owned):
         page = self._current_page()
         extras = page is not None and "extras" in page.areas
         self.sidebar.setVisible(extras)
+        opted_out = any(p is not None and not p.uses_preview for p in self._pages.values())
+        if page is not None and self.preview_kind is not None and opted_out:
+            # The button for the extras is under the preview, so it needs the preview.
+            self.preview_box.setVisible(page.uses_preview or extras)
         in_head = extras and self.preview_kind is None
         self.preview_foot.setVisible(self.bar is not None or extras)
         self.head.setVisible(value(self.strip, "count") > 1 or in_head)
@@ -446,7 +450,8 @@ class FlyWidget(Owned):
 
         ``more`` lists buttons that the script made for this tab, such as Export;
         the bar shows them before Refresh while the tab is active. The primary one
-        is at the end.
+        is at the end. ``(button, visible)`` in ``more`` shows the button only while
+        ``visible()`` is true; ``update_actions`` asks again.
         ``primary`` is the blue main button: ``"apply"``, ``"preview"``,
         ``"refresh"``, one of the ``more`` buttons, or None for no blue button.
         ``replaces`` lists buttons of the tab that do the same as the bar; they
@@ -460,6 +465,8 @@ class FlyWidget(Owned):
         must expose its own explicit discard/revert action. Tab switches keep state.
         """
         widget = tab.widget if isinstance(tab, Owned) else tab
+        shown_when = [item for item in more if isinstance(item, tuple)]
+        more = [item[0] if isinstance(item, tuple) else item for item in more]
         for button in more:
             if self.action_bar.indexOf(button) >= 0:
                 continue  # bound again: the button keeps its place
@@ -476,6 +483,7 @@ class FlyWidget(Owned):
             "status": status,
             "in_tab": tuple(in_tab),
             "more": tuple(more),
+            "shown_when": shown_when,
             "primary": primary,
         }
         for button in replaces:
@@ -489,7 +497,12 @@ class FlyWidget(Owned):
 
     def _update_actions(self) -> None:
         actions = self._actions.get(value(self.tabs, "currentWidget"), {})
-        shown = actions.get("more", ())
+        hidden = [b for b, visible in actions.get("shown_when", ()) if not visible()]
+        shown = [
+            button
+            for button in actions.get("more", ())
+            if not any(button is other for other in hidden)
+        ]
         for other in self._actions.values():
             for button in other.get("more", ()):
                 button.setVisible(any(button is one for one in shown))
