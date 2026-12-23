@@ -15,6 +15,8 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
+#: Reports that read the font only on Refresh.
+ON_REFRESH = {"Font Revision Comparison", "Geometry Audit"}
 #: Menu title: module, function, positional arguments, keyword arguments.
 STUDIOS = {
     "Advance Widths": ("studios.advance_widths", "show", [], {}),
@@ -123,8 +125,8 @@ def _open_all() -> None:
                 *args, **kwargs
             )
             labels = shell.widget.findChildren(QtWidgets.QLabel)
-            if not any("open a font" in x.text().lower() for x in labels):
-                shell.refresh_button.click()  # reports that wait for Refresh
+            if title in ON_REFRESH:
+                shell.refresh_button.click()
             report[title] = {
                 "visible": shell.widget.isVisible(),
                 "title": shell.widget.windowTitle(),
