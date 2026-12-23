@@ -158,7 +158,7 @@ def test_demo_when_invoked_then_captures_once_and_opens_actual_composition(
     )
     path = (
         Path(__file__).resolve().parents[1]
-        / "Scripts/Font Editors/Representation and Notification Explorer Demo.py"
+        / "examples/demos/Font Editors/Representation and Notification Explorer Demo.py"
     )
     result = runpy.run_path(
         str(path), run_name="__main__" if dispatch == "script" else "demo"
@@ -225,5 +225,6 @@ def test_cold_import_when_host_missing_then_module_and_demo_remain_lazy():
     root = Path(__file__).resolve().parents[1]
     cold_import(
         root / "src/fontlabapp/fontui/representation_notifications.py",
-        root / "Scripts/Font Editors/Representation and Notification Explorer Demo.py",
+        root
+        / "examples/demos/Font Editors/Representation and Notification Explorer Demo.py",
     )

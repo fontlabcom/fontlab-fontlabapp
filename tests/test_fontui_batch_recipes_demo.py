@@ -16,7 +16,7 @@ actual_qt = _actual_qt_fixture
 del _actual_qt_fixture
 ROOT = Path(__file__).resolve().parents[1]
 MODULE = ROOT / "src/fontlabapp/fontui/batch_recipes.py"
-ENTRY = ROOT / "Scripts/Font Editors/Batch UFO Recipe Workbench Demo.py"
+ENTRY = ROOT / "examples/demos/Font Editors/Batch UFO Recipe Workbench Demo.py"
 
 
 @pytest.mark.parametrize("dispatch", ["main", "script"])

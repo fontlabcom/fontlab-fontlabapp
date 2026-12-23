@@ -242,14 +242,10 @@ def test_demo_opens_exact_studio(category, title, studio, monkeypatch):
         f"fontlabapp.studios.{studio}.app",
         NS(show=lambda: called.append(studio)),
     )
-    runpy.run_path(
-        str(Path(__file__).parents[1] / "Scripts" / category / (title + " Demo.py")),
-        run_name="__main__",
-    )
+    demo = Path(__file__).parents[1] / "examples/demos" / category / f"{title} Demo.py"
+    runpy.run_path(str(demo), run_name="__main__")
     assert called == [studio]
-    loaded = runpy.run_path(
-        str(Path(__file__).parents[1] / "Scripts" / category / (title + " Demo.py"))
-    )
+    loaded = runpy.run_path(str(demo))
     loaded["main"]()
     assert called == [studio, studio]
 

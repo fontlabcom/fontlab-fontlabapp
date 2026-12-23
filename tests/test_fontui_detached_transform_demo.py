@@ -14,7 +14,7 @@ import pytest
 from _detached_transform_fixture import scene as _scene_fixture, LAYER, TARGET
 
 ROOT = Path(__file__).resolve().parents[1]
-ENTRY = ROOT / "Scripts/Font Editors/Detached Transform Preview Demo.py"
+ENTRY = ROOT / "examples/demos/Font Editors/Detached Transform Preview Demo.py"
 MODULE = ROOT / "src/fontlabapp/fontui/detached_transform.py"
 
 scene = _scene_fixture

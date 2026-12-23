@@ -298,7 +298,7 @@ def test_demo_when_dispatched_then_real_owned_inspector(env, monkeypatch, run_na
     monkeypatch.setitem(sys.modules, "fontlab", SimpleNamespace())
     path = (
         Path(__file__).resolve().parents[1]
-        / "Scripts/Font Editors/UFO Roundtrip Inspector Demo.py"
+        / "examples/demos/Font Editors/UFO Roundtrip Inspector Demo.py"
     )
     namespace = runpy.run_path(str(path), run_name=run_name)
     if run_name != "__main__":

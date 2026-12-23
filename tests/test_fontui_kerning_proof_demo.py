@@ -50,7 +50,7 @@ def test_demo_when_dispatched_then_one_real_capture_and_exact_owner(
     monkeypatch.setattr(kerning_proof, "show", show)
     path = (
         Path(__file__).resolve().parents[1]
-        / "Scripts/Font Editors/Kerning Proof Workbench Demo.py"
+        / "examples/demos/Font Editors/Kerning Proof Workbench Demo.py"
     )
     namespace = runpy.run_path(str(path), run_name=route)
     if route == "inspection":

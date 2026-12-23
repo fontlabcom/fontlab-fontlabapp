@@ -1,5 +1,5 @@
 # this_file: tests/test_demo_scripts_metrics_kerning.py
-"""Offline runs of the Scripts/Metrics and Scripts/Kerning demos (Issue 208, Task 4).
+"""Offline runs of the examples/demos/Metrics and examples/demos/Kerning demos (Issue 208, Task 4).
 
 Each demo runs through runpy as ``__main__`` (entry points and arguments are
 asserted) and as an imported name (nothing may run). The real host-free

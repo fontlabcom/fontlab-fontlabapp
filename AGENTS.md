@@ -44,9 +44,9 @@ Complete Issue 211 native probes and four minor fixes with independent regressio
 
 ## Organization and checks
 
-`src/fontlabapp/` owns domain packages; `Scripts/` holds package demonstrations; `tests/` contains source and offline UI checks; `examples/` holds external/native drivers. Current plugins live in `src/fontlabapp/plugmix/`, with tests in `tests/plugmix/`.
+`src/fontlabapp/` owns domain packages; `examples/demos/` holds package demonstrations; `tests/` contains source and offline UI checks; `examples/` holds external/native drivers. Current plugins live in `src/fontlabapp/plugmix/`, with tests in `tests/plugmix/`.
 
-Use README Testing to prepare arm64 Python 3.11 with App[test], Fontport, Glyport and Fly. Run that interpreter with `python -B -m pytest -q -p no:cacheprovider`. `./test.sh` uses sibling Fontport/Glyport checkouts and Fly source when present; classify missing peers and skips.
+Use [the testing guide](src_docs/md/development-and-limits.md#testing) to prepare arm64 Python 3.11 with App[test], Fontport, Glyport and Fly. Run that interpreter with `python -B -m pytest -q -p no:cacheprovider`. `./test.sh` uses sibling Fontport/Glyport checkouts and Fly source when present; classify missing peers and skips.
 
 ## Issue 205 domain layout — 2026-11-03
 
@@ -72,16 +72,16 @@ Purpose: share FontLab application, UI, drawing and guarded editing mechanics.
   No later syntax. General UI goes here; FontParts/UFO stays in Fontport;
   Glyphs.app emulation stays in Glyport. App never imports Glyport; optional
   Fontport imports are allowed only inside `src/fontlabapp/fontui/`. Scriptmix and Fly callers
-  use `fly.ap`, including App's own `Scripts/` demos;
+  use `fly.ap`, including App's own `examples/demos/` demos;
   offline callers use explicit `fly.ap` domain submodules to avoid native fallback.
   Libraries retain canonical provider imports to avoid dependency cycles; demos
   and teaching examples require FontLab Fly 1.3.0 or later in their interpreter.
-- Use README Testing exports and commands below. Full pytest needs a prepared
+- Use the environment variables in [the testing guide](src_docs/md/development-and-limits.md#testing) and the commands below. Full pytest needs a prepared
   venv with App[test], Fontport and Glyport (with dependencies) and Fly installed
   `--no-deps` (its targets are unpublished). Fly on PYTHONPATH alone is
   insufficient. A fresh writable external cache and TMPDIR are prerequisites.
   Focused tests use App's test extra; lint uses
-  Ruff 0.14.10 with `--no-cache --select F821 src tests Scripts`. No full lint gate exists.
+  Ruff 0.14.10 with `--no-cache --select F821 src tests examples/demos`. No full lint gate exists.
 - Native proof requires installed artifacts, asserted origins, owned fonts/widgets
   and a dedicated FontLab session. Compare complete font/history/dirty/cache state;
   writers need real Undo/Redo and saved reopen. Offline/Qt tests are not proof.
@@ -127,13 +127,13 @@ Purpose: share FontLab application, UI, drawing and guarded editing mechanics.
 
 ```sh
 uv venv --python cpython-3.11-macos-aarch64-none "$TMPDIR/app-venv"
-uv pip install --python "$TMPDIR/app-venv/bin/python" -e '.[test]'
-uv pip install --python "$TMPDIR/app-venv/bin/python" -e ../fontlab-fontport -e ../fontlab-glyport
+uv pip install --python "$TMPDIR/app-venv/bin/python" -e ../fontlab-python-pens -e '.[test]'
+uv pip install --python "$TMPDIR/app-venv/bin/python" -e ../fontlab-python-pens -e ../fontlab-fontport -e ../fontlab-glyport
 uv pip install --python "$TMPDIR/app-venv/bin/python" --no-deps -e ../fontlab-fly
 "$TMPDIR/app-venv/bin/python" -B -m pytest -q -p no:cacheprovider
-uv run --python cpython-3.11-macos-aarch64-none --no-project --with-editable '.[test]' python -B -m pytest -q -p no:cacheprovider tests/test_public_surface.py tests/test_package_boundaries.py tests/test_tombstones.py
-uv run --python cpython-3.11-macos-aarch64-none --no-project --with-editable '.[test]' python -B -m pytest -q -p no:cacheprovider tests/test_public_surface.py::test_readme_when_read_then_moved_table_names_every_tombstone
-uv run --python cpython-3.11-macos-aarch64-none --no-project --with ruff==0.14.10 ruff check --no-cache --select F821 src tests Scripts
+"$TMPDIR/app-venv/bin/python" -B -m pytest -q -p no:cacheprovider tests/test_public_surface.py tests/test_package_boundaries.py tests/test_tombstones.py
+"$TMPDIR/app-venv/bin/python" -B -m pytest -q -p no:cacheprovider tests/test_public_surface.py::test_guide_when_read_then_moved_table_names_every_tombstone
+uv run --python cpython-3.11-macos-aarch64-none --no-project --with ruff==0.14.10 ruff check --no-cache --select F821 src tests examples/demos
 ```
 
 ## Milestones and delivery

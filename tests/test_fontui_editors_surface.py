@@ -37,11 +37,11 @@ def test_all_when_compared_then_it_lists_every_public_factory() -> None:
     assert all(callable(getattr(fontui, name)) for name in FACTORIES)
 
 
-def test_readme_when_read_then_editor_factories_are_documented() -> None:
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+def test_guide_when_read_then_editor_factories_are_documented() -> None:
+    guide = (ROOT / "src_docs/md/domains-and-usage.md").read_text(encoding="utf-8")
     for name in FACTORIES:
-        assert f"`{name}" in readme, f"README.md does not document {name}"
-    assert "fontlab-fontlabapp[fontport]" in readme, "README must name the extra"
+        assert f"`{name}" in guide, f"Guide does not document {name}"
+    assert "fontlab-fontlabapp[fontport]" in guide, "Guide must name the extra"
 
 
 def test_fontui_sources_when_distributed_then_all_declare_apache_2_0():

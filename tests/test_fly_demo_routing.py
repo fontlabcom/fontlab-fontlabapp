@@ -1,5 +1,5 @@
 # this_file: tests/test_fly_demo_routing.py
-"""Qualify the real lazy finder used by Scripts from the known sibling source in an isolated interpreter."""
+"""Qualify the real lazy finder used by demos from the known sibling source in an isolated interpreter."""
 
 from pathlib import Path
 import subprocess

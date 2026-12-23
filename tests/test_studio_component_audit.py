@@ -28,7 +28,7 @@ from _studio_qt import studio_qt  # noqa: F401 - fixture
 
 PKG = "fontlabapp.studios.component_audit"
 ROOT = Path(__file__).resolve().parents[1]
-DEMO = ROOT / "Scripts" / "Components" / "Component Audit Demo.py"
+DEMO = ROOT / "examples/demos" / "Components" / "Component Audit Demo.py"
 SCRIPTMIX_ENV = os.environ.get("FONTLAB_SCRIPTMIX", "")
 TAB_MODULES = {
     "Components Report": "composites",

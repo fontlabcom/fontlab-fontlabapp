@@ -1,5 +1,5 @@
 # this_file: tests/test_demo_scripts_proof.py
-"""Offline runs of the Scripts/Proof and Scripts/Reports demos (Issue 208, Task 3).
+"""Offline runs of the examples/demos/Proof and examples/demos/Reports demos (Issue 208, Task 3).
 
 Each demo runs through runpy as ``__main__`` (entry points and arguments are
 asserted) and as an imported name (nothing may run). The real host-free

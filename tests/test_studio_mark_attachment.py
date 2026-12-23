@@ -25,7 +25,7 @@ from _studio_qt import studio_qt  # noqa: F401 - fixture
 
 PKG = "fontlabapp.studios.mark_attachment"
 ROOT = Path(__file__).resolve().parents[1]
-DEMO = ROOT / "Scripts" / "Anchors" / "Mark Attachment Demo.py"
+DEMO = ROOT / "examples/demos" / "Anchors" / "Mark Attachment Demo.py"
 
 
 def _forget_studio_children():

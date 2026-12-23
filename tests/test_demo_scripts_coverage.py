@@ -3,10 +3,10 @@
 
 What: enumerates the features on disk (every non-underscore module or package
 directly under a ``fontlabapp`` domain, plus any non-underscore root module) and
-asserts each is referenced by some ``Scripts/**/*.py`` file. A reference is the
+asserts each is referenced by some ``examples/demos/**/*.py`` file. A reference is the
 explicit dotted name ``fontlabapp.<domain>.<feature>`` (or a deeper name) found
 by ``ast`` in an import or in any string literal, docstrings included.
-Why: the demos are the menu-level tour of the App modules. A new module with no
+Why: the demos are the developer tour of the App modules. A new module with no
 demo should fail here, not go unnoticed. ``EXCLUDED`` holds the only exceptions.
 """
 
@@ -20,7 +20,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "src" / "fontlabapp"
-SCRIPTS = ROOT / "Scripts"
+SCRIPTS = ROOT / "examples/demos"
 DOTTED = re.compile(r"(?:fontlabapp|fly\.ap)(?:\.[A-Za-z_][A-Za-z0-9_]*)+")
 
 # Required private source excluded by name at any level, never features.

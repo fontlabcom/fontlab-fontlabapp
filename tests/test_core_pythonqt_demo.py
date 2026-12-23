@@ -17,7 +17,7 @@ def test_demo_when_inspected_then_lazy_and_when_run_then_opens_filtering_lab(
     )
     path = (
         Path(__file__).resolve().parents[1]
-        / "Scripts/Font Editors/Core PythonQt Labs Demo.py"
+        / "examples/demos/Font Editors/Core PythonQt Labs Demo.py"
     )
     namespace = runpy.run_path(str(path), run_name="inspection")
     assert calls == []

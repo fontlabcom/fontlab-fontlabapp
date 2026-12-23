@@ -19,7 +19,7 @@ from test_fontui_master_width_comparison import (
 actual_qt, native_model = _qt_fixture, _native_fixture
 del _qt_fixture, _native_fixture
 ROOT = Path(__file__).resolve().parents[1]
-ENTRY = ROOT / "Scripts/Font Editors/Master Width Comparison Demo.py"
+ENTRY = ROOT / "examples/demos/Font Editors/Master Width Comparison Demo.py"
 MODULE = ROOT / "src/fontlabapp/fontui/master_width_comparison.py"
 
 
