@@ -2,6 +2,69 @@
 this_file: WORK.md
 ---
 
+## 2026-12-23 — Issue 280, T15 Guide Studio and Background Tools
+
+Open either studio with `show()` from `fontlabapp.studios.guide_studio` or
+`fontlabapp.studios.background_tools`. The two demo launchers use Fly.
+The scripts and menu in Scriptmix remain unchanged.
+
+| Old script | Studio and tab | Action and result checked | Test |
+| --- | --- | --- | --- |
+| Copy Guides Between Masters | Guide Studio · Copy | Copy guides to checked masters, add or replace, scale by width and skip invalid widths | [test_copy_merge_replace_and_width_refusal](tests/test_guide_studio.py) |
+| Guide List Editor | Guide Studio · Edit | Apply edits to the first glyph, including adding and deleting rows across masters | [test_edit_first_glyph_all_masters_and_stale_refusal](tests/test_guide_studio.py) |
+| Grid Generator | Guide Studio · Create | Grid Generator → Add guides leaves existing matches and refuses unsafe dependants | [test_grid_skips_matches_and_refuses_automatic_dependants](tests/test_guide_studio.py) |
+| Perpendicular Guides | Guide Studio · Create | Perpendicular Guides → Add guides creates both the node perpendicular and component centres | [test_perpendicular_selected_nodes_and_component](tests/test_guide_studio.py) |
+| Clear Glyph Guides | Guide Studio · Clear | Remove guides filters by name and direction and leaves hints in place | [test_clear_matches_name_direction_and_keeps_hints](tests/test_guide_studio.py) |
+| Copy Outline To Mask | Background Tools · Copy to background | Copy replaces or appends contours in either mask form and leaves the foreground intact | [test_copy_when_masks_exist_then_replace_or_append_without_touching_body](tests/test_background_outline.py) |
+| Selection To All Backgrounds | Background Tools · Selection to all masters | Replace backgrounds copies only whole selected contours to eligible glyphs in the current master | [test_whole_contours_replace_backgrounds_in_current_master_in_one_step](tests/test_background_broadcast.py) |
+| Transform Background | Background Tools · Transform | Scale or Shift → Transform moves contours, components and separate mask anchors once | [test_transform_moves_only_masks_once_including_components_and_own_anchors](tests/test_background_transform_studio.py) |
+
+The tests check expected results and history notifications with native-shaped
+fakes. The grid preview lists line coordinates and counts in place of the old
+outline overlay. Edits and perpendicular guides require a preview. Background
+Tools rechecks the preview, names protected targets and writes shared masks
+once. Selection keeps the original current-master default and adds an explicit
+all-masters choice across the font. Transform refuses unchanged values and
+anchor moves to the origin that would break Redo.
+
+Offscreen Qt checks covered all nine tabs, including About, with no missing
+help. The shell can size a window narrower than its footer. These pages give
+the previews enough width for all buttons. The shared shell could account for
+the widest footer when sizing other studios. The module map and demo references
+also cover the existing `fontui.outline_group` omission. Existing studios were
+left alone.
+
+### Verification and shared issues
+
+The initial 1,677 focused checks passed. The one full `./test.sh -q` run on
+Python 3.14 returned 17,437 passes, 22 skips, 18 failures and 16 errors.
+The run used a temporary uv cache, disabled bytecode writes and set
+`HATCH_BUILD_NO_HOOKS=1` to prevent editable installs from writing generated
+version files into read-only sibling repositories.
+
+The run matched all 20 known failures and errors and added 14. T15 caused
+one package-boundary failure. Both launchers now use the public
+`fontui.identity_panel` factory to build their pages lazily. The guide
+planner lives in `guides.rewrite.studio`. After the fix, 1,697 repository
+checks and an additional temporary Qt teardown check passed. The full
+suite ran only once, before this fix.
+
+The 14 cases were run separately on the corrected tree and against the
+same sources and tests extracted from commit `6d5f765` without T15. The
+boundary test passed on both. Both runs gave the same 13 other failures
+and errors outside the supplied baseline. These need attention in the
+corresponding shared work.
+
+- One lazy-import test fails because `features.identity_tools` loads
+  `qt.help` and `qt.properties` when imported.
+- Eight outline compatibility tests fail during setup when the help
+  dictionary lacks `make_compatible`.
+- Four encoding panel tests fail because the strict Qt fake rejects
+  `setProperty` when help marks a label.
+
+No FontLab session was used. Native Quick Help, Undo, Redo, rounding,
+save and reopen, and the menu transition remain unverified.
+
 ## 2026-12-23 — Issue 280, T06 shared masks
 
 Scale, Shift and Replace check all owners of a separate mask, including

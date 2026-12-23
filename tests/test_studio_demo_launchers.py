@@ -15,6 +15,18 @@ ROOT = Path(__file__).resolve().parents[1]
 # (demo path under examples/demos, TITLE, studio module, name used in the warning)
 LAUNCHERS = [
     (
+        "Masters/Background Tools Demo.py",
+        "Background Tools Demo",
+        "background_tools",
+        "Background Tools",
+    ),
+    (
+        "Guides/Guide Studio Demo.py",
+        "Guide Studio Demo",
+        "guide_studio",
+        "Guide Studio",
+    ),
+    (
         "Anchors/Anchor Studio Demo.py",
         "Anchor Studio Demo",
         "anchor_studio",
