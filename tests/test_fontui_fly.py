@@ -1,7 +1,6 @@
 # this_file: tests/test_fontui_fly.py
 """FlyWidget, its two windows, the page areas, the shared inputs and the TText row (real Qt)."""
 
-import types
 import importlib
 import sys
 from types import SimpleNamespace as NS
@@ -121,7 +120,7 @@ def test_preview_when_a_tab_does_not_use_it_then_hidden_only_there(fly):
 
 def test_page_when_it_is_any_object_with_areas_then_the_preview_stays(fly):
     app = tool(fly, "Glyphs", preview="tglyph")
-    app._pages[app.made[0].widget] = types.SimpleNamespace(areas={}, show_extras=print)
+    app._pages[app.made[0].widget] = NS(areas={}, show_extras=print)
     app._show_head()
     assert not app.preview_box.isHidden()
 
