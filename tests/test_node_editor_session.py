@@ -85,6 +85,17 @@ def test_per_glyph_preview_retains_plan_and_refuses_changed_geometry(monkeypatch
     panel._selection_snapshot = "another glyph"
     with pytest.raises(ValueError, match="preview changed"):
         work.apply()
+    selected = lambda name: (NS(glyph=NS(name=name), layer=layer),)
+    moved = "^The preview shows a, but b is selected now. Preview again.$"
+    for problems in ([], ["b/Regular: locked"]):
+        panel._selection_snapshot, panel._selected_occurrences = "a", selected("a")
+        work.preview()
+        panel._selection_snapshot, panel._selected_occurrences = "b", selected("b")
+        plan.problems = problems
+        with pytest.raises(ValueError, match=moved):
+            work.apply()
+        assert not work.dirty
+        plan.problems = []
     work.preview()
     plan.refused, plan.skipped = ["b"], ["a/Bold"]
     assert work.apply() == {"edits": 1, "skipped": 2, "skipped_layers": ("b", "a/Bold")}

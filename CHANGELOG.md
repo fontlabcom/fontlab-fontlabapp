@@ -26,6 +26,7 @@ this_file: CHANGELOG.md
 - Commands on hundreds of selected glyphs no longer freeze FontLab: the selection is scanned once per action, not once per glyph.
 - The first edit in a freshly opened font is written correctly: element and component offsets that FontLab rounds no longer count as a failed write.
 - Use as master in Layer Manager names the old master `<Master> backup <time>`, without `@`. FontLab 9.2 cuts layer names at `@` on Undo and Redo, which could leave two master layers. Old `@` backups are still recognised; they get a plain name in a separate step first.
+- Use as master refuses a glyph with a locked `@` layer that Undo would cut to the name of another layer, and tells you which layer to unlock. With several glyphs it skips and names such glyphs. A wrongly named background of an old backup no longer matters.
 - Stickers are found and removed again. FontLab 9.2 returns the element type as text, not as a number.
 - Node Editor: a second Preview after Apply works at once. Apply names both glyphs and refuses when the selection moved to another glyph after the preview.
 - Vertical Metrics lists masters in font order.

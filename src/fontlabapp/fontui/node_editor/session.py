@@ -73,6 +73,7 @@ class PerGlyphPlan(NativePlan):
     def __init__(self, package, panel):
         super().__init__(package, "per-glyph")
         self.panel = panel
+        self.shown = []
 
     def capture(self):
         deadline = monotonic() + 3
@@ -117,17 +118,34 @@ class PerGlyphPlan(NativePlan):
             if not note and plan.rows:
                 note = " " + plan.rows[0][1].new.rstrip(".") + "."
             raise ValueError("Nothing to change." + note)
-        self.accepted = stamp
+        self.accepted, self.shown = stamp, self.selected_glyphs()
         return plan
+
+    def selected_glyphs(self):
+        """Names of the glyphs in the last captured selection."""
+        return sorted({str(row.glyph.name) for row in self.panel._selected_occurrences})
+
+    def refuse_moved(self, shown):
+        """Name both glyphs when the selection is in another glyph than the preview."""
+        now = self.selected_glyphs()
+        if shown and now and shown != now:
+            raise ValueError(
+                f"The preview shows {', '.join(shown)}, but {', '.join(now)} is selected now. Preview again."
+            )
 
     @scripting._selection_action()
     def apply(self):
         if self.accepted is None:
             raise ValueError("Preview changes before Apply.")
-        expected = self.accepted
+        expected, shown = self.accepted, self.shown
         self.discard()
-        plan, facts, options, stamp = self.capture()
+        try:
+            plan, facts, options, stamp = self.capture()
+        except ValueError:
+            self.refuse_moved(shown)
+            raise
         if stamp != expected:
+            self.refuse_moved(shown)
             raise ValueError("Node preview changed; preview again.")
         result = writer.apply_work(
             plan.work,

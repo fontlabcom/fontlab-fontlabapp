@@ -11,7 +11,7 @@ and every original refusal is kept. The original wrote
 Redo, which left two master layers. The backup name now follows the shared
 rule (``masters.inspect.model.backup_layer_name``). Old "@" backups in the
 glyphs are first renamed to plain backup names in an Undo step of their own,
-because Undo restores every layer of a glyph. Host-mode deviation (disclosed): the original
+because Undo of the swap also rewrites the names of the other layers. Host-mode deviation (disclosed): the original
 promoted the layer selected in a Glyph window; here the tab lists the
 selected glyphs' layers that belong to a master but are not its master
 layer, and the "Layer" choice names the layer to promote. Use as master
@@ -152,50 +152,105 @@ def candidates(glyphs: Sequence[Any], masters: Sequence[str]) -> list[str]:
     return sorted(found)
 
 
+def _at_layers(
+    glyph: Any, masters: Sequence[str]
+) -> list[tuple[Any, str | None, bool, Any | None]]:
+    """[(layer, master, clash, mask)] for the "@" layers of ``glyph`` that Undo can cut.
+
+    ``clash`` tells if the name cut at "@" is the (cut) name of another layer.
+    ``mask`` is the separate mask that must be renamed with the layer; a mask
+    with another name is left alone.
+    """
+    cut = [
+        str(x.name) if x.autoLayer else str(x.name).split("@", 1)[0]
+        for x in glyph.layers
+    ]
+    found = []
+    for layer, base in zip(glyph.layers, cut, strict=True):
+        name = str(layer.name)
+        if "@" not in name or layer.isMaskLayer or layer.isService or layer.autoLayer:
+            continue
+        master = masters_api.backup_master(name, masters)
+        clash = [x.lower() for x in cut].count(base.lower()) > 1
+        if master is None and not clash:
+            continue
+        mask = mask_api.separate(layer)
+        if mask is not None and (
+            str(mask.name).lower() != mask_name_for(name, masters).lower()
+        ):
+            mask = None
+        found.append((layer, master, clash, mask))
+    return found
+
+
+def _locked_at(glyph: Any, masters: Sequence[str]) -> str | None:
+    """The locked "@" layer or mask of ``glyph`` that makes Undo unsafe, or None."""
+    for layer, _, clash, mask in _at_layers(glyph, masters):
+        if layer.isLocked:
+            if clash:
+                return str(layer.name)
+        elif mask is not None and mask.isLocked:
+            return str(mask.name)
+    return None
+
+
 def _without_at(
     glyph: Any, taken: Sequence[str], masters: Sequence[str]
 ) -> list[tuple[Any, str]]:
-    """[(layer or mask, plain name)] for the old "@" backups of ``glyph``."""
+    """[(layer or mask, plain name)] for the unlocked "@" layers of ``glyph``."""
     renames, used = [], list(taken)
-    for layer in glyph.layers:
-        name = str(layer.name)
-        if (
-            "@" not in name
-            or layer.isMaskLayer
-            or layer.isService
-            or layer.autoLayer
-            or layer.isLocked
-        ):
+    for layer, master, _, mask in _at_layers(glyph, masters):
+        if layer.isLocked:
             continue
-        master = masters_api.backup_master(name, masters)
+        base, suffix = str(layer.name).split("@", 1)
+        suffix = suffix.replace("@", "_").strip() or "old"
         if master is None:
-            continue
-        suffix = name.split("@", 1)[1].replace("@", "_").strip() or "old"
-        plain = _plain_backup(master, used, suffix, masters)
+            plain = _free_name(f"{base} {suffix}", used)
+        else:
+            plain = _plain_backup(master, used, suffix, masters)
         used.append(plain)
-        mask = mask_api.separate(layer)
         if mask is not None:
             renames.append((mask, mask_name_for(plain, masters)))
         renames.append((layer, plain))
     return renames
 
 
+def _free_name(name: str, taken: Collection[str]) -> str:
+    """``name``, or ``name (2)`` and so on; its mask name is free as well."""
+    used = {x.lower() for x in taken}
+    free, number = name, 2
+    while free.lower() in used or f"mask.{free}".lower() in used:
+        free, number = f"{name} ({number})", number + 1
+    return free
+
+
 def plan_layers(
-    package: Any, names: Sequence[str], layer_name: str, stamp: str
+    package: Any,
+    names: Sequence[str],
+    layer_name: str,
+    stamp: str,
+    skipped: list[tuple[str, str]] | None = None,
 ) -> list[dict[str, Any]]:
     """The original ``plan()`` for layer ``layer_name`` of each glyph in ``names`` that has it.
 
     The per-layer checks and refusals are the original's, verbatim (the
-    selection capture is replaced by the chosen layer name).
+    selection capture is replaced by the chosen layer name). A glyph with a
+    locked "@" layer that Undo would cut to an existing name goes to ``skipped``
+    as (glyph name, layer name); ValueError when no other glyph is left.
     """
     masters = tuple(str(name) for name in package.masters)
     jobs = []
+    skipped = [] if skipped is None else skipped
     for glyph_name in dict.fromkeys(names):
         glyph = package.findName(glyph_name)
         if glyph is None or glyph.isNull:
             continue
         chosen = glyph.findLayer(layer_name)
         if not _valid(chosen):
+            continue
+        locked = _locked_at(glyph, masters)
+        if locked is not None:
+            skipped.append((str(glyph.name), locked))
             continue
         master = master_of(layer_name, masters)
         if master is None:
@@ -244,7 +299,22 @@ def plan_layers(
         jobs.append(
             {"glyph": glyph, "steps": steps, "targets": targets, "first": first}
         )
+    if skipped and not jobs:
+        raise ValueError(
+            _unlock_text(skipped[0][1]) if len(skipped) == 1 else _skip_text(skipped)
+        )
     return jobs
+
+
+def _unlock_text(layer_name: str) -> str:
+    return f"Unlock '{layer_name}' first."
+
+
+def _skip_text(skipped: Sequence[tuple[str, str]]) -> str:
+    """Name each skipped glyph and the layer to unlock."""
+    return "Skipped " + " ".join(
+        f"{glyph}: {_unlock_text(name)}" for glyph, name in skipped
+    )
 
 
 def apply_renames(
@@ -253,7 +323,7 @@ def apply_renames(
     """Swap all planned layers in ONE Undo step; None when refused.
 
     Old "@" backups first lose the "@" in a step named ``Before <title>``, so
-    that Undo of the swap brings back names FontLab can restore.
+    that no name is left that Undo of the swap can cut.
     """
     legacy = [(job["glyph"], job["first"]) for job in jobs if job.get("first")]
     if legacy and _rename(tool, legacy, f"Before {title}") is None:
@@ -347,8 +417,13 @@ class UseMasterPanel(PlanTab):
             raise ValueError("Select a glyph first.")
         if get(self.layer.count) == 0:
             raise ValueError(self.NO_LAYER)
+        self.skipped: list[tuple[str, str]] = []
         return plan_layers(
-            package, self.names, str(get(self.layer.currentText)), self.stamp
+            package,
+            self.names,
+            str(get(self.layer.currentText)),
+            self.stamp,
+            self.skipped,
         )
 
     def rows(self, items: list[dict[str, Any]]) -> list[tuple]:
@@ -356,6 +431,9 @@ class UseMasterPanel(PlanTab):
             (str(job["glyph"].name), old, (role, old, new))
             for job in items
             for role, old, new in job["steps"]
+        ] + [
+            (glyph, None, ("skipped", name, _unlock_text(name)))
+            for glyph, name in self.skipped
         ]
 
     def key(self, items: list[dict[str, Any]]) -> Any:
@@ -364,11 +442,12 @@ class UseMasterPanel(PlanTab):
         )
 
     def summary(self, items: list[dict[str, Any]]) -> str:
-        return (
+        if not items:
+            return "Nothing to swap"
+        text = (
             f"{len(items)} glyph(s) will use “{get(self.layer.currentText)}” as master"
-            if items
-            else "Nothing to swap"
         )
+        return f"{text}. {_skip_text(self.skipped)}" if self.skipped else text
 
     def write(self, items: list[dict[str, Any]]) -> str | None:
         captured = apply_renames(
@@ -385,6 +464,8 @@ class UseMasterPanel(PlanTab):
                 ". The @ was first removed from old backup names. Undo only one step: "
                 "FontLab cuts layer names at @ when it undoes that rename"
             )
+        if self.skipped:
+            text += f". {_skip_text(self.skipped)}"
         return append_note(text, captured)
 
 

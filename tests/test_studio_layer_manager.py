@@ -1426,6 +1426,110 @@ def test_backups_when_old_at_backups_used_as_master_then_undo_keeps_one_master(o
     assert (alt.name, old.name, other.name) == swapped
 
 
+def use_as_master(app, name):
+    panel = backups(app, "Use as master")
+    names = [panel.layer.itemText(i) for i in range(panel.layer.count())]
+    panel.layer.setCurrentIndex(names.index(name))
+    return panel
+
+
+def body_names(glyph):
+    return [x.name for x in glyph.layers if not x.isMaskLayer]
+
+
+@pytest.mark.parametrize("name", ["Regular@ old", "regular@ old", "Alt@x"])
+def test_backups_when_locked_at_layer_would_be_cut_then_refused_before_any_change(
+    opened, name
+):
+    pkg = package()
+    glyph = pkg.glyphs["A"]
+    old = Layer(glyph, name, outline(1), master=False, locked=True)
+    alt = Layer(glyph, "Alt", outline(1), master=False)
+    glyph.layers += [Layer(glyph, "Regular backup x", outline(1), master=False), alt, old]  # fmt: skip
+    before = [x.name for x in glyph.layers]
+    app = opened(pkg, selection=["A"], history_type=CuttingHistory)
+    panel = use_as_master(app, "Regular backup x")
+    assert text(panel.subtitle) == f"Unlock '{name}' first."
+    assert not panel.apply_button.isEnabled()
+    assert app.history.calls == [] and [x.name for x in glyph.layers] == before
+    old.isLocked = False
+    panel.redraw()
+    panel.apply()
+    app.history.undo()
+    names = [x.lower() for x in body_names(glyph)]
+    assert len(set(names)) == len(names)
+
+
+def test_backups_when_locked_at_layer_in_one_of_two_glyphs_then_skipped_and_named(
+    opened,
+):
+    pkg = package()
+    pkg.layer("B", "Regular").isLocked = False
+    for name in "AB":
+        glyph = pkg.glyphs[name]
+        glyph.layers.append(Layer(glyph, "Regular backup x", outline(1), master=False))
+    locked = Layer(glyph, "Regular@ old", outline(1), master=False, locked=True)
+    glyph.layers.append(locked)
+    before = [x.name for x in glyph.layers]
+    app = opened(pkg, selection=["A", "B"], history_type=CuttingHistory)
+    panel = use_as_master(app, "Regular backup x")
+    skip = "Skipped B: Unlock 'Regular@ old' first."
+    assert text(panel.status).endswith(f"1 glyph(s) will use “Regular backup x” as master. {skip}")  # fmt: skip
+    assert rows(panel)[-1] == ("B", None, ("skipped", "Regular@ old", "Unlock 'Regular@ old' first."))  # fmt: skip
+    panel.apply()
+    assert skip in text(panel.status)
+    assert [call.glyphs for call in app.history.calls] == [["A"]]
+    assert [x.name for x in glyph.layers] == before
+
+
+def test_backups_when_locked_at_layer_has_no_namesake_then_not_refused(opened):
+    pkg = package()
+    glyph = pkg.glyphs["A"]
+    glyph.layers += [
+        Layer(glyph, "Regular backup x", outline(1), master=False),
+        Layer(glyph, "Foo@x", outline(1), master=False, locked=True),
+    ]
+    app = opened(pkg, selection=["A"], history_type=CuttingHistory)
+    panel = use_as_master(app, "Regular backup x")
+    assert panel.apply_button.isEnabled()
+    panel.apply()
+    assert len(app.history.calls) == 1
+
+
+@pytest.mark.parametrize(
+    "mask_name, locked, refused",
+    [
+        ("mask.Regular@ old", True, True),
+        ("mask.Regular@ old", False, False),
+        ("mask.odd", True, False),
+        ("mask.odd", False, False),
+    ],
+)
+def test_backups_when_old_at_backup_has_background_then_only_needed_lock_refuses(
+    opened, monkeypatch, mask_name, locked, refused
+):
+    pkg = package()
+    glyph = pkg.glyphs["A"]
+    old = Layer(glyph, "Regular@ old", outline(1), master=False)
+    mask = Layer(glyph, mask_name, outline(1), master=False, mask=True, locked=locked)
+    glyph.layers += [Layer(glyph, "Regular backup x", outline(1), master=False), old, mask]  # fmt: skip
+    app = opened(pkg, selection=["A"], history_type=CuttingHistory)
+    mod = importlib.import_module(f"{PKG}._use_master")
+    separate = mod.mask_api.separate
+    monkeypatch.setattr(
+        mod, "mask_api", NS(separate=lambda x: mask if x is old else separate(x))
+    )
+    panel = use_as_master(app, "Regular backup x")
+    if refused:
+        assert text(panel.subtitle) == "Unlock 'mask.Regular@ old' first."
+        assert app.history.calls == []
+        return
+    panel.apply()
+    assert old.name == "Regular backup old"
+    renamed = mask_name == "mask.Regular@ old"
+    assert mask.name == ("mask.Regular backup old" if renamed else mask_name)
+
+
 @pytest.mark.parametrize("mask", ["mask.Regular backup now", "MASK.regular backup now"])
 def test_plan_swap_when_backup_mask_name_taken_then_next_number(opened, mask):
     opened()
