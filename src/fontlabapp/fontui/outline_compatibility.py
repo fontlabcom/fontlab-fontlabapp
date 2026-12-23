@@ -11,6 +11,7 @@ from fontlabapp.core import scripting
 from fontlabapp.proof.inspectors import model as readers
 from fontlabapp.proof.inspectors.views import OrderView
 from fontlabapp.qt.widgets import _cleanup_failure
+from fontlabapp.qt.help import set_help
 from fontlabapp.studios import TabSpec
 from fontlabapp.studios.outline_doctor.model import Check
 from fontlabapp.studios.outline_doctor.session import Doctor
@@ -36,6 +37,21 @@ class ReadTab(Owned):
         self.only_flagged = QtGui.QCheckBox("Show flagged glyphs only", self.widget)
         for widget in (self.glyph, self.whole, self.only_flagged):
             self.layout.addWidget(widget)
+        set_help(
+            self.glyph,
+            "Glyph",
+            "The glyph whose contour order, start points and directions are listed for every master.",
+        )
+        set_help(
+            self.whole,
+            "Whole font",
+            "Compares the node counts of every glyph in the font, not only the selected glyphs.",
+        )
+        set_help(
+            self.only_flagged,
+            "Show flagged glyphs only",
+            "Lists only glyphs whose contour or node counts differ between masters.",
+        )
         self.glyph.setVisible(mode == "order")
         self.whole.setVisible(mode == "statistics")
         self.only_flagged.setVisible(mode == "statistics")

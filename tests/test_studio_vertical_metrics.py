@@ -456,7 +456,9 @@ def test_menu_when_opened_then_selection_and_help_on_every_tab(opened, entry):
             for b in shell.widget.findChildren(QtGui.QPushButton)
             if b.isVisible()
         ]
-        assert buttons.count("Refresh") == buttons.count("Close") == 1
+        about = shell.tabs.tabText(i) == "About"  # its footer has only Close
+        assert buttons.count("Refresh") == (0 if about else 1)
+        assert buttons.count("Close") == 1
     assert app.writes == [] and font_writes(app) == []
 
 
