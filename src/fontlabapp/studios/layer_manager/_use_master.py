@@ -20,7 +20,6 @@ from collections.abc import Collection, Sequence
 from datetime import datetime
 from typing import Any
 
-import fontlabapp.masters.background.mask as mask_api
 
 from .._kerning_ui import combo, get, row
 from ._shared import (
@@ -34,6 +33,7 @@ from ._shared import (
 )
 
 masters_api = Modules("masters")
+mask_api = Modules("masks")
 
 TITLE = "Use Layer As Master"
 STAMP_FORMAT = "%H:%M:%S, %d/%m/%y"

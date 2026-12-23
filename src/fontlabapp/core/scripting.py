@@ -1053,7 +1053,8 @@ def layer_manager_backends() -> Any:
     ``layers`` (``masters.layers.writer``: settle, Editor), ``anchors``
     (``anchors.writer``), ``selection`` (``masters.layers.selection``:
     the captured layer selection), ``masters`` (``masters.inspect.model``:
-    associated masters and the backup naming rules), ``catalog``
+    associated masters and the backup naming rules), ``masks``
+    (``masters.background.mask``: both forms of a layer's mask), ``catalog``
     (``glyphs.catalog.model``), ``creation`` (``glyphs.creation``),
     ``copies`` (``glyphs.copies``), ``guards`` (``core.edit_guards``),
     ``scripting`` (this module: the current package and the Font-window
@@ -1075,6 +1076,7 @@ def layer_manager_backends() -> Any:
         anchors=import_module("fontlabapp.anchors.writer"),
         selection=import_module("fontlabapp.masters.layers.selection"),
         masters=import_module("fontlabapp.masters.inspect.model"),
+        masks=import_module("fontlabapp.masters.background.mask"),
         catalog=import_module("fontlabapp.glyphs.catalog.model"),
         creation=import_module("fontlabapp.glyphs.creation"),
         copies=import_module("fontlabapp.glyphs.copies"),

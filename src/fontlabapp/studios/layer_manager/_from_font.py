@@ -20,7 +20,6 @@ from time import monotonic
 from typing import Any
 
 import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
-import fontlabapp.masters.background.mask as mask_api
 
 from .._kerning import Tool
 from .._kerning_ui import Panel, button, combo, get, line_edit, row as form_row
@@ -32,6 +31,7 @@ guards = Modules("guards")
 scripting = Modules("scripting")
 writer = Modules("layers")
 fl = Modules("fontlab")
+mask_api = Modules("masks")
 
 TITLE, KEY = "Copy Layers From Font", "copy_layers_from_font"
 MODES = ("Overwrite", "Incoming + suffix", "Destination + suffix", "Mask")

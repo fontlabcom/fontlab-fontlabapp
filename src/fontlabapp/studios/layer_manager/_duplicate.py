@@ -20,7 +20,6 @@ from datetime import datetime
 from typing import Any
 
 import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
-import fontlabapp.masters.background.mask as mask_api
 
 from .._kerning_ui import combo, get, line_edit, row
 from ._shared import (
@@ -35,6 +34,7 @@ from ._shared import (
 
 masters_api = Modules("masters")
 contour_copy = Modules("contour_copy")
+mask_api = Modules("masks")
 
 TITLE = "Duplicate Current Layer"
 DEADLINE_SECONDS = 2.0

@@ -16,9 +16,17 @@ from collections.abc import Sequence
 from typing import Any
 
 import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
-import fontlabapp.masters.background.mask as mask_api
 
-from ._shared import PlanTab, append_note, commit, label as undo_label, result_dict
+from ._shared import (
+    Modules,
+    PlanTab,
+    append_note,
+    commit,
+    label as undo_label,
+    result_dict,
+)
+
+mask_api = Modules("masks")
 
 TITLE = "Empty Layers"
 TEMP_PREFIX = "|temp|"

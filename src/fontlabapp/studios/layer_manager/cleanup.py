@@ -24,7 +24,6 @@ from dataclasses import dataclass
 from typing import Any
 
 import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
-import fontlabapp.masters.background.mask as mask_api
 
 from .._kerning_ui import button
 from ._empty import EmptyPanel
@@ -40,6 +39,7 @@ from ._shared import (
 )
 
 masters_api = Modules("masters")
+mask_api = Modules("masks")
 
 
 def associated_master(name: str, masters: Sequence[str]) -> str | None:
