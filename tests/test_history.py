@@ -220,6 +220,21 @@ def test_commit_when_stale_then_refresh_unchanged_layers_with_their_owners_once(
     ]
 
 
+def test_refresh_records_when_only_an_element_is_newer_then_refresh_its_layer():
+    """After one failed Undo the layer is back at 0; the element keeps its number."""
+    log, layers, glyphs, native = setup()
+    glyph, layer = glyphs[0], layers[0]
+    layer.glyph = glyph
+    glyph.currentHistoryState = layer.currentHistoryState = lambda: 0
+    even, newer = Item(log, "even"), Item(log, "newer")
+    even.currentHistoryState = lambda: 0
+    newer.currentHistoryState = lambda: 294
+    layer.shapes = [even]
+    assert history.refresh_records("Edit", [layer], [glyph], native) == []
+    layer.shapes = [even, newer]
+    assert history.refresh_records("Edit", [layer], [glyph], native) == [layer]
+
+
 def test_refresh_records_when_many_layers_then_one_owner_and_no_auto_or_missing_state():
     log, layers, glyphs, native = setup()
     glyph = glyphs[0]

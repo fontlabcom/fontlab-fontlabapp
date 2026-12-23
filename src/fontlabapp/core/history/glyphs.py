@@ -316,6 +316,20 @@ def _stamp_all(glyphs: Sequence[Any], stamp: Any, errors: list[Exception]) -> No
             errors.append(error)
 
 
+def _is_stale(layer: Any, state: int, owner_state: int) -> bool:
+    """True after a font-level step, or when an element kept a newer record.
+
+    A failed Undo returns the layer and glyph to an old number, but not the element.
+    """
+    if state != owner_state:
+        return True
+    for shape in getattr(layer, "shapes", ()):
+        number = getattr(shape, "currentHistoryState", None)
+        if callable(number) and number() != state:
+            return True
+    return False
+
+
 def refresh_records(
     title: str, layers: Sequence[Any], glyphs: Sequence[Any], native: Any
 ) -> list[Any]:
@@ -348,7 +362,7 @@ def refresh_records(
             if glyph is None and not by_layer and len(layers) == len(glyphs):
                 glyph = glyphs[index]
         current = getattr(glyph, "currentHistoryState", None)
-        if callable(current) and state() != current():
+        if callable(current) and _is_stale(layer, state(), current()):
             stale.append(layer)
             owners[str(glyph.name)] = glyph
     if stale:
