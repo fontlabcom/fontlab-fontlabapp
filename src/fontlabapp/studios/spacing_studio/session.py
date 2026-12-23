@@ -365,17 +365,22 @@ class Studio:
     def remove_hints(
         self, names: Sequence[str] | None = None, *, all_masters: bool = False
     ) -> int:
-        """Remove PostScript hints from the chosen layers: one ``"Spacing Studio: remove hints <glyph>"`` step each."""
+        """Remove PostScript hints from the chosen layers: one ``"Spacing Studio: remove hints <glyph>"`` step each.
+
+        The status names locked layers that kept their hints and, after a
+        failure, the number of layers already changed.
+        """
+        removed, locked, problem = 0, [], ""
         try:
             chosen, targets = self._names(names), self.targets(all_masters)
-            removed = 0
             for name in chosen:
                 glyph = self.native_glyph(name)
                 for master in targets:
                     layer = self.layer(name, master)
-                    if layer is None or layer.isLocked:
+                    if layer is None or not fontui.layer_is_hinted(layer).ps_hints:
                         continue
-                    if not fontui.layer_is_hinted(layer).ps_hints:
+                    if layer.isLocked:
+                        locked.append(f"{name} ({master})")
                         continue
                     state = fontui.remove_hints(
                         layer,
@@ -383,13 +388,21 @@ class Studio:
                         glyph=glyph,
                         commit=self._commit,
                     )
-                    removed += 0 if state.ps_hints else 1
+                    if state.ps_hints:  # refused; the shell status has the reason
+                        problem = f"{name} ({master}): {self.shell_status()}"
+                    else:
+                        removed += 1
         except (ValueError, KeyError, TypeError, RuntimeError) as error:
-            self.say(f"{APP}: {error}")
-            return 0
-        if not removed:
-            self.say(f"{APP}: no PostScript hints removed.")
+            problem = str(error)
+        done = f"emoved PostScript hints from {plural(removed, 'layer')}."
+        if problem:
+            text = f"{problem.rstrip('.')}. R{done}" if removed else problem
+        else:
+            text = f"r{done}" if removed else "no PostScript hints removed."
+        if locked:
+            text += f" Skipped locked layers: {', '.join(locked)}."
         self._refresh()
+        self.say(f"{APP}: {text}")
         return removed
 
     def _commit(
