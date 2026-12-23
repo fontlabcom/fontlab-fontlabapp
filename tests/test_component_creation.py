@@ -112,6 +112,8 @@ class Package(tgc.Package):
 class FontPR:
     """fontpr double: ``get_glyph`` returns a VFJ-shaped dict of the package glyph."""
 
+    stored = None  # a dict: write components inside elementData, with these keys added
+
     def __init__(self, package):
         self.package, self.calls, self.fail, self.extra_element = (
             package,
@@ -136,7 +138,10 @@ class FontPR:
                         "glyphName": shape.shapeData.componentGlyph,
                         **shape.component_vfj,
                     }
-                    elements.append({"component": component, **shape.vfj})
+                    element = {"component": component}
+                    if self.stored:
+                        element = {"elementData": element | self.stored}
+                    elements.append({**element, **shape.vfj})
                 else:
                     elements.append({"elementData": {"contours": []}})
             if self.extra_element:
@@ -553,3 +558,46 @@ def test_build_when_missing_prototype_cached_then_scan_not_repeated(world):
                 world.package, target, [cc.NewComponent("A", "L")], facts, cache=cache
             )
     assert len(world.tools.calls) == 1
+
+
+# ---------------------------------------------------------------- both element forms
+@pytest.mark.parametrize(
+    ("stored", "found"), [({"id": "elementdata.1"}, True), ({"name": "own name"}, False)]
+)
+def test_prototype_when_component_is_inside_element_data_then_only_plain_data_qualifies(
+    world, stored, found
+):
+    world.tools.stored = stored
+    assert (cc.prototype(world.package, facts_of(world.package)) is world.proto) is found
+
+
+def test_stored_components_when_both_forms_and_references_then_resolved():
+    data = {
+        "layers": [
+            {
+                "name": "L",
+                "elements": [
+                    {"component": {"glyphName": "a"}, "locked": True},
+                    {"elementData": {"component": {"glyphName": "c", "attached": True}, "id": "elementdata"}},
+                    {"elementData": {"contours": [], "id": "elementdata.2"}},
+                ],
+            },
+            {
+                "name": "B",
+                "elements": [
+                    {"elementData": "elementdata", "locked": True},
+                    {"elementData": "elementdata.2"},
+                    {"elementData": "elsewhere"},
+                    "element",
+                ],
+            },
+            {"name": "L", "elements": []},
+        ]
+    }
+    found = cc._stored_components(data)
+    assert [part for _, part in found["L"]] == [
+        {"glyphName": "a"},
+        {"glyphName": "c", "attached": True},
+        {},
+    ]
+    assert [part for _, part in found["B"]] == [{"glyphName": "c", "attached": True}, {}, None, None]

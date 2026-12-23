@@ -974,7 +974,7 @@ def _component_states(
     ``sharing.sharing_operation`` each glyph is exported once for all layers,
     and only these facts are kept, never the VFJ.
     """
-    from fontlabapp.components.creation import _glyph_data
+    from fontlabapp.components.creation import _glyph_data, _stored_components
     from fontlabapp.core import sharing
 
     shapes = list(layer.shapes)
@@ -985,26 +985,27 @@ def _component_states(
     memo = {} if sharing._components is None else sharing._components
     key = (getattr(package, "id", None), str(glyph.name))
     if key not in memo:
-        data, facts = _glyph_data(package, glyph), {}
-        for entry in data.get("layers", None) or ():
-            if not isinstance(entry, dict) or str(entry.get("name")) in facts:
-                continue
-            facts[str(entry.get("name"))] = rows = []
-            for element in entry.get("elements", None) or ():
-                element = element if isinstance(element, dict) else {}
-                part = element.get("component")
-                part = part if isinstance(part, dict) else {}
-                rows.append((
+        memo[key] = {
+            name: [
+                None if part is None else (
                     str(part.get("glyphName", "")),
                     part.get("attached") is True,
                     element.get("locked") is True,
-                ))
-        memo[key] = facts
+                )
+                for element, part in rows
+            ]
+            for name, rows in _stored_components(_glyph_data(package, glyph)).items()
+        }
     rows = memo[key].get(str(layer.name), ())
     if len(rows) != len(shapes):
         return None
     states = []
-    for shape, (base, attached, locked) in zip(shapes, rows, strict=True):
+    for shape, row in zip(shapes, rows, strict=True):
+        if row is None:
+            if shape.isComponent:
+                return None
+            continue
+        base, attached, locked = row
         if base != (str(shape.shapeData.componentGlyph) if shape.isComponent else ""):
             return None
         if shape.isComponent:

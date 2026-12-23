@@ -304,9 +304,13 @@ class FontPr:
             layers = []
             for layer in glyph.layers:
                 elements = [
-                    {"component": {"glyphName": s.shapeData.componentGlyph}, "locked": self.locks.get(s.id, False)}
+                    {
+                        **({"component": {"glyphName": s.shapeData.componentGlyph}} if i % 2 else
+                           {"elementData": {"component": {"glyphName": s.shapeData.componentGlyph}}}),
+                        "locked": self.locks.get(s.id, False),
+                    }
                     if s.isComponent else {"locked": False}
-                    for s in layer.shapes
+                    for i, s in enumerate(layer.shapes)
                 ]  # fmt: skip
                 layers.append({"name": layer.name, "elements": elements})
             return {"glyph": {"layers": layers}}
@@ -786,6 +790,24 @@ def test_offsets_when_component_data_is_unreadable_then_glyph_is_kept(opened, mo
     panel = app.panels["Offsets"]
     assert "component data could not be read, kept" in rows(panel)[0][2]
     assert not panel.apply() and not app.history.calls
+
+
+def test_component_states_when_shared_data_is_a_reference_then_known_only_if_resolved(opened, monkeypatch):
+    from fontlabapp.components import creation
+    from fontlabapp.core import scripting
+
+    app = opened(selection=("Aacute",))
+    glyph, layer = app.pkg.findName("Aacute"), app.pkg.layer("Aacute", "Bold")
+    first = {"elementData": {"component": {"glyphName": "A"}, "id": "elementdata"}}
+    elements = [{"elementData": "elementdata", "locked": True}, {"component": {"glyphName": "acute"}}]
+    data = {"layers": [{"name": "Regular", "elements": [first]}, {"name": "Bold", "elements": elements}]}
+    monkeypatch.setattr(creation, "_glyph_data", lambda owner, glyph: data)
+    base, mark = layer.shapes
+    assert scripting._component_states(app.pkg, glyph, layer) == [
+        (base.id, False, True), (mark.id, False, False)
+    ]  # fmt: skip
+    elements[0]["elementData"] = "elsewhere"
+    assert scripting._component_states(app.pkg, glyph, layer) is None
 
 
 def test_offsets_when_component_is_locked_then_it_stays(opened, monkeypatch):

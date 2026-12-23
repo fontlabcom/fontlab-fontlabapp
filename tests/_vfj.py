@@ -3,7 +3,8 @@
 
 FontLab exports every component as an element of its layer. The Python shape
 cannot tell the user's lock (``contentLocked`` is True for every component), so
-the commands read it from this export.
+the commands read it from this export. As in FontLab, a component can stand in the
+element or inside ``elementData``; data that was written before is only its ``id``.
 """
 
 import importlib
@@ -39,9 +40,12 @@ class Stored:
             return {"elementData": {}}
         base = str(shape.shapeData.componentGlyph)
         key = glyph, str(layer.name), base
-        element = {"component": {"glyphName": base}}
+        component = {"glyphName": base}
         if key in self.attached:
-            element["component"]["attached"] = True
+            component["attached"] = True
+        element = {"component": component}
+        if len(base) % 2:  # FontLab uses this form for shared or named data
+            element = {"elementData": element}
         if key in self.locked:
             element["locked"] = True
         return element

@@ -157,7 +157,9 @@ def _vfj_element(element: Any, shape: Any) -> bool:
     """True when the VFJ ``element`` of a component shape holds only default state."""
     if not isinstance(element, dict):
         return False
-    component = element.get("component")
+    component, stored = element.get("component"), element.get("elementData")
+    if component is None and isinstance(stored, dict) and set(stored) <= {"component", "id"}:
+        component = stored.get("component")
     if not isinstance(component, dict) or set(component) - COMPONENT_KEYS:
         return False
     if component.get("attached", False) is not False:
@@ -182,6 +184,39 @@ def _glyph_data(package: Any, glyph: Any) -> dict[str, Any]:
         return {}
     data = data.get("glyph", data) if isinstance(data, dict) else {}
     return data if isinstance(data, dict) else {}
+
+
+def _stored_components(data: dict[str, Any]) -> dict[str, list[tuple[Any, Any]]]:
+    """Return ``{layer name: [(element, component)]}`` of a glyph VFJ, one pair per element.
+
+    FontLab writes ``component`` in the element when only this element uses the
+    data and the data has no name, else inside ``elementData``
+    (``flshape.cpp:815-827``). ``attached`` stays in ``component`` and ``locked``
+    in the element in both forms. Data that was written before is only a string,
+    the ``id`` of that data (``flblockwriterqjson.cpp:538``). ``component`` is {}
+    for any other element, and None when such a string cannot be resolved.
+    """
+    known: dict[str, dict[str, Any]] = {}
+
+    def component(element: Any) -> dict[str, Any] | None:
+        if not isinstance(element, dict):
+            return None
+        part, stored = element.get("component"), element.get("elementData")
+        if part is None and isinstance(stored, str):
+            return known.get(stored)
+        if part is None and isinstance(stored, dict):
+            part = stored.get("component")
+        part = part if isinstance(part, dict) else {}
+        if isinstance(stored, dict) and "id" in stored:
+            known[str(stored["id"])] = part
+        return part
+
+    found: dict[str, list[tuple[Any, Any]]] = {}
+    for layer in data.get("layers", None) or ():
+        if isinstance(layer, dict):
+            rows = [(e, component(e)) for e in layer.get("elements", None) or ()]
+            found.setdefault(str(layer.get("name")), rows)
+    return found
 
 
 def _elements(data: dict[str, Any], layer: Any) -> list[Any] | None:

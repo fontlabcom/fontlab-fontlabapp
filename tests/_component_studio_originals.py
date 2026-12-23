@@ -740,8 +740,7 @@ ORIGINALS = {
         "6843ba684bfaea21376959452c2dbc678fc16b75a58bced14bbbf493d62fb8fc",
         (
             "data_tool",
-            "element_name",
-            "explicit_locks",
+            # explicit_locks changed: it also reads components inside elementData.
             "lock_states",
             "word",
             "lock_changes",
@@ -760,25 +759,6 @@ ORIGINALS = {
         "    ):\n"
         '        raise RuntimeError(str(result.get("error") or result.get("message")))\n'
         "    return result\n"
-        "\n"
-        "\n"
-        "def element_name(element: Any) -> str:\n"
-        '    """Base glyph name of a component element, \'\' for any other element."""\n'
-        '    component = element.get("component") if isinstance(element, dict) else None\n'
-        '    return str(component.get("glyphName", "")) if isinstance(component, dict) else ""\n'
-        "\n"
-        "\n"
-        "def explicit_locks(package: Any, name: str) -> dict[str, Entries]:\n"
-        '    """{layer name: element entries} from FontLab\'s stored glyph data."""\n'
-        '    data = data_tool("get_glyph", font_id=scripting.font_id(package), glyph_name=name)\n'
-        '    data = data.get("glyph", data) if isinstance(data, dict) else {}\n'
-        "    found: dict[str, Entries] = {}\n"
-        '    for layer in data.get("layers", None) or []:\n'
-        '        elements = layer.get("elements", None) or []\n'
-        '        found[str(layer.get("name"))] = [\n'
-        '            (element_name(e), bool(e.get("locked", False))) for e in elements\n'
-        "        ]\n"
-        "    return found\n"
         "\n"
         "\n"
         "def lock_states(layer: Any, entries: Entries | None) -> list[bool | None]:\n"

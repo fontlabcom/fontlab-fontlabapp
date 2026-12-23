@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """Locks tab (Unlock Lock): show which components are locked; lock or unlock them.
 
-The original's rules are kept unchanged (``data_tool``, ``element_name``,
-``explicit_locks``, ``lock_states``, ``word``, ``lock_changes``,
-``LockEditor``): FontLab's Python property reports every component as
+The original's rules are kept unchanged (``data_tool``, ``lock_states``,
+``word``, ``lock_changes``, ``LockEditor``). ``explicit_locks`` also reads
+components that FontLab stores inside ``elementData``. FontLab's Python property reports every component as
 locked, so each element's own lock flag is read from FontLab's glyph data
 (``get_glyph``, the data a .vfj file stores) and trusted only when its
 elements match the layer's shapes one to one with the same component
@@ -25,6 +25,7 @@ from typing import Any
 from PythonQt import QtGui
 
 import fontlabapp.core.scripting as scripting  # noqa: PLR0402 - the package __getattr__ is native
+from fontlabapp.components.creation import _stored_components
 
 from .._kerning_ui import combo, get, row
 from . import _shared
@@ -51,23 +52,17 @@ def data_tool(tool: str, **arguments: Any) -> Any:
     return result
 
 
-def element_name(element: Any) -> str:
-    """Base glyph name of a component element, '' for any other element."""
-    component = element.get("component") if isinstance(element, dict) else None
-    return str(component.get("glyphName", "")) if isinstance(component, dict) else ""
-
-
 def explicit_locks(package: Any, name: str) -> dict[str, Entries]:
     """{layer name: element entries} from FontLab's stored glyph data."""
     data = data_tool("get_glyph", font_id=scripting.font_id(package), glyph_name=name)
     data = data.get("glyph", data) if isinstance(data, dict) else {}
-    found: dict[str, Entries] = {}
-    for layer in data.get("layers", None) or []:
-        elements = layer.get("elements", None) or []
-        found[str(layer.get("name"))] = [
-            (element_name(e), bool(e.get("locked", False))) for e in elements
+    return {
+        layer: [
+            (str((part or {}).get("glyphName", "")), isinstance(e, dict) and bool(e.get("locked", False)))
+            for e, part in rows
         ]
-    return found
+        for layer, rows in _stored_components(data).items()
+    }
 
 
 def lock_states(layer: Any, entries: Entries | None) -> list[bool | None]:
@@ -233,6 +228,6 @@ class LocksPanel(_shared.ComponentPanel):
 
 
 __all__ = [
-    "Entries", "LockEditor", "LocksPanel", "data_tool", "element_name", "explicit_locks",
+    "Entries", "LockEditor", "LocksPanel", "data_tool", "explicit_locks",
     "lock_changes", "lock_states", "word",
 ]  # fmt: skip
