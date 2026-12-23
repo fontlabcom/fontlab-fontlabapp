@@ -8,6 +8,7 @@ import fontlabapp.fontui as fontui
 from fontlabapp.core.scripting import current_package
 from fontlabapp.studios import tabs
 from fontlabapp.qt.help import set_help
+from fontlabapp.qt.properties import value
 
 from . import APP
 from .session import Studio
@@ -182,7 +183,8 @@ def show(
             note = f"After Undo or Redo, use Refresh to see the latest kerning. {error}"
         shell._history_connections = attached
         if note and studio.snapshot is not None:
-            shell.set_status(note)
+            for index in range(value(shell.tabs, "count")):  # each tab has its own text
+                shell.set_status(note, shell.tabs.widget(index))
         set_help(
             shell.refresh_button,
             "Refresh",

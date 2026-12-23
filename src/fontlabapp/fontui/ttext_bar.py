@@ -66,6 +66,11 @@ class TTextBar(Owned):
                 "The master of the text. All masters shows one line for each master.",
             ),
             (self.menu_button, "View", "Choose what the preview draws."),
+            (
+                self.readout,
+                "Point",
+                "The position and type of the point under the pointer or the selected point.",
+            ),
         ):
             control.setAccessibleName(title)
             set_help(control, title, text)

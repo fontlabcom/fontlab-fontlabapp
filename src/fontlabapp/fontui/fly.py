@@ -76,6 +76,11 @@ def _offers(actions: dict[str, Any], name: str) -> bool:
     return callable(actions.get(name)) and name not in actions.get("in_tab", ())
 
 
+def _uses_preview(page: Any) -> bool:
+    """Any object with ``areas`` can be a page, so the flag may be missing."""
+    return getattr(page, "uses_preview", True)
+
+
 def _tab_title(text: str) -> str:
     """``text`` as Qt shows it literally: a single ``&`` would mark a shortcut and vanish."""
     return text.replace("&&", "&").replace("&", "&&")
@@ -404,10 +409,10 @@ class FlyWidget(Owned):
         page = self._current_page()
         extras = page is not None and "extras" in page.areas
         self.sidebar.setVisible(extras)
-        opted_out = any(p is not None and not p.uses_preview for p in self._pages.values())
+        opted_out = any(not _uses_preview(p) for p in self._pages.values())
         if page is not None and self.preview_kind is not None and opted_out:
             # The button for the extras is under the preview, so it needs the preview.
-            self.preview_box.setVisible(page.uses_preview or extras)
+            self.preview_box.setVisible(_uses_preview(page) or extras)
         in_head = extras and self.preview_kind is None
         self.preview_foot.setVisible(self.bar is not None or extras)
         self.head.setVisible(value(self.strip, "count") > 1 or in_head)

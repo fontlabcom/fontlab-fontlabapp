@@ -48,15 +48,8 @@ def host_fly(
 
 
 def add_preview(fly: FlyWidget, view: Any) -> Any:
-    """``fly.set_preview(view)``, with help for the readout beside its text field."""
-    fly.set_preview(view)
-    if fly.bar is not None:
-        set_help(
-            fly.bar.readout,
-            "Point",
-            "The position and type of the point under the pointer or the selected point.",
-        )
-    return view
+    """``fly.set_preview(view)``; returns ``view``."""
+    return fly.set_preview(view)
 
 
 def open_fly(fly: FlyWidget, dialog: Any) -> None:

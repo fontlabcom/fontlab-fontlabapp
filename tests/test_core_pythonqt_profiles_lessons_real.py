@@ -3,8 +3,8 @@
 
 Opt-in: needs the Examples sibling (``FONTLAB_EXAMPLES_LESSONS_SRC`` or
 ``../fontlab-python-examples/lessons/src``) and skips with a clear reason without it.
-Only the host surface (``fly.qt``, ``fly.ap.core.scripting``) is replaced, by Qt-backed stand-ins; the
-dialogs, filter, model and snapshot code under test are the packaged ones. A mutated copy of the
+Only the host surface (``fly.qt``, ``fly.ap.core.scripting``, no current font) is replaced, by Qt-backed
+stand-ins; the dialogs, their Fly layout, filter, model and snapshot code under test are the real ones. A mutated copy of the
 packaged ``panels.py`` must fail the same scenario, so a green run proves the scenario can see defects.
 """
 
@@ -16,6 +16,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from _studio_qt import studio_qt  # noqa: F401 - real Qt as PythonQt for the Fly layout
 from PySide6 import QtCore as _QtCore
 from PySide6 import QtUiTools as _Ui
 from PySide6 import QtWidgets as _W
@@ -84,7 +85,19 @@ def _host(monkeypatch, src, calls):
     )
     fly = types.ModuleType("fly")
     fly.qt = qt
+    # The lessons lay out with the real Fly; without a font they show no preview.
+    import fontlabapp.fontui
+    import fontlabapp.fontui.fly_windows
+    import fontlabapp.fontui.tmetrics
+    import fontlabapp.qt.help
+    import fontlabapp.ui
+
+    monkeypatch.setattr(fontlabapp.fontui.tmetrics, "_current_font", lambda: None)
     for name, mod in {
+        "fly.ap.ui": fontlabapp.ui,
+        "fly.ap.qt": fontlabapp.qt,
+        "fly.ap.qt.help": fontlabapp.qt.help,
+        "fly.ap.fontui": fontlabapp.fontui,
         "fly": fly,
         "fly.qt": qt,
         "fly.ap": types.ModuleType("fly.ap"),
@@ -150,7 +163,9 @@ CASES = [("E01", 0), ("E03", 0), ("E03", 1)]
 
 
 @pytest.mark.parametrize("lab,index", CASES)
-def test_lesson_routes_drive_real_packaged_dialogs(monkeypatch, lab, index):
+def test_lesson_routes_drive_real_packaged_dialogs(
+    monkeypatch, studio_qt, lab, index  # noqa: F811
+):
     calls = []
     _host(monkeypatch, SRC, calls)
     _scenario(lab, index, calls)
@@ -164,7 +179,7 @@ def test_lesson_routes_drive_real_packaged_dialogs(monkeypatch, lab, index):
     ],
 )
 def test_scenario_fails_on_mutated_packaged_panels(
-    monkeypatch, tmp_path, needle, replacement
+    monkeypatch, studio_qt, tmp_path, needle, replacement  # noqa: F811
 ):
     copy = tmp_path / "src"
     shutil.copytree(SRC, copy, ignore=shutil.ignore_patterns("__pycache__"))

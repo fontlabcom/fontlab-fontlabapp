@@ -179,6 +179,7 @@ STUDIO_ALLOWED = (
     "fontlabapp.core",
     "fontlabapp.hints",
     "fontlabapp.qt.help",  # F1 help: every studio control needs it (issue 280)
+    "fontlabapp.qt.properties",  # reads a Qt getter that PythonQt offers as a property
     "fontlabapp.studios",
     "fontlabapp.ui",  # FlyPage, TText and Line: the public window parts (issue 281)
     "fontlab",
