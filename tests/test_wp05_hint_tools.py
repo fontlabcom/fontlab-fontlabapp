@@ -198,8 +198,9 @@ def test_hint_window_actions_and_owned_close(studio_qt, monkeypatch):  # noqa: F
     tab.row_selected("A", "R")
     assert shell.status.text() == "expired"
     assert tab.options() == ("autohint", False, False, True, True)
-    with pytest.raises(ValueError, match="Open a font"):
-        app.show(package=lambda: None, selection=lambda: [])
+    empty = app.show(package=lambda: None, selection=lambda: [])
+    assert "Open a font" in empty.status.text()
+    empty.close()
     monkeypatch.setattr(
         app.fontui,
         "glyph_view",
@@ -282,8 +283,11 @@ def test_failed_hint_window_cleanup_preserves_owner(studio_qt, monkeypatch):  # 
         "close",
         lambda self: (_ for _ in ()).throw(RuntimeError("disconnect failed")),
     )
+    monkeypatch.setattr(
+        app, "Session", lambda *args: (_ for _ in ()).throw(ValueError("no session"))
+    )
     with pytest.raises(Exception) as caught:
-        app.show(package=lambda: None, selection=lambda: [])
+        app.show(package=lambda: "package", selection=lambda: [])
     owner = caught.value.owner
     assert isinstance(owner, app.AppShell)
     monkeypatch.setattr(app.AppShell, "close", close)

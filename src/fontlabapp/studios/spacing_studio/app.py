@@ -93,10 +93,13 @@ def show(
 def _open_selection(studio: Studio) -> None:
     """Start every tab with the glyphs selected in the Font window and their metrics."""
     names = studio.use_selection() if studio.master else []
+    records = None
     for view in studio.views if names else ():
         panel = view.__self__
         if panel.targets.load(names):
-            panel.show_current(names)
+            if records is None:
+                records = panel.current_records(names)
+            panel.show_current(names, records)
 
 
 def _refresh(shell: Any, studio: Studio) -> None:

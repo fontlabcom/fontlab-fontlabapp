@@ -45,7 +45,8 @@ CHANGED_PORTS = {
     "Layer Cleanup": {"survey", "undo_layers"},
     "Master Twins": {"copy_work"},
     "Restore Backup Layer": {"_plan"},
-    "Use Layer As Master": {"_mask_of"},
+    # FontLab 9.2 cuts names at "@" on Undo and Redo: no "@" in the backup name.
+    "Use Layer As Master": {"_mask_of", "plan_swap"},
 }
 #: Original title -> the port modules holding its verbatim definitions.
 PORTS = {
@@ -393,6 +394,36 @@ class Recorder:
 class Forbidden:
     def __call__(self, *args, **kwargs):
         raise AssertionError("read-only action opened history")
+
+
+class CuttingHistory(Recorder):
+    """FontLab 9.2: Undo and Redo restore every layer name of a glyph, cut at "@"."""
+
+    def __init__(self, shell):
+        super().__init__(shell)
+        self.states, self.index = [], 0
+
+    def __call__(self, label, glyphs, mutate, **options):
+        every = [layer for glyph in glyphs for layer in glyph.layers]
+        if not self.states:
+            self.states = [[(layer, layer.name) for layer in every]]
+        done = super().__call__(label, glyphs, mutate, **options)
+        del self.states[self.index + 1 :]
+        self.states.append([(layer, layer.name) for layer in every])
+        self.index += 1
+        return done
+
+    def _restore(self, index):
+        self.index = index
+        for layer, name in self.states[index]:
+            if not layer.autoLayer:
+                layer.name = name.split("@", 1)[0]
+
+    def undo(self):
+        self._restore(self.index - 1)
+
+    def redo(self):
+        self._restore(self.index + 1)
 
 
 @pytest.fixture
@@ -1334,28 +1365,177 @@ def test_backups_when_no_backup_then_original_refusal_in_status(opened):
 def test_backups_when_used_as_master_then_renames_in_one_step(opened):
     pkg = package()
     glyph = pkg.glyphs["A"]
-    alt = Layer(glyph, "Regular@ old", outline(1), master=False)
+    alt = Layer(glyph, "Regular backup v1", outline(1), master=False)
     glyph.layers.append(alt)
     old = pkg.layer("A", "Regular")
-    app = opened(pkg, selection=["A", "B"])
+    app = opened(pkg, selection=["A", "B"], history_type=CuttingHistory)
     panel = backups(app, "Use as master")
     assert [panel.layer.itemText(i) for i in range(panel.layer.count())] == [
-        "Regular@ old"
+        "Regular backup v1"
     ]
     stamp = panel.stamp
     assert rows(panel) == [
-        ("A", "Regular", ("master", "Regular", f"Regular@ {stamp}")),
-        ("A", "Regular@ old", ("chosen", "Regular@ old", "Regular")),
+        ("A", "Regular", ("master", "Regular", f"Regular backup {stamp}")),
+        ("A", "Regular backup v1", ("chosen", "Regular backup v1", "Regular")),
     ]
     panel.apply()
     (call,) = app.history.calls
     assert call.label == "Layer Manager: use as master A"
     assert sorted(call.layers) == [
         ("A", "Regular"),
-        ("A", "Regular@ old"),
+        ("A", "Regular backup v1"),
     ]  # names before the renames
-    assert alt.name == "Regular" and old.name == f"Regular@ {stamp}"
-    assert text(panel.status) == "A: 'Regular@ old' is now the master layer"
+    swapped = ("Regular", f"Regular backup {stamp}")
+    assert (alt.name, old.name) == swapped
+    assert text(panel.status) == "A: 'Regular backup v1' is now the master layer"
+    for _ in range(2):
+        app.history.undo()
+        assert (alt.name, old.name) == ("Regular backup v1", "Regular")
+        app.history.redo()
+        assert (alt.name, old.name) == swapped
+
+
+def test_backups_when_old_at_backups_used_as_master_then_undo_keeps_one_master(opened):
+    pkg = package()
+    glyph = pkg.glyphs["A"]
+    alt = Layer(glyph, "Regular@ old", outline(1), master=False)
+    other = Layer(glyph, "Regular@", outline(1), master=False)
+    recipe = Layer(glyph, "Bold@A+B", outline(1), master=False, auto=True)
+    glyph.layers += [alt, other, recipe]
+    old = pkg.layer("A", "Regular")
+    app = opened(pkg, selection=["A"], history_type=CuttingHistory)
+    panel = backups(app, "Use as master")
+    names = [panel.layer.itemText(i) for i in range(panel.layer.count())]
+    assert "Regular@ old" in names and "Regular@" in names
+    panel.layer.setCurrentIndex(names.index("Regular@ old"))
+    stamp = panel.stamp
+    panel.apply()
+    first, second = app.history.calls
+    assert first.label == "Before Layer Manager: use as master A"
+    assert first.layers == [("A", "Regular@ old"), ("A", "Regular@")]
+    assert second.label == "Layer Manager: use as master A"
+    assert "Undo only one step" in text(panel.status)
+    assert recipe.name == "Bold@A+B"
+    swapped = ("Regular", f"Regular backup {stamp}", "Regular backup old (2)")
+    assert (alt.name, old.name) == swapped[:2]
+    assert other.name == swapped[2]
+    app.history.undo()
+    assert (alt.name, old.name) == ("Regular backup old", "Regular")
+    assert other.name == swapped[2]
+    app.history.redo()
+    assert (alt.name, old.name, other.name) == swapped
+
+
+def use_as_master(app, name):
+    panel = backups(app, "Use as master")
+    names = [panel.layer.itemText(i) for i in range(panel.layer.count())]
+    panel.layer.setCurrentIndex(names.index(name))
+    return panel
+
+
+def body_names(glyph):
+    return [x.name for x in glyph.layers if not x.isMaskLayer]
+
+
+@pytest.mark.parametrize("name", ["Regular@ old", "regular@ old", "Alt@x"])
+def test_backups_when_locked_at_layer_would_be_cut_then_refused_before_any_change(
+    opened, name
+):
+    pkg = package()
+    glyph = pkg.glyphs["A"]
+    old = Layer(glyph, name, outline(1), master=False, locked=True)
+    alt = Layer(glyph, "Alt", outline(1), master=False)
+    glyph.layers += [Layer(glyph, "Regular backup x", outline(1), master=False), alt, old]  # fmt: skip
+    before = [x.name for x in glyph.layers]
+    app = opened(pkg, selection=["A"], history_type=CuttingHistory)
+    panel = use_as_master(app, "Regular backup x")
+    assert text(panel.subtitle) == f"Unlock '{name}' first."
+    assert not panel.apply_button.isEnabled()
+    assert app.history.calls == [] and [x.name for x in glyph.layers] == before
+    old.isLocked = False
+    panel.redraw()
+    panel.apply()
+    app.history.undo()
+    names = [x.lower() for x in body_names(glyph)]
+    assert len(set(names)) == len(names)
+
+
+def test_backups_when_locked_at_layer_in_one_of_two_glyphs_then_skipped_and_named(
+    opened,
+):
+    pkg = package()
+    pkg.layer("B", "Regular").isLocked = False
+    for name in "AB":
+        glyph = pkg.glyphs[name]
+        glyph.layers.append(Layer(glyph, "Regular backup x", outline(1), master=False))
+    locked = Layer(glyph, "Regular@ old", outline(1), master=False, locked=True)
+    glyph.layers.append(locked)
+    before = [x.name for x in glyph.layers]
+    app = opened(pkg, selection=["A", "B"], history_type=CuttingHistory)
+    panel = use_as_master(app, "Regular backup x")
+    skip = "Skipped B: Unlock 'Regular@ old' first."
+    assert text(panel.status).endswith(f"1 glyph(s) will use “Regular backup x” as master. {skip}")  # fmt: skip
+    assert rows(panel)[-1] == ("B", None, ("skipped", "Regular@ old", "Unlock 'Regular@ old' first."))  # fmt: skip
+    panel.apply()
+    assert skip in text(panel.status)
+    assert [call.glyphs for call in app.history.calls] == [["A"]]
+    assert [x.name for x in glyph.layers] == before
+
+
+def test_backups_when_locked_at_layer_has_no_namesake_then_not_refused(opened):
+    pkg = package()
+    glyph = pkg.glyphs["A"]
+    glyph.layers += [
+        Layer(glyph, "Regular backup x", outline(1), master=False),
+        Layer(glyph, "Foo@x", outline(1), master=False, locked=True),
+    ]
+    app = opened(pkg, selection=["A"], history_type=CuttingHistory)
+    panel = use_as_master(app, "Regular backup x")
+    assert panel.apply_button.isEnabled()
+    panel.apply()
+    assert len(app.history.calls) == 1
+
+
+@pytest.mark.parametrize(
+    "mask_name, locked, refused",
+    [
+        ("mask.Regular@ old", True, True),
+        ("mask.Regular@ old", False, False),
+        ("mask.odd", True, False),
+        ("mask.odd", False, False),
+    ],
+)
+def test_backups_when_old_at_backup_has_background_then_only_needed_lock_refuses(
+    opened, monkeypatch, mask_name, locked, refused
+):
+    pkg = package()
+    glyph = pkg.glyphs["A"]
+    old = Layer(glyph, "Regular@ old", outline(1), master=False)
+    mask = Layer(glyph, mask_name, outline(1), master=False, mask=True, locked=locked)
+    glyph.layers += [Layer(glyph, "Regular backup x", outline(1), master=False), old, mask]  # fmt: skip
+    app = opened(pkg, selection=["A"], history_type=CuttingHistory)
+    mod = importlib.import_module(f"{PKG}._use_master")
+    separate = mod.mask_api.separate
+    monkeypatch.setattr(
+        mod, "mask_api", NS(separate=lambda x: mask if x is old else separate(x))
+    )
+    panel = use_as_master(app, "Regular backup x")
+    if refused:
+        assert text(panel.subtitle) == "Unlock 'mask.Regular@ old' first."
+        assert app.history.calls == []
+        return
+    panel.apply()
+    assert old.name == "Regular backup old"
+    renamed = mask_name == "mask.Regular@ old"
+    assert mask.name == ("mask.Regular backup old" if renamed else mask_name)
+
+
+@pytest.mark.parametrize("mask", ["mask.Regular backup now", "MASK.regular backup now"])
+def test_plan_swap_when_backup_mask_name_taken_then_next_number(opened, mask):
+    opened()
+    mod = importlib.import_module(f"{PKG}._use_master")
+    steps = mod.plan_swap("Regular", "Alt", ["Regular", "Alt", mask], "now", ["Regular", "Bold"], (False, False))  # fmt: skip
+    assert steps[0] == ("master", "Regular", "Regular backup now (2)")
 
 
 def test_backups_when_master_locked_or_rename_kept_then_refused_and_names_restored(
@@ -2256,7 +2436,8 @@ def test_stale_key_when_native_objects_rewrapped_then_apply_still_writes(
     assert panel.key(panel.plan()) == shown
     panel.press()
     assert text(panel.status) != shared_stale(), tab
-    assert len(app.history.calls) == 1, (tab, text(panel.status))
+    # The old "@" backup is renamed in a step before the swap.
+    assert len(app.history.calls) == (2 if tab == "Use as master" else 1), (tab, text(panel.status))
 
 
 def shared_stale():

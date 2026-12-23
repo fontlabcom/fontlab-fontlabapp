@@ -53,7 +53,7 @@ def _builder(title: str, generator: Generator | None = None) -> Any:
             owner.close()
             raise
         owner.layout.addWidget(owner.tab.widget)
-        shell.set_actions(owner, refresh=owner.tab.regenerate)
+        shell.set_actions(owner, refresh=owner.tab.refresh)
 
         def selected(index: int) -> None:
             if shell.tabs.widget(index) is owner.widget:
@@ -62,6 +62,9 @@ def _builder(title: str, generator: Generator | None = None) -> Any:
                     shell.set_status(owner.tab.status)
                 except Exception as error:  # noqa: BLE001 - contain preview failures at the Qt boundary
                     shell.set_status(f"Preview unavailable: {error}")
+            else:
+                # The preview now belongs to another tab; read typed text on return.
+                owner.tab.timer.stop()
 
         owner.connect(shell.tabs.currentChanged, selected)
         return owner

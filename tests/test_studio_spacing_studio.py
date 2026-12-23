@@ -2280,3 +2280,78 @@ def test_plan_when_locked_composite_is_a_base_then_its_user_moves(qt_spacing):
     assert rows["Aacute"].note == "locked component, kept"
     assert rows["Aacute.alt"].plan.dx == 5
     assert sorted(stored.calls) == ["Aacute", "Aacute.alt"]
+
+
+def _hinted(monkeypatch, *names, masters=("Regular", "Bold")):
+    pkg = package()
+    for name in names:
+        pkg.add(name, {master: (50, 550, 600) for master in masters}, hinted=True)
+    monkeypatch.setattr(
+        "fontlabapp.hints.postscript.hint_counts",
+        lambda layer: (1, 1) if layer.hasHints else (0, 0),
+    )
+    return pkg, studio(pkg)
+
+
+def test_remove_hints_when_layers_locked_then_names_only_hinted_ones(monkeypatch):
+    pkg, s = _hinted(monkeypatch, "Hh")
+    pkg.glyphs["Hh"].findLayer("Bold").isLocked = True
+    pkg.glyphs["O"].findLayer("Regular").isLocked = True
+    assert s.remove_hints(["Hh", "O"], all_masters=True) == 1
+    assert s.shell.statuses[-1] == (
+        "Spacing Studio: removed PostScript hints from 1 layer. "
+        "Skipped locked layers: Hh (Bold)."
+    )
+    assert s.remove_hints(["Hh"], all_masters=True) == 0
+    assert s.shell.statuses[-1] == (
+        "Spacing Studio: no PostScript hints removed. Skipped locked layers: Hh (Bold)."
+    )
+
+
+def test_remove_hints_when_failing_midway_then_reports_layers_already_changed(
+    monkeypatch,
+):
+    _pkg, s = _hinted(monkeypatch, "Hh")
+    refreshed = []
+    s.views.append(lambda: refreshed.append(True))
+    assert s.remove_hints(["Hh", "Zed"], all_masters=True) == 2
+    assert s.shell.statuses[-1] == (
+        "Spacing Studio: Glyph Zed is not in the font. "
+        "Removed PostScript hints from 2 layers."
+    )
+    assert refreshed
+
+
+def test_remove_hints_when_writes_refused_then_lists_every_layer(monkeypatch):
+    pkg, s = _hinted(monkeypatch, "Hh", "Oo")
+    pkg.glyphs["Hh"].findLayer("Bold").isLocked = True
+    history = s.shell.history
+
+    def refuse(label, *args, **kwargs):
+        if label.endswith("Oo"):
+            s.shell.set_status("Close the Glyph window first.")
+            return None
+        return history(label, *args, **kwargs)
+
+    s.shell.history = refuse
+    assert s.remove_hints(["Oo", "Hh"], all_masters=True) == 1
+    assert s.shell.statuses[-1] == (
+        "Spacing Studio: removed PostScript hints from 1 layer. "
+        "Refused 2 layers: Oo (Regular), Oo (Bold). Close the Glyph window first. "
+        "Skipped locked layers: Hh (Bold)."
+    )
+
+
+def test_open_when_glyphs_selected_then_measured_once_for_all_tabs(ss, monkeypatch):
+    app = sys.modules["fontlabapp.studios.spacing_studio.app"]
+    ss.studio._selection = lambda: ["H", "O"]
+    calls = []
+    metrics = ss.studio.metrics
+    monkeypatch.setattr(
+        ss.studio, "metrics", lambda *a: calls.append(a) or metrics(*a)
+    )
+    app._open_selection(ss.studio)
+    assert calls == [("H", "Regular"), ("O", "Regular")]
+    panels = [tab(ss, index) for index in range(3)]
+    assert panels[0].records and all(p.records == panels[0].records for p in panels)
+    assert panels[0].records is not panels[1].records

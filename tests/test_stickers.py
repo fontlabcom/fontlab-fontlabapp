@@ -169,6 +169,26 @@ def test_whole_font_rechecks_new_glyphs_after_confirmation(font):
     assert not font.calls
 
 
+@pytest.mark.parametrize(
+    "kind,expected",
+    [("ShapeSticker", True), (" ShapeSticker ", True), (4, True), ("ShapeOutline", False), (1, False)],
+)  # fmt: skip
+def test_is_sticker_when_kind_is_text_or_number_then_both_forms_match(
+    font, kind, expected
+):
+    assert stickers.is_sticker(shape(1, kind)) is expected
+
+
+def test_preview_when_shape_type_is_text_then_sticker_is_found(font):
+    font.native.ShapeType.clear()  # the text form needs no enum
+    names = {4: "ShapeSticker", 1: "ShapeOutline", 8: "ShapeImage"}
+    for item in font.package.findName("A").layers:
+        for s in item.shapes:
+            s.shapeType = names[s.shapeType]
+    (row,) = [r for r in stickers.preview(font.package, ["A"], True).rows if r.layer == "Regular"]  # fmt: skip
+    assert row.stickers == (10,)
+
+
 def test_missing_sticker_enum_refuses_to_guess(font):
     font.native.ShapeType.clear()
     with pytest.raises(ValueError, match="ShapeSticker"):

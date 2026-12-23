@@ -82,6 +82,21 @@ def test_per_glyph_preview_retains_plan_and_refuses_changed_geometry(monkeypatch
         work.apply()
     assert not work.dirty
     work.preview()
+    panel._selection_snapshot = "another glyph"
+    with pytest.raises(ValueError, match="preview changed"):
+        work.apply()
+    selected = lambda name: (NS(glyph=NS(name=name), layer=layer),)
+    moved = "^The preview shows a, but b is selected now. Preview again.$"
+    for problems in ([], ["b/Regular: locked"]):
+        panel._selection_snapshot, panel._selected_occurrences = "a", selected("a")
+        work.preview()
+        panel._selection_snapshot, panel._selected_occurrences = "b", selected("b")
+        plan.problems = problems
+        with pytest.raises(ValueError, match=moved):
+            work.apply()
+        assert not work.dirty
+        plan.problems = []
+    work.preview()
     plan.refused, plan.skipped = ["b"], ["a/Bold"]
     assert work.apply() == {"edits": 1, "skipped": 2, "skipped_layers": ("b", "a/Bold")}
     plan.problems = ["locked"]
@@ -108,6 +123,15 @@ def test_native_boundary_rejects_changed_accepted_capture_before_history():
     with pytest.raises(ValueError, match="preview changed"):
         session.native.execute(
             "current", native=native, qt=qt, provider=provider, expected=stale
+        )
+    # Undo can move FontLab's selection to the glyph open in a Glyph tab.
+    _, layer = next(iter(before.bound.values()))
+    moved = replace(
+        before, context=(1,), bound={1: (NS(name="B"), layer)}
+    )
+    with pytest.raises(ValueError, match="preview shows B, but a is selected now"):
+        session.native.execute(
+            "current", native=native, qt=qt, provider=provider, expected=moved
         )
     assert not notifications and len(contour.nodes()) == 1
     result = session.native.execute(

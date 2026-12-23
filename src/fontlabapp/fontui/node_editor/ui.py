@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """One AppShell for four node tabs, with a captured read-only TGlyph view."""
 
+import logging
+
 from PythonQt import QtCore, QtGui
 
 import fontlabapp.fontui as fontui
@@ -76,6 +78,24 @@ class PanelOwner(Owned):
         super().close()
 
 
+_LOG = logging.getLogger(__name__)
+
+
+def _reread(view):
+    """Drop Fontport's loaded glyphs, so the next drawing shows FontLab's nodes.
+
+    Fontport gets no change notice from FontLab. Without this the drawing
+    after Apply or Undo still has the old nodes.
+    """
+    font = view.model.font
+    drop = getattr(font, "invalidate", None) or getattr(font, "refresh", None)
+    if callable(drop):
+        try:
+            drop()
+        except Exception as error:  # noqa: BLE001 - a script holds unfinished point edits
+            _LOG.debug("Node Editor: Fontport kept its glyphs: %s", error)
+
+
 class WriteTab(Owned):
     """Literal-mode controls and explicit accepted-plan lifecycle."""
 
@@ -148,6 +168,7 @@ class WriteTab(Owned):
         self.session.target()
         if self.session.dirty:
             raise ValueError("Discard the preview before refreshing.")
+        _reread(self.preview_view)
         self.preview_view.refresh()
         self.shell.set_status("Selection refreshed. Preview Changes before Apply.")
 
@@ -176,6 +197,7 @@ class WriteTab(Owned):
         try:
             if is_view(layer):
                 raise ValueError("Select the foreground layer first.")
+            _reread(self.preview_view)
             self.preview_view.load(str(glyph.name), str(layer.name))
             overlay = overlays.literal(
                 self.preview_view.model.data, before, result, layer.id
@@ -200,6 +222,7 @@ class WriteTab(Owned):
             self.last_error = error
             raise
         self.preview_view.set_overlay(None)
+        _reread(self.preview_view)
         self.preview_view.refresh()
         linked = result.get("linked", {})
         if "inserted" not in result:
@@ -257,6 +280,7 @@ class DuplicateTab(PanelOwner):
         if self.session.dirty:
             raise ValueError("Discard the preview before refreshing.")
         self.panel.reload()
+        _reread(self.preview_view)
         self.preview_view.refresh()
 
     def preview(self):
@@ -264,6 +288,7 @@ class DuplicateTab(PanelOwner):
         plan = self.session.preview()
         glyph, layer, edits = plan.work[0]
         try:
+            _reread(self.preview_view)
             self.preview_view.load(str(glyph.name), str(layer.name))
             self.preview_view.set_overlay(
                 overlays.per_glyph(self.preview_view.model.data, layer, edits)
@@ -324,9 +349,10 @@ class CoordinatesTab(PanelOwner):
 
 def show(parent=None):
     """Capture once, build all controls and retain any failed-close owner for retry."""
+    empty = fontui._no_font_window(TITLE, scripting.current_package, parent)
+    if empty is not None:
+        return empty
     package = scripting.current_package()
-    if package is None:
-        raise ValueError("Open a font before opening Node Editor.")
     shell = NodeShell(
         TITLE,
         "tglyph",

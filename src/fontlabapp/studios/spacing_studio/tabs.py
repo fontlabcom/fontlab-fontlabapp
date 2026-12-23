@@ -182,8 +182,8 @@ class Tab:
         self.records = records
         self.table.set_rows(records)
 
-    def show_current(self, names: Sequence[str]) -> None:
-        """List the glyphs with their current metrics on the chosen master and preview them."""
+    def current_records(self, names: Sequence[str]) -> list[Any]:
+        """Measure the listed glyphs on the chosen master."""
         studio = self.studio
         records = []
         for name in names[:LISTED_GLYPHS] if studio.master else ():
@@ -198,7 +198,16 @@ class Tab:
             else:
                 values = (str(found.lsb), str(found.rsb), f"{found.width:g}", "")
             records.append((name, studio.master, values))
-        self._replace_rows(records)
+        return records
+
+    def show_current(
+        self, names: Sequence[str], records: Sequence[Any] | None = None
+    ) -> None:
+        """List the glyphs with their current metrics on the chosen master and preview them."""
+        studio = self.studio
+        self._replace_rows(
+            self.current_records(names) if records is None else list(records)
+        )
         if names and studio.preview is not None:
             studio.preview.set_text("/" + "/".join(names[:SHOWN_GLYPHS]))
 
@@ -461,12 +470,7 @@ class SidebearingsTab(Tab):
             names = self.names()
         except ValueError:
             return 0
-        removed = self.studio.remove_hints(names, all_masters=self.every_master())
-        if removed:
-            self.studio.say(
-                f"{APP}: removed PostScript hints from {removed} layer{'s' if removed != 1 else ''}."
-            )
-        return removed
+        return self.studio.remove_hints(names, all_masters=self.every_master())
 
 
 class ReferenceTab(Tab):

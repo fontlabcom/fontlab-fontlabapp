@@ -252,6 +252,7 @@ class CalculatePanel(_shared.EditPanel):
         self.layout.addWidget(self.report, 1)
         self.bounds: dict[str, tuple[float, float, int]] = {}
         self.plan: list[tuple] = []
+        self.baseline = self.settings()
         self.deferred = True
         tool.shell.connect(tool.shell.tabs.currentChanged, self.tab_changed)
 
@@ -275,7 +276,19 @@ class CalculatePanel(_shared.EditPanel):
 
     def clear(self) -> None:
         self.bounds, self.plan = {}, []
+        self.baseline = self.settings()
         self.show_rows()
+
+    def dirty(self) -> bool:
+        """The plan of an opened tab is only a proposal; it is a draft once a control differs from the last refresh."""
+        return self.can_apply and self.settings() != self.baseline
+
+    def settings(self) -> tuple:
+        controls = (self.scope.currentIndex, self.padding.value, self.gap.value)
+        return (
+            *(get(value) for value in controls),
+            *(box.isChecked() for box in self.group_checks),
+        )
 
     def refresh(self) -> None:
         self.subtitle.setText(

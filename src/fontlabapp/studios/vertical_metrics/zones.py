@@ -427,13 +427,37 @@ class ZonesPanel(_shared.EditPanel):
             raise
         self.show_status()
 
+    def require_valid(self) -> None:
+        """Refuse to refill the table while it holds edits that could not be staged."""
+        if not self.invalid:
+            return
+        for number, cells in enumerate(self.texts()):
+            for title, text in zip(("Position", "Width"), cells[1:3], strict=True):
+                try:
+                    zone_rows.number(text)
+                except ValueError:
+                    zone = cells[3] or f"zone {number + 1}"
+                    raise ValueError(
+                        f'Correct {title} "{text}" of {zone} first.'
+                    ) from None
+        raise ValueError("Correct the zone table first.")
+
     def choose(self) -> None:
         self.require()
+        try:
+            self.require_valid()
+        except ValueError:
+            self.master.blockSignals(True)
+            self.master.setCurrentIndex(self.master.findText(self.current))
+            self.master.blockSignals(False)
+            raise
         self.current = get(self.master.currentText)
         self.fill()
 
     def add(self, kind: str) -> None:
-        self.editor = self.require().add(self.current, kind)
+        editor = self.require()
+        self.require_valid()
+        self.editor = editor.add(self.current, kind)
         self.fill()
 
     def remove(self) -> None:
@@ -450,6 +474,7 @@ class ZonesPanel(_shared.EditPanel):
         self.replacements.pop(self.current, None)
         self.measured.pop(self.current, None)
         self.fill()
+        self.tool.say(f"Replaced the zones of {self.current} from o and O.")
 
     # Suggest Zones From Overshoots ---------------------------------------------------
     def discard_merge(self) -> None:
@@ -484,6 +509,7 @@ class ZonesPanel(_shared.EditPanel):
 
     def overshoots(self) -> None:
         """Measure the four glyphs and stage the merged suggestions; list each with the zone it replaces."""
+        self.require_valid()
         self.discard_merge()
         editor = self.require()
         rows, skipped, measured = [], [], {}

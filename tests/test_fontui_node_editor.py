@@ -24,7 +24,9 @@ def ui(studio_qt, monkeypatch):  # noqa: F811
             super().__init__(k["parent"])
             self.widget.setMinimumSize(220, 200)  # embedded TGlyph canvas
             self.calls, self.options = [], k
-            self.model = NS(data="data")
+            self.model = NS(
+                data="data", font=NS(invalidate=lambda: self.calls.append(("reread",)))
+            )
             views.append(self)
 
         def load(self, *a):
@@ -123,7 +125,11 @@ def test_write_actions_accept_preview_discard_and_refuse_refresh(ui, monkeypatch
     assert "b/Bold" in shell.status.text() and "Bold" not in tab.details.text()
     with pytest.raises(ValueError, match="Discard"):
         tab.refresh()
+    # Fontport keeps loaded glyphs: each drawing must first drop them.
+    calls = [call[0] for call in ui.views[0].calls]
+    assert calls[calls.index("load") - 1] == "reread"
     tab.apply()
+    assert [call[0] for call in ui.views[0].calls][-2:] == ["reread", "refresh"]
     assert shell.status.text() == "Inserted 1 node."
     tab.discard_button.click()
     assert not tab.session.dirty
@@ -235,8 +241,9 @@ def test_close_retries_failed_disconnect_and_keeps_owner(ui):
 
 def test_no_font_and_failed_build_leave_no_successful_shell(ui, monkeypatch):
     monkeypatch.setattr(ui.module.scripting, "current_package", lambda *a: None)
-    with pytest.raises(ValueError, match="Open a font"):
-        ui.module.show()
+    empty = ui.module.show()
+    assert "Open a font" in empty.status.text()
+    empty.close()
     monkeypatch.setattr(ui.module.scripting, "current_package", lambda *a: ui.package)
     monkeypatch.setattr(
         ui.module.fontui,

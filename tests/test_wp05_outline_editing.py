@@ -330,8 +330,9 @@ def test_missing_target_is_recorded_and_default_preview_read_only(editor, monkey
     )
     editor.module._preview(editor.shell, editor.shell.outline_doctor)
     assert calls[0]["read_only"] is True and calls[0]["controls"] is False
-    with pytest.raises(ValueError, match="Open a font"):
-        editor.module.show(package=lambda: None, font=lambda: None)
+    empty = editor.module.show(package=lambda: None, font=lambda: None)
+    assert "Open a font" in empty.status.text()
+    empty.close()
 
 
 def test_hidden_hint_action_and_changed_font_refuse(editor, monkeypatch):

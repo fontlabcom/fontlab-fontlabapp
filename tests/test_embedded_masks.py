@@ -332,7 +332,7 @@ def test_use_as_master_when_embedded_then_no_mask_rename_and_masks_travel(opened
     panel = manager.backups(app, "Use as master")
     assert [r[2][0] for r in manager.rows(panel)] == ["master", "chosen"]
     panel.apply()
-    assert new.name == "Regular" and old.name.startswith("Regular@ ")
+    assert new.name == "Regular" and old.name.startswith("Regular backup ")
     assert [s.id for s in new.embedded] == inside
 
 

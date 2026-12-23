@@ -88,7 +88,7 @@ def test_nodes_double_click_selects_only_sorted_hit_and_offsets_red(opened):
     assert hit != panel.rows[0][0]
     table.cellDoubleClicked.emit(0, 4)
     assert app.selected == [([hit], 7)]
-    assert table.item(0, 4).foreground().color().name() == "#dd3333"
+    assert table.item(0, 4).foreground().color().name() == "#d04040"
 
 
 def test_nodes_refresh_follows_active_font_but_keeps_writers_bound(opened, monkeypatch):

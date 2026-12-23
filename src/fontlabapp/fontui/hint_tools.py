@@ -215,6 +215,9 @@ def show(
 ) -> AppShell:
     """Open Hint Tools, capturing one font and independent plans for both tabs."""
     provider = package or scripting.current_package
+    empty = fontui._no_font_window("Hint Tools", provider, parent)
+    if empty is not None:
+        return empty
     shell = AppShell("Hint Tools", "tglyph", parent=parent, package=provider)
     try:
         for title, mode in (
