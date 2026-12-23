@@ -640,7 +640,7 @@ def test_general_context_zoom_notify_and_timer_errors(tmp_path, monkeypatch, gly
     plugin.start(ctx)
     monkeypatch.setattr(
         "fontlabapp.plugins.general.snapshot.active_glyph",
-        lambda fontlab: NS(package=object(), layer=object()),
+        lambda fontlab, *, editing: NS(package=object(), layer=object()),
     )
     monkeypatch.setattr(
         "fontlabapp.plugins.general.snapshot.capture", lambda *args, **kw: glyph
@@ -668,7 +668,7 @@ def test_general_context_edit_and_tool_context_workspace_read(
     services, _, _, _ = environment(tmp_path)
     ctx = ToolContext(services)
     monkeypatch.setattr(
-        "fontlabapp.plugins.snapshot.active_glyph", lambda fontlab: None
+        "fontlabapp.plugins.snapshot.active_glyph", lambda fontlab, *, editing: None
     )
     assert ctx.snapshot() is None
     assert Tool().marks(None) == [] and not Tool().press(ToolEvent(0, 0, 0, 0))
@@ -692,12 +692,36 @@ def test_general_context_edit_and_tool_context_workspace_read(
     general.close()
 
 
+def test_read_only_slot_refuses_tool_general_and_palette_edits(tmp_path) -> None:
+    from fontlabapp.plugins.palettes.apply import repeat_selected
+
+    services, _, workspace, _ = environment(tmp_path)
+    package = NS(isNull=False, fgId=1, master="Regular")
+    workspace.currentPackage = package
+    workspace.activeFontPanel = None
+    info = workspace.canvas.info
+    info.glyph = NS(package=package, isNull=False, activeLayer=NS(name="Regular"))
+    info.activeLayer = NS(isNull=False, name="#instance")
+    info.isEditable = False
+    workspace.canvas.block.glyphsCount = lambda: 1
+    workspace.canvas.block.getGlyphAt = lambda index: info
+    tool = ToolContext(services)
+    general = GeneralContext(services, ZoomToSelection())
+    for context in (tool, general):
+        with pytest.raises(ValueError, match="instance"):
+            context.edit(pytest.fail, "Move")
+    with pytest.raises(ValueError, match="instance"):
+        tool.select((0,))
+    with pytest.raises(ValueError, match="instance"):
+        repeat_selected({"count": 1, "dx": 2, "dy": 3}, services)
+
+
 def test_tool_context_select_uses_workspace_and_redraw(tmp_path, monkeypatch):
     services, _state, _workspace, _errors = environment(tmp_path)
     active = NS(layer=object())
     calls = []
     monkeypatch.setattr(
-        "fontlabapp.plugins.snapshot.active_glyph", lambda fontlab: active
+        "fontlabapp.plugins.snapshot.active_glyph", lambda fontlab, *, editing: active
     )
     monkeypatch.setattr(
         "fontlabapp.plugins.snapshot.select_contours",

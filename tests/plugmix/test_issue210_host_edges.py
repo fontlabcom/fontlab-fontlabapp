@@ -43,7 +43,9 @@ def test_general_owner_and_tool_when_target_absent_then_no_mutation(
     assert token not in context.menus.tokens
     unowned = services.menus.add_action("Window", "Other", lambda: None)
     context.menus.remove(unowned)
-    monkeypatch.setattr(general.snapshot, "active_glyph", lambda fontlab: None)
+    monkeypatch.setattr(
+        general.snapshot, "active_glyph", lambda fontlab, *, editing: None
+    )
     assert context.zoom_selected() is False
     tool.ToolContext(services).select((0,))
     context.close()

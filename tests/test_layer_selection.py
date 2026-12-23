@@ -173,3 +173,15 @@ def test_deadline_expires_during_bounded_editor_scan_without_returning_prefix(
     source.block.getGlyphAt = read
     with pytest.raises(TimeoutError):
         api.capture(2.0)
+
+
+def test_editor_uses_displayed_layer_and_refuses_uneditable_targets(source) -> None:
+    source.workspace.activeFontPanel = None
+    info = source.info()
+    source.records[:] = [info]
+    info.activeLayer = source.bold
+    info.isEditable = True
+    assert capture().occurrences[0].layer is source.bold
+    info.isEditable = False
+    with pytest.raises(ValueError, match="locked"):
+        capture()

@@ -17,6 +17,7 @@ def test_layer_specific_symbols_preserve_unencoded_names_layers_and_repeats(name
     api.open_layer_tab(rows, expected_id=7, master="Regular")
     values = named.state.populations[0][0].values
     assert tuple((s.name, s.layerName) for s in values) == rows
+    assert all(s.location is None for s in values)
     assert named.old_shape.active is True and named.shape.active is False
 
 
@@ -80,6 +81,8 @@ def test_open_layer_rows_when_rows_spaces_and_blank_row_then_one_tab_in_order(
     rows = (("A", "Thin"), api.SPACE, ("A", "Bold")), (), (("B", "Thin"),)
     api.open_layer_rows(rows, expected_id=7, master="Regular")
     assert len(rows_host.state.populations) == 1, "one tab for all rows"
+    values = rows_host.state.populations[0][0].values
+    assert all(v.location is None for v in values if not isinstance(v, str))
     assert shown(rows_host) == [
         ("A", "Thin"),
         " ",

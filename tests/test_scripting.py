@@ -544,3 +544,41 @@ def test_add_when_native_write_fails_then_retains_prior_selection(
     assert host.selected == ({0} if failure_index == 1 else {0, 1}), (
         "Retain old selection and completed additions"
     )
+
+
+def test_slot_presentation_wins_even_when_empty() -> None:
+    shared, shown = NS(name="Regular"), NS(name="#instance")
+    info = NS(glyph=NS(activeLayer=shared), activeLayer=shown, isEditable=False)
+    assert scripting.presented_layer(info) is shown
+    with pytest.raises(ValueError, match="instance"):
+        scripting.editable_layer(info)
+    info.activeLayer = None
+    assert scripting.presented_layer(info) is None
+    info.isEditable = True
+    with pytest.raises(ValueError, match="disappeared"):
+        scripting.editable_layer(info)
+
+
+def test_legacy_slot_preserves_named_shared_and_package_defaults() -> None:
+    shared, named = NS(name="Regular"), NS(name="Bold")
+    glyph = NS(activeLayer=shared, findLayer={"Bold": named}.get)
+    info = NS(glyph=glyph, symbol=NS(layerName=""))
+    assert scripting.editable_layer(info) is shared
+    assert scripting.presented_layer(info, legacy_master="Bold") is named
+    info.symbol.layerName = "Bold"
+    assert scripting.editable_layer(info) is named
+
+
+def test_set_layer_override_clears_location_and_supports_legacy_symbols() -> None:
+    symbol = NS(layerName="Regular", location={"Weight": 600})
+
+    def override(name: str) -> None:
+        symbol.location = None
+        symbol.layerName = name
+
+    symbol.setLayerOverride = override
+    scripting.set_layer_override(symbol, "Bold")
+    assert symbol.location is None and symbol.layerName == "Bold"
+    legacy = NS(layerName="Regular")
+    scripting.set_layer_override(legacy, "Bold")
+    assert legacy.layerName == "Bold"

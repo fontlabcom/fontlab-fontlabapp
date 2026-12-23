@@ -12,7 +12,7 @@ from time import monotonic
 from typing import Any
 
 from fontlabapp import _native
-from fontlabapp.core.scripting import _carrier_id
+from fontlabapp.core.scripting import _carrier_id, editable_layer
 
 reader = import_module("fontlabapp.masters.layers.selection")
 
@@ -57,8 +57,7 @@ def first_editor(document: Any, deadline: float) -> tuple:
             glyph = info.glyph
             if glyph is None or glyph.isNull:
                 raise ValueError("The first selected editor slot has no glyph.")
-            name = str(info.symbol.layerName)
-            layer = glyph.findLayer(name) if name else glyph.activeLayer
+            layer = editable_layer(info)
             return (
                 reader._occurrence(
                     document.package, glyph, layer, int(block.id), index

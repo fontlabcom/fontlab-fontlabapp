@@ -3,8 +3,10 @@ from copy import deepcopy
 from types import SimpleNamespace as NS
 from typing import ClassVar
 
-import fontlabapp.masters.layers.navigation.native as adapter
 import pytest
+
+import fontlabapp.masters.layers.navigation.native as adapter
+from fontlabapp.masters.layers.navigation.model import next_layer
 from fontlabapp.masters.layers.navigation.symbols import freeze, tokens
 
 
@@ -66,6 +68,9 @@ def native(monkeypatch):
         ),
     ]
     glyph = NS(id=9, activeLayer=layers[0], layers=layers)
+    glyph.findLayer = lambda name: next(
+        (layer for layer in layers if layer.name == name), None
+    )
     package = NS(id=22, isValid=True, masters=["Regular"], master="Regular")
     symbols = [
         Symbol(glyphIndex=0),
@@ -108,6 +113,9 @@ def native(monkeypatch):
         glyph.activeLayer = next(
             layer for layer in layers if layer.name == content.items[0].layerName
         )
+        if hasattr(active, "activeLayer"):
+            active.activeLayer = glyph.activeLayer
+            active.isEditable = not getattr(active.activeLayer, "isLocked", False)
         glyph.activeLayer.shapes[0].active = True
         canvas.viewPoint = NS(x=lambda: 99, y=lambda: 100)
 
@@ -132,6 +140,50 @@ def native(monkeypatch):
         canvas=canvas,
         calls=calls,
     )
+
+
+def test_navigation_replaces_slot_location_and_restores_shared_layer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def set_layer(symbol: Symbol, name: str) -> None:
+        symbol.location = None
+        symbol.layerName = name
+
+    monkeypatch.setattr(Symbol, "setLayerOverride", set_layer, raising=False)
+    state = native(monkeypatch)
+    state.active.activeLayer = state.glyph.layers[1]
+    original = state.active.symbol
+    original.location = {"Weight": 600}
+    target = deepcopy(state.glyph.layers[1])
+    target.id, target.name, target.shapes[0].id = 3, "Final", 103
+    target.isLocked = True
+    state.glyph.layers.append(target)
+    result = next_layer()
+    assert result.status == "changed", result.reason
+    assert (result.before_layer, result.after_layer) == ("2", "3")
+    assert original.location == {"Weight": 600}
+    assert state.active.symbol.location is None
+    assert state.active.symbol.layerName == "Final"
+    assert state.glyph.activeLayer.id == 1
+    assert not state.active.isEditable
+
+
+@pytest.mark.parametrize(
+    "layer,editable,reason",
+    [
+        (NS(id=4, name="#instance"), False, "instance"),
+        (NS(id=4, name="Sketch"), True, "glyph"),
+    ],
+)
+def test_navigation_refuses_unusable_layer_before_writing(
+    monkeypatch: pytest.MonkeyPatch, layer: NS, editable: bool, reason: str
+) -> None:
+    state = native(monkeypatch)
+    state.active.activeLayer = layer
+    state.active.isEditable = editable
+    result = next_layer()
+    assert result.status == "refused" and reason in result.reason.lower()
+    assert not state.calls
 
 
 def test_native_copy_route_preserves_private_data_and_context(monkeypatch):

@@ -1,6 +1,6 @@
 # this_file: src/fontlabapp/contours/raise_ascender/_capture.py
 # SPDX-License-Identifier: MIT AND Apache-2.0
-"""Resolve original target occurrences without initializing native active layers."""
+"""Resolve target occurrences without initializing legacy glyph active layers."""
 
 from typing import Any
 
@@ -11,7 +11,7 @@ from fontlabapp.contours.raise_ascender.model import check, number
 
 
 def selected(all_layers: bool, deadline: float) -> tuple:
-    """All mode needs only first parent; selected mode needs explicit slot layers."""
+    """All mode uses the first parent. Selected mode uses each displayed layer."""
     document = selection._document(deadline)
     package, rows = document.package, []
     if document.context[2] == "font":
@@ -32,13 +32,15 @@ def selected(all_layers: bool, deadline: float) -> tuple:
                 if info is None or not (info.isSelected or info.isActive):
                     continue
                 glyph, layer = info.glyph, None
-                if not all_layers:
-                    name = str(info.symbol.layerName)
-                    if not name:
+                if all_layers:
+                    if not rows and hasattr(info, "activeLayer"):
+                        scripting.editable_layer(info)
+                else:
+                    if not hasattr(info, "activeLayer") and not info.symbol.layerName:
                         raise ValueError(
-                            "Selected editor slot has no explicit layer; native mapping remains unsupported."
+                            "Selected editor slot has no explicit layer on this version of FontLab."
                         )
-                    layer = glyph.findLayer(name)
+                    layer = scripting.editable_layer(info)
                 rows.append((glyph, layer))
     for glyph, layer in rows:
         check(deadline)

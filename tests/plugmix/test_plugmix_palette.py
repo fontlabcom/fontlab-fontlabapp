@@ -645,7 +645,9 @@ def test_repeat_no_selection_and_zero_count(monkeypatch, glyph):
     assert repeat_selected({"count": 0, "dx": 1, "dy": 1}, services)[2].startswith(
         "Count is zero"
     )
-    monkeypatch.setattr(module.snapshot, "active_glyph", lambda fontlab: None)
+    monkeypatch.setattr(
+        module.snapshot, "active_glyph", lambda fontlab, *, editing: None
+    )
     assert (
         repeat_selected({"count": 1, "dx": 1, "dy": 1}, services)[2]
         == "No active glyph."
@@ -654,7 +656,9 @@ def test_repeat_no_selection_and_zero_count(monkeypatch, glyph):
     active = ActiveGlyph(
         NS(master="Regular"), NS(name="a", findLayer=lambda name: layer), layer
     )
-    monkeypatch.setattr(module.snapshot, "active_glyph", lambda fontlab: active)
+    monkeypatch.setattr(
+        module.snapshot, "active_glyph", lambda fontlab, *, editing: active
+    )
     empty = replace(glyph, contours=(Contour((Node(0, 0, True, False),)),))
     monkeypatch.setattr(module.snapshot, "capture", lambda *args, **kwargs: empty)
     assert (
@@ -672,7 +676,9 @@ def test_repeat_refuses_displayed_nonmaster_layer(monkeypatch, glyph):
         NS(name="a", findLayer=lambda name: master),
         displayed,
     )
-    monkeypatch.setattr(module.snapshot, "active_glyph", lambda fontlab: active)
+    monkeypatch.setattr(
+        module.snapshot, "active_glyph", lambda fontlab, *, editing: active
+    )
     monkeypatch.setattr(
         module.snapshot,
         "capture",
@@ -757,7 +763,7 @@ def test_repeat_native_writer_counts_offsets_undo_and_unsafe(monkeypatch, glyph)
     monkeypatch.setattr(
         module.snapshot,
         "active_glyph",
-        lambda fontlab: ActiveGlyph(package, owner, layer),
+        lambda fontlab, *, editing: ActiveGlyph(package, owner, layer),
     )
     monkeypatch.setattr(
         module.snapshot,

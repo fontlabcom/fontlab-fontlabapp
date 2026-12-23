@@ -17,6 +17,7 @@ from typing import Any
 
 import fontlabapp.proof.tabs.text as _tab
 from fontlabapp import _native
+from fontlabapp.core.scripting import set_layer_override
 
 
 def _symbols(
@@ -35,7 +36,7 @@ def _symbols(
             if not isinstance(name, str) or not name:
                 raise ValueError("Every proof glyph needs a nonempty name.")
             symbol = native.fgSymbol(name)
-            symbol.layerName = master
+            set_layer_override(symbol, master)
             row.append(symbol)
         if row:
             parts.append(native.fgSymbolList(row))
@@ -104,7 +105,7 @@ def open_layer_tab(
     for name, layer in layers:
         _tab._check(limit)
         symbol = native.fgSymbol(name)
-        symbol.layerName = layer
+        set_layer_override(symbol, layer)
         values.append(symbol)
     _tab._check(limit)
     _open_symbols(native, native.fgSymbolList(values), expected_id, master, limit)
@@ -215,7 +216,7 @@ def _row_parts(native: Any, row: tuple[RowItem, ...], limit: float) -> list[Any]
             parts.append(native.fgSymbolList(" "))
             continue
         symbol = native.fgSymbol(name)
-        symbol.layerName = layer_name
+        set_layer_override(symbol, layer_name)
         batch.append(symbol)
     if batch:
         parts.append(native.fgSymbolList(batch))

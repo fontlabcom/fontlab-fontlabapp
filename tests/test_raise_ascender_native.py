@@ -187,6 +187,31 @@ def test_editor_empty_symbol_refuses_selected_but_all_never_reads_active(monkeyp
     assert result == ((glyph, glyph.layers[0]),)
 
 
+def test_editor_uses_resolved_slot_without_layer_name_and_refuses_instance(monkeypatch):
+    package = NS(id=1)
+    regular = NS(name="Regular", isNull=False, isMaskLayer=False)
+    bold = NS(name="Bold", isNull=False, isMaskLayer=False)
+    glyph = NS(
+        isNull=False, package=package, activeLayer=regular, layers=(regular, bold)
+    )
+    info = NS(
+        isSelected=True,
+        glyph=glyph,
+        symbol=NS(layerName=""),
+        activeLayer=bold,
+        isEditable=True,
+    )
+    block = NS(glyphsCount=lambda: 1, getGlyphAt=lambda i: info)
+    document = NS(package=package, context=(1, "Regular", "editor"), blocks=(block,))
+    monkeypatch.setattr(capture.selection, "_document", lambda deadline: document)
+    assert capture.selected(False, clock())[1] == ((glyph, bold),)
+    assert capture.selected(True, clock())[1] == ((glyph, regular), (glyph, bold))
+    info.isEditable = False
+    for all_layers in (False, True):
+        with pytest.raises(ValueError, match="instance"):
+            capture.selected(all_layers, clock())
+
+
 def test_full_dependencies_all_layers_and_exact_font_order(monkeypatch):
     package = NS(id=1, fgId=9)
     component = NS(isComponent=True, shapeData=NS(componentGlyph="base"))

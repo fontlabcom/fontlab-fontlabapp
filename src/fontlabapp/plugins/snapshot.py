@@ -11,6 +11,7 @@ from types import MappingProxyType
 from typing import Any
 
 import fontlabapp.components.decompose as decompose
+from fontlabapp.core.scripting import editable_layer, presented_layer
 from fontlabapp.glyphs import background as background_reader
 from fontlabapp.glyphs import others as others_reader
 from fontlabapp.glyphs.identity import Identity
@@ -188,7 +189,7 @@ class NativeSource:
 
 @dataclass(frozen=True)
 class ActiveGlyph:
-    """Checked current glyph and its selected-master layer for palette actions."""
+    """Checked current glyph and its displayed layer for palette actions."""
 
     package: Any
     glyph: Any
@@ -198,6 +199,7 @@ class ActiveGlyph:
 def active_glyph(
     fontlab: Any,
     *,
+    editing: bool = False,
     items: Callable[[Callable[[], Any]], list[Any]] | None = None,
 ) -> ActiveGlyph | None:
     """Resolve the active canvas slot against the workspace's current package."""
@@ -222,8 +224,8 @@ def active_glyph(
                 or int(glyph.package.fgId) != int(package.fgId)
             ):
                 return None
-            name = str(info.symbol.layerName)
-            layer = glyph.findLayer(name or package.master)
+            resolve = editable_layer if editing else presented_layer
+            layer = resolve(info, legacy_master=package.master)
             return (
                 None
                 if layer is None or layer.isNull
@@ -262,6 +264,8 @@ def palette_key(
         str(active.package.master),
         revision,
         tuple(selected),
+        getattr(active.layer, "id", None),
+        getattr(active.layer, "name", None),
     )
 
 
@@ -299,19 +303,12 @@ def select_contours(
 
 
 def resolve_source(info: Any) -> NativeSource | None:
-    """Resolve the layer the text slot shows, as ``active_glyph`` does.
-
-    ``info.symbol.layerName`` (a-stub ``fgSymbol.layerName``) names a slot's
-    layer override; empty means the package's current master (b: active_glyph).
-    A null or missing symbol also means the master, so one odd slot never
-    aborts the overlay.
-    """
+    """Read the displayed layer, including interpolated instances, for painting."""
     glyph = info.glyph
     if glyph is None or glyph.isNull:
         return None
     package = glyph.package
-    name = getattr(getattr(info, "symbol", None), "layerName", None)
-    layer = glyph.findLayer(str(name or "") or package.master)
+    layer = presented_layer(info, legacy_master=package.master)
     if layer is None or layer.isNull:
         return None
     return NativeSource(package, layer, glyph)
@@ -420,6 +417,7 @@ def _cached(
             int(source.package.fgId),
             int(glyph.id),
             str(source.layer.name),
+            getattr(source.layer, "id", None),
             owner,
         )
         revision = _revision(glyph)

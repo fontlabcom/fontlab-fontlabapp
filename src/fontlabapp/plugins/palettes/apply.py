@@ -100,7 +100,7 @@ def repeat_selected(
     count, dx, dy = _values(values)
     if count == 0:
         return None, None, "Count is zero; nothing to repeat."
-    active = snapshot.active_glyph(services.fontlab)
+    active = snapshot.active_glyph(services.fontlab, editing=True)
     if active is None:
         return None, None, "No active glyph."
     outlines = outlines or import_module("fontlabapp.contours.writer")

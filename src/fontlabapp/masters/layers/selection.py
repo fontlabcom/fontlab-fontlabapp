@@ -14,6 +14,7 @@ from fontlabapp import _native
 from fontlabapp.qt.safe import qt_list
 from fontlabapp.core.scripting import (
     _require_selection_window,
+    editable_layer,
     names_font_window_selection,
 )
 
@@ -141,8 +142,7 @@ def _editor_rows(document: _Document, deadline: float) -> tuple[LayerOccurrence,
             glyph = info.glyph
             if glyph is None or glyph.isNull:
                 raise ValueError("A selected editor slot has no glyph.")
-            name = str(info.symbol.layerName)
-            layer = glyph.findLayer(name) if name else glyph.activeLayer
+            layer = editable_layer(info)
             rows.append(
                 _occurrence(document.package, glyph, layer, int(block.id), index)
             )
@@ -162,8 +162,8 @@ def _read(deadline: float) -> LayerSelection:
 def capture(deadline: float) -> LayerSelection:
     """Return complete twice-read slot facts, or a diagnosed whole-call refusal.
 
-    Explicit per-slot symbol.layerName preserves mixed layers and repeated glyphs;
-    an empty symbol layer uses that glyph's active layer. Font-window rows use
+    Editor rows preserve repeated glyphs and require editable displayed layers
+    because editing commands use this selection directly. Font-window rows use
     actual native selection on the current master. Qt modeless focus is ignored.
     No CurrentGlyph, selection/master writer, fgGlyph or fgPackage getter is used.
     Native calls cannot be preempted; checkpoints diagnose expiry on return.

@@ -23,7 +23,7 @@ class Node:
 
 @dataclass(frozen=True)
 class Glyph:
-    """One selected occurrence's first layer and its associated master data."""
+    """One selected occurrence's layer and its associated master data."""
 
     name: str
     layer: str

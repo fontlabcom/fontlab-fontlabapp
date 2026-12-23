@@ -12,6 +12,42 @@ from typing import Any
 from fontlabapp import _native
 
 
+def presented_layer(info: Any, *, legacy_master: str | None = None) -> Any:
+    """Return this text occurrence's layer, including an instance or a null result."""
+    try:
+        return info.activeLayer
+    except AttributeError:
+        # Older hosts only expose a symbol name and the shared glyph layer.
+        name = getattr(getattr(info, "symbol", None), "layerName", None)
+        if name or legacy_master is not None:
+            return info.glyph.findLayer(name or legacy_master)
+        return info.glyph.activeLayer
+
+
+def editable_layer(info: Any, *, legacy_master: str | None = None) -> Any:
+    """Refuse a read-only occurrence before an editing command can target it."""
+    if not getattr(info, "isEditable", True):
+        raise ValueError(
+            "The displayed layer is an instance, locked or automatic. "
+            "Choose an editable layer and try again."
+        )
+    layer = presented_layer(info, legacy_master=legacy_master)
+    if layer is None or getattr(layer, "isNull", False):
+        raise ValueError(
+            "The displayed layer disappeared. Choose a layer and try again."
+        )
+    return layer
+
+
+def set_layer_override(symbol: Any, name: str) -> None:
+    """Set a named layer and clear any location inherited from a copied symbol."""
+    override = getattr(symbol, "setLayerOverride", None)
+    if override is None:
+        symbol.layerName = name
+    else:
+        override(name)
+
+
 def current_package(expected_id: int | None = None) -> Any | None:
     """Return the current non-null package, optionally matching a scanned id.
 
