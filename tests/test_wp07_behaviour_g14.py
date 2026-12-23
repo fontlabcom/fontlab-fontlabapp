@@ -865,7 +865,7 @@ def test_panel_deleted_glyph_refuses_with_reload_guidance(
 ) -> None:
     panel, _, state, glyphs = connection_panel
     del glyphs[panel.left_pick.currentText]
-    with pytest.raises(ValueError, match="Refresh"):
+    with pytest.raises(ValueError, match="Click Reload"):
         panel.preview_pair()
     assert not panel._preview_valid and not state.writes
 

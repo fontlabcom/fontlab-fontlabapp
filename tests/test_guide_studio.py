@@ -179,7 +179,7 @@ def test_edit_first_glyph_all_masters_and_stale_refusal(studio):
     tab.delete()
     tab.add()
     shell.refresh_button.click()
-    assert "discard" in shell.status.text()
+    assert "Apply or revert your edits" in shell.status.text()
     shell.preview_button.click()
     shell.apply_button.click()
     assert records(studio.a.layers[0]) == [

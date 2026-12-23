@@ -58,6 +58,7 @@ def feature_studio(studio_qt, monkeypatch):  # noqa: F811
     names = ["a", "a.sc", "b", "b.sc", "f", "i", "f_i", "BEm1", "BEm2", "BEi1", "BEf1"]
     package = NS(
         id=17,
+        fgId=18,
         master="Regular",
         defaultMaster="Regular",
         masters=["Regular", "Bold"],
