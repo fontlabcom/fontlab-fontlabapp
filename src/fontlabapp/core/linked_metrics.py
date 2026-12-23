@@ -297,7 +297,7 @@ def linked_bases(layer: Any) -> tuple[tuple[Any, _Geometry | None], ...]:
     for shape in layer.shapes:
         if not shape.isComponent:
             continue
-        glyph = package.findName(str(shape.shapeData.componentGlyph))
+        glyph = package.findName(str(getattr(getattr(shape, "shapeData", None), "componentGlyph", "")))
         rows = () if glyph is None or getattr(glyph, "isNull", False) else glyph.layers
         base = next((row for row in rows if str(row.name) == str(layer.name)), None)
         before = None if base is None else capture(base)

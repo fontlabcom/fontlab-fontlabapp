@@ -25,7 +25,7 @@ from typing import Any, NamedTuple
 from fontlabapp.core.sharing import _locked_outline
 import fontlabapp.fontui as fontui
 from fontlabapp.core import linked_metrics as links
-from fontlabapp.core import scripting, sharing
+from fontlabapp.core import edit_guards, scripting, sharing
 from fontlabapp.studios._kerning_ui import get
 
 from . import APP, geometry, native
@@ -270,6 +270,7 @@ class Studio:
              masters: Sequence[str] | None = None, allow_hinted: bool = False, selected_components: bool = False,
              whole_layer: bool = False) -> list[Row]:  # fmt: skip
         """Plan ``planner(name, master, snapshot)`` for each glyph layer; skipped layers carry a note."""
+        edit_guards.require_foreground()
         chosen = self._names(names)
         targets = list(masters) if masters is not None else self.targets(all_masters)
         autos = {name: _auto_master(self.native_glyph(name)) for name in chosen}

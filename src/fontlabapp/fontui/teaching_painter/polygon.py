@@ -36,6 +36,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Any
 
+from fontlabapp.core import edit_guards
 from fontlabapp.core import linked_metrics as links
 
 
@@ -206,6 +207,7 @@ def draw_current(
             ),
         )
 
+    edit_guards.require_foreground(fl)
     package, glyph, layer, before = context()
     points = [
         (round_unit(x + before[4] / 2), round_unit(y + before[5] / 2))

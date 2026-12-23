@@ -4,6 +4,7 @@
 from importlib import import_module
 from typing import Any, ClassVar
 
+from fontlabapp.core import edit_guards
 from . import snapshot
 from .backend import active_glyph_map
 from .kinds import guarded
@@ -65,6 +66,7 @@ class GeneralContext:
 
     def edit(self, plan_fn: Any, title: str) -> Any:
         """Commit a prepared geometry plan as one App history operation."""
+        edit_guards.require_foreground()
         work, facts, editor = plan_fn(self.snapshot(editing=True))
         return import_module("fontlabapp.masters.layers.writer").apply_work(
             work, title, facts, editor

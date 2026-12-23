@@ -16,7 +16,7 @@ from collections.abc import Callable, Sequence
 from typing import Any, NamedTuple
 from time import monotonic
 
-from fontlabapp.core import scripting
+from fontlabapp.core import edit_guards, scripting
 
 import fontlabapp.core.sharing as sharing
 import fontlabapp.fontui as fontui
@@ -425,6 +425,7 @@ class Doctor(Studio):
     def plan_compatible(self, names: Sequence[str] | None = None, *, all_masters: bool = True,
                         allow_hinted: bool = False) -> list[Fix]:  # fmt: skip
         """Plan Make Compatible on the chosen masters (read-only)."""
+        edit_guards.require_foreground()
         chosen, targets = dict.fromkeys(self._names(names)), self.targets(all_masters)
         fixes = []
         for name in chosen:

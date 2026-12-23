@@ -34,6 +34,7 @@ from time import monotonic
 from typing import Any
 
 from fontlabapp.core.sharing import _content_locked
+from fontlabapp.core import edit_guards
 from fontlabapp.core import linked_metrics as links
 
 TITLE = "Node Table"
@@ -213,6 +214,7 @@ def apply_edits(
     import fontlabapp.core.history.glyphs as history  # noqa: PLR0402
     import fontlabapp.contours.writer as outlines
 
+    edit_guards.require_foreground(native)
     current = capture_nodes(native)
     if current.context != snapshot.context:
         raise ValueError("Current font, glyph or layer changed; refresh before Apply.")

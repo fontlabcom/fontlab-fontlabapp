@@ -53,6 +53,7 @@ How to use (a script)::
 from collections.abc import Iterable
 from typing import Any
 
+import fontlabapp.core.edit_guards as edit_guards  # noqa: PLR0402 - the package __getattr__ is native
 import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
 import fontlabapp.masters.layers.writer as layer_writer  # noqa: PLR0402 - the package __getattr__ is native
 from fontlabapp.core.sharing import _locked_outline, element_shared, sharing_operation
@@ -204,6 +205,8 @@ def collect(
     `bases` (``scripting._LayerPlans``) lets a planner ask whether a base glyph
     really changes in this plan; each layer is still planned once.
     """
+    if not backgrounds:
+        edit_guards.require_foreground()
     plan = Plan()
     glyphs = list(glyphs)
     chosen = list(masters)

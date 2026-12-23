@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Public queue disclosure and refusal guards for scripts that write to the current font.
 
-What: queue disclosure for ordinary writers, and four checks that raise ``ValueError`` before any native write.
+What: queue disclosure for ordinary writers, and five checks that raise ``ValueError`` before any native write.
 
 - ``require_selection_window(package_id)``: the active panel is a Font window
   of the bound font (FontLab issue 8528: selection writers crash while a Glyph
@@ -11,6 +11,9 @@ What: queue disclosure for ordinary writers, and four checks that raise ``ValueE
   (the Unicode save-cache gap of the duplicate-Unicode writer).
 - ``require_settled()``: FontLab has no queued native glyph updates (FontLab
   issue 8537: queued cache updates become semantic edits later).
+- ``require_foreground()``: no Glyph window shows the background. FontLab
+  still reports the foreground as the active layer then, so an outline writer
+  would change the layer that the user does not see.
 - ``require_history_scope(glyphs, creates=...)``: no Glyph window is the
   active canvas, or every owner glyph is in that canvas and no glyph is new
   (FontLab issue 8573: from a Glyph window, the Undo step covers only the
@@ -47,6 +50,11 @@ CANVAS_SCAN_SECONDS = 1.0
 CANVAS_TEXT = (
     "Switch to the Font window first: from a Glyph window FontLab cannot undo "
     "this edit in glyphs the window does not show."
+)
+#: The refusal text of ``require_foreground``.
+BACKGROUND_TEXT = (
+    "The Glyph window shows the background (Edit Mask is on). "
+    "Turn Edit Mask off, then try again."
 )
 #: Marker for a canvas that exists but cannot be read.
 _UNREAD: frozenset[tuple[int, str]] = frozenset({(-1, "")})
@@ -238,6 +246,25 @@ def require_history_scope(
         raise ValueError(CANVAS_TEXT)
 
 
+def require_foreground(native: Any = None) -> None:
+    """Refuse an outline write while the Glyph window shows the background.
+
+    FontLab checks its ``actionMaskEdit`` menu action then (``mainwindow.cpp``);
+    in a Font window the action is not checked. Outside FontLab, or without the
+    action, return. ``native`` is the ``fontlab`` module (default: the native one).
+    """
+    try:
+        module = _native("fontlab") if native is None else native
+        kind = _native("PythonQt").QtGui.QAction
+    except (ImportError, AttributeError, RuntimeError):
+        return  # outside FontLab
+    window = getattr(module, "MainWindow", lambda: None)()
+    find = getattr(window, "findChild", None)
+    action = find(kind, "actionMaskEdit") if find is not None else None
+    if action is not None and bool(getattr(action, "checked", False)):
+        raise ValueError(BACKGROUND_TEXT)
+
+
 def require_settled(native: Any = None) -> None:
     """Refuse a write while FontLab has queued native glyph updates.
 
@@ -253,6 +280,7 @@ def require_settled(native: Any = None) -> None:
 
 
 __all__ = [
+    "BACKGROUND_TEXT",
     "CANVAS_SCAN_SECONDS",
     "CANVAS_TEXT",
     "EDITOR_SCAN_SECONDS",
@@ -261,6 +289,7 @@ __all__ = [
     "disclose",
     "pending_updates",
     "pending_note",
+    "require_foreground",
     "require_history_scope",
     "require_no_editors",
     "require_selection_window",

@@ -7,6 +7,7 @@ from math import isfinite
 from types import SimpleNamespace
 from typing import Any
 
+from fontlabapp.core import edit_guards
 from fontlabapp.core.sharing import _content_locked
 from fontlabapp import _native
 from fontlabapp.contours import writer as outline_writer
@@ -259,6 +260,7 @@ def plan_filter(
     """Plan exact selected layers under outline_writer's whole-glyph policy."""
     if not selected.occurrences:
         return outlines.Plan(), None
+    edit_guards.require_foreground()
     selected_rows = _selected_layers(selected)
     package = selected_rows[0].package
     facts = history.scan_auto_facts(package)

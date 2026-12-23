@@ -20,6 +20,7 @@ from fontlabapp.core.sharing import _content_locked
 import fontlabapp.core.outline as outline
 import fontlabapp.core.sharing as sharing
 import fontlabapp.fontui as fontui
+from fontlabapp.core import edit_guards
 from fontlabapp.core import linked_metrics as links
 from fontlabapp.core.scripting import (
     UNKNOWN_NOTE,
@@ -183,6 +184,8 @@ class Doctor(Studio):
     def plan(self, check: Check, options: Mapping[str, Any] | None = None, names: Sequence[str] | None = None, *,
              all_masters: bool = False, compatible: bool = True, allow_hinted: bool = False) -> list[Row]:  # fmt: skip
         """Plan ``check`` (read-only). Structural fixes with ``compatible`` plan every master."""
+        if not check.report:
+            edit_guards.require_foreground()
         guard = (check.structural and compatible) or check.key == "make_compatible"
         chosen, targets = self._names(names), self.targets(all_masters)
         package = self.package()

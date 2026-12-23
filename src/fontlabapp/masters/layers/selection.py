@@ -13,7 +13,7 @@ from time import monotonic
 from typing import Any, Literal
 
 from fontlabapp import _native
-from fontlabapp.core import scripting
+from fontlabapp.core import edit_guards, scripting
 from fontlabapp.masters.background.mask import is_view
 from fontlabapp.qt.safe import qt_list
 from fontlabapp.core.scripting import (
@@ -61,6 +61,8 @@ def _require_foreground(occurrences: tuple[LayerOccurrence, ...]) -> None:
     """Name-based master lookup cannot address an embedded background."""
     if any(_geometry_view(item) for item in occurrences):
         raise ValueError("Select the foreground layer first.")
+    # FontLab can report the foreground while the window shows the background.
+    edit_guards.require_foreground()
 
 
 @dataclass(frozen=True)
