@@ -73,6 +73,12 @@ class Layer:
     def points(self):
         return {p.name: (p.point.x(), p.point.y()) for p in self.anchors}
 
+    def update(self):
+        if getattr(self, "metricsLeft", ""):
+            for pin in self.anchors:
+                pin.point = Point(pin.point.x() + 10, pin.point.y())
+            self.advanceWidth += 10
+
 
 class Glyph:
     def __init__(self, name, layers):
@@ -138,6 +144,8 @@ class Recorder:
             self.shell.set_status(self.refuse)
             return None
         mutate()
+        for layer in layers:
+            layer.update()
         return SimpleNamespace(
             mismatches=read_back() if read_back else [], pending_note=""
         )
@@ -486,6 +494,30 @@ def test_from_glyph_when_target_names_repeat_then_last_pin_changes_or_removes(op
     assert panel.apply()
     assert [pin.point.x() for pin in layer.anchors if pin.name == "top"] == [100, 400]
     assert [pin.point.x() for pin in layer.anchors if pin.name == "extra"] == [1]
+
+
+def test_from_glyph_when_linked_then_last_pin_moves_and_removes_in_shifted_layer(opened):
+    app = opened(selection=("m",))
+    layer = app.pkg.layer("m", "Regular")
+    layer.metricsLeft = "=H"
+    layer.anchors.extend([Pin("top", 100, 100), Pin("top", 200, 200)])
+    layer.anchors.extend([Pin("extra", 1, 1), Pin("extra", 2, 2)])
+    panel = type_source(app, "n")
+    panel.mode.setCurrentIndex(1)
+    assert panel.apply()
+    assert [pin.point.x() for pin in layer.anchors if pin.name == "top"] == [110, 410]
+    assert [pin.point.x() for pin in layer.anchors if pin.name == "extra"] == [11]
+    assert "m keeps its linked sidebearings (=H)." in app.tool.status
+    assert app.shell.status.toolTip() == "m"
+
+
+def test_mirror_when_linked_then_check_changed_and_untouched_pins(opened):
+    app = opened(selection=("n",))
+    layer = app.pkg.layer("n", "Bold")
+    layer.metricsLeft = "=H"
+    assert app.panels["Between masters"].apply()
+    assert layer.points() == {"top": (310, 700), "bottom": (310, 0)}
+    assert "n keeps its linked sidebearings (=H)." in app.tool.status
 
 
 def test_from_glyph_when_opened_then_completion_matches_substrings(opened):

@@ -164,6 +164,10 @@ class ToolPanel(outline_panel.panel_type()):
         if outline_panel.NOT_STORED in self.slot_error:
             self.status.setText(self.status.text + " Use Edit > Undo.")
 
+    def changes_x(self, edits: list[Any]) -> bool:
+        """Whether the planned operation can change horizontal bounds."""
+        return any(node.x != x for moves in edits for node, x, _ in moves)
+
     def planner(self) -> writer.Planner:
         """Capture control values when the shared panel plans from live data."""
         return lambda glyph, master, layer: changes(

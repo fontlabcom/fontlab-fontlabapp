@@ -21,7 +21,7 @@ from PythonQt import QtCore, QtGui
 
 from .._kerning_ui import button, check, combo, get, row as form_row
 from . import _shared
-from ._component_sets import Pair, component_rows, write_components
+from ._component_sets import Pair, component_rows, linked_preview, write_components
 from ._shared import PlanPanel, label
 
 glyph_copies = _shared.Modules("copies")
@@ -214,7 +214,10 @@ class DefaultFiguresPanel(PlanPanel):
         return "Copies widths and kerning classes from the chosen set. Existing anchors stay."
 
     def pending(self, todo: list[Any]) -> str:
-        return f"{_shared.plural(len(todo), 'row')} ready"
+        note = linked_preview(self.package, todo)
+        return f"{_shared.plural(len(todo), 'row')} ready" + (
+            "\n" + note if note else ""
+        )
 
     def subjects(self, rows: list[Any]) -> list[str]:
         return ["digits"] if any(self.is_ready(r) for r in rows) else []

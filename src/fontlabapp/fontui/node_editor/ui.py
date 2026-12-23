@@ -5,6 +5,7 @@
 from PythonQt import QtCore, QtGui
 
 import fontlabapp.fontui as fontui
+from fontlabapp.core import linked_metrics as links
 from fontlabapp.core import scripting
 from fontlabapp.fontui.appshell import AppShell
 from fontlabapp.fontui.lifecycle import Owned
@@ -183,9 +184,25 @@ class WriteTab(Owned):
             raise
         self.preview_view.set_overlay(None)
         self.preview_view.refresh()
-        self.shell.set_status(
-            f"Applied: {result}. Use Edit > Undo to undo the operation."
-        )
+        linked = result.get("linked", {})
+        if linked:
+            skipped = result.get("skipped", ())
+            count = skipped if isinstance(skipped, int) else len(skipped)
+            summary = (
+                f"Inserted {result['inserted']} nodes."
+                if "inserted" in result
+                else f"Duplicated nodes on {result['layers']} layers."
+            )
+            if count:
+                summary += f" Skipped {count}."
+            if result.get("pending_note"):
+                summary += " " + result["pending_note"]
+            self.shell.set_status(summary + "\n" + links.result(linked))
+        else:
+            self.shell.set_status(
+                f"Applied: {result}. Use Edit > Undo to undo the operation."
+            )
+        links.tooltip(self.shell.status, linked)
 
     def close(self):
         self.session.discard()

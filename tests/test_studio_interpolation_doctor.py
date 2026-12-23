@@ -996,6 +996,51 @@ def test_window_when_opened_then_every_tab_control_has_help(ss):
     assert missing_help(ss.shell.widget) == []
 
 
+def open_large_selection(ss):
+    names = ["B", *(f"sample{i}" for i in range(31)), "E"]
+    for name in names[1:-1]:
+        ss.pkg.add(name, build_a)
+    ss.studio._selection = lambda: names
+    mod("app")._open_selection(ss.studio)
+    return names
+
+
+def test_open_selection_when_large_then_preview_is_bounded_until_check(ss, monkeypatch):
+    lookups = []
+    find = ss.pkg.findName
+    monkeypatch.setattr(
+        ss.pkg, "findName", lambda name: lookups.append(name) or find(name)
+    )
+    names = open_large_selection(ss)
+    check = tab(ss, 0)
+    assert lookups == names[:32]
+    assert all(tab(ss, i).names() == names for i in range(4))
+    assert ss.studio.glyphs == names
+    assert "Preview" in ss.studio.status and "first 32 of 33" in ss.studio.status
+    check.row_chosen("B", "Bold")
+    assert (
+        "first 32 of 33" in check.write_note.text()
+        and "Check" in check.write_note.text()
+    )
+    click(check, "Select mismatches")
+    assert ss.selected == [["B"]] and lookups == names[:32] * 2
+    lookups.clear()
+    click(check, "Check")
+    assert lookups == names and check.found.flagged == ["B", "E"]
+    assert check.write_note.text() == ss.tabs.READ_ONLY_NOTE
+    assert ss.studio.status == f"{APP_LABEL}: 2 of 33 glyphs incompatible"
+
+
+def test_open_preview_when_unchecked_tail_edited_then_reject_selection(ss):
+    names = open_large_selection(ss)
+    check = tab(ss, 0)
+    assert "Preview" in check.write_note.text()
+    typed(check, " ".join(names[:-1] + ["A"]))
+    click(check, "Select mismatches")
+    assert not ss.selected and not check.records and "changed" in ss.studio.status
+    assert check.write_note.text() == ss.tabs.READ_ONLY_NOTE
+
+
 def test_open_selection_when_empty_then_shows_clear_instruction(ss):
     ss.studio._selection = lambda: []
     mod("app")._open_selection(ss.studio)

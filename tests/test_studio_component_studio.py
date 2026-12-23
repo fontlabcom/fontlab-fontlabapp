@@ -131,6 +131,11 @@ class Layer:
         self.pkg.log.append(("layer changed", self.glyph, self.name))
 
     def update(self):
+        if getattr(self, "metricsLeft", ""):
+            shift = -min(shape.transform.dx() for shape in self.shapes)
+            for shape in self.shapes:
+                shape.transform.translate(shift, 0)
+            self.advanceWidth += shift
         return True
 
     def getMasterPosition(self):  # noqa: N802 - native API
@@ -787,6 +792,64 @@ def test_offsets_when_copied_then_one_step_on_target_layer(opened):
     assert app.tool.status.startswith(
         "Component Studio: copy component offsets Aacute. Moved 1 component on 1 layer"
     )
+
+
+def test_offsets_when_left_link_restores_all_components_then_show_kept_link(opened):
+    pkg = package()
+    pkg.layer("Aacute", "Regular").shapes[0].transform.translate(-40, 0)
+    target = pkg.layer("Aacute", "Bold")
+    target.metricsLeft = "=A"
+    app = opened(pkg, selection=("Aacute",))
+    panel = app.panels["Offsets"]
+    preview = panel.count.text()
+    panel.grid.filter_box.setText("absent")
+    assert panel.count.text().splitlines() == [
+        "Clear the table filter before applying changes.",
+        "Linked sidebearings stay as they are: Aacute.",
+    ]
+    assert not panel.apply_button.isEnabled()
+    panel.grid.filter_box.clear()
+    assert panel.apply()
+    assert offsets(pkg, "Aacute", "Bold") == [("A", 0, 0), ("acute", 240, 600)]
+    assert "Aacute keeps its linked sidebearings (=A)." in app.tool.status
+    assert "Linked sidebearings stay as they are: Aacute." in preview
+
+
+def test_offsets_when_link_moves_attached_mark_then_verify_the_common_shift(
+    opened, monkeypatch
+):
+    from fontlabapp.core import scripting
+
+    pkg = package()
+    pkg.layer("Aacute", "Regular").shapes[0].transform.translate(-40, 0)
+    target = pkg.layer("Aacute", "Bold")
+    target.metricsLeft = "=A"
+    mark = target.shapes[1]
+    monkeypatch.setattr(scripting, "attached_component_ids", lambda *args: {mark.id})
+    app = opened(pkg, selection=("Aacute",))
+    panel = app.panels["Offsets"]
+    assert rows(panel)[1][2][-1] == "Attached by anchors: move the anchor instead."
+    assert "Linked sidebearings stay as they are: Aacute." in panel.count.text()
+    assert panel.apply() and panel.last_result["edits"] == 1
+    assert ("shape changed", mark.id) not in pkg.log
+    assert offsets(pkg, "Aacute", "Bold") == [("A", 0, 0), ("acute", 260, 640)]
+    assert "Aacute keeps its linked sidebearings (=A)." in app.tool.status
+    assert app.shell.status.toolTip() == "Aacute"
+
+
+def test_offsets_when_only_y_changes_then_no_link_preview(opened):
+    pkg = package()
+    target = pkg.layer("Aacute", "Bold")
+    target.metricsWidth = "=A"
+    target.update = lambda: setattr(target, "advanceWidth", 620) or True
+    target.shapes[1].transform.translate(-20, 0)
+    app = opened(pkg, selection=("Aacute",))
+    panel = app.panels["Offsets"]
+    assert "Linked sidebearings" not in panel.count.text()
+    assert panel.apply()
+    assert offsets(pkg, "Aacute", "Bold")[1] == ("acute", 200, 600)
+    assert "Aacute keeps its linked sidebearings (=A)." in app.tool.status
+    assert app.shell.status.toolTip() == "Aacute"
 
 
 def test_offsets_when_scaled_or_no_target_then_ratio_or_refusal(opened):

@@ -6,12 +6,19 @@ from time import monotonic
 from typing import Any
 
 import fontlabapp.fontui as fontui  # noqa: PLR0402 - avoid native parent fallback
-
+from fontlabapp.core import linked_metrics as links
 from fontlabapp.qt.help import set_help
 
 from .._kerning_ui import get, label, number_field
 
 services = fontui.outline_generators_backends()
+
+
+def _extent(row: Any) -> tuple[float, float] | None:
+    xs = [
+        x for path in row.paths for segment in path.segments for x, _ in segment.points
+    ]
+    return (min(xs), max(xs)) if xs else None
 
 
 class PreviewBackend:
@@ -195,7 +202,19 @@ class AngularPanel(services.lifecycle.Owned):
             ]
         )
         self.accepted = self.values()
-        self.tool.say("Process will change the listed glyphs in the first master.")
+        bound = getattr(self.session.backend, "_bound", {})
+        note = links.preview(
+            bound[row.key].glyph_name
+            for row in backend.after
+            if row.key in bound
+            and links.formulas(bound[row.key].layer)
+            and _extent(row) != _extent(self.session.current[row.key])
+        )
+        links.tooltip(self.tool.shell.status, ())
+        self.tool.say(
+            "Process will change the listed glyphs in the first master."
+            + ("\n" + note if note else "")
+        )
 
     def ready(self) -> bool:
         self.tool.shell.package()
@@ -222,11 +241,14 @@ class AngularPanel(services.lifecycle.Owned):
         if self.tool.preview is not None:
             self.tool.preview.refresh()
         self.restore.setEnabled(not self.session.closed)
-        self.tool.say(
+        text = (
             "Processed the first master. Use Edit > Undo to reverse the batch."
             if self.session.batch
             else "Processed the first master. Restore keeps the colour mark."
         )
+        linked = getattr(self.session.backend, "linked", {})
+        links.tooltip(self.tool.shell.status, linked)
+        self.tool.say(text + ("\n" + links.result(linked) if linked else ""))
 
     def cancel(self) -> None:
         self.tool.shell.package()

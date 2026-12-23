@@ -90,7 +90,25 @@ def shape_record(shape: Any, deadline: float) -> tuple:
     )
 
 
-def read_layer(layer: Any, deadline: float) -> tuple[tuple[Path, ...], tuple, tuple]:
+def fixed_fields(record: tuple) -> tuple:
+    """Retain metadata and topology when linked_metrics checks positions in glyph space."""
+    shapes = []
+    for shape in record[-1]:
+        transform = shape[4]
+        contours = tuple(
+            (*contour[:3], tuple((n[0], n[3], n[4]) for n in contour[3]))
+            for contour in shape[-1]
+        )
+        # The link may change m31 (x translation) and advanceWidth.
+        shapes.append(
+            (*shape[:4], transform[:6] + transform[7:], *shape[5:-1], contours)
+        )
+    return (*record[:4], *record[5:-1], tuple(shapes))
+
+
+def read_layer(
+    layer: Any, deadline: float, *, staged: list | None = None
+) -> tuple[tuple[Path, ...], tuple, tuple]:
     """Read complete own-path order and fixed metadata; refuse unsupported writers."""
     _check_deadline(deadline)
     if layer.autoLayer:
@@ -106,7 +124,7 @@ def read_layer(layer: Any, deadline: float) -> tuple[tuple[Path, ...], tuple, tu
             )
         guides.append(int(guide.id))
     paths, owners, shapes = [], [], []
-    for index, shape in enumerate(layer.shapes):
+    for index, shape in enumerate(layer.shapes if staged is None else staged):
         _check_deadline(deadline)
         if shape.isComposite and not shape.isComponent:
             raise ValueError("Angularizzle cannot replace nested composite contours.")

@@ -14,6 +14,7 @@ from time import monotonic
 from typing import Any
 
 from fontlabapp import _native
+from fontlabapp.core import linked_metrics as links
 import fontlabapp.core.edit_guards as edit_guards
 from fontlabapp.contours.raise_ascender._capture import (
     closure,
@@ -42,6 +43,7 @@ class Bound:
     source: Layer
     glyph: Any = field(compare=False, repr=False)
     layer: Any = field(compare=False, repr=False)
+    linked: Any = field(default=None, compare=False, repr=False)
 
 
 @dataclass(frozen=True)
@@ -149,16 +151,27 @@ class Backend:
             return {"occurrences": len(steps), "undo_steps": 0, "nodes": 0, **pending}
         native, qt = _native("fontlab"), _native("PythonQt")
         shapes, expected, work = {}, before, []
+        linked = {}
         for row, step in zip(before.rows, steps, strict=True):
             check(deadline)
             originals = shapes.get(row.key, tuple(row.layer.shapes))
             jobs, future = prepare(row.layer, step, originals, qt, deadline)
             shapes[row.key] = future
-            points, state, _ = read(row.layer, deadline, future)
+            target = links.capture(row.layer, shapes=future) if jobs else None
+            if target is not None:
+                linked[row.name] = links.formulas(row.layer)
+            points, state, _ = read(
+                row.layer, deadline, future, metadata_only=target is not None
+            )
             facts = (*row.facts[:4], state)
             updated = tuple(
-                replace(other, facts=facts, source=replace(other.source, points=points))
-                if other.key == row.key
+                replace(
+                    other,
+                    facts=facts,
+                    source=replace(other.source, points=points),
+                    linked=target,
+                )
+                if jobs and other.key == row.key
                 else other
                 for other in expected.rows
             )
@@ -183,11 +196,23 @@ class Backend:
             qt,
             deadline,
         )
-        return {**result, **pending}
+        return {**result, **pending, **({"linked": linked} if linked else {})}
 
     def validate(self, expected: Snapshot, all_layers: bool, deadline: float) -> None:
         """Refuse callback-driven geometry/selection/metric changes before later scopes."""
-        if self.capture(all_layers, deadline) != expected:
+        actual = self.capture(all_layers, deadline)
+        rows = []
+        for want, got in zip(expected.rows, actual.rows, strict=True):
+            if want.linked is not None:
+                links.shift(want.linked, got.layer, tolerance=0.0)
+                _, state, _ = read(got.layer, deadline, metadata_only=True)
+                got = replace(
+                    got,
+                    facts=(*got.facts[:4], state),
+                    source=replace(got.source, points=want.source.points),
+                )
+            rows.append(got)
+        if replace(actual, rows=tuple(rows)) != expected:
             raise ValueError(
                 "Native result or source changed; stop before later occurrences."
             )

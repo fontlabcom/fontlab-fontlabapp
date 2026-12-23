@@ -170,7 +170,7 @@ def skipped_row(text: str) -> tuple[str, None, tuple[str, str]]:
 class EmptyPanel(PlanTab):
     """The original's run as a dry-run list: empty layers to delete, skipped ones kept."""
 
-    ACTION = "Delete Empty Layers"
+    ACTION = "Delete empty layers"
     APPLY_HELP = (
         "Deletes the listed empty auxiliary layers from the selected glyphs as one Undo step. "
         "Master, shown, locked and other protected layers are kept."

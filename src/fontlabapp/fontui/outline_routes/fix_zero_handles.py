@@ -172,6 +172,8 @@ class HandleEditor(outline_writer.Editor):
     move indices, and convertToLine finds its curve from its own node.
     """
 
+    readback_tolerance = 0.01
+
     def write(self, layer: Any, steps: list[Any]) -> None:
         for _, ends, moves, _ in steps:
             for node, x, y in moves:

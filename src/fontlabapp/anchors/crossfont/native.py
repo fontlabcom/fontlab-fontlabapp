@@ -6,9 +6,8 @@ from dataclasses import replace
 from time import monotonic
 
 from fontlabapp import _native
-from fontlabapp.anchors.duplicates.capture import check, require_main_thread
-from fontlabapp.anchors.crossfont.model import Options, Result
 from fontlabapp.anchors.crossfont.capture import Layer, Snapshot, fonts, read
+from fontlabapp.anchors.crossfont.model import Options, Result
 from fontlabapp.anchors.crossfont.transaction import (
     PartialWriteError,
     pending,
@@ -16,6 +15,8 @@ from fontlabapp.anchors.crossfont.transaction import (
     prepare,
     publish,
 )
+from fontlabapp.anchors.duplicates.capture import check, require_main_thread
+from fontlabapp.core import linked_metrics as links
 
 
 def preview_layer(
@@ -83,6 +84,14 @@ class Backend:
                 "skipped": before.skipped,
                 "zero_advance": (),
             }
+        snapshots = {
+            key: links.planned(
+                before.handles[key][1],
+                (),
+                anchors=((pin.name, pin.x, pin.y) for pin in plan.pins),
+            )
+            for _, key, plan, _ in jobs
+        }
         result = (
             publish(before, jobs, native, qt, deadline)
             if title is None
@@ -108,14 +117,17 @@ class Backend:
                         if old != new:
                             raise ValueError("A missing layer changed during copying.")
                         continue
-                    if (old.identity, old.width, old.automatic) != (
+                    snapshot = snapshots.get(old.identity)
+                    if (old.identity, old.automatic) != (
                         new.identity,
-                        new.width,
                         new.automatic,
-                    ):
+                    ) or (old.width != new.width and snapshot is None):
                         raise ValueError(
                             "An anchor owner or its metrics changed during copying."
                         )
+                    dx = links.shift(snapshot, after.handles[new.identity][1], 0.0)
+                    if snapshot and (dx or old.width != new.width):
+                        result.setdefault("linked", {})[old_row[0]] = snapshot.formulas
                     if old.identity in targets:
                         planned, clones = targets[old.identity]
                         wanted = tuple(
@@ -134,7 +146,7 @@ class Backend:
                         if (actual.identity, actual.name, actual.x, actual.y) != (
                             wanted_pin.identity,
                             wanted_pin.name,
-                            wanted_pin.x,
+                            wanted_pin.x + dx,
                             wanted_pin.y,
                         ):
                             raise ValueError(

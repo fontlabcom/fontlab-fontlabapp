@@ -21,16 +21,17 @@ from typing import Any
 from PythonQt import QtGui
 
 import fontlabapp.fontui as fontui
-
+from fontlabapp.core import linked_metrics as links
 from fontlabapp.core.scripting import ALL_ATTACHED, ATTACHED_HELP, ATTACHED_NOTE
 from fontlabapp.qt.help import set_help
+
 from .._kerning_ui import AUTO_BASES_HELP, HINTED_HELP
 from .._kerning_ui import button as _button
 from .._kerning_ui import check as _check
 from .._kerning_ui import GlyphTargets, combo, line_edit, row
 from . import model
-from .geometry import plural
-from .session import NO_FONT, Planner, Row, Studio
+from .geometry import plural, simulate
+from .session import NO_FONT, Planner, Row, Studio, no_change
 
 PLAN_COLUMNS = ("Glyph", "Master", "Item", "Before", "After", "Note")
 ALLOW_BASES_LABEL = (
@@ -310,9 +311,22 @@ class Tab:
             self._preview_action = action
             self._preview_attachments = self.studio.attachments()
         changes = sum(1 for row in rows for change in row.changes if change.edit)
-        self.studio.say(
-            f"{self.app}: {plural(changes, 'proposed change')} across {plural(len(rows), 'layer')}."
+        note = links.preview(
+            row.glyph
+            for row in rows
+            if row.snap
+            and row.snap.formulas
+            and row.steps
+            and not row.note
+            and not row.blocked
+            and model.extent_changed(row.snap, simulate(row.snap, row.steps))
         )
+        summary = (
+            f"{plural(changes, 'proposed change')} across {plural(len(rows), 'layer')}."
+            if changes
+            else no_change(rows)
+        )
+        self.studio.say(f"{self.app}: {summary} {note}".strip())
         self.show_rows(rows)
         if names:
             self.studio.show_glyph(names[0])
@@ -609,11 +623,11 @@ class RotateTab(Tab):
 
     def planner(self) -> Planner:
         lin = model.rotation_linear(_number(self.angle))
-        return lambda name, master, snap: model.selection_changes(snap, lin)
+        return lambda name, master, snap: model.selection_plan(snap, lin)
 
     def reflect_planner(self, axis: str) -> Planner:
         lin = model.REFLECTIONS[axis]
-        return lambda name, master, snap: model.selection_changes(snap, lin)
+        return lambda name, master, snap: model.selection_plan(snap, lin)
 
 
 TAB_CLASSES = (

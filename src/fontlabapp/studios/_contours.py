@@ -20,6 +20,7 @@ from collections.abc import Callable, Iterable, Sequence
 from typing import Any
 
 import fontlabapp.core.sharing as sharing
+from fontlabapp.core import linked_metrics as links
 
 from .transform_studio.geometry import IDENTITY, Affine, Change, apply, concat, invert
 from .transform_studio.native import matrix_of
@@ -90,8 +91,25 @@ def write_moves(moves: Iterable[Move]) -> None:
             node.smooth = smooth
 
 
-def check_moves(layer: Any, moves: Iterable[Move]) -> None:
-    """``NodeEditor.check``: raise RuntimeError when a node differs after whole-unit rounding."""
+class _SelectionMoves(list[Move]):
+    """Keep the plan for untouched objects alongside the original list of edits."""
+
+    expected: Any = None
+
+
+def check_moves(
+    layer: Any, moves: Iterable[Move], placed: Sequence[tuple[Any, Affine]] = ()
+) -> None:
+    """Check linked layers in glyph space and ordinary moves in local coordinates."""
+    expected = getattr(moves, "expected", None)
+    if expected is None and links.formulas(layer):
+        expected = links.planned(layer, moves, placed)
+    if expected is not None:
+        try:
+            links.shift(expected, layer)
+        except ValueError as error:
+            raise RuntimeError(f"{layer.name}: {error} {UNDO_HINT}") from error
+        return
     for node, x, y, smooth in moves:
         if (
             not math.isfinite(node.x)
@@ -103,6 +121,10 @@ def check_moves(layer: Any, moves: Iterable[Move]) -> None:
             raise RuntimeError(
                 f"{layer.name}: a node differs from the plan. {UNDO_HINT}"
             )
+    for shape, matrix in placed:
+        now = matrix_of(shape.transform)
+        if any(abs(a - b) > 1e-6 for a, b in zip(now, matrix, strict=True)):
+            raise RuntimeError(f"Component placement differs. {UNDO_HINT}")
 
 
 def chosen_masters(
@@ -164,7 +186,7 @@ def selection_changes(layer: Any, value: float, linear: Linear) -> list[Change]:
     xs, ys = zip(*coordinates, strict=True)
     centre = ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2)
     matrix = selection_matrix(value, centre, linear)
-    moves = []
+    moves = _SelectionMoves()
     for node, point, backward in entries:
         x, y = apply(backward, *apply(matrix, *point))
         if abs(x - node.x) > 1e-8 or abs(y - node.y) > 1e-8:
@@ -173,6 +195,7 @@ def selection_changes(layer: Any, value: float, linear: Linear) -> list[Change]:
               for shape in components if matrix != IDENTITY]  # fmt: skip
     if not moves and not placed:
         return []
+    moves.expected = links.planned(layer, moves, placed)
     return [Change("selected geometry", f"{len(entries)} nodes, {len(components)} components",
                    f"centre {centre[0]:g}, {centre[1]:g}", (moves, placed))]  # fmt: skip
 
@@ -195,8 +218,4 @@ def check_selection(
 ) -> None:
     """``SelectionEditor.check``: read every moved node and component matrix back."""
     for moves, placed in steps:
-        check_moves(layer, moves)
-        for shape, matrix in placed:
-            now = matrix_of(shape.transform)
-            if any(abs(a - b) > 1e-6 for a, b in zip(now, matrix, strict=True)):
-                raise RuntimeError(f"Component placement differs. {UNDO_HINT}")
+        check_moves(layer, moves, placed)

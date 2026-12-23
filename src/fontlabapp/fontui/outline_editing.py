@@ -7,13 +7,14 @@ from time import monotonic
 from typing import Any
 
 import fontlabapp.fontui as fontui  # noqa: PLR0402 - native package lookup
+from fontlabapp.core import linked_metrics as links
 from fontlabapp.core.scripting import current_package
 from fontlabapp.masters.layers import selection as layer_selection
 from fontlabapp.qt.help import set_help
 from fontlabapp.qt.widgets import _cleanup_failure
 from fontlabapp.studios import TabSpec
 from fontlabapp.studios.outline_doctor.checks import by_key
-from fontlabapp.studios.outline_doctor.model import Check, Issue, Option
+from fontlabapp.studios.outline_doctor.model import Check, Issue, Option, after
 from fontlabapp.studios.outline_doctor.session import Doctor, _attached, _only_attached
 from fontlabapp.studios.outline_doctor.tabs import (
     CHECK_HELP,
@@ -48,6 +49,51 @@ CURVES = (
 )
 
 
+def _after_edits(key: str, layer: Any, edits: list) -> tuple:
+    """Supply the Doctor ghost from the native edits for linked outline previews."""
+    moves, deleted, removed, ends = {}, set(), {}, set()
+    for edit in edits:
+        if key == "round_coordinates" and edit[0] == "nodes":
+            moves.update((id(n), (x, y)) for n, x, y in edit[1])
+        elif key == "retract_handles":
+            moves.update((id(n), (x, y)) for n, x, y in edit)
+        elif key == "delete_small_contours":
+            deleted.add(id(edit[1]))
+        elif key in ("delete_close_points", "simplify_selected_nodes"):
+            removed[id(edit[0])] = set(edit[1])
+        elif key in (
+            "straighten_all_curves",
+            "straighten_short_curves",
+            "fix_zero_handles",
+        ):
+            ends.update(id(n) for n in edit[1])
+            if key == "fix_zero_handles":
+                moves.update((id(n), (x, y)) for n, x, y in edit[2])
+    if not (moves or deleted or removed or ends):
+        return ()
+    changes = []
+    for si, shape in enumerate(layer.shapes):
+        if shape.isComponent:
+            continue
+        for ci, contour in enumerate(shape.contours):
+            if id(contour) in deleted:
+                changes.extend(after(si, ci, None, shape))
+                continue
+            nodes = list(contour.nodes())
+            skip = removed.get(id(contour), set())
+            for i, node in enumerate(nodes):
+                if id(node) in ends:
+                    skip.update(((i - 1) % len(nodes), (i - 2) % len(nodes)))
+            if skip or any(id(n) in moves for n in nodes):
+                points = [
+                    (*moves.get(id(n), (n.x, n.y)), n.isOn())
+                    for i, n in enumerate(nodes)
+                    if i not in skip
+                ]
+                changes.extend(after(si, ci, points, shape))
+    return tuple(changes)
+
+
 def native_check(
     key: str,
     title: str,
@@ -66,7 +112,7 @@ def native_check(
         if len(prepared) != len(edits):
             raise ValueError("Prepared outline edits no longer match the preview rows.")
         prepared = iter(prepared)
-        return [
+        issues = [
             Issue(
                 row.name,
                 row.old,
@@ -77,6 +123,9 @@ def native_check(
             )
             for row in changes
         ]
+        if edits and links.formulas(layer):
+            issues[0] = issues[0]._replace(after=_after_edits(key, layer, edits))
+        return issues
 
     return Check(
         key,
@@ -92,6 +141,7 @@ def native_check(
         options=options,
         bases=True,
         advise=lambda layer, edits: getattr(editor, "advice", ()),
+        readback_tolerance=getattr(editor, "readback_tolerance", 0.01),
     )
 
 

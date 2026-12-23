@@ -36,6 +36,8 @@ from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Any
 
+from fontlabapp.core import linked_metrics as links
+
 
 def polygon_points(
     upm: float, tips: int, outer: float, inner: float, rotation: float
@@ -218,6 +220,7 @@ def draw_current(
     contour = fl.flContour(nodes, closed=True)
     shape = fl.flShape()
     shape.addContour(contour)
+    target = links.capture(layer, shapes=(*layer.shapes, shape))
 
     def mutate() -> None:
         """Recheck the bound inputs immediately before attaching the new shape."""
@@ -228,9 +231,17 @@ def draw_current(
     def read_back() -> list[str]:
         """Read the attached copy, including closure, node types and coordinates."""
         actual_shapes = layer_geometry(layer, qt)
-        if context()[3] != before or len(actual_shapes) != original_count + 1:
+        current = context()[3]
+        dx = 0.0
+        if target is not None:
+            current = (*current[:4], before[4], *current[5:])
+            try:
+                dx = links.shift(target, layer)
+            except ValueError as error:
+                return [str(error)]
+        if current != before or len(actual_shapes) != original_count + 1:
             return ["Current context or shape count differs from the plan."]
-        if actual_shapes[:-1] != original:
+        if not dx and actual_shapes[:-1] != original:
             return ["Pre-existing shape geometry changed."]
         contours = actual_shapes[-1][1]
         if len(contours) != 1 or not contours[0][0]:
@@ -238,7 +249,7 @@ def draw_current(
         actual = contours[0][1]
         if len(actual) != len(points) or any(
             not n[2]
-            or not math.isclose(n[3], x, abs_tol=0.5, rel_tol=0)
+            or not math.isclose(n[3], x + dx, abs_tol=0.5, rel_tol=0)
             or not math.isclose(n[4], y, abs_tol=0.5, rel_tol=0)
             for n, (x, y) in zip(actual, points, strict=False)
         ):
@@ -259,6 +270,8 @@ def draw_current(
     _guards.disclose(result, disclosure)
     if result.mismatches:
         raise RuntimeError(" ".join(result.mismatches) + " " + history.UNDO_HINT)
+    if target is not None and disclosure is not None:
+        disclosure["linked"] = {glyph.name: target.formulas}
 
 
 def panel_type(qt: Any) -> type:
@@ -356,11 +369,13 @@ def panel_type(qt: Any) -> type:
                 getattr(self, "lab_check_target", lambda: None)()
                 draw_current(*self.parameters(), disclosure=disclosure)
                 getattr(self, "lab_applied", lambda: None)()
+                linked = disclosure.get("linked", {})
                 self.status.setText(
                     result_guards.append_note(
                         "Drawn one closed contour. Edit > Undo removes this action.",
                         disclosure,
                     )
+                    + ("\n" + links.result(linked) if linked else "")
                 )
             except (ValueError, RuntimeError, TimeoutError) as error:
                 self.status.setText(result_guards.append_note(str(error), disclosure))
@@ -389,8 +404,17 @@ def panel_type(qt: Any) -> type:
                     -550, -550, 1100, 1100, qt.QtCore.Qt.KeepAspectRatio
                 )
                 getattr(self, "lab_accept_preview", lambda parameters: None)(parameters)
+                from fontlabapp import _native
+
+                glyph = _native("fontlab").CurrentGlyph()
+                linked = (
+                    links.formulas(glyph.activeLayer)
+                    if glyph and not glyph.isNull
+                    else ()
+                )
                 self.status.setText(
                     "Preview ready. Draw in Current Layer, or save SVG for an external vector editor."
+                    + ("\n" + links.preview([glyph.name]) if linked else "")
                 )
             except (ValueError, RuntimeError, TimeoutError) as error:
                 self.output.setPlainText("")

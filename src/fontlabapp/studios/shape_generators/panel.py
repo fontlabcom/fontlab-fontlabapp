@@ -8,6 +8,7 @@ from typing import Any
 
 from PythonQt import QtGui
 
+from fontlabapp.core import linked_metrics as links
 from fontlabapp.fontui import outline_generators_backends
 from fontlabapp.qt.help import set_help
 
@@ -51,6 +52,15 @@ FIELD_HELP = {
     "Use less than half the cap height.",
     "Side space": "Space in font units added to each side of the design width to set the advance.",
 }
+
+
+def _strips_change_extent(edits: list) -> bool:
+    for _, contour, strips, _ in edits:
+        old = [node.x for node in contour.nodes()]
+        new = [point[0] for strip in strips for point in strip]
+        if (min(old), max(old)) != (min(new), max(new)):
+            return True
+    return False
 
 
 class GeneratorPanel(Panel):
@@ -255,7 +265,18 @@ class GeneratorPanel(Panel):
                 self.plan.problems[0] if self.plan.problems else "Nothing to apply."
             )
         self.accepted = self.key
-        self.tool.say("Ready to apply the listed changes.")
+        # Sandblast cuts interior holes and Sansomatic excludes linked layers.
+        note = ""
+        if self.mode == "comb":
+            note = links.preview(
+                glyph.name
+                for glyph, layer, edits in self.plan.work
+                if links.formulas(layer) and _strips_change_extent(edits)
+            )
+        links.tooltip(self.tool.shell.status, ())
+        self.tool.say(
+            "Ready to apply the listed changes." + ("\n" + note if note else "")
+        )
 
     def ready(self) -> bool:
         return self.accepted is not None and self.build_plan()[2] == self.accepted
@@ -287,9 +308,12 @@ class GeneratorPanel(Panel):
             allow_bases=self.bases.isChecked(),
         )
         self.discard()
+        linked = result.get("linked", {})
+        links.tooltip(self.tool.shell.status, linked)
         self.tool.say(
             f"Made {plural(result['edits'], 'change')} on {plural(result['layers'], 'layer')}. "
             f"{result.get('pending_note', '')}"
+            + ("\n" + links.result(linked) if linked else "")
         )
 
     def chosen(self, name: str, layer: Any) -> None:

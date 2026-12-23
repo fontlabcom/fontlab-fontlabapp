@@ -7,6 +7,7 @@ operation. Exact whole-font Apply/Undo/Redo/save/reopen and selection-order nati
 qualification remain required; standalone tests are not that proof.
 """
 
+from dataclasses import replace
 from time import monotonic
 from typing import Any
 
@@ -25,6 +26,7 @@ from fontlabapp.contours.nodes.duplicator._write import (
     verify,
 )
 from fontlabapp.contours.nodes.duplicator.model import Mode, plan
+from fontlabapp.core import linked_metrics as links
 from fontlabapp.core.edit_guards import (
     pending_note,
     pending_updates,
@@ -72,12 +74,18 @@ def execute(
         raise ValueError(
             "Node duplication source, selection or context changed before history."
         )
+    linked = {}
     if result.operations:
-        attached = publish(before, result, staged, native, qt, deadline)
+        targets = {}
+        attached = publish(before, result, staged, native, qt, deadline, linked=targets)
         try:
             for row in result.layers:
                 check(deadline)
                 glyph, layer = before.bound[row.key]
+                target = targets.get(row.key)
+                if target is not None:
+                    links.shift(target, layer, tolerance=0)
+                    linked[str(glyph.name)] = target.formulas
                 _, facts, _ = read_layer(layer, glyph, deadline)
                 previous = next(f for f in before.metadata if f[0] == row.key)
                 if facts[:7] != previous[:7]:
@@ -101,6 +109,11 @@ def execute(
                         )
                     for node, expected in zip(actual, path.nodes, strict=True):
                         check(deadline)
+                        if target is not None:
+                            # Geometry was verified in glyph space. Keep the exact copy checks below.
+                            expected = replace(
+                                expected, x=node.position.x(), y=node.position.y()
+                            )
                         if expected.key in staged:
                             verify(node, expected)
                         else:
@@ -142,7 +155,9 @@ def execute(
         "pending_updates": queued,
         "pending_note": pending_note(queued),
     }
-    if report and (result.no_selection_message or result.skipped or queued):
+    if linked:
+        outcome["linked"] = linked
+    if report and (result.no_selection_message or result.skipped or queued or linked):
         from fontlabapp.contours.nodes.duplicator.ui import show_result
 
         show_result(outcome)

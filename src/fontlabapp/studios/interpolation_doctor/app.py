@@ -75,7 +75,7 @@ def _open_selection(studio: Doctor) -> None:
         studio.say(f"{APP}: {hint}")
         return
     try:
-        studio.views[0].__self__.run_check()
+        studio.views[0].__self__.run_check(opening=True)
         studio.show_glyph(names[0])
     except ERRORS as error:
         studio.say(f"{APP}: Could not display the selection. {error}")

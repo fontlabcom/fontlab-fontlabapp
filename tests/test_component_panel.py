@@ -402,3 +402,13 @@ def test_move_panel_reads_target_vfj_and_refuses_a_detached_preview(env, monkeyp
     with pytest.raises(ValueError, match="attachments changed"):
         panel.apply()
     assert not fld.history_events()
+
+    layer.metricsLeft = "=H"
+    tips = []
+    monkeypatch.setattr(panel.status, "setToolTip", tips.append)
+    panel.refresh()
+    assert "Linked sidebearings stay as they are: Aacute." in panel.status.text
+    mark["attached"] = True
+    panel.refresh()
+    assert not panel.apply_button.enabled
+    assert tips == ["Aacute", ""]

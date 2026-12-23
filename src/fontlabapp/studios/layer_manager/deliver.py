@@ -23,12 +23,15 @@ from typing import Any
 
 import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
 
+from fontlabapp.core import linked_metrics as links
+
 from .._kerning import Tool
 from .._kerning_ui import Panel, button, check, label as text_label
 from ._from_font import FromFontPanel, registered_fonts
 from ._modes import ModesPanel
 from ._shared import (
     Modules,
+    _copy_changes_x,
     apply_editor,
     displayed_selection,
     hline,
@@ -338,7 +341,6 @@ def deliver(
 
             def check(self, prepared: list[Any]) -> list[str]:
                 errors = []
-                codes = glyph_codes(target)
                 for layer, steps in prepared:
                     for job, removed, shapes, _, metrics in steps:
                         ids = {shape.id for shape in layer.shapes}
@@ -346,14 +348,11 @@ def deliver(
                             shape.id in ids for shape in removed
                         ):
                             errors.append(f"{job['name']}: shapes")
-                        if (
-                            any(
-                                getattr(layer, key) != value
-                                for key, value in metrics.items()
-                            )
-                            or codes.get(job["name"]) != job["unicodes"]
+                        if any(
+                            getattr(layer, key) != value
+                            for key, value in metrics.items()
                         ):
-                            errors.append(f"{job['name']}: metrics or Unicode")
+                            errors.append(f"{job['name']}: metrics")
                         points = next(
                             p
                             for master, _, _, _, p in job["layers"]
@@ -361,9 +360,20 @@ def deliver(
                         )
                         if anchors.anchor_points(layer) != points:
                             errors.append(f"{job['name']}: anchors")
-                return errors + glyph_creation.auto_changes(target, auto_before)
+                return errors
 
-        result = apply_editor(tool, title, work, Delivery(), allow_bases=consent)
+        def verify_delivery() -> list[str]:
+            # Glyph-level invariants must still hold after linked layers settle.
+            codes = glyph_codes(target)
+            return [
+                f"{job['name']}: Unicode"
+                for job in ready
+                if codes.get(job["name"]) != job["unicodes"]
+            ] + glyph_creation.auto_changes(target, auto_before)
+
+        result = apply_editor(
+            tool, title, work, Delivery(), allow_bases=consent, verify=verify_delivery
+        )
         if result is None:
             raise RuntimeError(refusal_text(tool))
         return {
@@ -372,6 +382,7 @@ def deliver(
             "created": len(made.glyphs),
             "glyphs": len(ready),
             "layers": result["layers"],
+            "linked": result["linked"],
             "unicode_changes": [j["name"] for j in ready if j["unicode_changes"]],
         }
     except (ValueError, RuntimeError, TimeoutError) as error:
@@ -448,7 +459,7 @@ class DeliverGlyphsPanel(Panel):
             line,
             "Use selection as source",
             self.contain(self.capture),
-            "Captures the glyphs selected in the current Font window as the source. Then activate a different destination font.",
+            "Uses the selected glyphs as the source. Then activate a different destination font.",
         )
         self.preview_button = button(
             self.widget,
@@ -550,6 +561,21 @@ class DeliverGlyphsPanel(Panel):
             else []
         )
         count = sum(not job["note"] for job in jobs)
+        note = links.preview(
+            job["name"]
+            for job in jobs
+            if not job["note"]
+            for master, _, _, layer, _ in job["layers"]
+            if links.formulas(layer)
+            and _copy_changes_x(
+                layer,
+                target.findName(job["name"]).findLayer(master)
+                if job["existing"]
+                else None,
+            )
+        )
+        if note:
+            more.append(note)
         self.status.setText("\n".join([
             f"{count} glyph{'s' if count != 1 else ''} to deliver · {len(jobs) - count} kept",
             *warnings[:8], *more]))  # fmt: skip
@@ -570,6 +596,11 @@ class DeliverGlyphsPanel(Panel):
             self.preview()
             text = f"Delivered {result['glyphs']} glyphs in {result['layers']} layers; {result['created']} added." + (
                 " · " + result["pending_note"] if result.get("pending_note") else "")  # fmt: skip
+            linked = result.get("linked", {})
+            links.tooltip(self.status, linked)
+            links.tooltip(self.tool.shell.status, linked)
+            if linked:
+                text += "\n" + links.result(linked)
             self.status.setText(text)
             self.tool.say(text)
         except (ValueError, RuntimeError, TimeoutError) as error:

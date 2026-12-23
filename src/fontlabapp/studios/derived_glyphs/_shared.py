@@ -18,6 +18,7 @@ from typing import Any
 from PythonQt import QtCore, QtGui
 
 import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
+from fontlabapp.core import linked_metrics as links
 from fontlabapp.core.scripting import derived_glyphs_backends
 from fontlabapp.core.sharing import sharing_operation
 from fontlabapp.qt.help import set_help
@@ -378,8 +379,14 @@ class PlanPanel(Panel):
             return False
         self.facts = None
         self.refresh()
-        self.say(result_note(self.result_text(result), result))
+        self.say_result(result_note(self.result_text(result), result), result)
         return True
+
+    def say_result(self, text: str, result: dict[str, Any]) -> None:
+        linked = result.get("linked", {})
+        self.say(f"{text} {links.result(linked)}".strip())
+        links.tooltip(self.status, linked)
+        links.tooltip(getattr(self.tool.shell, "status", None), linked)
 
     def say(self, text: str) -> None:
         self.status.setText(text)

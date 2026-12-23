@@ -8,6 +8,7 @@ from typing import Any
 import fontlabapp.contours.angularizzle.settings as prefs
 from fontlabapp import _native
 from fontlabapp.contours.angularizzle.session import Session
+from fontlabapp.core import linked_metrics as links
 
 QtCore, QtGui = _native("PythonQt").QtCore, _native("PythonQt").QtGui
 
@@ -111,9 +112,12 @@ class AngularizzleDialog(QtGui.QDialog):
                 str(self.plane_input.text), self.detail_input.isChecked()
             ):
                 return
-            self.status.setText(
+            linked = getattr(self._backend, "linked", {})
+            message = (
                 "Processed. Process again uses opening paths; Cancel restores them."
             )
+            self.status.setText(f"{message} {links.result(linked)}".strip())
+            links.tooltip(self.status, linked)
             try:
                 prefs.save(
                     self.preferences,

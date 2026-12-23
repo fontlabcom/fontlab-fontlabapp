@@ -143,14 +143,19 @@ class Staged:
         return tuple(getattr(layer, "id", id(layer)) for layer in layers)
 
     def ready(self) -> bool:
-        return (
+        if not (
             self.request is not None
             and self.panel.table.proxy.rowCount() == len(self.accepted[1])
             and self.accepted[2] == self.draft()
             and any(
                 row.plan is not None and row.plan.changed for row in self.accepted[1]
             )
-        )
+        ):
+            return False
+        try:
+            return self.panel.names() == self.request[2]
+        except ValueError:
+            return False
 
     def apply(self) -> bool:
         if not self.ready():

@@ -661,6 +661,9 @@ def _tab(fa, title, **kwargs):
     tab = fa.tabs.TAB_CLASSES[title](fa.studio, **kwargs)
     fa.qt.owned.append(NS(close=tab.widget.deleteLater))
     fa.studio.reload()
+    if title == "Unreferenced":
+        fa.shell.tabs.addTab(tab.widget, title)
+        fa.shell.tabs.setCurrentWidget(tab.widget)
     return tab
 
 
@@ -718,6 +721,67 @@ def test_menu_when_opened_then_selection_and_unreferenced_results(
     assert missing_help(shell.widget) == []
 
 
+def test_unreferenced_when_hidden_then_defer_scan_until_next_visit(studio_qt, world):
+    from unittest.mock import Mock
+
+    from PySide6.QtWidgets import QPushButton, QTableView
+    from fontlabapp.studios.font_audit import practical
+
+    backends = Backends(world)
+    report = backends.unreferenced = Mock(wraps=backends.unreferenced)
+    shell = practical.show(
+        package=lambda: world.current,
+        preview=lambda *_: None,
+        backends=lambda: backends,
+    )
+    studio_qt.owned.append(shell)
+    shell.refresh_button.click()
+    report.source_values.assert_not_called()
+    report.unreferenced.assert_not_called()
+    shell.tabs.setCurrentIndex(4)
+    table = shell.tabs.currentWidget().findChild(QTableView)
+    select = next(
+        b
+        for b in shell.tabs.currentWidget().findChildren(QPushButton)
+        if b.text() == "Select in Font window"
+    )
+    assert table.model().rowCount() == 2 and select.isEnabled()
+    shell.tabs.setCurrentIndex(0)
+    shell.tabs.setCurrentIndex(4)
+    report.unreferenced.assert_called_once()
+    shell.tabs.setCurrentIndex(0)
+    report.reset_mock()
+    backends.rows.pop()
+    shell.refresh_button.click()
+    report.source_values.assert_not_called()
+    report.unreferenced.assert_not_called()
+    assert table.model().rowCount() == 0 and not select.isEnabled()
+    shell.tabs.setCurrentIndex(4)
+    assert table.model().rowCount() == 1 and select.isEnabled()
+    backends.rows.clear()
+    shell.refresh_button.click()
+    assert report.unreferenced.call_count == 2
+    assert table.model().rowCount() == 0 and not select.isEnabled()
+
+
+def test_refresh_when_on_overview_then_help_explains_csv_scope_reset(fa):
+    from PySide6.QtWidgets import QComboBox
+
+    fa.shell.tabs.setCurrentIndex(1)
+    scope = fa.shell.tabs.currentWidget().findChild(QComboBox)
+    assert scope.currentIndex() == 1
+    fa.world.selected = {"A"}
+    scope.setCurrentIndex(0)
+    scope.setCurrentIndex(1)
+    assert scope.currentText() == "Selected glyphs (1)"
+    fa.shell.tabs.setCurrentIndex(0)
+    fa.shell.refresh_button.click()
+    assert scope.currentText() == "All glyphs"
+    help_text = fa.shell.refresh_button.statusTip()
+    assert "any tab" in help_text and "resets the CSV scope" in help_text
+    assert "All glyphs" in help_text and "two or more" in help_text
+
+
 def test_show_when_opened_then_six_tabs_in_order(fa):
     titles = [
         fa.shell.tabs.tabText(i).replace("&&", "&")
@@ -744,7 +808,10 @@ def test_overview_tab_when_refreshed_then_cards_metrics_and_labels(fa):
     assert tab.subtitle.text() == "Fake Sans · 1000 units per em · current master Bold"
     assert [r[0] for r in tab.metrics.rows] == ["Regular", "Bold"]
     assert tab.metrics.rows[1][2] == ("760.5", "700", "500.25", "-250", 1)
-    assert tab.note.text().startswith("Composites: a component on any master.")
+    for text in (tab.note.text(), tab.note.statusTip()):
+        assert "Composites: a component on any master." in text
+        assert "no contours and no components on the current master" in text
+    assert "Empty tab checks contours only" in tab.note.statusTip()
     assert [r[0] for r in tab.marks_table.rows][:2] == ["Unmarked", "Red (hue 4°)"]
     tab.mark_chosen("Red (hue 4°)")
     assert fa.world.selections[-1] == (["A", "a"], 7)

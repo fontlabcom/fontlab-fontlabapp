@@ -21,6 +21,7 @@ from math import radians, tan
 from typing import Any, NamedTuple
 
 import fontlabapp.fontui as fontui
+from fontlabapp.core import linked_metrics as links
 from fontlabapp.studios._kerning_ui import get
 
 from . import APP, model
@@ -66,10 +67,7 @@ def edges(layer: Any) -> tuple[float, float] | None:
 
 
 def has_metrics_link(layer: Any) -> bool:
-    return any(
-        str(getattr(layer, field, "") or "")
-        for field in ("metricsLeft", "metricsRight", "metricsWidth")
-    )
+    return bool(links.formulas(layer))
 
 
 def italic_edges(layer: Any, angle: float, pivot: float) -> tuple[float, float] | None:

@@ -82,6 +82,14 @@ def layer_box(layer: Layer) -> tuple[float, float, float, float] | None:
     return (min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys))
 
 
+def extent_changed(before: Layer, after: Layer) -> bool:
+    """Compare horizontal ink bounds, including components, in glyph space."""
+    old, new = layer_box(before), layer_box(after)
+    if old is None or new is None:
+        return old != new
+    return abs(old[0] - new[0]) > 1e-9 or abs(old[2] - new[2]) > 1e-9
+
+
 def origin_of(layer: Layer, choice: int) -> tuple[float, float] | None:
     """The transform origin for ``ORIGINS[choice]``; None when a box is needed but the layer is empty."""
     if choice == 2:
@@ -208,6 +216,12 @@ def _selection_problem(
 
 
 def selection_changes(layer: Layer, lin: Affine) -> list[Change]:
+    """Return only edits for callers expecting a list."""
+    plan = selection_plan(layer, lin)
+    return [] if isinstance(plan, str) else plan
+
+
+def selection_plan(layer: Layer, lin: Affine) -> list[Change] | str:
     """Rotate or reflect the selected nodes and components about the selection centre."""
     entries, components = [], []
     for s, shape in enumerate(layer.shapes):
@@ -240,7 +254,9 @@ def selection_changes(layer: Layer, lin: Affine) -> list[Change]:
     points = [apply(layer.shapes[s].matrix, n.x, n.y) for s, _, _, n in entries]
     points += [p for s in components for p in corners(layer.shapes[s])]
     if not points:
-        return []
+        if components:
+            return "The selected components have no bounds."
+        return "Select nodes in the Glyph window first."
     xs, ys = [p[0] for p in points], [p[1] for p in points]
     centre = ((min(xs) + max(xs)) / 2.0, (min(ys) + max(ys)) / 2.0)
     matrix = selection_matrix(lin, centre)
@@ -256,7 +272,9 @@ def selection_changes(layer: Layer, lin: Affine) -> list[Change]:
             for s in components
         ]
     if not steps:
-        return []
+        if is_identity(lin):
+            return "Choose an angle other than zero or a full turn."
+        return "The selected nodes stay in place about the selection centre."
     return [Change("selected geometry", f"{len(entries)} nodes, {len(components)} components",
                    f"centre {centre[0]:g}, {centre[1]:g}", tuple(steps))]  # fmt: skip
 

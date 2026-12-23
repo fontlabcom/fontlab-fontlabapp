@@ -170,6 +170,8 @@ def round_changes(
 class RoundEditor(outline_writer.Editor):
     """Move nodes in place; set component offsets and keep their matrix."""
 
+    readback_tolerance = 0.01
+
     def prepare(self, layer: Any, edits: list[Any]) -> list[Any]:
         """Prepare native points before the shared history starts."""
         steps = []
@@ -246,6 +248,15 @@ class RoundCoordinates(outline_panel.panel_type()):
         self.add_row("Grid", self.grid, self.anchors, self.offsets)
         self.watch(self.anchors.toggled)
         self.watch(self.offsets.toggled)
+
+    def changes_x(self, edits: list[Any]) -> bool:
+        """Whether the planned operation can change horizontal bounds."""
+        for step in edits:
+            if step[0] == "nodes" and any(n.x != x for n, x, _ in step[1]):
+                return True
+            if step[0] == "offset" and step[1].transform.dx() != step[2][0]:
+                return True
+        return False
 
     def planner(self) -> outline_writer.Planner:
         grid, offsets = int(self.grid.value), self.offsets.isChecked()

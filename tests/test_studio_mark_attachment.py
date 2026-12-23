@@ -105,6 +105,13 @@ class Layer:
         self.log.append(("layer changed", self.glyph, self.master))
 
     def update(self):
+        if getattr(self, "metricsLeft", ""):
+            dx = -min(shape.transform.dx() for shape in self.shapes)
+            for shape in self.shapes:
+                shape.transform.translate(dx, 0)
+            for pin in self.anchors:
+                pin.point = Point(pin.point.x() + dx, pin.point.y())
+            self.advanceWidth += dx
         return True
 
 
@@ -739,6 +746,24 @@ def test_align_when_filter_hides_rows_then_apply_requires_clear_filter(opened):
     assert app.history.calls == []
     panel.grid.filter_box.clear()
     assert panel.apply_button.isEnabled()
+
+
+def test_align_when_linked_and_filtered_then_warning_precedes_preview(opened):
+    pkg = package()
+    pkg.layer("a", "Regular").anchors[0].point = Point(50, 500)
+    pkg.layer("aacute", "Regular").metricsLeft = "=a"
+    app = opened(pkg, selection=("aacute",))
+    panel = app.panels["Align by anchor"]
+    panel.grid.filter_box.setText("absent")
+    assert panel.count.text().splitlines() == [
+        "Clear Filter before Apply; hidden changes would be written.",
+        "Linked sidebearings stay as they are: aacute.",
+    ]
+    assert not panel.apply_button.isEnabled()
+    panel.grid.filter_box.clear()
+    assert panel.apply()
+    assert offsets(pkg, "aacute", "Regular") == [("a", 50, 0), ("acutecomb", 0, 500)]
+    assert "aacute keeps its linked sidebearings (=a)." in app.tool.status
 
 
 def _base_of_auto(app):

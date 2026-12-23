@@ -104,6 +104,8 @@ def changes(
 class RetractEditor(writer.Editor):
     """Move existing handles; read exact coordinates back after the write."""
 
+    readback_tolerance = 0.0
+
     def write(self, layer: Any, steps: list[Any]) -> None:
         for targets in steps:
             for node, x, y in targets:

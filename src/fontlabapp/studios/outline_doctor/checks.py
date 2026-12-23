@@ -38,7 +38,7 @@ CHECKS: tuple[Check, ...] = (
           fixes.plan_extremes, fixes.write_extremes, fixes.verify_counts, structural=True, scope="all",
           bases=True, columns=("Contour", "Now", "Adds")),
     Check("delete_close_points", "Delete Close Points", "Points", "delete close points", "Delete Close Points.py",
-          fixes.plan_close, fixes.write_close, fixes.verify_close, structural=True, scope="all", bases=True,
+          fixes.plan_close, fixes.write_close, fixes.verify_close, readback_tolerance=0.0, structural=True, scope="all", bases=True,
           options=(Option("distance", "Distance up to", "spin", 5.0, 0.01, 1000.0, 2, " units"),),
           columns=("Contour", "Segments", "Fix")),
     Check("round_coordinates", "Round Coordinates", "Points", "round coordinates", "Round Coordinates.py",

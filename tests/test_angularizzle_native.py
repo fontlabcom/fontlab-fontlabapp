@@ -175,6 +175,18 @@ class Layer:
     def update(self):
         if self.fail_update:
             raise RuntimeError("update failed")
+        if self.metricsLeft:
+            dx = 268 - min(
+                shape.transform.map(node.position).x()
+                for shape in self.shapes
+                for contour in shape.contours
+                for node in contour.nodes()
+            )
+            for shape in self.shapes:
+                shape.transform.tx += dx
+            for pin in self.anchors:
+                pin.point = Point(pin.point.x() + dx, pin.point.y())
+            self.advanceWidth += dx
         return True
 
 
@@ -933,3 +945,38 @@ def test_untouched_singular_component_transform_does_not_narrow_source_scope(hos
     session.process("80", True)
     session.cancel()
     assert host.layer.shapes[1] is component and component.transform.scale == 0
+
+
+def test_linked_apply_repeat_and_cancel_preserve_fences(host):
+    host.layer.metricsLeft = "=H"
+    host.layer.anchors.append(NS(id=identity(), name="bottom", point=Point(22, 0)))
+    session = Session(host.backend)
+    assert session.process("100", True)
+    assert host.layer.shapes[1].transform.tx == 268
+    assert host.layer.anchors[0].point.x() == 290
+    assert host.layer.advanceWidth == 868
+    assert session.process("100", True)
+    assert session.cancel()
+    assert not host.backend.poisoned
+
+
+@pytest.mark.parametrize("damage", ["metadata", "component", "anchor", "node"])
+def test_linked_angularizzle_rejects_independent_damage(host, damage):
+    host.layer.metricsLeft = "=H"
+    host.layer.anchors.append(NS(id=identity(), name="bottom", point=Point(22, 0)))
+    session = Session(host.backend)
+
+    def corrupt():
+        if damage == "metadata":
+            host.layer.shapes[0].shapeData.note = "lost"
+        elif damage == "component":
+            host.layer.shapes[1].transform.tx += 1
+        elif damage == "anchor":
+            host.layer.anchors[0].point = Point(0, 0)
+        else:
+            host.layer.shapes[0].contours[0].nodes()[0].position = Point(0, 1)
+
+    host.native.UpdateAll = corrupt
+    with pytest.raises(NativeAdapterError, match="verification"):
+        session.process("100", True)
+    assert host.backend.poisoned

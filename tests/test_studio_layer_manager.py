@@ -833,6 +833,7 @@ def test_selection_skips_and_reports_undisplayed_slots(opened, panel, visible) -
 def test_twins_when_opened_then_copy_and_kept_rows_without_writing(opened):
     app = opened(history_type=lambda shell: Forbidden())
     panel = copy_mode(app, "Twins")
+    assert "Only rows marked for copying" in panel.apply_button.toolTip()
     assert rows(panel) == [
         ("A", "Bold", ("Regular", "Bold", "copy")),
         ("C", "Bold", ("Regular", "Bold", "copy")),
@@ -870,6 +871,55 @@ def test_twins_when_copied_then_one_step_retains_removed_components(
     assert [s.cloned_from for s in target.shapes] == pkg.layer("D", "Regular").shapes
     assert text(panel.status) == "Copied 1 layers."
     assert len(pkg.layer("D", "Regular").shapes) == 1
+
+
+def _restore_link(layer):
+    if layer.metricsLeft:
+        for shape in layer.shapes:
+            m = shape.transform
+            shape.transform = qt().QtGui.QTransform(
+                m.m11(), m.m12(), m.m21(), m.m22(), m.m31() + 15, m.m32()
+            )
+        for pin in layer.anchors:
+            point = pin.point
+            pin.point = qt().QtCore.QPointF(point.x() + 15, point.y())
+        layer.advanceWidth += 15
+    return True
+
+
+def test_twins_when_target_link_reapplies_then_keep_metrics_and_report_shift(opened):
+    app = opened(selection=["A"])
+    target = app.pkg.layer("A", "Bold")
+    target.metricsLeft = "=H"
+    target.update = lambda: _restore_link(target)
+    panel = copy_mode(app, "Twins")
+    panel.switches[3].setChecked(False)
+    panel.switches[0].setChecked(False)
+    panel.switches[1].setChecked(False)
+    assert "sidebearings" not in text(panel.status)
+    panel.switches[0].setChecked(True)
+    assert "Linked sidebearings stay as they are: A." in text(panel.status)
+    panel.press()
+    assert target.anchors[0].point.x() == 315
+    assert target.advanceWidth == 665
+    assert "A keeps its linked sidebearings (=H)." in text(panel.status)
+    assert panel.status.toolTip() == "A"
+
+
+def test_twins_when_linked_anchor_drifts_vertically_then_show_undo(opened):
+    app = opened(selection=["A"])
+    app.pkg.layer("A", "Regular").metricsLeft = "=H"
+    target = app.pkg.layer("A", "Bold")
+
+    def drift():
+        _restore_link(target)
+        target.anchors[0].point = qt().QtCore.QPointF(315, 701)
+        return True
+
+    target.update = drift
+    panel = copy_mode(app, "Twins")
+    panel.press()
+    assert "Edit > Undo" in text(panel.status)
 
 
 def test_twins_when_options_change_then_original_refusals(opened):
@@ -1095,6 +1145,7 @@ def test_backups_when_master_locked_or_rename_kept_then_refused_and_names_restor
 def test_intermediate_when_added_then_location_layers_in_one_step_not_master(opened):
     app = opened()
     panel = app.panels["Intermediate"]
+    assert text(panel.apply_button) == "Add layers"
     assert (
         list(panel.axis_controls) == ["wt"] and panel.axis_controls["wt"].value() == 500
     )
@@ -1176,6 +1227,8 @@ def test_cleanup_when_ticked_by_kind_then_one_step_deletes_and_retains(
     )
     app = opened(extra_package(), selection=["A"])
     panel = cleanup(app, "Delete ticked")
+    assert text(panel.apply_button) == "Delete ticked"
+    assert "Delete ticked" in panel.none_button.statusTip()
     assert rows(panel) == [
         ("A", "mask.Regular", ("mask.Regular", "mask", 1, "")),
         ("A", "Regular backup v1", ("Regular backup v1", "backup", 0, "")),
@@ -1229,6 +1282,7 @@ def test_cleanup_when_layers_change_after_ticking_then_original_refusal(opened):
 def test_empty_when_listed_then_deletes_in_one_step_and_skips_shown(opened):
     app = opened(extra_package(), selection=["A", "B"])
     panel = cleanup(app, "Empty layers")
+    assert text(panel.apply_button) == "Delete empty layers"
     glyph = app.pkg.glyphs["A"]
     glyph.layers.append(Layer(glyph, "blank", master=False))
     panel.reselect()
@@ -1302,6 +1356,7 @@ def test_deliver_when_previewed_and_delivered_then_only_destination_written_in_o
 ):
     app, destination, made = deliver_app(opened)
     panel = deliver_mode(app, "Deliver glyphs")
+    assert panel.source_button.toolTip() == "Uses the selected glyphs as the source."
     assert (
         text(panel.subtitle)
         == "2 source glyphs · activate a destination Font window, then Preview"
@@ -1339,6 +1394,33 @@ def test_deliver_when_previewed_and_delivered_then_only_destination_written_in_o
     assert [la.advanceWidth for la in delivered.layers] == [600, 650]
     assert delivered.unicode == 0x41
     assert text(panel.status) == "Delivered 1 glyphs in 2 layers; 1 added."
+
+
+@pytest.mark.parametrize("lose_unicode", [False, True])
+def test_deliver_when_link_copied_then_allow_shift_but_verify_unicode(
+    opened, monkeypatch, lose_unicode
+):
+    app, destination, _ = deliver_app(opened, selection=("A",))
+    for layer in app.pkg.glyphs["A"].layers:
+        layer.metricsLeft = "=H"
+
+    def update(layer):
+        if lose_unicode:
+            layer.glyph.unicode = 0
+        return _restore_link(layer)
+
+    monkeypatch.setattr(Layer, "update", update)
+    panel = deliver_mode(app, "Deliver glyphs")
+    app.active.package = destination
+    panel.preview()
+    assert "Linked sidebearings stay as they are: A." in text(panel.status)
+    panel.press()
+    if lose_unicode:
+        assert "Unicode" in text(panel.status) and "Edit > Undo" in text(panel.status)
+    else:
+        assert destination.layer("A", "Regular").advanceWidth == 615
+        assert "A keeps its linked sidebearings (=H)." in text(panel.status)
+        assert panel.status.toolTip() == "A"
 
 
 def test_deliver_when_same_font_stale_or_reloaded_then_original_refusals(opened):
@@ -1867,7 +1949,7 @@ def test_intermediate_keeps_pending_note_in_both_status_lines(opened):
     app.backends.guards.pending_updates = lambda: (1, 2)
     panel = app.panels["Intermediate"]
     panel.press()
-    assert "queued updates for 2 glyphs" in text(panel.status)
+    assert "modification dates of 2 other glyphs" in text(panel.status)
     assert text(panel.status) == app.tool.status
 
 

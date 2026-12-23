@@ -20,8 +20,8 @@ from typing import Any
 from PythonQt import QtGui
 
 import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
+from fontlabapp.core import linked_metrics as links
 from fontlabapp.core.scripting import component_studio_backends
-
 from fontlabapp.qt.help import set_help
 
 from .._kerning import NO_FONT, Tool
@@ -79,6 +79,18 @@ def fingerprint(plan: Any) -> tuple:
     return rows, work
 
 
+def _linked_targets(editor: Any, work: list, *, preview: bool = False) -> dict[str, tuple[str, ...]]:
+    """Replacing a base can change the ink bounds even at the same offset."""
+    from .replace import ReplaceEditor
+
+    writer = backends().components
+    if preview and isinstance(editor, writer.MoveEditor):
+        return writer.linked_offsets(work)
+    if isinstance(editor, (writer.MoveEditor, ReplaceEditor)):
+        return links.for_work(work)
+    return {}
+
+
 def write(tool: Tool, title: str, work: list, editor: Any) -> dict | None:
     """Write ``work`` with ``editor`` as ONE ``tool.shell.history`` step titled ``title``.
 
@@ -88,19 +100,20 @@ def write(tool: Tool, title: str, work: list, editor: Any) -> dict | None:
     status line says why); a read-back gap is reported with the shared
     ``unstored_error`` text.
     """
-    settle = backends().components.settle
+    writer = backends().components
     glyphs = list({glyph.name: glyph for glyph, _, _ in work}.values())
     layers = [layer for _, layer, _ in work]
     prepared = [(layer, editor.prepare(layer, edits)) for _, layer, edits in work]
     retain = [item for _, steps in prepared for item in editor.retain(steps)]
 
-    def mutate() -> None:
-        for layer, steps in prepared:
-            editor.write(layer, steps)
-            settle(layer)
-
+    linked = _linked_targets(editor, work)
+    mutate, read_back = writer.write_checks(
+        editor,
+        prepared,
+        linked_geometry=bool(linked),
+    )
     committed = tool.shell.history(title, glyphs, mutate, layers=layers, retain=retain,
-                                   read_back=lambda: editor.check(prepared))  # fmt: skip
+                                   read_back=read_back)  # fmt: skip
     if committed is None:
         return None
     return {
@@ -108,6 +121,7 @@ def write(tool: Tool, title: str, work: list, editor: Any) -> dict | None:
         "layers": len(work),
         "pending_note": committed.pending_note,
         "mismatches": list(committed.mismatches),
+        "linked": linked,
     }
 
 
@@ -221,7 +235,7 @@ class ComponentPanel(Panel):
         problem = self.preview_problem(len(self.plan.rows)) if self.plan.work else ""
         self.apply_button.setEnabled(bool(self.plan.work) and not self.problem and not problem)
         if self.glyphs:
-            self.count.setText(problem or self.problem or self.status_text(self.plan))
+            self.count.setText(self.status_text(self.plan, problem))
 
     def glyph_names(self) -> list[str]:
         """Glyphs the tab works on: the Font window selection."""
@@ -328,14 +342,16 @@ class ComponentPanel(Panel):
         self.apply_button.setEnabled(
             bool(plan.work) and not problem and not preview_problem
         )
-        self.count.setText(
-            (problem or preview_problem or self.status_text(plan))
-            if self.glyphs
-            else ""
-        )
+        self.count.setText(self.status_text(plan, preview_problem) if self.glyphs else "")
 
-    def status_text(self, plan: Any) -> str:
-        text = self.summary(plan)
+    def status_text(self, plan: Any, preview_problem: str = "") -> str:
+        if self.problem:
+            return preview_problem or self.problem
+        text = preview_problem or self.summary(plan)
+        if plan.work and (
+            note := links.preview(_linked_targets(self.editor(), plan.work, preview=True))
+        ):
+            text += "\n" + note
         return text
 
     def cells(self, change: Any) -> tuple[str, ...]:
@@ -402,8 +418,13 @@ class ComponentPanel(Panel):
                 text = f"{title}. {history.unstored_error(result['mismatches'])}"
             else:
                 text = f"{title}. {self.done_text(result, plan)}"
+                if note := links.result(result["linked"]):
+                    text += "\n" + note
             self.after_apply()
             self.tool.say(text)
+            links.tooltip(
+                self.tool.shell.status, () if result["mismatches"] else result["linked"]
+            )
             return True
 
         return bool(self.run(run))

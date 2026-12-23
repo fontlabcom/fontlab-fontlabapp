@@ -29,7 +29,7 @@ from ..transform_studio.tabs import (
 )
 from .checks import TABS, in_tab
 from .model import Check, Option, plural
-from .session import Row, _only_attached
+from .session import Row, _only_attached, linked_preview
 
 COLUMNS = ("Glyph", "Master", "Item", "Now", "After", "Note")
 COMPATIBLE_LABEL = "Keep masters compatible"
@@ -307,10 +307,12 @@ class FixTab(CheckTab):
         if self.fix_button is not None:
             self.fix_button.setEnabled(self.targets.valid and not only_attached)
         edits = sum(len(row.edits) for row in rows)
+        note = linked_preview(rows)
         self.studio.say(
             ALL_ATTACHED
             if only_attached
             else f"Preview shows {plural(edits, 'change')} across {plural(len(rows), 'layer')}. The font is unchanged."
+            + (f"\n{note}" if note else "")
         )
         if names:
             self.studio.show_glyph(names[0])

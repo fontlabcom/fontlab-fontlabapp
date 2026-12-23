@@ -23,6 +23,7 @@ from collections.abc import Callable, Sequence
 from typing import Any, NamedTuple
 
 import fontlabapp.fontui as fontui
+from fontlabapp.core import linked_metrics as links
 from fontlabapp.core import scripting, sharing
 from fontlabapp.studios._kerning_ui import get
 
@@ -87,6 +88,14 @@ def _movable_selection(
     return snap._replace(shapes=tuple(shapes)), tuple(omitted)
 
 
+def no_change(rows: Sequence[Row]) -> str:
+    """Keep distinct planner explanations when there is nothing to write."""
+    return (
+        " ".join(dict.fromkeys(r.note for r in rows if r.note and not r.steps))
+        or "no change."
+    )
+
+
 def _selection() -> list[str]:
     from fontlabapp.core.scripting import names_selected_names
 
@@ -123,6 +132,7 @@ class Studio:
     def say(self, text: str) -> None:
         self.status = text
         self.shell.set_status(text)
+        links.tooltip(getattr(self.shell, "status", None), ())
 
     # Reads -----------------------------------------------------------------
     def font(self) -> Any:
@@ -315,7 +325,7 @@ class Studio:
         ]
         if not pending:
             self.say(
-                f"{app}: no change."
+                f"{app}: {no_change(rows)}"
                 + (" Skipped: " + " ".join(skipped) if skipped else "")
             )
             self._refresh()
@@ -346,6 +356,7 @@ class Studio:
                 )
             return problems
 
+        links.tooltip(getattr(self.shell, "status", None), ())
         committed = self.shell.history(
             label,
             glyphs,
@@ -364,8 +375,16 @@ class Studio:
                 + "; ".join(mismatches)
                 + f". Some changes may remain. Use Edit > Undo. {ROUNDING_NOTE}"
             )
-        elif skipped:
-            self.say(f"{self.shell_status()} Skipped: " + " ".join(skipped))
+        else:
+            linked = {
+                row.glyph: want.formulas
+                for row, want in zip(pending, expected)
+                if want.formulas
+            }
+            if linked or skipped:
+                note = " Skipped: " + " ".join(skipped) if skipped else ""
+                self.say(f"{self.shell_status()}{note} {links.result(linked)}".strip())
+                links.tooltip(getattr(self.shell, "status", None), linked)
         if self.preview is not None:
             self.preview.set_overlay(None)
             self.preview.refresh()

@@ -167,6 +167,7 @@ class RemoveEditor(outline_writer.Editor):
 class DeleteDuplicateContours(outline_panel.panel_type()):
     """Tolerance plus master scope; one row per duplicate."""
 
+    MAY_CHANGE_X = False
     TITLE, KEY, ACTION, DONE, UNIT = TITLE, KEY, "Delete", "Deleted", "contour"
     HEADERS: tuple[str, ...] = ("Glyph · master", "Contour", "Repeats", "Action")
     STRUCTURAL = True

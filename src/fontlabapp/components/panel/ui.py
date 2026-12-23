@@ -26,6 +26,7 @@ from fontlabapp.components.panel.model import (
     muted,
     readable_palette,
 )
+from fontlabapp.core import linked_metrics as links
 from fontlabapp.qt.compact import _pack_form, panel_footer, panel_root
 from fontlabapp.qt.help import panel_help, set_help
 from fontlabapp.qt.tables.items import _change_item
@@ -251,7 +252,18 @@ class ComponentPanel(QtGui.QDialog):
             and any(row.new == scripting.ATTACHED_NOTE for _, row in plan.rows)
         ):
             problem = scripting.ALL_ATTACHED
-        self.status.setText(problem or self.summary(plan))
+        text = problem or self.summary(plan)
+        linked = {}
+        if (
+            not problem
+            and plan.work
+            and isinstance(self.editor(), component_writer.MoveEditor)
+        ):
+            linked = component_writer.linked_offsets(plan.work)
+        links.tooltip(self.status, linked)
+        if linked:
+            text += "\n" + links.preview(linked)
+        self.status.setText(text)
 
     def summary(self, plan: component_writer.Plan) -> str:
         """Status line when Apply is possible, or when nothing is to do."""
@@ -340,6 +352,10 @@ class ComponentPanel(QtGui.QDialog):
         )
         queued = result.get("pending_note", "")
         note += f" · {queued}" if queued else ""
+        linked = result.get("linked", {})
+        links.tooltip(self.status, linked)
+        if linked:
+            note += "\n" + links.result(linked)
         self.status.setText(
             f"{self.DONE} {component_writer.plural(result['edits'], 'component')} "
             f"on {component_writer.plural(result['layers'], 'layer')}{note}"

@@ -519,6 +519,8 @@ def ss(studio_qt, monkeypatch):  # noqa: F811
             )
         )
         mutate()
+        for layer in layers:
+            layer.update()
         problems = tuple(kwargs["read_back"]()) if kwargs.get("read_back") else ()
         return SimpleNamespace(pending_note="", mismatches=problems)
 
@@ -588,7 +590,8 @@ def test_show_when_built_then_three_tabs(ss):
 
 def test_transform_tab_when_preview_then_ghost_and_apply_labelled(ss):
     t = tab(ss, 0)
-    t.glyphs_field.setText("A")
+    replace_text(t.glyphs_field, "A")
+    assert t.targets.original is None
     t.scale_x.setValue(150)
     t.origin.setCurrentIndex(2)
     click(t, "Preview transform")
@@ -620,7 +623,8 @@ def test_transform_tab_when_hinted_then_refused_then_opt_in(ss):
 
 def test_slant_tab_when_italic_and_smart_then_labelled_steps(ss):
     t = tab(ss, 1)
-    t.glyphs_field.setText("A")
+    replace_text(t.glyphs_field, "A")
+    assert t.targets.original is None
     t.refresh()
     assert t.italic.text() == "Italic angle (-12°)" and t.italic.isEnabled()
     t.italic.click()
@@ -751,7 +755,8 @@ def test_reflection_when_mark_detaches_after_preview_then_require_new_preview(
 
 def test_rotate_tab_when_presets_and_reflections_then_selection_moves(ss):
     t = tab(ss, 2)
-    t.glyphs_field.setText("A")
+    replace_text(t.glyphs_field, "A")
+    assert t.targets.original is None
     click(t, "Preview rotation")
     assert ss.commits == [] and overlays(ss)[-1] is not None
     click(t, "Rotate")
@@ -768,7 +773,8 @@ def test_rotate_tab_when_presets_and_reflections_then_selection_moves(ss):
 
 def test_tabs_when_master_row_selection_and_hints_then_follow(ss):
     t = tab(ss, 0)
-    t.glyphs_field.setText("A")
+    replace_text(t.glyphs_field, "A")
+    assert t.targets.original is None
     t.master_box.setCurrentIndex(1)
     assert ss.studio.master == "Bold" and ("load", "A", "Bold") in ss.preview.calls
     t.row_chosen("O", "Regular")
@@ -894,3 +900,116 @@ def test_hinted_opt_in_distinguishes_editing_from_removal(ss):
     help_text = tab(ss, 0).allow_hinted.statusTip()
     assert "PostScript" in help_text and "TrueType" in help_text
     assert "without removing" in help_text
+
+
+def linked_glyph(pkg):
+    pkg.add(
+        "B",
+        lambda log: (
+            [
+                NShape([square(log, x0=268)], log=log),
+                NShape(component=True, box=(300, 0, 10, 10), log=log),
+            ],
+            [("bottom", 310, 0)],
+        ),
+    )
+    layer = pkg.layer("B")
+    layer.metricsLeft = "=H"
+    return layer
+
+
+@pytest.mark.parametrize("action", ["transform", "slant"])
+def test_apply_when_link_repositions_whole_layer_then_success(action):
+    s = studio()
+    layer = linked_glyph(s.shell.pkg)
+
+    def slant(name, master, snap):
+        return _model().slant_changes(snap, 10, 50, True)
+
+    planner = scale(_model(), 90) if action == "transform" else slant
+    assert s.apply(action, planner, ["B"]), s.status
+    assert min(n.x for n in layer.nodes()) == pytest.approx(268)
+    assert layer.advanceWidth > 500
+    assert s.status.endswith("B keeps its linked sidebearings (=H).")
+
+
+@pytest.mark.parametrize(
+    "fault", ["node", "vertical", "unlinked", "changed_side", "anchor", "component"]
+)
+def test_apply_when_shift_not_explained_by_link_then_failure(fault):
+    s = studio()
+    layer = linked_glyph(s.shell.pkg)
+    update = layer.update
+    if fault == "unlinked":
+        layer.metricsLeft = ""
+
+    def faulty_update():
+        layer.metricsLeft = "=H"
+        update()
+        if fault == "unlinked":
+            layer.metricsLeft = ""
+        elif fault == "changed_side":
+            layer.metricsLeft, layer.metricsRight = "", "=H"
+        elif fault == "node":
+            layer.nodes()[1].x += 2
+        elif fault == "vertical":
+            layer.nodes()[0].y += 3
+        elif fault == "anchor":
+            layer.anchors[0].point._x -= 2
+        else:
+            layer.shapes[1].transform.translate(3, 0)
+
+    layer.update = faulty_update
+    assert not s.apply("transform", scale(_model(), 90), ["B"])
+    assert "Partly applied" in s.status and "Undo" in s.status
+
+
+def test_preview_and_result_when_multiple_links_then_one_note_and_tooltip(ss):
+    linked_glyph(ss.pkg)
+    ss.pkg.layer("A").metricsRight = "=H"
+    t = tab(ss, 0)
+    replace_text(t.glyphs_field, "B A")
+    t.move_y.setValue(20)
+    click(t, "Preview transform")
+    assert "Linked sidebearings" not in ss.shell.status.text()
+    t.scale_x.setValue(90)
+    click(t, "Preview transform")
+    assert ss.shell.status.text().endswith(
+        "Linked sidebearings stay as they are: B, A."
+    )
+    click(t, "Transform")
+    assert ss.shell.status.text().endswith("2 glyphs keep their linked sidebearings.")
+    assert "B, A" in ss.shell.status.toolTip()
+    click(t, "Preview transform")
+    assert not ss.shell.status.toolTip()
+
+
+def test_rotate_when_empty_selection_then_explain_what_to_select(ss):
+    t = tab(ss, 2)
+    for node in ss.pkg.layer("A").nodes():
+        node.selected = False
+    for button in ("Preview rotation", "Rotate"):
+        click(t, button)
+        assert "Select nodes in the Glyph window first." in ss.shell.status.text()
+    ss.pkg.layer("A").nodes()[0].selected = True
+    click(t, "Rotate")
+    assert "centre" in ss.shell.status.text()
+    t.angle.setValue(0)
+    click(t, "Rotate")
+    assert "angle" in ss.shell.status.text()
+    assert ss.commits == []
+
+
+def test_smart_slant_when_only_advance_follows_link_then_success():
+    s = studio()
+    layer = s.shell.pkg.layer("A")
+    layer.metricsWidth = "=H"
+    layer.update = lambda: setattr(layer, "advanceWidth", 500)
+
+    def slant(name, master, snap):
+        return _model().smart_changes(snap, 10, True, True)
+
+    assert s.apply("smart slant", slant, ["A"]), s.status
+    assert any(step[0] == "advance" for step in s.rows[0].steps)
+    assert layer.advanceWidth == 500
+    assert s.status.endswith("A keeps its linked sidebearings (=H).")

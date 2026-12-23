@@ -22,6 +22,7 @@ from time import monotonic
 from typing import Any, NamedTuple
 
 import fontlabapp.fontui as fontui
+from fontlabapp.core import linked_metrics as links
 from fontlabapp.studios._kerning_ui import get
 
 from . import APP, model
@@ -479,18 +480,31 @@ class Studio:
             self.say(f"{APP}: {error}")
             return False
 
+        expected = []
+        linked = {}
+
         def mutate() -> None:
             for layer, layer_steps in zip(layers, steps):
                 write(layer, layer_steps)
+                expected.append(links.capture(layer))
 
         def read_back() -> list[str]:
             problems = []
-            for row, layer in zip(pending, layers):
+            for row, layer, snapshot in zip(pending, layers, expected, strict=True):
+                try:
+                    dx = links.shift(snapshot, layer, model.EPSILON)
+                except ValueError as error:
+                    problems.append(f"{row.glyph} ({row.master}): {error}")
+                    continue
+                stored = pins_of(layer)
+                if snapshot and (dx or layer.advanceWidth != snapshot.advance):
+                    linked[row.glyph] = snapshot.formulas
+                    stored = tuple(pin._replace(x=pin.x - dx) for pin in stored)
                 problems += model.verify(
                     f"{row.glyph} ({row.master})",
                     row.facts.pins,
                     row.edits,
-                    pins_of(layer),
+                    stored,
                 )  # type: ignore[union-attr]
             return problems
 
@@ -512,19 +526,21 @@ class Studio:
                 + "; ".join(mismatches)
                 + f". {ROUNDING_NOTE}"
             )
-        elif skipped:
-            self.say(f"{self.shell_status()} Skipped: " + " ".join(skipped))
-        if not mismatches:
-            changed = f"Changed {len([edit for row in pending for edit in row.edits])} anchors on {len(pending)} layer{'s' if len(pending) != 1 else ''}."
-            auto = (
-                f" Skipped automatic layer{'s' if len(automatic) != 1 else ''}: "
-                + ", ".join(automatic)
-                + "."
-                if automatic
-                else ""
-            )
-            locked = " Skipped: " + " ".join(protected) if protected else ""
-            self.say(f"{self.shell_status()} {changed}{auto}{locked}")
+        else:
+            count = sum(len(row.edits) for row in pending)
+            text = self.shell_status()
+            if skipped:
+                text += " Skipped: " + " ".join(skipped)
+            text += f" Changed {count} anchors on {len(pending)} layer{'s' if len(pending) != 1 else ''}."
+            if automatic:
+                text += f" Skipped automatic layer{'s' if len(automatic) != 1 else ''}: "
+                text += ", ".join(automatic) + "."
+            if protected:
+                text += " Skipped: " + " ".join(protected)
+            if linked:
+                text += "\n" + links.result(linked)
+            self.say(text)
+        links.tooltip(getattr(self.shell, "status", None), () if mismatches else linked)
         if self.preview is not None:
             self.preview.refresh()
         self._refresh()

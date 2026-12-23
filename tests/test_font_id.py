@@ -32,7 +32,7 @@ def test_font_id_when_only_package_id_then_bind_current_fontgate_font(monkeypatc
     native = NS(flWorkspace=NS(instance=lambda: workspace), CurrentFont=lambda: NS(id=40))
     monkeypatch.setattr(scripting, "_native", lambda name: native)
     assert scripting.font_id(package) == 40
-    with pytest.raises(ValueError, match="current"):
+    with pytest.raises(ValueError, match="active font changed"):
         scripting.font_id(NS(id=8))
 
     def switch():
@@ -40,7 +40,7 @@ def test_font_id_when_only_package_id_then_bind_current_fontgate_font(monkeypatc
         return NS(id=41)
 
     native.CurrentFont = switch
-    with pytest.raises(ValueError, match="current"):
+    with pytest.raises(ValueError, match="active font changed"):
         scripting.font_id(package)
 
 

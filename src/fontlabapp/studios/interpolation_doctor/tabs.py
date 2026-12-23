@@ -52,6 +52,7 @@ ONLY_BAD_LABEL = "Only mismatches"
 ONLY_FLAGGED_LABEL = "Only different counts"
 GHOST_LABEL = "Show second master"
 READ_ONLY_NOTE = "Nothing in the font changes."
+OPENING_LIMIT = 32
 
 
 def _shared_button(owner: Any, attribute: str, position: int) -> Any:
@@ -144,6 +145,7 @@ class ReadTab(DoctorTab):
     """A read-only tab: hides All masters, the bases consent and the hinted-layer row."""
 
     BASES = False
+    read_note = READ_ONLY_NOTE
     studio: Doctor
 
     def __init__(self, studio: Doctor) -> None:
@@ -159,7 +161,7 @@ class ReadTab(DoctorTab):
 
     def refresh(self) -> None:
         super().refresh()
-        self.write_note.setText(READ_ONLY_NOTE)
+        self.write_note.setText(self.read_note)
 
     def set_selection(self, names: list[str]) -> None:
         snapshot = self.studio.selection_snapshot
@@ -248,6 +250,7 @@ class CheckTab(ReadTab):
     """Masters/Anchors/Components compatibility tables plus the two text reports."""
 
     COLUMNS = CHECK_COLUMNS
+    opening_names: list[str] | None = None
     TABLE_HELP = (
         "Compares each glyph across masters. Select a master row to see the layer "
         "and highlight the first mismatched contour in a compatibility check. Double-click to select the glyph in the Font window."
@@ -325,20 +328,40 @@ class CheckTab(ReadTab):
         self.only_bad.setVisible(kind != "masters")
         self.only_bad.setChecked(False)
 
+    def clear(self) -> None:
+        super().clear()
+        self.opening_names = None
+        self.read_note = READ_ONLY_NOTE
+        self.write_note.setText(self.read_note)
+
     def _checked(self) -> Found:
         whole = _on(self.whole_font)
-        names = [] if whole else self.names()
-        self.studio.set_glyphs(names)
+        self.studio.set_glyphs([] if whole else self.names())
+        names = self.studio.glyphs
+        if self.opening_names is not None:
+            if names != self.opening_names:
+                raise ValueError("The selection changed. Check again.")
+            names = names[:OPENING_LIMIT]
         return self.studio.check(
             self.kind(),
-            list(dict.fromkeys(names)),
+            names,
             whole_font=whole,
             only_bad=_on(self.only_bad),
         )
 
-    def run_check(self) -> Found:
+    def run_check(self, *, opening: bool = False) -> Found:
         self.clear()
-        return self.show_found(self._checked())
+        if opening and len(self.studio.glyphs) > OPENING_LIMIT:
+            self.opening_names = self.studio.glyphs
+        found = self.show_found(self._checked())
+        if self.opening_names is not None:
+            self.read_note = (
+                f"Preview of the first {OPENING_LIMIT} of {len(self.opening_names)} glyphs. "
+                "Click Check to compare all selected glyphs."
+            )
+            self.write_note.setText(self.read_note)
+            self.studio.say(f"{self.app}: {self.read_note} {found.status}")
+        return found
 
     def select_bad(self) -> list[str]:
         return self.select_visible(self.verified(self._checked), WHAT[self.kind()])

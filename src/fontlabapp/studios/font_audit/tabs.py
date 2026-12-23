@@ -111,7 +111,8 @@ class OverviewTab(Tab):
         set_help(
             self.note,
             "Glyph counts",
-            "The empty count here excludes composites. The Empty tab checks contours only.",
+            model.OVERVIEW_STATUS
+            + " A glyph can count in both. The Empty tab checks contours only.",
         )
         set_help(
             self.label_title,
@@ -760,6 +761,7 @@ class UnreferencedTab(Tab):
         self.rows: list[tuple[str, str]] = []
         self.package_id: Any = None
         self.last_result: dict | None = None
+        studio.shell.connect(studio.shell.tabs.currentChanged, self.load_if_current)
 
     def snapshot(self, package: Any) -> tuple:
         """Include the full ordered source, even if the candidates do not change."""
@@ -770,9 +772,18 @@ class UnreferencedTab(Tab):
         return result
 
     def refresh(self) -> None:
-        self.rows, self.package_id = [], None
+        self.rows, self.package_id, self.source = [], None, None
         self.select_button.setEnabled(False)
         self.view.set_rows([])
+        self.subtitle.clear()
+        self.load_if_current()
+
+    def load_if_current(self, *args: Any) -> None:
+        """Scan once per refresh, only when this report is in front."""
+        tabs = self.studio.shell.tabs
+        index = tabs.indexOf(self.widget)
+        if self.package_id is not None or index < 0 or index != _get(tabs.currentIndex):
+            return
         if self.studio.catalogue is None:
             self.subtitle.setText("Open a font, then run this script again.")
             return

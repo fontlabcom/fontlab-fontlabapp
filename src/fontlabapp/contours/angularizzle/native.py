@@ -14,8 +14,8 @@ from typing import TYPE_CHECKING, Any
 from fontlabapp import _native
 from fontlabapp.contours.angularizzle._native_records import (
     clone_shape,
+    fixed_fields,
     read_layer,
-    shape_record,
 )
 from fontlabapp.contours.angularizzle._native_write import (
     NativeAdapterError,
@@ -24,6 +24,7 @@ from fontlabapp.contours.angularizzle._native_write import (
 )
 from fontlabapp.contours.angularizzle.model import _check_deadline
 from fontlabapp.contours.angularizzle.session import Capture, LayerSnapshot
+from fontlabapp.core import linked_metrics as links
 
 if TYPE_CHECKING:
     from fontlabapp.masters.layers.selection import LayerSelection
@@ -112,6 +113,7 @@ class NativeBackend:
             native,
             context_provider,
         )
+        self.linked: dict[str, tuple[str, ...]] = {}
         self.poisoned = False
         self.error: str | None = None
         self.recovery: tuple = ()
@@ -356,7 +358,7 @@ class NativeBackend:
                 source.layers, source.inputs or source.layers, strict=True
             )
         }
-        jobs, backups, expected = [], {}, {}
+        jobs, backups, expected, linked = [], {}, {}, {}
         native, qt = self.native("fontlab"), self.native("PythonQt")
         try:
             for old, new in zip(before, after, strict=True):
@@ -381,18 +383,20 @@ class NativeBackend:
                     bound, old, new, inputs[old.key], restore, native, qt, deadline
                 )
                 jobs.append((bound, replacements, 280, int(bound.layer.mark)))
-                fields = list(bound.fingerprint)
-                fields[1] = 280
-                shapes = list(fields[-1])
+                shapes = list(bound.layer.shapes)
                 for index, _, shape in replacements:
                     if shape is None:
                         shapes.pop(index)
-                    elif index == len(shapes):
-                        shapes.append(shape_record(shape, deadline))
                     else:
-                        shapes[index] = shape_record(shape, deadline)
-                fields[-1] = tuple(shapes)
-                expected[old.key] = tuple(fields)
+                        shapes[index : index + 1] = [shape]
+                paths, record, _ = read_layer(bound.layer, deadline, staged=shapes)
+                if replacements and paths != new.paths:
+                    raise ValueError(
+                        "Angularizzle staged geometry differs from the plan."
+                    )
+                expected[old.key] = (record[0], 280, *record[2:])
+                if geometry := links.capture(bound.layer, shapes=shapes):
+                    linked[old.key] = geometry
         except (ValueError, TimeoutError):
             raise
         except BaseException as error:
@@ -410,11 +414,21 @@ class NativeBackend:
                     (row for row in after if row.key == bound.snapshot.key),
                     bound.snapshot,
                 )
-                if (
-                    fresh.snapshot.paths != planned.paths
-                    or fresh.fingerprint
-                    != expected.get(bound.snapshot.key, bound.fingerprint)
-                ):
+                want = expected.get(planned.key, bound.fingerprint)
+                if planned.key in linked:
+                    try:
+                        links.shift(linked[planned.key], fresh.layer, tolerance=0)
+                    except ValueError as error:
+                        raise NativeAdapterError(
+                            f"Angularizzle post-write verification failed: {error}"
+                        ) from error
+                    matches = fixed_fields(fresh.fingerprint) == fixed_fields(want)
+                else:
+                    matches = (
+                        fresh.snapshot.paths == planned.paths
+                        and fresh.fingerprint == want
+                    )
+                if not matches:
                     raise NativeAdapterError(
                         "Angularizzle post-write verification failed; native data changed. Review history before reopening."
                     )
@@ -429,6 +443,10 @@ class NativeBackend:
                 raise NativeAdapterError(
                     "Angularizzle post-write context/dependencies changed; review native history."
                 )
+            self.linked = {
+                self._bound[key].glyph_name: geometry.formulas
+                for key, geometry in linked.items()
+            }
             for new in after:
                 self._bound[new.key].snapshot = new
         except BaseException as error:

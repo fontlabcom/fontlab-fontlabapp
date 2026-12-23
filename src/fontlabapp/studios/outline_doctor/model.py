@@ -93,6 +93,7 @@ class Check(NamedTuple):
     columns: tuple[str, str, str] = ("Item", "Now", "After")
     bases: bool = False
     advise: Verifier | None = None
+    readback_tolerance: float = 0.01
 
     @property
     def report(self) -> bool:

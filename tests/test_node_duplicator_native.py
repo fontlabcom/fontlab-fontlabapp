@@ -314,3 +314,40 @@ def test_opaque_or_nonfinite_copy_property_refused(value):
 def test_expired_deadline_is_checked():
     with pytest.raises(TimeoutError):
         check(0)
+
+
+@pytest.mark.parametrize("fault", [None, "uneven", "flags", "anchor", "name"])
+def test_execute_when_link_repositions_duplicates_then_only_common_shift_passes(fault):
+    owned, native, qt, calls, contour, provider, _ = host()
+    layer = owned.bound[30][1]
+    layer.metricsLeft = "=H"
+    layer.advanceWidth = 500
+    pin = NS(name="top", point=Point(20, 10))
+    layer.anchors = [pin]
+
+    def update():
+        original, duplicate = contour.nodes()
+        dx = 268 - original.position.x()
+        for node in contour.nodes():
+            node.position = Point(node.position.x() + dx, node.position.y())
+        layer.advanceWidth += dx
+        if fault != "anchor":
+            pin.point = Point(pin.point.x() + dx, pin.point.y())
+        if fault == "uneven":
+            duplicate.position = Point(269, duplicate.position.y())
+        elif fault == "flags":
+            original.nodeState ^= 8
+        elif fault == "name":
+            duplicate.name = "unexpected"
+
+    layer.update = update
+    if fault:
+        with pytest.raises(WriteError):
+            execute("current", native=native, qt=qt, provider=provider, report=False)
+    else:
+        result = execute(
+            "current", native=native, qt=qt, provider=provider, report=False
+        )
+        assert result["linked"] == {"a": ("=H",)}
+        assert [node.position.x() for node in contour.nodes()] == [268, 268]
+        assert len(calls) == 1

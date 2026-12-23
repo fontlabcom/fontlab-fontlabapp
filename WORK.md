@@ -2,6 +2,30 @@
 this_file: WORK.md
 ---
 
+## 2026-12-23 — Issue 280, T26m merge with issue280
+
+Attached components stay out of individual moves. The remaining edits
+retain linked sidebearing previews, result notes, tooltips and read-back.
+A mixed Position test verifies a common shift without a direct write to
+the attached mark. The older component panel clears the previous linked
+glyph tooltip when the new preview contains only attached components.
+
+- Resolved `components/panel/ui.py`, `fontui/outline_editing.py`,
+  `studios/component_studio/_shared.py` and both `session.py` and `tabs.py`
+  in `studios/outline_doctor` and `studios/transform_studio` under `src/fontlabapp`.
+- Kept both sets of tests in `tests/test_wp05_route_behaviour_g16.py`.
+  Added coverage in `tests/test_component_panel.py` and
+  `tests/test_studio_component_studio.py`. Both logs follow. The API map
+  matches the integration version at `604eac2` pending regeneration.
+- 896 focused tests passed. One `./test.sh -q` run had 18,019 passes,
+  22 skips, 3 failures and 8 errors. All 11 IDs matched the supplied
+  baseline. The API map check reports the four T26 attachment names in
+  `core.scripting`. The other failures are lifecycle and shim generation.
+  All eight errors are in `test_ui_b09.py`.
+- Independent review and whitespace checks passed. No FontLab session or
+  Git writes. Removed the test runner’s temporary editable environment
+  from the designated UV cache.
+
 ## 2026-12-23 — Issue 280, T26 and review 13 group C
 
 - **Component moves.** Position, Align by anchor and the older component
@@ -51,6 +75,78 @@ merged sources at `33eb10a`, loaded directly from Git in memory.
   The existing message warns about the modification dates of two other glyphs.
 
 Both wording assertions are outside this task and remain unchanged.
+
+## 2026-12-23 — Issue 280, T25m merge with issue280
+
+Resolved the eight conflicted files in the worktree and left the index untouched. Both logs follow. The API map matches the integration version byte for byte, pending regeneration.
+
+- Cross-font copying keeps the checked preview and separate linked geometry snapshots. Both last-pin and ordinary anchor transfers check the final positions in the planned coordinate system. Anchor Studio uses the merged verifier’s precision and reports counts, automatic layers, locks and links together. Advance Widths refuses locked or linked targets.
+- Component Studio and Mark Attachment keep filter warnings first. A vertical-only move can still report a linked advance change after Apply. Layer Manager’s Twins and Deliver Glyphs now use the shared read-back. Delivery also checks Unicode and automatic glyphs after the update.
+- The final focused run passed 1,336 tests with 16 skips. It included regressions for a formula moving between fields, which now fails even when the displayed expression is identical.
+- One full `./test.sh -q` run recorded 17,854 passes, 22 skips, 123 failures and 8 errors. I changed the formula helper during the run, so some tests loaded the new caller with the previous helper. A fresh process repeated every one of the 120 failures outside `../../baseline-app-failures.txt`. Of these, 119 passed. The only remaining extra failure is the integration map’s missing `fontlabapp.core.linked_metrics` entry. Three failures and all eight errors matched baseline IDs. The baseline API names check currently reports the missing `anchors.writer.write_checks` export in the map.
+- The test runner created a temporary editable environment in the designated UV cache despite selecting the existing environment. Removed that temporary environment after the run. No FontLab session or Git writes.
+
+<details>
+<summary>T25m files — 12 source files, 7 tests and 2 documentation files</summary>
+
+- `src/fontlabapp/` — `anchors/crossfont/native.py`, `anchors/writer.py`, `core/linked_metrics.py`
+- `src/fontlabapp/studios/` — `advance_widths/widths.py`, `anchor_studio/session.py`, `anchor_transfer/transfer.py`, `component_studio/_shared.py`, `layer_manager/_shared.py`, `layer_manager/deliver.py`, `layer_manager/twins.py`, `mark_attachment/_shared.py`, `transform_studio/native.py`
+- `tests/` — `test_linked_metrics.py`, `test_studio_anchor_studio.py`, `test_studio_anchor_transfer.py`, `test_studio_component_studio.py`, `test_studio_layer_manager.py`, `test_studio_mark_attachment.py`, `test_studio_transform_studio.py`
+- `WORK.md` and `src_docs/md/guides/api-map.md`
+
+</details>
+
+## 2026-12-23 — Issue 280, T25 linked sidebearings
+
+- `src/fontlabapp/core/linked_metrics.py` reads the three metric links and checks the planned geometry in glyph coordinates. Its `shift` function allows a finite advance change and a single horizontal translation shared by nodes, anchors and components within the caller's tolerance. Structure, vertical position and the other component matrix fields remain checked. Unlinked layers keep their existing checks. Direct spacing edits retain their linked-target safeguards.
+- `masters/layers/writer.py` checks the write before FontLab updates a linked layer and checks the settled layer afterwards. Reflect Horizontally, Reflect Vertically, Rotate Selection and Overlap Nodes use this path. Transform Studio, Align & Nudge, Outline Doctor and the other native writers share the comparison and messages. Rotate and Simplify explain missing selections and no-op plans.
+- The initial scale, slant, Rotate Selection and shared contour regressions reproduced the false failures with fakes that restore linked metrics during update. Tests also cover unequal shifts, vertical drift, unlinked movement, partial movement, rounding, changed metadata and advance-only updates.
+- The resumed focused run passed 741 tests with 6 skips. The Filter dialog follow-up passed all 25 tests in `tests/plugmix/test_plugmix_filter.py`.
+- One `./test.sh -q` run passed 17,693 tests with 22 skips, 8 failures and 8 errors. Compared by test ID with `WORK/issue280/baseline-app-failures.txt`, 3 failures and all 8 errors matched. Nine baseline failures did not recur. Of 5 failures outside the baseline, the new helper's demo reference and the writer's public export were fixed after the run. All 4 focused demo and writer checks then passed. The full suite was not repeated.
+- Three other failures outside the supplied baseline concern unchanged code. `test_guide_studio.py` expects “discard” where the UI says “revert”. `test_public_surface.py` reports three missing exports in `glyphs.names.model`. `test_wp07_behaviour_g14.py` expects “Refresh” where the connection panel says “Reload”.
+- Offline checks only. Native FontLab, Undo and Redo remain unverified. Some legacy panels decide whether to preview the note from the operation's ability to change horizontal bounds, so a symmetric outline may get a note even when its bounds stay fixed.
+
+<details>
+<summary>Changed files — 64 source files, 23 test files, the demo, API map and this work log</summary>
+
+- `examples/demos/Contours/` — `Transform Studio Demo.py`
+- `src/fontlabapp/anchors/crossfont/` — `native.py`, `ui.py`
+- `src/fontlabapp/anchors/panel/` — `ui.py`
+- `src/fontlabapp/anchors/` — `writer.py`
+- `src/fontlabapp/components/panel/` — `ui.py`
+- `src/fontlabapp/components/` — `writer.py`
+- `src/fontlabapp/contours/angularizzle/` — `_native_records.py`, `native.py`, `ui.py`
+- `src/fontlabapp/contours/nodes/duplicator/` — `_write.py`, `native.py`, `ui.py`
+- `src/fontlabapp/contours/panel/` — `model.py`, `ui.py`
+- `src/fontlabapp/contours/raise_ascender/` — `_geometry.py`, `native.py`, `ui.py`
+- `src/fontlabapp/contours/transform/` — `ui.py`
+- `src/fontlabapp/core/` — `linked_metrics.py`
+- `src/fontlabapp/fontui/node_editor/` — `ui.py`
+- `src/fontlabapp/fontui/` — `outline_editing.py`, `outline_order.py`
+- `src/fontlabapp/fontui/outline_routes/` — `add_extremes.py`, `align_and_distribute.py`, `correct_contour_direction.py`, `curve_all_straights.py`, `delete_close_points.py`, `delete_duplicate_contours.py`, `fix_zero_handles.py`, `interpolated_nudge.py`, `optimize_start_points.py`, `reflect_vertically.py`, `retract_handles.py`, `round_coordinates.py`
+- `src/fontlabapp/fontui/teaching_painter/` — `polygon.py`
+- `src/fontlabapp/fontui/teaching_writers/` — `node_slope_and_handles.py`, `node_table.py`
+- `src/fontlabapp/masters/layers/` — `writer.py`
+- `src/fontlabapp/metrics/panel/` — `model.py`
+- `src/fontlabapp/plugins/filters/` — `apply.py`, `host.py`
+- `src/fontlabapp/studios/` — `_contours.py`
+- `src/fontlabapp/studios/advance_widths/` — `widths.py`
+- `src/fontlabapp/studios/align_nudge/` — `tabs.py`
+- `src/fontlabapp/studios/anchor_studio/` — `session.py`
+- `src/fontlabapp/studios/anchor_transfer/` — `transfer.py`
+- `src/fontlabapp/studios/component_studio/` — `_shared.py`
+- `src/fontlabapp/studios/derived_glyphs/` — `_component_sets.py`, `_shared.py`, `default_figures.py`, `unicase.py`
+- `src/fontlabapp/studios/mark_attachment/` — `_shared.py`
+- `src/fontlabapp/studios/outline_doctor/` — `checks.py`, `model.py`, `session.py`, `tabs.py`
+- `src/fontlabapp/studios/shape_generators/` — `angular.py`, `panel.py`
+- `src/fontlabapp/studios/spacing_studio/` — `session.py`
+- `src/fontlabapp/studios/transform_studio/` — `geometry.py`, `model.py`, `native.py`, `session.py`, `tabs.py`
+- `src_docs/md/guides/` — `api-map.md`
+- `tests/` — `_contour_fakes.py`, `test_anchor_writer.py`, `test_angularizzle_dialog.py`, `test_angularizzle_native.py`, `test_crossfont_anchors_native.py`, `test_linked_metrics.py`, `test_node_duplicator_dialog.py`, `test_node_duplicator_native.py`, `test_raise_ascender_backend.py`, `test_studio_advance_widths.py`, `test_studio_align_nudge.py`, `test_studio_anchor_studio.py`, `test_studio_component_studio.py`, `test_studio_contours.py`, `test_studio_derived_glyphs.py`, `test_studio_outline_doctor.py`, `test_studio_transform_studio.py`, `test_teaching_painter_polygon.py`, `test_wp05_outline_editing.py`, `test_wp05_route_behaviour_g16.py`, `test_wp05_shape_panel.py`
+- `tests/plugmix/` — `test_filter_coordinates.py`, `test_plugmix_filter.py`
+- `WORK.md`
+
+</details>
 
 ## 2026-12-23 — Issue 280, T23 kerning and edit notices
 
@@ -134,6 +230,45 @@ use their own example message containing 8537.
 - `test_wp03_metrics_routes.py::test_master_table_destination_keeps_alias_guard_stale_and_pending_oracles`
 
 </details>
+
+## 2026-12-23 — Issue 280, T13fixF proof and reports
+
+The parent report `T13fixF.tsv` covers eight findings. Saved sample keeps its
+readable list, offers Copy JSON and clears both on edits and failed rechecks.
+Font Audit defers Unreferenced until first visit and explains the CSV scope
+reset and Overview counts. Context Proof checks all eight Refresh results
+against the original generators. Text Filter and Dangerous Offcurves use the
+requested messages. T16c already preserved the last valid filter output and
+rechecked the Unreferenced selection. The new tests cover a second invalid
+edit and deferred scans. The merged AppShell already has both shared messages.
+
+All 395 focused checks passed. The disk filled during the first full attempt.
+After recovery the same code completed the offscreen `./test.sh -q` run with
+17,783 passes, 22 skips, 22 failures and 8 errors. Nineteen of the 20 baseline
+IDs recurred. The API map check passed. All 11 additional failures reproduced
+individually in a targeted run on unchanged `03cce5e` with the same interpreter.
+
+| Additional failures | Cause on the merged branch |
+|---|---|
+| Guide Studio (1) | The test expects “discard” after the shared Refresh wording changed. |
+| Glyph names (1) | The public surface test finds three names missing from `__all__`. |
+| Identity studios (8) | The test fixture reads `package.fgId` at `tests/test_studio_feature_live.py:400`. |
+| Connection panel (1) | The test expects “Refresh” and the refusal says “Reload”. |
+
+These failures are outside group F. No native FontLab session ran.
+
+## 2026-12-23 — Issue 280, T13fixD
+
+Vertical Metrics protects drafts across tabs and retains unedited angle precision.
+Calculate measures on first use, guards Refresh, offers Revert and clears invalid proposals.
+Interpolation Doctor labels its first 32 glyphs and checks the full list on request.
+Spacing Studio keeps exact selection targets. Layer Manager uses sentence case and clearer help.
+Spacing and Transform tests simulate user edits.
+
+Focused checks passed. The single full run reported 17,793 passed, 22 skipped, 23 failed and
+8 errors. All 20 baseline IDs matched. The other 11 failures reproduced in isolation without
+importing any changed module. They concern Guide Studio wording, glyph name exports,
+identity fixtures and the connection panel. No FontLab session ran.
 
 ## 2026-12-23 — Issue 280, T15 fix round 1
 
