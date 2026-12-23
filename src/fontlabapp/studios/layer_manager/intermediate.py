@@ -22,6 +22,7 @@ from typing import Any
 from PythonQt import QtGui
 
 import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
+from fontlabapp.qt.help import escape_help
 
 from .._kerning_ui import get, row as form_row, spin
 from ._shared import (
@@ -260,6 +261,10 @@ class IntermediatePanel(PlanTab):
     """One coordinate control per declared axis, the new-layer table, Use selection and Add Layers."""
 
     ACTION = "Add Layers"
+    APPLY_HELP = (
+        "Adds an interpolated layer at the shown axis coordinates to each eligible selected glyph. "
+        "All listed additions use one Undo step."
+    )
     HEADERS = ("Glyph", "New layer", "Action")
     NO_FONT_TEXT = "Open a font first."
     CHANGED_TEXT = "The font changed. Run this script again."
@@ -302,7 +307,13 @@ class IntermediatePanel(PlanTab):
             )
             short = str(axis.shortName)
             self.axis_controls[short] = form_row(
-                self.widget, self.axes_form, f"{axis.name} ({short})", box
+                self.widget,
+                self.axes_form,
+                f"{axis.name} ({short})",
+                box,
+                "The design-space coordinate of the new intermediate layer. "
+                "The value uses this axis's Font Info range.",
+                title=escape_help(f"{axis.name} ({short})"),
             )
 
     def plan(self) -> list[IntermediateRow]:

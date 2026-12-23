@@ -25,6 +25,8 @@ from PythonQt import QtCore, QtGui
 
 from fontlabapp.core.scripting import current_package, select_glyphs
 
+from fontlabapp.qt.help import set_help
+
 from .._kerning import Tool
 from .._kerning_ui import Panel, button, combo, get, row, spin
 from .._kerning_ui import label as text_label
@@ -152,13 +154,12 @@ class Diagram(QtGui.QWidget):
         QtGui.QWidget.__init__(self)
         self.owner = owner
         self.paint_error = ""
-        self.setMinimumSize(560, 260)
 
     def paintEvent(self, event: Any) -> None:
         """Draw. An error is kept, never raised; the painter always ends."""
         painter = QtGui.QPainter(self)
         try:
-            self.draw(painter, self.width, self.height)
+            self.draw(painter, get(self.width), get(self.height))
             self.paint_error = ""
         except Exception as error:  # noqa: BLE001 - an error escaping paint can crash FontLab
             self.paint_error = repr(error)
@@ -168,7 +169,7 @@ class Diagram(QtGui.QWidget):
     def draw(self, painter: Any, width: float, height: float) -> None:
         """Paint the background, then every master column."""
         owner = self.owner
-        palette = self.palette
+        palette = get(self.palette)
         painter.fillRect(
             QtCore.QRectF(0, 0, width, height), palette.color(QtGui.QPalette.Base)
         )
@@ -314,31 +315,61 @@ class DiagramPanel(Panel):
         self.diagram.setParent(self.widget)
         self.layout.addWidget(self.diagram, 2)
         self.notes = text_label(self.widget, self.layout)
-        text_label(self.widget, self.layout, "Nodes Near Zones")
+        set_help(
+            self.diagram,
+            "Master comparison",
+            "Compares H, x, b and p against each master’s metrics at the same scale.",
+        )
+        filters = QtGui.QHBoxLayout()
+        self.layout.addLayout(filters)
         self.scope = combo(
             self.widget,
             ["Selected glyphs", "All glyphs"],
             _shared.keep(self, self.rescan),
         )
-        row(self.widget, self.layout, "Glyphs", self.scope)
+        row(
+            self.widget,
+            filters,
+            "Glyphs",
+            self.scope,
+            "Checks the Font window selection or the whole font in every master. "
+            "When nothing is selected the scan starts with all glyphs.",
+        )
         self.tolerance = spin(
             self.widget,
             *TOLERANCE,
             suffix=" units",
             slot=_shared.keep(self, self.rescan),
         )
-        row(self.widget, self.layout, "Within", self.tolerance)
+        row(
+            self.widget,
+            filters,
+            "Within",
+            self.tolerance,
+            "Lists on-curve nodes up to this many font units above or below a metric line. "
+            "Skips components and nodes exactly on the line.",
+        )
         self.grid = _shared.MasterTable(self.widget, self.layout, ["Glyph · master", "Metric", "Node", "y", "Off by"],
                                         chosen=_shared.keep(self, self.show_row))  # fmt: skip
+        set_help(
+            self.grid.view,
+            "Nodes near metric lines",
+            "Select a row to preview its glyph and master. Off by is the vertical distance "
+            "in font units, positive above the line and negative below.",
+        )
         self.status = text_label(self.widget, self.layout)
-        buttons = QtGui.QHBoxLayout()
-        self.layout.addLayout(buttons)
-        button(self.widget, buttons, "Refresh", tool.reload)
         self.select_button = button(
-            self.widget, buttons, "Select glyphs", lambda: self.run(self.select_rows)
+            self.widget,
+            filters,
+            "Select glyphs",
+            lambda: self.run(self.select_rows),
+            "Selects the highlighted glyphs in the Font window. With no rows highlighted, "
+            "selects every listed glyph.",
         )
         self.rows: list[tuple] = []
         self.package_id: int | None = None
+        # A full reload would discard edits in the other tabs.
+        tool.shell.set_actions(self.widget, refresh=lambda: self.run(self.reload_view))
 
     def clear(self) -> None:
         self.masters, self.metrics, self.samples, self.sample_width = [], {}, {}, 0.0
@@ -362,9 +393,10 @@ class DiagramPanel(Panel):
         found = sum(
             1 for name in SAMPLE if not any(n.startswith(f"{name}: not") for n in notes)
         )
-        self.subtitle.setText(f"{' '.join(SAMPLE)} from each master against its own lines · "
-                              f"{_shared.plural(len(self.masters), 'master')} · {found} of {len(SAMPLE)} "
-                              "sample glyphs. Read only: edit the values in the Metrics table tab.")  # fmt: skip
+        self.subtitle.setText(
+            f"{_shared.plural(len(self.masters), 'master')} · "
+            f"{found} of {len(SAMPLE)} sample glyphs"
+        )
         self.notes.setText(" · ".join(notes))
         if not self.tool.selected_names():
             self.scope.blockSignals(True)
@@ -396,8 +428,8 @@ class DiagramPanel(Panel):
                            keys=[f"{r[0]}\t{r[1]}" for r in result])  # fmt: skip
         self.rows, self.package_id = result, package.id
         self.select_button.setEnabled(bool(result))
-        self.status.setText(f"{len(names)} glyphs × {len(package.masters)} masters checked: on-curve nodes "
-                            f"1–{tolerance} units off the lines · {len(result)} near miss"
+        self.status.setText(f"{_shared.plural(len(names), 'glyph')} × {_shared.plural(len(package.masters), 'master')} checked · "
+                            f"{len(result)} near miss"
                             f"{'es' if len(result) != 1 else ''} in {_shared.plural(len(glyphs), 'glyph')}")  # fmt: skip
 
     def show_row(self, key: str) -> None:
@@ -413,7 +445,7 @@ class DiagramPanel(Panel):
             raise ValueError("Refresh the report before selecting glyphs.")
         package = current_package()
         if package is None or package.id != self.package_id:
-            raise ValueError("stale font: Refresh the report.")
+            raise ValueError("The active font changed. Refresh the report.")
         rows = (
             rows
             if rows is not None

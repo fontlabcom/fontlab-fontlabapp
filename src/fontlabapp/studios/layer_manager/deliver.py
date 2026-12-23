@@ -28,7 +28,14 @@ from .._kerning import Tool
 from .._kerning_ui import Panel, button, check, label as text_label
 from ._from_font import FromFontPanel
 from ._modes import ModesPanel
-from ._shared import Modules, apply_editor, hline, label as undo_label, refusal_text
+from ._shared import (
+    Modules,
+    apply_editor,
+    hline,
+    label as undo_label,
+    refusal_text,
+    user_text,
+)
 
 anchors = Modules("anchors")
 guards = Modules("guards")
@@ -422,9 +429,14 @@ class DeliverGlyphsPanel(Panel):
             "Replace existing glyphs",
             False,
             self.contain(self.preview),
+            "Allows an existing destination glyph to receive the source outlines, anchors and metrics. Off keeps existing glyphs unchanged.",
         )
         self.consent_box = check(
-            self.widget, self.layout, glyph_creation.REBUILD_LABEL, False
+            self.widget,
+            self.layout,
+            glyph_creation.REBUILD_LABEL,
+            False,
+            help="Allows new glyphs even when FontLab may rebuild automatic glyphs in the destination font. Check the warnings in the preview first.",
         )
         text_label(self.widget, self.layout, glyph_creation.UNDO_TEXT)
         self.grid = self.table(
@@ -433,12 +445,27 @@ class DeliverGlyphsPanel(Panel):
         self.status = text_label(self.widget, self.layout)
         line = hline(self.layout)
         self.source_button = button(
-            self.widget, line, "Use selection as source", self.contain(self.capture)
+            self.widget,
+            line,
+            "Use selection as source",
+            self.contain(self.capture),
+            "Captures the glyphs selected in the current Font window as the source. Then activate a different destination font.",
         )
         self.preview_button = button(
-            self.widget, line, "Preview", self.contain(self.preview)
+            self.widget,
+            line,
+            "Preview",
+            self.contain(self.preview),
+            "Lists the layers to copy to each destination master. If a master name has no match, the source master active at selection is used.",
         )
-        self.apply_button = button(self.widget, line, "Deliver", self.press)
+        line.addStretch()
+        self.apply_button = button(
+            self.widget,
+            line,
+            "Deliver",
+            self.press,
+            "Copies eligible layers into the active destination font. Each new glyph takes one Undo step, then all layer changes take one more.",
+        )
         self.apply_button.setEnabled(False)
         self.capture()
 
@@ -453,14 +480,14 @@ class DeliverGlyphsPanel(Panel):
             capture = selection.capture(monotonic() + 2.0, names_only=True)
             self.source_names = list(dict.fromkeys(capture.glyph_names))
             if not self.source_names:
-                raise ValueError("Select source glyphs, then reopen this panel.")
+                raise ValueError("Select glyphs in the source font, then press Use selection as source.")
             self.source_id, self.fallback = int(package.fgId), str(package.master)
             self.subtitle.setText(
                 f"{len(self.source_names)} source glyphs · activate a destination Font window, then Preview"
             )
         except (ValueError, RuntimeError, TimeoutError) as error:
             self.subtitle.setText("")
-            self.status.setText(str(error))
+            self.status.setText(user_text(error))
 
     def refresh(self) -> None:
         """A reload never rebinds the source; it drops a Preview that may be stale."""
@@ -476,7 +503,7 @@ class DeliverGlyphsPanel(Panel):
     def fresh_plan(self) -> tuple[Any, list[dict[str, Any]]]:
         """Require both fonts to remain open and a distinct current target."""
         if self.source_id is None:
-            raise ValueError("Reopen this tool with a source selection.")
+            raise ValueError("Select glyphs in the source font, then press Use selection as source.")
         source = fl.flWorkspace.instance().findPackageId(self.source_id)
         target = scripting.current_package()
         if source is None or source.isNull or target is None:
@@ -503,11 +530,15 @@ class DeliverGlyphsPanel(Panel):
             target, jobs = self.fresh_plan()
             token, rows, warnings = self.token(target, jobs)
         except (ValueError, RuntimeError, TimeoutError) as error:
-            self.status.setText(str(error))
+            self.status.setText(user_text(error))
             return
         self.grid.set_rows(
             [
-                (name, master or None, (master, source, action))
+                (
+                    name,
+                    master or None,
+                    (master, source, user_text(action)),
+                )
                 for name, master, source, action in rows
             ]
         )
@@ -516,8 +547,9 @@ class DeliverGlyphsPanel(Panel):
             if len(warnings) > 8
             else []
         )
+        count = sum(not job["note"] for job in jobs)
         self.status.setText("\n".join([
-            f"{sum(not j['note'] for j in jobs)} glyphs to deliver · {sum(bool(j['note']) for j in jobs)} kept",
+            f"{count} glyph{'s' if count != 1 else ''} to deliver · {len(jobs) - count} kept",
             *warnings[:8], *more]))  # fmt: skip
         self.preview_token = token
         self.apply_button.setEnabled(any(not j["note"] for j in jobs))
@@ -539,7 +571,7 @@ class DeliverGlyphsPanel(Panel):
             self.tool.say(text)
         except (ValueError, RuntimeError, TimeoutError) as error:
             self.apply_button.setEnabled(False)
-            self.status.setText(str(error))
+            self.status.setText(user_text(error))
 
     def row_chosen(self, name: str, layer: Any) -> None:
         if self.tool.preview is not None and name:

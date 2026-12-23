@@ -15,7 +15,10 @@ from typing import Any
 
 from PythonQt import QtCore, QtGui
 
-from ..transform_studio.tabs import Tab, _button, _check, _combo, _get, _index, _on
+from fontlabapp.qt.help import set_help
+
+from .._kerning_ui import button, check
+from ..transform_studio.tabs import Tab, _combo, _get, _index, _on
 from .session import Doctor, Fix, Found
 
 CHECK_COLUMNS = (
@@ -31,9 +34,9 @@ NODE_COLUMNS = ("Glyph", "Master", "Contours / nodes", "Masters")
 FIX_COLUMNS = ("Glyph", "Master", "Item", "Now", "After", "Note")
 PREVIEW_COLUMNS = ("Glyph", "Master", "Result")
 CHECK_TITLES = (
-    "Masters: contours, nodes, anchors, components",
-    "Anchors",
-    "Components",
+    "Master compatibility",
+    "Anchor names",
+    "Component order",
 )
 CHECK_KINDS = ("masters", "anchors", "components")
 WHAT = {
@@ -43,9 +46,61 @@ WHAT = {
 }
 WHOLE_FONT_LABEL = "Whole font"
 ONLY_BAD_LABEL = "Only mismatches"
-ONLY_FLAGGED_LABEL = "Show flagged glyphs only"
-GHOST_LABEL = "Ghost the second master instead of the blend"
-READ_ONLY_NOTE = "Read-only: nothing in the font changes."
+ONLY_FLAGGED_LABEL = "Only different counts"
+GHOST_LABEL = "Show second master"
+READ_ONLY_NOTE = "Nothing in the font changes."
+
+
+def _shared_button(owner: Any, attribute: str, position: int) -> Any:
+    """An inherited shared button, with an order fallback for the older base."""
+    button = getattr(owner, attribute, None)
+    if button is not None:
+        return button
+    return owner.widget.findChildren(QtGui.QPushButton)[position]
+
+
+def _shared_help(owner: Any) -> None:
+    """Help for controls inherited from Transform Studio's tab base."""
+    set_help(
+        owner.glyphs_field,
+        "Glyphs",
+        "The glyphs this tab reads or changes. Type names separated by spaces, or use the current Font window selection.",
+    )
+    set_help(
+        _shared_button(owner, "selection_button", 0),
+        "Use font selection",
+        "Puts the glyphs selected in the Font window into this tab and shows the first glyph.",
+    )
+    set_help(
+        owner.master_box,
+        "Preview master",
+        "The master shown in the glyph preview and used by operations limited to one master.",
+    )
+    set_help(
+        owner.all_masters,
+        "All masters",
+        "Changes the chosen glyphs in every master. Clear this to change only the preview master.",
+    )
+    set_help(
+        owner.allow_bases,
+        "Edit bases of auto glyphs anyway",
+        "Allows changes to base glyphs used by automatic composites. Check the rebuilt composites after applying the change.",
+    )
+    set_help(
+        owner.allow_hinted,
+        "Edit hinted layers anyway",
+        "Allows changes to layers with PostScript hints. Check the hints after converting lines to curves.",
+    )
+    set_help(
+        _shared_button(owner, "remove_hints_button", -1),
+        "Remove PostScript hints",
+        "Removes PostScript hints from the named glyphs in the preview master or all masters. Each changed layer gets its own Undo step.",
+    )
+    set_help(
+        owner.table.view,
+        "Results",
+        owner.TABLE_HELP,
+    )
 
 
 def fix_records(fixes: list[Fix]) -> list[tuple[str, str | None, tuple[Any, ...]]]:
@@ -78,6 +133,7 @@ class ReadTab(Tab):
 
     def __init__(self, studio: Doctor) -> None:
         super().__init__(studio)
+        _shared_help(self)
         self.all_masters.setVisible(False)
         hints = self.layout.itemAt(self.layout.count() - 2).layout()
         for i in range(hints.count()):
@@ -93,8 +149,16 @@ class ReadTab(Tab):
         box = QtGui.QPlainTextEdit(self.widget)
         box.setReadOnly(True)
         box.setAccessibleName("Report")
+        box.setPlaceholderText(
+            "Choose a report above to see details for the names in Glyphs."
+        )
         self.layout.addWidget(box)
         self.report_box = box
+        set_help(
+            box,
+            "Report",
+            "Shows the detailed text report for the chosen glyphs. You can select and copy its text.",
+        )
         return box
 
     def show_report(self, kind: str) -> str:
@@ -113,29 +177,63 @@ class CheckTab(ReadTab):
     """Masters/Anchors/Components compatibility tables plus the two text reports."""
 
     COLUMNS = CHECK_COLUMNS
+    TABLE_HELP = (
+        "Compares each glyph across masters. Select a master row to see the layer "
+        "and highlight the first mismatched contour in a compatibility check."
+    )
 
     def controls(self) -> None:
         top = self.line()
         self.check_box = _combo(self.widget, top, "Check", list(CHECK_TITLES))
+        set_help(
+            self.check_box,
+            "Check",
+            "Chooses whether to compare master outlines, anchor names or component order across masters.",
+        )
         self.check_box.currentIndexChanged.connect(lambda *args: self.check_changed())
-        self.whole_font = _check(self.widget, top, WHOLE_FONT_LABEL, False)
-        self.only_bad = _check(self.widget, top, ONLY_BAD_LABEL, False)
+        self.whole_font = check(
+            self.widget,
+            top,
+            WHOLE_FONT_LABEL,
+            False,
+            help="Checks every glyph in the font. Off checks only the glyph names in the field.",
+        )
+        self.only_bad = check(
+            self.widget,
+            top,
+            ONLY_BAD_LABEL,
+            False,
+            help="Lists only glyphs whose anchor names or component order differ between masters.",
+        )
         actions = self.line()
-        _button(self.widget, actions, "Check", lambda: self.guard(self.run_check))
-        _button(
+        button(
+            self.widget,
+            actions,
+            "Check",
+            lambda: self.guard(self.run_check),
+            help="Compares the chosen glyphs and lists differences between their masters. Nothing in the font changes.",
+        )
+        button(
             self.widget,
             actions,
             "Select mismatches",
             lambda: self.guard(self.select_bad),
+            help="Selects the glyphs with differences in the Font window after checking them again.",
         )
-        _button(
+        button(
             self.widget,
             actions,
-            "Why You Not Compatible",
+            "Explain incompatibility",
             lambda: self.guard(lambda: self.show_report("why")),
+            help="Compares foreground layers, including extra layers, for the names in Glyphs. Whole font does not affect this report.",
         )
-        _button(self.widget, actions, "Master Node Compatibility Report",
-                lambda: self.guard(lambda: self.show_report("node")))  # fmt: skip
+        button(
+            self.widget,
+            actions,
+            "Master node report",
+            lambda: self.guard(lambda: self.show_report("node")),
+            help="Compares contours and nodes across masters for the names in Glyphs. Whole font does not affect this report.",
+        )
         self.text_box()
         self.check_changed()
 
@@ -174,27 +272,56 @@ class NodeTab(ReadTab):
     """Node Statistics plus Point Counter and Point Counter (Master Layers)."""
 
     COLUMNS = NODE_COLUMNS
+    TABLE_HELP = (
+        "Shows contours and nodes for each glyph and master. The ≠ sign marks an unusual count. "
+        "Select a row to see that layer."
+    )
 
     def controls(self) -> None:
         top = self.line()
-        self.whole_font = _check(self.widget, top, WHOLE_FONT_LABEL, False)
-        self.only_flagged = _check(self.widget, top, ONLY_FLAGGED_LABEL, False)
+        self.whole_font = check(
+            self.widget,
+            top,
+            WHOLE_FONT_LABEL,
+            False,
+            help="Counts contours and nodes for every glyph in the font. Off uses only the glyph names in the field.",
+        )
+        self.only_flagged = check(
+            self.widget,
+            top,
+            ONLY_FLAGGED_LABEL,
+            False,
+            help="Lists only glyphs whose contour or node counts differ between masters.",
+        )
         actions = self.line()
-        _button(self.widget, actions, "Count", lambda: self.guard(self.count))
-        _button(
+        button(
+            self.widget,
+            actions,
+            "Count",
+            lambda: self.guard(self.count),
+            help="Counts contours and nodes in the chosen glyphs across all masters. Nothing in the font changes.",
+        )
+        button(
             self.widget,
             actions,
             "Select flagged",
             lambda: self.guard(self.select_flagged),
+            help="Selects glyphs with different contour or node counts in the Font window after counting them again.",
         )
-        _button(
+        button(
             self.widget,
             actions,
-            "Point Counter",
+            "Point report",
             lambda: self.guard(lambda: self.show_report("points")),
+            help="Counts points and handles in each stored foreground layer for the names in Glyphs. Whole font does not affect this report.",
         )
-        _button(self.widget, actions, "Point Counter (Master Layers)",
-                lambda: self.guard(lambda: self.show_report("master points")))  # fmt: skip
+        button(
+            self.widget,
+            actions,
+            "Master point report",
+            lambda: self.guard(lambda: self.show_report("master points")),
+            help="Counts points and handles in each master layer for the names in Glyphs. Whole font does not affect this report.",
+        )
         self.text_box()
 
     def count(self) -> Found:
@@ -214,18 +341,41 @@ class FixTab(Tab):
     """Make Compatible: Preview (no writes) and one Undo step on the chosen glyphs."""
 
     COLUMNS = FIX_COLUMNS
+    TABLE_HELP = (
+        "Lists line segments to convert and the reason for any skipped layers. "
+        "Select a row to see its glyph in that master."
+    )
     BASES = True  # the original panel offers "Also edit bases of automatic composites"
     studio: Doctor
+
+    def __init__(self, studio: Doctor) -> None:
+        super().__init__(studio)
+        self.write_note.setWordWrap(True)
+        masters = self.layout.itemAt(1).layout()
+        masters.removeWidget(self.allow_bases)
+        masters.removeWidget(self.write_note)
+        scope_note = QtGui.QHBoxLayout()
+        scope_note.addWidget(self.allow_bases)
+        scope_note.addWidget(self.write_note, 1)
+        self.layout.insertLayout(2, scope_note)
+        _shared_help(self)
 
     def controls(self) -> None:
         self.all_masters.setChecked(True)  # the original SCOPE = 1: all masters
         actions = self.line()
-        _button(self.widget, actions, "Preview", lambda: self.guard(self.preview_fixes))
-        _button(
+        button(
             self.widget,
             actions,
-            "Make compatible on chosen glyphs",
+            "Preview",
+            lambda: self.guard(self.preview_fixes),
+            help="Lists the outline changes needed to make the chosen glyphs compatible. Nothing is written yet.",
+        )
+        button(
+            self.widget,
+            actions,
+            "Make compatible",
             lambda: self.guard(self.apply_fixes),
+            help="Converts lines to cubic curves where another master has a cubic. Skips automatic layers and, by default, hinted layers. All changes form one Undo step.",
         )
 
     def show_fixes(self, fixes: list[Fix]) -> None:
@@ -241,7 +391,8 @@ class FixTab(Tab):
         self.show_fixes(fixes)
         edits = sum(len(fix.edits) for fix in fixes)
         self.studio.say(
-            f"{self.app}: {edits} change(s) planned on {len(fixes)} layer(s); nothing written."
+            f"{self.app}: {edits} change{'s' if edits != 1 else ''} in "
+            f"{len(fixes)} layer{'s' if len(fixes) != 1 else ''} checked. Nothing changed in the font."
         )
         if names:
             self.studio.show_glyph(names[0])
@@ -262,13 +413,25 @@ class PreviewTab(ReadTab):
     """Interpolation Preview: a blend of two masters (or the second master) ghosted over TGlyph."""
 
     COLUMNS = PREVIEW_COLUMNS
+    TABLE_HELP = "Select a glyph to see its blend between the two masters. The Fix master stays the same."
 
     def controls(self) -> None:
         between = self.line()
         self.first = _combo(self.widget, between, "Between", [])
         self.second = _combo(self.widget, between, "and", [])
+        set_help(
+            self.first,
+            "First master",
+            "The master at the start of the interpolation preview.",
+        )
+        set_help(
+            self.second,
+            "Second master",
+            "The master at the end of the interpolation preview.",
+        )
         position = self.line()
-        position.addWidget(QtGui.QLabel("Position", self.widget))
+        self.position_label = QtGui.QLabel("Position", self.widget)
+        position.addWidget(self.position_label)
         self.slider = QtGui.QSlider(self.widget)
         self.slider.setOrientation(QtCore.Qt.Horizontal)
         self.slider.setAccessibleName("Position")
@@ -277,8 +440,26 @@ class PreviewTab(ReadTab):
         position.addWidget(self.slider, 1)
         self.percent = QtGui.QLabel("50 %", self.widget)
         position.addWidget(self.percent)
-        self.ghost_second = _check(self.widget, position, GHOST_LABEL, False)
-        _button(self.widget, position, "Show blend", lambda: self.guard(self.show))
+        position_help = "At 0% you see the first master, at 100% the second. Move the slider to preview a blend."
+        set_help(self.slider, "Position", position_help, label=self.position_label)
+        set_help(self.percent, "Position", position_help)
+        self.slider.valueChanged.connect(
+            lambda *args: self.percent.setText(f"{_get(self.slider.value)} %")
+        )
+        self.ghost_second = check(
+            self.widget,
+            position,
+            GHOST_LABEL,
+            False,
+            help="Shows the second master as the overlay instead of the interpolated outline. Nothing in the font changes.",
+        )
+        button(
+            self.widget,
+            position,
+            "Show blend",
+            lambda: self.guard(self.show),
+            help="Shows the first chosen glyph at the interpolation position as an overlay in the glyph preview.",
+        )
         self._masters: list[str] = []
         self.current = ""
         for signal in (
@@ -316,7 +497,6 @@ class PreviewTab(ReadTab):
             str(_get(self.second.currentText)),
         )
         value = int(_get(self.slider.value))
-        self.percent.setText(f"{value} %")
         self.current = name
         return self.studio.blend(
             name, first, second, value, ghost_second=_on(self.ghost_second)

@@ -319,7 +319,7 @@ def opened(studio_qt, monkeypatch):  # noqa: F811
         def set_angles(self, angles):
             self.angles = list(angles)
 
-    def open_app(selection=("H", "O"), zones=True):
+    def open_app(selection=("H", "O"), zones=True, entry="show"):
         log, writes = [], []
         pkg = Package(log)
         if zones:
@@ -372,7 +372,12 @@ def opened(studio_qt, monkeypatch):  # noqa: F811
             lambda: list(selection),
         )
         preview = QtPreview()
-        shell = studio.show(
+        launch = (
+            studio.show
+            if entry == "show"
+            else getattr(importlib.import_module(f"{PKG}.app"), entry)
+        )
+        shell = launch(
             package=lambda: pkg,
             font=lambda: "font",
             preview=lambda shell, tool: preview,
@@ -383,12 +388,25 @@ def opened(studio_qt, monkeypatch):  # noqa: F811
         tool = shell.kerning_tool
         panels = {
             title: view.__self__
-            for title, view in zip(studio.TAB_TITLES, tool.views, strict=True)
+            for title, view in zip(
+                studio.TAB_TITLES[:2]
+                if entry == "show_font_metrics"
+                else studio.TAB_TITLES,
+                tool.views,
+                strict=True,
+            )
         }
         return NS(shell=shell, tool=tool, pkg=pkg, preview=preview, panels=panels, studio=studio, log=log,
                   writes=writes, history=recorder, found=found, selected=chosen, info=info)  # fmt: skip
 
     return open_app
+
+
+def apply_button(panel):
+    """Use the same Apply button as the designer, on the panel's own tab."""
+    shell = panel.tool.shell
+    shell.tabs.setCurrentWidget(panel.widget)
+    return shell.apply_button
 
 
 def table_rows(table):
@@ -417,6 +435,56 @@ def test_show_when_opened_then_five_tabs_tmetrics_preview_and_masters(opened):
         "Bold",
     ]
     assert app.writes == [] and font_writes(app) == [] and app.history.calls == []
+
+
+@pytest.mark.parametrize("entry", ["show_vertical_metrics", "show_font_metrics"])
+def test_menu_when_opened_then_selection_and_help_on_every_tab(opened, entry):
+    from fontlabapp.qt.help import missing_help
+    from PythonQt import QtGui
+
+    app = opened(entry=entry)
+    shell = app.shell
+    assert ("set_text", "/H/O") in app.preview.calls
+    for i in range(shell.tabs.count()):
+        shell.tabs.setCurrentIndex(i)
+        assert missing_help(shell.widget) == [], shell.tabs.tabText(i)
+        for label in shell.tabs.currentWidget().findChildren(QtGui.QLabel):
+            if label.buddy() is not None:
+                assert label.statusTip() == label.buddy().statusTip()
+        buttons = [
+            b.text()
+            for b in shell.widget.findChildren(QtGui.QPushButton)
+            if b.isVisible()
+        ]
+        assert buttons.count("Refresh") == buttons.count("Close") == 1
+    assert app.writes == [] and font_writes(app) == []
+
+
+def test_refresh_when_reporting_then_keeps_other_tabs_edits(opened):
+    app = opened()
+    metrics = app.panels["Metrics table"]
+    metrics.grid.set_cell(0, 1, "753")
+    for title in ("Diagram", "Calculate"):
+        panel = app.panels[title]
+        app.shell.tabs.setCurrentWidget(panel.widget)
+        panel.grid.set_rows([])
+        app.shell.refresh_button.click()
+        assert panel.grid.count() > 0
+        assert metrics.grid.cell(0, 1) == "753"
+    assert app.writes == [] and font_writes(app) == []
+
+
+def test_preview_when_selection_read_fails_then_window_stays_usable(
+    opened, monkeypatch
+):
+    def failed():
+        raise ValueError("Selection changed.")
+
+    app = opened()
+    monkeypatch.setattr(app.tool, "selected_names", failed)
+    importlib.import_module(f"{PKG}.app").configure(app.shell)
+    assert "Selection changed." in app.shell.status.text()
+    assert app.panels["Metrics table"].grid.count() == 2
 
 
 def test_registry_when_imported_then_lazy_and_shared_tool():
@@ -504,6 +572,13 @@ def test_ported_code_when_compared_then_ast_equal_to_scriptmix(studio_qt, title)
     path, digest, names, source = ORIGINALS[title]
     assert len(digest) == 64 and path.startswith("Scripts/") and names
     ported = "\n\n".join(inspect.getsource(getattr(module, n)) for n in names)
+    if title == "Vertical Metrics Diagram":
+        # The embedded view can shrink and reads both Qt properties and PySide getters.
+        source = source.replace("self.setMinimumSize(560, 260)", "")
+        source = source.replace(
+            "self.width, self.height", "get(self.width), get(self.height)"
+        )
+        source = source.replace("palette = self.palette", "palette = get(self.palette)")
     assert _definitions(ported, names) == _definitions(source, names), title
 
 
@@ -540,11 +615,11 @@ def test_metrics_table_when_edited_then_dry_run_and_one_labelled_write(opened):
         ("Regular", "750", "-250", "500", "700"),
         ("Bold", "760", "-240", "510", "710"),
     ]
-    assert not panel.apply_button.isEnabled()
+    assert not apply_button(panel).isEnabled()
     panel.grid.set_cell(1, 4, "720")
     assert table_rows(panel.dry) == [("Bold · Cap height", "710", "720")]
     assert panel.changes == [("Bold", "capHeight", 710.0, 720.0)]
-    panel.apply_button.click()
+    apply_button(panel).click()
     assert app.writes == [("font window", 7), ("master metrics", "Vertical Metrics: set metrics of Bold",
                                                  {"Bold": {"capHeight": 720.0}})]  # fmt: skip
     assert (
@@ -568,7 +643,7 @@ def test_metrics_table_when_invalid_or_stale_then_refused_and_nothing_written(op
     assert "Regular: enter numbers only." in app.tool.status
     panel.grid.set_cell(0, 3, "490")
     app.pkg.values["Regular"]["xHeight_value"] = 480.0  # changed under the tool
-    panel.apply_button.click()
+    apply_button(panel).click()
     assert "Regular xHeight changed since preview; refresh the tool." in app.tool.status
     assert [w for w in app.writes if w[0] == "master metrics"] == []
 
@@ -627,7 +702,7 @@ def test_calculate_when_all_masters_padding_and_typo_then_one_labelled_font_info
         0,
         770,
     )
-    panel.apply_button.click()
+    apply_button(panel).click()
     label, plan = app.info[0]
     assert (
         label == "Vertical Metrics: calculate metrics of Regular, Bold"
@@ -675,15 +750,12 @@ def test_reporter_when_compared_then_reads_every_open_font_and_writes_nothing(op
     panel = app.panels["Calculate"]
     buttons = [
         b
-        for b in panel.widget.findChildren(type(panel.apply_button))
+        for b in panel.widget.findChildren(type(apply_button(panel)))
         if b.text() == "Compare open fonts"
     ]
     buttons[0].click()
     assert panel.report.toPlainText() == "typoAscender 750 …"
-    assert (
-        panel.report_status.text()
-        == "Snapshot: 2 fonts, 3 masters. Refresh after changes."
-    )
+    assert panel.report_status.text() == "2 fonts, 3 masters"
     assert app.writes == [] and font_writes(app) == [] and app.history.calls == []
 
 
@@ -706,7 +778,8 @@ def test_zones_when_opened_then_current_master_zones_and_nothing_pending(opened)
         ("Bottom", "0", "12", "baseline"),
     ]
     assert (
-        panel.status.text() == "Regular: 2 zones" and not panel.apply_button.isEnabled()
+        panel.status.text() == "Regular: 2 zones"
+        and not apply_button(panel).isEnabled()
     )
 
 
@@ -726,7 +799,7 @@ def test_zones_when_overshoots_all_masters_then_staged_listed_and_one_labelled_w
     )  # Bold H tops out at 703
     assert app.tool.status == "6 suggested zones"
     assert panel.editor.pending() == ("Regular", "Bold")
-    panel.apply_button.click()
+    apply_button(panel).click()
     kind, title, masters, after = app.writes[-1]
     assert (kind, title, masters) == (
         "zones",
@@ -747,7 +820,7 @@ def test_zones_when_glyph_changed_after_preview_then_refused(opened):
     panel = app.panels["Zones"]
     panel.overshoots()
     app.pkg.glyphs["o"].layers["Regular"].span = (-11, 511)
-    panel.apply_button.click()
+    apply_button(panel).click()
     assert "H, O, x or o changed since the preview; press Refresh." in app.tool.status
     assert [w for w in app.writes if w[0] == "zones"] == [] and not panel.locked
 
@@ -756,7 +829,7 @@ def test_zones_when_already_matching_or_unmeasured_then_said(opened):
     app = opened()
     panel = app.panels["Zones"]
     panel.overshoots()
-    panel.apply_button.click()
+    apply_button(panel).click()
     panel.overshoots()
     assert app.tool.status == "3 suggested zones · the zones already match"
     del app.pkg.glyphs["o"]
@@ -777,11 +850,11 @@ def test_zones_when_row_refused_then_stages_kept_and_unlocked(opened):
     app.found.zone_native.fail = app.found.zone_native.RowRefusal(
         "Give every zone a name."
     )
-    panel.apply_button.click()
+    apply_button(panel).click()
     assert "Give every zone a name." in app.tool.status and not panel.locked
     assert panel.editor.pending() == ("Regular",)
     app.found.zone_native.fail = ValueError(app.found.font_history.WINDOW_TEXT)
-    panel.apply_button.click()
+    apply_button(panel).click()
     assert not panel.locked
 
 
@@ -790,7 +863,7 @@ def test_zones_when_write_fails_unknown_then_locked_until_reopen(opened):
     panel = app.panels["Zones"]
     panel.add("Bottom")
     app.found.zone_native.fail = RuntimeError("native write failed")
-    panel.apply_button.click()
+    apply_button(panel).click()
     assert panel.locked and "native write failed" in app.tool.status
     app.tool.reload()
     assert (
@@ -805,7 +878,7 @@ def test_zones_when_other_value_error_then_locked(opened):
     panel = app.panels["Zones"]
     panel.add("Top")
     app.found.zone_native.fail = ValueError("Read-back differs")
-    panel.apply_button.click()
+    apply_button(panel).click()
     assert panel.locked
 
 
@@ -816,7 +889,7 @@ def test_zones_when_result_differs_then_locked(opened, monkeypatch):
     monkeypatch.setattr(
         app.found.zone_native, "apply", lambda before, changes, title: before
     )
-    panel.apply_button.click()
+    apply_button(panel).click()
     assert panel.locked and "differs from the complete plan" in app.tool.status
 
 
@@ -826,7 +899,7 @@ def test_zones_when_cells_edited_switched_removed_and_suggested_then_staged_per_
     app = opened()
     panel = app.panels["Zones"]
     panel.grid.set_cell(0, 2, "abc")
-    assert not panel.apply_button.isEnabled() and app.tool.status.startswith(
+    assert not apply_button(panel).isEnabled() and app.tool.status.startswith(
         "Vertical Metrics & Zones:"
     )
     assert panel.editor.rows("Regular")[0][2] == 8.0  # previous stage kept
@@ -886,21 +959,27 @@ def test_angle_when_edited_then_gauge_status_and_one_labelled_write(opened):
     )
     assert (
         panel.status.text() == "Edit an angle to change it"
-        and not panel.apply_button.isEnabled()
+        and not apply_button(panel).isEnabled()
     )
+    from PythonQt import QtCore
+
+    assert not panel.view.item(0, 0).flags() & QtCore.Qt.ItemIsEditable
     box = panel.spins["Regular"]
+    assert box.statusTip() == panel.view.item(0, 0).statusTip()
     assert (box.minimum(), box.maximum(), box.decimals(), box.suffix()) == (
         -45.0,
         45.0,
         1,
         "°",
     )
+    app.shell.tabs.setCurrentWidget(panel.widget)
     box.setValue(-8.5)
+    assert app.shell.apply_button.isEnabled()
     assert panel.status.text() == "1 master changed" and panel.gauge.angles == [
         ("Regular", -8.5),
         ("Bold", -12.0),
     ]
-    panel.apply_button.click()
+    apply_button(panel).click()
     assert app.writes == [
         ("angles", "Vertical Metrics: set italic angle of Regular", {"Regular": -8.5})
     ]
@@ -915,7 +994,7 @@ def test_angle_when_stale_or_nothing_then_refused(opened):
     assert "Nothing to change." in app.tool.status
     panel.spins["Bold"].setValue(-10)
     app.pkg.angles["Bold"] = -11.0
-    panel.apply_button.click()
+    apply_button(panel).click()
     assert (
         "Source angles or masters changed; refresh this tool." in app.tool.status
         and app.writes == []
@@ -949,8 +1028,9 @@ def test_diagram_when_painted_then_reads_every_master_and_writes_nothing(opened)
         "p",
     ] and panel.sample_width == 2000
     panel.diagram.resize(600, 300)
-    panel.diagram.grab()  # PySide6 getters are methods: the verbatim PythonQt paint fails, contained
-    assert panel.diagram.paint_error.startswith("TypeError")
+    panel.diagram.grab()
+    assert panel.diagram.paint_error == ""
+    assert panel.diagram.minimumWidth() == panel.diagram.minimumHeight() == 0
     diagram = importlib.import_module(f"{PKG}.diagram")
     pythonqt = type("PythonQtDiagram", (diagram.Diagram,), {"width": property(lambda s: 600),
                                                            "height": property(lambda s: 300),
@@ -989,7 +1069,7 @@ def test_nodes_when_tolerance_and_selection_change_then_rescanned_and_selected(o
     app = opened(selection=("x",))
     panel = app.panels["Diagram"]
     assert panel.scope.currentIndex() == 0 and panel.grid.count() == 0
-    assert panel.status.text().startswith("1 glyphs × 2 masters checked")
+    assert panel.status.text().startswith("1 glyph × 2 masters checked")
     panel.scope.setCurrentIndex(1)
     panel.tolerance.setValue(1)
     assert panel.status.text().endswith("0 near misses in 0 glyphs")
@@ -1014,7 +1094,10 @@ def test_nodes_when_font_switched_then_select_refused(opened, monkeypatch):
     diagram = importlib.import_module(f"{PKG}.diagram")
     monkeypatch.setattr(diagram, "current_package", lambda expected=None: NS(id=8))
     panel.select_button.click()
-    assert "stale font: Refresh the report." in app.tool.status and app.selected == []
+    assert (
+        "The active font changed. Refresh the report." in app.tool.status
+        and app.selected == []
+    )
     panel.package_id = None
     panel.run(panel.select_rows)
     assert "Refresh the report before selecting glyphs." in app.tool.status
@@ -1081,7 +1164,11 @@ def test_demo_when_run_then_opens_or_reports_error(monkeypatch):
     "entry,title,titles",
     [
         ("show_font_metrics", "Font Metrics", ("Metrics table", "Calculate", "About")),
-        ("show_vertical_metrics", "Vertical Metrics", ("Zones", "Diagram", "About")),
+        (
+            "show_vertical_metrics",
+            "Vertical Metrics",
+            ("Metrics table", "Calculate", "Zones", "Italic angle", "Diagram", "About"),
+        ),
     ],
 )
 def test_wp03_profiles_when_opened_then_only_mapped_tabs(
@@ -1229,13 +1316,16 @@ def test_wp03_metrics_selected_diagram_preserves_labels_cleanup_and_errors(
     panel.diagram.paintEvent(None)
     texts = [call.args[-1] for call in painter.drawText.call_args_list]
     assert "Ascender 760" in texts and "Baseline 0" in texts and "Bold master" in texts
+    labels = [call.args[0].y() for call in painter.drawText.call_args_list]
+    assert all(b - a >= module.LABEL_GAP for a, b in zip(labels, labels[1:]))
+    assert labels[-1] < panel.diagram.height()
     assert painter.drawLine.call_count == 5 and painter.fillRect.call_count == 1
     painter.end.assert_called_once()
     assert panel.diagram.paint_error == ""
     panel.grid.set_cell(1, 1, "bad")
     panel.diagram.paintEvent(None)
     assert "ValueError" in panel.diagram.paint_error
-    assert panel.status.text() == panel.diagram.paint_error
+    assert panel.status.text() == "Check the values in the metrics table."
     assert painter.end.call_count == 2
     panel.clear()
     painter.reset_mock()
@@ -1251,7 +1341,7 @@ def test_wp03_calculate_changed_master_refuses_before_writer(opened):
     app.pkg.master = "Bold"
     with pytest.raises(ValueError, match="Master changed"):
         panel.apply()
-    assert not panel.plan and not panel.apply_button.isEnabled()
+    assert not panel.plan and not apply_button(panel).isEnabled()
     assert font_writes(app) == []
 
 
@@ -1259,7 +1349,7 @@ def test_wp03_vertical_profile_diagram_refresh_and_owned_close(studio_qt):  # no
     app = importlib.import_module(f"{PKG}.app")
     shell = app.show_vertical_metrics(package=lambda: None, font=lambda: None)
     studio_qt.owned.append(shell)
-    shell.tabs.setCurrentIndex(1)
+    shell.tabs.setCurrentIndex(app.register_tabs().index("Diagram"))
     panel = next(
         view.__self__
         for view in shell.kerning_tool.views

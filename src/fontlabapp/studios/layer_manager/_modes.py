@@ -6,7 +6,7 @@ What: ``ModesPanel`` shows a "Mode" choice and the panel of the chosen
 mode below it; the other modes' panels stay built but hidden. Every mode
 panel keeps its own controls, dry-run table, status and verb button, and
 refreshes with the tab (the mode panels are not separate tab views).
-Used by the Backups, Clean-up and Deliver tabs.
+Used by the Copy, Backups, Clean-up and Deliver tabs.
 """
 
 from typing import Any
@@ -27,6 +27,7 @@ class ModesPanel(Panel):
             self.layout,
             "Mode",
             combo(self.widget, [t for t, _ in self.MODES], self.switch),
+            "Chooses the layer task shown in this tab. Each task keeps its own controls and results.",
         )
         self.panels = []
         for _, kind in self.MODES:

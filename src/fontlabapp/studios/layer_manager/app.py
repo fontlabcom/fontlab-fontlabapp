@@ -41,6 +41,10 @@ def show(
         register_tabs()
         for spec in tabs(APP):
             shell.add_tab(spec)
+        shell.set_about(
+            "Credits: FontLab App contributors.\n"
+            "Licence: Apache-2.0; see package NOTICE and source licences."
+        )
         tool.reload()
         shell.show()
     except BaseException:

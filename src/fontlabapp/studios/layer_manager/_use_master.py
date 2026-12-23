@@ -237,7 +237,11 @@ class UseMasterPanel(PlanTab):
     """Layer choice, the rename table, Use selection and Use as master."""
 
     ACTION = "Use as master"
-    HEADERS = ("Glyph", "Layer", "Renamed to")
+    APPLY_HELP = (
+        "Renames the chosen layer as the master in each listed glyph and keeps the old master with a dated name. "
+        "All renames use one Undo step."
+    )
+    HEADERS = ("Glyph", "Role", "Layer", "Renamed to")
     NO_FONT_TEXT = "Select a glyph first."
     NO_LAYER = "No backup or alternate layer in these glyphs."
     STATUS_REFUSALS = (NO_LAYER,)
@@ -249,6 +253,7 @@ class UseMasterPanel(PlanTab):
             form,
             "Layer",
             combo(self.widget, [], self.contain(self.redraw)),
+            "The alternate or backup layer renamed to become the master layer. The old master is kept with a dated name.",
         )
 
     def bind(self) -> None:

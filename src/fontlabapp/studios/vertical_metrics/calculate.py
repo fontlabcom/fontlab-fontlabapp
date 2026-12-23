@@ -8,7 +8,7 @@ dry run lists, per master in scope, the font-info fields that would enclose
 every glyph, rounded outward (``enclosing_metrics``): padding 0–2000 and line
 gap 0–32767 (both default 0); the hhea and Win groups are ticked, the OS/2
 Typo group (= FontLab's own ascender, descender and line gap) is optional
-and off, as in the original. "Set metrics" writes exactly the listed plan
+and off, as in the original. "Apply Changes" writes exactly the listed plan
 through the original writer ``core.scripting.write_font_info`` (it refuses a
 value that changed since the preview) as one
 ``Vertical Metrics: calculate metrics of <masters>`` Undo step. Bounds are
@@ -32,15 +32,18 @@ from PythonQt import QtGui
 
 from fontlabapp.core.scripting import current_package, write_font_info
 
+from fontlabapp.qt.help import set_help
+
 from .._kerning import ERRORS, Tool
-from .._kerning_ui import Panel, button, check, combo, get, label, row, spin
+from .._kerning_ui import button, check, combo, get, label, row, spin
 from . import _shared
 from ._shared import MasterTable, ap
 
-REPORTER_NOTE = ("Compare eight stored metric values across every master in every open font. Unset hhea values "
-                 "remain None. Exported or automatically derived values are outside this report.")  # fmt: skip
-STATUS = ("Typo/hhea descenders are negative; Win descent is positive. Empty masters skipped. "
-          "Bounds captured on Refresh; press Refresh after outline edits.")  # fmt: skip
+GROUP_HELP = (
+    "Sets the OS/2 Typo values. These also set FontLab’s ascender, descender and line gap.",
+    "Sets the hhea ascender, descender and line gap. The descender is zero or negative.",
+    "Sets Win ascent and descent to enclose the outlines. Win descent is a positive distance below the baseline.",
+)
 
 
 def glyph_records(package: Any) -> Any:
@@ -69,7 +72,7 @@ METRIC_FIELDS = [
     "openTypeOS2WinDescent",
 ]
 GROUPS = [  # (label, fields): FontLab's ascender/descender/line gap are the typo fields
-    ("Typo (= FontLab ascender, descender, line gap)", METRIC_FIELDS[0:3]),
+    ("OS/2 Typo", METRIC_FIELDS[0:3]),
     ("hhea", METRIC_FIELDS[3:6]),
     ("Win", METRIC_FIELDS[6:8]),
 ]
@@ -160,54 +163,87 @@ def metric_plan(
     return changes
 
 
-class CalculatePanel(Panel):
+class CalculatePanel(_shared.EditPanel):
     """Calculate Vertical Metrics, with the Vertical Metrics Reporter below."""
 
     def __init__(self, tool: Tool) -> None:
         super().__init__(tool)
-        self.subtitle.setText("Sets hhea and Win (and, if ticked, OS/2 typo) metrics to enclose every glyph, "
-                              "rounded outward. Typo = FontLab's own ascender/descender lines.")  # fmt: skip
+        self.subtitle.setText(
+            "Fit the metrics to all nonempty glyphs. Refresh after editing outlines."
+        )
+        settings = QtGui.QHBoxLayout()
+        self.layout.addLayout(settings)
         self.scope = combo(
             self.widget,
             ["Current master", "All masters"],
             _shared.keep(self, self.show_plan),
         )
-        row(self.widget, self.layout, "Scope", self.scope)
+        row(
+            self.widget,
+            settings,
+            "Scope",
+            self.scope,
+            "Fit the current master or each master separately to its own glyphs. Empty masters are skipped.",
+        )
         self.padding = spin(
             self.widget, 0, 2000, 0, slot=_shared.keep(self, self.show_plan)
         )
-        row(self.widget, self.layout, "Padding", self.padding)
+        row(
+            self.widget,
+            settings,
+            "Padding",
+            self.padding,
+            "Adds this many font units above and below the outermost glyph bounds, rounded outwards.",
+        )
         self.gap = spin(
             self.widget, 0, 32767, 0, slot=_shared.keep(self, self.show_plan)
         )
-        row(self.widget, self.layout, "Line gap", self.gap)
+        row(
+            self.widget,
+            settings,
+            "Line gap",
+            self.gap,
+            "Extra space between lines in font units. This affects Typo and hhea only.",
+        )
         groups = QtGui.QHBoxLayout()
         self.layout.addLayout(groups)
-        self.group_checks = [check(self.widget, groups, text, index > 0, _shared.keep(self, self.show_plan))
+        self.group_checks = [check(self.widget, groups, text, index > 0, _shared.keep(self, self.show_plan), GROUP_HELP[index])
                              for index, (text, _) in enumerate(GROUPS)]  # fmt: skip
         self.grid = MasterTable(
             self.widget, self.layout, ["Master · field", "Current", "Proposed"]
         )
-        self.status = label(self.widget, self.layout)
-        buttons = QtGui.QHBoxLayout()
-        self.layout.addLayout(buttons)
-        button(self.widget, buttons, "Refresh", tool.reload)
-        self.apply_button = button(
-            self.widget, buttons, "Set metrics", lambda: self.run(self.apply)
+
+        set_help(
+            self.grid.view,
+            "Calculated metrics",
+            "Compares the current and proposed values in font units. Apply sets the ticked "
+            "groups for the chosen masters in one Undo step.",
         )
-        label(self.widget, self.layout, "Vertical Metrics Reporter")
-        label(self.widget, self.layout, REPORTER_NOTE)
+        self.actions(preview=self.show_plan)
+        compare = QtGui.QHBoxLayout()
+        self.layout.addLayout(compare)
+        button(
+            self.widget,
+            compare,
+            "Compare open fonts",
+            _shared.keep(self, self.compare),
+            "Compares eight stored metrics across all masters of every open font. "
+            "Run again to update the report after edits.",
+        )
+        self.report_status = label(self.widget, compare)
         self.report = QtGui.QPlainTextEdit(self.widget)
         self.report.setReadOnly(True)
         self.report.setAccessibleName("Vertical metrics report")
-        self.layout.addWidget(self.report, 1)
-        self.report_status = label(self.widget, self.layout)
-        button(
-            self.widget,
-            self.layout,
-            "Compare open fonts",
-            _shared.keep(self, self.compare),
+        self.report.setPlaceholderText(
+            "Choose Compare open fonts to list differences between masters."
         )
+        set_help(
+            self.report,
+            "Vertical metrics report",
+            "Lists values in font units where masters differ. None means a value is unset. "
+            "Select text to copy it.",
+        )
+        self.layout.addWidget(self.report, 1)
         self.bounds: dict[str, tuple[float, float, int]] = {}
         self.plan: list[tuple] = []
 
@@ -255,12 +291,12 @@ class CalculatePanel(Panel):
             ]
         )
         changed = [c for c in self.plan if c[2] != c[3]]
-        self.apply_button.setEnabled(bool(changed))
+        self.can_apply = bool(changed)
         if self.tool.package is None:
             self.status.setText("Open a font first.")
         else:
             self.status.setText(
-                f"{_shared.plural(len(changed), 'metric field')} to change · {STATUS}"
+                f"{_shared.plural(len(changed), 'metric field')} to change"
             )
 
     def apply(self) -> None:
@@ -289,9 +325,7 @@ class CalculatePanel(Panel):
         self.report.setPlainText("")
         report = reporter.native.capture()
         self.report.setPlainText(reporter.model.render(report))
-        self.report_status.setText(
-            f"Snapshot: {report.fonts} fonts, {len(report.rows)} masters. Refresh after changes."
-        )
+        self.report_status.setText(f"{report.fonts} fonts, {len(report.rows)} masters")
 
 
 __all__ = ["GROUPS", "LABELS", "METRIC_FIELDS", "CalculatePanel", "enclosing_metrics", "glyph_records",

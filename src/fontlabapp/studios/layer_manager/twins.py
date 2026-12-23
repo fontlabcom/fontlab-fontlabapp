@@ -319,24 +319,62 @@ class TwinsPanel(PlanTab):
 
     ACTION = "Copy"
     RESELECT = "Refresh"
+    RESELECT_HELP = (
+        "Rereads the selected glyphs, or every glyph when All glyphs is on, and rebuilds the list. "
+        "The font stays unchanged."
+    )
+    APPLY_HELP = (
+        "Replaces the ticked content kinds in the listed target master layers from the source master. "
+        "All listed glyphs are changed in one Undo step."
+    )
     HEADERS = ("Glyph", "From", "To", "Action")
     NO_FONT_TEXT = "Open a font with at least two masters."
     CHANGED_TEXT = "The font changed; press Refresh."
 
     def build_controls(self, form: Any) -> None:
+        masters = QtGui.QHBoxLayout()
+        form.addLayout(masters)
         self.from_master = row(
-            self.widget, form, "From", combo(self.widget, [], self.contain(self.redraw))
+            self.widget,
+            masters,
+            "From",
+            combo(self.widget, [], self.contain(self.redraw)),
+            "The master whose selected content is copied.",
         )
         self.to_master = row(
-            self.widget, form, "To", combo(self.widget, [], self.contain(self.redraw))
+            self.widget,
+            masters,
+            "To",
+            combo(self.widget, [], self.contain(self.redraw)),
+            "The master that receives the copied content. Its chosen content is replaced.",
         )
         self.all_glyphs = check(
-            self.widget, form, "All glyphs", False, self.contain(self.redraw)
+            self.widget,
+            form,
+            "All glyphs",
+            False,
+            self.contain(self.redraw),
+            "Works on every glyph in the font instead of the current Font-window selection.",
         )
         line = QtGui.QHBoxLayout()
         form.addLayout(line)
-        self.switches = [check(self.widget, line, t, True, self.contain(self.redraw))
-                         for t in ("Contours", "Components", "Anchors", "Metrics")]  # fmt: skip
+        content_help = {
+            "Contours": "Replaces outlines in the target master with copies from the source master.",
+            "Components": "Replaces components in the target master with copies from the source master.",
+            "Anchors": "Replaces anchors in the target master with copies from the source master.",
+            "Metrics": "Copies advance width and metric expressions from the source master.",
+        }
+        self.switches = [
+            check(
+                self.widget,
+                line,
+                title,
+                True,
+                self.contain(self.redraw),
+                content_help[title],
+            )
+            for title in content_help
+        ]
         self.kept_rows: list[tuple[str, str]] = []
         self.all_names: list[str] = []
 
@@ -398,7 +436,7 @@ class TwinsPanel(PlanTab):
             raise RuntimeError(
                 str(error)
                 + (
-                    " Native changes may remain; use Edit > Undo"
+                    " Some changes may remain; use Edit > Undo"
                     if "use Edit > Undo" not in str(error)
                     else ""
                 )
