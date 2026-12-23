@@ -818,7 +818,7 @@ def test_slant_tab_when_italic_and_smart_then_labelled_steps(ss):
     assert not t.italic.isEnabled()
 
 
-def test_rotation_when_all_attached_then_no_selection_writes_but_whole_layer_moves(
+def test_rotation_and_transform_when_all_attached_then_nothing_is_written(
     ss, monkeypatch
 ):
     from fontlabapp.core import scripting
@@ -855,7 +855,8 @@ def test_rotation_when_all_attached_then_no_selection_writes_but_whole_layer_mov
     whole.master_box.setCurrentIndex(0)
     whole.move_x.setValue(20)
     click(whole, "Transform")
-    assert len(reads) == 1 and shape.transform.dx() == 20
+    assert shape.transform is None, "FontLab places attached components itself"
+    assert "attached components follow their base glyphs" in whole.records[0][2][-1]
     click(t, "Preview rotation")
     assert not t.targets.writes[0].isEnabled()
     replace_text(t.glyphs_field, "O")
@@ -1129,6 +1130,19 @@ def linked_glyph(pkg):
     layer = pkg.layer("B")
     layer.metricsLeft = "=H"
     return layer
+
+
+@pytest.mark.parametrize(("chosen", "kept"), [(["B", "H"], "H"), (["C", "H"], "H"), (["C", "B"], "B"), (["B"], "")])
+def test_transform_when_base_is_selected_too_then_composite_is_not_transformed_twice(chosen, kept):
+    """A composite follows its base, also through a second composite (C uses B, B uses H)."""
+    s = studio()
+    linked_glyph(s.shell.pkg)
+    s.shell.pkg.add("C", lambda log: [NShape(component=True, box=(0, 0, 10, 10), log=log, base="B")])
+    row = s.plan(scale(_model(), 90), chosen)[0]
+    if kept:
+        assert not row.steps and row.note == f"component follows {kept}, which is also selected, kept"
+    else:
+        assert row.steps and not row.note
 
 
 @pytest.mark.parametrize("action", ["transform", "slant"])

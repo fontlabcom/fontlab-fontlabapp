@@ -284,6 +284,11 @@ class Studio:
                 if note := _protected_note(layer, check_shapes=False):
                     rows.append(Row(name, master, None, (), note))
                     continue
+                if not selected_components and (
+                    note := scripting._composite_note(self.package(), glyph, layer, set(chosen))
+                ):
+                    rows.append(Row(name, master, None, (), note))
+                    continue
                 snap = native.snapshot(layer)
                 attached = ()
                 if selected_components and any(

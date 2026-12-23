@@ -155,8 +155,11 @@ class SlantOutlines(outline_transform.panel_type()):
         angle, choice = float(self.angle.value), self.pivots.currentIndex
         anchors, package = self.anchors.isChecked(), self.package
         slant_matrix(angle, 0.0)  # refuse a bad angle before the table fills
+        names = {str(glyph.name) for glyph in self.glyphs}
 
         def plan(glyph: Any, master: str, layer: Any) -> list[outline_writer.Change]:
+            if kept := scripting._composite_note(package, glyph, layer, names):
+                return [outline_writer.Change("layer", "", kept)]
             y = pivot(package, master, choice)
             return outline_transform.transform_changes(
                 layer, slant_matrix(angle, y), anchors, outline_writer.fmt(y)

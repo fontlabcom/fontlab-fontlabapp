@@ -106,14 +106,16 @@ class NShape(Native):
         self._content_locked = flag
 
     def __init__(self, contours=(), *, component=False, locked=False, refs=1, selected=False, box=None,
-                 transform=None, log=None):  # fmt: skip
+                 transform=None, log=None, base="H"):  # fmt: skip
         self.contours, self.isComponent, self.contentLocked = (
             NativeList(contours),
             component,
             locked,
         )
         self.shapeData, self.includesList, self.selected = (
-            SimpleNamespace(referenceCount=refs),
+            SimpleNamespace(
+                referenceCount=refs, componentGlyph=base if component else ""
+            ),
             [],
             selected,
         )
