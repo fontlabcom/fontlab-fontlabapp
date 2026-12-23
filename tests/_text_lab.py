@@ -57,6 +57,7 @@ def lab(studio_qt, monkeypatch):  # noqa: F811
     """Load a teaching_text module with the stand-in base; return build()'s dialog."""
     import fontlabapp
     import fontlabapp.core.scripting as scripting
+    from fontlabapp.qt.safe import qt_list
 
     qt = sys.modules["PythonQt"]
     monkeypatch.setattr(
@@ -80,7 +81,9 @@ def lab(studio_qt, monkeypatch):  # noqa: F811
     yield load
     # A window left shown leaks Qt state into later tests (it broke QAbstractItemModelTester
     # in test_tree_model): close what the test left, then fail the leaking test itself.
-    leaked = [w for w in qt.QtGui.QApplication.topLevelWidgets() if w.isVisible()]
+    # qt_list: a collection inside the native listing frees dialogs that are still in it.
+    windows = qt_list(qt.QtGui.QApplication.topLevelWidgets)
+    leaked = [w for w in windows if w.isVisible()]
     for widget in leaked:
         widget.close()
     assert not leaked, (
