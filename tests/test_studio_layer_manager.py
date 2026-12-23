@@ -833,6 +833,7 @@ def test_selection_skips_and_reports_undisplayed_slots(opened, panel, visible) -
 def test_twins_when_opened_then_copy_and_kept_rows_without_writing(opened):
     app = opened(history_type=lambda shell: Forbidden())
     panel = copy_mode(app, "Twins")
+    assert "Only rows marked for copying" in panel.apply_button.toolTip()
     assert rows(panel) == [
         ("A", "Bold", ("Regular", "Bold", "copy")),
         ("C", "Bold", ("Regular", "Bold", "copy")),
@@ -1095,6 +1096,7 @@ def test_backups_when_master_locked_or_rename_kept_then_refused_and_names_restor
 def test_intermediate_when_added_then_location_layers_in_one_step_not_master(opened):
     app = opened()
     panel = app.panels["Intermediate"]
+    assert text(panel.apply_button) == "Add layers"
     assert (
         list(panel.axis_controls) == ["wt"] and panel.axis_controls["wt"].value() == 500
     )
@@ -1176,6 +1178,8 @@ def test_cleanup_when_ticked_by_kind_then_one_step_deletes_and_retains(
     )
     app = opened(extra_package(), selection=["A"])
     panel = cleanup(app, "Delete ticked")
+    assert text(panel.apply_button) == "Delete ticked"
+    assert "Delete ticked" in panel.none_button.statusTip()
     assert rows(panel) == [
         ("A", "mask.Regular", ("mask.Regular", "mask", 1, "")),
         ("A", "Regular backup v1", ("Regular backup v1", "backup", 0, "")),
@@ -1229,6 +1233,7 @@ def test_cleanup_when_layers_change_after_ticking_then_original_refusal(opened):
 def test_empty_when_listed_then_deletes_in_one_step_and_skips_shown(opened):
     app = opened(extra_package(), selection=["A", "B"])
     panel = cleanup(app, "Empty layers")
+    assert text(panel.apply_button) == "Delete empty layers"
     glyph = app.pkg.glyphs["A"]
     glyph.layers.append(Layer(glyph, "blank", master=False))
     panel.reselect()
@@ -1302,6 +1307,7 @@ def test_deliver_when_previewed_and_delivered_then_only_destination_written_in_o
 ):
     app, destination, made = deliver_app(opened)
     panel = deliver_mode(app, "Deliver glyphs")
+    assert panel.source_button.toolTip() == "Uses the selected glyphs as the source."
     assert (
         text(panel.subtitle)
         == "2 source glyphs · activate a destination Font window, then Preview"

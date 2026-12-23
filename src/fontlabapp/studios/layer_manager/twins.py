@@ -324,8 +324,8 @@ class TwinsPanel(PlanTab):
         "The font stays unchanged."
     )
     APPLY_HELP = (
-        "Replaces the ticked content kinds in the listed target master layers from the source master. "
-        "All listed glyphs are changed in one Undo step."
+        "Only rows marked for copying change. "
+        "Replaces the ticked content in the target layers with content from the source master in one Undo step."
     )
     HEADERS = ("Glyph", "From", "To", "Action")
     NO_FONT_TEXT = "Open a font with at least two masters."

@@ -95,8 +95,8 @@ def _open_selection(studio: Studio) -> None:
     names = studio.use_selection() if studio.master else []
     for view in studio.views if names else ():
         panel = view.__self__
-        panel.glyphs_field.setText(" ".join(names))
-        panel.show_current(names)
+        if panel.targets.load(names):
+            panel.show_current(names)
 
 
 def _refresh(shell: Any, studio: Studio) -> None:
