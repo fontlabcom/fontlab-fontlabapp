@@ -12,7 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 from _cov_qt import FontModel, ufo_font
-from _studio_qt import studio_qt  # noqa: F401 - fixture
+from _studio_qt import assert_tabs_fit, studio_qt  # noqa: F401 - fixture
 
 
 K1, K2 = "public.kern1.", "public.kern2."
@@ -602,6 +602,7 @@ def test_open_when_glyphs_selected_then_populated_and_help_on_every_tab(
         consolidated=consolidated,
     )
     studio_qt.owned.append(shell)
+    assert_tabs_fit(shell)
     panels = {type(v.__self__).__name__: v.__self__ for v in shell.kerning_studio.views}
     glyph = panels["GlyphPairsTab"]
     assert glyph.glyph_field.text() == "A" and glyph.table.rows
@@ -981,6 +982,45 @@ def test_fontui_kerning_wrappers_when_called_then_batch_snapshot_and_write():
     assert fontui.write_kerning(pkg, {"Regular": {("A", "W"): -1}}, "y") is False
     with pytest.raises(ValueError, match="stale"):
         fontui.write_kerning(pkg, {"Regular": {("A", "W"): -2}}, "z", expected=snap)
+
+
+@pytest.mark.parametrize(
+    ("prefix", "columns"),
+    [
+        ("M", 3),
+        ("ExpandedMediumItalicDisplay", 2),
+        ("ExpandedMediumItalicDisplayPosterBold", 2),
+    ],
+)
+def test_master_grid_when_names_vary_then_labels_fit_and_action_is_below(
+    ks, prefix, columns
+):
+    from PySide6.QtWidgets import QApplication, QPushButton
+
+    panel = tab(ks, 1)
+    ks.shell.tabs.setCurrentWidget(panel.widget)
+    masters = [f"{prefix}{i}" for i in range(9)]
+    panel._build_grid(masters)
+    QApplication.processEvents()
+    grid = panel.grid_widget.layout()
+    assert grid.columnCount() == 2 * columns
+    for i, master in enumerate(masters):
+        row, col = divmod(i, columns)
+        label = grid.itemAtPosition(row, 2 * col).widget()
+        field = grid.itemAtPosition(row, 2 * col + 1).widget()
+        assert label.text() == master and label.width() >= label.sizeHint().width()
+        assert label.geometry().right() < field.x()
+        assert field.geometry().right() < panel.grid_widget.width()
+        assert label.buddy() == field == panel.grid[master]
+        assert label.statusTip() and field.statusTip()
+    action = next(
+        b
+        for b in panel.widget.findChildren(QPushButton)
+        if b.text() == "Set all masters"
+    )
+    assert action.y() > panel.grid_box.geometry().bottom()
+    if panel.grid_widget.width() > panel.grid_box.viewport().width():
+        assert panel.grid_box.horizontalScrollBar().isVisible()
 
 
 def test_pair_tab_grid_when_cells_edited_then_each_master_written_in_one_undo_step(ks):

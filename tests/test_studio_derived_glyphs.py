@@ -824,6 +824,31 @@ CATALOG = (
 )
 
 
+def test_unicase_when_names_are_long_then_action_fits_and_grows(opened):
+    from PySide6.QtWidgets import QApplication
+
+    app = opened(
+        catalog_rows=CATALOG
+        + (
+            ("long_lowercase_name", "U+0064", ""),
+            ("long_uppercase_name", "U+0044", ""),
+        )
+    )
+    panel = app.panels["Unicase"]
+    app.shell.tabs.setCurrentWidget(panel.widget)
+    view = panel.grid.view
+    for width in (420, 600):
+        view.setFixedWidth(width)
+        QApplication.processEvents()
+        assert view.columnWidth(
+            2
+        ) == view.viewport().width() - view.columnViewportPosition(2)
+        assert (
+            view.columnWidth(2)
+            >= view.fontMetrics().horizontalAdvance("replace on 9 masters") + 8
+        )
+
+
 def test_unicase_when_opened_then_survey_listed_and_apply_waits_for_preview(opened):
     app = opened(catalog_rows=CATALOG)
     panel = app.panels["Unicase"]

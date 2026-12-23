@@ -208,6 +208,7 @@ class SymmetryPanel(Panel):
         )
         self.details = QtGui.QPlainTextEdit(self.widget)
         self.details.setReadOnly(True)
+        self.details.hide()
         self.details.setAccessibleName("Symmetry report")
         self.layout.addWidget(self.details, 1)
         set_help(
@@ -217,7 +218,8 @@ class SymmetryPanel(Panel):
             "Class names start with an at sign. Later comparisons can change the same class pair again.",
         )
         self.subtitle.setText(
-            "Preview Changes compares the Science Gothic pairs in both directions. "
+            "Preview Changes compares kerning in both orders, such as AV and VA, "
+            "for a fixed set of letters, small caps, digits and punctuation. "
             "Masters with # or Ctr in their names are skipped."
         )
         line = QtGui.QHBoxLayout()
@@ -247,10 +249,12 @@ class SymmetryPanel(Panel):
         self.stage.before, self.stage.result = None, None
         self.table.set_rows([])
         self.details.setPlainText("")
+        self.details.hide()
         self.update_footer()
 
     def render(self, report: dict) -> None:
         self.details.setPlainText(_details(report))
+        self.details.show()
         rows = [
             (
                 "  ".join(item["glyph_pair"]),

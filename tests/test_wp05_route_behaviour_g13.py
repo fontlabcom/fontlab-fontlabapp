@@ -291,6 +291,16 @@ class OutlineBase(SelectionBase):
         return NS(value=value)
 
 
+def glyph(name: str, *codes: int) -> Any:
+    record = NS(unicodes=list(codes))
+    return NS(
+        name=name,
+        unicode=codes[0] if codes else 0,
+        fgGlyph=record,
+        package=NS(fgPackage={name: record}),
+    )
+
+
 def test_sans_controls_planner_and_kept_rows(host: Any, monkeypatch: Any) -> None:
     patch_app(
         monkeypatch, host.modules["outline_panel"], "panel_type", lambda: OutlineBase
@@ -301,15 +311,16 @@ def test_sans_controls_planner_and_kept_rows(host: Any, monkeypatch: Any) -> Non
     panel.build_controls()
     assert len(panel.control_rows) == 5
     layer = Layer()
-    glyph = NS(name="H", unicodes=[72])
-    row = panel.planner()(glyph, "Regular", layer)[0]
+
+    row = panel.planner()(glyph("H", 72), "Regular", layer)[0]
     assert row.edit[1] == 540 and row.key == ("capital", "H")
+    alias = panel.planner()(glyph("alias", 81, 72), "Regular", layer)[0]
+    assert alias.key == row.key
     layer.shapes = [object()]
-    kept = panel.planner()(glyph, "Regular", layer)[0]
+    kept = panel.planner()(glyph("H", 72), "Regular", layer)[0]
     assert kept.edit is None and "kept" in kept.new
-    assert (
-        panel.planner()(NS(name="Q", unicodes=[81]), "Regular", Layer())[0].edit is None
-    )
+    for unsupported in (glyph("Q", 81), glyph("unencoded")):
+        assert panel.planner()(unsupported, "Regular", Layer())[0].edit is None
 
 
 class PathFake:
@@ -428,5 +439,5 @@ def test_sans_unsupported_glyph_is_named(host: Any, monkeypatch: Any) -> None:
     panel = tool.panel_type()()
     panel.control_rows, panel.watched = [], []
     panel.build_controls()
-    row = panel.planner()(NS(name="Aacute", unicodes=[193]), "Regular", Layer())[0]
+    row = panel.planner()(glyph("Aacute", 193), "Regular", Layer())[0]
     assert row.edit is None and "Aacute" in row.new and "kept" in row.new

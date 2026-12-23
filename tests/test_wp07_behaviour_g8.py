@@ -241,6 +241,7 @@ def test_panel_preview_save_error_and_close(
             self.text_value = ""
             self.text_writes = 0
             self.statusTip = ""
+            self.props = {}
             self.clicked = NS(connect=lambda slot: setattr(self, "button_slot", slot))
             self.fileSelected = NS(
                 connect=lambda slot: setattr(self, "file_slot", slot)
@@ -284,6 +285,9 @@ def test_panel_preview_save_error_and_close(
 
         def setStatusTip(self, text: str) -> None:
             self.statusTip = text
+
+        def setProperty(self, name: str, value: Any) -> None:
+            self.props[name] = value
 
         def __getattr__(self, name: str) -> Any:
             assert name in {

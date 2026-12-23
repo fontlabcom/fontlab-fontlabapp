@@ -24,7 +24,6 @@ class MedialPanel(CopiesPanel):
     def __init__(self, tool: Any) -> None:
         self.source_type = myanmar.panel_type()
         super().__init__(tool)
-        self.names = tool.selected_names()
 
     def build_controls(self, form: Any) -> None:
         self.group_count = spin(self.widget, 1, 5, 5, slot=self.contain(self.refresh))
@@ -49,6 +48,8 @@ class MedialPanel(CopiesPanel):
 
     def survey(self, package: Any, facts: Any, allow_rebuild: bool) -> list[Any]:
         self.live()
+        if self.names is None:
+            self.names = self.tool.selected_names()
         state = SimpleNamespace(
             names=self.names or [],
             group_count=SimpleNamespace(value=get(self.group_count.value)),

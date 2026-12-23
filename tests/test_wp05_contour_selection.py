@@ -6,7 +6,7 @@ import sys
 from types import SimpleNamespace as NS
 
 import pytest
-from _studio_qt import studio_qt as _studio_qt
+from _studio_qt import assert_tabs_fit, studio_qt as _studio_qt
 from fontlabapp.contours.selection.model import Path
 from PySide6 import QtCore
 
@@ -23,7 +23,7 @@ def studio(studio_qt, monkeypatch):
         paths=(Path((True, False, True), 50), Path((False, False), 100)), context=(1,)
     )
     occurrence = NS(
-        package=object(),
+        package=NS(id=1),
         package_id=1,
         glyph_id=2,
         layer_id=3,
@@ -34,7 +34,7 @@ def studio(studio_qt, monkeypatch):
     monkeypatch.setattr(
         mod, "capture", lambda **kw: NS(paths=state.paths, context=state.context)
     )
-    monkeypatch.setattr(mod, "selected", lambda: occurrence)
+    monkeypatch.setattr(mod, "selected", lambda **kw: occurrence)
     monkeypatch.setattr(
         mod,
         "apply",
@@ -101,16 +101,71 @@ def test_preview_and_sorting_never_write_and_refresh_refuses_staged_plan(studio)
     assert not [x for x in studio.calls if not isinstance(x[0], str)]
 
 
-def test_capture_failure_closes_constructed_shell(studio_qt, monkeypatch):
+@pytest.mark.parametrize("window", ["font", "empty", "mixed"])
+def test_unavailable_selection_opens_disabled_and_refresh_recovers(
+    studio_qt, monkeypatch, window
+):
     monkeypatch.delitem(
         sys.modules, "fontlabapp.fontui.contour_selection", raising=False
     )
     mod = importlib.import_module("fontlabapp.fontui.contour_selection")
-    monkeypatch.setattr(
-        mod, "selected", lambda: (_ for _ in ()).throw(ValueError("No selection"))
+    occurrence = NS(
+        package=NS(id=1),
+        package_id=1,
+        glyph_id=2,
+        layer_id=3,
+        glyph_name="A",
+        layer_name="Regular",
     )
-    with pytest.raises(ValueError, match="No selection"):
-        mod.show(font=lambda: object())
+    from fontlabapp.core import scripting
+
+    monkeypatch.setattr(scripting, "current_package", lambda: occurrence.package)
+    source = NS(
+        occurrences=() if window == "empty" else (occurrence,),
+        context=(1, "Regular", "font" if window == "font" else "editor"),
+    )
+    monkeypatch.setattr(mod.selection, "capture", lambda *a, **kw: source)
+
+    def capture(**kw):
+        if window == "mixed":
+            raise ValueError("Mixed selection")
+        return NS(paths=(Path((True, False), 20),))
+
+    monkeypatch.setattr(mod, "capture", capture)
+    preview = studio_qt.modules.lifecycle.Owned(None)
+    preview.load = lambda *a: None
+    preview.highlight = lambda **kw: None
+    shell = mod.show(font=lambda: object(), preview=lambda *a, **kw: preview)
+    studio_qt.owned.append(shell)
+    if window == "font":
+        assert (
+            shell.status.text()
+            == "Open the glyph in a Glyph window to select contours."
+        )
+    elif window == "mixed":
+        assert shell.status.text() == "Mixed selection"
+    else:
+        assert "Select a glyph layer" in shell.status.text()
+    for i, tab in enumerate(shell.selection_tabs):
+        shell.tabs.setCurrentIndex(i)
+        assert not shell.preview_button.isEnabled()
+        assert not shell.apply_button.isEnabled()
+        assert not tab.table.rows
+        tab.discard()
+    source.context = (1, "Regular", "editor")
+    if window == "empty":
+        source.occurrences = (NS(package_id=99, glyph_id=2, layer_id=3),)
+        shell.refresh_button.click()
+        assert "font" in shell.status.text() and not shell.preview_button.isEnabled()
+    source.occurrences = (occurrence,)
+    window = "editor"
+    for i, tab in enumerate(shell.selection_tabs):
+        shell.tabs.setCurrentIndex(i)
+        shell.refresh_button.click()
+        assert shell.preview_button.isEnabled()
+        assert tab.table.rows
+        shell.preview_button.click()
+        assert shell.apply_button.isEnabled()
 
 
 def test_bottom_apply_and_switched_occurrence_refusal(studio, monkeypatch):
@@ -119,10 +174,11 @@ def test_bottom_apply_and_switched_occurrence_refusal(studio, monkeypatch):
     studio.shell._run_action("apply")
     assert len([x for x in studio.calls if not isinstance(x[0], str)]) == 1
     monkeypatch.setattr(
-        studio.mod, "selected", lambda: NS(package_id=99, glyph_id=2, layer_id=3)
+        studio.mod, "selected", lambda **kw: NS(package_id=99, glyph_id=2, layer_id=3)
     )
-    with pytest.raises(ValueError, match="changed"):
-        tab.refresh()
+    tab.refresh()
+    assert "changed" in studio.shell.status.text()
+    assert not studio.shell.preview_button.isEnabled()
     monkeypatch.setattr(
         studio.preview,
         "load",
@@ -170,13 +226,15 @@ def test_selected_requires_a_layer_and_returns_first_explicit_occurrence(
     )
     module = importlib.import_module("fontlabapp.fontui.contour_selection")
     monkeypatch.setattr(
-        module.selection, "capture", lambda deadline: NS(occurrences=())
+        module.selection, "capture", lambda deadline, **kw: NS(occurrences=())
     )
     with pytest.raises(ValueError, match="Select a glyph layer"):
         module.selected()
     first = object()
     monkeypatch.setattr(
-        module.selection, "capture", lambda deadline: NS(occurrences=(first, object()))
+        module.selection,
+        "capture",
+        lambda deadline, **kw: NS(occurrences=(first, object())),
     )
     assert module.selected() is first
 
@@ -213,6 +271,7 @@ def test_selection_opens_with_node_counts_and_help_on_every_tab(studio):
     from fontlabapp.qt.help import missing_help
 
     shell = studio.shell
+    assert_tabs_fit(shell)
     for index in range(shell.tabs.count()):
         shell.tabs.setCurrentIndex(index)
         assert missing_help(shell.widget) == []

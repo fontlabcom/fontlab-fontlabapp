@@ -141,7 +141,7 @@ def test_session_other_paths(monkeypatch):
         session.preview("remove", True, False, True, True)
 
 
-from _studio_qt import studio_qt  # noqa: E402, F401
+from _studio_qt import assert_tabs_fit, studio_qt  # noqa: E402, F401
 
 
 def test_hint_window_actions_and_owned_close(studio_qt, monkeypatch):  # noqa: F811
@@ -159,6 +159,7 @@ def test_hint_window_actions_and_owned_close(studio_qt, monkeypatch):  # noqa: F
         package=lambda: package, selection=lambda: ["A"], preview=lambda shell: canvas
     )
     studio_qt.owned.append(shell)
+    assert_tabs_fit(shell)
     assert [shell.tabs.tabText(i) for i in range(shell.tabs.count())] == [
         "Autohint",
         "Remove hints",

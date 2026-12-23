@@ -12,7 +12,7 @@ Used by ``fontlabapp.studios.kerning_studio`` (tab builders and ``show``).
 from collections.abc import Callable, Sequence
 from typing import Any
 
-from PythonQt import QtGui
+from PythonQt import QtCore, QtGui
 
 import fontlabapp.fontui as fontui
 
@@ -33,7 +33,7 @@ from .model import Pair, display
 from .session import APP, NO_FONT, Studio, pair_text
 
 NUDGES = (-10, -5, -1, 1, 5, 10)
-GRID_COLUMNS = 3  # masters in one row of value fields
+GRID_WIDTH = 560  # space for three master names and their value fields
 
 
 GLYPH_HELP = "Type a glyph name and press Return to list its pairs, including those of its kerning classes."
@@ -134,17 +134,17 @@ class PairTab(Tab):
             "Sets kerning for two glyphs in the selected master to minus half the narrower advance, rounded towards zero. This can change a class pair.",
         )
         self.layout.addLayout(edit)
-        self.grid_row = QtGui.QHBoxLayout()
-        self.grid_box = QtGui.QHBoxLayout()
-        self.grid_row.addLayout(self.grid_box)
+        self.grid_box = QtGui.QScrollArea(self.widget)
+        self.grid_box.setFrameShape(QtGui.QFrame.NoFrame)
+        self.grid_box.setWidgetResizable(True)
+        self.layout.addWidget(self.grid_box)
+        steps = QtGui.QHBoxLayout()
         self.action(
-            self.grid_row,
+            steps,
             "Set all masters",
             self.set_grid,
             "Uses the grid values for the chosen pair across masters. A blank deletes kerning in that master, including a class value if inherited.",
         )
-        self.layout.addLayout(self.grid_row)
-        steps = QtGui.QHBoxLayout()
         for step in NUDGES:
             self.action(
                 steps,
@@ -223,32 +223,37 @@ class PairTab(Tab):
 
     def _build_grid(self, masters: Sequence[str]) -> None:
         """One value field per master: the Pair Editor grid (blank deletes that master's record)."""
-        old, self.grid_widget = (
-            getattr(self, "grid_widget", None),
-            QtGui.QWidget(self.widget),
-        )
-        if old is not None:
-            self.grid_box.removeWidget(old)
-            old.deleteLater()
+        self.grid_widget = QtGui.QWidget(self.grid_box)
         cells = QtGui.QGridLayout(self.grid_widget)
         cells.setContentsMargins(0, 0, 0, 0)
+        controls = []
+        widths = [0, 0, 0]
         self.grid = {}
         for index, master in enumerate(masters):
-            pair = QtGui.QHBoxLayout()
             field = line_edit(self.grid_widget, placeholder="none")
             field.setFixedWidth(NUMBER_WIDTH)
-            self.grid[master] = field_row(
-                self.grid_widget,
-                pair,
-                master.replace("&", "&&"),
-                field,
-                "Kerning for the chosen pair in this master, in font units. Set all masters deletes a blank entry and keeps an explicit zero.",
-                title=escape_help(master),
-            )
             field.setAccessibleName(master)
-            pair.insertStretch(0, 1)
-            cells.addLayout(pair, *divmod(index, GRID_COLUMNS))
-        self.grid_box.addWidget(self.grid_widget)
+            self.grid[master] = field
+            label = QtGui.QLabel(master.replace("&", "&&"), self.grid_widget)
+            label.setTextFormat(QtCore.Qt.PlainText)
+            label.setBuddy(field)
+            width = get(get(label.sizeHint).width)
+            label.setMinimumWidth(width)
+            widths[index % 3] = max(widths[index % 3], width)
+            controls.append((label, field))
+            set_help(
+                field,
+                escape_help(master),
+                "Kerning for the chosen pair in this master, in font units. Set all masters deletes a blank entry and keeps an explicit zero.",
+                label=label,
+            )
+        needed = sum(widths) + 3 * NUMBER_WIDTH + 5 * get(cells.horizontalSpacing)
+        columns = 3 if needed <= GRID_WIDTH else 2
+        for index, (label, field) in enumerate(controls):
+            row, col = divmod(index, columns)
+            cells.addWidget(label, row, 2 * col)
+            cells.addWidget(field, row, 2 * col + 1)
+        self.grid_box.setWidget(self.grid_widget)
 
     def _fill_grid(self, pair: Pair) -> None:
         for master, field in self.grid.items():

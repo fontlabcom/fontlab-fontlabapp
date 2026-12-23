@@ -5,6 +5,7 @@ import importlib
 from types import SimpleNamespace as NS
 
 import pytest
+from _studio_qt import assert_tabs_fit
 import test_studio_derived_glyphs as fixtures
 
 opened = fixtures.opened
@@ -204,6 +205,7 @@ def test_outline_all_modes_have_help_and_guarded_component_writes(opened, monkey
     )
     try:
         assert shell.tabs.count() == 6
+        assert_tabs_fit(shell)
         for index in range(shell.tabs.count()):
             shell.tabs.setCurrentIndex(index)
             assert missing_help(shell.widget) == []
@@ -269,3 +271,31 @@ def test_outline_all_modes_have_help_and_guarded_component_writes(opened, monkey
         assert app.writes[-1][1] == "Derived Glyphs: make unicase 2 glyphs"
     finally:
         shell.close()
+
+
+@pytest.mark.parametrize("route", ["app", "outline"])
+def test_unreadable_selection_opens_and_recovers(opened, monkeypatch, studio_qt, route):
+    app = opened()
+    module = importlib.import_module("fontlabapp.studios.derived_glyphs." + route)
+
+    def unavailable(self):
+        raise ValueError("Selection unavailable")
+
+    monkeypatch.setattr(module.Tool, "selected_names", unavailable)
+    shell = module.show(
+        package=lambda: app.pkg,
+        font=lambda: "font",
+        preview=lambda shell, tool: fixtures.preview_widget(),
+    )
+    studio_qt.owned.append(shell)
+    task = next(
+        view.__self__
+        for view in shell.derived_glyphs_tool.views
+        if view.__self__.SELECTION
+    )
+    assert "Selection unavailable" in task.subtitle.text()
+    assert not task.grid.rows and not task.apply_button.isEnabled()
+    monkeypatch.setattr(module.Tool, "selected_names", lambda self: ["A"])
+    task.refresh()
+    assert task.names == ["A"] and task.key is not None
+    fixtures.unchanged(app)

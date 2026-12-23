@@ -24,6 +24,15 @@ MODULES = (
 )
 
 
+def assert_tabs_fit(shell):
+    """The opening splitter must leave room for every tab, without scroll arrows."""
+    bar = shell.tabs.tabBar()
+    needed, available = bar.sizeHint().width(), bar.width()
+    assert needed <= available, (
+        f"{shell.title} needs {needed} px and has {available} px"
+    )
+
+
 def gui_namespace() -> NS:
     names = {n: getattr(QtCore, n) for n in dir(QtCore) if n.startswith("Q")}
     names.update({n: getattr(QtGui, n) for n in dir(QtGui) if n.startswith("Q")})

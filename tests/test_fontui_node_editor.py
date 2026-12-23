@@ -6,7 +6,7 @@ import sys
 from types import SimpleNamespace as NS
 
 import pytest
-from _studio_qt import studio_qt  # noqa: F401
+from _studio_qt import assert_tabs_fit, studio_qt  # noqa: F401
 
 
 @pytest.fixture
@@ -22,6 +22,7 @@ def ui(studio_qt, monkeypatch):  # noqa: F811
     class View(module.Owned):
         def __init__(self, *a, **k):
             super().__init__(k["parent"])
+            self.widget.setMinimumSize(220, 200)  # embedded TGlyph canvas
             self.calls, self.options = [], k
             self.model = NS(data="data")
             views.append(self)
@@ -40,6 +41,8 @@ def ui(studio_qt, monkeypatch):  # noqa: F811
     monkeypatch.setattr(module.overlays, "per_glyph", lambda *a: "overlay")
 
     class Panel(gui.QDialog):
+        COPY_HELP = "Copy coordinates to the clipboard."
+
         def __init__(self, parent):
             super().__init__(parent)
             self.package, self._bound_id = package, package.id
@@ -74,14 +77,13 @@ def ui(studio_qt, monkeypatch):  # noqa: F811
     sys.modules.pop("fontlabapp.fontui.node_editor.ui", None)
 
 
-def test_shell_has_five_embedded_tasks_read_only_preview_and_owned_close(ui):
+def test_shell_has_four_embedded_tasks_read_only_preview_and_owned_close(ui):
     module = ui.module
     shell = module.show()
     assert [shell.tabs.tabText(i) for i in range(shell.tabs.count())] == [
-        "Per-glyph Duplicator",
-        "Current Layer",
-        "All Foreground Layers",
-        "Two Handles",
+        "Per glyph",
+        "Duplicate nodes",
+        "Two handles",
         "Coordinates",
         "About",
     ]
@@ -90,7 +92,7 @@ def test_shell_has_five_embedded_tasks_read_only_preview_and_owned_close(ui):
     assert len(panels) == 2
     assert all(not p.panel.isWindow() for p in panels)
     assert all(p.panel.apply_button.isHidden() for p in panels)
-    shell.tabs.setCurrentIndex(4)
+    shell.tabs.setCurrentIndex(3)
     shell._run_action("refresh")
     shell._run_action("apply")
     assert panels[1].panel.calls == ["tick", "copy"]
@@ -138,7 +140,7 @@ def test_per_glyph_controls_preview_refresh_apply(ui, monkeypatch):
         lambda: NS(work=[(NS(name="a"), NS(name="Regular"), [])]),
     )
     tab.preview()
-    assert "Preview accepted" in shell.status.text()
+    assert "Preview ready" in shell.status.text()
     monkeypatch.setattr(ui.module.scripting, "current_package", lambda *a: None)
     with pytest.raises(ValueError, match="captured font"):
         tab.panel.read_font()
@@ -212,13 +214,18 @@ def test_preview_render_failure_discards_acceptance_and_empty_source_refuses(
         tab.preview()
 
 
-def test_coordinates_follow_only_active_tab_and_contain_errors(ui, monkeypatch):
+@pytest.mark.parametrize("as_property", [False, True])
+def test_coordinates_follow_only_active_tab_and_contain_errors(
+    ui, monkeypatch, as_property
+):
     shell = ui.module.show()
     tab = next(p for p in shell.children if isinstance(p, ui.module.CoordinatesTab))
     tab.panel.signature = ("a", "Regular", ())
     tab.follow()
     assert not ui.views[0].calls
-    shell.tabs.setCurrentIndex(4)
+    shell.tabs.setCurrentIndex(3)
+    if as_property:
+        monkeypatch.setattr(shell, "tabs", NS(currentWidget=tab.widget))
     tab.follow()
     assert ui.views[0].calls[-1] == ("load", ("a", "Regular"))
     tab.panel._snapshot_valid = False
@@ -273,3 +280,66 @@ def test_write_failure_retains_owned_recovery_exception(ui, monkeypatch):
     with pytest.raises(RuntimeError, match="partial history"):
         tab.apply()
     assert tab.last_error is error and tab.last_error.pending_nodes
+
+
+def test_layers_change_discards_preview_and_keeps_handles_separate(ui):
+    shell = ui.module.show()
+    duplicate, handles = [
+        t for t in shell.children if isinstance(t, ui.module.WriteTab)
+    ]
+    shell.tabs.setCurrentWidget(duplicate.widget)
+    assert duplicate.session.mode == "current"
+    assert duplicate.layers.y() < 40
+    assert duplicate.layers.currentText() == "Current layer"
+    duplicate.session.accepted = object()
+    shell.set_status("Preview ready.")
+    assert shell.apply_button.isEnabled()
+    shell.refresh_button.click()
+    assert "Discard" in shell.status.text() and duplicate.session.dirty
+    duplicate.layers.setCurrentIndex(1)
+    assert duplicate.layers.currentText() == "All foreground layers"
+    assert duplicate.session.mode == "all" and not duplicate.session.dirty
+    assert not shell.apply_button.isEnabled()
+    assert ui.views[0].calls[-1] == ("overlay", None)
+    duplicate.layers.setCurrentIndex(0)
+    assert duplicate.session.mode == "current"
+    assert handles.session.mode == "handles"
+
+
+def test_real_node_controls_have_help_on_every_tab(ui, monkeypatch):
+    from fontlabapp.qt.help import missing_help
+
+    gui = ui.module.QtGui
+    screen = ui.module.QtCore.QRect(0, 0, 1024, 768)
+    monkeypatch.setattr(
+        sys.modules["fontlabapp.fontui.appshell"],
+        "available_geometry",
+        lambda _: screen,
+    )
+
+    class Dialog(gui.QDialog):
+        palette = property(gui.QDialog.palette)
+
+    monkeypatch.setattr(gui, "QDialog", Dialog)
+    monkeypatch.setattr(ui.module.scripting, "names_selected_names", lambda: [])
+    monkeypatch.setitem(sys.modules, "fontlab", NS(CurrentGlyph=lambda: None))
+    modules = (
+        "fontlabapp.contours.panel.ui",
+        "fontlabapp.glyphs.names.ui",
+        "fontlabapp.fontui.node_editor.duplicate",
+        "fontlabapp.fontui.node_editor.coordinates",
+    )
+    for name in modules:
+        monkeypatch.delitem(sys.modules, name, raising=False)
+    try:
+        shell = ui.module.show()
+        assert_tabs_fit(shell)
+        assert shell.preview_box.width() >= 220
+        for index in range(shell.tabs.count()):
+            shell.tabs.setCurrentIndex(index)
+            assert missing_help(shell.widget) == [], shell.tabs.tabText(index)
+            if shell.tabs.tabText(index) == "Coordinates":
+                assert "tab-separated" in shell.apply_button.statusTip()
+    finally:
+        for name in modules:
+            sys.modules.pop(name, None)

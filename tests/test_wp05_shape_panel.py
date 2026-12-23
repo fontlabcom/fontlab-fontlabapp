@@ -4,7 +4,9 @@
 import importlib
 from types import SimpleNamespace as NS
 
+import pytest
 import test_studio_derived_glyphs as fixtures
+from _studio_qt import assert_tabs_fit
 
 opened = fixtures.opened
 fresh_studios = fixtures.fresh_studios
@@ -251,7 +253,7 @@ def test_shape_shell_captures_font_and_closes_failed_assembly(studio_qt, monkeyp
     monkeypatch.setattr(
         module,
         "GeneratorPanel",
-        lambda tool, mode: NS(widget=QWidget(), refresh=lambda: None),
+        lambda tool, mode: NS(widget=QWidget(), reload_view=lambda: None),
     )
     monkeypatch.setattr(module, "MedialPanel", lambda tool: NS(widget=QWidget()))
     monkeypatch.setattr(
@@ -293,7 +295,8 @@ def test_shape_shell_captures_font_and_closes_failed_assembly(studio_qt, monkeyp
         module.show(package=lambda: None, font=lambda: None, preferences={})
 
 
-def test_shape_window_help_and_selection(opened, monkeypatch, studio_qt):
+@pytest.mark.parametrize("selection", ("valid", "stale", "unreadable"))
+def test_shape_window_help_and_selection(opened, monkeypatch, studio_qt, selection):
     from fontlabapp.qt.help import missing_help
     from test_angularizzle_session import OwnedBackend, layer
     from fontlabapp.studios.shape_generators import app, panel, myanmar
@@ -314,6 +317,14 @@ def test_shape_window_help_and_selection(opened, monkeypatch, studio_qt):
         lambda *a, **k: NS(rows=[], edits=0, problems=[], work=[]),
     )
     monkeypatch.setattr(myanmar, "panel_type", lambda: NS(survey=lambda *a: []))
+    if selection == "stale":
+        fixture.selection[:] = ["missing"]
+    elif selection == "unreadable":
+
+        def unavailable(self):
+            raise ValueError("Selection unavailable")
+
+        monkeypatch.setattr(app.Tool, "selected_names", unavailable)
     shell = app.show(
         package=lambda: fixture.pkg,
         font=lambda: None,
@@ -321,7 +332,25 @@ def test_shape_window_help_and_selection(opened, monkeypatch, studio_qt):
         preferences={},
     )
     studio_qt.owned.append(shell)
+    assert_tabs_fit(shell)
     assert shell.tabs.count() == 6
+    if selection != "valid":
+        panels = [view.__self__ for view in shell.shape_generators_tool.views]
+        for task in panels:
+            if isinstance(task, app.MedialPanel) and selection == "stale":
+                continue
+            error = (
+                "Selected glyphs changed"
+                if selection == "stale"
+                else "Selection unavailable"
+            )
+            assert error in task.subtitle.text()
+            assert not task.grid.rows
+        monkeypatch.setattr(app.Tool, "selected_names", lambda self: ["A"])
+        for task in panels:
+            task.reselect()
+            assert task.names == ["A"] and task.key is not None
+        return
     angular = next(
         child for child in shell.children if isinstance(child, app.AngularPanel)
     )

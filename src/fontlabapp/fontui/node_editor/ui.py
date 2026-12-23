@@ -1,6 +1,6 @@
 # this_file: src/fontlabapp/fontui/node_editor/ui.py
 # SPDX-License-Identifier: Apache-2.0
-"""One AppShell for five node tasks, with a captured read-only TGlyph view."""
+"""One AppShell for four node tabs, with a captured read-only TGlyph view."""
 
 from PythonQt import QtCore, QtGui
 
@@ -10,17 +10,13 @@ from fontlabapp.fontui.appshell import AppShell
 from fontlabapp.fontui.lifecycle import Owned
 from . import preview as overlays
 from fontlabapp.studios import TabSpec
+from fontlabapp.qt.help import set_help
+from fontlabapp.qt.properties import value
 from fontlabapp.fontui.node_editor.session import NativePlan, PerGlyphPlan
 
 TITLE = "Node Editor"
 OPEN_WINDOWS = []
 ABOUT = """Node Editor
-Per-glyph duplication uses each glyph's own reference selection and compatible
-master policy. The three literal policies use the first selected layer: Current
-Layer, All Foreground Layers, and Two Handles. They remain distinct operations.
-Preview Changes accepts the displayed plan; Apply refuses changed targets.
-Discard staged changes before refreshing. Coordinates tracks selected nodes in
-the captured font and Copy rechecks the displayed snapshot.
 Credits: independent behaviour rewrite after Fernando Díaz, Reset Type Studio;
 https://github.com/Reset-Type-Studio/Glyphs-Scripts (Apache-2.0 in README).
 FontLab App contributors: https://github.com/fontlabcom/fontlab-fontlabapp
@@ -84,26 +80,58 @@ class WriteTab(Owned):
         super().__init__(shell.widget)
         self.shell, self.preview_view = shell, preview
         self.session = NativePlan(package, mode)
-        self.details = QtGui.QLabel(
-            "Select source nodes, then Preview Changes. "
-            "The first selected layer supplies indices for this policy.",
-            self.widget,
+        if mode == "current":
+            row = QtGui.QHBoxLayout()
+            label = QtGui.QLabel("Layers", self.widget)
+            self.layers = QtGui.QComboBox(self.widget)
+            self.layers.addItems(["Current layer", "All foreground layers"])
+            row.addWidget(label)
+            row.addWidget(self.layers)
+            row.addStretch(1)
+            self.layout.addLayout(row)
+            set_help(
+                self.layers,
+                "Layers",
+                "Duplicate selected on-curve nodes in the first selected layer. "
+                "Across all foreground layers, the same contour and node numbers are used in each selected glyph. "
+                "Check that the node order matches before applying.",
+                label=label,
+            )
+            self.connect(self.layers.currentIndexChanged, self.change_layers)
+        self.instructions = (
+            "Duplicate the selected on-curve nodes with two handles at each node in the first selected layer."
+            if mode == "handles"
+            else "Select on-curve nodes in the first selected layer, then preview the changes."
         )
+        self.details = QtGui.QLabel(self.instructions, self.widget)
         self.details.setWordWrap(True)
         self.layout.addWidget(self.details)
         self.bind()
+        self.layout.addStretch(1)
+
+    def change_layers(self, *args):
+        self.session.mode = (
+            "all" if value(self.layers, "currentIndex") == 1 else "current"
+        )
+        if self.session.dirty:
+            self.discard()
+        self.details.setText(self.instructions)
 
     def bind(self):
         self.last_error = None
-        self.discard_button = QtGui.QPushButton("Discard staged changes", self.widget)
-        self.layout.addWidget(self.discard_button)
+        self.discard_button = QtGui.QPushButton("Discard preview", self.widget)
+        set_help(
+            self.discard_button,
+            "Discard preview",
+            "Cancel the preview so you can refresh the selection. The font stays unchanged.",
+        )
+        self.layout.addWidget(self.discard_button, 0, QtCore.Qt.AlignLeft)
         self.connect(self.discard_button.clicked, lambda *a: self.discard())
         self.shell.set_actions(
             self,
             refresh=self.refresh,
             preview=self.preview,
             apply=self.apply,
-            dirty=lambda: self.session.dirty,
             ready=lambda: self.session.dirty,
         )
 
@@ -111,12 +139,12 @@ class WriteTab(Owned):
         self.session.discard()
         if self.preview_view is not None:
             self.preview_view.set_overlay(None)
-        self.shell.set_status("Staged changes discarded. Preview again before Apply.")
+        self.shell.set_status("Preview discarded.")
 
     def refresh(self):
         self.session.target()
         if self.session.dirty:
-            raise ValueError("Discard staged changes before refreshing.")
+            raise ValueError("Discard the preview before refreshing.")
         self.preview_view.refresh()
         self.shell.set_status("Selection refreshed. Preview Changes before Apply.")
 
@@ -137,14 +165,14 @@ class WriteTab(Owned):
             self.session.discard()
             raise
         self.details.setText(
-            f"{result.inserted} inserted nodes; {len(result.skipped)} skipped indices.\n"
-            f"{result.no_selection_message or ''}\n"
+            f"{result.inserted} inserted nodes, {len(result.skipped)} skipped.\n"
+            + ("No nodes selected.\n" if result.no_selection_message else "")
             + "\n".join(
                 f"{g.name} · {layer.name}" for g, layer in before.bound.values()
             )
         )
         self.shell.set_status(
-            "Preview accepted. Apply uses this exact captured source."
+            "Preview ready. Apply changes to the layers listed above."
         )
 
     def apply(self):
@@ -192,7 +220,7 @@ class DuplicateTab(PanelOwner):
     def refresh(self):
         self.session.target()
         if self.session.dirty:
-            raise ValueError("Discard staged changes before refreshing.")
+            raise ValueError("Discard the preview before refreshing.")
         self.panel.reload()
         self.preview_view.refresh()
 
@@ -207,7 +235,7 @@ class DuplicateTab(PanelOwner):
         except BaseException:
             self.session.discard()
             raise
-        self.shell.set_status(self.panel.summary(plan) + ". Preview accepted.")
+        self.shell.set_status(self.panel.summary(plan) + ". Preview ready.")
 
     def close(self):
         if hasattr(self, "session"):
@@ -231,12 +259,24 @@ class CoordinatesTab(PanelOwner):
             refresh=self.panel.tick,
             apply=self.panel.apply,
             ready=lambda: self.panel._snapshot_valid,
-            apply_label="Copy Coordinates",
+            apply_label="Copy coordinates",
         )
+
+        def copy_help(*args):
+            if value(shell.tabs, "currentWidget") is self.widget:
+                set_help(shell.apply_button, "Copy coordinates", self.panel.COPY_HELP)
+            else:
+                set_help(
+                    shell.apply_button,
+                    "Apply changes",
+                    "Duplicate the previewed nodes in one Undo step.",
+                )
+
+        self.connect(shell.tabs.currentChanged, copy_help)
 
     def follow(self):
         try:
-            if self.shell.tabs.currentWidget() is not self.widget:
+            if value(self.shell.tabs, "currentWidget") is not self.widget:
                 return
             if self.panel._snapshot_valid and self.panel.signature[0] is not None:
                 name, layer, _ = self.panel.signature
@@ -276,12 +316,8 @@ def show(parent=None):
             owner = cls(shell, package, preview)
             return owner.widget
 
-        shell.add_tab(TabSpec("Per-glyph Duplicator", lambda s: embedded(DuplicateTab)))
-        for title, mode in (
-            ("Current Layer", "current"),
-            ("All Foreground Layers", "all"),
-            ("Two Handles", "handles"),
-        ):
+        shell.add_tab(TabSpec("Per glyph", lambda s: embedded(DuplicateTab)))
+        for title, mode in (("Duplicate nodes", "current"), ("Two handles", "handles")):
             shell.add_tab(
                 TabSpec(
                     title,

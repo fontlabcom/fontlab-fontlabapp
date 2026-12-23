@@ -163,10 +163,12 @@ def test_api_map_when_read_then_public_names_and_domain_counts_match_source():
         )
         listed = set(public.split("`")[1::2])
         assert listed == expected, f"{name}: stale public names {listed ^ expected}"
-        domains[domain] += 1
+        domains[domain.strip()] += 1
+    summary = text.partition("## Modules")[0]
+    counts = {" ".join(line.split()) for line in summary.splitlines()}
     for domain, count in domains.items():
-        assert f"| {domain} | {count} |" in text, f"Stale count for {domain}"
-    assert f"| **Total** | **{sum(domains.values())}** |" in text, (
+        assert f"| {domain} | {count} |" in counts, f"Stale count for {domain}"
+    assert f"| **Total** | **{sum(domains.values())}** |" in counts, (
         "Stale total module count"
     )
 

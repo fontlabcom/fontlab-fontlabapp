@@ -231,13 +231,13 @@ class PlanPanel(Panel):
             self.package = None
             self.failed(ValueError(NO_FONT))
             return
-        if self.package is None or package.id != self.package.id:
-            self.facts = None
-            if self.SELECTION:
-                self.names = self.tool.selected_names()
-        self.package = package
-        self.masters = [str(m) for m in package.masters]
         try:
+            if self.package is None or package.id != self.package.id:
+                self.facts = None
+                if self.SELECTION:
+                    self.names = self.tool.selected_names()
+            self.package = package
+            self.masters = [str(m) for m in package.masters]
             if self.facts is None:
                 self.facts = history.scan_auto_facts(package)
             if self.SELECTION and not self.names:

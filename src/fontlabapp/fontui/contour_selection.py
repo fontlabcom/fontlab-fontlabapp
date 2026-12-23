@@ -14,6 +14,7 @@ from PythonQt import QtGui
 import fontlabapp.fontui as fontui  # noqa: PLR0402 - native package lookup
 from fontlabapp.contours.selection.model import plan
 from fontlabapp.contours.selection.native import apply, capture
+from fontlabapp.core import scripting
 from fontlabapp.masters.layers import selection
 from fontlabapp.qt.help import set_help
 from fontlabapp.qt.widgets import _cleanup_failure
@@ -33,11 +34,13 @@ DIRECTIONS = {
 }
 
 
-def selected() -> Any:
+def selected(*, editor: bool = False) -> Any:
     """Capture the first explicit glyph/layer for the read-only preview."""
-    source = selection.capture(monotonic() + 2)
+    source = selection.capture(monotonic() + 2, editing=editor)
+    if editor and source.context[2] != "editor":
+        raise ValueError("Open the glyph in a Glyph window to select contours.")
     if not source.occurrences:
-        raise ValueError("Select a glyph layer before opening Contour Selection.")
+        raise ValueError("Select a glyph layer and click Refresh.")
     return source.occurrences[0]
 
 
@@ -49,9 +52,9 @@ def _text(field: Any) -> str:
 class SelectionTab(Owned):
     """Keep a separate accepted selection plan per tab until Apply or Discard."""
 
-    def __init__(self, shell: Any, mode: str, occurrence: Any):
+    def __init__(self, shell: Any, mode: str):
         super().__init__(shell.widget)
-        self.shell, self.mode, self.occurrence = shell, mode, occurrence
+        self.shell, self.mode = shell, mode
         self.source = self.target = None
         self.accepted_input = None
         hint = QtGui.QLabel(DIRECTIONS[mode], self.widget)
@@ -76,7 +79,9 @@ class SelectionTab(Owned):
             set_help(self.limit, "Area below", help_text, label=label)
             set_help(units, "Area below", help_text)
         line.addStretch(1)
-        discard = QtGui.QPushButton("Discard preview", self.widget)
+        self.discard_button = discard = QtGui.QPushButton(
+            "Discard preview", self.widget
+        )
         line.addWidget(discard)
         set_help(
             discard,
@@ -97,16 +102,20 @@ class SelectionTab(Owned):
             "The Small contours tab also lists areas in square font units.",
         )
         self.connect(self.table.row_selected, self.row_selected)
-        shell.set_actions(
+        self.refresh()
+
+    def bind_actions(self) -> None:
+        available = self.source is not None and bool(self.source.paths)
+        self.discard_button.setEnabled(available)
+        self.shell.set_actions(
             self,
             refresh=self.refresh,
-            preview=self.preview_changes,
+            preview=self.preview_changes if available else None,
             apply=self.apply_changes,
             dirty=lambda: self.target is not None,
             ready=self.ready,
             apply_label="Apply Selection",
         )
-        self.refresh()
 
     def row_selected(self, name: str, layer: str) -> None:
         try:
@@ -116,21 +125,32 @@ class SelectionTab(Owned):
 
     def refresh(self) -> None:
         """Capture only the originally bound occurrence; never silently rebind."""
-        self.target = self.accepted_input = None
+        self.source = self.target = self.accepted_input = None
         self.table.set_rows([])
         self.shell.preview.highlight(points=())
-        current = selected()
-        if (current.package_id, current.glyph_id, current.layer_id) != (
-            self.occurrence.package_id,
-            self.occurrence.glyph_id,
-            self.occurrence.layer_id,
-        ):
-            raise ValueError(
-                "The selected font, glyph or layer changed; reopen Contour Selection."
-            )
-        self.source = capture(area=self.mode == "small")
+        try:
+            current = selected(editor=True)
+            bound = self.shell.occurrence
+            if bound is None and current.package_id != self.shell.package_id:
+                raise ValueError("The font changed. Reopen Contour Selection.")
+            if bound is not None and (
+                current.package_id,
+                current.glyph_id,
+                current.layer_id,
+            ) != (bound.package_id, bound.glyph_id, bound.layer_id):
+                raise ValueError(
+                    "The selected font, glyph or layer changed; reopen Contour Selection."
+                )
+            source = capture(area=self.mode == "small")
+            self.shell.preview.load(current.glyph_name, current.layer_name)
+        except Exception as error:  # noqa: BLE001 - native selection can be unreadable
+            self.bind_actions()
+            self.shell.set_status(str(error))
+            return
+        self.shell.occurrence = current
+        self.source = source
+        self.bind_actions()
         self.show_counts()
-        self.shell.preview.load(self.occurrence.glyph_name, self.occurrence.layer_name)
         self.shell.set_status(
             "Choose Preview Changes to see which nodes will be selected."
             if self.source.paths
@@ -138,13 +158,16 @@ class SelectionTab(Owned):
         )
 
     def discard(self) -> None:
+        if self.source is None:
+            return
         self.target = self.accepted_input = None
         self.show_counts()
         self.shell.preview.highlight(points=())
         self.shell.set_status("Preview cleared. The selection is unchanged.")
 
     def show_counts(self, target: Any = None) -> None:
-        name, layer = self.occurrence.glyph_name, self.occurrence.layer_name
+        occurrence = self.shell.occurrence
+        name, layer = occurrence.glyph_name, occurrence.layer_name
         self.table.set_rows(
             [
                 (
@@ -205,17 +228,26 @@ class SelectionTab(Owned):
 
 def show(parent: Any = None, *, font: Any = None, preview: Any = None) -> Any:
     """Open the three selection tabs with one captured, non-editing TGlyph."""
-    occurrence = selected()
+    try:
+        occurrence = selected()
+    except Exception:  # noqa: BLE001 - each tab reports the native refusal on Refresh
+        occurrence = None
+    package = occurrence.package if occurrence else scripting.current_package()
     shell = fontui.app_shell(
-        "Contour Selection", "tglyph", parent=parent, package=lambda: occurrence.package
+        "Contour Selection",
+        "tglyph",
+        parent=parent,
+        package=lambda: package,
     )
     try:
+        shell.occurrence = occurrence
+        shell.package_id = package.id if package is not None else None
         current_font = (font or fontui.current_font)()
         viewer = (preview or fontui.glyph_view)(
             current_font,
             shell.widget,
-            name=occurrence.glyph_name,
-            layer=occurrence.layer_name,
+            name=occurrence.glyph_name if occurrence else "",
+            layer=occurrence.layer_name if occurrence else None,
             controls=False,
             read_only=True,
         )
@@ -226,7 +258,7 @@ def show(parent: Any = None, *, font: Any = None, preview: Any = None) -> Any:
                 TabSpec(
                     title,
                     lambda owner, mode=mode: fontui._construct(
-                        SelectionTab, owner, mode, occurrence
+                        SelectionTab, owner, mode
                     ),
                 )
             )

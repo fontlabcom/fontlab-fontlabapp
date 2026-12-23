@@ -63,7 +63,8 @@ class GeneratorPanel(Panel):
         self.source_type = (
             self.model.panel_type() if mode == "sansomatic" else self.model.ToolPanel
         )
-        self.names = tool.selected_names()
+        self.names: list[str] | None = None
+        self.key = None
         self.controls = []
         self.accepted = None
         self.plan = None
@@ -182,6 +183,8 @@ class GeneratorPanel(Panel):
         if package is None:
             raise ValueError("Open a font and select glyphs first.")
         masters = self.tool.scope(bool(get(self.scope.currentIndex)))
+        if self.names is None:
+            self.names = self.tool.selected_names()
         glyphs = [package.findName(name) for name in self.names]
         if any(glyph is None or glyph.isNull for glyph in glyphs):
             raise ValueError("Selected glyphs changed; use selection again.")
@@ -255,8 +258,7 @@ class GeneratorPanel(Panel):
         self.tool.say("Ready to apply the listed changes.")
 
     def ready(self) -> bool:
-        _, _, key = self.build_plan()
-        return self.accepted is not None and key == self.accepted
+        return self.accepted is not None and self.build_plan()[2] == self.accepted
 
     def dirty(self) -> bool:
         return self.accepted is not None or self.key != self.baseline

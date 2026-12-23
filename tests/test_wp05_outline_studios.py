@@ -6,7 +6,7 @@ import sys
 from types import SimpleNamespace as NS
 
 import pytest
-from _studio_qt import studio_qt  # noqa: F401
+from _studio_qt import assert_tabs_fit, studio_qt  # noqa: F401
 from _contour_fakes import Package, NShape, square
 
 
@@ -319,6 +319,7 @@ def test_menu_when_opened_then_real_panel_controls_have_help(
             title, package=lambda: c.pkg, font=lambda: object(), preview=lambda *a: None
         )
         c.qt.owned.append(shell)
+        assert_tabs_fit(shell)
         for index in range(shell.tabs.count()):
             shell.tabs.setCurrentIndex(index)
             assert missing_help(shell.widget) == []

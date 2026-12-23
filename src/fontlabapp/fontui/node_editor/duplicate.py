@@ -38,6 +38,7 @@ import fontlabapp.masters.layers.selection as layer_selection  # noqa: PLR0402
 import fontlabapp.contours.panel.model as outline_panel  # noqa: PLR0402
 import fontlabapp.contours.writer as outline_writer  # noqa: PLR0402
 import fontlabapp.core.scripting as scripting  # noqa: PLR0402
+from fontlabapp.qt.help import set_help
 
 TITLE, KEY = "Node Duplicator", "contours_node_duplicator"
 CAPTURE_SECONDS = 2.0
@@ -184,12 +185,22 @@ class DuplicatePanel(outline_panel.panel_type()):
         qt = _native("PythonQt")
 
         self.add_handles = qt.QtGui.QCheckBox("Add two coincident cubic handles")
-        self.add_row("Segment", self.add_handles)
+        self.add_row("", self.add_handles)
+        set_help(
+            self.add_handles,
+            "Add two coincident cubic handles",
+            "Insert a cubic segment with both handles at the selected node. Leave this off to add a straight segment.",
+        )
         self.watch(self.add_handles.toggled)
         self.editor_layers = qt.QtGui.QCheckBox(
             "Only selected editor layers (ignore master scope)"
         )
-        self.add_row("Scope", self.editor_layers)
+        self.add_row("", self.editor_layers)
+        set_help(
+            self.editor_layers,
+            "Only selected editor layers",
+            "Duplicate nodes only in the layers selected in the Glyph window, including auxiliary layers. This skips the master compatibility check.",
+        )
         self.watch(self.editor_layers.toggled, self.sync_scope_controls)
 
     def sync_scope_controls(self) -> None:

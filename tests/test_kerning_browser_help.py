@@ -2,7 +2,7 @@
 """Cover all Kerning Browser tabs and switched views with an open font."""
 
 import pytest
-from _studio_qt import studio_qt, isolated_studio_modules  # noqa: F401
+from _studio_qt import assert_tabs_fit, studio_qt, isolated_studio_modules  # noqa: F401
 from test_studio_kerning_tools import FONT, native_host, package  # noqa: F401
 
 
@@ -30,6 +30,7 @@ def test_browser_when_switching_views_then_help_and_preview_follow_selection(
         consolidated=consolidated,
     )
     studio_qt.owned.append(shell)
+    assert_tabs_fit(shell)
     assert preview.text() == "/A/V"
     assert shell.tabs.count() == 6
     choices = {"Pairs": ["Stored pairs", "Missing pairs"]}
@@ -48,6 +49,8 @@ def test_browser_when_switching_views_then_help_and_preview_follow_selection(
         tab = shell.tabs.currentWidget()
         assert missing_help(shell.widget) == []
         names = choices.get(shell.tabs.tabText(index))
+        if names or tab == shell.about:
+            assert shell.preview_button.isHidden() and shell.apply_button.isHidden()
         if names:
             selector = next(
                 box

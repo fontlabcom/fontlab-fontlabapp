@@ -12,6 +12,7 @@ from fontlabapp.proof.inspectors import model as readers
 from fontlabapp.proof.inspectors.views import OrderView
 from fontlabapp.qt.widgets import _cleanup_failure
 from fontlabapp.studios import TabSpec
+from fontlabapp.studios.outline_doctor.model import Check
 from fontlabapp.studios.outline_doctor.session import Doctor
 from fontlabapp.fontui.outline_compatibility_routes import compatible
 
@@ -25,11 +26,11 @@ class ReadTab(Owned):
     def __init__(self, shell: Any, studio: Doctor, mode: str, selection: Any):
         super().__init__(shell.widget)
         self.shell, self.studio, self.mode = shell, studio, mode
-        self.names = tuple(selection())
+        self.selection = selection
+        self.names = ()
         self.accepted = None
         self.flagged = []
         self.glyph = QtGui.QComboBox(self.widget)
-        self.glyph.addItems(list(self.names))
         self.glyph.setAccessibleName("Glyph")
         self.whole = QtGui.QCheckBox("Whole font", self.widget)
         self.only_flagged = QtGui.QCheckBox("Show flagged glyphs only", self.widget)
@@ -124,6 +125,14 @@ class ReadTab(Owned):
 
     def refresh(self) -> None:
         self.accepted = None
+        if not self.names and not self.whole.isChecked():
+            self.studio.package()
+            self.names = tuple(self.selection())
+            self.glyph.blockSignals(True)
+            try:
+                self.glyph.addItems(list(self.names))
+            finally:
+                self.glyph.blockSignals(False)
         rows, flagged, columns, token = self.read()
         if token != self.read()[3]:
             raise ValueError("Sources changed during refresh; refresh again.")
@@ -169,6 +178,20 @@ class ReadTab(Owned):
             self.shell.set_status(str(error))
 
 
+def _compatible_check(studio: Doctor) -> Check:
+    return native_check(
+        "make_compatible",
+        "Make Compatible",
+        lambda layer, values, context: compatible.changes(
+            studio.native_glyph(context.glyph),
+            context.master,
+            layer,
+            list(studio.masters),
+        ),
+        compatible.CompatibleEditor(),
+    )
+
+
 def show(
     parent: Any = None,
     *,
@@ -207,25 +230,15 @@ def show(
         order = fontui._construct(ReadTab, shell, studio, "order", selected)
         shell.add_tab(TabSpec("Contour Order View", lambda owner: order))
         shell.read_tabs.append(order)
-        operation = native_check(
-            "make_compatible",
-            "Make Compatible",
-            lambda layer, values, context: compatible.changes(
-                studio.native_glyph(context.glyph),
-                context.master,
-                layer,
-                list(studio.masters),
-            ),
-            compatible.CompatibleEditor(),
-        )
-        tab = shell.compatible_tab = OperationTab(studio, operation)
+        tab = shell.compatible_tab = OperationTab(studio, _compatible_check(studio))
+        tab.bind_actions(tab.widget)
         shell.add_tab(TabSpec("Make Compatible", lambda owner: tab.widget))
         stats = fontui._construct(ReadTab, shell, studio, "statistics", selected)
         shell.add_tab(TabSpec("Node Statistics", lambda owner: stats))
         shell.read_tabs.append(stats)
         studio.reload()
-        order.refresh()
-        stats.refresh()
+        stats.guard_refresh()
+        order.guard_refresh()
         shell.set_about(
             "Outline Compatibility\nCompare contour order and starts; preview cubic promotions before Apply Changes.\n"
             "Node Statistics selects flagged glyphs without editing outlines.\n"

@@ -8,7 +8,7 @@ from types import SimpleNamespace as NS
 import pytest
 from PySide6.QtWidgets import QComboBox, QPushButton
 from _outline_fakes import T
-from _studio_qt import studio_qt  # noqa: F401
+from _studio_qt import assert_tabs_fit, studio_qt  # noqa: F401
 from test_studio_outline_doctor import font, same_small
 from test_studio_outline_doctor import qt_doctor as _qt_doctor
 
@@ -331,6 +331,7 @@ def test_open_has_selection_and_help_for_every_operation(
         preview=lambda *a: None,
     )
     qt_doctor.owned.append(shell)
+    assert_tabs_fit(shell)
     assert shell.tabs.count() <= 6
     visible = set()
     for index in range(shell.tabs.count()):

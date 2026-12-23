@@ -4,7 +4,7 @@
 import importlib
 
 import pytest
-from _studio_qt import isolated_studio_modules, studio_qt  # noqa: F401
+from _studio_qt import assert_tabs_fit, isolated_studio_modules, studio_qt  # noqa: F401
 from test_kerning_symmetry_native import fixture
 
 
@@ -124,7 +124,7 @@ def test_proof_shell_when_opened_then_tabs_preview_actions_and_symmetry(
     assert kerns["Light"].values[names[1], names[0]] == -17
     assert not symmetry.stage.ready()
     shell.tabs.setCurrentIndex(1)
-    assert not shell.apply_button.isEnabled()  # stays in place, greyed (issue 280)
+    assert not shell.apply_button.isEnabled()
 
 
 def open_proof(monkeypatch, proof_qt, *, with_preview=True, empty=False):
@@ -186,6 +186,7 @@ def test_proof_when_opened_then_selection_and_help_on_every_tab(monkeypatch, pro
 
     monkeypatch.setattr(_kerning, "names_selected_names", lambda: ["a.sc", "v.sc"])
     shell, _, history, _, _, calls = open_proof(monkeypatch, proof_qt)
+    assert_tabs_fit(shell)
     pairs, text, symmetry = shell.kerning_proof_tabs.values()
     assert pairs.text.text() == text.text.text() == "/a.sc/v.sc"
     assert pairs.ticked() == [("a.sc", "v.sc")] and not pairs.ready()
@@ -202,6 +203,21 @@ def test_proof_when_opened_then_selection_and_help_on_every_tab(monkeypatch, pro
     assert "a.sc" in symmetry.details.toPlainText()
     assert "–" in symmetry.table.rows[0][2][1]
     assert not history
+
+
+def test_symmetry_when_opened_then_explains_pairs_and_hides_empty_report(
+    monkeypatch, proof_qt
+):
+    shell, *_ = open_proof(monkeypatch, proof_qt)
+    symmetry = shell.kerning_proof_tabs["Symmetry"]
+    shell.tabs.setCurrentWidget(symmetry.widget)
+    assert not symmetry.details.isVisible()
+    assert "AV" in symmetry.subtitle.text() and "VA" in symmetry.subtitle.text()
+    assert "Science Gothic" not in shell.preview_button.statusTip()
+    shell.preview_button.click()
+    assert symmetry.details.isVisible() and symmetry.details.toPlainText()
+    symmetry.discard()
+    assert not symmetry.details.isVisible()
 
 
 def test_proof_when_one_glyph_then_prompt_for_pair(monkeypatch, proof_qt):
