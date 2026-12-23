@@ -70,9 +70,10 @@ def planned(
 
     ``unlinked`` also freezes a layer without links.
 
-    ``structure`` holds no contour or node IDs. FontLab copies the contours of a
-    group again from its elements, with new IDs and the selection of those
-    elements (``flgroupshapesbuilder.cpp``). ``points`` keeps the node order.
+    ``structure`` leaves out the contour and node IDs and the node selection of an
+    element with includes. FontLab copies the contours of such a group again from
+    its elements, with new IDs and the selection of those elements
+    (``flgroupshapesbuilder.cpp``). ``points`` keeps the node order.
     """
     fields = getattr(layer, "formulas", None)
     if fields is None:
@@ -108,6 +109,7 @@ def planned(
             structure.append(
                 (
                     "contour",
+                    None if copied else getattr(contour, "id", None),
                     getattr(contour, "closed", None),
                     getattr(contour, "isTT", getattr(contour, "tt", None)),
                 )
@@ -129,6 +131,7 @@ def planned(
                 structure.append(
                     (
                         "node",
+                        None if copied else getattr(node, "id", None),
                         state,
                         None if copied else getattr(node, "selected", None),
                         on,

@@ -519,3 +519,12 @@ def test_write_checks_when_fontlab_rebuilds_the_slanted_group_then_stored(monkey
     layer.shapes[1].contours[1].nodes()[2].x += 3
     with pytest.raises(RuntimeError, match="Regular: A node or anchor differs"):
         read_back()
+
+
+def test_shift_when_a_plain_outline_gets_new_ids_then_refused():
+    """Only an element with includes is copied by FontLab; elsewhere a new ID is a replaced contour."""
+    layer = group_layer()
+    before = links.capture(layer)
+    rebuild(layer.shapes[0])
+    with pytest.raises(ValueError, match="structure"):
+        links.shift(before, layer)
