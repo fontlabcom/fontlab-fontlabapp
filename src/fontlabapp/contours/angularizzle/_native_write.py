@@ -9,6 +9,7 @@ geometry where possible and retain diagnosed history; they are never atomic-succ
 from collections.abc import Iterable
 from typing import Any
 
+from fontlabapp.core.sharing import _content_locked
 import fontlabapp.core.edit_guards as edit_guards
 from fontlabapp.core.history.glyphs import refresh_records
 
@@ -185,7 +186,7 @@ def _require_unlocked(layer: Any, owners: Iterable[int]) -> None:
     if getattr(layer, "isLocked", False):
         raise ValueError(f"Angularizzle target layer {layer.name} is locked.")
     shapes = layer.shapes
-    if any(shapes[index].contentLocked for index in set(owners)):
+    if any(_content_locked(shapes[index]) for index in set(owners)):
         raise ValueError(f"Angularizzle target shape in {layer.name} is locked.")
 
 

@@ -743,7 +743,16 @@ class ShapeData:
 
 
 class Shape:
-    contentLocked = False
+    _content_locked = False
+
+    @property
+    def contentLocked(self) -> bool:
+        """FontLab reads True for every component, whatever was stored."""
+        return self.isComponent or self._content_locked
+
+    @contentLocked.setter
+    def contentLocked(self, flag: bool) -> None:
+        self._content_locked = flag
 
     def __init__(
         self,
@@ -1481,14 +1490,13 @@ def test_round_when_components_then_offsets_rounded_matrix_kept(world: World) ->
     assert texts(panel) == []
 
 
-@pytest.mark.parametrize("lock", ["layer", "outline", "offset"])
+@pytest.mark.parametrize("lock", ["layer", "outline"])
 def test_round_skips_locked_edit_targets_only(world: World, lock: str) -> None:
     mark = Shape(world, base="acute", dx=10.4)
     outline = world.outline(square(0.6, 0, 100))
     world.glyph("A", {"Light": [outline, mark]})
     world.layer("A").isLocked = lock == "layer"
     outline.contentLocked = lock == "outline"
-    mark.contentLocked = lock == "offset"
     world.same("B", square(0.6, 0, 100))
     panel, _ = panel_of("Round Coordinates")
     press(panel)

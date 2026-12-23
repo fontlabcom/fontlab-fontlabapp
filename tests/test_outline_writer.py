@@ -86,6 +86,17 @@ class Contour:
 class Shape:
     """An own contour shape, or a component of glyph ``base``."""
 
+    _content_locked = False
+
+    @property
+    def contentLocked(self):
+        """FontLab reads True for every component, whatever was stored."""
+        return self.isComponent or self._content_locked
+
+    @contentLocked.setter
+    def contentLocked(self, flag):
+        self._content_locked = flag
+
     def __init__(
         self, *contours, matrix=(1, 0, 0, 1, 0, 0), refs=1, base="", includes=()
     ):
@@ -631,3 +642,19 @@ def test_transform_check_when_fontlab_rounds_twice_then_kept_but_real_miss_repor
 
     assert missed(1282.7346) == []
     assert missed(1284.0) == ["Bold: a shape"]
+
+
+def test_collect_when_layer_has_component_then_edited_but_real_locks_kept():
+    """Finding R17-2: Slant skipped every glyph with a component."""
+    mixed = Shape(SQUARE), Shape(base="acute")
+    assert mixed[1].contentLocked
+    owner = glyph("A", {"L": list(mixed)})
+    plan = lambda layer: ow.collect(  # noqa: E731
+        [owner], ["L"], lambda *a: [ow.Change("x", "", "", 1)], NO_FACTS
+    )
+    layer = owner.findLayer("L")
+    assert len(plan(layer).work) == 1
+    mixed[0].contentLocked = True
+    assert plan(layer).skipped == ["A/L"]
+    mixed[0].contentLocked, layer.isLocked = False, True
+    assert plan(layer).skipped == ["A/L"]

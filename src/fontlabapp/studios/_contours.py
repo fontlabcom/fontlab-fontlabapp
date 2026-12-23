@@ -19,6 +19,7 @@ import math
 from collections.abc import Callable, Iterable, Sequence
 from typing import Any
 
+from fontlabapp.core.sharing import _content_locked
 import fontlabapp.core.sharing as sharing
 from fontlabapp.core import linked_metrics as links
 
@@ -73,7 +74,7 @@ def selected_contours(layer: Any) -> list[tuple[Any, Any, list[Any]]]:
                 continue
             if not all(math.isfinite(float(v)) for n in nodes for v in (n.x, n.y)):
                 raise ValueError("Selected contour has non-finite coordinates.")
-            if layer.isLocked or shape.contentLocked:
+            if layer.isLocked or _content_locked(shape):
                 raise ValueError("Unlock the selected layer and shape first.")
             if sharing.element_shared(shape, layer) or list(shape.includesList):
                 raise ValueError("Selected outline data is shared; unlink it first.")
@@ -174,8 +175,8 @@ def selection_changes(layer: Any, value: float, linear: Linear) -> list[Change]:
     for shape in layer.shapes:
         if not shape.isComponent or not shape.selected:
             continue
-        if layer.isLocked or shape.contentLocked:
-            raise ValueError("Unlock the selected layer and component first.")
+        if layer.isLocked or _content_locked(shape):
+            raise ValueError("Unlock the selected layer first.")
         box, forward = shape.boundingBox, matrix_of(shape.transform)
         for x in (box.x(), box.x() + box.width()):
             for y in (box.y(), box.y() + box.height()):

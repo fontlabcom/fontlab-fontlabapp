@@ -560,6 +560,17 @@ class ShapeData:
 
 
 class Shape:
+    _content_locked = False
+
+    @property
+    def contentLocked(self) -> bool:
+        """FontLab reads True for every component, whatever was stored."""
+        return self.isComponent or self._content_locked
+
+    @contentLocked.setter
+    def contentLocked(self, flag: bool) -> None:
+        self._content_locked = flag
+
     def __init__(
         self,
         world: "World",
@@ -1725,3 +1736,26 @@ def test_embedded_background_target(world, monkeypatch, switch):
     else:
         assert world.points("A", "Bold") != before, panel.status.text
         assert len(world.notifications()) == 1
+
+
+def test_all_masters_when_glyph_lacks_only_current_master_then_edits_others(world, monkeypatch):
+    """Finding R17-4: All masters scope needs glyph names, not current layers."""
+    seed(world)
+    module = load()
+    panel = module["main"]()
+    selection = module["layer_selection"]
+    del world.glyphs["A"].by_master["Light"]
+    workspace = NS(activeFontPanel=object())
+    monkeypatch.setattr(selection, "_native", lambda name: NS(flWorkspace=NS(instance=lambda: workspace)))
+
+    def missing(deadline, *, editing):
+        raise ValueError("A selected layer is missing; refresh after restoring the source.")
+
+    monkeypatch.setattr(selection, "capture", missing)
+    panel.scope.setCurrentIndex(1)
+    panel.reload()
+    assert panel.apply_button.enabled, panel.status.text
+    press(panel)
+    assert "Error" not in panel.status.text and world.history(), panel.status.text
+    panel.scope.setCurrentIndex(0)
+    assert "missing" in panel.status.text and not panel.apply_button.enabled

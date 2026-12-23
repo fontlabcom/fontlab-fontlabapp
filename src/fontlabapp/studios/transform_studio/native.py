@@ -15,6 +15,7 @@ objects. Writes target the explicit layer a session resolved with
 
 from typing import Any
 
+from fontlabapp.core.sharing import _content_locked
 from fontlabapp.core import linked_metrics as links
 from fontlabapp.core import sharing
 
@@ -75,7 +76,7 @@ def snapshot(layer: Any) -> Layer:
         component = bool(shape.isComponent)
         contours = () if component else tuple(_contour(c) for c in shape.contours)
         data = shape.shapeData if component else None
-        shapes.append(Shape(matrix_of(shape.transform), contours, component, bool(shape.contentLocked),
+        shapes.append(Shape(matrix_of(shape.transform), contours, component, _content_locked(shape),
                             _contour_shared(shape, layer), bool(getattr(shape, "selected", False)),
                             _box(shape) if component else None, _shared(shape),
                             getattr(shape, "id", None) if component else None,

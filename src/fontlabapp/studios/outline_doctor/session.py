@@ -16,6 +16,7 @@ PostScript hints are refused unless the caller opts in.
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any, NamedTuple
 
+from fontlabapp.core.sharing import _content_locked
 import fontlabapp.core.outline as outline
 import fontlabapp.core.sharing as sharing
 import fontlabapp.fontui as fontui
@@ -136,7 +137,7 @@ def _outline_row(row: Row) -> Row:
         matched = targets.intersection(map(key, (shape, *shape.contours)))
         if not matched:
             continue
-        if shape.contentLocked:
+        if _content_locked(shape):
             return Row(row.glyph, row.master, None, (), "locked shape")
         targets.difference_update(matched)
         facts.append(_shape_content(shape))
@@ -246,7 +247,7 @@ class Doctor(Studio):
                     )
                     if destructive and not note:
                         locks = [
-                            s.contentLocked for s in layer.shapes if not s.isComponent
+                            _content_locked(s) for s in layer.shapes if not s.isComponent
                         ]
                         if locks and all(locks):
                             note = "locked shape"

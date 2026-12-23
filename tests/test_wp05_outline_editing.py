@@ -156,9 +156,9 @@ def test_round_when_locked_attachment_is_on_grid_then_round_free_offset(
     assert not attached.log and free.transform.dx() == 12
 
 
-def test_round_when_free_component_is_locked_then_still_refuse(editor, monkeypatch):
+def test_round_when_layer_with_free_component_is_locked_then_refuse(editor, monkeypatch):
     tab, target, _ = attached_rounding(editor, monkeypatch, mixed=True)
-    target.shapes[1].contentLocked = True
+    target.isLocked = True
     tab.preview_changes()
     assert "A" in tab.studio.status and "locked" in tab.studio.status
     assert not tab.ready()

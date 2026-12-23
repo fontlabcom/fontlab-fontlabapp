@@ -50,6 +50,7 @@ import math
 from types import SimpleNamespace
 from typing import Any
 
+from fontlabapp.core.sharing import _content_locked
 from fontlabapp.masters.background.mask import is_view
 from fontlabapp.qt.help import set_help
 
@@ -135,7 +136,7 @@ def node_groups(
         if not contours:
             continue
         label = f"shape {si}"
-        if shape.contentLocked:
+        if _content_locked(shape):
             notes.append(kept(label, "locked shape"))
             continue
         if outline_writer.element_shared(shape, layer) or list(shape.includesList):
@@ -156,9 +157,6 @@ def component_groups(
     groups, notes = [], []
     for index, shape in enumerate(layer.shapes, 1):
         if not shape.isComponent or not shape.selected or shape.id in attached:
-            continue
-        if shape.contentLocked:
-            notes.append(kept(f"component {index}", "locked component"))
             continue
         try:
             box = shape.boundingBox
@@ -362,7 +360,7 @@ class GeometryPanel(outline_panel.panel_type()):
 
     def on_reload(self) -> None:
         """Use exact editor occurrences, including an unencoded current glyph."""
-        self.layer_keys: set[tuple[str, str]] = set()
+        self.layer_keys: set[tuple[str, str]] | None = None
         self.layer_names: list[str] = []
         self.bases.setChecked(False)
         self.bases.setEnabled(False)
@@ -370,9 +368,10 @@ class GeometryPanel(outline_panel.panel_type()):
         self.scope.setItemText(0, "Selected layers")
         if self.package is not None:
             selected = self.capture_layers()
-            self.glyphs = list(
-                {i.glyph.name: i.glyph for i in selected.occurrences}.values()
-            )
+            if selected is not None:
+                self.glyphs = list(
+                    {i.glyph.name: i.glyph for i in selected.occurrences}.values()
+                )
 
     def validate_selection(self, selection: Any) -> None:
         """Refuse cross-font selection before reading or writing geometry."""
@@ -385,7 +384,15 @@ class GeometryPanel(outline_panel.panel_type()):
             )
 
     def capture_layers(self) -> Any:
-        """Capture once per scan or action; never from a control-change preview."""
+        """Capture once per scan or action, and on the first use of Selected layers.
+
+        All masters needs only the glyph names of the scan: a selected glyph
+        may lack the current master.
+        """
+        if self.scope.currentIndex == 1:
+            self.layer_keys = None
+            self._bind_backgrounds(layer_selection._editor_occurrences())
+            return None
         selected = layer_selection._outline_selection()
         self.validate_selection(selected)
         self._bind_backgrounds(selected.occurrences)
@@ -399,6 +406,8 @@ class GeometryPanel(outline_panel.panel_type()):
         """Use cached editor layers or every declared master."""
         if self.scope.currentIndex == 1 and self._backgrounds:
             raise ValueError("Choose Selected layers to edit a background.")
+        if self.scope.currentIndex != 1 and self.layer_keys is None:
+            self.capture_layers()
         return (
             list(self.masters)
             if self.scope.currentIndex == 1

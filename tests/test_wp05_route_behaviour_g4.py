@@ -565,6 +565,17 @@ class ShapeData:
 
 
 class Shape:
+    _content_locked = False
+
+    @property
+    def contentLocked(self) -> bool:
+        """FontLab reads True for every component, whatever was stored."""
+        return self.isComponent or self._content_locked
+
+    @contentLocked.setter
+    def contentLocked(self, flag: bool) -> None:
+        self._content_locked = flag
+
     def __init__(
         self,
         world: "World",
@@ -1325,3 +1336,25 @@ def test_per_glyph_selected_layers_refuse_embedded_background(
     assert all(
         len(layer.shapes[0].contours[0].nodes()) == 4 for layer in (foreground, view)
     )
+
+
+def test_duplicate_all_masters_when_one_glyph_lacks_current_master(world, monkeypatch) -> None:
+    """Finding R17-4: one incomplete glyph must not stop the other glyphs."""
+    drawing(world, "Node Duplicator")
+    world.same("B", square(0, 0, 30))
+    del world.glyphs["B"].by_master["Light"]
+    selection = load("Node Duplicator")["layer_selection"]
+    workspace = NS(activeFontPanel=object())
+    native = NS(flWorkspace=NS(instance=lambda: workspace))
+    monkeypatch.setattr(selection, "_native", lambda name: native)
+
+    def missing(deadline: float, *, editing: bool) -> Any:
+        raise ValueError("A selected layer is missing; refresh after restoring the source.")
+
+    monkeypatch.setattr(selection, "capture", missing)
+    ui = panel("Node Duplicator")
+    ui.scope.setCurrentIndex(1)
+    assert ui.apply_button.enabled, ui.status.text
+    world.events.clear()
+    ui.apply()
+    one_step(world, "Node Duplicator", ["A/Light", "A/Bold"], ["A"])

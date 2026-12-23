@@ -310,3 +310,19 @@ def test_outline_font_selection_scans_once_per_action(source, monkeypatch, size)
         result = api.capture(ticks[0] + 2, editing="outline")
         assert result.glyph_names == tuple(names)
         assert calls == list(range(size))
+
+
+def test_font_context_when_every_read_gives_a_new_panel_wrapper_then_equal(source):
+    """Finding R17-1: a freed wrapper must not make an unchanged font look changed."""
+
+    class Workspace:
+        currentPackage = source.package
+
+        @property
+        def activeFontPanel(self):
+            return Widget("FontWindow", Widget("YFrameWindow"))
+
+    native = api._native("fontlab")
+    native.flWorkspace = NS(instance=Workspace)
+    first, second = capture(), capture()
+    assert first == second and first.carriers[0] is not second.carriers[0]

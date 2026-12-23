@@ -74,6 +74,7 @@ MEMBERS = (
     "add_row",  # add_row(label, *widgets): put widgets on the next form row
     "apply",  # plan again from live data and write once; override and call it
     "apply_button",  # the action button; enabled only when the plan is safe
+    "attachment_keys",  # attachment_keys(plan) -> what the preview showed; extend via super()
     "bases",  # the consent tick for bases of automatic composites
     "chosen_masters",  # chosen_masters() -> master names in scope
     "close_button",  # the Close button
@@ -108,12 +109,14 @@ UNDO_HINT = _history.UNDO_HINT
 
 
 def _node(node: Any) -> tuple:
+    """Everything stored on the node except its selection, which is not drawing."""
     from fontlabapp.core import scripting
 
+    state = getattr(node, "nodeState", None)
     return (
         scripting._native_id(node), node.x, node.y, node.isOn(),
-        getattr(node, "smooth", False), getattr(node, "selected", False),
-        getattr(node, "nodeState", None), getattr(node, "name", ""),
+        getattr(node, "smooth", False), None if state is None else state & ~0x20,
+        getattr(node, "name", ""),
     )
 
 

@@ -158,6 +158,15 @@ class OContour:
 
 
 class OShape:
+    @property
+    def contentLocked(self):
+        """FontLab reads True for every component, whatever was stored."""
+        return self.isComponent or self._content_locked
+
+    @contentLocked.setter
+    def contentLocked(self, flag):
+        self._content_locked = flag
+
     def __init__(
         self, contours=(), *, component=None, refs=1, transform=None, log=None
     ):

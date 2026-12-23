@@ -745,3 +745,13 @@ def test_transform_check_when_shared_shape_keeps_its_matrix_then_only_offset_rou
     shape = NS(transform=stored)
     steps = [("shapes", [(shape, (1, 0, 0.2, 1, -171.7, 0), False, None)])]
     assert ot.TransformEditor().check([(NS(name="Medium"), steps)]) == missed
+
+
+def test_drawing_when_only_node_selection_changes_then_equal():
+    """Finding R17-6: clicking a node after Preview is not a drawing change."""
+    node = NS(id=1, x=1, y=2, isOn=lambda: True, smooth=False, name="", selected=False, nodeState=0x1)
+    before = op._node(node)
+    node.selected, node.nodeState = True, 0x21
+    assert op._node(node) == before
+    node.nodeState = 0x8021
+    assert op._node(node) != before

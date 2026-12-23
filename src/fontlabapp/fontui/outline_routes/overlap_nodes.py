@@ -34,8 +34,8 @@ Behaviour source: Overlap nodes.py.
 import math
 from typing import Any
 
+from fontlabapp.core.sharing import _content_locked
 import fontlabapp.contours.affine as affine  # noqa: PLR0402
-import fontlabapp.masters.layers.selection as layer_selection  # noqa: PLR0402
 import fontlabapp.masters.inspect.model as masters  # noqa: PLR0402
 import fontlabapp.contours.panel.model as outline_panel  # noqa: PLR0402
 import fontlabapp.contours.writer as outline_writer  # noqa: PLR0402
@@ -159,7 +159,7 @@ def tip_changes(layer: Any, angle: float) -> list[outline_writer.Change]:
             or (item[3] is not None and bool(item[0].smooth) != item[3])
         ]
         if moves:
-            if layer.isLocked or shape.contentLocked:
+            if layer.isLocked or _content_locked(shape):
                 raise outline_writer._LockedTarget("locked shape, kept")
             rows.append(
                 outline_writer.Change(
@@ -191,7 +191,7 @@ class SelectionPanel(outline_panel.panel_type()):
         if self.scope.currentIndex == 1:
             self.current_layers = None
             return super().chosen_masters()
-        selected = layer_selection._outline_selection()
+        selected = self._selected_layers()
         if any(
             int(item.package.id) != int(self.package_id)
             for item in selected.occurrences

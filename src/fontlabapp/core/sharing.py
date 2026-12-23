@@ -104,4 +104,20 @@ def element_shared(shape: Any, layer: Any = None, package: Any = None) -> bool:
     return references > 1 + users
 
 
+def _content_locked(shape: Any) -> bool:
+    """The shared content-lock test for one element.
+
+    FontLab reports ``contentLocked`` True for every component, locked or not,
+    so the flag counts on outline elements only.
+    """
+    return not getattr(shape, "isComponent", False) and bool(
+        getattr(shape, "contentLocked", False)
+    )
+
+
+def _locked_outline(layer: Any) -> bool:
+    """Whether the layer has an outline element with locked content."""
+    return any(_content_locked(shape) for shape in layer.shapes)
+
+
 __all__ = ["element_shared", "sharing_operation"]

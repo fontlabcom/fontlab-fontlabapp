@@ -96,6 +96,15 @@ class NContour(Native):
 
 
 class NShape(Native):
+    @property
+    def contentLocked(self):
+        """FontLab reads True for every component, whatever was stored."""
+        return self.isComponent or self._content_locked
+
+    @contentLocked.setter
+    def contentLocked(self, flag):
+        self._content_locked = flag
+
     def __init__(self, contours=(), *, component=False, locked=False, refs=1, selected=False, box=None,
                  transform=None, log=None):  # fmt: skip
         self.contours, self.isComponent, self.contentLocked = (

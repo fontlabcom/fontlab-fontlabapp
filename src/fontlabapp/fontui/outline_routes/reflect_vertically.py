@@ -35,6 +35,7 @@ Behaviour source: Reflect/Reflect Vertically.py.
 import math
 from typing import Any
 
+from fontlabapp.core.sharing import _content_locked
 import fontlabapp.contours.affine as affine  # noqa: PLR0402
 import fontlabapp.masters.layers.selection as layer_selection  # noqa: PLR0402
 import fontlabapp.contours.panel.model as outline_panel  # noqa: PLR0402
@@ -126,7 +127,7 @@ def selection_changes(
     for shape, _, nodes in selected_contours(layer):
         forward = affine.from_qtransform(shape.transform)
         backward = affine.invert(forward)
-        locked = layer.isLocked or shape.contentLocked
+        locked = layer.isLocked or _content_locked(shape)
         for node in nodes:
             if node.selected:
                 point = affine.apply(forward, float(node.x), float(node.y))
@@ -135,7 +136,7 @@ def selection_changes(
     for shape in layer.shapes:
         if not shape.isComponent or not shape.selected or shape.id in attached:
             continue
-        if layer.isLocked or shape.contentLocked:
+        if layer.isLocked:
             raise outline_writer._LockedTarget("locked component, kept")
         box = shape.boundingBox
         forward = affine.from_qtransform(shape.transform)
@@ -221,7 +222,7 @@ class SelectionPanel(outline_panel.panel_type()):
         if self.scope.currentIndex == 1:
             self.current_layers = None
             return super().chosen_masters()
-        selected = layer_selection._outline_selection()
+        selected = self._selected_layers()
         if any(
             int(item.package.id) != int(self.package_id)
             for item in selected.occurrences

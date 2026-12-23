@@ -32,7 +32,7 @@ from fontlabapp.contours.raise_ascender.model import (
     plan,
 )
 from fontlabapp.contours.writer import _locked
-from fontlabapp.core.scripting import current_package
+from fontlabapp.core.scripting import _selection_action, current_package
 
 
 @dataclass(frozen=True)
@@ -146,6 +146,7 @@ class Backend:
         context = (*document.context, tuple(protected))
         return Snapshot(context, metrics, deps, tuple(rows), document.carriers, note)
 
+    @_selection_action()
     def execute(
         self, amount: str, all_layers: bool, *, disclosure: dict[str, Any] | None = None
     ) -> dict[str, Any]:

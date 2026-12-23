@@ -57,6 +57,7 @@ from typing import Any
 
 import PythonQt as qt
 
+from fontlabapp.core.sharing import _content_locked
 import fontlabapp.anchors.writer as anchor_writer
 import fontlabapp.contours.panel.model as outline_panel
 import fontlabapp.contours.writer as outline_writer
@@ -137,7 +138,7 @@ def round_changes(
                     or abs(ny - y) > outline_writer.EPSILON
                 ):
                     moves.append((node, nx, ny))
-        if len(moves) > start and shape.contentLocked:
+        if len(moves) > start and _content_locked(shape):
             locked = scripting._native_id(shape)
     rows = []
     if moves:

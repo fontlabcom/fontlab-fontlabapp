@@ -22,6 +22,7 @@ reuses this class with its own name and labels.
 from collections.abc import Callable, Sequence
 from typing import Any, NamedTuple
 
+from fontlabapp.core.sharing import _locked_outline
 import fontlabapp.fontui as fontui
 from fontlabapp.core import linked_metrics as links
 from fontlabapp.core import scripting, sharing
@@ -112,7 +113,7 @@ def _protected_note(layer: Any, *, check_shapes: bool = True) -> str:
         return AUTO_NOTE
     if layer.isLocked:
         return "locked layer"
-    if check_shapes and any(s.contentLocked for s in layer.shapes):
+    if check_shapes and _locked_outline(layer):
         return "locked shape"
     return ""
 

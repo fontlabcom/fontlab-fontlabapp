@@ -16,6 +16,7 @@ import math
 from collections.abc import Mapping
 from typing import Any
 
+from fontlabapp.core.sharing import _content_locked
 import fontlabapp.core.outline as outline
 from fontlabapp.core.scripting import _native_id
 
@@ -702,7 +703,7 @@ def plan_round(layer: Any, options: Mapping[str, Any], context: Context) -> list
                 ghosts += after(
                     position, index, replaced(node_points(contour), changed), shape
                 )
-        if len(moves) > start and shape.contentLocked:
+        if len(moves) > start and _content_locked(shape):
             locked = _native_id(shape)
     rows = []
     if moves:

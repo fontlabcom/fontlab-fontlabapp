@@ -33,6 +33,7 @@ import math
 from time import monotonic
 from typing import Any
 
+from fontlabapp.core.sharing import _content_locked
 import fontlabapp.contours.affine as affine  # noqa: PLR0402
 import fontlabapp.masters.layers.selection as layer_selection  # noqa: PLR0402
 import fontlabapp.contours.panel.model as outline_panel  # noqa: PLR0402
@@ -53,7 +54,7 @@ def contours_of(layer: Any) -> tuple[list[Any], str]:
         if shape.isComponent:
             continue
         if (
-            shape.contentLocked
+            _content_locked(shape)
             or outline_writer.element_shared(shape, layer)
             or list(shape.includesList)
             or affine.from_qtransform(shape.transform) != affine.IDENTITY
@@ -214,7 +215,16 @@ class DuplicatePanel(outline_panel.panel_type()):
         self.refresh()
 
     def chosen_masters(self) -> list[str]:
-        """Capture once per plan; both scope and planner use the same facts."""
+        """Capture once per plan; both scope and planner use the same facts.
+
+        All masters uses glyph names and only the layers shown in a Glyph
+        window, because a selected glyph may lack the current master.
+        """
+        if self.scope.currentIndex == 1 and not self.editor_layers.isChecked():
+            rows = layer_selection._editor_occurrences()
+            layer_selection._require_foreground(rows)
+            self._selection_snapshot = self._selected_occurrences = rows
+            return list(self.masters)
         self._selection_snapshot = layer_selection._outline_selection(
             monotonic() + CAPTURE_SECONDS
         )
@@ -224,11 +234,7 @@ class DuplicatePanel(outline_panel.panel_type()):
             return list(
                 dict.fromkeys(str(r.layer.name) for r in self._selected_occurrences)
             )
-        return (
-            [self.current_master]
-            if self.scope.currentIndex == 0
-            else list(self.masters)
-        )
+        return [self.current_master]
 
     def options(self) -> dict[str, Any]:
         values = super().options()

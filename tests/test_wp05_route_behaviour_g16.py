@@ -466,6 +466,17 @@ class ShapeData:
 
 
 class Shape:
+    _content_locked = False
+
+    @property
+    def contentLocked(self) -> bool:
+        """FontLab reads True for every component, whatever was stored."""
+        return self.isComponent or self._content_locked
+
+    @contentLocked.setter
+    def contentLocked(self, flag: bool) -> None:
+        self._content_locked = flag
+
     def __init__(
         self,
         world: "World",
@@ -1523,7 +1534,9 @@ def test_overlap_refuses_unpreviewed_master(world, monkeypatch):
     panel = module["main"]()
     assert panel.apply_button.enabled
     slot = NS(package=world.package, glyph=glyph, layer=bold, geometry_view=False)
-    monkeypatch.setattr(module["layer_selection"], "capture", lambda *a, **k: NS(occurrences=(slot,)))
+    import fly.ap.masters.layers.selection as selection
+
+    monkeypatch.setattr(selection, "capture", lambda *a, **k: NS(occurrences=(slot,)))
     before = world.points("A", "Bold")
     press(panel)
     assert not world.history() and world.points("A", "Bold") == before
@@ -1544,3 +1557,39 @@ def test_rotate_unrelated_changes_do_not_invalidate_selection(world):
     other.contours[0].nodes()[0].x += 7
     press(panel)
     one_step(world, "Rotate Selection", ["A/Light"], ["A"])
+
+
+@pytest.mark.parametrize("title", NAMES)
+def test_selection_scan_only_on_reload_and_apply(world, monkeypatch, title):
+    """Finding R17-5: a control change must not scan the whole font selection."""
+    import fly.ap.masters.layers.selection as selection
+
+    seed(world, title)
+    original, calls = selection.capture, []
+
+    def capture(deadline, *, editing):
+        calls.append(editing)
+        return original(deadline, editing=editing)
+
+    monkeypatch.setattr(selection, "capture", capture)
+    panel = load(title)["main"]()
+    assert len(calls) == 1
+    panel.refresh()
+    panel.refresh()
+    assert len(calls) == 1
+    press(panel)
+    assert len(calls) == 2 and len(world.history()) > 0, panel.status.text
+    panel.reload()
+    assert len(calls) == 3
+
+
+@pytest.mark.parametrize("title", NAMES[:3])
+def test_selected_component_when_native_flag_is_true_then_moves(world, title):
+    seed(world, title)
+    mark = Shape(world, base="acute", dx=200, dy=50)
+    mark.selected, mark.boundingBox = True, Rect(0, 0, 40, 20)
+    world.layer("A")._shapes.append(mark)
+    before = mark.transform.values
+    assert mark.contentLocked
+    press(load(title)["main"]())
+    assert mark.transform.values != before

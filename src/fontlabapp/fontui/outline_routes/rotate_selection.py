@@ -36,6 +36,7 @@ Behaviour source: Rotate/Rotate.py and the six Rotate 1/10/45 CW/CCW wrappers.
 import math
 from typing import Any
 
+from fontlabapp.core.sharing import _content_locked
 from fontlabapp.qt.help import set_help
 
 import fontlabapp.contours.affine as affine  # noqa: PLR0402
@@ -126,7 +127,7 @@ def selection_changes(
     for shape, _, nodes in selected_contours(layer):
         forward = affine.from_qtransform(shape.transform)
         backward = affine.invert(forward)
-        locked = layer.isLocked or shape.contentLocked
+        locked = layer.isLocked or _content_locked(shape)
         for node in nodes:
             if node.selected:
                 point = affine.apply(forward, float(node.x), float(node.y))
@@ -135,7 +136,7 @@ def selection_changes(
     for shape in layer.shapes:
         if not shape.isComponent or not shape.selected or shape.id in attached:
             continue
-        if layer.isLocked or shape.contentLocked:
+        if layer.isLocked:
             raise outline_writer._LockedTarget("locked component, kept")
         box = shape.boundingBox
         forward = affine.from_qtransform(shape.transform)
@@ -220,7 +221,7 @@ class SelectionPanel(outline_panel.panel_type()):
         if self.scope.currentIndex == 1:
             self.current_layers = None
             return super().chosen_masters()
-        selected = layer_selection._outline_selection()
+        selected = self._selected_layers()
         if any(
             int(item.package.id) != int(self.package_id)
             for item in selected.occurrences
@@ -284,6 +285,7 @@ class SelectionPanel(outline_panel.panel_type()):
     @scripting._selection_action()
     def apply_preset(self, value: float) -> None:
         """Set the signed angle and apply one rotation with the normal guards."""
+        self._captured = None  # The preset previews and applies at once.
         if self.degrees.value == value:
             self.refresh()  # No valueChanged signal for a repeated preset.
         else:

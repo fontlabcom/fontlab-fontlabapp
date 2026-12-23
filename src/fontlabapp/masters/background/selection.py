@@ -31,7 +31,7 @@ def read(deadline: float) -> Any:
     panel = workspace.activeFontPanel
     if panel is not None:
         layers._require_selection_window(base[0])
-        context = (*base, "font", id(panel))
+        context = (*base, "font")
         names = layers.names_font_window_selection(
             expected_fg_id=int(package.fgId), deadline=deadline
         )
