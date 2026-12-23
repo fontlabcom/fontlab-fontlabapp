@@ -124,7 +124,7 @@ def test_proof_shell_when_opened_then_tabs_preview_actions_and_symmetry(
     assert kerns["Light"].values[names[1], names[0]] == -17
     assert not symmetry.stage.ready()
     shell.tabs.setCurrentIndex(1)
-    assert shell.apply_button.isHidden()
+    assert not shell.apply_button.isEnabled()  # stays in place, greyed (issue 280)
 
 
 def open_proof(monkeypatch, proof_qt, *, with_preview=True, empty=False):

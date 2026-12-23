@@ -100,7 +100,9 @@ def test_outline_shell_actions_preview_and_cleanup(opened, monkeypatch):
     studio_qt_fixture = app.shell
     try:
         assert shell.preview_kind == "tglyph"
-        assert [shell.tabs.tabText(i) for i in range(shell.tabs.count())] == [
+        assert [
+            shell.tabs.tabText(i).replace("&&", "&") for i in range(shell.tabs.count())
+        ] == [
             *module.TITLES,
             "About",
         ]

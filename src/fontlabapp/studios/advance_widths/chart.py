@@ -26,7 +26,7 @@ class ChartPanel(Panel):
         self.chart = masters_view_types().LineChart(self.widget)
         self.layout.addWidget(self.chart, 1)
         self.status = label(self.widget, self.layout)
-        button(self.widget, self.layout, "Refresh", tool.reload)
+        self.footer_twins = [button(self.widget, self.layout, "Refresh", tool.reload)]
         self.data: dict[str, Any] = {}
 
     def clear(self) -> None:

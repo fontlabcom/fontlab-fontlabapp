@@ -44,7 +44,10 @@ class LayerPanel(Panel):
         super().__init__(tool)
         form = QtGui.QVBoxLayout()
         self.layout.addLayout(form)
-        self.scope = self.scope_box(form, plain=True)
+        #: The first line: which masters and, in most tabs, which glyphs.
+        self.targets = QtGui.QHBoxLayout()
+        form.addLayout(self.targets)
+        self.scope = self.scope_box(self.targets, plain=True)
         self.build_controls(form)
         self.grids = {
             key: self.table(["Glyph", "Master", *headers], self.row_chosen)
@@ -57,11 +60,17 @@ class LayerPanel(Panel):
             widths.metrics_panel.ALLOW_AUTO_LABEL,
             False,
             self.sync,
+            "Allows changes to glyphs that other glyphs are built from automatically, "
+            "for example A in Aacute. FontLab then rebuilds those glyphs too.",
         )
         buttons = QtGui.QHBoxLayout()
         self.layout.addLayout(buttons)
-        button(self.widget, buttons, "Refresh", tool.reload)
-        self.apply_button = button(self.widget, buttons, self.ACTION, self.apply)
+        #: Hidden in the studio window, whose footer has the same two buttons.
+        self.footer_twins = [
+            button(self.widget, buttons, "Refresh", tool.reload),
+            button(self.widget, buttons, self.ACTION, self.apply),
+        ]
+        self.apply_button = self.footer_twins[1]
         self.entries: list[Any] = []
         self.work: list[Any] = []
         self.shown: tuple = ()
@@ -142,11 +151,16 @@ class LayerPanel(Panel):
         self.grids[self.mode()].set_rows(rows)
         self.sync()
 
+    def ready(self) -> bool:
+        """True when Apply has something to write that is not refused."""
+        return bool(self.work) and (not self.note or bool(get(self.allow.isChecked)))
+
     def sync(self) -> None:
         """Enable Apply only for a non-empty plan that is not refused; say why in the count line."""
         blocked = bool(self.note) and not get(self.allow.isChecked)
         self.allow.setVisible(bool(self.note))
-        self.apply_button.setEnabled(bool(self.work) and not blocked)
+        self.apply_button.setEnabled(self.ready())
+        self.update_footer()
         if not self.entries:
             return
         text = (

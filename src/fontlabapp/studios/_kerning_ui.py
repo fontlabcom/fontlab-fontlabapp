@@ -1,9 +1,10 @@
 # this_file: src/fontlabapp/studios/_kerning_ui.py
 # SPDX-License-Identifier: Apache-2.0
-"""Qt pieces shared by the Kerning Browser and Kerning Batch tabs.
+"""Qt pieces shared by the studio tabs: control factories and the kerning panels.
 
-What: small widget helpers (button, check box, label, combo, spin box, form
-row), ``Panel`` (a tab bound to a ``studios._kerning.Tool``: subtitle, sortable
+What: small control factories (button, check box, label, combo, spin box, number
+field, form row) for every studio; ``help=`` gives a control and its label F1
+help. Then ``Panel`` (a tab bound to a ``studios._kerning.Tool``: subtitle, sortable
 ``GlyphTable`` tables, status-line errors), ``CheckTable`` (a table whose
 first column is ticked, for Exceptions and Copy masters) and ``PlanPanel``,
 the dry-run-then-Apply tab of Kerning Batch: Refresh takes one kerning
@@ -14,14 +15,22 @@ Used by the tab modules of ``fontlabapp.studios.kerning_browser`` and
 ``fontlabapp.studios.kerning_batch``.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any
 
 from PythonQt import QtCore, QtGui
 
 import fontlabapp.fontui as fontui
+from fontlabapp.qt.help import set_help
 
 from ._kerning import ERRORS, Tool
+
+NUMBER_WIDTH = 72  # a field for one number, px
+SPIN_WIDTH = 110  # a spin box with its unit, px
+SCOPE_HELP = (
+    "Choose the masters this tab works on: only the current master of the font, "
+    "or every master at once."
+)
 
 
 def get(value: Any) -> Any:
@@ -29,12 +38,23 @@ def get(value: Any) -> Any:
     return value() if callable(value) else value
 
 
-def button(owner: Any, layout: Any, text: str, slot: Callable[[], Any]) -> Any:
+def helped(widget: Any, title: str, text: str) -> Any:
+    """``set_help`` when ``text`` is given; the title defaults to the accessible name."""
+    if text:
+        name = title or str(get(widget.accessibleName))
+        set_help(widget, name.replace("&&", "&"), text)
+    return widget
+
+
+def button(
+    owner: Any, layout: Any, text: str, slot: Callable[[], Any], help: str = ""
+) -> Any:
+    """A push button of ``layout``; ``help`` is its F1 text (what pressing it does)."""
     widget = QtGui.QPushButton(text, owner)
     widget.setAccessibleName(text)
     widget.clicked.connect(lambda *args: slot())
     layout.addWidget(widget)
-    return widget
+    return helped(widget, text, help)
 
 
 def check(
@@ -43,6 +63,7 @@ def check(
     text: str,
     checked: bool,
     slot: Callable[[], Any] | None = None,
+    help: str = "",
 ) -> Any:
     box = QtGui.QCheckBox(text, owner)
     box.setAccessibleName(text)
@@ -50,7 +71,7 @@ def check(
     if slot is not None:
         box.toggled.connect(lambda *args: slot())
     layout.addWidget(box)
-    return box
+    return helped(box, text, help)
 
 
 def label(owner: Any, layout: Any, text: str = "") -> Any:
@@ -60,23 +81,40 @@ def label(owner: Any, layout: Any, text: str = "") -> Any:
     return widget
 
 
-def row(owner: Any, layout: Any, text: str, widget: Any) -> Any:
-    """``text`` then ``widget`` on one line (the originals' form rows)."""
-    line = QtGui.QHBoxLayout()
-    layout.addLayout(line)
-    label(owner, line, text)
-    line.addWidget(widget, 1)
+def row(
+    owner: Any, layout: Any, text: str, widget: Any, help: str = "", title: str = ""
+) -> Any:
+    """``text`` then ``widget`` on one line; ``help`` is the F1 text of both.
+
+    ``layout`` may be a horizontal row that already holds other fields: the
+    pair is then added to it. Text fields and lists stretch, number fields and
+    combos keep the width of their content.
+    """
+    line = layout
+    if not isinstance(layout, QtGui.QHBoxLayout):
+        line = QtGui.QHBoxLayout()
+        layout.addLayout(line)
+    caption = QtGui.QLabel(text, owner)
+    caption.setBuddy(widget)
+    line.addWidget(caption)
+    line.addWidget(widget)
     widget.setAccessibleName(text)
-    return widget
+    return helped(widget, title or text, help)
 
 
-def combo(owner: Any, items: list[str], slot: Callable[[], Any] | None = None) -> Any:
+def combo(
+    owner: Any,
+    items: Sequence[str],
+    slot: Callable[[], Any] | None = None,
+    title: str = "",
+    help: str = "",
+) -> Any:
     box = QtGui.QComboBox(owner)
     for item in items:
         box.addItem(item)
     if slot is not None:
         box.currentIndexChanged.connect(lambda *args: slot())
-    return box
+    return helped(box, title, help)
 
 
 def spin(
@@ -89,6 +127,8 @@ def spin(
     prefix: str = "",
     decimals: int = 0,
     slot: Callable[[], Any] | None = None,
+    title: str = "",
+    help: str = "",
 ) -> Any:
     box = QtGui.QDoubleSpinBox(owner) if decimals else QtGui.QSpinBox(owner)
     if decimals:
@@ -97,9 +137,10 @@ def spin(
     box.setValue(value)
     box.setSuffix(suffix)
     box.setPrefix(prefix)
+    box.setMaximumWidth(SPIN_WIDTH)
     if slot is not None:
         box.valueChanged.connect(lambda *args: slot())
-    return box
+    return helped(box, title, help)
 
 
 def line_edit(
@@ -107,13 +148,25 @@ def line_edit(
     text: str = "",
     placeholder: str = "",
     slot: Callable[[], Any] | None = None,
+    title: str = "",
+    help: str = "",
 ) -> Any:
     edit = QtGui.QLineEdit(text, owner)
     edit.setPlaceholderText(placeholder)
     edit.setAccessibleName(placeholder or text)
     if slot is not None:
         edit.textChanged.connect(lambda *args: slot())
-    return edit
+    return helped(edit, title, help)
+
+
+def number_field(
+    owner: Any, layout: Any, text: str, placeholder: str = "", help: str = ""
+) -> Any:
+    """A labelled text field for one number, which may stay empty; ``NUMBER_WIDTH`` wide."""
+    field = QtGui.QLineEdit(owner)
+    field.setPlaceholderText(placeholder)
+    field.setFixedWidth(NUMBER_WIDTH)
+    return row(owner, layout, text, field, help)
 
 
 def clipboard(text: str) -> None:
@@ -148,7 +201,7 @@ class Panel:
         """The originals' master scope combo: current master first (the default), then all."""
         box = combo(self.widget, [], self.contain(self.refresh))
         self.scope_plain = plain
-        row(self.widget, layout, title, box)
+        row(self.widget, layout, title, box, SCOPE_HELP)
         return box
 
     def fill_scope(self, box: Any) -> None:
@@ -191,8 +244,16 @@ class Panel:
             except ERRORS as error:
                 self.failed(error)
                 return None
+            finally:
+                self.update_footer()
 
         return contained
+
+    def update_footer(self) -> None:
+        """Let the window's Apply button follow what this tab can write now."""
+        update = getattr(self.tool.shell, "_update_actions", None)
+        if callable(update):
+            update()
 
     def run(self, action: Callable[[], Any]) -> Any:
         """Run a button action; a refusal goes to the status line."""
@@ -312,8 +373,12 @@ class PlanPanel(Panel):
         self.count = label(self.widget, self.layout)
         buttons = QtGui.QHBoxLayout()
         self.layout.addLayout(buttons)
-        button(self.widget, buttons, "Refresh", tool.reload)
-        self.apply_button = button(self.widget, buttons, self.ACTION, self.apply)
+        #: Hidden in a window whose footer has the same two buttons.
+        self.footer_twins = [
+            button(self.widget, buttons, "Refresh", tool.reload),
+            button(self.widget, buttons, self.ACTION, self.apply),
+        ]
+        self.apply_button = self.footer_twins[1]
         self.snapshot: Any = None
         self.edits: dict = {}
         self.rows: list[tuple] = []
@@ -400,6 +465,7 @@ __all__ = [
     "get",
     "label",
     "line_edit",
+    "number_field",
     "row",
     "spin",
 ]

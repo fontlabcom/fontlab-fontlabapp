@@ -7,6 +7,8 @@ from typing import Any
 from .. import _kerning_app
 from . import APP, register_tabs
 
+SHOWN_GLYPHS = 60  # glyphs of the selection shown in the text preview on open
+
 
 def tool_for(shell: Any) -> Any:
     """The ``Tool`` of ``shell``, created on first use."""
@@ -25,18 +27,21 @@ def show(
     shell = _kerning_app.show(
         APP, register_tabs, parent=parent, package=package, font=font, preview=preview
     )
-    from .._kerning_ui import get
-
-    for view in shell.kerning_tool.views:
+    tool = shell.kerning_tool
+    for view in tool.views:
         panel = view.__self__
         if hasattr(panel, "apply_button"):
             shell.set_actions(
                 panel.widget,
-                refresh=panel.refresh,
-                preview=panel.refresh,
+                refresh=tool.reload,
                 apply=panel.apply,
-                ready=lambda panel=panel: bool(get(panel.apply_button.isEnabled)),
+                ready=panel.ready,
+                replaces=panel.footer_twins,
             )
+    if tool.preview is not None and tool.package is not None:
+        names = tool.selected_names()[:SHOWN_GLYPHS]
+        if names:
+            tool.preview.set_text("/" + "/".join(names))
     return shell
 
 

@@ -34,11 +34,12 @@ def test_bind_actions_when_read_and_write_panels_then_route_without_writes(studi
     assert calls == []
     actions = bindings["writer"]
     actions["refresh"]()
-    actions["preview"]()
+    # Refresh already does it: one button per action in a window (issue 280).
+    assert "preview" not in actions
     assert actions["ready"]()
     actions["apply"]()
     assert actions["apply_label"] == "Round values"
-    assert calls == ["reload", "preview", "apply"]
+    assert calls == ["reload", "apply"]
     panel.apply = None
     bind_actions(shell, tool)
     assert bindings["writer"]["apply"] is None

@@ -30,19 +30,25 @@ class TabularPanel(LayerPanel):
     def build_controls(self, form: Any) -> None:
         self.group = row(
             self.widget,
-            form,
+            self.targets,
             "Glyphs",
             combo(self.widget, [t for t, _ in widths.SETS], self.contain(self.refresh)),
+            "The glyphs that get one shared width: the figures, figures with currency "
+            "signs, or what you selected in the Font window.",
         )
+        line = QtGui.QHBoxLayout()
+        form.addLayout(line)
         self.width_mode = row(
             self.widget,
-            form,
+            line,
             "Width",
             combo(
                 self.widget,
                 [t for t, _ in widths.WIDTH_MODES],
                 self.contain(self.refresh),
             ),
+            "Take the widest glyph of the set in each master, or one fixed width for "
+            "all masters. The drawings are centred in the new width.",
         )
         self.fixed = spin(
             self.widget,
@@ -51,8 +57,11 @@ class TabularPanel(LayerPanel):
             widths.FIXED_DEFAULT,
             suffix=" units",
             slot=self.contain(self.refresh),
+            title="Fixed width",
+            help="The shared width in units. It counts only when Width is set to Fixed "
+            "width.",
         )
-        form.addWidget(self.fixed)
+        line.addWidget(self.fixed)
         self.fixed.setAccessibleName("Fixed width")
 
     def __init__(self, tool: Any) -> None:
@@ -61,7 +70,12 @@ class TabularPanel(LayerPanel):
         self.layout.addLayout(checks)
         label(self.widget, checks, "Check tabular widths (read-only)")
         self.check_button = button(
-            self.widget, checks, "Check", self.contain(self.check)
+            self.widget,
+            checks,
+            "Check",
+            self.contain(self.check),
+            "Compares the widths of the selected glyphs and lists which ones differ from "
+            "the first. The font does not change.",
         )
         self.checked = self.table(["Glyph", "Width", "Result"])
         self.summary = label(self.widget, self.layout)

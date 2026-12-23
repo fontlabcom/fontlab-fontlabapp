@@ -12,6 +12,8 @@ sidebearings. Apply writes one ``Advance Widths: round advances …`` or
 
 from typing import Any
 
+from PythonQt import QtGui
+
 from .._kerning_ui import combo, get, row, spin
 from . import widths
 from ._layers import LayerPanel
@@ -28,32 +30,63 @@ class RoundScalePanel(LayerPanel):
     )
 
     def build_controls(self, form: Any) -> None:
-        self.action = row(
-            self.widget,
-            form,
-            "Action",
-            combo(self.widget, ACTIONS, self.contain(self.refresh)),
-        )
-        self.step = row(self.widget, form, "Step", spin(self.widget, widths.STEP_MIN, widths.STEP_MAX,
-                        widths.STEP_DEFAULT, suffix=" units", slot=self.contain(self.refresh)))  # fmt: skip
-        self.direction = row(
-            self.widget,
-            form,
-            "Round",
-            combo(
-                self.widget,
-                [t for t, _ in widths.DIRECTIONS],
-                self.contain(self.refresh),
-            ),
-        )
+        refresh = self.contain(self.refresh)
         self.source = row(
             self.widget,
-            form,
+            self.targets,
             "Glyphs",
-            combo(self.widget, widths.SOURCES, self.contain(self.refresh)),
+            combo(self.widget, widths.SOURCES, refresh),
+            "Round the glyphs selected in the Font window, or all glyphs of the font. "
+            "Scaling always uses the selection.",
         )
-        self.percent = row(self.widget, form, "Scale advances to", spin(self.widget, 10.0, 400.0,
-                           widths.PERCENT_DEFAULT, suffix=" %", decimals=1, slot=self.contain(self.refresh)))  # fmt: skip
+        line = QtGui.QHBoxLayout()
+        form.addLayout(line)
+        self.action = row(
+            self.widget,
+            line,
+            "Action",
+            combo(self.widget, ACTIONS, refresh),
+            "Round makes every width a multiple of the step. Scale makes the selected "
+            "glyphs wider or narrower by a percentage.",
+        )
+        self.step = row(
+            self.widget,
+            line,
+            "Step",
+            spin(
+                self.widget,
+                widths.STEP_MIN,
+                widths.STEP_MAX,
+                widths.STEP_DEFAULT,
+                suffix=" units",
+                slot=refresh,
+            ),
+            "Widths become multiples of this number of units, for example 10.",
+        )
+        self.direction = row(
+            self.widget,
+            line,
+            "Round",
+            combo(self.widget, [t for t, _ in widths.DIRECTIONS], refresh),
+            "To the nearest step, always up, or always down. The drawing and the left "
+            "sidebearing stay; the right sidebearing takes the difference.",
+        )
+        self.percent = row(
+            self.widget,
+            line,
+            "Scale to",
+            spin(
+                self.widget,
+                10.0,
+                400.0,
+                widths.PERCENT_DEFAULT,
+                suffix=" %",
+                decimals=1,
+                slot=refresh,
+            ),
+            "The new width in percent of the current one. Half of the change goes to "
+            "each side.",
+        )
         self.percent.setSingleStep(1.0)
 
     def mode(self) -> str:

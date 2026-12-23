@@ -19,19 +19,12 @@ from PythonQt import QtGui
 
 import fontlabapp.fontui as fontui
 
+from .._kerning_ui import button as _button
 from . import model
 from .session import APP, ERRORS, Studio
 
 NO_FONT = "Open a font first."
 SELECT = "Select in Font window"
-
-
-def _button(owner: Any, layout: Any, text: str, slot: Callable[[], Any]) -> Any:
-    button = QtGui.QPushButton(text, owner)
-    button.setAccessibleName(text)
-    button.clicked.connect(lambda *args: slot())
-    layout.addWidget(button)
-    return button
 
 
 def _check(

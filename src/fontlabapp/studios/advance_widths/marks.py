@@ -24,17 +24,25 @@ class MarksPanel(LayerPanel):
 
     def build_controls(self, form: Any) -> None:
         self.only_marks = check(
-            self.widget, form, ONLY_MARKS, True, self.contain(self.refresh)
+            self.widget,
+            form,
+            ONLY_MARKS,
+            True,
+            self.contain(self.refresh),
+            "Skips selected glyphs that are not combining marks, so letters and spacing "
+            "accents keep their width.",
         )
         self.placement = row(
             self.widget,
-            form,
+            self.targets,
             "Outline",
             combo(
                 self.widget,
                 [t for t, _ in widths.PLACEMENTS],
                 self.contain(self.refresh),
             ),
+            "What happens to the drawing when the width becomes zero: it stays where it "
+            "is, moves left by the old width, or is centred on the zero point.",
         )
 
     def target_glyphs(self) -> list[Any]:

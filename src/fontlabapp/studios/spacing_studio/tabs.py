@@ -18,6 +18,10 @@ from PythonQt import QtCore, QtGui
 
 import fontlabapp.fontui as fontui
 
+from fontlabapp.qt.help import set_help
+
+from .._kerning_ui import button as _button
+from .._kerning_ui import check, combo, line_edit, number_field, row, spin
 from . import APP, model
 from .session import NO_FONT, Row, Studio
 
@@ -28,30 +32,43 @@ ALLOW_BASES_LABEL = (
 )
 
 
-def _button(owner: Any, layout: Any, text: str, slot: Callable[[], Any]) -> Any:
-    button = QtGui.QPushButton(text, owner)
-    button.setAccessibleName(text)
-    button.clicked.connect(lambda *args: slot())
-    layout.addWidget(button)
-    return button
+#: Placeholder of a number field that may stay empty.
+KEEP = "keep"
+SHOWN_GLYPHS = 60  # glyphs of a selection shown in the text preview
+LISTED_GLYPHS = 300  # glyphs of a selection listed before any preview
+
+GLYPHS_HELP = (
+    "The glyphs this tab works on. Type names with spaces between them, such as "
+    "A B Aacute, or fill the field with Use font selection."
+)
+SELECTION_HELP = (
+    "Puts the glyphs selected in the Font window into the field and lists their "
+    "current sidebearings."
+)
+MASTER_HELP = (
+    "The master you see in the preview and in the table. Changes go to this master "
+    "only, unless All masters is on."
+)
+ALL_MASTERS_HELP = (
+    "Also changes the same glyphs in every other master of the font. Each master gets "
+    "its own values."
+)
+BASES_HELP = (
+    "Allows changes to glyphs that other glyphs are built from automatically, for "
+    "example A in Aacute. FontLab then rebuilds those glyphs too. Off is the safe choice."
+)
 
 
-def _field(owner: Any, layout: Any, label: str, placeholder: str = "") -> Any:
-    layout.addWidget(QtGui.QLabel(label, owner))
-    field = QtGui.QLineEdit(owner)
-    field.setPlaceholderText(placeholder)
-    field.setAccessibleName(label)
-    layout.addWidget(field)
-    return field
+def _field(
+    owner: Any, layout: Any, label: str, placeholder: str = "", help: str = ""
+) -> Any:
+    return row(owner, layout, label, line_edit(owner, "", placeholder), help)
 
 
-def _combo(owner: Any, layout: Any, label: str, items: Sequence[str]) -> Any:
-    layout.addWidget(QtGui.QLabel(label, owner))
-    box = QtGui.QComboBox(owner)
-    box.setAccessibleName(label)
-    box.addItems(list(items))
-    layout.addWidget(box)
-    return box
+def _combo(
+    owner: Any, layout: Any, label: str, items: Sequence[str], help: str = ""
+) -> Any:
+    return row(owner, layout, label, combo(owner, items), help)
 
 
 def _get(value: Any) -> Any:
@@ -92,24 +109,31 @@ class Tab:
         self.layout = QtGui.QVBoxLayout(self.widget)
         self.records: list[tuple[str, str | None, tuple[Any, ...]]] = []
         glyphs = QtGui.QHBoxLayout()
-        self.glyphs_field = _field(self.widget, glyphs, "Glyphs", "A B /Aacute")
-        _button(self.widget, glyphs, "Use font selection", self.use_selection)
+        self.glyphs_field = _field(
+            self.widget, glyphs, "Glyphs", "A B /Aacute", GLYPHS_HELP
+        )
+        _button(
+            self.widget,
+            glyphs,
+            "Use font selection",
+            self.take_selection,
+            SELECTION_HELP,
+        )
         self.layout.addLayout(glyphs)
         masters = QtGui.QHBoxLayout()
-        masters.addWidget(QtGui.QLabel("Preview master", self.widget))
-        self.master_box = QtGui.QComboBox(self.widget)
-        self.master_box.setAccessibleName("Preview master")
+        self.master_box = _combo(
+            self.widget, masters, "Preview master", [], MASTER_HELP
+        )
         self.master_box.currentIndexChanged.connect(
             lambda *args: self._master_changed()
         )
-        masters.addWidget(self.master_box)
-        self.all_masters = QtGui.QCheckBox("All masters", self.widget)
-        self.all_masters.setAccessibleName("All masters")
-        masters.addWidget(self.all_masters)
-        self.allow_bases = QtGui.QCheckBox(ALLOW_BASES_LABEL, self.widget)
-        self.allow_bases.setAccessibleName(ALLOW_BASES_LABEL)
+        self.all_masters = check(
+            self.widget, masters, "All masters", False, help=ALL_MASTERS_HELP
+        )
+        self.allow_bases = check(
+            self.widget, masters, ALLOW_BASES_LABEL, False, help=BASES_HELP
+        )
         self.allow_bases.setVisible(self.WRITES)
-        masters.addWidget(self.allow_bases)
         self.write_note = QtGui.QLabel("", self.widget)
         masters.addWidget(self.write_note, 1)
         self.layout.addLayout(masters)
@@ -143,6 +167,31 @@ class Tab:
         if not names:
             self.studio.say(f"{APP}: {'Select glyphs in the Font window first.'}")
         return names
+
+    def take_selection(self) -> None:
+        """The button: take the Font window selection and list its current metrics."""
+        self.guard(lambda: self.show_current(self.use_selection()))
+
+    def show_current(self, names: Sequence[str]) -> None:
+        """List the glyphs with their current metrics on the chosen master and preview them."""
+        studio = self.studio
+        records = []
+        for name in names[:LISTED_GLYPHS] if studio.master else ():
+            layer, found = (
+                studio.layer(name, studio.master),
+                studio.metrics(name, studio.master),
+            )
+            if layer is None:
+                values: tuple[Any, ...] = ("", "", "", model.MISSING_NOTE)
+            elif found is None:
+                values = ("", "", f"{layer.advanceWidth:g}", "")
+            else:
+                values = (str(found.lsb), str(found.rsb), f"{found.width:g}", "")
+            records.append((name, studio.master, values))
+        self.records = records
+        self.table.set_rows(records)
+        if names and studio.preview is not None:
+            studio.preview.set_text("/" + "/".join(names[:SHOWN_GLYPHS]))
 
     def refresh(self) -> None:
         studio = self.studio
@@ -249,10 +298,29 @@ class SidebearingsTab(Tab):
     def controls(self) -> None:
         tune = QtGui.QHBoxLayout()
         self.operation = _combo(
-            self.widget, tune, "Operation", [label for label, _ in model.OPERATIONS]
+            self.widget,
+            tune,
+            "Operation",
+            [label for label, _ in model.OPERATIONS],
+            "What the two numbers mean: add them to the sidebearings, set the "
+            "sidebearings to them, or scale the sidebearings by a percentage.",
         )
-        self.lsb_field = _field(self.widget, tune, "LSB", "blank keeps it")
-        self.rsb_field = _field(self.widget, tune, "RSB", "blank keeps it")
+        self.lsb_field = number_field(
+            self.widget,
+            tune,
+            "LSB",
+            KEEP,
+            "The number for the left sidebearing, in units or percent. Leave the field "
+            "empty to keep the left side as it is.",
+        )
+        self.rsb_field = number_field(
+            self.widget,
+            tune,
+            "RSB",
+            KEEP,
+            "The number for the right sidebearing, in units or percent. Leave the field "
+            "empty to keep the right side as it is.",
+        )
         self.lsb_field.setText("0")
         self.rsb_field.setText("0")
         self._scaling = False
@@ -264,16 +332,31 @@ class SidebearingsTab(Tab):
         self.layout.addLayout(tune)
         equal = QtGui.QHBoxLayout()
         self.rule = _combo(
-            self.widget, equal, "Equalize", [label for label, _ in model.EQUALIZE_RULES]
+            self.widget,
+            equal,
+            "Equalize",
+            [label for label, _ in model.EQUALIZE_RULES],
+            "How the left and right sidebearings become equal: both get their average, "
+            "or both get the left, right, smaller or larger one.",
         )
         _button(self.widget, equal, "Equalize sidebearings", self.equalize)
         self.layout.addLayout(equal)
         centre = QtGui.QHBoxLayout()
         self.width_mode = _combo(
-            self.widget, centre, "Width", [label for label, _ in model.WIDTH_MODES]
+            self.widget,
+            centre,
+            "Width",
+            [label for label, _ in model.WIDTH_MODES],
+            "The advance width the glyph is centred in: its current width, the current "
+            "width plus a number, or a width you set.",
         )
-        self.width_field = _field(
-            self.widget, centre, "Width value", str(model.WIDTH_DEFAULT)
+        self.width_field = number_field(
+            self.widget,
+            centre,
+            "Width value",
+            str(model.WIDTH_DEFAULT),
+            "The new advance width, or the units to add to it. The field is off while "
+            "the current width is kept.",
         )
         self.width_field.setEnabled(False)
         self.width_mode.currentIndexChanged.connect(lambda *args: self.centre_mode())
@@ -286,7 +369,14 @@ class SidebearingsTab(Tab):
             ),
             1,
         )
-        _button(self.widget, hints, "Remove PostScript hints", self.remove_hints)
+        _button(
+            self.widget,
+            hints,
+            "Remove PostScript hints",
+            self.remove_hints,
+            "Deletes the PostScript hints of the listed glyphs at once, without a "
+            "preview, so that their outlines can move. Each layer is one Undo step.",
+        )
         self.layout.addLayout(hints)
 
     def tune_mode(self) -> None:
@@ -371,7 +461,15 @@ class ReferenceTab(Tab):
 
     def controls(self) -> None:
         copy = QtGui.QHBoxLayout()
-        self.reference_field = _field(self.widget, copy, "Reference glyph", "H")
+        self.reference_field = _field(
+            self.widget,
+            copy,
+            "Reference glyph",
+            "H",
+            "The glyph whose spacing the listed glyphs take over, for example H for "
+            "straight capitals. In each master the reference of that master is used.",
+        )
+        self.reference_field.setMinimumWidth(120)
         self.completer = QtGui.QCompleter(self.widget)
         self.completion_model = QtGui.QStringListModel(self.completer)
         self.completer.setModel(self.completion_model)
@@ -379,31 +477,89 @@ class ReferenceTab(Tab):
         self.completer.setFilterMode(QtCore.Qt.MatchContains)
         self.reference_field.setCompleter(self.completer)
         self.copy_mode = _combo(
-            self.widget, copy, "Copy", [label for label, _ in model.COPY_MODES]
+            self.widget,
+            copy,
+            "Copy",
+            [label for label, _ in model.COPY_MODES],
+            "Which values to take from the reference glyph: a sidebearing, both, or the "
+            "advance width.",
         )
-        self.offset_field = _field(self.widget, copy, "Offset", "0")
+        self.offset_field = number_field(
+            self.widget,
+            copy,
+            "Offset",
+            "0",
+            "Whole units added to every copied value. Use a negative number to make the "
+            "glyphs tighter than the reference.",
+        )
         _button(self.widget, copy, "Copy from reference", self.copy)
         self.layout.addLayout(copy)
         sync = QtGui.QHBoxLayout()
-        self.sync_master = _combo(self.widget, sync, "Reference master", [])
+        self.sync_master = _combo(
+            self.widget,
+            sync,
+            "Reference master",
+            [],
+            "The master that already has good spacing. The other masters follow it, "
+            "glyph by glyph.",
+        )
         self.sync_rule = _combo(
-            self.widget, sync, "Sync", [label for label, _ in model.SYNC_RULES]
+            self.widget,
+            sync,
+            "Sync",
+            [label for label, _ in model.SYNC_RULES],
+            "How the other masters follow: with exactly the same sidebearings, or with "
+            "sidebearings scaled to how wide the drawing is in each master.",
         )
         _button(self.widget, sync, "Sync sidebearings", self.sync)
         self.layout.addLayout(sync)
         compare = QtGui.QHBoxLayout()
-        self.measure = _combo(self.widget, compare, "Measure", list(model.MEASURES))
+        self.measure = _combo(
+            self.widget,
+            compare,
+            "Measure",
+            list(model.MEASURES),
+            "The value to compare in all masters of the listed glyphs.",
+        )
         self.compare_mode = _combo(
-            self.widget, compare, "Against", list(model.COMPARE_MODES)
+            self.widget,
+            compare,
+            "Against",
+            list(model.COMPARE_MODES),
+            "Shows how far each value is from the reference: as a difference in units or "
+            "as a percentage.",
         )
         self.compare_glyph = _field(
-            self.widget, compare, "Compare to glyph", "first row"
+            self.widget,
+            compare,
+            "Compare to glyph",
+            "first row",
+            "The glyph that counts as the reference. Empty takes the first row of the "
+            "table.",
         )
         self.compare_layer = _field(
-            self.widget, compare, "Compare to layer", "preview master"
+            self.widget,
+            compare,
+            "Compare to layer",
+            "preview master",
+            "The master or layer of the reference glyph. Empty takes the preview master.",
         )
-        _button(self.widget, compare, "Compare layers", self.compare)
-        _button(self.widget, compare, "Copy table", self.copy_table)
+        _button(
+            self.widget,
+            compare,
+            "Compare layers",
+            self.compare,
+            "Measures the listed glyphs in every master and shows the result in the "
+            "table. The font does not change.",
+        )
+        _button(
+            self.widget,
+            compare,
+            "Copy table",
+            self.copy_table,
+            "Copies the last comparison to the clipboard, ready to paste into a "
+            "spreadsheet.",
+        )
         self.layout.addLayout(compare)
 
     def fill_reference_names(self) -> None:
@@ -536,18 +692,48 @@ class ItalicTab(Tab):
     """Italic Spacing: sidebearings measured on the de-slanted outline."""
 
     def controls(self) -> None:
-        row = QtGui.QHBoxLayout()
-        self.angle_field = _field(self.widget, row, "Italic angle", "font angle")
-        self.pivot_field = _field(
-            self.widget, row, "Slant pivot height", "half x-height"
+        line = QtGui.QHBoxLayout()
+        self.angle_field = number_field(
+            self.widget,
+            line,
+            "Italic angle",
+            "font",
+            "The slant used to measure the sidebearings, in degrees. It starts with the "
+            "italic angle from Font Info.",
+        )
+        self.pivot_field = number_field(
+            self.widget,
+            line,
+            "Slant pivot height",
+            "auto",
+            "The height, in units, where slanted and upright spacing are the same. Half "
+            "the x-height suits lowercase; use half the cap height for capitals.",
         )
         self.mode = _combo(
-            self.widget, row, "Operation", [label for label, _ in model.ITALIC_MODES]
+            self.widget,
+            line,
+            "Operation",
+            [label for label, _ in model.ITALIC_MODES],
+            "Set the italic sidebearings to your numbers, or add your numbers to them.",
         )
-        self.lsb_field = _field(self.widget, row, "Italic LSB", "blank keeps it")
-        self.rsb_field = _field(self.widget, row, "Italic RSB", "blank keeps it")
-        _button(self.widget, row, "Apply italic spacing", self.apply)
-        self.layout.addLayout(row)
+        self.lsb_field = number_field(
+            self.widget,
+            line,
+            "Italic LSB",
+            KEEP,
+            "Left sidebearing measured along the slant, in units. Leave the field empty "
+            "to keep it.",
+        )
+        self.rsb_field = number_field(
+            self.widget,
+            line,
+            "Italic RSB",
+            KEEP,
+            "Right sidebearing measured along the slant, in units. Leave the field empty "
+            "to keep it.",
+        )
+        _button(self.widget, line, "Apply italic spacing", self.apply)
+        self.layout.addLayout(line)
 
     def refresh(self) -> None:
         super().refresh()
@@ -589,43 +775,87 @@ class StringsTab(Tab):
     WRITES = False
 
     def controls(self) -> None:
-        row = QtGui.QHBoxLayout()
+        line = QtGui.QHBoxLayout()
         self.text_field = _field(
-            self.widget, row, "Spacing strings", model.DEFAULT_STRINGS
+            self.widget,
+            line,
+            "Spacing strings",
+            model.DEFAULT_STRINGS,
+            "Text for judging the spacing. Type characters, or glyph names with a slash "
+            "such as /a.sc. Empty shows the usual HHOHO and nnono strings.",
         )
-        _button(self.widget, row, "Show strings", self.show_strings)
-        _button(self.widget, row, "Open TMetrics window", self.open_window)
-        self.layout.addLayout(row)
+        _button(
+            self.widget,
+            line,
+            "Show strings",
+            self.show_strings,
+            "Shows the text in the preview above and lists the spacing of each glyph in "
+            "it. The font does not change.",
+        )
+        _button(
+            self.widget,
+            line,
+            "Open TMetrics window",
+            self.open_window,
+            "Opens the same text in a separate window where you can also edit "
+            "sidebearings, widths and kerning.",
+        )
+        self.layout.addLayout(line)
         # Sidebearing Offset Preview's editors: minimum, maximum, offset, orientation, two inverts.
         offset = QtGui.QHBoxLayout()
         boxes = []
-        for label, initial in (
-            ("Minimum offset", 0),
-            ("Maximum offset", 20),
-            ("Preview offset", 5),
+        limit = model.OFFSET_LIMIT
+        for label, initial, text in (
+            ("Minimum offset", 0, "The value at the start of the slider, in units."),
+            ("Maximum offset", 20, "The value at the end of the slider, in units."),
+            (
+                "Preview offset",
+                5,
+                "Units to move the glyphs to the right inside their width: the left "
+                "sidebearing grows, the right one shrinks.",
+            ),
         ):
-            box = QtGui.QSpinBox(self.widget)
-            box.setAccessibleName(label)
-            box.setRange(-model.OFFSET_LIMIT, model.OFFSET_LIMIT)
-            box.setValue(initial)
-            offset.addWidget(QtGui.QLabel(label, self.widget))
-            offset.addWidget(box)
-            boxes.append(box)
+            box = spin(self.widget, -limit, limit, initial)
+            boxes.append(row(self.widget, offset, label, box, text))
         self.minimum_box, self.maximum_box, self.offset_box = boxes
-        _button(self.widget, offset, "Preview offset", self.preview_offset)
+        _button(
+            self.widget,
+            offset,
+            "Preview offset",
+            self.preview_offset,
+            "Lists the sidebearings the glyphs would have with this offset. This is a "
+            "calculation only; the font does not change.",
+        )
         self.layout.addLayout(offset)
         slider_row = QtGui.QHBoxLayout()
         self.slider = QtGui.QSlider(self.widget)
         self.slider.setAccessibleName("Offset slider")
+        set_help(
+            self.slider,
+            "Offset slider",
+            "Drag to change the preview offset between the minimum and the maximum.",
+        )
         slider_row.addWidget(self.slider, 1)
         self.orientation = QtGui.QComboBox(self.widget)
         self.orientation.setAccessibleName("Slider orientation")
         self.orientation.addItems(list(ORIENTATIONS))
+        set_help(
+            self.orientation,
+            "Slider orientation",
+            "Shows the offset slider as a horizontal or a vertical one.",
+        )
         slider_row.addWidget(self.orientation)
         self.invert_appearance = QtGui.QCheckBox("Invert appearance", self.widget)
         self.invert_keys = QtGui.QCheckBox("Invert key bindings", self.widget)
-        for box in (self.invert_appearance, self.invert_keys):
+        for box, text in (
+            (
+                self.invert_appearance,
+                "Puts the minimum of the slider at the other end.",
+            ),
+            (self.invert_keys, "Makes the arrow keys move the slider the other way."),
+        ):
             box.setAccessibleName(_get(box.text))
+            set_help(box, _get(box.text), text)
             slider_row.addWidget(box)
         self.layout.addLayout(slider_row)
         self.orient(0)

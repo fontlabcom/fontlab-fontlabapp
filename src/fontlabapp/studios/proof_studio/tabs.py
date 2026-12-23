@@ -21,19 +21,12 @@ from PythonQt import QtCore, QtGui
 
 from fontlabapp.core.scripting import proof_view_types
 
+from .._kerning_ui import button as _button
 from .generators import Context, Field, Generator, Outcome, Proof, for_tab
 from .session import Studio
 
 OPEN = "Open in FontLab Glyph tab"
 SEED_ERROR = "Seed must be a whole number (or empty for an unseeded draw)."
-
-
-def _button(owner: Any, layout: Any, text: str, slot: Callable[[], Any]) -> Any:
-    button = QtGui.QPushButton(text, owner)
-    button.setAccessibleName(text)
-    button.clicked.connect(lambda *args: slot())
-    layout.addWidget(button)
-    return button
 
 
 def _combo(owner: Any, layout: Any, label: str) -> tuple[Any, Any]:

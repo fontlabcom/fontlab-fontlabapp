@@ -7,7 +7,9 @@ from typing import Any
 from PythonQt import QtGui
 
 from fontlabapp.core.scripting import advance_widths_backends, spacing_offset_backends
+from fontlabapp.qt.help import set_help
 
+#: Original button text: the preview button text in the window and the planning method.
 ACTIONS = {
     "Apply to sidebearings": ("Preview sidebearings", "tune"),
     "Equalize sidebearings": ("Preview equalized sidebearings", "equalize"),
@@ -16,6 +18,30 @@ ACTIONS = {
     "Sync sidebearings": ("Preview synced sidebearings", "sync"),
     "Apply italic spacing": ("Preview italic spacing", "apply"),
 }
+
+
+#: F1 help of the preview buttons, by planning method.
+_THEN = "Nothing is written until you press Apply Changes."
+PREVIEW_HELP = {
+    "tune": "Lists the sidebearings the glyphs would get from the numbers in this row. ",
+    "equalize": "Lists the glyphs with equal left and right sidebearings. ",
+    "centre": "Lists the glyphs centred in the chosen advance width. ",
+    "copy": "Lists the spacing the glyphs would take over from the reference glyph. ",
+    "sync": "Lists the spacing the glyphs would get to follow the reference master. ",
+    "apply": "Lists the spacing the glyphs would get, measured along the slant. ",
+}
+DISCARD_HELP = (
+    "Forgets the previewed changes and empties the table. Your settings and the font "
+    "stay as they are."
+)
+RAW_HELP = (
+    "Adds a second view that draws the outlines with their advance boxes and "
+    "sidebearing numbers, always without kerning."
+)
+SELECTED_HELP = (
+    "Calculates the offset for the layers selected in the Glyph window, including "
+    "layers that are not masters. The font does not change."
+)
 
 
 def value(value: Any) -> Any:
@@ -157,7 +183,10 @@ def bind(studio: Any) -> None:
         panel = view.__self__
         if not panel.WRITES:
             shell.set_actions(
-                panel.widget, refresh=studio.reload, preview=panel.show_strings
+                panel.widget,
+                refresh=studio.reload,
+                preview=panel.show_strings,
+                in_tab=("preview",),
             )
             for button in buttons(panel.layout):
                 if value(button.text) == "Open TMetrics window":
@@ -165,14 +194,18 @@ def bind(studio: Any) -> None:
                     shell.connect(
                         button.clicked, lambda *args, panel=panel: open_window(panel)
                     )
+            line = QtGui.QHBoxLayout()
+            panel.layout.addLayout(line)
             raw = QtGui.QPushButton("Open raw spacing preview", panel.widget)
-            panel.layout.addWidget(raw)
+            set_help(raw, "Open raw spacing preview", RAW_HELP)
+            line.addWidget(raw)
             shell.connect(
                 raw.clicked,
                 lambda *args, panel=panel: panel.guard(lambda: open_raw(panel)),
             )
             selection = QtGui.QPushButton("Preview selected layers", panel.widget)
-            panel.layout.addWidget(selection)
+            set_help(selection, "Preview selected layers", SELECTED_HELP)
+            line.addWidget(selection)
             shell.connect(
                 selection.clicked, lambda *args, panel=panel: selected_offset(panel)
             )
@@ -202,6 +235,7 @@ def bind(studio: Any) -> None:
                 button.clicked.disconnect()
                 button.setText(title)
                 button.setAccessibleName(title)
+                set_help(button, title, PREVIEW_HELP[method] + _THEN)
                 shell.connect(
                     button.clicked,
                     lambda *args, owner=staged, action=getattr(panel, method): (
@@ -209,6 +243,7 @@ def bind(studio: Any) -> None:
                     ),
                 )
         revert = QtGui.QPushButton("Discard preview", panel.widget)
+        set_help(revert, "Discard preview", DISCARD_HELP)
         panel.layout.addWidget(revert)
         shell.connect(revert.clicked, lambda *args, owner=staged: owner.revert())
         shell.set_actions(
@@ -218,6 +253,7 @@ def bind(studio: Any) -> None:
             apply=staged.apply,
             ready=staged.ready,
             dirty=lambda: False,
+            in_tab=("preview",),
         )
 
 

@@ -123,10 +123,10 @@ def bind_actions(shell: Any, tool: Tool) -> None:
         shell.set_actions(
             panel.widget,
             refresh=tool.reload,
-            preview=panel.refresh,
             apply=apply,
             ready=getattr(panel, "ready", None),
             apply_label=getattr(panel, "ACTION", "Apply Changes"),
+            replaces=getattr(panel, "footer_twins", ()),
         )
 
 

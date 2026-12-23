@@ -1242,7 +1242,7 @@ def test_wp03_spacing_native_change_refuses_and_read_only_tab_omits_apply(ss):
     assert ss.commits == []
     assert "changed since preview" in ss.shell.status.text()
     ss.shell.tabs.setCurrentIndex(3)
-    assert not ss.shell.apply_button.isVisible()
+    assert not ss.shell.apply_button.isEnabled()  # stays in place, greyed (issue 280)
     ss.shell.preview_button.click()
     assert ("set_text", "HHOHOOH nnonoon") in ss.preview.calls
 
@@ -1942,3 +1942,21 @@ def test_history_refresh_when_preview_target_read_fails_then_clears_previous_acc
     ss.shell.preview_button.click()
     assert not side.staged.ready() and not ss.shell.apply_button.isEnabled()
     assert "removed" in ss.shell.status.text() and ss.commits == []
+
+
+def test_window_when_opened_then_every_control_has_short_help_and_selection_is_shown(
+    ss,
+):
+    from fontlabapp.qt.help import missing_help
+
+    from PySide6.QtWidgets import QWidget
+
+    assert missing_help(ss.shell.widget) == []
+    helps = {w.statusTip() for w in ss.shell.widget.findChildren(QWidget)}
+    assert [text for text in helps if len(text.split()) > 70] == []
+    app = importlib.import_module("fontlabapp.studios.spacing_studio.app")
+    studio = tab(ss, 0).studio
+    studio._selection = lambda: ["H", "O"]
+    app._open_selection(studio)
+    for index in range(3):
+        assert tab(ss, index).glyphs_field.text().split() == ["H", "O"]

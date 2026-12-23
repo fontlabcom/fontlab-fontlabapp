@@ -9,26 +9,19 @@ Why: one window replaces seven Scriptmix kerning scripts (Phase D A1).
 Used by ``fontlabapp.studios.kerning_studio`` (tab builders and ``show``).
 """
 
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from typing import Any
 
 from PythonQt import QtGui
 
 import fontlabapp.fontui as fontui
 
+from .._kerning_ui import button as _button
 from . import model
 from .model import Pair, display
 from .session import APP, NO_FONT, Studio, pair_text
 
 NUDGES = (-10, -5, -1, 1, 5, 10)
-
-
-def _button(owner: Any, layout: Any, text: str, slot: Callable[[], Any]) -> Any:
-    button = QtGui.QPushButton(text, owner)
-    button.setAccessibleName(text)
-    button.clicked.connect(lambda *args: slot())
-    layout.addWidget(button)
-    return button
 
 
 def _field(owner: Any, layout: Any, label: str, placeholder: str = "") -> Any:

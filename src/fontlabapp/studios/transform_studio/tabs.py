@@ -22,20 +22,13 @@ from PythonQt import QtGui
 
 import fontlabapp.fontui as fontui
 
+from .._kerning_ui import button as _button
 from . import model
 from .session import NO_FONT, Planner, Row, Studio
 
 PLAN_COLUMNS = ("Glyph", "Master", "Item", "Before", "After", "Note")
 ALLOW_BASES_LABEL = "Edit bases of auto glyphs anyway"  # Scriptmix "Also edit bases of automatic composites", off
 ALLOW_HINTED_LABEL = "Edit hinted layers anyway"
-
-
-def _button(owner: Any, layout: Any, text: str, slot: Callable[[], Any]) -> Any:
-    button = QtGui.QPushButton(text, owner)
-    button.setAccessibleName(text)
-    button.clicked.connect(lambda *args: slot())
-    layout.addWidget(button)
-    return button
 
 
 def _field(

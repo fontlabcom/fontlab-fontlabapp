@@ -20,6 +20,7 @@ from PythonQt import QtCore, QtGui
 
 import fontlabapp.fontui as fontui
 
+from .._kerning_ui import button as _button
 from . import APP, model
 from .session import NO_FONT, Row, Studio
 
@@ -37,14 +38,6 @@ FRACTION_DEFAULT = 50
 SNAP_METRIC_DEFAULT = 1  # x-height
 CLOUD_DEFAULT = "top"
 CENTRE_DEFAULT = "top, bottom"
-
-
-def _button(owner: Any, layout: Any, text: str, slot: Callable[[], Any]) -> Any:
-    button = QtGui.QPushButton(text, owner)
-    button.setAccessibleName(text)
-    button.clicked.connect(lambda *args: slot())
-    layout.addWidget(button)
-    return button
 
 
 def _field(

@@ -24,6 +24,10 @@ from .._kerning_ui import Panel, button, check, label
 from . import widths
 from ._layers import show_glyph
 
+MIXED_HELP = (
+    "Lists only glyphs whose width goes up in one master and down in the next. In most "
+    "families this points to a spacing mistake."
+)
 MISSING = "–"
 MIXED = "⚠ mixed"
 GLYPHS_CHANGED = "Selected glyph source changed; reopen this tool."
@@ -38,7 +42,7 @@ class TablePanel(Panel):
     def __init__(self, tool: Tool) -> None:
         super().__init__(tool)
         self.only_flagged = check(self.widget, self.layout, "Show only mixed progressions", False,
-                                  self.contain(self.fill))  # fmt: skip
+                                  self.contain(self.fill), MIXED_HELP)  # fmt: skip
         self.holder = QtGui.QVBoxLayout()
         self.layout.addLayout(self.holder, 1)
         self.columns: list[str] = []
@@ -46,12 +50,14 @@ class TablePanel(Panel):
         self.status = label(self.widget, self.layout)
         buttons = QtGui.QHBoxLayout()
         self.layout.addLayout(buttons)
-        button(self.widget, buttons, "Refresh", tool.reload)
+        self.footer_twins = [button(self.widget, buttons, "Refresh", tool.reload)]
         self.select_button = button(
             self.widget,
             buttons,
             "Select flagged",
             lambda: self.run(self.select_flagged),
+            "Selects the glyphs with a mixed progression in the Font window, so you can "
+            "open or fix them there.",
         )
         self.rows: list[tuple] = []
         self.masters: list[str] = []

@@ -242,7 +242,10 @@ def reselect(app, *names):
 # Registry, window, parity ---------------------------------------------------------
 def test_show_when_opened_then_five_tabs_preview_and_current_master(opened):
     app = opened()
-    assert [app.shell.tabs.tabText(i) for i in range(app.shell.tabs.count())] == [
+    assert [
+        app.shell.tabs.tabText(i).replace("&&", "&")
+        for i in range(app.shell.tabs.count())
+    ] == [
         "Table",
         "Round & scale",
         "Tabular",
@@ -964,3 +967,11 @@ def test_tabular_refresh_during_control_construction_does_not_read_missing_repor
     panel = object.__new__(module.TabularPanel)
     panel.refresh()
     assert calls == [panel] and not hasattr(panel, "report")
+
+
+def test_window_when_opened_then_every_control_has_help_and_selection_is_shown(opened):
+    from fontlabapp.qt.help import missing_help
+
+    app = opened()
+    assert missing_help(app.shell.widget) == []
+    assert ("set_text", "/H/O") in app.shell.preview.calls

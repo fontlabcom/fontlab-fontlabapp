@@ -651,7 +651,10 @@ def _tab(fa, title, **kwargs):
 
 
 def test_show_when_opened_then_six_tabs_in_order(fa):
-    titles = [fa.shell.tabs.tabText(i) for i in range(fa.shell.tabs.count())]
+    titles = [
+        fa.shell.tabs.tabText(i).replace("&&", "&")
+        for i in range(fa.shell.tabs.count())
+    ]
     assert titles == [
         "Overview",
         "Glyph table",
