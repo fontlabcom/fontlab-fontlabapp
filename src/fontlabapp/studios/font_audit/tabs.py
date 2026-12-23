@@ -373,6 +373,7 @@ class GlyphTableTab(Tab):
             return
         old = self.view
         self.view = fontui.glyph_table(list(columns), self.widget)
+        self.view.text_columns = (1,)  # Unicode is hexadecimal even when all digits.
         set_help(
             self.view.view,
             "Glyph table",

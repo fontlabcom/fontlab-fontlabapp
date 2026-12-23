@@ -2,10 +2,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """Complete spacing and contour-order painters on the shared safe paint boundary."""
 
+from math import ceil
 from typing import Any
 
 from fontlabapp.proof.inspect.views import ProofView, QtCore, QtGui
 from fontlabapp.proof.inspectors.model import muted
+from fontlabapp.qt.help import escape_help, set_help
+from fontlabapp.qt.properties import value
 
 MARGIN = 24
 
@@ -143,6 +146,18 @@ class OrderView(ProofView):
         self.failure_cleanup = None
         self.setMinimumSize(560, 300)
         self.columns = []
+        self.cells = []
+        self.setMouseTracking(True)
+
+    def mouseMoveEvent(self, event: Any) -> None:
+        """Show the full name of the master under the pointer."""
+        point = event.pos()
+        for cell, name in self.cells:
+            if cell.contains(point):
+                set_help(self, "Contour order", f"Master {escape_help(name)}.")
+                return
+        self.setToolTip("")
+        self.setStatusTip("")
 
     def paintEvent(self, event: Any) -> None:
         """Contain painter creation/draw/end failures and keep original error alias."""
@@ -163,8 +178,9 @@ class OrderView(ProofView):
     def draw(self, painter: Any) -> None:
         """Paint the complete original geometry, guides, labels and selectors."""
         painter.setRenderHint(QtGui.QPainter.Antialiasing)
-        palette = self.palette
-        painter.fillRect(self.rect, palette.color(QtGui.QPalette.Base))
+        palette = value(self, "palette")
+        painter.fillRect(value(self, "rect"), palette.color(QtGui.QPalette.Base))
+        self.cells = []
         if not self.columns:
             return
         text_color = QtGui.QColor(
@@ -173,84 +189,116 @@ class OrderView(ProofView):
         accent = QtGui.QColor(
             palette.color(QtGui.QPalette.Active, QtGui.QPalette.Link),
         )  # copy: color() can alias the palette
+        paths = [outline_path([c[1] for c in info]) for _, info in self.columns]
         union = QtCore.QRectF()
-        for _, info in self.columns:
-            union = union.united(outline_path([c[1] for c in info]).boundingRect())
-        width = self.width / len(self.columns)
+        for path, (_, info) in zip(paths, self.columns, strict=True):
+            union = union.united(path.boundingRect())
+            # A contour can have a start but no drawable on-curve points.
+            for _, _, (x, y), _, _ in info:
+                union = union.united(QtCore.QRectF(x - 0.5, y - 0.5, 1, 1))
         label_font = QtGui.QFont(painter.font())
         label_font.setBold(True)
-        for column, (master, info) in enumerate(self.columns):
-            left = column * width
-            painter.resetTransform()
+        painter.setFont(label_font)
+        metrics = QtGui.QFontMetrics(label_font)
+        heading = metrics.height() + 8
+        area = value(self, "rect")
+        count = len(paths)
+
+        # Wrap when another row gives every master a larger common scale.
+        def scale(cols: int) -> float:
+            return min(
+                (area.width() / cols - 16) / max(1, union.width()),
+                (area.height() / ceil(count / cols) - heading - 16)
+                / max(1, union.height()),
+            )
+
+        cols = (
+            count
+            if area.width() / count >= 120
+            else max(range(1, count + 1), key=scale)
+        )
+        width, height = area.width() / cols, area.height() / ceil(count / cols)
+        fit = fit_transform(union, width, height - heading, 8)
+        radius = max(2, min(4.5, min(width, height - heading) / 32))
+        ink = QtGui.QColor(text_color)
+        ink.setAlpha(96)
+        fill = QtGui.QColor(text_color)
+        fill.setAlpha(28)
+        for i, (master, info) in enumerate(self.columns):
+            row, col = divmod(i, cols)
+            left, top = col * width, row * height
+            cell = QtCore.QRectF(left, top, width, height)
+            self.cells.append((cell, master))
             painter.setPen(text_color)
-            painter.setFont(label_font)
             painter.drawText(
-                QtCore.QRectF(left, 6, width, 20),
-                int(QtCore.Qt.AlignHCenter),
-                master,
+                QtCore.QRectF(left + 4, top, width - 8, heading),
+                int(QtCore.Qt.AlignCenter),
+                metrics.elidedText(
+                    master, QtCore.Qt.ElideMiddle, max(0, int(width - 10))
+                ),
             )
-            fit = fit_transform(union, width, self.height - 28, 26)
-            fit = QtGui.QTransform(
-                fit.m11(),
-                fit.m12(),
-                fit.m21(),
-                fit.m22(),
-                fit.dx() + left,
-                fit.dy() + 28,
+            transform = QtGui.QTransform(
+                fit.m11(), 0, 0, fit.m22(), fit.dx() + left, fit.dy() + top + heading
             )
-            ink = QtGui.QColor(text_color)
-            ink.setAlpha(38)
-            path = fit.map(outline_path([c[1] for c in info]))
-            painter.setPen(QtCore.Qt.NoPen)
-            painter.setBrush(QtGui.QBrush(ink))
-            painter.drawPath(path)
-            outline = QtGui.QPen(text_color)
-            outline.setWidthF(1.0)
-            painter.setPen(outline)
-            painter.setBrush(QtGui.QBrush())
-            painter.drawPath(path)
+            painter.setPen(ink)
+            painter.setBrush(QtGui.QBrush(fill))
+            painter.drawPath(transform.map(paths[i]))
             for index, _points, start, nxt, _direction in info:
-                p = fit.map(QtCore.QPointF(start[0], start[1]))
-                q = fit.map(QtCore.QPointF(nxt[0], nxt[1]))
-                self.arrow(painter, p, q, accent)
+                p = transform.map(QtCore.QPointF(*start))
+                q = transform.map(QtCore.QPointF(*nxt))
+                self.arrow(painter, p, q, accent, radius)
                 painter.setPen(QtCore.Qt.NoPen)
                 painter.setBrush(QtGui.QBrush(accent))
-                painter.drawEllipse(p, 4.5, 4.5)
+                painter.drawEllipse(p, radius, radius)
                 painter.setPen(accent)
-                painter.setFont(label_font)
-                painter.drawText(
-                    QtCore.QRectF(p.x() + 6, p.y() - 20, 40, 18),
-                    0,
-                    str(index + 1),
+                number = str(index + 1)
+                span = metrics.boundingRect(number).width() + 4
+                # Keep the number beside the start, clear of the arrowhead.
+                rightward = q.x() > p.x()
+                room = span + radius + 1
+                on_left = p.x() + room > cell.right() or (
+                    rightward and p.x() - room >= left
                 )
-            if column:
-                divider = QtGui.QColor(text_color)
-                divider.setAlpha(40)
-                painter.setPen(divider)
+                gap = radius + 1
+                if on_left != rightward and p.x() != q.x():
+                    gap += min(4 * radius, abs(q.x() - p.x()))
+                x = p.x() - gap - span if on_left else p.x() + gap
+                y = min(
+                    cell.bottom() - heading, max(top + heading, p.y() - heading / 2)
+                )
+                painter.drawText(
+                    QtCore.QRectF(x, y, span, heading),
+                    int(QtCore.Qt.AlignCenter),
+                    number,
+                )
+            if col:
+                painter.setPen(fill)
                 painter.drawLine(
-                    QtCore.QPointF(left, 8),
-                    QtCore.QPointF(left, self.height - 8),
+                    QtCore.QPointF(left, top + 4),
+                    QtCore.QPointF(left, cell.bottom() - 4),
                 )
 
-    def arrow(self, painter: Any, p: Any, q: Any, color: Any) -> None:
+    def arrow(self, painter: Any, p: Any, q: Any, color: Any, radius: float) -> None:
         """Draw the original first-segment direction arrow in widget coordinates."""
         dx, dy = q.x() - p.x(), q.y() - p.y()
         length = (dx * dx + dy * dy) ** 0.5
         if length < 1:
             return
         ux, uy = dx / length, dy / length
-        tip = QtCore.QPointF(p.x() + ux * 22, p.y() + uy * 22)
+        size = min(radius, length / 5)
+        tip = QtCore.QPointF(p.x() + ux * 5 * size, p.y() + uy * 5 * size)
         pen = QtGui.QPen(color)
-        pen.setWidthF(2.0)
+        pen.setWidthF(radius / 2)
         painter.setPen(pen)
         painter.drawLine(p, tip)
         head = QtGui.QPolygonF()
         head.append(tip)
-        head.append(
-            QtCore.QPointF(tip.x() - ux * 8 - uy * 5, tip.y() - uy * 8 + ux * 5),
-        )
-        head.append(
-            QtCore.QPointF(tip.x() - ux * 8 + uy * 5, tip.y() - uy * 8 - ux * 5),
-        )
+        for side in (-1, 1):
+            head.append(
+                QtCore.QPointF(
+                    tip.x() - size * (2 * ux + side * uy),
+                    tip.y() - size * (2 * uy - side * ux),
+                )
+            )
         painter.setBrush(QtGui.QBrush(color))
         painter.drawPolygon(head)

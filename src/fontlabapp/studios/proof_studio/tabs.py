@@ -126,7 +126,6 @@ class GeneratorTab:
             self.picker.addItem(generator.title)
         self.pages = QtGui.QStackedWidget(self.widget)
         layout.addWidget(self.pages)
-        self.pages.setSizePolicy(QtGui.QSizePolicy.Preferred, QtGui.QSizePolicy.Maximum)
         masters = self._masters()
         for generator in self.generators:
             self.pages.addWidget(self._page(generator, masters))
@@ -151,6 +150,7 @@ class GeneratorTab:
         )
         self.open_button = _button(self.widget, buttons, OPEN, self.open)
         self.text = QtGui.QPlainTextEdit(self.widget)
+        self.text_max_height = _get(self.text, "maximumHeight")
         caption.setBuddy(self.text)
         self.text.setReadOnly(True)
         self.text.setAccessibleName("Proof text")
@@ -512,6 +512,15 @@ class GeneratorTab:
         self.open_button.setEnabled(generator is not None and generator.opens)
         self.open_button.setVisible(generator is not None and generator.opens)
         if generator is not None:
+            stacked = self.canvases.get(generator.key) is not None
+            policy = QtGui.QSizePolicy
+            self.pages.setSizePolicy(
+                policy.Preferred, policy.Expanding if stacked else policy.Maximum
+            )
+            height = self.text_max_height
+            if stacked:
+                height = 3 * QtGui.QFontMetrics(_get(self.text, "font")).height() + 10
+            self.text.setMaximumHeight(height)
             self.pages.setCurrentIndex(self.generators.index(generator))
             self.pages.setVisible(
                 bool(generator.fields or generator.actions or generator.canvas)

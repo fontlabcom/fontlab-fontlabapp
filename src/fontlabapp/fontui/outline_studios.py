@@ -10,6 +10,7 @@ from PythonQt import QtCore, QtGui
 
 import fontlabapp.fontui as fontui
 from fontlabapp.qt.help import set_help
+from fontlabapp.qt.polish import fit_columns
 from fontlabapp.qt.properties import value
 from fontlabapp.qt.widgets import _cleanup_failure
 from fontlabapp.studios import TabSpec
@@ -98,6 +99,7 @@ class OutlineTask(Owned):
         table.setSelectionMode(QtGui.QAbstractItemView.SingleSelection)
         table.setSelectionBehavior(QtGui.QAbstractItemView.SelectRows)
         table.horizontalHeader().setSectionResizeMode(QtGui.QHeaderView.Interactive)
+        fit_columns(table)  # Drop the standalone panel's stretched widths.
         table.setSortingEnabled(False)
         self.connect(table.itemSelectionChanged, self.row_chosen)
         discard = QtGui.QPushButton("Discard preview", self.widget)

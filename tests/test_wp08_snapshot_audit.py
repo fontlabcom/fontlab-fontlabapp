@@ -266,6 +266,35 @@ def test_routes_when_dangerous_offcurves_captured_then_native_run_is_called(
     assert capture() == "ran"
 
 
+def test_geometry_tabs_fit_and_credits_have_separate_lines(audit):
+    from _studio_qt import assert_tabs_fit
+
+    _, env = audit
+    shell = importlib.import_module("fontlabapp.fontui.geometry_audit").show()
+    env.app.processEvents()
+    shell.widget.resize(638, 382)  # Geometry Audit in the AnekLatin sweep
+    for i, tab in enumerate(shell.snapshot_tabs):
+        shell.tabs.setCurrentIndex(i)
+        env.app.processEvents()
+        label = tab.description
+        assert label.height() >= label.heightForWidth(label.width()), tab.title
+
+    shell.tabs.setCurrentWidget(shell.about)
+    env.app.processEvents()
+    assert shell.about.height() >= shell.about.heightForWidth(shell.about.width())
+    lines = shell.about.text().splitlines()
+    names = (
+        "Simon Cozens",
+        "Alex Slobzheninov",
+        "Reza Bohloul",
+        "FontLab App contributors",
+    )
+    assert len({next(line for line in lines if name in line) for name in names}) == 4
+    assert_tabs_fit(shell)
+    for i, tab in enumerate(shell.snapshot_tabs):
+        assert shell.tabs.tabText(i) == tab.title
+
+
 def test_geometry_tabs_help_selection_and_opening_one_handle_layer(audit, monkeypatch):
     from PySide6.QtTest import QTest
     from fontlabapp.qt.help import missing_help

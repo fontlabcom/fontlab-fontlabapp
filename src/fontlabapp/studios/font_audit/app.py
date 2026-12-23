@@ -83,6 +83,8 @@ def show(
         )
         state.refresh()
         shell.show()
+        if state.preview is not None:
+            shell.splitter.setSizes([120, 480])
     except BaseException:
         shell.close()
         raise
@@ -93,9 +95,11 @@ def _metrics_preview(shell: Any, studio: Studio) -> Any:
     font = studio.font()
     if font is None:
         return None
-    return fontui.metrics_preview(
+    preview = fontui.metrics_preview(
         font, shell.widget, controls=False, hint_check=shell.hint_check, read_only=True
     )
+    preview.set_view(48)  # Leave room for the line's margins in the shallow pane.
+    return preview
 
 
 __all__ = ["show", "studio_for"]

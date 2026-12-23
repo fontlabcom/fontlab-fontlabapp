@@ -30,7 +30,12 @@ _TITLES = {
 ABOUT = (
     "Source: https://github.com/fontlabcom/fontlab-fontlabapp\n"
     "Menus: https://github.com/fontlabcom/fontlab-python-scriptmix\n"
-    "Credits: Simon Cozens (MIT) Close But No Cigar and Dump to SVG; Alex Slobzheninov (Apache-2.0) Dangerous Offcurves and Point Counter; independent implementation inspired by Reza Bohloul's Point Counter (no licence declared; no code copied) for Point Counter (Master Layers); FontLab App contributors (Apache-2.0)."
+    "\nCredits\n"
+    "Simon Cozens (MIT) — Close But No Cigar and Dump to SVG\n"
+    "Alex Slobzheninov (Apache-2.0) — Dangerous Offcurves and Point Counter\n"
+    "Point Counter (Master Layers) — independent implementation inspired by "
+    "Reza Bohloul's Point Counter (no licence declared, no code copied)\n"
+    "FontLab App contributors (Apache-2.0)"
 )
 
 
@@ -126,7 +131,7 @@ def routes() -> tuple:
 
 def show(*, only: str | None = None, parent: Any = None) -> Any:
     """Open Geometry Audit, or only the named report's tab."""
-    return show_snapshots(
+    shell = show_snapshots(
         "Geometry Audit",
         routes(),
         ABOUT,
@@ -134,3 +139,6 @@ def show(*, only: str | None = None, parent: Any = None) -> Any:
         only=_TITLES.get(only, only),
         tab_type=GeometryTab,
     )
+    if only is None:
+        shell.tabs.setStyleSheet("QTabBar::tab { padding: 4px 6px; }")
+    return shell

@@ -75,6 +75,7 @@ class GlyphTable(Owned):
     ):
         super().__init__(parent)
         self.columns = tuple(columns)
+        self.text_columns: tuple[int, ...] = ()  # Identifiers can look like measurements.
         self.layer_column = bool(layer_column)
         self.rows: list[GlyphRow] = []
         self.row_selected = Callbacks()
@@ -148,10 +149,14 @@ class GlyphTable(Owned):
                     else ()
                 ),
             ]
-            self.model.appendRow(
-                [_item(name, measurement=False) for name in names]
-                + [_item(value) for value in row.values]
-            )
+            items = [_item(name, measurement=False) for name in names]
+            items.extend(_item(value) for value in row.values)
+            for column in self.text_columns:
+                items[column].setData(
+                    int(QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter),
+                    QtCore.Qt.TextAlignmentRole,
+                )
+            self.model.appendRow(items)
 
     def _current_changed(self, current: Any, *args: Any) -> None:
         if self.closed or not self.rows or current is None or not current.isValid():

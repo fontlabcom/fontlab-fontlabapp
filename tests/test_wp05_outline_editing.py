@@ -6,7 +6,7 @@ import sys
 from types import SimpleNamespace as NS
 
 import pytest
-from PySide6.QtWidgets import QComboBox, QPushButton
+from PySide6.QtWidgets import QComboBox, QLabel, QPushButton
 from _outline_fakes import T
 from _studio_qt import assert_tabs_fit, replace_text, studio_qt  # noqa: F401
 from test_studio_outline_doctor import font, same_small
@@ -86,6 +86,15 @@ def test_curve_editor_has_five_exact_routes_and_rejects_unknown(editor, qt_docto
         assert "first selected occurrence" in help_text
         assert "without a selected layer" in help_text
         assert "closed PostScript contours" in help_text
+    shell.tabs.setCurrentIndex(2)
+    qt_doctor.app.processEvents()
+    short = shell.operation_tabs[2]
+    fields = short.inputs["straighten_short_curves"]
+    labels = {label.text(): label for label in short.widget.findChildren(QLabel)}
+    handles = labels["Handles within"].geometry()
+    assert handles.left() - fields["chord"].geometry().right() > (
+        fields["handles"].geometry().left() - handles.right()
+    )
 
 
 def test_apply_original_fix_and_reject_locked_shape(editor, monkeypatch):
