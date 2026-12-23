@@ -87,3 +87,26 @@ def test_shift_when_fractional_offset_and_rounding_then_use_one_feasible_transla
     with pytest.raises(ValueError):
         links.shift(before, layer, radial=True)
     assert links.shift(before, layer) == pytest.approx(10.545)
+
+
+def test_shift_when_fractional_points_are_rounded_before_and_after_the_move():
+    """Live slant of B in AnekLatin: 1003.55 and 1454.24 are stored, moved by 172.45 and rounded again."""
+    layer = NLayer(
+        "B", "Regular", [], [("bottom", 1003.552, 0), ("top", 1454.244, 2556)], log=[]
+    )
+    layer.metricsLeft = "=H"
+    before = links.capture(layer)
+    layer.anchors[0].point, layer.anchors[1].point = Point(1176, 0), Point(1626, 2556)
+    assert links.shift(before, layer) == pytest.approx(172.1, abs=0.5)
+    layer.anchors[1].point = Point(1624, 2556)  # two units off is a real difference
+    with pytest.raises(ValueError):
+        links.shift(before, layer)
+
+
+def test_shift_when_planned_points_are_whole_then_one_rounding_only():
+    layer = NLayer("B", "Regular", [], [("a", 100, 0), ("b", 200, 0)], log=[])
+    layer.metricsLeft = "=H"
+    before = links.capture(layer)
+    layer.anchors[0].point, layer.anchors[1].point = Point(150, 0), Point(251.2, 0)
+    with pytest.raises(ValueError):
+        links.shift(before, layer)

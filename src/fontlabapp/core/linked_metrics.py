@@ -162,16 +162,21 @@ def shift(
     # Intersect the x shifts allowed by each rounded point. Component placement
     # fixes the translation more precisely than the outline coordinates.
     low, high = (-math.inf, math.inf) if dx is None else (dx, dx)
-    integral = True
+    whole: set[float] = set()  # movements of points planned on whole units
     for (x, y), (u, v) in zip(before.points, after.points, strict=True):
         delta, dy = float(u - x), v - y
         if not math.isfinite(delta) or not abs(dy) <= tolerance:
             raise ValueError("A node or anchor differs from the plan.")
         margin = math.sqrt(tolerance**2 - dy**2) if radial else tolerance
+        # FontLab rounds a fractional point when it is stored and again after the
+        # link moved the layer, so a moved point can be off by both roundings.
+        if tolerance >= 0.5 and abs(delta) > 1 and not float(x).is_integer():
+            margin += 0.5
         low, high = max(low, delta - margin), min(high, delta + margin)
-        integral &= delta.is_integer()
+        if delta.is_integer():
+            whole.add(delta)
     # Do not split a one-unit error between two already integral movements.
-    if low > high or (integral and dx is None and low == high and not low.is_integer()):
+    if low > high or (dx is None and tolerance < 1 and len(whole) > 1):
         raise ValueError("A node or anchor differs from the plan.")
     return low + (high - low) / 2
 
