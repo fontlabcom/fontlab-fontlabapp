@@ -1294,7 +1294,8 @@ def component_studio_backends() -> Any:
     """Load the backends the Component Studio app reuses, as one namespace.
 
     ``components`` (the shared component writer: plans, editors, copy
-    checks), ``recipes`` (the read-only Dump Component Recipes reader),
+    checks), ``creation`` (the glyph VFJ component reader), ``recipes`` (the
+    read-only Dump Component Recipes reader),
     ``panel`` (the component panel palette helpers, ``ink``), ``history``
     (auto-glyph facts and refusals) and ``pr`` (FontLab's in-process data
     tools: ``pr.call(tool, **arguments)``, as the originals' ``fly.pr``).
@@ -1320,6 +1321,7 @@ def component_studio_backends() -> Any:
 
     return SimpleNamespace(
         components=import_module("fontlabapp.components.writer"),
+        creation=import_module("fontlabapp.components.creation"),
         recipes=import_module("fontlabapp.components.recipes.model"),
         panel=import_module("fontlabapp.components.panel.model"),
         history=import_module("fontlabapp.core.history.glyphs"),

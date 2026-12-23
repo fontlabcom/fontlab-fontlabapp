@@ -15,8 +15,11 @@ add one empty step to preserve existing element transforms for Undo.
    list or among the retained objects; a glyph that the operation policy
    refuses.
 2. ``checkInitHistoryState(0)`` on every layer, then every glyph.
-3. If layer and owner history states differ, notify the unchanged stale
-   layers and their glyphs together as ``Before <title>``.
+   Geometry edits also include the glyphs that FontLab shifts because of
+   linked sidebearings (``_dependents``), so that the step covers them.
+3. If layer and owner history states differ, or FontLab shifted a layer of
+   such a step without a record, notify the unchanged stale layers and their
+   glyphs together as ``Before <title>``.
 4. ``mutate()``. It may return the new native objects it made (for example new
    layers); they join the notification after the declared layers.
 5. One shared UTC ``lastModified`` stamp on every glyph.
@@ -128,7 +131,7 @@ class Committed(NamedTuple):
     ``mismatches``: the texts that ``read_back`` returned; empty when the font
     holds the plan or when no ``read_back`` was given.
     ``pending_updates``: ids read once before the write. ``pending_note``: the
-    stored date caveat, empty without ids. Both also support string-key access.
+    stored date caveat and the glyphs that Undo cannot restore, or empty. Both also support string-key access.
     """
 
     created: tuple[Any, ...]
@@ -141,6 +144,17 @@ class Committed(NamedTuple):
         return (
             getattr(self, key) if isinstance(key, str) else tuple.__getitem__(self, key)
         )
+
+
+def _left_out_note(names: Sequence[str]) -> str:
+    """Name the glyphs that Undo cannot restore from a Glyph window."""
+    if not names:
+        return ""
+    more = f" (+{len(names) - 6} more)" if len(names) > 6 else ""
+    return (
+        f"Undo can leave components misplaced in {', '.join(names[:6])}{more}. "
+        "Work in the Font window to avoid this."
+    )
 
 
 class PartialWriteError(RuntimeError):
@@ -331,13 +345,20 @@ def _is_stale(layer: Any, state: int, owner_state: int) -> bool:
 
 
 def refresh_records(
-    title: str, layers: Sequence[Any], glyphs: Sequence[Any], native: Any
+    title: str,
+    layers: Sequence[Any],
+    glyphs: Sequence[Any],
+    native: Any,
+    *,
+    shifted: Sequence[Any] = (),
 ) -> list[Any]:
     """After history init, capture transforms omitted by a font-level step.
 
     Master edits can supply several layers per glyph. Use the layer's owner
     to select the same wrapper that was initialised for this command.
+    ``shifted``: layers whose record is out of date although the numbers agree.
     """
+    outdated = {getattr(item, "id", id(item)) for item in shifted}
     by_name = {str(glyph.name): glyph for glyph in glyphs}
     by_layer = None
     stale = []
@@ -362,7 +383,10 @@ def refresh_records(
             if glyph is None and not by_layer and len(layers) == len(glyphs):
                 glyph = glyphs[index]
         current = getattr(glyph, "currentHistoryState", None)
-        if callable(current) and _is_stale(layer, state(), current()):
+        if callable(current) and (
+            getattr(layer, "id", id(layer)) in outdated
+            or _is_stale(layer, state(), current())
+        ):
             stale.append(layer)
             owners[str(glyph.name)] = glyph
     if stale:
@@ -417,6 +441,7 @@ def commit(
     a new auto layer from ``mutate`` (it stays out of the notification).
     """
     import fontlabapp.core.edit_guards as edit_guards  # noqa: PLR0402 - the package __getattr__ is native
+    from fontlabapp.core.history import _dependents
 
     module = _native("fontlab") if native is None else native
     ids = edit_guards.pending_updates(module)
@@ -436,10 +461,21 @@ def commit(
         if stamp is None
         else stamp
     )
+    others, left_out = [], []
+    if operation == "geometry":
+        others = _dependents.dependents(layers, glyphs, facts)
+        others, left_out = _shown(others, edit_guards, module)
+    if others:
+        owners = {str(glyph.name): glyph for glyph, _ in others}
+        layers = [*layers, *(layer for _, layer in others)]
+    history_glyphs = [*glyphs, *owners.values()] if others else glyphs
+    recorded = [layer for layer in layers if others and not layer.autoLayer]
     try:
-        for item in (*layers, *glyphs):
+        old = _dependents.with_history(recorded)
+        for item in (*layers, *history_glyphs):
             item.checkInitHistoryState(0)
-        refresh_records(title, layers, glyphs, module)
+        refresh_records(title, layers, history_glyphs, module, shifted=_dependents.unrecorded(old))
+        _dependents.remember(recorded)
     except Exception as error:  # earlier items are initialised already
         raise PartialWriteError(title, [error]) from error
     errors: list[Exception] = []
@@ -455,7 +491,7 @@ def commit(
         *retained,
         *layers,
         *(item for item in created if item not in autos),
-        *glyphs,
+        *history_glyphs,
     ]
     _stamp_all(glyphs, when, errors)
     try:
@@ -463,6 +499,7 @@ def commit(
             module.flItems().notifyChangesApplied(title, notified, True)
         else:
             module.flItems().notifyChangesApplied(title, notified)
+        _dependents.remember(recorded)
     except Exception as error:  # noqa: BLE001 - collected, raised below
         errors.append(error)
     _stamp_all(glyphs, when, errors)
@@ -472,7 +509,26 @@ def commit(
         mismatches = tuple(read_back()) if read_back is not None else ()
     except Exception as error:  # re-raised: the write already happened
         raise PartialWriteError(title, [error]) from error
-    return Committed(created, mismatches, ids, edit_guards.pending_note(ids))
+    notes = (edit_guards.pending_note(ids), _left_out_note(left_out))
+    return Committed(created, mismatches, ids, " ".join(filter(None, notes)))
+
+
+def _shown(
+    others: list[tuple[Any, Any]], edit_guards: Any, module: Any
+) -> tuple[list[tuple[Any, Any]], list[str]]:
+    """Split off the glyphs that a Glyph window's Undo step cannot cover (fl#8573)."""
+    if not others:
+        return [], []
+    try:
+        shown = edit_guards.canvas_glyphs(module)
+    except Exception:  # noqa: BLE001 - an unreadable canvas covers no other glyph
+        shown = frozenset()
+    if shown is None:
+        return others, []
+    names = {name for _, name in shown}
+    covered = [pair for pair in others if str(pair[0].name) in names]
+    hidden = dict.fromkeys(str(glyph.name) for glyph, _ in others if str(glyph.name) not in names)
+    return covered, list(hidden)
 
 
 __all__ = [
