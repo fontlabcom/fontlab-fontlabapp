@@ -978,10 +978,8 @@ def _composite_note(package: Any, glyph: Any, layer: Any, names: Any) -> str:
     base, so transforming it as well would apply the change twice.
     """
     components = [shape for shape in layer.shapes if shape.isComponent]
-    if not components:
+    if not components or getattr(layer, "isGeometryView", False) is True:
         return ""
-    if attached_component_ids(package, glyph, layer):
-        return "attached components follow their base glyphs, kept"
     todo = [str(shape.shapeData.componentGlyph) for shape in components]
     seen: set[str] = set()
     while todo:
@@ -990,15 +988,18 @@ def _composite_note(package: Any, glyph: Any, layer: Any, names: Any) -> str:
             continue
         seen.add(name)
         if name in names:
-            return f"component follows {name}, which is also selected, kept"
+            return f"uses {name}, which is also selected, kept"
         base = package.findName(name)
         if base is None or base.isNull:
             continue
         for other in base.layers:
             if str(other.name) == str(layer.name):
                 if any(str(anchor.name).startswith("_") for anchor in other.anchors):
-                    return f"component {name} is a mark that FontLab places by anchors, kept"
+                    return f"uses the mark {name}, which FontLab places by anchors, kept"
                 todo += [str(s.shapeData.componentGlyph) for s in other.shapes if s.isComponent]
+    # Last, because it exports the whole glyph.
+    if attached_component_ids(package, glyph, layer):
+        return "attached components follow their base glyphs, kept"
     return ""
 
 

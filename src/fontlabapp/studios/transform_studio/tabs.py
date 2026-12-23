@@ -119,6 +119,9 @@ def records(rows: Sequence[Row]) -> list[tuple[str, str, tuple[str, ...]]]:
 class Tab:
     """A tab bound to the studio: glyph row, master row, the action area and a result table."""
 
+    #: Whether the tab moves whole layers, so composites need ``scripting._composite_note``.
+    WHOLE_LAYER = False
+
     COMPONENTS = False
     COLUMNS: Sequence[str] = PLAN_COLUMNS
     BASES = True  # False where the original script never offered the bases opt-in
@@ -314,6 +317,7 @@ class Tab:
             all_masters=self.every_master(),
             allow_hinted=self.hinted_allowed(),
             selected_components=self.selected_components(),
+            whole_layer=self.WHOLE_LAYER,
         )
         self._preview_action = action
         self._preview_attachments = self.studio.attachments()
@@ -345,7 +349,8 @@ class Tab:
         expected = self._preview_attachments if self._preview_action == action else None
         done = self.studio.apply(action, planner, chosen, all_masters=self.every_master(),
                                  allow_bases=self.bases_allowed(), allow_hinted=self.hinted_allowed(),
-                                 selected_components=self.selected_components(), preview_attachments=expected)  # fmt: skip
+                                 selected_components=self.selected_components(),
+                                 whole_layer=self.WHOLE_LAYER, preview_attachments=expected)  # fmt: skip
         if done:
             self._preview_attachments = None
         self.show_rows(self.studio.rows)
@@ -391,6 +396,8 @@ class Tab:
 
 class TransformTab(Tab):
     """Scriptmix Transform: scale, skew, rotate and move about a chosen origin."""
+
+    WHOLE_LAYER = True
 
     def controls(self) -> None:
         line = self.line()
@@ -467,6 +474,8 @@ class TransformTab(Tab):
 
 class SlantTab(Tab):
     """Scriptmix Slant (shear about a pivot) and Smart Slant (shear that keeps spacing)."""
+
+    WHOLE_LAYER = True
 
     def controls(self) -> None:
         line = self.line()

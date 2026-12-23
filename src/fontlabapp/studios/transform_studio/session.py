@@ -266,7 +266,8 @@ class Studio:
     # Planning (read-only) ----------------------------------------------------
     @sharing.sharing_operation()  # one component-user count per planning pass
     def plan(self, planner: Planner, names: Sequence[str] | None = None, *, all_masters: bool = False,
-             masters: Sequence[str] | None = None, allow_hinted: bool = False, selected_components: bool = False) -> list[Row]:  # fmt: skip
+             masters: Sequence[str] | None = None, allow_hinted: bool = False, selected_components: bool = False,
+             whole_layer: bool = False) -> list[Row]:  # fmt: skip
         """Plan ``planner(name, master, snapshot)`` for each glyph layer; skipped layers carry a note."""
         chosen = self._names(names)
         targets = list(masters) if masters is not None else self.targets(all_masters)
@@ -284,7 +285,7 @@ class Studio:
                 if note := _protected_note(layer, check_shapes=False):
                     rows.append(Row(name, master, None, (), note))
                     continue
-                if not selected_components and (
+                if whole_layer and (
                     note := scripting._composite_note(self.package(), glyph, layer, set(chosen))
                 ):
                     rows.append(Row(name, master, None, (), note))
@@ -349,7 +350,7 @@ class Studio:
     # Writes ----------------------------------------------------------------
     def apply(self, action: str, planner: Planner, names: Sequence[str] | None = None, *, all_masters: bool = False,
               masters: Sequence[str] | None = None, allow_bases: bool = False, allow_hinted: bool = False,
-              selected_components: bool = False, preview_attachments: tuple | None = None) -> bool:  # fmt: skip
+              selected_components: bool = False, whole_layer: bool = False, preview_attachments: tuple | None = None) -> bool:  # fmt: skip
         """Plan, then write every changed layer as one ``"<App>: <action> <subject>"`` step."""
         app = self.APP
         try:
@@ -360,6 +361,7 @@ class Studio:
                 masters=masters,
                 allow_hinted=allow_hinted,
                 selected_components=selected_components,
+                whole_layer=whole_layer,
             )
         except ERRORS as error:
             self.say(f"{app}: {error}")
