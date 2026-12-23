@@ -15,6 +15,7 @@ this_file: CHANGELOG.md
 - Align, Overlap and similar tools refuse when you switch to the background after the preview. Before, they could change the foreground.
 - Tools that change many glyphs skip locked and automatic layers and name them. They no longer refuse the whole font.
 - Components that FontLab places by anchors (attached components and marks) are named and left alone, because FontLab overwrites their position. This also applies to Rotate, Reflect, Align and Round.
+- Components that you lock stay where they are. Rotate, Reflect, Align and Round leave only the locked component alone. Transform, Slant and sidebearing changes leave the whole glyph alone. The status line counts and names what was skipped.
 - Linked sidebearings (`=H`) that FontLab applies again no longer count as a failed write.
 - Glyphs shown at a layer or a location in text keep that layer or location.
 
@@ -22,7 +23,11 @@ this_file: CHANGELOG.md
 - Previews that no longer match the font are refused. Apply changes only what the preview shows.
 - A kerning pair that names a missing class no longer blocks its master. The pair is named and left alone. Kerning that cannot be read is never written.
 - Undo restores moved, slanted or scaled elements after a font-level change such as a master edit. FontLab lost them; the App first adds one empty Undo step.
-- Transform and Slant leave a glyph with components alone, and say why, when FontLab places its components by anchors or when its base glyph is selected too. Before, the change could be applied twice.
+- Transform and Slant leave a glyph with components alone, and say why, when FontLab places its components by anchors or when the same command also changes its base glyph. Before, the change could be applied twice.
+- Undo is complete when a linked sidebearing moves a glyph. FontLab also shifts the components of that glyph in other glyphs, but does not record them; the App now adds those glyphs to the same Undo step. In a Glyph window that does not show them, and after Angularizzle, Node Duplicator or Raise Ascender, the result text names the glyphs that Undo can leave wrong. Redo can still be 1 unit off in a glyph that is linked to its own component, such as cent.
+- Outline tools refuse while the Glyph window shows the background (Edit Mask), and tell you to turn it off. Before, they changed the hidden foreground.
+- To curves in Curve Editor previews and applies on glyphs with linked sidebearings. Before, Preview stopped with an error.
+- "FontLab did not store" no longer appears when the write was correct but a linked sidebearing moved the base of a component, for example when you slant o and eogonek together.
 - Commands on hundreds of selected glyphs no longer freeze FontLab: the selection is scanned once per action, not once per glyph.
 - The first edit in a freshly opened font is written correctly: element and component offsets that FontLab rounds no longer count as a failed write.
 - Use as master in Layer Manager names the old master `<Master> backup <time>`, without `@`. FontLab 9.2 cuts layer names at `@` on Undo and Redo, which could leave two master layers. Old `@` backups are still recognised; they get a plain name in a separate step first.
