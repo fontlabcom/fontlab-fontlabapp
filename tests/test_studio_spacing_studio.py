@@ -212,8 +212,9 @@ class Shell:
         self.statuses.append(text)
 
     def history(
-        self, label, glyphs, mutate, *, layers, read_back=None, allow_bases=False
+        self, label, glyphs, mutate, *, layers, read_back=None, allow_bases=False, operation="geometry"
     ):
+        self.operations = [*getattr(self, "operations", ()), operation]
         self.allowed = getattr(self, "allowed", []) + [allow_bases]
         self.calls.append(
             (
@@ -2298,6 +2299,7 @@ def test_remove_hints_when_layers_locked_then_names_only_hinted_ones(monkeypatch
     pkg.glyphs["Hh"].findLayer("Bold").isLocked = True
     pkg.glyphs["O"].findLayer("Regular").isLocked = True
     assert s.remove_hints(["Hh", "O"], all_masters=True) == 1
+    assert s.shell.operations == ["marks"], "hints cannot move the left side"
     assert s.shell.statuses[-1] == (
         "Spacing Studio: removed PostScript hints from 1 layer. "
         "Skipped locked layers: Hh (Bold)."
