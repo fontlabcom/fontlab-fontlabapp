@@ -8,7 +8,7 @@ Python's integer round. Writers validate every resulting whole-unit value.
 """
 
 import math
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from typing import Any
 
 from fontlabapp.core.scripting import kerning_class_lists, kerning_pairs
@@ -25,7 +25,12 @@ def _pairs(package: Any, master: str) -> Pairs:
     """Reject unknown named masters before asking the native accessor for a view."""
     if master not in tuple(package.masters):
         raise ValueError(f"Unknown kerning master: {master}")
-    return kerning_pairs(package, master)
+    from fontlabapp.kerning.batch import _split_pairs
+
+    values, _ = _split_pairs(
+        kerning_pairs(package, master), dict(package.kerning(master).groups.items())
+    )
+    return values
 
 
 def whole_value(value: float) -> int:
@@ -63,6 +68,8 @@ def copy_plan(
     target: Mapping[Pair, float],
     mode: str,
     percent: float,
+    *,
+    unresolved: Collection[Pair] = (),
 ) -> dict[Pair, int | None]:
     """Stage replace, missing-only or matching-only edits without conflating zero/absence."""
     if mode not in {"replace", "missing", "matching"}:
@@ -77,7 +84,14 @@ def copy_plan(
         if pair not in target or target[pair] != value:
             edits[pair] = value
     if mode == "replace":
-        edits.update({pair: None for pair in target if pair not in source})
+        # A broken source record is not a request to delete its valid counterpart.
+        edits.update(
+            {
+                pair: None
+                for pair in target
+                if pair not in source and pair not in unresolved
+            }
+        )
     return edits
 
 
@@ -103,12 +117,23 @@ def copy_run(
     undo_name: str,
 ) -> dict[str, tuple[int, int, int]]:
     """Build every target before the one multi-master native write; return preview counts."""
-    from fontlabapp.kerning.batch import write_kerning
+    from fontlabapp.kerning.batch import snapshot_kerning, write_kerning
 
-    source = _pairs(package, source_master)
-    targets_values = {master: _pairs(package, master) for master in targets}
+    if expected is None:
+        expected = snapshot_kerning(package)
+    for master in [source_master, *targets]:
+        if master not in expected.pairs:
+            raise ValueError(f"Unknown kerning master: {master}")
+    source = expected.pairs[source_master]
+    targets_values = {master: expected.pairs[master] for master in targets}
     edits = {
-        master: copy_plan(source, target, mode, percent)
+        master: copy_plan(
+            source,
+            target,
+            mode,
+            percent,
+            unresolved=expected.unresolved.get(source_master, ()),
+        )
         for master, target in targets_values.items()
     }
     write_kerning(package, edits, undo_name, expected=expected)

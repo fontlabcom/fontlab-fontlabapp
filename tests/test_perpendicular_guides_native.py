@@ -129,7 +129,10 @@ def test_wrong_native_append_order_not_success(host):
 def test_pending_global_updates_are_disclosed_without_refusal(host):
     host.native.flGlyph.updatedFgGlyphs = lambda: (777,)
     result = m.write(host.source, ((1, 2, 0),), monotonic() + 2)
-    assert result["pending_updates"] == (777,) and "8537" in result["pending_note"]
+    assert (
+        result["pending_updates"] == (777,)
+        and "modification dates of" in result["pending_note"]
+    )
     assert host.calls[-1][0] == "notify"
 
 
@@ -379,7 +382,7 @@ def test_queue_is_read_once_disclosed_before_append_and_never_cleared(
     append = host.layer.appendGuidelines
 
     def append_checked(rows):
-        assert capsys.readouterr().out.count("8537") == 1, (
+        assert capsys.readouterr().out.count("modification dates of") == 1, (
             "Disclose before a possible partial write"
         )
         append(rows)
@@ -393,7 +396,7 @@ def test_queue_is_read_once_disclosed_before_append_and_never_cleared(
     else:
         result = m.execute()
         assert result["pending_updates"] == (777, 888)
-        assert "8537" in result["pending_note"]
+        assert "modification dates of" in result["pending_note"]
     assert len(reads) == 1 and sum(c[0] == "notify" for c in host.calls) == 1
 
 
@@ -407,7 +410,7 @@ def test_noop_never_reads_pending_queue_or_warns(host, monkeypatch, capsys):
     monkeypatch.setattr(m, "capture", lambda deadline: replace(host.source, nodes=()))
     result = m.execute()
     assert result["pending_updates"] == () and result["pending_note"] == ""
-    assert "8537" not in capsys.readouterr().out and not host.calls
+    assert "modification dates of" not in capsys.readouterr().out and not host.calls
 
 
 @pytest.mark.parametrize("failures", range(1, 16))

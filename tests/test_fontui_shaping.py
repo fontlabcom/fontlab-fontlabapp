@@ -256,7 +256,7 @@ def test_shape_when_uharfbuzz_missing_then_fontport_fallback(monkeypatch):
     font = make_font(kerning={("A", "V"): -80})
     result = shaping.shape(font, "AVZ")
     assert result.shaped is False
-    assert result.diagnostics[0] == "unshaped: uharfbuzz not available"
+    assert result.diagnostics[0] == "OpenType features are not shown: the uharfbuzz package is missing."
     assert "Missing glyph for 'Z'" in result.diagnostics
     assert names(result) == ["A", "V", None]
     assert result.glyphs[1].x == 520

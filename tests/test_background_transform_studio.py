@@ -72,7 +72,7 @@ def test_transform_moves_only_masks_once_including_components_and_own_anchors(
     items.append(items[0])
     plan = transform.preview(action, value)
     assert not events and "2 backgrounds" in plan.summary()
-    assert "queued updates" in transform.apply(plan)
+    assert "modification dates of" in transform.apply(plan)
     assert [event for event in events if event[0] == "notify"] == [
         ("notify", f"{action} background", ["Regular", "mask.Regular", "a", "b"])
     ]

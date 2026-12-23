@@ -2,6 +2,89 @@
 this_file: WORK.md
 ---
 
+## 2026-12-23 — Issue 280, T23 kerning and edit notices
+
+1. TMetrics shows the missing-class count and lists the pairs in a tooltip.
+   Standalone and embedded previews keep good kerning. Older Fontport keeps
+   its previous behaviour. A separate offline check used Fontport f23f9f2’s
+   reader and writer on a fake native package. Changing and deleting A V
+   preserved all three unresolved records.
+2. Round, Scale, Clamp, Remove small and Copy masters plan changes from
+   resolved pairs. They report the skipped names. Replace keeps a valid
+   target pair if its source counterpart is unreadable. Stale checks and
+   readback include the broken records. An edit requiring a missing class
+   or a new explicit zero that would scale unresolved pairs stops before
+   history starts.
+3. The date notice now gives the count of other glyphs. The issue number
+   remains in a code comment. Updated the assertions in 26 App test files.
+
+Tests failed before each fix. On Python 3.11 the expanded kerning, preview
+and package-boundary suites passed 1,099 tests. The edit-notice suites
+passed 1,346 tests with eight baseline cases deselected for that focused run.
+Independent review, Ruff F821 and `git diff --check` passed. No FontLab
+session ran. Native Undo, Redo and saved reopen remain unverified.
+
+The single full `./test.sh -q` run had 17,549 passes, 22 skips, 4 failures
+and 8 errors. Of 20 entries in `baseline-app-failures.txt`, 11 recurred
+and 9 did not. The only additional failure was the public surface check for
+`fontlabapp.glyphs.names.model`. The test and module were byte-identical
+to merged commit `69b4296`. The isolated test reproduced the same three
+names missing from `__all__` (`Changes`, `rename_changes` and
+`require_same_changes`). This unrelated module was left unchanged.
+
+### Sibling tests that quote the old date notice
+
+These are read-only findings. The paths below start in each repository’s
+`tests/` directory. The 28 Scriptmix tests check for the issue number.
+One Glyport test checks for “queued updates”. Three other Scriptmix tests
+use their own example message containing 8537.
+
+<details>
+<summary>Scriptmix and Glyport test names</summary>
+
+**Scriptmix**
+
+- `test_issue122_G1.py::test_run_when_pending_updates_or_no_selection_then_value_error`
+- `test_issue122_G1.py::test_transform_backgrounds_when_pending_updates_then_writes_and_keeps_queue`
+- `test_issue122_G11.py::test_writer_refusals_and_partial_failure`
+- `test_issue122_G12.py::test_refusals_when_queued_or_auto_then_no_history`
+- `test_issue122_G15.py::test_refusal_creates_no_history`
+- `test_issue122_G16.py::test_refusals_write_nothing`
+- `test_issue122_G2.py::test_component_panel_with_queued_id_writes_and_shows_one_note`
+- `test_issue122_G2.py::test_pending_updates_allow_component_write`
+- `test_issue122_G2.py::test_reset_refusals_before_history`
+- `test_issue122_G4.py::test_refusals_do_not_open_history`
+- `test_issue122_G9.py::test_style_write_refuses_stale_switched_and_pending`
+- `test_issue122_S1.py::test_apply_when_native_updates_pending_then_writes_and_discloses`
+- `test_issue122_S2.py::test_apply_when_native_updates_pending_then_writes_and_discloses`
+- `test_issue122_S3.py::test_apply_suffix_when_bad_input_then_value_error_before_history`
+- `test_issue122_S3.py::test_batch_notes_panel_when_apply_then_notes_written_with_queued_id_discloses_once`
+- `test_issue122_S3.py::test_glyph_tags_panel_when_add_pressed_then_tag_written_and_reloaded_with_queued_id_discloses_once`
+- `test_issue122_S3.py::test_rename_panel_when_find_replace_then_preview_and_apply_with_queued_id_discloses_once`
+- `test_issue122_S3.py::test_suffix_panel_when_apply_then_selected_glyphs_renamed_with_queued_id_discloses_once`
+- `test_issue122_S3.py::test_unicode_panel_when_assign_then_selected_glyphs_encoded_with_queued_id_discloses_once`
+- `test_issue122_S4.py::test_build_panel_when_updates_are_queued_then_builds_and_discloses`
+- `test_issue122_S4.py::test_panel_when_glyph_updates_are_queued_then_discloses_and_never_clears_them`
+- `test_issue122_S5.py::test_panel_when_glyph_updates_are_queued_then_discloses_and_never_clears_them`
+- `test_issue122_S5.py::test_round_panel_when_updates_are_queued_then_preview_allows_write_and_discloses`
+- `test_issue122_S6.py::test_apply_when_updates_queued_then_writes_and_discloses`
+- `test_issue122_S7.py::test_generator_create_when_pending_updates_then_writes_and_keeps_queue`
+- `test_issue122_S7.py::test_placeholder_create_when_pending_updates_then_writes_and_keeps_queue`
+- `test_issue122_S8.py::test_copy_to_masks_when_pending_updates_then_writes_and_keeps_queue`
+- `test_issue122_S8.py::test_run_when_pending_updates_then_writes_and_keeps_queue`
+
+**Glyport**
+
+- `test_host_history_scope.py::test_pending_queue_is_disclosed_without_blocking_or_clearing`
+
+**Scriptmix tests with a separate fake message**
+
+- `test_cov_a_fontinfo.py::test_metrics_dialog_when_glyph_ids_queued_then_status_discloses_note`
+- `test_wp03_metrics_routes.py::test_master_table_destination_discloses_write_when_refresh_fails`
+- `test_wp03_metrics_routes.py::test_master_table_destination_keeps_alias_guard_stale_and_pending_oracles`
+
+</details>
+
 ## 2026-12-23 — Issue 280, T15 fix round 1
 
 1. Both studios now place controls above results, followed by status and footer.

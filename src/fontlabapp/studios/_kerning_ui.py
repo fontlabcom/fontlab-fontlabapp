@@ -489,6 +489,7 @@ class PlanPanel(Panel):
                 self.before_plan()
                 self.snapshot = fontui.kerning_snapshot(tool.package, typed=self.TYPED)
                 self.edits, self.rows, text = self.plan(self.snapshot)
+                text += self.snapshot.ignored_note(self.edits)
             except ERRORS as error:
                 self.snapshot, self.edits, self.rows = None, {}, []
                 text = f"{tool.app}: {error}"
@@ -520,7 +521,9 @@ class PlanPanel(Panel):
             )
             self.tool.reload()
             self.tool.say(
-                self.result(edits) if done else f"{self.tool.app}: nothing changed."
+                self.result(edits) + snapshot.ignored_note(edits)
+                if done
+                else f"{self.tool.app}: nothing changed."
             )
             return done
 

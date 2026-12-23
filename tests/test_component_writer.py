@@ -299,7 +299,10 @@ def test_require_safe_when_updates_are_queued_then_writes_and_discloses(native, 
     cw.require_safe(work, facts())
     result = cw.apply_work(work, "Decompose", facts(), cw.EjectEditor(unlock=True))
     assert component not in layer.shapes and native.pending == [41]
-    assert result["pending_updates"] == (41,) and "8537" in result["pending_note"]
+    assert (
+        result["pending_updates"] == (41,)
+        and "modification dates of" in result["pending_note"]
+    )
     import fontlabapp.core.edit_guards as guards
 
     guards.disclose(result)

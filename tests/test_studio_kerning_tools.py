@@ -95,8 +95,10 @@ class Kern:
 
     def set(self, key, value):
         self.writes.append("set")
-        if value != 0:  # the native setter drops zero
+        if value:
             self.values[_decode(key)] = value
+        else:
+            self.values.pop(_decode(key), None)
 
     def remove(self, key):
         self.writes.append("remove")
@@ -334,6 +336,65 @@ def test_metrics_preview_when_font_then_read_only_tmetrics(monkeypatch):
 # Kerning Batch: dry run == Apply ----------------------------------------------------
 def _grid_rows(panel):
     return [(row.glyph_name, row.layer, tuple(row.values)) for row in panel.grid.rows]
+
+
+@pytest.mark.parametrize(
+    "title, old, new",
+    [
+        ("Round", -43, -45),
+        ("Scale", -42, -21),
+        ("Clamp", -301, -250),
+        ("Remove small", -2, None),
+        ("Copy masters", -43, -43),
+    ],
+)
+def test_batch_with_missing_classes_edits_good_pairs_and_reports_skips(
+    opened, title, old, new
+):
+    broken = {("@Lost", "W"): -301, ("T", "@Gone"): 2}
+    pkg = package(regular={("A", "W"): old, **broken}, bold={("A", "@Other"): -8})
+    app = opened("kerning_batch", pkg)
+    panel = app.panels[title]
+    if title == "Scale":
+        panel.parameter.setValue(50.0)
+    if title == "Copy masters":
+        panel.set_targets(["Bold"])
+    assert panel.apply(), statuses(app)
+    assert pkg.values("Regular") == {
+        **broken,
+        **({} if new is None else {("A", "W"): new}),
+    }
+    bold = {("A", "@Other"): -8}
+    if title == "Copy masters":
+        bold["A", "W"] = old
+    assert pkg.values("Bold") == bold
+    result = statuses(app)
+    assert "@Lost W" in result and "T @Gone" in result
+    assert ("A @Other" in result) == (title in {"Copy masters", "Clamp"})
+
+
+def test_copy_replace_when_source_class_missing_preserves_target_counterpart(opened):
+    pair = ("@A", "W")
+    pkg = package(regular={pair: -33, ("A", "W"): -50}, bold={pair: -71, ("T", "o"): 5})
+    del pkg.kerns["Regular"].groups["A"]
+    app = opened("kerning_batch", pkg)
+    panel = app.panels["Copy masters"]
+    panel.set_targets(["Bold"])
+    assert panel.edits == {"Bold": {("A", "W"): -50, ("T", "o"): None}}
+    assert panel.apply()
+    assert pkg.values("Bold") == {pair: -71, ("A", "W"): -50}
+    assert "Regular: @A W" in statuses(app)
+
+
+def test_copy_when_target_needs_missing_class_then_no_write(opened):
+    pkg = package(regular={("@A", "W"): -43, ("A", "O"): -22}, bold={})
+    del pkg.kerns["Bold"].groups["A"]
+    app = opened("kerning_batch", pkg)
+    panel = app.panels["Copy masters"]
+    panel.set_targets(["Bold"])
+    assert not panel.apply()
+    assert "class: A on Bold" in statuses(app)
+    assert not pkg.writes and not pkg.history
 
 
 def test_round_when_applied_then_exactly_the_dry_run_set_on_current_master(opened):
