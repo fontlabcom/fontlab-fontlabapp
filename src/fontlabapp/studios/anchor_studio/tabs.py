@@ -22,7 +22,7 @@ import fontlabapp.fontui as fontui
 from fontlabapp.qt.help import set_help
 
 from .._kerning import ERRORS
-from .._kerning_ui import button, check, combo, line_edit, row, spin
+from .._kerning_ui import AUTO_BASES_HELP, GlyphTargets, button, check, combo, line_edit, row, spin
 from .._kerning_ui import get as _get
 from . import APP, model
 from .session import NO_FONT, Row, Studio
@@ -47,10 +47,6 @@ def _count(number: int, name: str) -> str:
 
 def _text(field: Any) -> str:
     return str(_get(field.text)).strip()
-
-
-def _names(text: str) -> list[str]:
-    return [name for name in text.replace("/", " ").replace(",", " ").split() if name]
 
 
 def _value(spin: Any) -> int:
@@ -107,6 +103,7 @@ class Tab:
             "Type glyph names separated by spaces, commas or slashes. "
             "Whole font overrides this list for renaming, deletion and clean-up.",
         )
+        self.targets = GlyphTargets(self.glyphs_field, studio.say)
         button(
             owner,
             glyphs,
@@ -142,8 +139,7 @@ class Tab:
             masters,
             "Edit bases of auto glyphs",
             False,
-            help="Allow anchor edits on glyphs used by automatic composites. "
-            "FontLab may rebuild those composites and change their anchors or locks.",
+            help=AUTO_BASES_HELP,
         )
         self.allow_bases.setVisible(self.WRITES)
         self.write_note = QtGui.QLabel("", owner)
@@ -153,7 +149,7 @@ class Tab:
         self.controls()
         if self.WRITES:
             hints.addWidget(QtGui.QLabel("Hinted layers are skipped.", owner), 1)
-            button(
+            remove = button(
                 owner,
                 hints,
                 "Remove PostScript hints",
@@ -161,6 +157,7 @@ class Tab:
                 "Removes PostScript hints from the listed glyphs in the chosen masters, "
                 "even when Whole font is selected. Each layer has its own Undo step.",
             )
+            self.targets.writes.append(remove)
             self.layout.addLayout(hints)
         self.table = fontui.glyph_table(list(self.COLUMNS), owner)
         set_help(
@@ -182,7 +179,7 @@ class Tab:
 
     # Shared state ----------------------------------------------------------
     def names(self) -> list[str]:
-        return _names(_text(self.glyphs_field))
+        return self.targets.names()
 
     def every_master(self) -> bool:
         return bool(self.WRITES and _on(self.all_masters))
@@ -192,7 +189,8 @@ class Tab:
 
     def use_selection(self) -> list[str]:
         names = self.studio.use_selection()
-        self.glyphs_field.setText(" ".join(names))
+        if not self.targets.load(names):
+            return []
         if names:
             self.studio.show_glyph(names[0])
             self.read_current(names)
@@ -251,14 +249,14 @@ class Tab:
             self.master_box.setCurrentIndex(studio.masters.index(studio.master))
         self.master_box.blockSignals(False)
         self._master_note()
-        if self.WRITES and studio.master and not self.records and self.names():
+        if self.WRITES and studio.master and not self.records and self.targets.valid and self.names():
             self.read_current(self.names())
         else:
             self.table.set_rows(self.records)
 
     def _master_changed(self) -> None:
         name = _get(self.master_box.currentText)
-        if name and name != self.studio.master:
+        if name and name != self.studio.master and self.targets.valid:
             self.studio.set_glyphs(self.names())
             self.studio.choose_master(name)
             self.studio._refresh()
@@ -347,13 +345,15 @@ class Tab:
             lambda: self.guard(lambda: self.preview(planner(), masters=masters())),
             preview_help + " The font stays unchanged.",
         )
-        button(
+        write = button(
             self.widget,
             layout,
             caption or action.capitalize(),
             lambda: self.guard(lambda: self.run(action, planner(), masters=masters())),
-            apply_help + " Skips hinted and automatic layers. Undo in one step.",
+            apply_help + " Skips hinted and automatic layers. The edit takes one Undo step. "
+            "Undo cannot restore anchors or locks on rebuilt automatic glyphs.",
         )
+        self.targets.writes.append(write)
 
 
 class PlaceTab(Tab):

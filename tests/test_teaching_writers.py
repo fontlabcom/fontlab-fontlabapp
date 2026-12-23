@@ -72,7 +72,7 @@ def test_metadata_lab_keeps_three_real_panels_and_refuses_unsaved_refresh(
     shell.tabs.setCurrentIndex(2)
     panels[2].family_field.setText("Edited")
     shell._run_action("refresh")
-    assert "discard staged edits" in shell.status.text()
+    assert "Apply or revert" in shell.status.text()
     with pytest.raises(RuntimeError, match="refused"):
         shell.close()
     assert shell.children[-1].panel is panels[2]

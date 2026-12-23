@@ -120,6 +120,9 @@ def test_steal_computed_zero_removes_record(four_slots: Any, kind: str) -> None:
     four_slots.snapshot.pairs["Regular"][key] = -70
     result = four_slots.module.run(250)
     assert result["value"] == 0
+    assert result["record"] == " · ".join(
+        ("@" if mode == "groupMode" else "") + name for name, mode in key
+    )
     assert four_slots.writes[0][0][1] == {"Regular": {key: None}}
 
 

@@ -230,6 +230,7 @@ def write(preview: dict) -> dict:
         ) from error
     return {
         "value": preview["value"],
+        "record": preview["record"],
         "changed": changed,
         "notices": preview["notices"],
     }
@@ -320,7 +321,7 @@ class StealPanel(Panel):
             "Match gaps",
             "Shows the kerning in font units that matches the gaps in the shown master. "
             "Apply changes the first pair’s most specific exception or uses classes where available. "
-            "A zero result removes that pair’s kerning.",
+            "Zero removes the entry shown under Pair to edit. Inherited kerning may still apply.",
             label=self.subtitle,
         )
         tool.shell.set_actions(
@@ -382,9 +383,8 @@ class StealPanel(Panel):
     def apply(self) -> None:
         result = self.stage.apply(float(get(self.height_edit.text)))
         if result["value"] == 0:
-            message = (
-                "Kerning removed." if result["changed"] else "No kerning to remove."
-            )
+            action = "Removed the entry for" if result["changed"] else "No entry for"
+            message = f"{action} {result['record']}. Inherited kerning may still apply."
         else:
             message = f"Kerning {'set to' if result['changed'] else 'unchanged at'} {result['value']} units."
         self.tool.say(message + " " + " ".join(result["notices"]))

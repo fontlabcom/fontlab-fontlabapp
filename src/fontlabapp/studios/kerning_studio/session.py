@@ -82,7 +82,7 @@ class Studio:
                 and self.master not in snapshot.masters
             ):
                 raise ValueError(
-                    f"The captured master {self.master} is missing; reopen this tool."
+                    f"The selected master {self.master} is missing. Reopen this tool."
                 )
             masters, native = {}, {}
             for name in snapshot.masters:

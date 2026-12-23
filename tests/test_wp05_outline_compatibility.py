@@ -6,7 +6,7 @@ import sys
 from types import SimpleNamespace as NS
 
 import pytest
-from _studio_qt import assert_tabs_fit, studio_qt  # noqa: F401
+from _studio_qt import assert_tabs_fit, replace_text, studio_qt  # noqa: F401
 from test_studio_outline_doctor import qt_doctor, font, same_small  # noqa: F401
 
 
@@ -100,7 +100,7 @@ def test_exact_compatible_conversion_and_staged_discard(compatibility, monkeypat
         for shape in layer.shapes:
             shape.transform = T()
     tab = app.shell.compatible_tab
-    tab.glyphs_field.setText("E")
+    replace_text(tab.glyphs_field, "E")
     before = app.package.layer("E", "Regular").shapes[0].contours[0].nodesCount
     calls = []
 
@@ -113,7 +113,7 @@ def test_exact_compatible_conversion_and_staged_discard(compatibility, monkeypat
     tab.preview_changes()
     app.shell.tabs.setCurrentIndex(1)
     app.shell._run_action("refresh")
-    assert "discard" in app.shell.status.text()
+    assert "Apply or revert" in app.shell.status.text()
     assert tab.apply_changes()
     assert (
         app.package.layer("E", "Regular").shapes[0].contours[0].nodesCount == before + 2

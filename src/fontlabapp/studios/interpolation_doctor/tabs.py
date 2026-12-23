@@ -17,7 +17,7 @@ from PythonQt import QtCore, QtGui
 
 from fontlabapp.qt.help import set_help
 
-from .._kerning_ui import button, check
+from .._kerning_ui import AUTO_BASES_HELP, HINTED_HELP, button, check
 from ..transform_studio.tabs import Tab, _combo, _get, _index, _on
 from .session import Doctor, Fix, Found
 
@@ -84,12 +84,12 @@ def _shared_help(owner: Any) -> None:
     set_help(
         owner.allow_bases,
         "Edit bases of auto glyphs anyway",
-        "Allows changes to base glyphs used by automatic composites. Check the rebuilt composites after applying the change.",
+        AUTO_BASES_HELP,
     )
     set_help(
         owner.allow_hinted,
         "Edit hinted layers anyway",
-        "Allows changes to layers with PostScript hints. Check the hints after converting lines to curves.",
+        HINTED_HELP,
     )
     set_help(
         _shared_button(owner, "remove_hints_button", -1),
@@ -370,13 +370,14 @@ class FixTab(Tab):
             lambda: self.guard(self.preview_fixes),
             help="Lists the outline changes needed to make the chosen glyphs compatible. Nothing is written yet.",
         )
-        button(
+        write = button(
             self.widget,
             actions,
             "Make compatible",
             lambda: self.guard(self.apply_fixes),
             help="Converts lines to cubic curves where another master has a cubic. Skips automatic layers and, by default, hinted layers. All changes form one Undo step.",
         )
+        self.targets.writes.append(write)
 
     def show_fixes(self, fixes: list[Fix]) -> None:
         self.records = fix_records(fixes)

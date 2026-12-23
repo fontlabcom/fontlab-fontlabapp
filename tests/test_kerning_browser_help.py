@@ -31,6 +31,7 @@ def test_browser_when_switching_views_then_help_and_preview_follow_selection(
     )
     studio_qt.owned.append(shell)
     assert_tabs_fit(shell)
+    assert "Your settings stay the same" in shell.refresh_button.statusTip()
     assert preview.text() == "/A/V"
     assert shell.tabs.count() == 6
     choices = {"Pairs": ["Stored pairs", "Missing pairs"]}

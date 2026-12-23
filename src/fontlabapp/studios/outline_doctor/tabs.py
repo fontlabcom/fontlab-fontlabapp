@@ -39,6 +39,11 @@ COMPATIBLE_HELP = (
     "Skips a glyph if the masters need different changes to nodes or contours. "
     "Choose All masters when the same change is needed throughout."
 )
+CONVERSION_HELP = (
+    "Skips glyphs without a selected layer. In each glyph’s first selected occurrence, "
+    "select nodes to limit the change to their contours. With no nodes selected, "
+    "all closed PostScript contours in that glyph are included."
+)
 CHECK_HELP = {
     "make_compatible": "Turns straight segments into cubic curves where other masters have curves, keeping the endpoints in place.",
     "open_contours": "Lists open contours and the gap between their ends in font units.",
@@ -50,8 +55,8 @@ CHECK_HELP = {
     "delete_close_points": "Merges the ends of short segments, leaving at least three on-curve nodes per closed contour.",
     "round_coordinates": "Snaps nodes and handles to a grid in the chosen masters.",
     "straighten_short_curves": "Replaces short, nearly straight cubic curves with lines between the end nodes.",
-    "curve_all_straights": "Turns lines into cubic curves and makes all on-curve nodes smooth. Select nodes to limit this to their contours, or leave all nodes unselected for every closed PostScript contour.",
-    "straighten_all_curves": "Removes handles to turn cubic curves into lines. Select nodes to limit this to their contours, or leave all nodes unselected for every closed PostScript contour.",
+    "curve_all_straights": "Turns lines into cubic curves and makes all on-curve nodes smooth. " + CONVERSION_HELP,
+    "straighten_all_curves": "Removes handles to turn cubic curves into lines. " + CONVERSION_HELP,
     "remove_overlap": "Merges overlapping contours within each element. Rebuilding the element can lose node and contour names and change its appearance.",
     "delete_small_contours": "Removes closed contours below the area limit. Open contours stay.",
     "delete_duplicate_contours": "Keeps the first copy of each closed contour. Reversed copies stay because they may cancel the fill.",
@@ -264,13 +269,14 @@ class FixTab(CheckTab):
             lambda: self.guard(self.preview_fix),
             help="Lists the proposed fixes in the chosen masters and shows the first glyph without changing it.",
         )
-        _button(
+        write = _button(
             self.widget,
             layout,
             "Apply",
             lambda: self.guard(self.apply_fix),
             help="Checks the listed glyphs again and fixes them in the chosen masters in one Undo step. Hinted layers are skipped unless you allow them.",
         )
+        self.targets.writes.append(write)
 
     def _kwargs(self) -> dict[str, Any]:
         return {"all_masters": self.every_master(), "compatible": self.keep_compatible(),

@@ -4,8 +4,6 @@
 
 from typing import Any
 
-from fontlabapp.qt.help import set_help
-
 from .. import TabSpec, _kerning_app, tabs
 from . import APP, register_tabs
 
@@ -59,12 +57,6 @@ def show(
         preview=preview,
         tab_titles=TAB_TITLES[:-1] if consolidated else None,
         specs=tuple(specs.values()),
-    )
-    set_help(
-        shell.refresh_button,
-        "Refresh",
-        "Reads kerning from the font again and updates the tables. "
-        "Your settings and the choice of glyphs stay the same.",
     )
     shell.set_about(
         "Source: https://github.com/fontlabcom/fontlab-fontlabapp\n"

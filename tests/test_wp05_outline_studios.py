@@ -161,7 +161,7 @@ def test_native_task_when_discard_then_refresh_and_inline_apply_safe(composition
     c = composition
     c.shell.preview_button.click()
     c.shell.refresh_button.click()
-    assert "discard staged" in c.shell.status.text()
+    assert "Apply or revert" in c.shell.status.text()
     c.task.discard()
     c.shell.refresh_button.click()
     assert "reload" in c.calls

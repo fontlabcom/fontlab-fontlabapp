@@ -57,6 +57,7 @@ class Tab:
         self.studio = studio
         self.widget = QtGui.QWidget()
         self.layout = QtGui.QVBoxLayout(self.widget)
+        self.action_buttons: list[Any] = []
         studio.views.append(self.refresh)
 
     def action(
@@ -67,7 +68,9 @@ class Tab:
             if hasattr(self.studio, "accepted")
             else "Changes the font immediately in one Undo step."
         )
-        _button(self.widget, layout, title, slot, help=f"{help} {when}")
+        self.action_buttons.append(
+            _button(self.widget, layout, title, slot, help=f"{help} {when}")
+        )
 
     def refresh(self) -> None:  # pragma: no cover - overridden
         pass
@@ -337,7 +340,8 @@ class TextPairsTab(PairTab):
     """Pairs From Text + Text Preview: type text, see and set its adjacent pairs."""
 
     def __init__(self, studio: Studio) -> None:
-        initial = "".join(f"/{name}" for name in studio.selection)
+        self.initial = tuple(studio.selection)
+        initial = "".join(f"/{name}" for name in self.initial)
         super().__init__(studio)
         row = QtGui.QHBoxLayout()
         self.text_field = field_row(
@@ -347,7 +351,8 @@ class TextPairsTab(PairTab):
             line_edit(self.widget, initial, "Type text or /A/V"),
             "Starts with up to 60 selected glyphs. Enter text or names such as /A/V and press Return. Spaces break pairs.",
         )
-        self.text = get(self.text_field.text)
+        self.text: str | None = None  # Use the original selection until the first edit.
+        self.text_field.textChanged.connect(self._edited)
         self.text_field.returnPressed.connect(lambda *args: self.show_text())
         _button(
             self.widget,
@@ -366,19 +371,32 @@ class TextPairsTab(PairTab):
             "Uses this value for every pair in the text on the selected master, including filtered rows. Class edits may affect other pairs.",
         )
 
+    def _edited(self, *args: Any) -> None:
+        self.text = ""
+        self.selected = None
+        self.refresh()
+
+    def refresh(self) -> None:
+        super().refresh()
+        for button in self.action_buttons:
+            button.setEnabled(bool(self.pairs))
+
     def show_text(self, text: str | None = None) -> None:
-        if text is None:
-            text = self.text_field.text
-            text = text() if callable(text) else text
-        self.text = text
-        self.preview_text(text)
+        if text is not None:
+            self.text_field.setText(text)
+        self.text = get(self.text_field.text)
+        self.preview_text(self.text)
         self.refresh()
 
     def rows(self) -> list[Pair]:
+        if self.text is None:
+            return model.text_pairs([self.initial])
         font = self.studio.font()
         if font is None or not self.text:
             return []
-        return model.text_pairs(model.parse_text(self.text, self.studio.cmap(font)))
+        return model.text_pairs(
+            model.parse_text(self.text, lambda: self.studio.cmap(font))
+        )
 
     def set_all(self) -> bool:
         value = self._value()

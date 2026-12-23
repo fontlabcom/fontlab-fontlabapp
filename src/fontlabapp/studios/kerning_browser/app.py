@@ -4,8 +4,6 @@
 
 from typing import Any
 
-from fontlabapp.qt.help import set_help
-
 from .. import TabSpec, _kerning_app, tabs
 from . import APP, register_tabs
 
@@ -77,11 +75,6 @@ def _show(
         font=font,
         preview=preview,
         specs=tuple(specs.values()),
-    )
-    set_help(
-        shell.refresh_button,
-        "Refresh",
-        "Reads kerning again and updates Energy for the current selection. Untick exceptions before refreshing their list.",
     )
     shell.set_about(
         "Source: https://github.com/fontlabcom/fontlab-fontlabapp\n"

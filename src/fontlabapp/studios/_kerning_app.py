@@ -14,6 +14,7 @@ from typing import Any
 
 import fontlabapp.fontui as fontui
 from fontlabapp.core.scripting import current_package
+from fontlabapp.qt.help import set_help
 from fontlabapp.studios import TabSpec, tabs
 
 from ._kerning import ERRORS, SHOWN_GLYPHS, Tool
@@ -71,8 +72,7 @@ def show(
                 shell.add_tab(spec)
         bind_actions(shell, tool)
         shell.set_about(
-            f"{title or app}\nChoose a task tab, review its rows, then apply its named action. "
-            "Refresh rereads the font and recalculates previews; controls are retained.\n"
+            f"{title or app}\n"
             "Source: https://github.com/fontlabcom/fontlab-fontlabapp\n"
             "Credits: FontLab App contributors; see package NOTICE and each tab source for licences."
         )
@@ -83,6 +83,16 @@ def show(
             from ._kerning_ui import follow_apply_help
 
             follow_apply_help(shell)
+            details = (
+                "Energy uses the current selection. Untick exceptions before refreshing their list."
+                if app == "Kerning Browser"
+                else "The selected glyphs stay the same."
+            )
+            set_help(
+                shell.refresh_button,
+                "Refresh",
+                f"Reads kerning again and updates the tables. Your settings stay the same. {details}",
+            )
             if tool.current and tool.preview is not None:
                 try:
                     names = tool.selected_names()[:SHOWN_GLYPHS]

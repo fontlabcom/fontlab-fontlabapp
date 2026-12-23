@@ -11,8 +11,7 @@ from fontlabapp.fontui import outline_generators_backends
 
 from .._kerning_ui import combo, get, spin
 from .._kerning_ui import row as form_row
-from ..transform_studio.native import snapshot
-from ._shared import PlanPanel, plural
+from ._shared import PlanPanel, layer_key, memberships, plural
 
 outline_generators = outline_generators_backends()
 
@@ -22,10 +21,6 @@ class EffectsPanel(PlanPanel):
 
     HEADERS = ("Glyph", "Master", "Contours or skip")
     TABLE_HELP = "Shows the contour count or why a layer will be skipped. Choose a row to see the original glyph on that master."
-    CONSENT_HELP = (
-        "Edit base glyphs even when FontLab will rebuild their automatic composites. "
-        "The composites can lose anchors and locks that Undo will not restore."
-    )
     CONSENT = outline_generators.selection_panel.BASES_TEXT
 
     def __init__(self, tool: Any, mode: str) -> None:
@@ -92,13 +87,13 @@ class EffectsPanel(PlanPanel):
         return (
             package.id,
             self.settings(),
+            memberships(package, {row.glyph.name for row in rows if not row.note}),
             tuple(
                 (
                     row.glyph.name,
                     row.master,
                     row.note,
-                    getattr(row.layer, "id", id(row.layer)),
-                    snapshot(row.layer) if row.layer is not None else None,
+                    layer_key(row.layer) if row.layer is not None else None,
                 )
                 for row in rows
             ),

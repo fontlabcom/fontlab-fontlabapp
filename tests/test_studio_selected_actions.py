@@ -128,17 +128,18 @@ def test_selected_panels_route_preview_apply_and_discard(current_pair, monkeypat
     monkeypatch.setattr(
         matching.stage,
         "apply",
-        lambda height: {"changed": False, "value": 0, "notices": []},
+        lambda height: {"changed": False, "value": 0, "record": "A · V", "notices": []},
     )
     matching.apply()
-    assert "No kerning to remove." in shell.status.text()
+    assert "No entry for A · V" in shell.status.text()
     monkeypatch.setattr(
         matching.stage,
         "apply",
-        lambda height: {"changed": True, "value": 0, "notices": []},
+        lambda height: {"changed": True, "value": 0, "record": "A · V", "notices": []},
     )
     matching.apply()
-    assert "Kerning removed." in shell.status.text()
+    assert "Removed the entry for A · V" in shell.status.text()
+    assert "Inherited kerning may still apply" in shell.status.text()
 
 
 @pytest.mark.parametrize(

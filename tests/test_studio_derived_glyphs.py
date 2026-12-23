@@ -154,6 +154,13 @@ def opened(studio_qt, monkeypatch):  # noqa: F811
     import fontlabapp.glyphs.creation as creation
 
     layer_type, package_type = t14.Layer, t14.Package
+    monkeypatch.setattr(t14.Contour, "closed", True, raising=False)
+    included = t14.Shape.includesList.fget
+    monkeypatch.setattr(
+        t14.Shape,
+        "includesList",
+        property(lambda shape: included(shape) if shape.isComponent else ()),
+    )
     monkeypatch.setattr(layer_type, "anchors", (), raising=False)
     monkeypatch.setattr(layer_type, "recipe", "", raising=False)
     monkeypatch.setattr(
@@ -323,6 +330,10 @@ def opened(studio_qt, monkeypatch):  # noqa: F811
             title: view.__self__
             for title, view in zip(studio.TAB_TITLES, app.tool.views)
         }
+        # Direct panel tests below exercise tasks after their first visit.
+        for panel in app.panels.values():
+            if panel.package is None:
+                panel.reload_view()
         app.before = shapes(pkg)
         return app
 

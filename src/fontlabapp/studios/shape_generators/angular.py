@@ -125,9 +125,9 @@ class AngularPanel(services.lifecycle.Owned):
         set_help(
             self.restore,
             "Restore opening paths",
-            "Returns a single glyph to its original first-master outlines and ends "
-            "this session. The colour mark stays. After processing several glyphs, "
-            "use Edit > Undo instead.",
+            "Restore requires exactly one selected occurrence. It restores the original "
+            "first-master outlines, keeps the colour mark and ends the session. "
+            "After processing multiple occurrences, use Edit > Undo.",
         )
         self.connect(self.restore.clicked, lambda *args: self.run(self.cancel))
         self.connect(self.plane.textChanged, lambda *args: self.invalidate())

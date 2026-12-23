@@ -94,8 +94,8 @@ def show(
             "Medial ra": "Creates medial ra variants in every master. "
             "Each new glyph takes one Undo step, then all the outlines take one more.",
             "Angularizzle": "Replaces first-master outlines with straight segments and marks those layers in one Undo step. "
-            "For a single glyph each pass starts from the original selected layer. "
-            "A batch uses first-master outlines and ends the session.",
+            "With exactly one selected occurrence, each pass starts from the original selected layer and you can Restore. "
+            "Multiple occurrences, even of the same glyph, use first-master outlines and end the session.",
             "Comb": "Replaces the listed ribbons with strips in one Undo step. "
             "The strips have new nodes.",
             "Sandblast": "Cuts the listed holes in the selected glyphs in one Undo step. "

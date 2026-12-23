@@ -362,12 +362,18 @@ def test_shell_when_actions_then_staged_refresh_and_unaccepted_apply_refused(stu
         ready=lambda: state["ready"],
     )
     app.refresh_button.click()
-    assert seen == [] and "staged" in app.status.text()
+    assert (
+        seen == []
+        and app.status.text() == "Apply or revert your edits before refreshing."
+    )
     app.preview_button.click()
     app.apply_button.click()
     assert seen == ["preview"] and not app.apply_button.isEnabled()
     app._run_action("apply")
-    assert seen == ["preview"] and "accepted" in app.status.text()
+    assert (
+        seen == ["preview"]
+        and app.status.text() == "Preview again after changing the settings or font."
+    )
     state.update(dirty=False, ready=True)
     app.refresh_button.click()
     app.apply_button.click()

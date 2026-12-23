@@ -24,6 +24,15 @@ MODULES = (
 )
 
 
+def replace_text(field: QtWidgets.QLineEdit, text: str) -> None:
+    """Replace a line edit as the user would, emitting textEdited."""
+    field.selectAll()
+    if text:
+        field.insert(text)
+    else:
+        field.backspace()
+
+
 def assert_tabs_fit(shell):
     """The opening splitter must leave room for every tab, without scroll arrows."""
     bar = shell.tabs.tabBar()

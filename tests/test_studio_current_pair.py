@@ -179,7 +179,7 @@ def test_current_pair_panel_when_preview_applied_then_bottom_actions_use_capture
     shell.preview_button.click()
     assert panel.grid.rows[0].layer == "Light" and panel.stage.ready()
     shell.refresh_button.click()
-    assert panel.stage.ready() and "discard staged" in shell.status.text()
+    assert panel.stage.ready() and "Apply or revert" in shell.status.text()
     shell.apply_button.click()
     assert f.kerns["Light"].values[f.names[0], f.names[1]] == -250
     calls = []

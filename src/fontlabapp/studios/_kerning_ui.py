@@ -25,6 +25,14 @@ from fontlabapp.qt.help import set_help
 
 from ._kerning import ERRORS, Tool
 
+AUTO_BASES_HELP = (
+    "Allows changes to bases of automatic glyphs. FontLab rebuilds those glyphs "
+    "and Undo cannot restore their previous anchors and locks."
+)
+HINTED_HELP = (
+    "Edit layers with PostScript or TrueType hints without removing the hints. "
+    "Check the hints afterwards. Remove PostScript hints affects only PostScript hints."
+)
 NUMBER_WIDTH = 72  # a field for one number, px
 SPIN_WIDTH = 110  # a spin box with its unit, px
 SCOPE_HELP = (
@@ -161,6 +169,52 @@ def line_edit(
     return helped(edit, title, help)
 
 
+class GlyphTargets:
+    """Keep the original Font window selection until the glyph field is edited."""
+
+    LIMIT = 2**31 - 1
+    ERROR = "The glyph list does not match the selection. Writing is disabled. Edit the list or use the font selection again."
+
+    def __init__(self, field: Any, say: Callable[[str], None]) -> None:
+        self.field = field
+        self.say = say
+        self.writes: list[Any] = []
+        self.original: list[str] | None = None
+        self.valid = True
+        field.setMaxLength(self.LIMIT)
+        field.textEdited.connect(self._edited)
+        field.textChanged.connect(lambda *args: self._check())
+
+    def load(self, names: Sequence[str]) -> bool:
+        self.original = list(names)
+        self.field.setMaxLength(self.LIMIT)
+        self.field.setText(" ".join(names))
+        return self._check()
+
+    def _edited(self, *args: Any) -> None:
+        self.original = None
+
+    def _parsed(self) -> list[str]:
+        return str(get(self.field.text)).replace("/", " ").replace(",", " ").split()
+
+    def _check(self) -> bool:
+        valid = get(self.field.maxLength) == self.LIMIT and (
+            self.original is None or self._parsed() == self.original
+        )
+        if valid != self.valid:
+            self.valid = valid
+            for button in self.writes:
+                button.setEnabled(valid)
+        if not valid:
+            self.say(self.ERROR)
+        return valid
+
+    def names(self) -> list[str]:
+        if not self._check():
+            raise ValueError(self.ERROR)
+        return list(self.original) if self.original is not None else self._parsed()
+
+
 def number_field(
     owner: Any, layout: Any, text: str, placeholder: str = "", help: str = ""
 ) -> Any:
@@ -184,7 +238,7 @@ def apply_help(shell: Any) -> None:
         "Remove ticked": "Deletes the ticked exceptions in the masters shown. The class pairs remain in place.",
         "Apply kerning": "Sets the previewed kerning for the selected pair in its master. Class changes affect all members.",
         "Delete in all masters": "Removes the previewed pairs across all masters, including filtered rows. Keeps more specific exceptions.",
-        "Apply matched gap": "Changes kerning for the first selected pair in the shown master. A zero result removes its kerning.",
+        "Apply matched gap": "Changes kerning for the first selected pair in the shown master. Zero removes the entry shown under Pair to edit. Inherited kerning may still apply.",
         "Apply pairs": "Writes every edited cell to its master. Clearing a cell removes the pair there.",
     }.get(title, "Applies the previewed changes to the font.")
     set_help(
@@ -252,7 +306,10 @@ class Panel:
         """The originals' master scope combo: current master first (the default), then all."""
         box = combo(self.widget, [], self.contain(self.refresh))
         self.scope_plain = plain
-        row(self.widget, layout, title, box, SCOPE_HELP)
+        help = SCOPE_HELP
+        if self.tool.app == "Kerning Studio":
+            help = "Choose the master shown here or all masters. Refresh uses the master selected in Glyph pairs, which can differ from the font’s active master."
+        row(self.widget, layout, title, box, help)
         return box
 
     def fill_scope(self, box: Any) -> None:

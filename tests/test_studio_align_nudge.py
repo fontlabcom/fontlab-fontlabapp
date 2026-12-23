@@ -22,7 +22,7 @@ from _contour_fakes import (
     hint_counts,
     square,
 )
-from _studio_qt import studio_qt  # noqa: F401 - fixture
+from _studio_qt import replace_text, studio_qt  # noqa: F401 - fixture
 
 PKG = "fontlabapp.studios.align_nudge"
 TABS = f"{PKG}.tabs"
@@ -405,7 +405,7 @@ def test_align_tab_when_preview_then_ghost_then_apply_labelled(ss):
 def test_nudge_tab_when_defaults_then_y_ten(ss):
     t = tab(ss, 1)
     assert (t.dx.value(), t.dy.value()) == (0, 10)
-    t.glyphs_field.setText("T")
+    replace_text(t.glyphs_field, "T")
     click(t, "Preview nudge")
     assert ss.commits == [] and overlays(ss)[-1] is not None
     click(t, "Nudge")
@@ -414,7 +414,7 @@ def test_nudge_tab_when_defaults_then_y_ten(ss):
 
 def test_overlap_tab_when_masters_then_each_italic_angle(ss):
     t = tab(ss, 2)
-    t.glyphs_field.setText("T")
+    replace_text(t.glyphs_field, "T")
     t.all_masters.setChecked(True)
     click(t, "Preview overlap")
     assert ss.commits == []
@@ -425,14 +425,14 @@ def test_overlap_tab_when_masters_then_each_italic_angle(ss):
         [("T", "Regular"), ("T", "Bold")],
         ["T"],
     )
-    t.glyphs_field.setText("A")
+    replace_text(t.glyphs_field, "A")
     click(t, "Overlap")
     assert "no change" in ss.shell.status.text()
 
 
 def test_simplify_tab_when_all_masters_then_preview_master_selection_drives(ss):
     t = tab(ss, 3)
-    t.glyphs_field.setText("A")
+    replace_text(t.glyphs_field, "A")
     t.all_masters.setChecked(True)
     click(t, "Preview simplification")
     assert ss.commits == []
@@ -442,7 +442,7 @@ def test_simplify_tab_when_all_masters_then_preview_master_selection_drives(ss):
         [("A", "Regular"), ("A", "Bold")],
         ["A"],
     )
-    t.glyphs_field.setText("Nope")
+    replace_text(t.glyphs_field, "Nope")
     click(t, "Simplify")
     assert "Nope" in ss.shell.status.text()
 
@@ -479,7 +479,7 @@ def test_simplify_tab_when_compatible_then_holds_back_incompatible_or_partial_sc
         masters=["Regular"],
     )
     t = tab(ss, 3)
-    t.glyphs_field.setText("R")
+    replace_text(t.glyphs_field, "R")
     before = len(ss.commits)
     click(t, "Simplify")
     assert len(ss.commits) == before, "R only exists in one master: held back"
@@ -487,7 +487,7 @@ def test_simplify_tab_when_compatible_then_holds_back_incompatible_or_partial_sc
         ("Regular", tabs.DIFFER_NOTE),
         ("Bold", missing),
     ]
-    t.glyphs_field.setText("A")
+    replace_text(t.glyphs_field, "A")
     t.all_masters.setChecked(False)
     click(t, "Simplify")
     assert len(ss.commits) == before and [r.note for r in ss.studio.rows] == [
@@ -573,6 +573,6 @@ def test_tabs_when_opened_then_selection_and_help_on_every_page(ss):
     for view in ss.studio.views:
         assert view.__self__.glyphs_field.text() == "A"
     first = tab(ss, 0)
-    first.glyphs_field.setText("O")
+    replace_text(first.glyphs_field, "O")
     ss.studio.reload()
     assert first.names() == ["O"]
