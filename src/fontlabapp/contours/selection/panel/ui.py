@@ -23,7 +23,7 @@ import fontlabapp.core.scripting as scripting  # noqa: PLR0402 - the package __g
 from fontlabapp import _native
 from fontlabapp.masters.layers.writer import plural
 from fontlabapp.contours.selection.panel.model import BASES_TEXT, MAX_NAMES, MAX_ROWS
-from fontlabapp.qt.compact import panel_footer, panel_root
+from fontlabapp.qt.compact import _pack_form, panel_footer, panel_root
 from fontlabapp.qt.help import panel_help
 
 QtCore, QtGui = _native("PythonQt").QtCore, _native("PythonQt").QtGui
@@ -114,6 +114,7 @@ class SelectionPanel(QtGui.QDialog):
             self.status, (self.selection_button,), self.apply_button, self.close_button
         )
         root.addLayout(footer)
+        _pack_form(self.grid)
         panel_help(self)
         self.watch(self.selection_button.clicked, self.reselect)
         self.watch(self.apply_button.clicked, self.apply)
@@ -204,9 +205,13 @@ class SelectionPanel(QtGui.QDialog):
         visible = self.rows[:MAX_ROWS]
         self.table.setRowCount(len(visible))
         for number, row in enumerate(visible):
+            ready = self.is_ready(row)
             for column, text in enumerate(self.cells(row)):
-                item = QtGui.QTableWidgetItem(text)
-                if self.ALIGN and column and self.is_ready(row):
+                note = self.ALIGN and column and not ready and text
+                item = QtGui.QTableWidgetItem("Skipped" if note else text)
+                if note:
+                    item.setToolTip(text)
+                if self.ALIGN and column and ready:
                     item.setTextAlignment(
                         int(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter)
                     )

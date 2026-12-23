@@ -1,7 +1,7 @@
 # this_file: tests/test_fontui_table.py
 """GlyphTable on real offscreen Qt: sorting, resizing, filtering and the selection signal."""
 
-from _studio_qt import studio_qt  # noqa: F401 - fixture
+from _studio_qt import isolated_studio_modules, studio_qt  # noqa: F401 - fixture
 
 ROWS = [("B", "Regular", (20,)), ("A", "Regular", (100,)), ("C", "Bold", (3,))]
 
@@ -99,3 +99,30 @@ def test_table_when_layer_column_then_layer_is_second_cell_and_values_follow(stu
 def test_table_when_no_layer_column_then_layer_stays_hidden(studio_qt):  # noqa: F811
     table = make(studio_qt)
     assert table.model.item(0, 1).text() == "20", "values fill the column after Glyph"
+
+
+def test_table_when_numbers_and_notes_then_align_values_and_expose_full_note(studio_qt):  # noqa: F811
+    qt = studio_qt.QtCore.Qt
+    table = studio_qt.modules.table.GlyphTable(["Glyph", "LSB", "RSB", "Width", "Note"])
+    studio_qt.owned.append(table)
+    note = "Skipped because this layer contains PostScript hints."
+    table.set_rows([("123", None, ("-5 -> 10", "0.5", 605, note))])
+    for column in (1, 2, 3):
+        assert table.model.item(0, column).textAlignment() & qt.AlignRight
+    assert not table.model.item(0, 0).textAlignment() & qt.AlignRight
+    assert table.model.item(0, 4).toolTip() == note
+
+
+def test_sort_item_when_kerning_value_or_reason_then_align_or_show_tip(
+    studio_qt,  # noqa: F811
+    isolated_studio_modules,  # noqa: F811
+):
+    from fontlabapp.studios._kerning_ui import SortItem
+
+    assert SortItem("-22").textAlignment() & studio_qt.QtCore.Qt.AlignRight
+    assert SortItem("Missing group").toolTip() == "Missing group"
+
+
+def test_table_when_spacing_comparison_is_a_percentage_then_right_aligned(studio_qt):  # noqa: F811
+    table = make(studio_qt, [("A", "Regular", ("50.0%",))])
+    assert table.model.item(0, 1).textAlignment() & studio_qt.QtCore.Qt.AlignRight

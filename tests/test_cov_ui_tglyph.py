@@ -56,6 +56,8 @@ def tg_mod(monkeypatch):
         monkeypatch.delitem(sys.modules, name, raising=False)
         fq._forget_on_parent(name, monkeypatch)
     handle.qt.QtGui.QPainter = Painter
+    metrics = SimpleNamespace(ascent=10, descent=3, width=lambda text: 6 * len(text))
+    monkeypatch.setattr(fq.FakeWidget, "fontMetrics", metrics, raising=False)
     monkeypatch.setattr(fq, "SIGNALS", fq.SIGNALS | {"returnPressed"})
     monkeypatch.setattr(fq, "RECORDED_METHODS", fq.RECORDED_METHODS | EXTRA_METHODS)
     for name, flag in MODIFIERS.items():

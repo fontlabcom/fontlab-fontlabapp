@@ -260,7 +260,7 @@ def fingerprint(entries: list[Any]) -> tuple:
 
 
 def live_fingerprint(package: Any, entries: list[Any]) -> tuple | None:
-    """The same snapshot re-read from ``package`` by name; None when a glyph or layer is gone."""
+    """Read the live metrics, refusing missing or replaced target layers."""
     rows = []
     for entry in entries:
         glyph = package.findName(entry.glyph.name)
@@ -271,6 +271,10 @@ def live_fingerprint(package: Any, entries: list[Any]) -> tuple | None:
         )
         if layer is None:
             return None
+        if layer is not entry.layer:
+            native_id = getattr(layer, "id", None)
+            if native_id is None or native_id != getattr(entry.layer, "id", None):
+                return None
         rows.append((entry.glyph.name, entry.master, *state(layer)))
     return tuple(rows)
 

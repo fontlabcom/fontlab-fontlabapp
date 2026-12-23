@@ -130,6 +130,16 @@ class Spin(Widget):
 class Item:
     def __init__(self, text=""):
         self.text, self.foreground = text, None
+        self.alignment, self.tooltip = None, ""
+
+    def setTextAlignment(self, flags):
+        self.alignment = flags
+
+    def setText(self, text):
+        self.text = text
+
+    def setToolTip(self, text):
+        self.tooltip = text
 
     def setForeground(self, brush):
         self.foreground = brush
@@ -184,7 +194,7 @@ def fake_qt():
         QHeaderView=NS(Stretch=0, ResizeToContents=1),
     )
     core = NS(
-        Qt=NS(AlignRight=2, ScrollBarAlwaysOff=3),
+        Qt=NS(AlignRight=2, AlignVCenter=128, ScrollBarAlwaysOff=3),
         QPointF=lambda x, y: NS(x=lambda: x, y=lambda: y),
         QDateTime=NS(currentDateTimeUtc=lambda: "UTC"),
     )
@@ -388,6 +398,7 @@ def test_panel_when_planned_then_preview_status_and_one_undo_apply(env):
     state.package, state.names = font(a), ["a"]
     panel = shift_panel(module)()
     assert panel.subtitle.text == "1 glyph: a"
+    assert panel.table.cells[0, 2].alignment == 130
     assert panel.table.texts() == [
         ["a · Light", "top", "1, 2", "11, 2"],
         ["a · Light", "bottom", "3, 4", "13, 4"],
@@ -447,7 +458,8 @@ def test_panel_when_glyph_owns_auto_layer_then_blocked_row_first(env):
     state.facts = history.auto_facts([("a", True, ())])
     panel = shift_panel(module)()
     rows = panel.table.texts()
-    assert rows[0] == ["a", "blocked", "", "has auto layers"]
+    assert rows[0] == ["a", "blocked", "", "Blocked"]
+    assert panel.table.cells[0, 3].tooltip == "has auto layers"
     assert panel.table.cells[0, 3].foreground.color().value == "#d33"
     assert "a: has auto layers" in panel.status.text and not panel.apply_button.enabled
 

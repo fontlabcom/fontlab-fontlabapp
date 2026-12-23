@@ -277,6 +277,10 @@ class Studio:
         except (ValueError, KeyError, TypeError, TimeoutError, RuntimeError) as error:
             self.say(f"{APP}: {error}")
             return False
+        return self._write(action, rows, allow_bases=allow_bases)
+
+    def _write(self, action: str, rows: Sequence[Row], *, allow_bases: bool) -> bool:
+        """Write the checked rows without recalculating the plan after acceptance."""
         pending = [row for row in rows if row.plan is not None and row.plan.changed]
         skipped = [row.note for row in rows if row.plan is None and row.note]
         if not pending:

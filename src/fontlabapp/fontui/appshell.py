@@ -68,14 +68,28 @@ _FOOTER = (
 )
 
 
+def _main_window() -> Any:
+    """A parentless studio has no useful screen of its own before show()."""
+    try:
+        from fontlab import MainWindow
+    except ImportError:
+        return None
+    return MainWindow()
+
+
 def available_geometry(widget: Any) -> Any:
-    """The available screen rectangle for ``widget`` (Qt 5 desktop or Qt 6 screen)."""
+    """The available rectangle on the widget's screen, or the primary screen."""
     screen = getattr(widget, "screen", None)
-    current = screen() if callable(screen) else None
+    current = screen() if callable(screen) else screen
     if current is not None:
         # FontLab 9 for Windows exposes QScreen.availableGeometry as a QRect value.
         return value(current, "availableGeometry")
-    return QtGui.QApplication.desktop().availableGeometry(widget)
+    if hasattr(QtGui.QApplication, "desktop"):
+        desktop = QtGui.QApplication.desktop()
+        if widget is None:
+            return desktop.availableGeometry()
+        return desktop.availableGeometry(widget)
+    return value(value(QtGui.QApplication, "primaryScreen"), "availableGeometry")
 
 
 def _offers(actions: dict[str, Any], name: str) -> bool:
@@ -395,7 +409,10 @@ class AppShell(Owned):
 
     def show(self) -> None:
         """First fit the window to its content; later only keep it on the screen."""
-        area = available_geometry(self.widget)
+        anchor = self.widget
+        if not self._shown and value(self.widget, "parentWidget") is None:
+            anchor = _main_window()
+        area = available_geometry(anchor)
         self.widget.setWindowTitle(self.title)
         first, self._shown = not self._shown, True
         if first:
@@ -413,9 +430,14 @@ class AppShell(Owned):
             focus_first(self.widget)
 
     def _first_size(self, area: Any) -> None:
-        """Panel look, then the size the content asks for, at most the screen shares."""
+        """Fit the content within the screen limits.
+
+        A standalone studio floats above document windows like FontLab's
+        MetricsPanel and WidgetTTH, which also use Qt::Tool. On macOS these
+        panels hide when FontLab loses focus and have no zoom button.
+        Task dialogs such as Merge Layers use Qt::Dialog instead.
+        """
         if value(self.widget, "parentWidget") is None:
-            # Like FontLab's own panels: above the Font and Glyph windows and the docks.
             self.widget.setWindowFlags(QtCore.Qt.Tool)
         polish(self.widget)
         self.layout.activate()

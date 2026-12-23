@@ -172,10 +172,11 @@ class Geometry:
     height: float
     row_height: float
     origins: tuple[tuple[float, float], ...]  # (x, baseline) per cell, pixels
+    top_margin: float = MARGIN
 
     def row_top(self, row: int) -> float:
         """Return the top pixel of ``row``."""
-        return MARGIN + row * self.row_height
+        return self.top_margin + row * self.row_height
 
 
 def _number(value: float | None) -> str:
@@ -593,8 +594,10 @@ class TMetricsModel:
         """Return the number of rows (0 without cells)."""
         return max((c.row for c in self.cells), default=-1) + 1
 
-    def geometry(self, viewport_width: float = 0.0) -> Geometry:
-        """Map cells to pixels for a canvas at least ``viewport_width`` wide.
+    def geometry(
+        self, viewport_width: float = 0.0, viewport_height: float = 0.0
+    ) -> Geometry:
+        """Centre the rows vertically when they fit in the viewport.
 
         RTL rows are right-aligned; LTR rows start at the left margin.
         """
@@ -602,6 +605,9 @@ class TMetricsModel:
         scale = max(float(self.settings.size), 1.0) / metrics.upm
         row_height = (metrics.top - metrics.bottom) * scale + ROW_GAP
         row_widths = [0.0] * max(self.rows, 1)
+        content_height = len(row_widths) * row_height - ROW_GAP
+        height = max(viewport_height, content_height + 2 * MARGIN)
+        top = (height - content_height) / 2
         for c in self.cells:
             row_widths[c.row] = max(row_widths[c.row], c.x + c.width + max(c.kern, 0.0))
         width = max(viewport_width, max(row_widths) * scale + 2 * MARGIN)
@@ -612,10 +618,9 @@ class TMetricsModel:
                 if self.settings.direction == "ltr"
                 else width - MARGIN - row_widths[c.row] * scale
             )
-            baseline = MARGIN + c.row * row_height + metrics.top * scale
+            baseline = top + c.row * row_height + metrics.top * scale
             origins.append((left + c.x * scale, baseline))
-        height = 2 * MARGIN + max(self.rows, 1) * row_height - ROW_GAP
-        return Geometry(scale, width, height, row_height, tuple(origins))
+        return Geometry(scale, width, height, row_height, tuple(origins), top)
 
     def cell_at(self, geometry: Geometry, x: float, y: float) -> int | None:
         """Return the cell index under pixel ``(x, y)``, or None."""

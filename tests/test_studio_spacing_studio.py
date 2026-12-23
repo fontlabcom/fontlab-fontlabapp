@@ -1301,6 +1301,7 @@ def test_wp03_preview_failure_discards_old_plan_and_revert_keeps_controls(ss):
     side.lsb_field.setText("5")
     ss.shell.preview_button.click()
     side.staged.revert()
+    assert not ss.shell.apply_button.isEnabled()
     assert side.lsb_field.text() == "5" and side.table.rows == []
     assert not side.staged.ready()
     ss.shell.refresh_button.click()
@@ -1960,3 +1961,113 @@ def test_window_when_opened_then_every_control_has_short_help_and_selection_is_s
     app._open_selection(studio)
     for index in range(3):
         assert tab(ss, index).glyphs_field.text().split() == ["H", "O"]
+
+
+@pytest.mark.parametrize(
+    "index", [0, 1, 2], ids=["sidebearings", "reference", "italic"]
+)
+def test_take_selection_when_same_glyph_then_drop_preview_and_disable_apply(ss, index):
+    from PySide6.QtWidgets import QPushButton
+
+    ss.shell.tabs.setCurrentIndex(index)
+    panel = tab(ss, index)
+    ss.studio._selection = lambda: ["H"]
+    panel.glyphs_field.setText("H")
+    if index == 1:
+        panel.reference_field.setText("O")
+        panel.offset_field.setText("5")
+    else:
+        panel.lsb_field.setText("5")
+    ss.shell.preview_button.click()
+    assert ss.shell.apply_button.isEnabled()
+    if index == 0:
+        assert panel.table.rows[0].values[0] == "50 → 55"
+    next(
+        b
+        for b in panel.widget.findChildren(QPushButton)
+        if b.text() == "Use font selection"
+    ).click()
+    assert panel.table.rows[0].values == ("50", "50", "600", "")
+    assert panel.staged.request is panel.staged.accepted is None
+    assert not ss.shell.apply_button.isEnabled()
+    ss.shell.apply_button.click()
+    assert ss.commits == [] and ss.pkg.log == []
+
+
+@pytest.mark.parametrize("reference", ["", "absent"])
+def test_compare_when_replacing_preview_then_disable_apply_even_on_error(ss, reference):
+    ss.shell.tabs.setCurrentIndex(1)
+    panel = tab(ss, 1)
+    panel.glyphs_field.setText("H")
+    panel.reference_field.setText("O")
+    panel.compare_glyph.setText(reference)
+    ss.shell.preview_button.click()
+    assert ss.shell.apply_button.isEnabled()
+    assert bool(panel.compare()) == (not reference)
+    assert panel.staged.request is panel.staged.accepted is None
+    assert not ss.shell.apply_button.isEnabled()
+    assert ss.commits == []
+
+
+def test_apply_when_filter_hides_spacing_targets_then_requires_all_rows(ss):
+    side = tab(ss, 0)
+    side.glyphs_field.setText("H O")
+    side.lsb_field.setText("5")
+    ss.shell.preview_button.click()
+    side.table.filter_box.setText("H")
+    assert side.table.proxy.rowCount() == 1
+    assert not ss.shell.apply_button.isEnabled()
+    with pytest.raises(ValueError, match="Preview"):
+        side.staged.apply()
+    assert ss.commits == []
+    side.table.filter_box.clear()
+    assert ss.shell.apply_button.isEnabled()
+
+
+def test_show_current_when_called_after_preview_then_invalidate_rows(ss):
+    side = tab(ss, 0)
+    side.glyphs_field.setText("H")
+    side.lsb_field.setText("5")
+    ss.shell.preview_button.click()
+    assert side.staged.ready()
+    side.show_current(["H"])
+    assert side.staged.request is side.staged.accepted is None
+    assert not ss.shell.apply_button.isEnabled()
+
+
+def test_apply_when_rechecking_preview_then_write_only_the_checked_plan(ss):
+    side = tab(ss, 0)
+    side.glyphs_field.setText("H")
+    side.lsb_field.setText("5")
+    layer = ss.pkg.findName("H").findLayer("Regular")
+    reads = []
+
+    def users(package):
+        reads.append(package)
+        if len(reads) == 3:
+            object.__setattr__(layer, "advanceWidth", 610)
+        return {}
+
+    ss.studio._users = users
+    ss.shell.preview_button.click()
+    assert side.table.rows[0].values[2] == "600 → 605"
+    ss.shell.apply_button.click()
+    assert layer.advanceWidth == 605
+    assert len(ss.commits) == 1 and len(reads) == 2
+
+
+def test_apply_when_layer_replaced_during_recheck_then_refuse_before_history(ss):
+    side = tab(ss, 0)
+    side.glyphs_field.setText("H")
+    side.lsb_field.setText("5")
+    ss.shell.preview_button.click()
+
+    def users(package):
+        package.glyphs["H"]._layers["Regular"] = Layer(
+            package.log, "H", "Regular", 50, 550, 600
+        )
+        return {}
+
+    ss.studio._users = users
+    ss.shell.apply_button.click()
+    assert ss.commits == [] and "changed since preview" in ss.shell.status.text()

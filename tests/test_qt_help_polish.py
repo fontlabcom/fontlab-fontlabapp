@@ -190,11 +190,14 @@ def test_polish_when_table_then_header_left_capped_with_tooltip_and_tool_widths_
     assert tip == model.headerData(1, QtCore.Qt.Horizontal)
 
 
-def test_polish_when_sortable_table_opens_then_a_comes_first(gui):
+def test_polish_when_table_explicitly_ascending_then_a_comes_first(gui):
+    from PythonQt import QtCore
+
     window, _, table = big_window(gui)
     table.setItem(0, 0, gui.QTableWidgetItem("B"))
     table.setItem(1, 0, gui.QTableWidgetItem("A"))
     table.setSortingEnabled(True)
+    table.sortByColumn(0, QtCore.Qt.AscendingOrder)
     polish.polish(window)
     assert [table.item(row, 0).text() for row in (0, 1)] == ["A", "B"]
 
@@ -224,4 +227,90 @@ def test_panel_footer_when_built_then_secondary_left_main_and_close_right(
     assert lefts == sorted(lefts) and lefts[1] > 250
     assert root.contentsMargins().left() == compact.MARGIN
     assert root.itemAt(0).widget() is note and note.wordWrap()
+    window.close()
+
+
+def test_polish_when_grid_has_two_gaps_then_preserves_both(gui):
+    window = gui.QWidget()
+    grid = gui.QGridLayout(window)
+    grid.setHorizontalSpacing(6)
+    grid.setVerticalSpacing(4)
+    polish.polish(window)
+    assert (grid.horizontalSpacing(), grid.verticalSpacing()) == (6, 4)
+
+
+def test_polish_when_step_fails_repeatedly_then_warns_once_by_name(caplog):
+    def broken_step():
+        raise RuntimeError("no binding")
+
+    for _ in range(2):
+        polish._try(broken_step)
+    assert [(r.levelname, r.message) for r in caplog.records] == [
+        ("WARNING", "polish: broken_step skipped: no binding")
+    ]
+
+
+def test_polish_when_table_explicitly_descending_then_preserves_order(gui):
+    from PythonQt import QtCore
+
+    window, _, table = big_window(gui)
+    table.setItem(0, 0, gui.QTableWidgetItem("A"))
+    table.setItem(1, 0, gui.QTableWidgetItem("B"))
+    table.setSortingEnabled(True)
+    table.sortByColumn(0, QtCore.Qt.DescendingOrder)
+    polish.polish(window)
+    assert [table.item(row, 0).text() for row in (0, 1)] == ["B", "A"]
+
+
+def test_panel_when_fixed_controls_then_field_stays_next_to_label(gui, studio_qt):  # noqa: F811
+    window = gui.QWidget()
+    root, _ = compact.panel_root(window)
+    form = gui.QGridLayout()
+    root.addLayout(form)
+    label, field = gui.QLabel("Move by"), gui.QDoubleSpinBox()
+    field.setMaximumWidth(160)
+    form.addWidget(label, 0, 0)
+    form.addWidget(field, 0, 1)
+    form.addWidget(gui.QCheckBox("Also edit bases of automatic composites"), 1, 1)
+    compact._pack_form(form)
+    window.resize(600, 150)
+    window.show()
+    studio_qt.app.processEvents()
+    assert field.x() - label.x() <= label.sizeHint().width() + 6
+    window.close()
+
+
+def test_polish_when_layout_deleted_then_other_layouts_still_compacted(gui):
+    window = gui.QWidget()
+    stale, live = gui.QHBoxLayout(), gui.QGridLayout(window)
+    stale.deleteLater()
+    from PythonQt import QtCore
+
+    QtCore.QCoreApplication.sendPostedEvents(stale, QtCore.QEvent.DeferredDelete)
+    live.setSpacing(12)
+    owner = SimpleNamespace(findChildren=lambda kind: [stale, live])
+    polish._layouts(owner, gui)
+    assert live.spacing() == compact.SPACING
+
+
+@pytest.mark.parametrize("capped", [False, True])
+def test_panel_when_line_edit_then_only_unbounded_fields_stretch(
+    gui,
+    studio_qt,  # noqa: F811
+    capped,
+):
+    window = gui.QWidget()
+    form = gui.QGridLayout(window)
+    label, field = gui.QLabel("Value"), gui.QLineEdit()
+    if capped:
+        field.setMaximumWidth(72)
+    form.addWidget(label, 0, 0)
+    form.addWidget(field, 0, 1)
+    compact._pack_form(form)
+    window.resize(650, 100)
+    polish.polish(window)
+    window.show()
+    studio_qt.app.processEvents()
+    assert field.x() - label.x() <= label.sizeHint().width() + 6
+    assert field.width() <= 72 if capped else field.width() > 500
     window.close()

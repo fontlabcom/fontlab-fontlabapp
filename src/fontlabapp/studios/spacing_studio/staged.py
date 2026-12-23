@@ -129,8 +129,8 @@ class Staged:
                 f'Refused. {note}. Tick "Edit bases of auto glyphs anyway" to go on.'
             )
             return False
-        self.request = (action, planner, names, options, panel.bases_allowed())
         self.accepted = (studio.package(), list(rows), self.draft(), self.targets(rows))
+        self.request = (action, planner, names, options, panel.bases_allowed())
         studio.say(
             "Preview ready. Review the rows, then Apply Changes."
             + (f" {note}" if note else "")
@@ -145,6 +145,7 @@ class Staged:
     def ready(self) -> bool:
         return (
             self.request is not None
+            and self.panel.table.proxy.rowCount() == len(self.accepted[1])
             and self.accepted[2] == self.draft()
             and any(
                 row.plan is not None and row.plan.changed for row in self.accepted[1]
@@ -156,17 +157,16 @@ class Staged:
             raise ValueError("Preview the current controls before applying changes.")
         action, planner, names, options, allow = self.request
         package, rows, _, targets = self.accepted
+        self.request = self.accepted = None
         if (
             self.studio.package() is not package
-            or self.targets(rows) != targets
             or self.studio.plan(planner, names, **options) != rows
+            or self.targets(rows) != targets
         ):
-            self.request = None
             raise ValueError(
                 "The font or source layers changed since preview; preview again."
             )
-        self.request = None
-        return self.studio.apply(action, planner, names, **options, allow_bases=allow)
+        return self.studio._write(action, rows, allow_bases=allow)
 
     def revert(self) -> None:
         """Explicitly discard the accepted plan; controls remain available for a new preview."""
@@ -219,6 +219,9 @@ def bind(studio: Any) -> None:
             )
             continue
         staged = panel.staged = Staged(panel)
+        shell.connect(
+            panel.table.filter_box.textChanged, lambda *args: shell._update_actions()
+        )
         for field in vars(panel).values():
             if isinstance(field, QtGui.QLineEdit):
                 shell.connect(field.textChanged, lambda *args: shell._update_actions())

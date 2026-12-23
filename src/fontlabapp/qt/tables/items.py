@@ -9,8 +9,31 @@ point even when value conversion or callbacks replace a caller's widget.
 No Qt binding or foreign compatibility package is imported.
 """
 
+import re
 from collections.abc import Callable, Iterable, Mapping
 from typing import Any
+
+_NUMBER = r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?%?"
+_VALUES = re.compile(rf"{_NUMBER}(?:\s*(?:,|->|→)\s*{_NUMBER})*")
+
+
+def _format_value(item: Any, text: str, qt: Any) -> None:
+    """Right-align measurements, coordinate pairs and before/after values."""
+    if _VALUES.fullmatch(text):
+        item.setTextAlignment(qt.AlignRight | qt.AlignVCenter)
+    if text:
+        item.setToolTip(text)
+
+
+def _change_item(gui: Any, qt: Any, text: str, change: Any, last: bool) -> Any:
+    """Keep long refusals and skip reasons out of narrow result cells."""
+    item = gui.QTableWidgetItem(text)
+    if not hasattr(item, "setToolTip"):
+        return item  # A partial binding must keep the reason visible.
+    _format_value(item, text, qt)
+    if last and text and (change.problem or change.edit is None):
+        item.setText("Blocked" if change.problem else "Skipped")
+    return item
 
 
 def cell_text(value: Any) -> str:

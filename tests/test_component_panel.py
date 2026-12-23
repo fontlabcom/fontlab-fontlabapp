@@ -238,9 +238,10 @@ def test_panel_when_base_cannot_be_copied_then_red_row_and_apply_off(env):
         affine=False
     )
     panel = decompose_panel(module, lambda: state.package)()
-    assert panel.table.texts() == [
-        ["Aacute · L", "A", "base A holds a shape that cannot be copied"]
-    ]
+    assert panel.table.texts() == [["Aacute · L", "A", "Blocked"]]
+    assert (
+        panel.table.cells[0, 2].tooltip == "base A holds a shape that cannot be copied"
+    )
     assert panel.table.cells[0, 2].foreground.color().value == "#d33"
     assert panel.status.text == "Aacute · L: base A holds a shape that cannot be copied"
     assert not panel.apply_button.enabled
@@ -251,7 +252,8 @@ def test_panel_when_glyph_is_base_of_auto_composite_then_blocked_row_first(env):
     accented(state)
     state.facts = history.auto_facts([("Aacutedot", True, ("Aacute",))])
     panel = decompose_panel(module, lambda: state.package)()
-    assert panel.table.texts()[0] == ["Aacute", "blocked", "base of auto Aacutedot"]
+    assert panel.table.texts()[0] == ["Aacute", "blocked", "Blocked"]
+    assert panel.table.cells[0, 2].tooltip == "base of auto Aacutedot"
     assert "Aacute: base of auto Aacutedot" in panel.status.text
     assert not panel.apply_button.enabled
 

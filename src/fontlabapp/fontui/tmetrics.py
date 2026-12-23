@@ -685,7 +685,6 @@ class TMetrics(Owned):
     def _relayout(self) -> None:
         values = self._scroll_values()
         try:
-            self.layout_geometry = self.model.geometry(self._viewport_width())
             self._fill_viewport()
             self._show_selection()
         finally:
@@ -694,11 +693,11 @@ class TMetrics(Owned):
     def _fill_viewport(self) -> None:
         """The canvas is as large as the text needs, and never smaller than its pane."""
         for _ in range(2):  # the pane grows when a scroll bar goes away
-            pane, geometry = self.scroll.viewport(), self.layout_geometry
-            size = (
-                max(int(geometry.width), int(pane.width)),
-                max(int(geometry.height), int(pane.height)),
+            pane = self.scroll.viewport()
+            self.layout_geometry = self.model.geometry(
+                float(pane.width), float(pane.height)
             )
+            size = (int(self.layout_geometry.width), int(self.layout_geometry.height))
             if size == self._canvas_size:
                 return
             self._canvas_size = size

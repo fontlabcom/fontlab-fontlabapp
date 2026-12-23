@@ -20,7 +20,6 @@ from .._kerning import Tool
 from .._kerning_ui import Panel, button, check, get, label
 from . import widths
 
-MAX_ROWS = widths.metrics_panel.MAX_ROWS
 SHOWN_NAMES = widths.metrics_panel.MAX_NAMES
 
 
@@ -50,9 +49,11 @@ class LayerPanel(Panel):
         self.scope = self.scope_box(self.targets, plain=True)
         self.build_controls(form)
         self.grids = {
-            key: self.table(["Glyph", "Master", *headers], self.row_chosen)
+            key: self.table(["Glyph", "Master", *headers, "Note"], self.row_chosen)
             for key, _, headers in self.MODES
         }
+        for grid in self.grids.values():
+            grid.connect(grid.filter_box.textChanged, lambda *args: self.sync())
         self.count = label(self.widget, self.layout)
         self.allow = check(
             self.widget,
@@ -132,9 +133,9 @@ class LayerPanel(Panel):
         self.entries = widths.survey(
             glyphs, masters, self.planner(glyphs, masters), facts
         )
-        self.work = widths.pending(self.entries)
-        self.shown = widths.fingerprint(self.work)
-        names = frozenset(e.glyph.name for e in self.work)
+        work = widths.pending(self.entries)
+        shown = widths.fingerprint(work)
+        names = frozenset(e.glyph.name for e in work)
         self.note = widths.rebuild_note(facts, names)
         if names != self.override_for:
             self.allow.setChecked(False)
@@ -144,16 +145,29 @@ class LayerPanel(Panel):
         self.subtitle.setText(
             f"{self.hint()} ({', '.join(listed[:SHOWN_NAMES])}{more})"
         )
-        width = len(self.MODES[0][2])
-        shown = [e for e in self.entries if e.plan is None or e.plan.changed]
-        rows = [(e.glyph.name, e.master, (e.master, *(e.plan.cells if e.plan else (e.note, *[""] * (width - 1)))))
-                for e in shown[:MAX_ROWS]]  # fmt: skip
-        self.grids[self.mode()].set_rows(rows)
+        grid = self.grids[self.mode()]
+        blank = ("",) * len(self.MODES[0][2])
+        rows = []
+        for entry in self.entries:
+            if entry.plan is None or entry.plan.changed:
+                values = entry.plan.cells if entry.plan else blank
+                cells = (entry.master, *values, entry.note)
+                rows.append((entry.glyph.name, entry.master, cells))
+        grid.set_rows(rows)
+        self.work, self.shown = work, shown
         self.sync()
 
+    def _filtered(self) -> bool:
+        grid = self.grids[self.mode()]
+        return grid.proxy.rowCount() != len(grid.rows)
+
     def ready(self) -> bool:
-        """True when Apply has something to write that is not refused."""
-        return bool(self.work) and (not self.note or bool(get(self.allow.isChecked)))
+        """Only offer to write a complete, visible plan."""
+        return (
+            bool(self.work)
+            and not self._filtered()
+            and (not self.note or bool(get(self.allow.isChecked)))
+        )
 
     def sync(self) -> None:
         """Enable Apply only for a non-empty plan that is not refused; say why in the count line."""
@@ -168,9 +182,9 @@ class LayerPanel(Panel):
             if self.work
             else "Nothing to change"
         )
-        if len(self.entries) > MAX_ROWS:
-            text += f" · table shows the first {MAX_ROWS}"
-        if blocked:
+        if self._filtered():
+            text = "Clear the filter to review all rows before applying changes."
+        elif blocked:
             text = f'Refused. {self.note}. Tick "{widths.metrics_panel.ALLOW_AUTO_LABEL}" to go on.'
         elif self.note:
             text += f" · {self.note}"
@@ -181,6 +195,8 @@ class LayerPanel(Panel):
 
     def apply(self) -> bool:
         """Write the shown plan as one Undo step, then re-read every tab."""
+        if self._filtered():
+            return False
         work, shown = self.work, self.shown
         skipped = widths.metrics_panel.auto_skipped(self.entries)
         allow = bool(get(self.allow.isChecked)) and self.override_for == frozenset(
