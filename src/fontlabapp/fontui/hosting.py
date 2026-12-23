@@ -35,6 +35,8 @@ def host_fly(
 
     ``preview`` only reserves the area: call ``add_preview`` with a view of
     the tool's own font. Nothing here needs an open font. Close closes the dialog.
+    The dialog must then close the fly, or delete itself as ``close_script_dialog``
+    does: a dialog that only hides keeps a preview that reads the font again.
     """
     fly = FlyWidget(title, preview, parent=dialog, about=about)
     if big is not None:

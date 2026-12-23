@@ -23,6 +23,7 @@ from PythonQt import QtCore, QtGui
 from ..qt.help import set_help
 from ..qt.polish import fit_columns
 from ..qt.tables.items import _format_value
+from ._text_field import text_field
 from .lifecycle import Owned
 
 FILTER_PLACEHOLDER = "Filter"
@@ -79,7 +80,7 @@ class GlyphTable(Owned):
         self.layer_column = bool(layer_column)
         self.rows: list[GlyphRow] = []
         self.row_selected = Callbacks()
-        self.filter_box = QtGui.QLineEdit(self.widget)
+        self.filter_box = text_field(self.widget)
         self.filter_box.setPlaceholderText(FILTER_PLACEHOLDER)
         self.filter_box.setAccessibleName("Filter glyphs")
         self.model = QtGui.QStandardItemModel(0, len(self.columns), self.widget)

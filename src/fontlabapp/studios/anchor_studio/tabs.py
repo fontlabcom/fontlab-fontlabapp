@@ -323,7 +323,9 @@ class Tab:
         box = self.master_box
         # Never refill from a click in the list: only a changed font does that.
         if box.all_names() != list(studio.masters):
+            blocked = box.view.blockSignals(True)  # or each new row counts the anchors
             box.set_masters(studio.masters, studio.master)
+            box.view.blockSignals(blocked)
         elif studio.master in studio.masters and box.current() != studio.master:
             blocked = box.view.blockSignals(True)
             box.setCurrentIndex(studio.masters.index(studio.master))

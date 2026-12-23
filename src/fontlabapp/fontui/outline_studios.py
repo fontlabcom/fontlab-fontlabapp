@@ -130,7 +130,7 @@ class OutlineTask(Owned):
         self.panel.status.hide()  # the status line of the window says it
         self.panel.status = _Status(self.panel.status, self.show_status)
         tabs = studio.shell.tabs
-        self.connect(tabs.currentChanged, lambda *args: self.show_status())
+        self.connect(tabs.currentChanged, lambda *args: self._tab_opened())
         for button in (
             self.panel.apply_button,
             self.panel.close_button,
@@ -174,6 +174,11 @@ class OutlineTask(Owned):
             inputs.addWidget(panel.scope)
             self.moved.append(panel.scope)
         inputs.addStretch(1)
+
+    def _tab_opened(self) -> None:
+        """Later the window itself shows the last text of the tab again."""
+        if self.studio.shell.status_of() is None:
+            self.show_status()
 
     def show_status(self) -> None:
         """Say in the window what the panel found, when its tab is in front."""

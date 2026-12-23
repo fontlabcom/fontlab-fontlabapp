@@ -488,3 +488,210 @@ def test_note_when_kerning_fails_then_a_sentence_and_the_error_in_the_tooltip(fl
     )
     assert "551" in label.toolTip()
     label.close()
+
+
+# --- findings of the review ----------------------------------------------------------
+def test_bar_when_typed_after_a_master_was_chosen_then_master_and_label_stay(fly):
+    app, view, bar = preview(fly, "text")
+    view.set_lines([fly.ttext_model.Line("a", layer="Bold", label="Mine")])
+    bar.field.setText("")
+    bar.field.insert("ab")
+    line = view.lines_model.lines[0]
+    assert (line.text, line.layer, line.label) == ("ab", "Bold", "Mine")
+
+
+def test_masters_when_lines_differ_then_every_line_stays(fly, monkeypatch):
+    app, view, bar = preview(fly, "text")
+    monkeypatch.setattr(bar, "_known", lambda: ["Thin", "Bold"])
+    view.set_lines([fly.ttext_model.Line("a", label="One"), fly.ttext_model.Line("b")])
+    bar.masters.setCurrentIndex(3)
+    bar.masters.activated.emit(3)
+    lines = view.lines_model.lines
+    assert [(i.text, i.layer, i.label) for i in lines] == [("a", "Bold", "One"), ("b", "Bold", "")]
+
+
+@pytest.mark.parametrize("call", ["follow", "refresh"])
+def test_escape_when_font_changed_in_glyph_mode_then_text_is_read_again(fly, call):
+    app, view, bar = preview(fly, "text")
+    view.set_text("A")
+    view.load("A")
+    view.font.ufo["A"].width = 999
+    getattr(view, call)()
+    assert view.key_press(QtCore.Qt.Key_Escape)
+    assert view.lines_model.placed[0].cell.width == 999
+
+
+@pytest.mark.parametrize("mode", ["text", "glyph"])
+def test_set_font_when_called_then_both_modes_show_it(fly, mode):
+    app, view, bar = preview(fly, mode)
+    view.set_text("A") if mode == "text" else view.load("A")
+    other = EditableFont()
+    other.ufo["A"].width = 777
+    view.set_font(other)
+    assert view.mode == mode and view.font is view.model.font is view.lines_model.font is other
+    if mode == "glyph":
+        assert view.model.data.width == 777
+        view.set_text("A")
+    assert view.lines_model.placed[0].cell.width == 777
+
+
+def test_text_field_when_return_then_dialog_button_not_pressed(fly):
+    gui, pressed = fly.fly.QtGui, []
+    dialog = gui.QDialog()
+    layout = gui.QVBoxLayout(dialog)
+    field = importlib.import_module("fontlabapp.fontui._text_field").text_field(dialog)
+    button = gui.QPushButton("Apply", dialog)
+    button.setDefault(True)
+    button.clicked.connect(lambda *args: pressed.append("apply"))
+    field.returnPressed.connect(lambda *args: pressed.append("field"))
+    for widget in (field, button):
+        layout.addWidget(widget)
+    dialog.show()
+    event = fly.fly.QtGui.QKeyEvent(QtCore.QEvent.KeyPress, QtCore.Qt.Key_Return, QtCore.Qt.NoModifier)
+    QtCore.QCoreApplication.sendEvent(field, event)
+    dialog.close()
+    assert pressed == ["field"]
+
+
+def test_primary_when_not_given_then_first_offered_action(fly):
+    app = tool(fly, "One", "Two", "Three")
+    app.set_actions(app.made[0], refresh=print)
+    app.set_actions(app.made[1], refresh=print, preview=print)
+    app.set_actions(app.made[2], refresh=print, primary=None)
+    seen = []
+    for index in range(3):
+        app.tabs.setCurrentIndex(index)
+        seen.append(blue(app))
+    assert seen == [["Refresh"], ["Preview Changes"], []]
+
+
+def test_status_when_ready_sets_it_then_no_endless_loop(fly):
+    app, calls = tool(fly, "One"), []
+
+    def ready():
+        calls.append(1)
+        app.set_status("Open a font first.")
+        return False
+
+    app.set_actions(app.made[0], apply=print, ready=ready)
+    del calls[:]
+    app.set_status("Hello")
+    assert len(calls) == 1
+
+
+def test_visible_when_it_fails_then_said_and_apply_off(fly):
+    app = tool(fly, "One")
+    button = fly.fly.QtGui.QPushButton("Clear", app.widget)
+
+    def visible():
+        raise KeyError("gone")
+
+    app.set_actions(app.made[0], apply=print, ready=lambda: False, more=[(button, visible)])
+    assert "gone" in app.status.text()
+    assert button.isHidden() and not app.apply_button.isEnabled()
+
+
+def test_dialog_when_history_refused_then_stays_open(fly, monkeypatch):
+    history = importlib.import_module("fontlabapp.core.history.glyphs")
+    guards = importlib.import_module("fontlabapp.core.edit_guards")
+
+    def refuse(*args, **kwargs):
+        raise ValueError("The glyph is open.")
+
+    monkeypatch.setattr(guards, "require_history_scope", refuse)
+    app = tool(fly, "One")
+    write = lambda: app.history("Move", [1], print, layers=[1])  # noqa: E731
+    app.set_actions(app.made[0], apply=write, ready=lambda: True)
+    dialog = fly.fly_windows.FlyDialog(app)
+    app.apply_button.click()
+    assert not dialog.accepted and app.status.text() == "The glyph is open."
+    app.set_actions(app.made[0], apply=lambda: None, ready=lambda: True)
+    app.apply_button.click()
+    assert dialog.accepted, "an action that returns nothing still confirms"
+    dialog.close()
+    assert history is not None
+
+
+def test_slot_when_it_raises_then_said_in_the_bar(fly):
+    app = tool(fly, "One")
+    box = fly.fly.QtGui.QCheckBox("Box", app.widget)
+
+    def fails(*args):
+        raise TypeError("bad native value")
+
+    app.connect(box.toggled, fails)
+    box.setChecked(True)
+    assert app.status.text() == "Error: bad native value"
+    app.set_status("")
+    app.made[0].connect(box.released, fails)
+    box.released.emit()
+    assert app.status.text() == "Error: bad native value"
+
+
+def test_keys_when_window_asks_for_them_then_escape_closes_and_return_presses(fly):
+    app, done = tool(fly, "One"), []
+    app.set_actions(app.made[0], refresh=lambda: done.append(1))
+    fly.fly_windows.FlyPalette(app).show()
+    assert not app.window_key(QtCore.Qt.Key_Escape), "a studio keeps staged edits"
+    assert not app.window_key(QtCore.Qt.Key_Return)
+    app.return_presses = True
+    fly.fly_windows.FlyPalette(app, escape=True)
+    assert app.window_key(QtCore.Qt.Key_Return) and done == [1]
+    event = fly.fly.QtGui.QKeyEvent(QtCore.QEvent.KeyPress, QtCore.Qt.Key_Escape, QtCore.Qt.NoModifier)
+    QtCore.QCoreApplication.sendEvent(app.widget, event)
+    assert app.closed
+
+
+def test_no_font_when_build_fails_twice_then_no_pages_left_over(fly):
+    fonts, fail = [None], [True]
+    app = tool(fly, "A", package=lambda: fonts[0])
+    build = type(app).build
+
+    def broken(self):
+        build(self)
+        if fail[0]:
+            raise ValueError("cannot read")
+
+    type(app).build = broken
+    sizes = []
+    app.on_rebuilt = lambda: sizes.append(1)
+    fonts[0] = PACKAGE
+    for _ in range(2):
+        app.refresh_button.click()
+        assert app.tabs.count() == 1 and "cannot read" in app.status.text()
+    fail[0] = False
+    app.refresh_button.click()
+    assert [app.tabs.tabText(i) for i in range(app.tabs.count())] == ["A"]
+    assert sizes == [1], "the window is sized once for its pages"
+
+
+def test_no_font_when_build_sets_its_own_preview_then_it_shows_after_refresh(fly):
+    fonts = [None]
+    app = tool(fly, "A", package=lambda: fonts[0])
+    build = type(app).build
+
+    def with_drawing(self):
+        build(self)
+        self.set_preview(fly.fly.QtGui.QLabel("Drawing"))
+        self.preview_box.show()
+
+    type(app).build = with_drawing
+    fonts[0] = PACKAGE
+    app.refresh_button.click()
+    assert not app.preview_box.isHidden()
+
+
+def test_preview_when_set_again_then_the_old_one_and_its_row_are_gone(fly):
+    app, view, bar = preview(fly, "text")
+    new = fly.ttext.TText(EditableFont(), app.preview_box, mode="text")
+    app.set_preview(new)
+    assert view.closed and bar.closed and not new.closed
+    assert [child for child in app.children if child in (view, bar)] == []
+    assert app.bar.view is new
+
+
+def test_masters_when_unknown_name_then_refused_without_error(fly):
+    control = fly.keep(fly.fly_page.MasterInput(None))
+    control.set_masters(["Thin", "Bold"], "Thin")
+    assert not control.set_current("Black") and control.current() == "Thin"
+    assert control.set_current("Bold") and control.current() == "Bold"

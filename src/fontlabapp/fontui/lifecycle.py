@@ -6,6 +6,7 @@ from PythonQt import QtGui
 from weakref import ref as _ref
 
 from fontlabapp.qt.compact import MARGIN, _mark_root, compact_layout, _is_host
+from fontlabapp.qt.properties import value
 
 
 def _host_inset(parent):
@@ -62,6 +63,13 @@ class Owned:
                 else:
                     event.accept()
 
+            def keyPressEvent(self, event):
+                owner = owner_ref()
+                if owner is not None and owner.window_key(value(event, "key")):
+                    event.accept()
+                else:
+                    QtGui.QWidget.keyPressEvent(self, event)
+
         self.widget = Root(parent)
         self.widget._owner_ref = owner_ref
         self.layout = QtGui.QVBoxLayout(self.widget)
@@ -97,13 +105,28 @@ class Owned:
             except BaseException as error:
                 self._close_error = error
 
+    #: ``_say_error(text)`` contains errors of the slots; None lets them out, as before.
+    _say_error = None
+
+    def window_key(self, key):
+        """A key that no control of this widget took; True when it is used here."""
+        return False
+
     def connect(self, signal, callback, *, closing=False):
         if self.closed and not closing:
             raise RuntimeError("Owned widget is closed")
 
         def slot(*args, **kwargs):
-            if closing or not self.closed:
+            if closing:
                 return callback(*args, **kwargs)
+            if self.closed:
+                return None
+            try:
+                return callback(*args, **kwargs)
+            except Exception as error:  # noqa: BLE001 - it must not leave a native slot
+                if self._say_error is None:
+                    raise
+                self._say_error(f"Error: {error}")
 
         if signal.connect(slot) is False:
             raise RuntimeError("Owned signal connection refused")

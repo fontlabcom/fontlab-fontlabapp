@@ -378,6 +378,7 @@ class DuplicateTab(PanelOwner):
         self.session.target()
         if self.session.dirty:
             raise ValueError("Discard the preview before refreshing.")
+        self._shown_state = None  # say the count again after "Preview discarded."
         self.panel.reload()
         _reread(self.preview_view)
         self.preview_view.refresh()

@@ -197,12 +197,13 @@ class SelectByMark(names_dialog_type()):
         self.table.setSortingEnabled(True)
         self.select_button.setEnabled(bool(self.groups))
         marked = sum(len(names) for mark, names in self.groups if mark)
-        self.status.setText(
+        self.found = (
             f"{len(self.groups)} mark value{'s' if len(self.groups) != 1 else ''} · "
             f"{marked} of {len(marks)} glyphs have marks"
             if marks
             else "Open a font first."
         )
+        self.status.setText(self.found)
 
     def names_of(self, rows: list[int]) -> list[str]:
         """The glyphs of the mark groups shown in these table rows."""

@@ -76,6 +76,12 @@ def _offers(actions: dict[str, Any], name: str) -> bool:
     return callable(actions.get(name)) and name not in actions.get("in_tab", ())
 
 
+def _same_font(one: Any, other: Any) -> bool:
+    """Fontport may give a new object for the same open font."""
+    ids = [getattr(getattr(f, "_backend", None), "font_id", None) for f in (one, other)]
+    return one is other or (ids[0] is not None and ids[0] == ids[1])
+
+
 def _uses_preview(page: Any) -> bool:
     """Any object with ``areas`` can be a page, so the flag may be missing."""
     return getattr(page, "uses_preview", True)
@@ -120,6 +126,8 @@ class FlyWidget(Owned):
     #: True opens at 5:3 and 70% of the screen height, False fits the content.
     #: None: big with a preview or side areas. A script may set it.
     big: bool | None = None
+    #: Keys in a window of its own: Escape closes it, Return presses the blue button.
+    escape_closes = return_presses = False
 
     def __init__(
         self,
@@ -134,6 +142,7 @@ class FlyWidget(Owned):
         if preview not in PREVIEWS:
             raise ValueError(f"preview must be one of {PREVIEWS}, not {preview!r}")
         super().__init__(parent)
+        self._say_error = self.set_status
         self.title = title
         self.preview_kind = preview
         self.preview_height = 0
@@ -145,11 +154,16 @@ class FlyWidget(Owned):
         self.preview: Any = None
         self.bar: Any = None
         self.on_applied: Callable[[Any], Any] | None = None
+        self.refused = False  # the last action of the bar did not do its work
         self.on_close: Callable[[], Any] | None = None
         self._pages: dict[Any, Any] = {}
         self._actions: dict[Any, dict[str, Any]] = {}
         self._status: dict[Any, str] = {}  # the last text of each tab
-        self._sync = False
+        self._sync = self._updating = False
+        self._primary: Any = None
+        self.on_closed: Callable[[], Any] | None = None
+        self._shown_font: Any = None  # of a preview that the fly made itself
+        self.on_rebuilt: Callable[[], Any] | None = None  # the window sizes itself again
         self._build_frame()
         self._build_bar()
         self.about = self._build_about(about or ABOUT_TEXT)
@@ -308,24 +322,49 @@ class FlyWidget(Owned):
         if self.package() is None:
             self.set_status(NO_FONT_TEXT)
             return
-        self._make_preview()
-        self.build()
-        self.tabs.removeTab(self.tabs.indexOf(page.widget))
-        self._actions.pop(page.widget, None)
-        self._pages.pop(page.widget, None)
-        self.children.remove(page)
-        page.close()
-        self.preview_box.setVisible(self.preview_kind is not None)
+        before = list(self._pages)
+        try:
+            self._make_preview()
+            self.build()
+        except BaseException:
+            for widget in [w for w in self._pages if w not in before]:
+                self._remove_page(widget)
+            raise
+        self._remove_page(page.widget)
+        self.preview_box.setVisible(
+            self.preview_kind is not None or self.preview is not None
+        )
         self.set_status(READY_TEXT)
         self._sync_strip()
         polish(self.widget)
+        if self.on_rebuilt is not None:
+            self.on_rebuilt()
+
+    def _remove_page(self, widget: Any) -> None:
+        self.tabs.removeTab(self.tabs.indexOf(widget))
+        for known in (self._actions, self._pages, self._status):
+            known.pop(widget, None)
+        for child in [c for c in self.children if c.widget is widget]:
+            self.children.remove(child)
+            child.close()
 
     def _make_preview(self) -> None:
         if self.preview_kind not in ("text", "glyph"):
             return
         from .ttext import TText
 
-        self.set_preview(TText(self.font, self.preview_box, mode=self.preview_kind))
+        self._shown_font = self.font
+        self.set_preview(TText(self._shown_font, self.preview_box, mode=self.preview_kind))
+
+    def _follow_font(self) -> None:
+        """Before Refresh: the preview made here shows the font that is current now."""
+        old = self._shown_font
+        if old is None or self.preview is None or self.preview.closed:
+            return
+        new = self.font
+        if new is not None and not _same_font(old, new):
+            self._shown_font = new
+            self.preview.set_font(new)
 
     def _insert(self, built: Any, title: str) -> None:
         _tab_page(built)  # built inside the fly, so only now is it a tab page
@@ -373,7 +412,7 @@ class FlyWidget(Owned):
 
     def _tab_opened(self) -> None:
         """The user or the script went to another tab."""
-        text = self._status.get(value(self.tabs, "currentWidget"))
+        text = self.status_of()
         built = value(self.widget, "isVisible")  # adding the first tab also opens it
         if text is None and built and self._has_font():
             text = READY_TEXT
@@ -449,7 +488,7 @@ class FlyWidget(Owned):
         replaces: Sequence[Any] = (),
         in_tab: Sequence[str] = (),
         more: Sequence[Any] = (),
-        primary: Any = "apply",
+        primary: Any = "",
     ) -> None:
         """Bind the buttons of a tab; ``ready`` must validate the accepted plan and target.
 
@@ -459,6 +498,7 @@ class FlyWidget(Owned):
         ``visible()`` is true; ``update_actions`` asks again.
         ``primary`` is the blue main button: ``"apply"``, ``"preview"``,
         ``"refresh"``, one of the ``more`` buttons, or None for no blue button.
+        By default it is the first of these three that the tab offers.
         ``replaces`` lists buttons of the tab that do the same as the bar; they
         are hidden, so the window shows each action once. ``in_tab`` names actions
         (``"preview"``) that the tab offers under its own, more exact button names;
@@ -470,11 +510,17 @@ class FlyWidget(Owned):
         must expose its own explicit discard/revert action. Tab switches keep state.
         """
         widget = tab.widget if isinstance(tab, Owned) else tab
+        if primary == "":
+            offered = {"apply": apply, "preview": preview, "refresh": refresh}
+            main = [n for n, call in offered.items() if call and n not in in_tab]
+            primary = main[0] if main else None
         shown_when = [item for item in more if isinstance(item, tuple)]
         more = [item[0] if isinstance(item, tuple) else item for item in more]
         for button in more:
             if self.action_bar.indexOf(button) >= 0:
-                continue  # bound again: the button keeps its place
+                if button is not primary:
+                    continue  # bound again: the button keeps its place
+                self.action_bar.removeWidget(button)
             place = self.action_bar.indexOf(self.refresh_button)
             # The main action is the last one, whichever button it is.
             self.action_bar.insertWidget(-1 if button is primary else place, button)
@@ -501,8 +547,21 @@ class FlyWidget(Owned):
         self._update_actions()
 
     def _update_actions(self) -> None:
+        if self._updating:
+            return  # ``ready`` or ``visible`` set a status text
+        self._updating = True
+        try:
+            self._show_actions()
+        finally:
+            self._updating = False
+
+    def _show_actions(self) -> None:
         actions = self._actions.get(value(self.tabs, "currentWidget"), {})
-        hidden = [b for b, visible in actions.get("shown_when", ()) if not visible()]
+        try:
+            hidden = [b for b, visible in actions.get("shown_when", ()) if not visible()]
+        except Exception as error:  # noqa: BLE001 - as for a stale target below
+            hidden = [b for b, _visible in actions["shown_when"]]
+            self.status.setText(f"Error: {error}")
         shown = [
             button
             for button in actions.get("more", ())
@@ -531,7 +590,21 @@ class FlyWidget(Owned):
         button = primary
         if isinstance(primary, str):
             button = getattr(self, primary + "_button")
+        self._primary = button
         set_primary(button or self.apply_button, button is not None, root=self.widget)
+
+    def window_key(self, key: Any) -> bool:
+        """See ``escape_closes``. A text field or the preview may take the key first."""
+        qt = QtCore.Qt
+        if self.escape_closes and key == qt.Key_Escape:
+            self._run_action("close")
+            return True
+        button = self._primary if self.return_presses else None
+        if button is None or key not in (qt.Key_Return, qt.Key_Enter):
+            return False
+        if value(button, "isEnabled") and value(button, "isVisible"):
+            button.click()
+        return True
 
     def _run_action(self, action: str) -> None:
         if action == "close":
@@ -542,6 +615,7 @@ class FlyWidget(Owned):
             return
         if self.closed:
             return
+        self.refused = False
         actions = self._actions.get(value(self.tabs, "currentWidget"), {})
         callback = actions.get(action)
         if not callable(callback):
@@ -555,12 +629,14 @@ class FlyWidget(Owned):
             ):
                 self.set_status("Preview again after changing the settings or font.")
                 return
+            if action == "refresh":
+                self._follow_font()
             result = callback()
             if action == "apply":
                 text = actions["status"]() if callable(actions.get("status")) else ""
                 if text:
                     self.set_status(text)
-                if self.on_applied is not None:
+                if self.on_applied is not None and not self.refused:
                     self.on_applied(result)
         except Exception as error:  # noqa: BLE001 - contain task and Qt callback failures
             self.set_status(f"Error: {error}")
@@ -570,7 +646,11 @@ class FlyWidget(Owned):
 
     # --- preview and status ----------------------------------------------------------
     def set_preview(self, preview: Any) -> Any:
-        """Put ``preview`` in the preview area; a ``TText`` gets its row of controls."""
+        """Put ``preview`` in the preview area; a ``TText`` gets its row of controls.
+
+        It takes the place of the preview that was there, which is closed.
+        """
+        self._drop_preview(preview)
         self.preview = preview
         index = max(self.preview_layout.indexOf(self.preview_foot), 0)
         self.preview_layout.insertWidget(index, self.embed(preview), 1)
@@ -581,6 +661,21 @@ class FlyWidget(Owned):
             self.preview_row.insertWidget(0, self.embed(self.bar), 1)
             self._show_head()
         return preview
+
+    def status_of(self) -> str | None:
+        """The last text of the current tab, or None when nothing was said there."""
+        return self._status.get(value(self.tabs, "currentWidget"))
+
+    def _drop_preview(self, new: Any) -> None:
+        """Close the row of controls and, when the fly owns it, the old preview."""
+        old = self.preview if self.preview is not new else None
+        for gone in (self.bar, old):
+            if gone is not None and any(gone is child for child in self.children):
+                self.children.remove(gone)
+                gone.widget.hide()
+                if not gone.closed:
+                    gone.close()
+        self.bar = None
 
     def set_status(self, text: str, tab: Any = None) -> None:
         """Show ``text`` in the action bar. Every tab keeps its own last text.
@@ -636,6 +731,8 @@ class FlyWidget(Owned):
     ) -> Any:
         """One named Undo step over explicit live ``layers``; None when refused.
 
+        A refusal also sets ``refused``, so that a ``FlyDialog`` stays open.
+
         ``allow_bases=True`` is the user's "Edit bases of auto glyphs anyway"
         opt-in; by default geometry writes to a base of an auto glyph are refused.
         ``retain`` lists native objects the write removes that Undo must keep
@@ -668,16 +765,13 @@ class FlyWidget(Owned):
                 window=window,
             )
         except history.PartialWriteError as error:
-            self.set_status(f"Partly applied: {error}")
-            return None
+            return self._refuse(f"Partly applied: {error}")
         except ValueError as error:
-            self.set_status(str(error))
-            return None
+            return self._refuse(str(error))
         except (TimeoutError, RuntimeError, TypeError, KeyError) as error:
             # Scan deadline, native refusal or a missing glyph/layer in mutate:
             # report it; the app stays usable and nothing claims success.
-            self.set_status(f"Error: {error}")
-            return None
+            return self._refuse(f"Error: {error}")
         note = getattr(committed, "pending_note", "") or ""
         mismatches = getattr(committed, "mismatches", ())
         summary = (
@@ -687,6 +781,10 @@ class FlyWidget(Owned):
         )
         self.set_status(f"{summary} {note}".strip())
         return committed
+
+    def _refuse(self, text: str) -> None:
+        self.refused = True
+        self.set_status(text)
 
     # --- closing ---------------------------------------------------------------------
     def close(self) -> None:
@@ -712,3 +810,6 @@ class FlyWidget(Owned):
             if self._close_connection not in self.connections and not self.destroying:
                 self._connect_close()
             raise
+        done, self.on_closed = self.on_closed, None
+        if done is not None:
+            done()

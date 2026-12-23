@@ -61,7 +61,7 @@ class Panel(SelectByMark):
         self.status.setText(
             "Adds visible glyphs with other mark colours to the selection."
             if other
-            else f"{len(self.groups)} mark value{'s' if len(self.groups) != 1 else ''}"
+            else self.found
         )
         # Revisiting a preview must not silently replace its selection.
         if other and self.package_id is None:

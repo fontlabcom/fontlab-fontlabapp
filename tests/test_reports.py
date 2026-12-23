@@ -324,6 +324,9 @@ def test_report_preview_follows_the_row_only_for_the_current_font(
     assert [c.name for c in window.fly.preview.cells] == ["A"]
     window.tables[0].select("V")
     assert [c.name for c in window.fly.preview.cells] == ["V"]
+    window.full.setChecked(True)
+    window.full.setChecked(False)
+    assert [c.name for c in window.fly.preview.cells] == ["V"], "still the selected row"
     assert missing_help(window) == []
     # A report about another font keeps its table but shows no glyphs.
     monkeypatch.setattr(mod, "current_package", lambda: SimpleNamespace(id=2))
@@ -342,6 +345,9 @@ def test_report_save_and_copy_give_the_complete_json(report_ui, tmp_path, monkey
     monkeypatch.setattr(
         mod.QtGui, "QApplication", SimpleNamespace(clipboard=lambda: clipboard)
     )
+    window.copy_button.click()
+    assert copied.pop() == "Name\tValue\nName\tمرحبا", "the table on show can be pasted as lines"
+    window.full.setChecked(True)
     window.copy_button.click()
     assert copied == [format_report(data)]
     window.save(str(tmp_path / "r.json"))

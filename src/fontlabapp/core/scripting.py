@@ -275,7 +275,9 @@ def show_script_dialog(dialog_type: Callable[[Any], Any], key: str) -> Any:
 def show_script_tool(factory: Callable[[], Any], key: str) -> Any:
     """Float the ``FlyWidget`` made by ``factory``; one window for each ``key``.
 
-    The script keeps its own tool alive here, and its ``close`` removes itself.
+    The script keeps its own tool alive here; after its ``close`` it is forgotten.
+    Escape closes the window. The ``return_presses`` of the tool lets Return press
+    its blue button.
     """
     import sys
 
@@ -288,8 +290,9 @@ def show_script_tool(factory: Callable[[], Any], key: str) -> Any:
         windows.pop(key, None)
     tool = factory()
     windows[key] = tool
+    tool.on_closed = lambda: release_script_tool(tool, key)
     try:
-        FlyPalette(tool).show()
+        FlyPalette(tool, escape=True).show()
     except BaseException:
         tool.close()
         windows.pop(key, None)
@@ -302,10 +305,11 @@ def release_script_tool(tool: Any, key: str) -> None:
     import sys
     from contextlib import suppress
 
-    for signal, slot in tool._connections:
+    guarded = getattr(tool, "_connections", [])  # made by connect_guarded
+    for signal, slot in guarded:
         with suppress(Exception):
             signal.disconnect(slot)
-    tool._connections.clear()
+    guarded.clear()
     windows = getattr(sys, "_fontlab_samples", {})
     if windows.get(key) is tool:
         windows.pop(key)

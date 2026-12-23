@@ -734,6 +734,16 @@ def test_transform_tab_when_preview_then_ghost_and_apply_labelled(ss):
     )  # the 1% floor keeps the original's flatten refusal unreachable from the UI
 
 
+def test_action_when_changed_after_preview_then_old_rows_and_ghost_are_gone(ss):
+    t = next(t for t in (tab(ss, i) for i in range(6)) if hasattr(t, "operation_box"))
+    t.show_rows([])
+    t.table.set_rows([("A", "Regular", tuple("x" for _ in t.COLUMNS[2:]))])
+    before = len(overlays(ss))
+    t.operation_box.setCurrentIndex(1)
+    assert t.table.rows == [] or len(t.table.rows) == 0
+    assert len(overlays(ss)) == before + 1 and overlays(ss)[-1] is None
+
+
 def test_preview_when_first_glyph_hinted_then_no_ghost_and_one_layer(ss):
     t = tab(ss, 0)
     replace_text(t.glyphs_field, "H A")

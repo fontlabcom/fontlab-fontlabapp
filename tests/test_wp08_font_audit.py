@@ -208,4 +208,12 @@ def test_case_callbacks_when_other_font_active_then_never_call_backend(
         with pytest.raises(ValueError, match="original font"):
             action()
     backend.case_coverage.show.assert_not_called()
+    said = []
+    state.say = said.append
+    for button in tab.more:
+        button.click()
+    assert len(said) == 2 and all("original font" in text for text in said), (
+        "the buttons use the guard too"
+    )
+    backend.case_coverage.show.assert_not_called()
     backend.smallcaps.current_report.assert_not_called()

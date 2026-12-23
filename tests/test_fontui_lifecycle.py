@@ -165,7 +165,7 @@ def _assert_lifecycle_origin(module):
     import os
     from pathlib import Path
 
-    approved_hash = "b3a6f883125d8b24e478089b5fc9a1df51bcd6983055e37871a9a58fa49fa95c"
+    approved_hash = "efc8bd604f70d5e80c0a10a1a31608d827d54c293f5791785c86d5fe69c85d94"
     record_path = os.environ.get("FONTLABAPP_READER_ORIGIN_RECORD")
     record_hash = os.environ.get("FONTLABAPP_READER_ORIGIN_SHA256")
     if record_path is None:

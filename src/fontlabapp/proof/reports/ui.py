@@ -93,6 +93,7 @@ class ReportDialog(NamesDialog):
         """The parts of the report at the left, the table or the JSON text in the middle."""
         self.page = page = self.fly.add_page("Report")
         self.parts = None
+        self._rows: dict[int, int] = {}  # the selected row of each part
         if len(self.sections) > 1:
             self.parts = QtGui.QListWidget(page.widget)
             self.parts.setAccessibleName("Contents")
@@ -137,9 +138,7 @@ class ReportDialog(NamesDialog):
             "The values from the last check. Click a column title to sort. "
             "When the report names glyphs of this font, click a row to see them in the preview.",
         )
-        table.row_selected.connect(
-            lambda name, number: self._show_glyphs(section, int(number))
-        )
+        table.row_selected.connect(lambda name, number: self._row_chosen(int(number)))
         return table
 
     def _build_actions(self) -> None:
@@ -159,7 +158,8 @@ class ReportDialog(NamesDialog):
         set_help(
             self.copy_button,
             "Copy",
-            "Copies the complete report to the clipboard as JSON text.",
+            "Copies the table on show: one line for each row, with tabs between the "
+            "columns. While Full JSON is on, it copies the complete report as JSON text.",
         )
         self.fly.connect(self.full.toggled, lambda *args: self._show_current())
         self.fly.connect(self.save_button.clicked, lambda *args: self.save())
@@ -197,7 +197,11 @@ class ReportDialog(NamesDialog):
         section = self.sections[self.current]
         self.fly.set_status(section.note or _NOTE)
         if self.fly.preview is not None and not full:
-            self._show_glyphs(section, 0)
+            self._show_glyphs(section, self._rows.get(self.current, 0))
+
+    def _row_chosen(self, number: int) -> None:
+        self._rows[self.current] = number
+        self._show_glyphs(self.sections[self.current], number)
 
     def _show_glyphs(self, section: Section, number: int) -> None:
         if self.fly.preview is None:
@@ -206,8 +210,16 @@ class ReportDialog(NamesDialog):
         self.fly.preview.set_text("".join("/" + name for name in names))
 
     def copy(self) -> None:
-        QtGui.QApplication.clipboard().setText(self.json_text)
-        self.fly.set_status("Copied the report as JSON text.")
+        """The table on show as lines with tabs, or the whole report as JSON."""
+        if self.full.isChecked():
+            text, said = self.json_text, "Copied the report as JSON text."
+        else:
+            section = self.sections[self.current]
+            rows = [section.columns, *section.rows]
+            text = "\n".join("\t".join(str(cell) for cell in row) for row in rows)
+            said = f"Copied {section.title} as text with tabs."
+        QtGui.QApplication.clipboard().setText(text)
+        self.fly.set_status(said)
 
     def save(self, path: str | None = None) -> None:
         """Write the JSON text to ``path``, or ask for a file."""

@@ -218,6 +218,19 @@ def test_panel_status_when_plan_changes_then_shown_once_in_the_window(compositio
     assert c.shell.status.text() == "Error: selection unavailable"
 
 
+def test_status_when_tab_left_and_opened_again_then_last_text_stays(composition):
+    c = composition
+    c.shell.preview_button.click()
+    c.task.discard()
+    said = c.shell.status.text()
+    assert "discarded" in said
+    tabs = c.shell.tabs
+    other = c.shell.add_page("Other")
+    tabs.setCurrentIndex(tabs.indexOf(other.widget))
+    tabs.setCurrentIndex(0)
+    assert c.shell.status.text() == said
+
+
 def test_native_task_when_rows_sort_then_activation_keeps_captured_layer(composition):
     c = composition
     c.shell.preview_button.click()

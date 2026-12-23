@@ -17,6 +17,7 @@ from PythonQt import QtCore, QtGui
 from ..qt.compact import MARGIN, SPACING
 from ..qt.help import set_help
 from ..qt.properties import value
+from ._text_field import text_field
 from .lifecycle import Owned
 
 SIDE_WIDTH = 210  # least first width of the left and right areas, px
@@ -36,6 +37,7 @@ class FlyPage(Owned):
     def __init__(self, parent: Any = None, say: Callable[[str], Any] | None = None):
         super().__init__(parent)
         self.say = say or (lambda text: None)
+        self._say_error = say
         self.children: list[Any] = []
         self.areas: dict[str, Any] = {}
         self.on_areas_changed: Callable[[], Any] | None = None
@@ -179,7 +181,7 @@ class GlyphInput(Owned):
         self.read_selection = read_selection or selected_names
         self.on_change, self.on_current = on_change, on_current
         self.caption = QtGui.QLabel(title, self.widget)
-        self.field = QtGui.QLineEdit(self.widget)
+        self.field = text_field(self.widget)
         self.field.setPlaceholderText("Glyph names")
         self.field.setAccessibleName(title)
         self.button = QtGui.QPushButton("Use font selection", self.widget)
@@ -365,8 +367,12 @@ class MasterInput(Owned):
         item = self.view.currentItem()
         return None if item is None else str(value(item, "text"))
 
-    def set_current(self, name: str) -> None:
-        self.view.setCurrentRow(self.all_names().index(name))
+    def set_current(self, name: str) -> bool:
+        """Highlight ``name``; False when the font has no such master."""
+        known = self.all_names()
+        if name in known:
+            self.view.setCurrentRow(known.index(name))
+        return name in known
 
     def names(self) -> list[str]:
         """The masters to change; see ``mode`` in the class text."""

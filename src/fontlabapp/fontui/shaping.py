@@ -22,6 +22,7 @@ from io import BytesIO
 from typing import Any
 
 from ..core.edit_guards import stop_background_save
+from ._font_reads import FontReads
 from ._fontport import require_fontport
 
 __all__ = ["GlyphRunResult", "PlacedGlyph", "clear_cache", "shape", "shape_names"]
@@ -106,7 +107,8 @@ def _snapshot(font: Any) -> dict[str, Any]:
         ]
     else:
         glyphs = [(n, *rows.get(n, ((), 0))) for n in order]
-    stop_background_save()
+    if not isinstance(font, FontReads):  # that one does it before its own reads
+        stop_background_save()
     groups = {k: tuple(v) for k, v in font.groups.items()}
     return {
         "upm": _units_per_em(font),
@@ -251,6 +253,19 @@ def _compile(snapshot: dict[str, Any]) -> tuple[bytes, tuple[str, ...]]:
 
 
 def _compiled(font: Any) -> tuple[bytes, tuple[str, ...], list[str]]:
+    """The compiled font; ``FontReads`` keeps it until its ``reset()``.
+
+    Every line of a text asks for it, and only comparing the font data takes
+    about 10 ms in a font with 4000 glyphs.
+    """
+    if isinstance(font, FontReads):
+        # "kerning" in the key: the reads of another master keep their own.
+        key = f"compiled:kerning:{font.other_master}"
+        return font._read(key, lambda: _compile_now(font))
+    return _compile_now(font)
+
+
+def _compile_now(font: Any) -> tuple[bytes, tuple[str, ...], list[str]]:
     snapshot = _snapshot(font)
     key = _fingerprint(snapshot)
     if key in _CACHE:

@@ -318,12 +318,18 @@ def bar_text(panel: Panel) -> Any:
     shell = panel.tool.shell
     shell.connect(shell.tabs.currentChanged, show)
     panel.show_status = show
+    # Pressed comes before clicked: a new result shows even when its text is the same.
+    panel.expect_status = lambda *args: said.__setitem__(0, "")
+    shell.connect(shell.refresh_button.pressed, panel.expect_status)
     return status
 
 
 def bar_actions(panel: Panel, *buttons: Any) -> None:
     """Put the buttons of ``panel`` in the action bar; the last one is the main action."""
-    panel.tool.shell.set_actions(panel.widget, more=list(buttons), primary=buttons[-1])
+    shell = panel.tool.shell
+    shell.set_actions(panel.widget, more=list(buttons), primary=buttons[-1])
+    for button in buttons[:-1]:  # not for Apply: its refusal must stay
+        shell.connect(button.pressed, panel.expect_status)
 
 
 def hline(layout: Any) -> Any:

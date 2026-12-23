@@ -27,6 +27,7 @@ import logging
 from collections.abc import Callable, Iterator
 from typing import Any
 
+from ..core.edit_guards import stop_background_save
 from .hinting import package_of
 
 __all__ = ["FontReads"]
@@ -167,6 +168,7 @@ class FontReads:
 
     def _default_kerning(self) -> dict[Any, Any]:
         """Read resolved pairs. Older Fontport may refuse the whole read."""
+        stop_background_save()  # every read of kerning classes needs it: Fontlab/fl#8771
         try:
             return dict(self.font.kerning.items())
         except NotImplementedError as error:
@@ -182,6 +184,7 @@ class FontReads:
         The native ``items()`` keys are ``fgKerningObjectPair`` objects, not name tuples, and an
         unknown master name silently returns the default's kerning, so the name is checked first.
         """
+        stop_background_save()
         try:
             package = package_of(self.font)
             names = getattr(package, "masters", None)
@@ -205,6 +208,7 @@ class FontReads:
             read = getattr(getattr(self.font, "kerning", None), "unresolved", None)
             if not callable(read):
                 return ()
+            stop_background_save()
             try:
                 pairs = read(self.other_master)
             except (KeyError, NotImplementedError) as error:
@@ -236,9 +240,11 @@ class FontReads:
 
     @property
     def groups(self) -> dict[str, tuple[str, ...]]:
-        return self._read(
-            "groups", lambda: {k: tuple(v) for k, v in self.font.groups.items()}
-        )
+        def read() -> dict[str, tuple[str, ...]]:
+            stop_background_save()
+            return {k: tuple(v) for k, v in self.font.groups.items()}
+
+        return self._read("groups", read)
 
     @property
     def features(self) -> _Features:

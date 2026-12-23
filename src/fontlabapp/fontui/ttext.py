@@ -32,7 +32,7 @@ from ._canvas_palette import _quiet_label
 from .hinting import package_of
 from .tglyph import EMPTY_HINT as GLYPH_HINT
 from .tglyph import FIT_KEYS, ZOOM_KEYS, TGlyph
-from .tglyph_model import _read_shown
+from .tglyph_model import _read_shown, default_layer
 from .tmetrics import EMPTY_HINT as TEXT_HINT
 from .tmetrics import KEY_STEPS
 from .tmetrics_model import NO_TEXT_NOTE, SHAPED_NOTE
@@ -79,7 +79,8 @@ class TText(TGlyph):
         self._points: dict[Any, Any] = {}
         self._guides: dict[Any, Any] = {}
         self._layer_order: list[str] | None = None
-        self._drawn: str | None = None
+        self._stale = False  # the font changed while the text was not on show
+        self._generation = 0  # of the reads behind the three memos above
         self._dirty_view: list[Callable[[], Any]] = []
         super().__init__(
             font,
@@ -167,10 +168,33 @@ class TText(TGlyph):
 
     # --- drawing data, remembered until the font changes -----------------------------
     def _forget(self) -> None:
+        self._stale = False
         self.lines_model.forget()
+        self._drop_drawings()
+
+    def _drop_drawings(self) -> None:
+        self._generation = self.lines_model.generation
         for memo in (self._paths, self._points, self._guides):
             memo.clear()
         self._layer_order = None
+
+    def set_font(self, font: Any) -> None:
+        """Show another font: the same text, or the same glyph when it has one."""
+        if self.closed or font is self.font:
+            return
+        self.font = self.model.font = self.lines_model.font = font
+        self.model.layer = None if font is None else default_layer(font)
+        self.lines_model.current = None
+        self.lines_model.lines = tuple(
+            replace(line, layer=None, layers=()) for line in self.lines_model.lines
+        )
+        self._forget()
+        if self.mode == "text":
+            self.refresh()
+            return
+        self._stale = True
+        name = self.model.name
+        self.load(name if font is not None and name in font else None)
 
     def paths_of(self, item: Any) -> Any:
         """Painter paths of a placed glyph, or None when it has no readable outline."""
@@ -241,10 +265,13 @@ class TText(TGlyph):
             return
         self._set_mode("text")
         self.scroll_y = 0.0
+        if self._stale:
+            self._forget()
         try:
             self.lines_model.set_lines(lines)
             self._show_text_field()
         except Exception as error:  # noqa: BLE001
+            self.text_layout = TextLayout()
             self.fail(error)
             return
         self._show_lines()
@@ -265,8 +292,7 @@ class TText(TGlyph):
         """The user typed in the bar: keep the masters of the lines."""
         text = str(_value(self.text_control, "text"))
         old = self.lines_model.lines
-        same = len({line.text for line in old}) == 1 and len(old) > 1
-        if same:
+        if len({line.text for line in old}) == 1:
             self.set_lines([replace(line, text=text, layers=()) for line in old])
         else:
             self.set_text(text)
@@ -290,6 +316,7 @@ class TText(TGlyph):
             return
         model = self.lines_model
         model.settings = replace(model.settings, **changes)
+        model.fixed_direction = model.fixed_direction or "direction" in changes
         try:
             model.reshape()
         except Exception as error:  # noqa: BLE001
@@ -302,6 +329,7 @@ class TText(TGlyph):
             return
         self.lines_model.current = layer
         if self.mode == "glyph":
+            self._stale = True
             super().load(self.model.name, layer)
             return
         self.refresh()
@@ -310,10 +338,11 @@ class TText(TGlyph):
         """Lay the lines out again and repaint."""
         if self.closed or self.mode != "text":
             return
+        if self._generation != self.lines_model.generation:
+            self._drop_drawings()  # the model saw another master and read again
         try:
             self._layout_lines()
             self.diagnostic.setText(self.lines_model.status)
-            self._drawn = None
         except Exception as error:  # noqa: BLE001
             self.fail(error)
         self.readout.setText("")
@@ -371,21 +400,24 @@ class TText(TGlyph):
             return
         self._forget()
         if self.mode == "glyph":
+            self._stale = True
             super().refresh()
             return
         self.lines_model.font = self.font
         try:
             self.lines_model.reshape()
         except Exception as error:  # noqa: BLE001
+            self.text_layout = TextLayout()  # nothing is placed
             self.fail(error)
             return
         self._show_lines()
 
     def follow(self) -> None:
-        """FontLab reported a change: read again only when it shows here."""
+        """FontLab reported a change. The text is read again when it is on show."""
         if self.closed:
             return
         if self.mode == "glyph":
+            self._stale = True
             self._guides.clear()
             super().follow()
             if self.style.guides:
@@ -475,7 +507,7 @@ class TText(TGlyph):
             back = key == getattr(qt, "Key_Escape", None) and self.editor.pen is None
             if back and self.lines_model.placed:
                 self._set_mode("text")
-                self._show_lines()
+                self.refresh() if self._stale else self._show_lines()
                 return True
             return super().key_press(key, modifiers, auto_repeat)
         for name, step in KEY_STEPS.items():

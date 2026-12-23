@@ -8,12 +8,14 @@ Why: every script gets the same preview controls; none builds its own.
 Used by ``fly.FlyWidget.set_preview``. Import it only where a preview exists.
 """
 
+from dataclasses import replace
 from typing import Any
 
 from PythonQt import QtCore, QtGui
 
 from ..qt.help import set_help
 from ..qt.properties import value
+from ._text_field import text_field
 from .hinting import package_of
 from .lifecycle import Owned
 from .ttext_model import Line
@@ -49,7 +51,7 @@ class TTextBar(Owned):
         self.row = QtGui.QHBoxLayout()
         self.layout.addLayout(self.row)
         self.readout = view.readout
-        self.field = QtGui.QLineEdit(self.widget)
+        self.field = text_field(self.widget)
         self.field.setPlaceholderText("Text or /glyph names")
         self.masters = QtGui.QComboBox(self.widget)
         self.menu_button = QtGui.QPushButton("View", self.widget)
@@ -121,16 +123,24 @@ class TTextBar(Owned):
             self.view.text_control.setText(value(self.field, "text"))
 
     def _chosen(self) -> None:
-        """Show the same text on the chosen master, or on each of them."""
+        """Show the text on the chosen master, or on each of them.
+
+        Lines with different texts all stay. The same text on several masters
+        becomes one line on the chosen master.
+        """
         if self._syncing:
             return
         lines = self.view.lines_model.lines
-        text = lines[0].text if lines else str(value(self.field, "text"))
+        if len({line.text for line in lines}) <= 1:
+            lines = [Line(lines[0].text if lines else str(value(self.field, "text")))]
         chosen = str(value(self.masters, "currentText"))
         if chosen == EACH:
-            self.view.set_masters(text, self._known())
+            layers = self._known()
         else:
-            self.view.set_lines([Line(text, layer=None if chosen == CURRENT else chosen)])
+            layers = [None if chosen == CURRENT else chosen]
+        self.view.set_lines(
+            [replace(line, layer=name, layers=()) for line in lines for name in layers]
+        )
 
     def sync(self) -> None:
         """Show the state of the view without changing it."""

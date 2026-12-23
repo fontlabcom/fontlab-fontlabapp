@@ -32,7 +32,7 @@ class RaiseAscender(Owned):
         self.backend = backend
         self.accepted, self.message = None, "Ready."
         tabs = studio.shell.tabs
-        self.connect(tabs.currentChanged, lambda *args: self.show_status())
+        self.connect(tabs.currentChanged, lambda *args: self._tab_opened())
         self.page = FlyPage(self.widget, say=studio.shell.set_status)
         self.layout.addWidget(self.page.widget)
         self.page.areas["process"].setMinimumWidth(480)
@@ -92,6 +92,11 @@ class RaiseAscender(Owned):
     def say(self, text: str) -> None:
         self.message = text
         self.studio.shell.set_status(text)
+
+    def _tab_opened(self) -> None:
+        """Later the window itself shows the last text of the tab again."""
+        if self.studio.shell.status_of() is None:
+            self.show_status()
 
     def show_status(self) -> None:
         """Replace the status of the tab that was in front."""

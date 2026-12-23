@@ -1463,3 +1463,30 @@ def test_exceptions_when_ticked_then_refresh_keeps_accepted_selection(opened):
     assert (tab.rows, tab.snapshot, tab.ticked()) == accepted
     assert "Ticked exceptions kept" in statuses(app)
     assert not pkg.history and not pkg.writes
+
+
+def test_show_pairs_when_no_class_then_the_kerning_is_not_read(monkeypatch):
+    from types import SimpleNamespace
+
+    import fontlabapp.fontui as fontui
+    from fontlabapp.studios import _kerning
+
+    reads, styles, lines = [], [], []
+    snapshot = SimpleNamespace(groups={"Bold": {"A": (("A",), "")}})
+    monkeypatch.setattr(fontui, "kerning_snapshot", lambda p: reads.append(p) or snapshot)
+    tool = object.__new__(_kerning.Tool)
+    tool.package, tool.current, tool._labels, tool.say = "font", "Bold", None, print
+    tool.preview = SimpleNamespace(
+        set_style=lambda **style: styles.append(style["labels"]),
+        set_lines=lines.append,
+        highlight_pair=lambda *pair: None,
+    )
+    tool.font = lambda: {"n": 1, "o": 1, "H": 1, "O": 1, "A": 1, "V": 1}
+    tool._draws_lines = lambda: True
+    for _ in range(3):
+        tool.show_pairs([("A", "V")], ["Bold"])
+    assert reads == [] and len(lines) == 3
+    assert styles == [False], "the View menu keeps what the user chose"
+    tool.show_pairs([("@A", "V")], ["Bold", "Thin"])
+    assert reads == ["font"] and styles == [False, True]
+    assert "/A" in lines[-1][0].text

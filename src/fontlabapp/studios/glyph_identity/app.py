@@ -50,7 +50,7 @@ def show(
             refresh_help="Reads the Font window selection again. If nothing is selected, the current glyph is used when available.",
             preview_help="Lists suffix changes for the selected glyphs and any code points they would lose.",
             apply_label="Rename",
-            apply_help="Renames the glyphs marked ✓ in one Undo step. Clear Unicode removes all code points from each renamed glyph. Kerning and feature code keep the old names."
+            apply_help="Renames the glyphs marked ✓ in one Undo step. Clear Unicode removes all code points from each renamed glyph. Kerning and feature code keep the old names. Check components after renaming."
             + recheck,
             apply="apply",
             glyph_column=0,

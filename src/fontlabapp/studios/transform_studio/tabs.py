@@ -288,13 +288,20 @@ class Tab:
             self.operation_box = _combo(self.widget, line, label, titles, help=(
                 "Choose what Preview Changes shows and the last button applies."))  # fmt: skip
             self.operation_box.currentIndexChanged.connect(
-                lambda *args: self.operation_changed()
+                lambda *args: self._other_operation()
             )
         self.operation_changed()
 
     def chosen_operation(self) -> Operation:
         box = getattr(self, "operation_box", None)
         return self.operations[max(0, _index(box)) if box is not None else 0]
+
+    def _other_operation(self) -> None:
+        """The table and the ghost show what the action chosen before would do."""
+        self.operation_changed()
+        self.show_rows([])
+        if self.studio.preview is not None:
+            self.studio.preview.set_overlay(None)
 
     def operation_changed(self) -> None:
         chosen = self.chosen_operation()

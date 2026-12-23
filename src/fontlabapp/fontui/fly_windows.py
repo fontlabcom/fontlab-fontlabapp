@@ -157,8 +157,10 @@ class FlyPalette:
     has a parent widget stays embedded; ``show`` then only sizes and shows it.
     """
 
-    def __init__(self, fly: Any):
+    def __init__(self, fly: Any, *, escape: bool = False):
+        """``escape``: the Escape key closes the window, as in a dialog."""
         self.fly, self.widget = fly, fly.widget
+        fly.escape_closes = escape or fly.escape_closes
         self._shown = False
 
     def show(self) -> Any:
@@ -179,11 +181,19 @@ class FlyPalette:
         _keep_on_screen(self.widget, area, center=first)
         if first:
             _split(self.fly)
+            self.fly.on_rebuilt = self._refit
             if value(self.widget, "isWindow"):
                 self.widget.raise_()
                 self.widget.activateWindow()  # F1 help needs a focused control here
                 focus_first(self.widget)
         return self.fly
+
+    def _refit(self) -> None:
+        """The first size was for the "No font" note; now the pages are there."""
+        area = available_geometry(self.widget)
+        _fit(self.fly, self.widget, area)
+        _keep_on_screen(self.widget, area)
+        _split(self.fly)
 
     def close(self) -> None:
         self.fly.close()
@@ -194,7 +204,8 @@ class FlyDialog:
 
     Close becomes Cancel. When the main action of the fly ends without an error,
     the dialog closes; ``exec_()`` returns True and ``result`` holds what the
-    action returned. An action that returns False keeps the dialog open.
+    action returned. An action that returns False, or whose ``history`` was
+    refused, keeps the dialog open.
     """
 
     def __init__(self, fly: Any, parent: Any = None):
@@ -227,8 +238,8 @@ class FlyDialog:
 
     def exec_(self) -> bool:
         """Run the dialog, then close the fly. True when the user confirmed."""
-        self.prepare()
         try:
+            self.prepare()
             run = getattr(self.window, "exec_", None) or getattr(self.window, "exec")
             run()
         finally:
@@ -237,5 +248,7 @@ class FlyDialog:
 
     def close(self) -> None:
         self.fly.on_close = self.fly.on_applied = None
-        self.fly.close()
-        self.window.deleteLater()
+        try:
+            self.fly.close()
+        finally:
+            self.window.deleteLater()

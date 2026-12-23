@@ -10,6 +10,9 @@ this_file: CHANGELOG.md
 - **The main button is blue.** `set_primary(button)` does this in any window; `FlyWidget` does it on every tab.
 - Tools with a preview open at 5:3 and 70% of the screen height. You can drag the edge between the preview and the controls.
 - `show_script_tool` keeps one window for each script.
+- Text in a preview runs from right to left when its first letter is Hebrew or Arabic.
+- `TText.set_font`, `FlyWidget.status_of`, `return_presses` and `FlyPalette(fly, escape=True)`. Errors in slots of a `FlyWidget` show in the bar.
+- Copy in a report copies the table on show as text with tabs. With Full JSON on, it copies the whole report.
 
 ### Changed
 - The studios, reports, labs and single tools use the new window. Counts and results are in the bar instead of in the tab.

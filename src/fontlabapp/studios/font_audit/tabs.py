@@ -717,15 +717,16 @@ class CaseTab(Tab):
         self.widget = QtGui.QWidget()
         self.more: list[Any] = []
         studio.views.append(self.refresh)
+        # Looked up at the click: ``report_tab`` puts guarded versions in their place.
         self.action(
             "Check case",
-            self.case_coverage,
+            lambda: self.case_coverage(),
             "Opens Case Coverage for the whole font. Find missing capitals or lowercase partners "
             "and check whether both will export.",
         )
         self.action(
             "Check small caps",
-            self.smallcaps,
+            lambda: self.smallcaps(),
             "Compares small caps across the font with capitals, lowercase glyphs and kerning groups. "
             "Opens a separate report.",
         )

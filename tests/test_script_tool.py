@@ -18,7 +18,7 @@ class Tool:
 
 def test_show_script_tool_when_opened_twice_then_old_one_is_released(monkeypatch):
     shown = []
-    windows = NS(FlyPalette=lambda fly: NS(show=lambda: shown.append(fly)))
+    windows = NS(FlyPalette=lambda fly, escape: NS(show=lambda: shown.append(fly)))
     monkeypatch.setitem(sys.modules, "fontlabapp.fontui.fly_windows", windows)
     monkeypatch.setattr(sys, "_fontlab_samples", {}, raising=False)
     first = scripting.show_script_tool(Tool, "owned")

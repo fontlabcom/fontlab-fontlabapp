@@ -159,14 +159,41 @@ def test_empty_when_no_text_or_font_then_no_error():
     assert not made.move("left")
 
 
-def test_fingerprint_when_other_layer_changes_then_differs():
+def test_slash_when_doubled_then_drawn_and_not_read_as_a_name():
     font = TwoLayerFont()
-    made = model(Line("A", layer="Bold"), font=font)
-    before = made.fingerprint()
-    font.ufo.layers["Bold"]["A"].width = 710
-    made.forget()
+    font.ufo.newGlyph("slash").unicode = 0x2F
+    made = model("//A", "A//V", font=font)
+    assert [item.name for item in made.placed] == ["slash", "A", "A", "slash", "V"]
+
+
+@pytest.mark.parametrize(
+    ("text", "rtl"), [("AV", False), ("1 \u05d0V", True), ("V\u05d0", False), ("/A", False)]
+)
+def test_direction_when_not_set_then_first_strong_character_decides(text, rtl):
+    made = model(text)
+    assert made.rtl is rtl
+    made.fixed_direction = True
+    assert not made.rtl, "a script that set the direction wins"
+
+
+def test_home_and_end_when_rtl_lines_then_first_and_last_read_glyph():
+    made = model("AV", "AAV", direction="rtl")
+    made.move("home")
+    assert (made.selected_item().line, made.selected_item().name) == (0, "A")
+    assert made.selected == 1
+    made.move("end")
+    assert (made.selected_item().line, made.selected) == (1, 2)
+
+
+def test_reshape_when_fontlab_has_another_master_then_font_read_again(monkeypatch):
+    font = TwoLayerFont()
+    made = model("A", font=font)
+    old, count = made._reads[None], made.generation
     made.reshape()
-    assert made.fingerprint() != before
+    assert made._reads[None] is old and made.generation == count
+    monkeypatch.setattr(type(old), "master_changed", lambda self: self is old)
+    made.reshape()
+    assert made._reads[None] is not old and made.generation == count + 1
 
 
 @pytest.mark.parametrize("bad", [{"fill": "red"}, {"outline": "x"}, {"opacity": 2}])

@@ -18,10 +18,11 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass, field, replace
-from hashlib import sha1
 from typing import Any
+from unicodedata import bidirectional
 
 from ._font_reads import FontReads
+from .shaping import _is_names_run
 from .tglyph_model import layer_names
 from .tmetrics_model import Cell, Metrics, Settings, TMetricsModel, read_metrics
 
@@ -170,6 +171,16 @@ def _tokens(text: str, known: Sequence[str]) -> Iterator[tuple[str, str | None, 
         i = end
 
 
+def _starts_rtl(lines: Iterable[Line]) -> bool:
+    """True when the first letter with a direction is Hebrew, Arabic or alike."""
+    for line in lines:
+        for token, _layer, is_name in _tokens(line.text, ()):
+            kind = "" if is_name else bidirectional(token)
+            if kind in ("L", "R", "AL"):
+                return kind != "L"
+    return False
+
+
 def parse_line(
     line: Line, known: Sequence[str]
 ) -> list[tuple[str | None, bool, list[str]]]:
@@ -220,6 +231,8 @@ class TTextModel:
     status: str = ""
     selected: int | None = None
     current: str | None = None  # the layer of lines without one
+    fixed_direction: bool = False  # else the first strong character decides
+    generation: int = 0  # grows when the remembered reads are dropped
     _reads: dict[str | None, FontReads] = field(default_factory=dict, repr=False)
     _outlines: dict[Any, Any] = field(default_factory=dict, repr=False)
     _runs: list[TMetricsModel] = field(default_factory=list, repr=False)
@@ -230,7 +243,9 @@ class TTextModel:
 
     @property
     def rtl(self) -> bool:
-        return self.settings.direction == "rtl"
+        if self.fixed_direction or self.settings.direction == "rtl":
+            return self.settings.direction == "rtl"
+        return _starts_rtl(self.lines)
 
     @property
     def cells(self) -> tuple[Cell, ...]:
@@ -250,6 +265,7 @@ class TTextModel:
             self._reads[None].reset()
         self._reads.clear()
         self._outlines.clear()
+        self.generation += 1
 
     def _reads_for(self, layer: str | None) -> FontReads:
         if layer not in self._reads:
@@ -271,7 +287,8 @@ class TTextModel:
     def _run(self, layer: str | None, is_names: bool, tokens: list[str]) -> Any:
         text = "".join(f"/{t} " for t in tokens) if is_names else "".join(tokens)
         model = TMetricsModel(self._reads_for(layer), layer=layer)
-        model.settings = replace(self.settings, text=text)
+        direction = "rtl" if self.rtl else "ltr"
+        model.settings = replace(self.settings, text=text, direction=direction)
         with model.outline_scope(self._outlines):
             model.reshape()
         return model
@@ -280,7 +297,8 @@ class TTextModel:
         """Join neighbours on one layer: characters beside ``/names`` become names and kern."""
         joined: list[Any] = []
         for layer, is_names, tokens in runs:
-            if not is_names and not "".join(tokens).strip():
+            text = "".join(tokens)  # shaping would read "/A" as a glyph name
+            if not is_names and (not text.strip() or _is_names_run(text)):
                 tokens, is_names = self._char_names(tokens), True
             if joined and joined[-1][0] == layer:
                 _, before_names, before = joined[-1]
@@ -302,7 +320,14 @@ class TTextModel:
         ]
 
     def reshape(self) -> None:
-        """Shape all lines again with the remembered font reads."""
+        """Shape all lines again with the remembered font reads.
+
+        The reads belong to the masters that were current and default at that
+        time; when FontLab has others now, the font is read again.
+        """
+        shared = self._reads.get(None)
+        if shared is not None and shared.master_changed():
+            self.forget()
         self.placed, self._runs, notes = (), [], []
         self.metrics = read_metrics(self.font)
         self.top, self.bottom = self.metrics.top, self.metrics.bottom
@@ -378,14 +403,6 @@ class TTextModel:
                 return model.outline_of(model.source, item.name)
         except Exception:  # noqa: BLE001 - a broken glyph is drawn as its name
             return None
-
-    def fingerprint(self) -> str:
-        """Digest of the font state behind the shown lines, read afresh."""
-        parts = [self.status, repr(self.lines), str(self._resolve(None))]
-        for model in self._runs:
-            with model.outline_scope(self._outlines):
-                parts.append(model.fingerprint())
-        return sha1("|".join(parts).encode()).hexdigest()
 
     # --- layout ----------------------------------------------------------------------
     def _line_items(self) -> list[list[Placed]]:
@@ -499,13 +516,22 @@ class TTextModel:
         if last < 0:
             return False
         if step in ("home", "end"):
-            return self.select(0 if (step == "home") != self.rtl else last) or True
+            return self.select(self._line_end(step == "home")) or True
         offset = {"left": -1, "right": 1}.get(step)
         if offset is None:
             return False
         if self.selected is None:
             return self.select(0 if offset > 0 else last)
         return self.select(max(0, min(last, self.selected + offset))) or True
+
+    def _line_end(self, first: bool) -> int:
+        """The glyph that is read first or last. ``placed`` runs from left to right."""
+        last = len(self.placed) - 1
+        if not self.rtl:
+            return 0 if first else last
+        line = self.placed[0 if first else last].line
+        found = [i for i, item in enumerate(self.placed) if item.line == line]
+        return found[-1] if first else found[0]
 
     def selected_item(self) -> Placed | None:
         return self.placed[self.selected] if self.selected is not None else None

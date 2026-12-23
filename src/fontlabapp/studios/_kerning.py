@@ -122,6 +122,7 @@ class Tool:
         #: True: a pair is shown between plain letters and the first one at once.
         self.in_context = False
         self._again: Callable[[str], None] | None = None
+        self._labels: bool | None = None  # the names of the masters at the lines
         self.status = ""
 
     def say(self, text: str) -> None:
@@ -223,7 +224,10 @@ class Tool:
         if not self._draws_lines() or self.package is None:
             return
         try:
-            snapshot, font = fontui.kerning_snapshot(self.package), self.font()
+            font = self.font()
+            snapshot = None  # it reads every pair of every master, so only for classes
+            if any(side.startswith("@") for pair in pairs for side in pair):
+                snapshot = fontui.kerning_snapshot(self.package)
         except ERRORS as error:
             self.say(f"Cannot preview the kerning. {error}")
             return
@@ -238,8 +242,11 @@ class Tool:
         gap = "/space" if "space" in font else ""
         count = 2 if len(shown) == 1 else 1
         text = gap.join(in_context(font, *names, count) for names in shown)
-        # The row below the preview names the master of a single line.
-        self.preview.set_style(labels=len(masters) > 1, mode="text")
+        # The row below the preview names the master of a single line. The View menu
+        # stays as the user left it while the number of lines stays one or several.
+        if self._labels is not (len(masters) > 1):
+            self._labels = len(masters) > 1
+            self.preview.set_style(labels=self._labels, mode="text")
         self.preview.set_lines([Line(text, layer=master) for master in masters])
         self.preview.highlight_pair(*shown[0])
 
@@ -248,8 +255,14 @@ class Tool:
         if self.preview is None or self.package is None:
             return
         self._again = lambda layer: self.show_glyph(name, layer)
+        master = master or self.current
+        if self._draws_lines():  # one read of the font; the two calls below need two
+            from fontlabapp.ui import Line
+
+            self.preview.set_lines([Line(f"/{name}", layer=master)])
+            return
         self.preview.set_text(f"/{name}")
-        self.preview.set_layer(master or self.current)
+        self.preview.set_layer(master)
 
     def show_master(self, master: str) -> None:
         """Show the same pairs or glyph on ``master``: the user clicked its name."""
