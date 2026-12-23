@@ -294,6 +294,22 @@ def _pick(tab, key):
     tab.picker.setCurrentIndex([g.key for g in tab.generators].index(key))
 
 
+def _shown(ps, title):
+    """Show the window's own ``title`` tab and return its panel."""
+    owner = next(c for c in ps.shell.children if getattr(c, "tab", None) and c.tab.title == title)
+    ps.shell.tabs.setCurrentWidget(owner.widget)
+    return owner.tab
+
+
+def _type(tab, key, field, text):
+    """Type ``text`` and let the 250 ms pause after the last key pass."""
+    control = tab.inputs[key][field]
+    getattr(control, "setPlainText", getattr(control, "setText", None))(text)
+    assert tab.timer.isActive()
+    tab.timer.stop()
+    tab.timer.timeout.emit()
+
+
 def test_window_when_opened_then_five_tabs_in_registry_order(ps):
     assert [
         ps.shell.tabs.tabText(i) for i in range(ps.shell.tabs.count())
@@ -436,7 +452,7 @@ def test_saved_sample_tab_when_saved_reset_and_checked_then_explicit_writes(
 def test_word_finder_tab_when_fields_change_then_words_and_copy(ps):
     tab = _tab(ps, "Word finder")
     assert tab.choice_caption.text() == "Case" and not tab.open_button.isEnabled()
-    tab.inputs["word-finder"]["must"].setText("am")  # FACTS has a capital H only
+    _type(tab, "word-finder", "must", "am")  # FACTS has a capital H only
     words = tab.text.toPlainText().split()
     assert words and all("a" in w and "m" in w and "h" not in w for w in words)
     tab.inputs["word-finder"]["max_len"].setValue(4)
@@ -492,7 +508,7 @@ def test_by_master_tab_when_master_comparison_then_presets_and_open(
     assert ps.shell.status.text().startswith(
         "Master text comparison: Enter custom text or select a preset"
     )
-    tab.inputs["master-text"]["custom"].setPlainText("Ham,Bag")
+    _type(tab, "master-text", "custom", "Ham,Bag")
     assert tab.part.count() == 2 and ps.preview.last_view()[1] == ("set_layer", "Light")
     store = ps.stores[("FontLabScriptmix", "MasterTextComparison")]
     assert store.writes == [], "saved only after a successful Open"
@@ -689,7 +705,7 @@ def test_waterfall_tab_when_built_then_stacked_cascade_red_boxes_and_status(
         800,
     ), "every size in one view"
     assert all(path[0] == "Bold" for path, _ in glyphs if path), "the active master"
-    tab.inputs["waterfall"]["text"].setText("Hz")
+    _type(tab, "waterfall", "text", "Hz")
     glyphs = view.content[0]
     assert glyphs == [(("Bold", "H"), 500.0), (None, 500.0)], (
         "z has no glyph: a red-box slot"
@@ -971,15 +987,14 @@ def test_master_comparison_holds_bad_input_and_reports_all_dropped(ps):
     tab = _tab(ps, "By master")
     _pick(tab, "master-text")
     assert not tab.open_button.isEnabled()
-    control = tab.inputs["master-text"]["custom"]
-    control.setPlainText("H\na")
+    _type(tab, "master-text", "custom", "H\na")
     assert tab.proof is None and "Multiline" in ps.shell.status.text()
-    control.setPlainText("zz,")
+    _type(tab, "master-text", "custom", "zz,")
     assert not tab.open_button.isEnabled()
     report = json.loads(tab.report.toPlainText())
     assert report["empty_words"] == [0, 1]
     assert [row["text"] for row in report["dropped"]] == ["z", "z"]
-    control.setPlainText("Ham,zz")
+    _type(tab, "master-text", "custom", "Ham,zz")
     assert tab.open_button.isEnabled()
     assert len(json.loads(tab.report.toPlainText())["dropped"]) == 2
     opened = []
@@ -1001,7 +1016,7 @@ def test_master_comparison_holds_unreadable_saved_custom_until_edited(ps):
     tab = _tab(ps, "By master")
     _pick(tab, "master-text")
     assert tab.values()["custom_held"]
-    tab.inputs["master-text"]["custom"].setPlainText("Ham")
+    _type(tab, "master-text", "custom", "Ham")
     assert not tab.values()["custom_held"]
 
 
@@ -1036,7 +1051,7 @@ def test_master_when_previewed_then_open_uses_exact_snapshot_and_aliases(
     )
     monkeypatch.setattr(mt.capture, "read", lambda *a, **k: opening)
     _pick(tab, "master-text")
-    tab.inputs["master-text"]["custom"].setPlainText("H")
+    _type(tab, "master-text", "custom", "H")
     assert "H.alt" in tab.report.toPlainText()
     opened = []
     monkeypatch.setattr(
@@ -1077,3 +1092,64 @@ def test_failed_preset_read_leaves_saved_custom_held(ps, monkeypatch):
     tab = _tab(ps, "By master")
     _pick(tab, "master-text")
     assert tab.values()["custom_held"]
+
+
+def test_font_text_when_typing_then_one_read_after_the_pause(ps, monkeypatch):
+    tab = _tab(ps, "Waterfall")
+    reads = []
+    monkeypatch.setattr(tab.studio, "facts", lambda: reads.append(1) or FACTS)
+    field = tab.inputs["waterfall"]["text"]
+    for text in ("H", "Ha", "Hab"):
+        field.setText(text)
+    assert not reads and tab.timer.interval() == 250
+    tab.timer.stop()
+    tab.timer.timeout.emit()
+    assert reads == [1]
+    field.setText("a")
+    assert tab.copy() == tab.text.toPlainText() == ps.copied[-1]
+    assert reads == [1, 1] and not tab.timer.isActive(), "Copy uses the typed text"
+
+
+def test_font_text_when_tab_left_while_typing_then_updated_on_return(ps):
+    tab = _shown(ps, "Waterfall")
+    tab.inputs["waterfall"]["text"].setText("Ha")
+    ps.shell.tabs.setCurrentIndex(0)
+    calls = len(ps.preview.calls)
+    assert not tab.timer.isActive() and tab.text.toPlainText() != "Ha"
+    assert len(ps.preview.calls) == calls
+    _shown(ps, "Waterfall")
+    assert tab.text.toPlainText() == "Ha"
+
+
+def test_master_when_refreshed_then_reads_the_font_again_and_typing_does_not(
+    ps, monkeypatch
+):
+    from fontlabapp.studios.proof_studio import session
+    from fontlabapp.studios.proof_studio.generators import master_text
+
+    mt = master_text._mt()
+    tab = _shown(ps, "By master")
+    monkeypatch.setattr(tab.studio, "facts", session.font_facts)
+    reads = []
+
+    def read(*args, **kwargs):
+        reads.append(
+            NS(
+                identity=tab.studio.source_id,
+                masters=FACTS.masters,
+                master=FACTS.masters[len(reads) % 2],
+                maps=lambda *a: (FACTS.cmap, FACTS.names, ()),
+            )
+        )
+        return reads[-1]
+
+    monkeypatch.setattr(mt.capture, "read", read)
+    _pick(tab, "master-text")
+    _type(tab, "master-text", "custom", "H")
+    _type(tab, "master-text", "custom", "Ha")
+    assert len(reads) == 1
+    ps.shell.refresh_button.click()
+    assert len(reads) == 2 and tab.studio.master_opening is reads[1]
+    opened = []
+    monkeypatch.setattr(mt.proof, "open_proof", lambda o, *a, **k: opened.append(o))
+    assert tab.open() and opened == [reads[1]]

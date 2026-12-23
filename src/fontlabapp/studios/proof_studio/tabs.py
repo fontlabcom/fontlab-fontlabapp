@@ -21,11 +21,12 @@ from PythonQt import QtCore, QtGui
 from fontlabapp.core.scripting import proof_view_types, proof_studio_backends
 from fontlabapp.qt.help import escape_help, set_help
 
-from .._kerning_ui import button as _button, row as _row
+from .._kerning_ui import button as _button, debounce_text, row as _row
 from .generators import Context, Field, Generator, Outcome, Proof, for_tab
 from .session import Studio, clear_canvas
 
 OPEN = "Open in Glyph tab"
+TYPED = ("text", "line")
 SEED_ERROR = "Enter a whole number or leave Seed empty for a new sample."
 
 
@@ -88,7 +89,7 @@ class GeneratorTab:
         self.notes: dict[str, Any] = {}
         self.canvases: dict[str, Any] = {}
         self.patterns: dict[str, tuple[int, Proof, str]] = {}
-        self.closed = self.busy = False
+        self.closed = self.busy = self.typed = False
         self.filter_proof = Proof(("",))
         self.copy_json = None
         self.widget = QtGui.QWidget(parent)
@@ -171,6 +172,19 @@ class GeneratorTab:
         )
         self.report.hide()
         layout.addWidget(self.report)
+        # These generators read the whole font; the others keep up with every key.
+        self.timer = debounce_text(
+            self,
+            [
+                self.inputs[generator.key][spec.key]
+                for generator in self.generators
+                if generator.uses_font
+                for spec in generator.fields
+                if spec.kind in TYPED
+            ],
+            self._typing,
+            self.regenerate,
+        )
         self._fill_choices()
         self.picker.currentIndexChanged.connect(lambda *args: self._fill_choices())
         self.choice.currentIndexChanged.connect(lambda *args: self.regenerate())
@@ -265,7 +279,8 @@ class GeneratorTab:
                     self.extras[generator.key]["custom_held"] = True
                 inputs["custom"].textChanged.connect(self._custom_changed)
         for spec in generator.fields:
-            self._connect(spec, inputs[spec.key])
+            if not (generator.uses_font and spec.kind in TYPED):
+                self._connect(spec, inputs[spec.key])
         return page
 
     def _custom_changed(self, *args: Any) -> None:
@@ -340,6 +355,18 @@ class GeneratorTab:
             "master": "currentIndexChanged",
         }.get(spec.kind, "textChanged")
         getattr(control, signal).connect(lambda *args: self.regenerate())
+
+    def connect(self, signal: Any, slot: Callable[..., Any]) -> None:
+        """Owner hook of ``debounce_text``: ignore signals after the window closed."""
+        signal.connect(lambda *args: None if self.closed else slot())
+
+    def _typing(self) -> None:
+        self.typed = True
+
+    def settle(self) -> None:
+        """Bring the proof up to date with text typed in the last moment."""
+        if self.typed:
+            self.regenerate()
 
     # State ---------------------------------------------------------------------
     def generator(self) -> Generator | None:
@@ -460,6 +487,8 @@ class GeneratorTab:
 
     # Actions -------------------------------------------------------------------
     def _fill_choices(self) -> None:
+        self.timer.stop()
+        self.typed = False
         generator = self.generator()
         self.choice.blockSignals(True)
         self.choice.clear()
@@ -535,8 +564,15 @@ class GeneratorTab:
         else:
             self.regenerate()
 
+    def refresh(self) -> Proof | None:
+        """The Refresh button: read the font again, also for Master text comparison."""
+        self.studio.master_opening = None
+        return self.regenerate()
+
     def regenerate(self) -> Proof | None:
         """Make the proof for the current generator, choice, seed and fields, then preview part 1."""
+        self.timer.stop()
+        self.typed = False
         generator, key = self.generator(), self.choice_key()
         self.proof = None
         if generator and key:
@@ -602,6 +638,7 @@ class GeneratorTab:
     def close(self) -> None:
         """The window is closing: cancel a running Master text comparison Open."""
         self.closed = True
+        self.timer.stop()
         for view in self.canvases.values():
             if view is not None:
                 view.before_draw = view.on_error = None
@@ -625,6 +662,7 @@ class GeneratorTab:
 
     def show_part(self) -> str:
         """Preview the chosen part and show its exact text."""
+        self.settle()
         generator = self.generator()
         if self.proof and generator and (generator.uses_selection or generator.canvas):
             try:
@@ -668,11 +706,13 @@ class GeneratorTab:
             self.clipboard(text)
             self.studio.shell.set_status(f"Copied {len(text.split())} words")
             return text
+        self.settle()
         return self.studio.copy(self.proof, max(_index(self.part), 0), self.clipboard)
 
     def open(self, *, preview: bool = False) -> bool:
         if self.closed or self.busy:
             return False
+        self.settle()
         generator, context = self.generator(), self.context()
         if generator is None or context is None:
             return False
@@ -692,6 +732,7 @@ class GeneratorTab:
         """Run a generator button, apply what it returns and regenerate."""
         if self.closed or self.busy:
             return None
+        self.settle()
         context = self.context()
         if context is None:
             return None
