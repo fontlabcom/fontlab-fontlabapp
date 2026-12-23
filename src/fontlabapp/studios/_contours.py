@@ -77,7 +77,11 @@ def selected_contours(layer: Any) -> list[tuple[Any, Any, list[Any]]]:
                 raise ValueError("Selected contour has non-finite coordinates.")
             if layer.isLocked or _content_locked(shape):
                 raise ValueError("Unlock the selected layer and shape first.")
-            if sharing.element_shared(shape, layer) or list(shape.includesList):
+            if sharing._copied(shape):
+                raise ValueError(
+                    "The selected element is a group, smart corner or stroke; edit the elements inside it."
+                )
+            if sharing.element_shared(shape, layer):
                 raise ValueError("Selected outline data is shared; unlink it first.")
             if matrix_of(contour.transform) != IDENTITY:
                 raise ValueError("Bake the selected contour transform first.")

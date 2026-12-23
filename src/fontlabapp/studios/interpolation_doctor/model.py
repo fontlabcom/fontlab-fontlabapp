@@ -437,10 +437,13 @@ EPSILON = 1e-9
 
 
 def shape_notes(layer: Any) -> list[str]:
-    """Scriptmix ``outline_shapes`` notes: shared or scaled/rotated own outlines are kept whole."""
+    """Scriptmix ``outline_shapes`` notes: shared or scaled/rotated own outlines are kept whole.
+
+    Groups, smart corners and strokes give no note; ``compatible_plan`` keeps only them.
+    """
     notes = []
     for shape in layer.shapes:
-        if shape.isComponent or not list(shape.contours):
+        if shape.isComponent or not list(shape.contours) or sharing._copied(shape):
             continue
         m11, m12, m21, m22, _dx, _dy = matrix_of(getattr(shape, "transform", None))
         if sharing.element_shared(shape, layer):
@@ -456,16 +459,45 @@ def editable_contours(layer: Any, notes: Callable[[Any], list[str]]) -> list[Any
     return own_contours(layer)
 
 
+def _copied_contours(layer: Any) -> list[int | None]:
+    """Per own contour: the number of its group, smart corner or stroke, None for a plain outline."""
+    return [
+        number if sharing._copied(shape) else None
+        for number, shape in enumerate(layer.shapes, 1)
+        if not shape.isComponent
+        for _contour in shape.contours
+    ]
+
+
+def _pattern(contour: Any) -> tuple:
+    return bool(contour.closed), bool(contour.isTT), [bool(n.isOn()) for n in contour.nodes()]
+
+
 def compatible_plan(master: str, layers: Mapping[str, Any], masters: Sequence[str],
                     notes: Callable[[Any], list[str]]) -> list[Change]:  # fmt: skip
-    """Scriptmix ``plan_content``: lines of ``master`` that are cubic in any other master become cubic."""
+    """Scriptmix ``plan_content``: lines of ``master`` that are cubic in any other master become cubic.
+
+    A group, smart corner or stroke that matches in all masters is kept and named. FontLab
+    makes its contours, so a difference cannot be repaired here and refuses the glyph.
+    """
     if any(layers.get(m) is None for m in masters):
         raise ValueError("Every declared master must have a layer.")
     groups = [editable_contours(layers[m], notes) for m in masters]
     if len({len(group) for group in groups}) > 1:
         raise ValueError("Master contour counts differ.")
+    copied = [_copied_contours(layers[m]) for m in masters]
+    own, named = copied[list(masters).index(master)], set()
     found = []
     for ci, aligned in enumerate(zip(*groups)):
+        if any(numbers[ci] is not None for numbers in copied):
+            if any(numbers[ci] is None for numbers in copied) or any(
+                _pattern(contour) != _pattern(aligned[0]) for contour in aligned
+            ):
+                raise ValueError("A group, smart corner or stroke differs between masters.")
+            if own[ci] not in named:
+                named.add(own[ci])
+                found.append(Change(f"element {own[ci]}", "", sharing._COPIED_NOTE))
+            continue
         edges = [spans(contour) for contour in aligned]
         if len({len(edge) for edge in edges}) > 1:
             raise ValueError("Master segment counts differ.")

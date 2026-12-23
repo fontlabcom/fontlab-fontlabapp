@@ -3,6 +3,8 @@
 
 from types import SimpleNamespace as NS
 
+import pytest
+
 import fontlabapp.contours.writer as outlines
 
 sharing = outlines
@@ -109,4 +111,14 @@ def test_group_of_other_elements_is_not_edited_in_place():
     assert not sharing.element_shared(shape, layer)
     shape.includesList = [NS()]
     assert sharing.element_shared(shape, layer)
-    assert outlines.outline_shapes(layer) == ([], ["shared outline, kept"])
+    assert outlines.outline_shapes(layer) == ([], ["group, smart corner or stroke, kept; edit the elements inside it"])
+
+
+def test_selected_contours_when_the_element_is_a_group_then_own_reason():
+    from _contour_fakes import NLayer, NShape, square
+    from fontlabapp.studios import _contours
+
+    group = NShape([square([], selected=(0,))])
+    group.includesList = [NShape([square([])])]
+    with pytest.raises(ValueError, match="group, smart corner or stroke; edit the elements inside it"):
+        _contours.selected_contours(NLayer("Hbar", "Regular", [group], log=[]))

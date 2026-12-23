@@ -56,7 +56,7 @@ from typing import Any
 import fontlabapp.core.edit_guards as edit_guards  # noqa: PLR0402 - the package __getattr__ is native
 import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
 import fontlabapp.masters.layers.writer as layer_writer  # noqa: PLR0402 - the package __getattr__ is native
-from fontlabapp.core.sharing import _locked_outline, element_shared, sharing_operation
+from fontlabapp.core.sharing import _locked_outline, _shared_note, element_shared, sharing_operation
 from fontlabapp.masters.layers.writer import (
     EPSILON,
     Change,
@@ -113,7 +113,8 @@ def outline_shapes(layer: Any) -> tuple[list[Any], list[str]]:
     Kept: components (edit their base glyph instead); shared outline data
     (an edit would change every glyph that uses it, and those glyphs are not
     in the Undo step; components of this glyph do not count, see
-    ``element_shared``); shapes with scale, slant or rotation
+    ``element_shared``); groups, smart corners and strokes (FontLab makes their
+    contours again from the elements inside); shapes with scale, slant or rotation
     (lengths, areas and directions in stored coordinates differ from what
     you see).
     A plain move is allowed: the measures here do not change under a move.
@@ -123,7 +124,7 @@ def outline_shapes(layer: Any) -> tuple[list[Any], list[str]]:
         if shape.isComponent or not shape.contours:
             continue
         if element_shared(shape, layer):
-            notes.append("shared outline, kept")
+            notes.append(_shared_note(shape))
         elif translation(shape) is None:
             notes.append("scaled or rotated shape, kept")
         else:

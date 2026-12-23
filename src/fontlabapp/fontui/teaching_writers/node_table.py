@@ -33,7 +33,7 @@ from threading import current_thread, main_thread
 from time import monotonic
 from typing import Any
 
-from fontlabapp.core.sharing import _content_locked
+from fontlabapp.core.sharing import _content_locked, _shared_note
 from fontlabapp.core import edit_guards
 from fontlabapp.core import linked_metrics as links
 
@@ -130,7 +130,7 @@ def read_rows(layer: Any, deadline: float) -> tuple[NodeRow, ...]:
             kept = kept or "locked shape"
         elif int(shape.id) not in editable_ids:
             kept = kept or (
-                "shared outline"
+                _shared_note(shape).replace(", kept", "")
                 if outlines.element_shared(shape, layer)
                 else "scaled or rotated shape"
             )

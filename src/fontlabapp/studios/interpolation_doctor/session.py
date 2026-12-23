@@ -60,6 +60,12 @@ def _skipped_fixes(fixes: Sequence[Fix]) -> str:
         f"{fix.glyph} ({fix.master}): {fix.note.removesuffix(', skipped')}"
         for fix in fixes if fix.note
     ]
+    # Elements kept beside the edits of the same layer; a layer without edits names them itself.
+    reasons += dict.fromkeys(
+        f"{fix.glyph}, {change.item}: {change.after}"
+        for fix in fixes if fix.edits and not fix.note
+        for change in fix.changes if change.edit is None
+    )
     return " Skipped: " + "; ".join(reasons) if reasons else ""
 
 

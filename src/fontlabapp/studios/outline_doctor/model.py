@@ -133,7 +133,7 @@ def outline_shapes(layer: Any) -> tuple[list[tuple[int, Any]], list[str]]:
         if shape.isComponent or not list(shape.contours):
             continue
         if sharing.element_shared(shape, layer):
-            notes.append("shared outline, kept")
+            notes.append(sharing._shared_note(shape))
         elif translation(shape) is None:
             notes.append("scaled or rotated shape, kept")
         else:

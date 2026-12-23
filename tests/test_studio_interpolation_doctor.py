@@ -1439,3 +1439,48 @@ def test_node_counts_when_filtered_or_changed_then_select_only_displayed_flags(s
     ss.pkg.layer("A").shapes.clear()
     click(t, "Select flagged")
     assert ss.selected == [["E"]] and not t.records and "changed" in ss.studio.status
+
+
+GROUP_NOTE = "group, smart corner or stroke, kept; edit the elements inside it"
+
+
+def group(contours, log):
+    """An element whose contours FontLab copies from the elements inside it."""
+    found = OShape(contours, log=log)
+    found.includesList = [OShape(contours, log=log)]
+    return found
+
+
+def test_make_compatible_when_a_matching_group_is_beside_a_plain_outline_then_only_the_group_is_kept():
+    pkg = font(H=(lambda log, m: [group([box(0, 0, 10, log)], log), *build_e(log, m)], {}))
+    d = doctor(pkg)
+    changes = d.plan_compatible(["H"])[0].changes
+    assert [c[:3] for c in changes] == [("element 1", "", GROUP_NOTE), ("contour 2", "1", "line to cubic")]
+    assert d.make_compatible(["H"])
+    shapes = pkg.layer("H", "Regular").shapes
+    assert [s.contours[0].nodesCount for s in shapes] == [4, 6]
+    assert d.status == f"Converted 1 segment to a cubic curve in 1 glyph. Skipped: H, element 1: {GROUP_NOTE}"
+
+
+@pytest.mark.parametrize("case", ["nodes", "curve", "plain", "count"])
+def test_plan_compatible_when_a_group_does_not_match_then_glyph_kept(case):
+    def build(log, master):
+        first = group([box(0, 0, 10, log)], log)
+        if master == "Bold":
+            first = {"nodes": group([tri(log)], log), "curve": group([curvy(log)], log),
+                     "plain": OShape([box(0, 0, 10, log)], log=log),
+                     "count": group([box(0, 0, 10, log)] * 2, log)}[case]  # fmt: skip
+        return [first, *build_e(log, master)]
+
+    pkg = font(H=(build, {}))
+    d = doctor(pkg)
+    after = "Master contour counts differ" if case == "count" else "A group, smart corner or stroke differs between masters"
+    assert [[c.after for c in f.changes] for f in d.plan_compatible(["H"])] == [[f"{after}, kept"]] * 2
+    assert not d.make_compatible(["H"]) and untouched(d, pkg)
+
+
+def test_plan_compatible_when_only_a_group_matches_then_named_and_nothing_to_change():
+    pkg = font(H=(lambda log, m: [group([box(0, 0, 10, log)], log)], {}))
+    d = doctor(pkg)
+    assert not d.make_compatible(["H"])
+    assert d.status == f"{APP_LABEL}: Nothing to change. H: {GROUP_NOTE}."

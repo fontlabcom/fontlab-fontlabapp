@@ -1,11 +1,13 @@
 # this_file: src/fontlabapp/core/sharing.py
 # SPDX-License-Identifier: Apache-2.0
-"""Whether an edit to a shape's contours would change another glyph's outline.
+"""Whether an edit to a shape's contours would change another glyph's outline or be lost.
 
-What: ``element_shared(shape, layer)`` is True only for a shape made from other
-elements (``includesList``) or when the shape's ``shapeData.referenceCount`` exceeds 1 plus the component shapes that use
-this glyph's same-name layer; ``sharing_operation()`` memoises the user counts
-for one scan, plan or apply pass.
+What: ``element_shared(shape, layer)`` is True in two cases only. The shape is
+made from other elements (``includesList``: a group, smart corner or stroke), so
+FontLab makes its contours again and drops the edit. Or the shape's
+``shapeData.referenceCount`` exceeds 1 plus the component shapes that use this
+glyph's same-name layer. ``sharing_operation()`` memoises the user counts for
+one scan, plan or apply pass.
 Why: FontLab counts every component shape that points at a glyph's layer in
 the element's reference count (a plain ``a`` used by 33 composites reads 34;
 on Lato Hairline a composite holding two ``acute`` components adds two).
@@ -86,6 +88,20 @@ def _component_users(package: Any, glyph_name: str, layer_name: str) -> int:
     return counts.get(glyph_name, 0)
 
 
+#: Why a tool keeps an element that FontLab makes from other elements.
+_COPIED_NOTE = "group, smart corner or stroke, kept; edit the elements inside it"
+
+
+def _copied(shape: Any) -> bool:
+    """Whether FontLab makes the contours of ``shape`` from the elements inside it."""
+    return bool(list(getattr(shape, "includesList", None) or ()))
+
+
+def _shared_note(shape: Any) -> str:
+    """The reason to keep a shape for which ``element_shared`` is True."""
+    return _COPIED_NOTE if _copied(shape) else "shared outline, kept"
+
+
 def element_shared(shape: Any, layer: Any = None, package: Any = None) -> bool:
     """Return True when editing ``shape``'s contours would change another glyph or be lost.
 
@@ -97,7 +113,7 @@ def element_shared(shape: Any, layer: Any = None, package: Any = None) -> bool:
     group: FontLab copies its contours again from those elements, which other
     glyphs can share, so an edit of the copies does not last.
     """
-    if list(getattr(shape, "includesList", None) or ()):
+    if _copied(shape):
         return True
     references = int(shape.shapeData.referenceCount)
     if references <= 1:

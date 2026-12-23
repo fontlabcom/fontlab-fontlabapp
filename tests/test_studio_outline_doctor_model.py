@@ -123,3 +123,11 @@ def test_unsigned_area_when_non_finite_then_raises():
 def test_unsigned_area_when_segment_has_five_points_then_raises():
     with pytest.raises(ValueError, match="continuous"):
         m.unsigned_area((((0.0, 0.0),) * 5,))
+
+
+def test_outline_shapes_when_a_plain_outline_is_beside_a_group_then_only_the_group_is_kept():
+    group = shape()
+    group.includesList = [shape()]
+    found, notes = m.outline_shapes(NS(shapes=[group, shape()]))
+    assert [position for position, _ in found] == [1]
+    assert notes == ["group, smart corner or stroke, kept; edit the elements inside it"]

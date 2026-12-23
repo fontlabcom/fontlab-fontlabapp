@@ -89,7 +89,7 @@ def test_genuinely_shared_outline_is_still_refused():
 def test_included_element_stays_refused_by_selected_contours():
     shape, layer, _ = font()
     shape.includesList = [object()]
-    with pytest.raises(ValueError, match="shared"):
+    with pytest.raises(ValueError, match="group, smart corner or stroke"):
         _contours.selected_contours(layer)
 
 

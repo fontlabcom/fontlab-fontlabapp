@@ -958,3 +958,11 @@ def test_panel_when_fontlab_missing_or_incomplete_then_no_follow(
     panel = nt.show(panel_env.qt, None, embedded=True)
     assert panel.history_timer.interval() == nt._HISTORY_DELAY_MS
     panel.close()
+
+
+def test_read_rows_when_a_plain_outline_is_beside_a_group_then_only_the_group_is_kept(nt, stubs):
+    stubs.editable = {1}
+    group = shape(2, Contour(Node(5.0, 5.0)))
+    group.includesList = [shape(3, Contour(Node(5.0, 5.0)))]
+    rows = nt.read_rows(NS(shapes=[shape(1, Contour(Node(1.0, 2.0))), group]), float("inf"))
+    assert [r.kept for r in rows] == ["", "group, smart corner or stroke; edit the elements inside it"]
