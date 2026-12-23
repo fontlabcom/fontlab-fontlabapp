@@ -503,7 +503,7 @@ def panel_type() -> type:
                 shown_left, shown_family, shown_target, self.known_names
             )
             if reason:
-                raise ValueError(f"Shown pair refused: {reason}. Use Refresh.")
+                raise ValueError(f"Shown pair refused: {reason}. Click Reload.")
             _, stale = partition_choices(self.saved, self.known_names)
             choices = self.proposed_choices()
             rows = []
@@ -538,7 +538,7 @@ def panel_type() -> type:
                 or left_glyph.isNull
                 or right_glyph.isNull
             ):
-                raise ValueError("Connection glyphs changed; use Refresh.")
+                raise ValueError("Connection glyphs changed; click Reload.")
             left = left_glyph.findLayer(master)
             right = right_glyph.findLayer(master)
             panels = []
