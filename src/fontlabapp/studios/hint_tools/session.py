@@ -95,13 +95,13 @@ class Session:
         vertical: bool,
     ) -> dict:
         if self.accepted is None:
-            raise ValueError("Preview Changes before applying.")
+            raise ValueError("Preview the layers before applying.")
         rows, facts, token = self.capture(
             mode, all_masters, bases, horizontal, vertical
         )
         accepted, self.accepted = self.accepted, None
         if token != accepted:
-            raise ValueError("Targets or options changed. Preview Changes again.")
+            raise ValueError("The layers or settings changed. Preview again.")
         if mode == "autohint":
             return autohint.autohint(rows, facts, bases)
         return removal.remove_hints(rows, horizontal, vertical, facts, bases)

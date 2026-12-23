@@ -17,7 +17,6 @@ from typing import Any
 import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
 import fontlabapp.contours.writer as outline_writer  # noqa: PLR0402 - the package __getattr__ is native
 import fontlabapp.core.scripting as scripting  # noqa: PLR0402 - the package __getattr__ is native
-import fontlabapp.core.edit_guards as edit_guards
 
 from fontlabapp import _native
 from fontlabapp.contours.panel.model import (
@@ -69,7 +68,6 @@ class OutlinePanel(QtGui.QDialog):
         self.rows = 0
         self.read_font()
         self.setWindowTitle(self.TITLE)
-        self.setMinimumWidth(self.WIDTH)
         self.build()
         self.reload()
 
@@ -78,9 +76,9 @@ class OutlinePanel(QtGui.QDialog):
         """Create every widget before any font data is read."""
         root, self.subtitle = panel_root(self, muted(self))
         self.form = QtGui.QGridLayout()
-        self.form.setHorizontalSpacing(6)
+        self.form.setHorizontalSpacing(4)
         self.form.setVerticalSpacing(4)
-        self.form.setColumnStretch(1, 1)
+        self.form.setColumnStretch(4, 1)
         root.addLayout(self.form)
         self.build_controls()
         self.scope = QtGui.QComboBox()
@@ -96,7 +94,7 @@ class OutlinePanel(QtGui.QDialog):
         if self.STRUCTURAL:
             self.add_row("", self.compatible)
             self.watch(self.compatible.toggled)
-        self.bases = QtGui.QCheckBox(outline_writer.BASES_LABEL)
+        self.bases = QtGui.QCheckBox("Edit bases of automatic glyphs")
         self.bases.setToolTip(
             "FontLab rebuilds the automatic composites of an edited base glyph. "
             "Check their anchors and locks after Apply. "
@@ -116,8 +114,6 @@ class OutlinePanel(QtGui.QDialog):
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(QtGui.QHeaderView.Stretch)
         header.setSectionResizeMode(0, QtGui.QHeaderView.ResizeToContents)
-        self.table.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
-        self.table.setMinimumHeight(200)
         root.addWidget(self.table, 1)
         self.status = QtGui.QLabel()
         self.status.setWordWrap(True)
@@ -145,8 +141,11 @@ class OutlinePanel(QtGui.QDialog):
         """Put a label and widgets on the next form row."""
         if label:
             self.form.addWidget(QtGui.QLabel(label), self.form_row, 0)
-        for column, widget in enumerate(widgets, start=1):
-            self.form.addWidget(widget, self.form_row, column)
+        if len(widgets) == 1:
+            self.form.addWidget(widgets[0], self.form_row, 1, 1, 3)
+        else:
+            for column, widget in enumerate(widgets, start=1):
+                self.form.addWidget(widget, self.form_row, column)
         self.form_row += 1
 
     def watch(self, signal: Any, callback: Callable[..., Any] | None = None) -> None:
@@ -172,7 +171,7 @@ class OutlinePanel(QtGui.QDialog):
         box.setValue(value)
         box.setSuffix(suffix)
         box.setAlignment(QtCore.Qt.AlignRight)
-        box.setMaximumWidth(160)
+        box.setMaximumWidth(105 if suffix else 85)
         self.watch(box.valueChanged)
         return box
 

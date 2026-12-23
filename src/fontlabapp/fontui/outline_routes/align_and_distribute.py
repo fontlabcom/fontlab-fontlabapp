@@ -51,6 +51,8 @@ from time import monotonic
 from types import SimpleNamespace
 from typing import Any
 
+from fontlabapp.qt.help import set_help
+
 import fontlabapp.contours.affine as affine  # noqa: PLR0402
 import fontlabapp.masters.layers.selection as layer_selection  # noqa: PLR0402
 import fontlabapp.contours.panel.model as outline_panel  # noqa: PLR0402
@@ -329,6 +331,26 @@ class GeometryPanel(outline_panel.panel_type()):
         self.add_row("Operation", self.operation_box)
         self.add_row("Geometry", self.node_scope)
         self.add_row("Align to", self.reference_box, self.target_value)
+        set_help(
+            self.operation_box,
+            "Operation",
+            "Aligns nodes, contours and components to an edge or centre, or spaces selected nodes evenly between the outermost two.",
+        )
+        set_help(
+            self.node_scope,
+            "Geometry",
+            "Align the selection or all nodes in each layer. Distribution needs selected nodes.",
+        )
+        set_help(
+            self.reference_box,
+            "Align to",
+            "Use the edges or centre of the selection, or enter a fixed coordinate.",
+        )
+        set_help(
+            self.target_value,
+            "Coordinate",
+            "Target x or y in font units. This also works for a single item.",
+        )
         for box in (self.operation_box, self.node_scope, self.reference_box):
             self.watch(box.currentIndexChanged, self.control_changed)
         self.control_changed()

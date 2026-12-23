@@ -16,6 +16,7 @@ Why: one window replaces four Scriptmix ``Scripts/Contours`` tools (Phase D A24)
 from collections.abc import Callable
 from typing import Any
 
+from fontlabapp.qt.help import set_help
 from fontlabapp.studios.transform_studio.geometry import Change
 from fontlabapp.studios.transform_studio.session import Planner
 from fontlabapp.studios.transform_studio.tabs import (
@@ -58,6 +59,26 @@ class AlignTab(Tab):
         self.coordinate = _dspin(
             self.widget, line, "Coordinate", model.COORDINATE_RANGE, 0.0
         )
+        set_help(
+            self.operation,
+            "Operation",
+            "Aligns nodes, contours and components to an edge or centre, or spaces selected nodes evenly between the outermost two.",
+        )
+        set_help(
+            self.geometry,
+            "Geometry",
+            "Align the selection or all nodes in each layer. Distribution needs selected nodes.",
+        )
+        set_help(
+            self.reference,
+            "Align to",
+            "Use the edges or centre of the selection, or enter a fixed coordinate.",
+        )
+        set_help(
+            self.coordinate,
+            "Coordinate",
+            "Target x or y in font units. This also works for a single item.",
+        )
         self.operation.currentIndexChanged.connect(lambda *args: self.sync())
         self.reference.currentIndexChanged.connect(lambda *args: self.sync())
         self.sync()
@@ -99,6 +120,16 @@ class NudgeTab(Tab):
         self.dy = _dspin(
             self.widget, line, "Y nudge", model.NUDGE_RANGE, model.NUDGE_DEFAULT[1]
         )
+        set_help(
+            self.dx,
+            "X nudge",
+            "Moves selected on-curve nodes horizontally in font units. Adjacent handles adjust with the curve.",
+        )
+        set_help(
+            self.dy,
+            "Y nudge",
+            "Moves selected on-curve nodes vertically in font units. Check smooth joins after nudging.",
+        )
         self.pair(self.line(), "nudge", self.planner, "nudge")
 
     def planner(self) -> Planner:
@@ -114,6 +145,11 @@ class OverlapTab(Tab):
     def controls(self) -> None:
         line = self.line()
         self.angles = _check(self.widget, line, "Use each master’s italic angle", True)
+        set_help(
+            self.angles,
+            "Italic angle",
+            "The adjacent corner moves onto each selected tip. Its handle follows the italic angle of the master.",
+        )
         self.angles.setEnabled(
             False
         )  # informational: the original had no angle control
@@ -147,6 +183,11 @@ class SimplifyTab(Tab):
         self.all_masters.setChecked(True)
         line = self.line()
         self.compatible = _check(self.widget, line, COMPATIBLE_LABEL, True)
+        set_help(
+            self.compatible,
+            COMPATIBLE_LABEL,
+            "Skips glyphs unless removing alternate selected nodes leaves matching outlines in all masters. The preview master supplies the selection.",
+        )
         self.pair(line, "simplification", self.planner, "simplify")
 
     def planner(self) -> Planner:

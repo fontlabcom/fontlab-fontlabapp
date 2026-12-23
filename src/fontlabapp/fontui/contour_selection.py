@@ -15,16 +15,22 @@ import fontlabapp.fontui as fontui  # noqa: PLR0402 - native package lookup
 from fontlabapp.contours.selection.model import plan
 from fontlabapp.contours.selection.native import apply, capture
 from fontlabapp.masters.layers import selection
+from fontlabapp.qt.help import set_help
 from fontlabapp.qt.widgets import _cleanup_failure
 from fontlabapp.studios import TabSpec
 
 from .lifecycle import Owned
 
 MODES = (
-    ("Select Contours", "contours"),
-    ("Select Partial Contours", "partial"),
-    ("Select Small Contours", "small"),
+    ("Whole contours", "contours"),
+    ("Between nodes", "partial"),
+    ("Small contours", "small"),
 )
+DIRECTIONS = {
+    "contours": "Select every contour that has a selected node or handle.",
+    "partial": "Select between pairs of selected nodes. An unpaired node starts a range that continues across contours.",
+    "small": "Replace the layer’s selection with contours below the area limit.",
+}
 
 
 def selected() -> Any:
@@ -48,32 +54,49 @@ class SelectionTab(Owned):
         self.shell, self.mode, self.occurrence = shell, mode, occurrence
         self.source = self.target = None
         self.accepted_input = None
-        self.layout.addWidget(
-            QtGui.QLabel(
-                "Preview the opening layer's selection. Apply changes selection only; "
-                "geometry and other layers stay unchanged.",
-                self.widget,
-            )
-        )
-        self.limit = QtGui.QLineEdit(self.widget)
-        self.limit.setText("100")
-        self.limit.setAccessibleName("Area smaller than (square font units)")
+        hint = QtGui.QLabel(DIRECTIONS[mode], self.widget)
+        hint.setWordWrap(True)
+        self.layout.addWidget(hint)
+        line = QtGui.QHBoxLayout()
+        self.layout.addLayout(line)
         if mode == "small":
-            self.layout.addWidget(
-                QtGui.QLabel("Area smaller than (square font units)", self.widget)
+            label = QtGui.QLabel("Area below", self.widget)
+            line.addWidget(label)
+            self.limit = QtGui.QLineEdit(self.widget)
+            self.limit.setText("100")
+            self.limit.setMaximumWidth(76)
+            self.limit.setAccessibleName("Area below")
+            line.addWidget(self.limit)
+            units = QtGui.QLabel("units²", self.widget)
+            line.addWidget(units)
+            help_text = (
+                "Selects contours strictly smaller than this area in square font units. "
+                "Open contours are measured as if closed. Other selections in this layer are cleared."
             )
-            self.layout.addWidget(self.limit)
-        else:
-            self.limit.hide()
+            set_help(self.limit, "Area below", help_text, label=label)
+            set_help(units, "Area below", help_text)
+        line.addStretch(1)
+        discard = QtGui.QPushButton("Discard preview", self.widget)
+        line.addWidget(discard)
+        set_help(
+            discard,
+            "Discard preview",
+            "Clears the highlights and proposed selection on this tab. The layer stays unchanged.",
+        )
+        self.connect(discard.clicked, lambda *args: self.discard())
         self.table = fontui.glyph_table(
-            ("Glyph", "Layer", "Contour", "Selected before", "Selected after", "Area"),
+            ("Glyph", "Layer", "Contour", "Now", "After", "Area"),
             self.widget,
         )
         self.layout.addWidget(shell.embed(self.table), 1)
+        self.table.view.setColumnHidden(5, mode != "small")
+        set_help(
+            self.table.view,
+            "Contour selection",
+            "Compare selected node counts before and after the change in each contour. "
+            "The Small contours tab also lists areas in square font units.",
+        )
         self.connect(self.table.row_selected, self.row_selected)
-        discard = QtGui.QPushButton("Discard Preview", self.widget)
-        self.layout.addWidget(discard)
-        self.connect(discard.clicked, lambda *args: self.discard())
         shell.set_actions(
             self,
             refresh=self.refresh,
@@ -93,7 +116,9 @@ class SelectionTab(Owned):
 
     def refresh(self) -> None:
         """Capture only the originally bound occurrence; never silently rebind."""
-        self.discard()
+        self.target = self.accepted_input = None
+        self.table.set_rows([])
+        self.shell.preview.highlight(points=())
         current = selected()
         if (current.package_id, current.glyph_id, current.layer_id) != (
             self.occurrence.package_id,
@@ -104,25 +129,21 @@ class SelectionTab(Owned):
                 "The selected font, glyph or layer changed; reopen Contour Selection."
             )
         self.source = capture(area=self.mode == "small")
+        self.show_counts()
         self.shell.preview.load(self.occurrence.glyph_name, self.occurrence.layer_name)
         self.shell.set_status(
-            "Captured opening layer. Preview Changes before Apply Selection."
+            "Choose Preview Changes to see which nodes will be selected."
+            if self.source.paths
+            else "Choose a glyph layer with contours and reopen Contour Selection."
         )
 
     def discard(self) -> None:
         self.target = self.accepted_input = None
-        self.table.set_rows([])
+        self.show_counts()
         self.shell.preview.highlight(points=())
+        self.shell.set_status("Preview cleared. The selection is unchanged.")
 
-    def preview_changes(self) -> Any:
-        """Plan without a setter and retain the exact reviewed inputs and source."""
-        self.target = None
-        if capture(area=self.mode == "small") != self.source:
-            raise ValueError(
-                "Selection or geometry changed; discard the preview and Refresh."
-            )
-        value = _text(self.limit) if self.mode == "small" else None
-        target = plan(self.source.paths, self.mode, value)
+    def show_counts(self, target: Any = None) -> None:
         name, layer = self.occurrence.glyph_name, self.occurrence.layer_name
         self.table.set_rows(
             [
@@ -133,15 +154,24 @@ class SelectionTab(Owned):
                         layer,
                         number + 1,
                         sum(path.selected),
-                        sum(nodes),
-                        path.area if path.area is not None else "",
+                        sum(target.nodes[number]) if target is not None else "",
+                        path.area if self.mode == "small" else "",
                     ),
                 )
-                for number, (path, nodes) in enumerate(
-                    zip(self.source.paths, target.nodes)
-                )
+                for number, path in enumerate(self.source.paths)
             ]
         )
+
+    def preview_changes(self) -> Any:
+        """Plan without a setter and retain the exact reviewed inputs and source."""
+        self.target = None
+        if capture(area=self.mode == "small") != self.source:
+            raise ValueError(
+                "Selection or geometry changed; discard the preview and Refresh."
+            )
+        value = _text(self.limit) if self.mode == "small" else None
+        target = plan(self.source.paths, self.mode, value)
+        self.show_counts(target)
         self.shell.preview.highlight(
             points=tuple(
                 (ci, ni)
@@ -152,7 +182,7 @@ class SelectionTab(Owned):
         )
         self.target, self.accepted_input = target, value
         self.shell.set_status(
-            f"{target.paths} contours planned; selection has not changed."
+            f"Preview shows {target.paths} selected contours. The layer is unchanged."
         )
         return target
 
@@ -201,9 +231,22 @@ def show(parent: Any = None, *, font: Any = None, preview: Any = None) -> Any:
                 )
             )
             shell.selection_tabs.append(tab)
+        set_help(
+            shell.refresh_button,
+            "Refresh",
+            "Reads the nodes and selection again in the layer you opened. Reopen this window to use a different layer.",
+        )
+        set_help(
+            shell.preview_button,
+            "Preview Changes",
+            "Highlights the nodes that would be selected in the opening layer. The selection stays unchanged.",
+        )
+        set_help(
+            shell.apply_button,
+            "Apply Selection",
+            "Selects the highlighted nodes in the opening layer. This changes only the selection and adds no Undo step.",
+        )
         shell.set_about(
-            "Contour Selection\nExpand touched contours, fill stored-order partial spans, "
-            "or select contours by analytic area. Small-contour selection clears other selected items.\n"
             "Independent adaptations after Pedro Arilla, glyphs-scripts (2018–2022), Apache-2.0.\n"
             "https://github.com/pedroarilla/glyphs-scripts\n"
             "Source and exact provenance: Scriptmix NOTICE and additional-tools.json."

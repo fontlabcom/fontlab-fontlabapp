@@ -37,7 +37,7 @@ from ..transform_studio.session import (
     Studio,
 )
 from . import APP
-from .model import Check, Context, Issue, held_back
+from .model import Check, Context, Issue, held_back, plural
 
 ALL_GLYPHS_NOTE = "whole font"
 
@@ -86,7 +86,7 @@ class Doctor(Studio):
         found = sum(len(row.issues) for row in rows)
         where = ALL_GLYPHS_NOTE if whole_font else subject(chosen)
         self.say(
-            f"{self.APP}: {check.title} found {found} item(s) in {where}; nothing written."
+            f"{check.title} found {plural(found, 'item')} in {where}. The font is unchanged."
         )
         return rows
 
@@ -233,14 +233,14 @@ class Doctor(Studio):
             committed = self.shell.history(label, glyphs, mutate, layers=layers, read_back=read_back,
                                            allow_bases=bool(allow_bases and check.bases))  # fmt: skip
         except ERRORS as error:
-            self.say(f"{app}: {error} Native changes may remain; use Edit > Undo.")
+            self.say(f"{app}: {error} Some changes may remain. Use Edit > Undo.")
             return False
         if committed is None:
             return False
         mismatches = tuple(getattr(committed, "mismatches", ()) or ())
         if mismatches:
             self.say(f"Partly applied: {label}. " + "; ".join(mismatches)
-                     + f". Native changes may remain; use Edit > Undo. {ROUNDING_NOTE}")  # fmt: skip
+                     + f". Some changes may remain. Use Edit > Undo. {ROUNDING_NOTE}")  # fmt: skip
         else:
             advice = list(dict.fromkeys(
                 text for row in pending if check.advise for text in check.advise(row.layer, row.edits)))  # fmt: skip

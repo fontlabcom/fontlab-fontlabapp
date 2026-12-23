@@ -145,8 +145,13 @@ class UnicasePanel(PlanPanel):
     """Preview, dry run, Apply with confirmation."""
 
     ACTION = "Apply to uppercase"
+    APPLY_HELP = (
+        "After confirmation, replace the listed capitals with lowercase components in all masters. "
+        "This removes the capitals’ anchors and copies lowercase widths and kerning classes. Undo the changes in one step."
+    )
+    TABLE_HELP = "Shows every lowercase source and the capital it can replace. Missing capitals and automatic glyphs are skipped. Choose a row to see the lowercase glyph."
     UNDO = "make unicase"
-    HEADERS = ("Lowercase source", "Uppercase target", "Action")
+    HEADERS = ("Lowercase", "Capital", "Action")
     SELECTION = False
 
     def __init__(self, tool: Any) -> None:
@@ -156,7 +161,11 @@ class UnicasePanel(PlanPanel):
 
     def add_buttons(self, footer: Any) -> None:
         self.preview_button = button(
-            self.widget, footer, "Preview", self.contain(self.preview)
+            self.widget,
+            footer,
+            "Preview",
+            self.contain(self.preview),
+            "Check the lowercase and uppercase pairs across the whole font before replacing capitals.",
         )
 
     def plan(self, package: Any, facts: Any) -> list[Any]:
@@ -173,10 +182,9 @@ class UnicasePanel(PlanPanel):
         )
 
     def intro(self) -> str:
-        return (
-            "Canonical round-trip lowercase first; then Unicode and glyph-name order. "
-            "Later mappings stay. Replacing existing outlines is recorded as one Undo step."
-        )
+        if not self.rows:
+            return "Open a font with lowercase glyphs that have Unicode values."
+        return "Replace existing capitals with lowercase components in every master. The first matching lowercase glyph wins."
 
     def pending(self, todo: list[Any]) -> str:
         return f"{_shared.plural(len(todo), 'row')} ready"
@@ -202,12 +210,12 @@ class UnicasePanel(PlanPanel):
             if self.preview_key is None or plan_key(package, rows) != self.preview_key:
                 self.preview_key = None
                 self.apply_button.setEnabled(False)
-                raise ValueError("The plan changed. Press Preview before Apply.")
+                raise ValueError("The glyphs changed. Press Preview before Apply.")
             todo = [row for row in rows if not row.note]
             count = len(todo)
             message = (
                 f'Replace uppercase drawings in "{package.name}"?\n{count} glyphs, '
-                f"{count * len(package.masters)} layers.\n0 targets created; {count} targets replaced."
+                f"{count * len(package.masters)} layers.\nExisting capitals will lose their contours, components and anchors."
             )
             if not confirm(self.widget, message):
                 return False
@@ -215,7 +223,7 @@ class UnicasePanel(PlanPanel):
             rows = self.plan(package, None)
             if plan_key(package, rows) != self.preview_key:
                 raise ValueError(
-                    "The plan changed during confirmation. Press Preview again."
+                    "The glyphs changed during confirmation. Press Preview again."
                 )
             disclosure = {"pending_updates": (), "pending_note": ""}
             pairs = [(row.target, row.source) for row in rows if not row.note]

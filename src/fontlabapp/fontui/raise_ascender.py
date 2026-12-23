@@ -6,11 +6,12 @@
 from time import monotonic
 from typing import Any
 
-from PythonQt import QtGui
+from PythonQt import QtCore, QtGui
 
 from fontlabapp.contours.raise_ascender.model import plan
 from fontlabapp.contours.raise_ascender.native import Backend
 from fontlabapp.core.edit_guards import append_note
+from fontlabapp.qt.help import set_help
 from fontlabapp.qt.properties import value
 from .lifecycle import Owned
 from .table import GlyphTable
@@ -25,31 +26,47 @@ class RaiseAscender(Owned):
         self._package = studio.package()
         self.backend = backend
         self.accepted = None
-        help_text = QtGui.QLabel(
-            "Raise own nodes strictly above the associated master’s x-height + 10. "
-            "Controls move too; components stay unchanged. Each layer occurrence "
-            "keeps its own Undo step. This master uses every selected occurrence; "
-            "all layers uses every foreground layer of the first selected glyph.",
+        note = QtGui.QLabel(
+            "Select glyphs, then preview nodes above the x-height plus 10 units. "
+            "Each selected layer has its own Undo step.",
             self.widget,
         )
-        help_text.setWordWrap(True)
-        self.layout.addWidget(help_text)
+        note.setWordWrap(True)
+        self.layout.addWidget(note)
+        line = QtGui.QHBoxLayout()
+        self.layout.addLayout(line)
+        line.addWidget(QtGui.QLabel("Raise by", self.widget))
         self.amount = QtGui.QLineEdit("10", self.widget)
         self.amount.setAccessibleName("Raise amount")
-        self.layout.addWidget(self.amount)
+        self.amount.setFixedWidth(72)
+        line.addWidget(self.amount)
+        set_help(
+            self.amount,
+            "Raise by",
+            "Moves nodes and handles more than 10 units above each master’s x-height by this many font units. Negative values lower them. Components stay in place.",
+        )
+        line.addWidget(QtGui.QLabel("Layers", self.widget))
         self.scope = QtGui.QComboBox(self.widget)
         self.scope.setAccessibleName("Raise scope")
-        self.scope.addItems(
-            ["Selected layer occurrences", "First glyph: all foreground layers"]
+        self.scope.addItems(["Selected layers", "First glyph, all foreground layers"])
+        line.addWidget(self.scope)
+        set_help(
+            self.scope,
+            "Layers",
+            "Use each selected layer in order, including repeats, or all foreground layers of the first selected glyph. A repeated layer can move more than once.",
         )
-        self.layout.addWidget(self.scope)
         self.table = GlyphTable(["Glyph", "Layer", "Nodes", "Moved"], self.widget)
         studio.shell.embed(self.table)
         self.layout.addWidget(self.table.widget)
         self.connect(self.table.row_selected, self.row_chosen)
         discard = QtGui.QPushButton("Discard preview", self.widget)
         self.connect(discard.clicked, lambda *args: self.discard())
-        self.layout.addWidget(discard)
+        set_help(
+            discard,
+            "Discard preview",
+            "Clears the proposed moves without changing any nodes.",
+        )
+        self.layout.addWidget(discard, 0, QtCore.Qt.AlignLeft)
         studio.shell.set_actions(
             self,
             refresh=self.discard,
@@ -63,7 +80,7 @@ class RaiseAscender(Owned):
     def require_target(self) -> None:
         if self._package is None or self.studio.package() is not self._package:
             raise ValueError(
-                "The captured font is no longer current; reopen the studio."
+                "The active font changed. Reopen the studio."
             )
 
     def row_chosen(self, name: str, layer: str) -> None:
@@ -104,7 +121,7 @@ class RaiseAscender(Owned):
             row = before.rows[0]
             self.studio.preview.load(row.name, str(row.layer.name))
         self.studio.shell.set_status(
-            f"{sum(step.changed for step in steps)} node moves planned; nothing written."
+            f"{sum(step.changed for step in steps)} node moves in this preview."
         )
 
     def ready(self) -> bool:
@@ -128,7 +145,7 @@ class RaiseAscender(Owned):
             raise RuntimeError(append_note(str(error), disclosure)) from error
         self.studio.shell.set_status(
             append_note(
-                f"Moved {result['nodes']} nodes across {result['occurrences']} occurrences; "
+                f"Moved {result['nodes']} nodes across {result['occurrences']} layer selections. "
                 f"{result['undo_steps']} Undo steps.",
                 disclosure,
             )
@@ -137,4 +154,4 @@ class RaiseAscender(Owned):
     def discard(self) -> None:
         self.accepted = None
         self.table.set_rows([])
-        self.studio.shell.set_status("Preview discarded; font unchanged by discard.")
+        self.studio.shell.set_status("Preview discarded. The font is unchanged.")

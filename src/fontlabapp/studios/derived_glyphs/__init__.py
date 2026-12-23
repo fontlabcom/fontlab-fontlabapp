@@ -6,11 +6,12 @@ Launch inside FontLab with::
 
     from fly.ap.studios.derived_glyphs import show; show()
 
-One ``AppShell`` window, read-only TMetrics preview on top, six tabs:
+One ``AppShell`` window, read-only TMetrics preview on top, six tasks:
 Small caps (Small Caps From Capitals), Sups & subs (Superior & Inferior
 Figures), Tabular figures (Tabular Figure Copies), Default figures (Set
 Default Figures), Unicase (Make Lower Unicase) and Placeholders
-(Placeholder Glyphs). Each tab lists its plan first and never changes the
+(Placeholder Glyphs). The first three share the Copies tab. Each task lists
+its plan first and never changes the
 font on open, on a control change or when a row is chosen; choosing a row
 shows the source and, when it exists, the target in the preview. Apply
 re-plans from the live font, refuses a plan that differs from the list on

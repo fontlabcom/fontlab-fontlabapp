@@ -13,7 +13,11 @@ from . import myanmar
 class MedialPanel(CopiesPanel):
     """Keep default U+103C resolution, width groups and whole-target refusals."""
 
-    HEADERS = ("Template", "Extensions", "Bounds / action")
+    HEADERS = ("Template", "New glyph", "Extensions", "Bounds / action")
+    TABLE_HELP = (
+        "Select a row to see the template. Extensions and bounds include each master, "
+        "in font units. Each new glyph takes one Undo step, plus one step for all outlines."
+    )
     SELECTION = False
     UNDO = "create Myanmar medial-ra variants"
 
@@ -24,10 +28,24 @@ class MedialPanel(CopiesPanel):
 
     def build_controls(self, form: Any) -> None:
         self.group_count = spin(self.widget, 1, 5, 5, slot=self.contain(self.refresh))
-        row(self.widget, form, "Width groups", self.group_count)
+        row(
+            self.widget,
+            form,
+            "Width groups",
+            self.group_count,
+            "Groups Myanmar consonants by advance width in the current master. "
+            "Fits a medial ra to each group in every master.",
+        )
 
     def add_buttons(self, footer: Any) -> None:
-        button(self.widget, footer, "Use selection", self.contain(self.reselect))
+        button(
+            self.widget,
+            footer,
+            "Use selection",
+            self.contain(self.reselect),
+            "Uses one selected five-contour glyph as the medial ra template. "
+            "With no selection, uses the glyph for U+103C.",
+        )
 
     def survey(self, package: Any, facts: Any, allow_rebuild: bool) -> list[Any]:
         self.live()
@@ -45,4 +63,4 @@ class MedialPanel(CopiesPanel):
 
     def cells(self, record: Any) -> tuple:
         values = self.source_type.cells(SimpleNamespace(font_package=self.live), record)
-        return record.source, self.tool.current, tuple(values[1:])
+        return record.source, self.tool.current, tuple(values)

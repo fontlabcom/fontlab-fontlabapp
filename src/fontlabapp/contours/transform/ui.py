@@ -19,6 +19,7 @@ import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package 
 import fontlabapp.contours.transform.model as outline_transform  # noqa: PLR0402 - the package __getattr__ is native
 import fontlabapp.contours.writer as outline_writer  # noqa: PLR0402 - the package __getattr__ is native
 from fontlabapp import _native
+from fontlabapp.qt.properties import value
 from fontlabapp.contours.panel.ui import OutlinePanel
 
 QtCore, QtGui = _native("PythonQt").QtCore, _native("PythonQt").QtGui
@@ -35,7 +36,6 @@ class OutlinePreview(QtGui.QWidget):
         self.guide_y: float | None = None
         self.report: Callable[[str], None] | None = None
         self.paint_error = ""
-        self.setMinimumHeight(220)
 
     def show_outlines(
         self,
@@ -61,19 +61,28 @@ class OutlinePreview(QtGui.QWidget):
             painter.end()
 
     def draw_outlines(self, painter: Any) -> None:
-        """Background, optional guide line, faint 'before', accent 'after'."""
-        palette = self.palette
+        """Optional guide line, faint 'before', accent 'after'."""
+        palette = value(self, "palette")
+        width, height = value(self, "width"), value(self, "height")
         painter.setRenderHint(QtGui.QPainter.Antialiasing)
-        painter.fillRect(
-            0, 0, self.width, self.height, palette.color(QtGui.QPalette.Base)
-        )
+        if not self.before and not self.after:
+            painter.setPen(palette.color(QtGui.QPalette.WindowText))
+            painter.drawText(
+                0,
+                0,
+                width,
+                height,
+                QtCore.Qt.AlignCenter,
+                "Select a glyph with editable outlines.",
+            )
+            return
         before, after = (
             outline_transform.outline_path(self.before),
             outline_transform.outline_path(self.after),
         )
         box = before.boundingRect().united(after.boundingRect())
         painter.setTransform(
-            QtGui.QTransform(*outline_transform.fit(box, self.width, self.height))
+            QtGui.QTransform(*outline_transform.fit(box, width, height))
         )
         ink_color = QtGui.QColor(palette.color(QtGui.QPalette.WindowText))
         if self.guide_y is not None:

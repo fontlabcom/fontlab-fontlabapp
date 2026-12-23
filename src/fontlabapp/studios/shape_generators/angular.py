@@ -7,7 +7,9 @@ from typing import Any
 
 import fontlabapp.fontui as fontui  # noqa: PLR0402 - avoid native parent fallback
 
-from .._kerning_ui import get
+from fontlabapp.qt.help import set_help
+
+from .._kerning_ui import get, label, number_field
 
 services = fontui.outline_generators_backends()
 
@@ -37,9 +39,15 @@ class AngularPanel(services.lifecycle.Owned):
     ) -> None:
         super().__init__(tool.shell.widget)
         self.tool = tool
-        self.session = services.angular_session.Session(
-            backend or services.angular_native.NativeBackend()
-        )
+        gui = services.qt.QtGui
+        try:
+            self.session = services.angular_session.Session(
+                backend or services.angular_native.NativeBackend()
+            )
+        except ValueError as error:
+            # An unsuitable Angularizzle selection need not block the other generators.
+            label(self.widget, self.layout, str(error))
+            return
         self.accepted = None
         self.settings = None
         if preferences is None:
@@ -48,16 +56,45 @@ class AngularPanel(services.lifecycle.Owned):
             )
         self.preferences = preferences
         loaded = services.angular_settings.load(preferences)
-        gui = services.qt.QtGui
-        self.plane = gui.QLineEdit(loaded.plane, self.widget)
-        self.plane.setAccessibleName("Minimum plane")
+        line = gui.QHBoxLayout()
+        self.layout.addLayout(line)
+        self.plane = number_field(
+            self.widget,
+            line,
+            "Step",
+            help="Approximate distance between points along "
+            "the outline, in font units. Enter a whole number above 4. Larger steps "
+            "give fewer, longer straight segments.",
+        )
+        self.plane.setText(loaded.plane)
         self.detail = gui.QCheckBox("Keep detail", self.widget)
         self.detail.setChecked(loaded.detail)
-        self.layout.addWidget(gui.QLabel("Minimum plane (units)", self.widget))
-        self.layout.addWidget(self.plane)
-        self.layout.addWidget(self.detail)
+        line.addWidget(self.detail)
+        set_help(
+            self.detail,
+            "Keep detail",
+            "Keeps closely spaced points on the selected outlines. Turning this "
+            "off simplifies corners and can make small counters disappear.",
+        )
+        label(
+            self.widget,
+            self.layout,
+            "Process changes the first master and marks its layers.",
+        )
         self.grid = fontui.glyph_table(
-            ["Target", "Opening contours", "Planned contours"], self.widget
+            ["Glyph", "Master", "Contours", "After"], self.widget, layer_column=True
+        )
+        set_help(
+            self.grid.view,
+            "Contours",
+            "Select a row to see the glyph in the first master. Compare its original "
+            "contour count with the count after converting curves to straight lines.",
+        )
+        set_help(
+            self.grid.filter_box,
+            "Filter",
+            "Shows rows matching your text. Process still changes every listed glyph, "
+            "including hidden rows.",
         )
         self.layout.addWidget(tool.shell.embed(self.grid))
         self.targets = {
@@ -68,14 +105,30 @@ class AngularPanel(services.lifecycle.Owned):
             self.grid.row_selected,
             lambda name, layer: self.run(lambda: self.chosen(name, layer)),
         )
+        self.opening_rows()
         if self.targets and tool.preview is not None:
             name, layer = next(iter(self.targets.values()))
             self.chosen(name, layer)
-        self.discard_button = gui.QPushButton("Discard staged plan", self.widget)
-        self.layout.addWidget(self.discard_button)
+        actions = gui.QHBoxLayout()
+        self.layout.addLayout(actions)
+        self.discard_button = gui.QPushButton("Discard preview", self.widget)
+        actions.addWidget(self.discard_button)
+        set_help(
+            self.discard_button,
+            "Discard preview",
+            "Clears the proposed counts. Keeps your settings and any changes "
+            "already made with Process.",
+        )
         self.connect(self.discard_button.clicked, lambda *args: self.run(self.discard))
         self.restore = gui.QPushButton("Restore opening paths", self.widget)
-        self.layout.addWidget(self.restore)
+        actions.addWidget(self.restore)
+        set_help(
+            self.restore,
+            "Restore opening paths",
+            "Returns a single glyph to its original first-master outlines and ends "
+            "this session. The colour mark stays. After processing several glyphs, "
+            "use Edit > Undo instead.",
+        )
         self.connect(self.restore.clicked, lambda *args: self.run(self.cancel))
         self.connect(self.plane.textChanged, lambda *args: self.invalidate())
         self.connect(self.detail.toggled, lambda *args: self.invalidate())
@@ -89,10 +142,8 @@ class AngularPanel(services.lifecycle.Owned):
             dirty=self.dirty,
             apply_label="Process",
         )
-        tool.say(
-            loaded.warning
-            or "Process targets the first master. Restore keeps the processed colour mark."
-        )
+        if loaded.warning:
+            tool.say(loaded.warning)
 
     def run(self, action: Any) -> None:
         try:
@@ -112,7 +163,15 @@ class AngularPanel(services.lifecycle.Owned):
     def discard(self) -> None:
         self.accepted = None
         self.baseline = self.values()
-        self.grid.set_rows([])
+        self.opening_rows()
+
+    def opening_rows(self) -> None:
+        self.grid.set_rows(
+            [
+                (*self.targets.get(row.key, (row.key, None)), (len(row.paths), ""))
+                for row in self.session.source.layers
+            ]
+        )
 
     def preview_plan(self) -> None:
         self.accepted = None
@@ -136,9 +195,7 @@ class AngularPanel(services.lifecycle.Owned):
             ]
         )
         self.accepted = self.values()
-        self.tool.say(
-            "Preview accepted. Process writes these bound first-master targets."
-        )
+        self.tool.say("Process will change the listed glyphs in the first master.")
 
     def ready(self) -> bool:
         self.tool.shell.package()
@@ -162,17 +219,27 @@ class AngularPanel(services.lifecycle.Owned):
                 self.preferences,
                 (prefs.PLANE, prefs.CHECK),
             )
-        self.tool.preview.refresh()
+        if self.tool.preview is not None:
+            self.tool.preview.refresh()
+        self.restore.setEnabled(not self.session.closed)
         self.tool.say(
-            "Processed. Restore opening paths retains the source colour mark."
+            "Processed the first master. Use Edit > Undo to reverse the batch."
+            if self.session.batch
+            else "Processed the first master. Restore keeps the colour mark."
         )
 
     def cancel(self) -> None:
         self.tool.shell.package()
         self.session.cancel()
         self.accepted = None
-        self.tool.preview.refresh()
-        self.tool.say("Opening paths restored; the processed colour mark is retained.")
+        if self.tool.preview is not None:
+            self.tool.preview.refresh()
+        self.restore.setEnabled(False)
+        self.tool.say(
+            "Restored the original paths and kept the colour mark."
+            if self.session.processed
+            else "Reopen Shape Generators to process glyphs."
+        )
 
     def chosen(self, name: str, layer: Any) -> None:
         self.tool.shell.package()

@@ -58,6 +58,7 @@ def test_generator_accepts_only_reviewed_plan(opened, monkeypatch):
     panel = mod.GeneratorPanel(app.tool, "comb")
     panel.refresh()
     assert not panel.ready()
+    assert panel.grid.model.index(0, 1).data() == "Regular"
     panel.preview_plan()
     assert panel.ready()
     panel.controls[0].setValue(8)
@@ -128,7 +129,7 @@ def test_generator_modes_refusals_and_row_identity(opened, monkeypatch):
         with pytest.raises(ValueError, match="Nothing"):
             panel.preview_plan()
         state.work = [1]
-        with pytest.raises(ValueError, match="plan changed"):
+        with pytest.raises(ValueError, match="glyphs or settings changed"):
             panel.apply()
         panel.preview_plan()
         panel.scope.setCurrentIndex(0)
@@ -167,7 +168,7 @@ def test_medial_tab_reuses_original_routes(opened, monkeypatch):
     assert calls[-1] == (app.selection, 5, False)
     assert panel.jobs(panel.rows) == ["prepared"]
     assert panel.plan_key(app.pkg, panel.rows) == (app.pkg.id, 5, ("ra.alt",))
-    assert panel.cells(row) == ("A", "Regular", ("Regular: +10", "bounds"))
+    assert panel.cells(row) == ("A", "Regular", ("ra.alt", "Regular: +10", "bounds"))
     panel.names = []
     panel.refresh()
     assert calls[-1][0] == []
@@ -290,3 +291,65 @@ def test_shape_shell_captures_font_and_closes_failed_assembly(studio_qt, monkeyp
     state.failure = True
     with pytest.raises(RuntimeError, match="angular failed"):
         module.show(package=lambda: None, font=lambda: None, preferences={})
+
+
+def test_shape_window_help_and_selection(opened, monkeypatch, studio_qt):
+    from fontlabapp.qt.help import missing_help
+    from test_angularizzle_session import OwnedBackend, layer
+    from fontlabapp.studios.shape_generators import app, panel, myanmar
+
+    fixture = opened(selection=("A",))
+    backend = OwnedBackend((layer(),))
+    backend._bound = {"A": NS(glyph_name="A", layer=NS(name="Regular"))}
+    monkeypatch.setattr(panel, "snapshot", lambda layer: layer.advanceWidth)
+    source = NS(planner=lambda state: state)
+    monkeypatch.setattr(
+        panel,
+        "import_module",
+        lambda name: NS(ToolPanel=source, panel_type=lambda: source),
+    )
+    monkeypatch.setattr(
+        panel.services.writer,
+        "collect",
+        lambda *a, **k: NS(rows=[], edits=0, problems=[], work=[]),
+    )
+    monkeypatch.setattr(myanmar, "panel_type", lambda: NS(survey=lambda *a: []))
+    shell = app.show(
+        package=lambda: fixture.pkg,
+        font=lambda: None,
+        angular_backend=backend,
+        preferences={},
+    )
+    studio_qt.owned.append(shell)
+    assert shell.tabs.count() == 6
+    angular = next(
+        child for child in shell.children if isinstance(child, app.AngularPanel)
+    )
+    assert angular.grid.rows[0].glyph_name == "A"
+    assert not angular.ready()
+    for index in range(shell.tabs.count()):
+        shell.tabs.setCurrentIndex(index)
+        assert missing_help(shell.widget) == []
+        if index < 5:
+            assert shell.apply_button.statusTip().startswith(
+                f"**{shell.apply_button.text()}**"
+            )
+
+    shell.tabs.setCurrentIndex(4)
+    assert "Each new glyph" in shell.apply_button.statusTip()
+    shell.tabs.setCurrentIndex(0)
+    assert "first-master" in shell.apply_button.statusTip()
+
+    fixture.selection.clear()
+    empty = app.show(
+        package=lambda: fixture.pkg,
+        font=lambda: None,
+        angular_backend=OwnedBackend(()),
+        preferences={},
+    )
+    studio_qt.owned.append(empty)
+    from PySide6.QtWidgets import QLabel
+
+    assert "Select glyph layers" in empty.tabs.widget(0).findChild(QLabel).text()
+    assert not empty.apply_button.isEnabled()
+    assert "Select glyphs" in empty.tabs.widget(1).findChild(QLabel).text()

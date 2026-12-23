@@ -313,7 +313,7 @@ class Studio:
             self.say(
                 f"Partly applied: {label}. "
                 + "; ".join(mismatches)
-                + f". Native changes may remain; use Edit > Undo. {ROUNDING_NOTE}"
+                + f". Some changes may remain. Use Edit > Undo. {ROUNDING_NOTE}"
             )
         elif skipped:
             self.say(f"{self.shell_status()} Skipped: " + " ".join(skipped))

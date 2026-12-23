@@ -51,7 +51,7 @@ How to use (a script)::
 from fontlabapp.anchors.panel.model import MAX_ROWS
 
 #: Label of the consent tick for bases of automatic composites.
-BASES_TEXT = "Edit bases of auto glyphs anyway (FontLab rebuilds those auto glyphs)"
+BASES_TEXT = "Edit bases of automatic glyphs"
 #: Glyph names shown in the subtitle before "…".
 MAX_NAMES = 8
 #: Subclass hooks of ``SelectionPanel``. A script overrides them; the panel calls them.

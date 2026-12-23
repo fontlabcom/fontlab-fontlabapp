@@ -14,6 +14,8 @@ Why: ``__init__`` builds these through ``TAB_CLASSES``.
 from collections.abc import Sequence
 from typing import Any
 
+from fontlabapp.qt.help import set_help
+
 from ..transform_studio.tabs import (
     Tab,
     _button,
@@ -25,12 +27,51 @@ from ..transform_studio.tabs import (
     _on,
 )
 from .checks import TABS, in_tab
-from .model import Check
+from .model import Check, Option, plural
 from .session import Row
 
 COLUMNS = ("Glyph", "Master", "Item", "Now", "After", "Note")
 COMPATIBLE_LABEL = "Keep masters compatible"
 WHOLE_FONT_LABEL = "Whole font"
+LISTED_GLYPHS = 300  # Limit only the opening list, never the glyph field or a check.
+
+COMPATIBLE_HELP = (
+    "Skips a glyph if the masters need different changes to nodes or contours. "
+    "Choose All masters when the same change is needed throughout."
+)
+CHECK_HELP = {
+    "open_contours": "Lists open contours and the gap between their ends in font units.",
+    "near_miss": "Finds nearly horizontal or vertical segments, lengths close to stem widths and nodes near alignment lines.",
+    "dangerous_offcurves": "Finds handles so close to their curve that rounding could cause problems.",
+    "fix_zero_handles": "Turns cubic curves into lines when both handles lie within half a unit of their nodes.",
+    "retract_handles": "Moves cubic handles onto their nodes without removing them.",
+    "add_extremes": "Adds nodes at the left, right, top and bottom extremes of closed cubic curves.",
+    "delete_close_points": "Merges the ends of short segments, leaving at least three on-curve nodes per closed contour.",
+    "round_coordinates": "Snaps nodes and handles to a grid in the chosen masters.",
+    "straighten_short_curves": "Replaces short, nearly straight cubic curves with lines between the end nodes.",
+    "curve_all_straights": "Turns lines into cubic curves and makes all on-curve nodes smooth. Select nodes to limit this to their contours, or leave all nodes unselected for every closed PostScript contour.",
+    "straighten_all_curves": "Removes handles to turn cubic curves into lines. Select nodes to limit this to their contours, or leave all nodes unselected for every closed PostScript contour.",
+    "remove_overlap": "Merges overlapping contours within each element. Rebuilding the element can lose node and contour names and change its appearance.",
+    "delete_small_contours": "Removes closed contours below the area limit. Open contours stay.",
+    "delete_duplicate_contours": "Keeps the first copy of each closed contour. Reversed copies stay because they may cancel the fill.",
+    "correct_direction": "Reverses closed contours where needed so counters run opposite to the surrounding outlines.",
+    "optimize_start_points": "Starts each closed contour at its lowest on-curve node, choosing the leftmost in a tie.",
+    "simplify_selected_nodes": "Removes every second selected node on straight-sided contours. Open ends stay in place.",
+}
+OPTION_HELP = {
+    "Closer than": "Flags handles closer than this distance to the curve, in font units.",
+    "Smaller than": "Removes closed contours with less than this area in square font units. Contours exactly at the limit stay.",
+    "Extend single handles to ⅓": "Moves a single collapsed handle a third of the way towards the opposite handle. This can change the curve slightly.",
+    "Selected nodes only": "Retracts only handles attached to on-curve nodes selected in the preview master. Other masters use the corresponding nodes.",
+    "Distance up to": "Merges segments up to this length in font units. Curves are measured along the arc.",
+    "Grid": "Rounds coordinates to the nearest multiple of this many font units.",
+    "Anchors": "Also rounds anchor positions. A layer is kept if an anchor would move to the origin.",
+    "Component offsets": "Also rounds the horizontal and vertical positions of components in the chosen layers.",
+    "Chord up to": "The greatest distance in font units between the two end nodes of a curve to straighten.",
+    "Handles within": "Both handles must lie within this many font units of the line between the end nodes.",
+    "Tolerance": "The largest difference allowed in each coordinate of matching nodes, in font units. Zero requires an exact match.",
+    "Match preview master": "Uses the same start node number as the preview master when the contours have equal node counts.",
+}
 
 
 def records(rows: Sequence[Row]) -> list[tuple[str, str, tuple[str, ...]]]:
@@ -64,6 +105,33 @@ class CheckTab(Tab):
     COLUMNS = COLUMNS
     BASES = True  # the tick shows only for checks whose original offered it
 
+    def __init__(self, studio: Any) -> None:
+        super().__init__(studio)
+        self.write_note.hide()
+        if self.TAB == "Scan":
+            self.allow_hinted.hide()
+            self.hint_note.setText("Scan includes hinted layers.")
+            set_help(
+                self.master_box,
+                "Preview master",
+                "Scan checks this master unless All masters is on. Choose a result to see that glyph and master.",
+            )
+            set_help(
+                self.table.view,
+                "Scan results",
+                "Shows what the check found in each layer. Choose a row to see the glyph and any highlighted nodes.",
+            )
+        set_help(
+            self.table.filter_box,
+            "Filter",
+            "Shows rows matching your text. Filtering leaves the glyphs and masters chosen above unchanged.",
+        )
+        if studio.glyphs:
+            self.records = [
+                (name, None, ("", "", "", "", ""))
+                for name in studio.glyphs[:LISTED_GLYPHS]
+            ]
+
     def controls(self) -> None:
         self.checks: tuple[Check, ...] = in_tab(self.TAB)
         self.inputs: dict[str, dict[str, Any]] = {}
@@ -73,7 +141,9 @@ class CheckTab(Tab):
             self.widget, top, "Check", [c.title for c in self.checks]
         )
         self.check_box.currentIndexChanged.connect(lambda *args: self.check_changed())
-        self.compatible = _check(self.widget, top, COMPATIBLE_LABEL, True)
+        self.compatible = _check(
+            self.widget, top, COMPATIBLE_LABEL, True, help=COMPATIBLE_HELP
+        )
         self.extra(top)
         for check in self.checks:
             row = self.line()
@@ -87,11 +157,22 @@ class CheckTab(Tab):
     def extra(self, layout: Any) -> None:
         pass
 
-    def option(self, layout: Any, option: Any) -> Any:
+    def option(self, layout: Any, option: Option) -> Any:
+        text = OPTION_HELP[option.label]
         if option.kind == "tick":
-            return _check(self.widget, layout, option.label, bool(option.default))
-        return _dspin(self.widget, layout, option.label, (option.low, option.high), float(option.default),
-                      option.decimals, option.suffix)  # fmt: skip
+            return _check(
+                self.widget, layout, option.label, bool(option.default), help=text
+            )
+        return _dspin(
+            self.widget,
+            layout,
+            option.label,
+            (option.low, option.high),
+            float(option.default),
+            option.decimals,
+            option.suffix,
+            help=text,
+        )
 
     def check(self) -> Check:
         return self.checks[max(0, _index(self.check_box))]
@@ -107,6 +188,7 @@ class CheckTab(Tab):
     def check_changed(self) -> None:
         """Show the chosen check's options and set its original master scope."""
         check = self.check()
+        set_help(self.check_box, "Check", CHECK_HELP[check.key])
         for key, row in self.option_rows.items():
             for i in range(row.count()):
                 widget = row.itemAt(i).widget()
@@ -139,7 +221,13 @@ class ScanTab(CheckTab):
     TAB = "Scan"
 
     def extra(self, layout: Any) -> None:
-        self.whole_font = _check(self.widget, layout, WHOLE_FONT_LABEL, False)
+        self.whole_font = _check(
+            self.widget,
+            layout,
+            WHOLE_FONT_LABEL,
+            False,
+            help="Scan checks every glyph in the chosen masters. Remove PostScript hints still acts only on the named glyphs.",
+        )
 
     def check_changed(self) -> None:
         super().check_changed()
@@ -147,7 +235,13 @@ class ScanTab(CheckTab):
         self.whole_font.setChecked(self.check().whole_font)
 
     def actions(self, layout: Any) -> None:
-        _button(self.widget, layout, "Scan", lambda: self.guard(self.scan))
+        _button(
+            self.widget,
+            layout,
+            "Scan",
+            lambda: self.guard(self.scan),
+            help="Lists problems in the chosen glyphs and masters, including hinted layers. Scanning leaves the font unchanged.",
+        )
 
     def scan(self) -> list[Row]:
         names = [] if _on(self.whole_font) else self.names()
@@ -162,12 +256,19 @@ class FixTab(CheckTab):
     """Preview (ghost, no writes) and Apply (one Undo step) for the tab's fixes."""
 
     def actions(self, layout: Any) -> None:
-        _button(self.widget, layout, "Preview", lambda: self.guard(self.preview_fix))
         _button(
             self.widget,
             layout,
-            "Apply to chosen glyphs",
+            "Preview",
+            lambda: self.guard(self.preview_fix),
+            help="Lists the proposed fixes in the chosen masters and shows the first glyph without changing it.",
+        )
+        _button(
+            self.widget,
+            layout,
+            "Apply",
             lambda: self.guard(self.apply_fix),
+            help="Checks the listed glyphs again and fixes them in the chosen masters in one Undo step. Hinted layers are skipped unless you allow them.",
         )
 
     def _kwargs(self) -> dict[str, Any]:
@@ -183,7 +284,7 @@ class FixTab(CheckTab):
         self.show_rows(rows)
         edits = sum(len(row.edits) for row in rows)
         self.studio.say(
-            f"{self.app}: {edits} change(s) planned on {len(rows)} layer(s); nothing written."
+            f"Preview shows {plural(edits, 'change')} across {plural(len(rows), 'layer')}. The font is unchanged."
         )
         if names:
             self.studio.show_glyph(names[0])

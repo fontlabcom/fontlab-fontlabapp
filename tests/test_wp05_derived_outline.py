@@ -111,10 +111,11 @@ def test_outline_shell_actions_preview_and_cleanup(opened, monkeypatch):
         assert seen[-1] == ("H", "Bold")
         panel.row_chosen("missing", "Regular")
         assert len(seen) == 1
-        assert len(shell._actions) == 6
+        assert len(shell._actions) == 5
+        shell.tabs.setCurrentIndex(module.TITLES.index("Placeholders"))
         shell._run_action("refresh")
         shell._run_action("preview")
-        shell.tabs.setCurrentIndex(3)
+        shell.tabs.setCurrentIndex(module.TITLES.index("Copies"))
         caps = shell.derived_glyphs_tool.views[3].__self__
         shell._run_action("apply")
         caps.apply_button.click()
@@ -189,3 +190,82 @@ def test_outline_shell_closes_on_failure(studio_qt, monkeypatch):
     with pytest.raises(RuntimeError, match="preview failed"):
         module.show(package=lambda: None, font=lambda: None, preview=fail)
     assert closed == [True]
+
+
+def test_outline_all_modes_have_help_and_guarded_component_writes(opened, monkeypatch):
+    from fontlabapp.qt.help import missing_help
+    from PySide6.QtWidgets import QComboBox
+
+    app = opened(catalog_rows=fixtures.CATALOG)
+    module = importlib.import_module("fontlabapp.studios.derived_glyphs.outline")
+    monkeypatch.setattr(module, "snapshot", lambda layer: layer.advanceWidth)
+    shell = module.show(
+        package=lambda: app.pkg, font=lambda: "font", preview=lambda *_: None
+    )
+    try:
+        assert shell.tabs.count() == 6
+        for index in range(shell.tabs.count()):
+            shell.tabs.setCurrentIndex(index)
+            assert missing_help(shell.widget) == []
+        shell.tabs.setCurrentIndex(module.TITLES.index("Copies"))
+        choice = shell.tabs.currentWidget().findChild(QComboBox, "Task")
+        for index in range(choice.count()):
+            choice.setCurrentIndex(index)
+            assert missing_help(shell.widget) == []
+        choice.setCurrentIndex(0)
+        shell._run_action("preview")
+        assert shell.apply_button.isEnabled()
+        choice.setCurrentIndex(1)
+        assert not shell.apply_button.isEnabled()
+        choice.setCurrentIndex(0)
+        assert shell.apply_button.isEnabled()
+        shell.tabs.setCurrentIndex(module.TITLES.index("Effects"))
+        effect = shell.tabs.currentWidget().findChild(QComboBox, "Task")
+        effect.setCurrentIndex(1)
+        assert shell.apply_button.text() == "Outline"
+        shell.tabs.setCurrentIndex(module.TITLES.index("Default figures"))
+        default = next(
+            v.__self__
+            for v in shell.derived_glyphs_tool.views
+            if hasattr(v.__self__, "replace_contours")
+        )
+        assert default.check_button.isHidden()
+        app.pkg.layer("zero", "Bold").isLocked = True
+        shell.refresh_button.click()
+        assert "locked" in default.rows[0].note
+        app.pkg.layer("zero", "Bold").isLocked = False
+        shell.refresh_button.click()
+        assert not default.rows[0].note
+        shell._run_action("preview")
+        assert shell.apply_button.isEnabled()
+        default.replace_contours.setChecked(True)
+        assert not shell.apply_button.isEnabled()
+        shell._run_action("preview")
+        new_digit = app.pkg.add(
+            "two", {master: fixtures.t14.outline() for master in fixtures.MASTERS}
+        )
+        shell._run_action("apply")
+        assert not app.writes, "A new default digit must not lose its drawing"
+        assert new_digit.findLayer("Bold").shapes
+        del app.pkg.glyphs["two"]
+        shell._run_action("preview")
+        app.pkg.layer("one", "Regular").shapes[0] = fixtures.t14.Shape(app.pkg)
+        shell._run_action("apply")
+        assert not app.writes, "Replaced drawings need a fresh preview"
+        shell._run_action("preview")
+        shell._run_action("apply")
+        assert app.writes[0][0] == "create"
+        shell.tabs.setCurrentIndex(module.TITLES.index("Unicase"))
+        shell._run_action("preview")
+        assert shell.apply_button.isEnabled()
+        unicase = importlib.import_module("fontlabapp.studios.derived_glyphs.unicase")
+        writes = len(app.writes)
+        monkeypatch.setattr(unicase, "confirm", lambda *_: False)
+        shell._run_action("apply")
+        assert len(app.writes) == writes
+        assert shell.apply_button.isEnabled()
+        monkeypatch.setattr(unicase, "confirm", lambda *_: True)
+        shell._run_action("apply")
+        assert app.writes[-1][1] == "Derived Glyphs: make unicase 2 glyphs"
+    finally:
+        shell.close()

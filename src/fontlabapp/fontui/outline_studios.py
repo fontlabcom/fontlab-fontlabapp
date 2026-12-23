@@ -9,6 +9,7 @@ from typing import Any
 from PythonQt import QtCore, QtGui
 
 import fontlabapp.fontui as fontui
+from fontlabapp.qt.help import set_help
 from fontlabapp.qt.properties import value
 from fontlabapp.qt.widgets import _cleanup_failure
 from fontlabapp.studios import TabSpec
@@ -16,21 +17,22 @@ from fontlabapp.studios.transform_studio.actions import capture
 from fontlabapp.studios.transform_studio.native import snapshot
 from fontlabapp.studios.transform_studio.session import Studio
 from .lifecycle import Owned
+from .outline_group import group
 
 PANELS = {
     "Transform Studio": (
         ("Transform", "transform", "TransformOutlines"),
         ("Slant", "slant", "SlantOutlines"),
-        ("Smart Slant", "smart_slant", "SmartPanel"),
+        ("Smart slant", "smart_slant", "SmartPanel"),
         ("Rotate Selection", "rotate_selection", "SelectionPanel"),
         ("Reflect Horizontally", "reflect_horizontally", "SelectionPanel"),
         ("Reflect Vertically", "reflect_vertically", "SelectionPanel"),
     ),
     "Align and Nudge": (
-        ("Align And Distribute", "align_and_distribute", "GeometryPanel"),
+        ("Align & distribute", "align_and_distribute", "GeometryPanel"),
         ("Superaligner", None, "ToolPanel"),
-        ("Interpolated Nudge", "interpolated_nudge", "ToolPanel"),
-        ("Overlap Nodes", "overlap_nodes", "SelectionPanel"),
+        ("Nudge", "interpolated_nudge", "ToolPanel"),
+        ("Overlap nodes", "overlap_nodes", "SelectionPanel"),
     ),
 }
 
@@ -44,6 +46,12 @@ class OutlineTask(Owned):
         owner = self
 
         class Embedded(panel_class):
+            def intro(self) -> str:
+                text = super().intro()
+                return (
+                    text if self.glyphs else text.replace("Reload selection", "Refresh")
+                )
+
             def fill(self, plan: Any) -> None:
                 self.table.setSortingEnabled(False)
                 panel_class.fill(self, plan)
@@ -70,7 +78,9 @@ class OutlineTask(Owned):
         self.panel_class = panel_class
         self.panel = fontui._construct(Embedded, self.widget)
         self.panel.setWindowFlags(QtCore.Qt.Widget)
-        self.panel.setMinimumWidth(0)
+        self.panel.layout().setContentsMargins(0, 0, 0, 0)
+        if hasattr(self.panel, "preview"):
+            self.panel.layout().insertWidget(0, self.panel.preview, 2)
         self.layout.addWidget(self.panel)
         for button in (
             self.panel.apply_button,
@@ -80,6 +90,11 @@ class OutlineTask(Owned):
             button.hide()
             button.setEnabled(False)
         table = self.panel.table
+        set_help(
+            table,
+            "Changes",
+            "Select a row to see its glyph and layer. Preview the changes before applying them.",
+        )
         table.setSelectionMode(QtGui.QAbstractItemView.SingleSelection)
         table.setSelectionBehavior(QtGui.QAbstractItemView.SelectRows)
         table.horizontalHeader().setSectionResizeMode(QtGui.QHeaderView.Interactive)
@@ -87,9 +102,16 @@ class OutlineTask(Owned):
         self.connect(table.itemSelectionChanged, self.row_chosen)
         discard = QtGui.QPushButton("Discard preview", self.widget)
         self.connect(discard.clicked, lambda *args: self.discard())
-        self.layout.addWidget(discard)
-        studio.shell.set_actions(
-            self,
+        set_help(
+            discard,
+            "Discard preview",
+            "Cancels this preview so you can refresh the selection. The font stays unchanged.",
+        )
+        self.layout.addWidget(discard, 0, QtCore.Qt.AlignLeft)
+
+    def bind_actions(self, page: Any) -> None:
+        self.studio.shell.set_actions(
+            page,
             refresh=self.refresh,
             preview=self.preview,
             apply=self.apply,
@@ -100,7 +122,7 @@ class OutlineTask(Owned):
     def signature(self) -> tuple:
         package, glyphs = self.panel.live_glyphs()
         if package is not self.studio.package():
-            raise ValueError("The captured font changed; reopen the studio.")
+            raise ValueError("The active font changed. Reopen the studio.")
         chosen = list(self.panel.chosen_masters())
         masters = list(dict.fromkeys([*chosen, *self.panel.masters]))
         fields = []
@@ -159,7 +181,7 @@ class OutlineTask(Owned):
         if self.panel.glyphs and before[0] and self.studio.preview is not None:
             self.studio.preview.load(self.panel.glyphs[0].name, before[0][0])
         if before != self.signature():
-            raise ValueError("Source changed during preview; preview again.")
+            raise ValueError("The drawing changed. Preview again.")
         if bool(value(self.panel.apply_button, "isEnabled")):
             self.accepted = before
 
@@ -168,7 +190,7 @@ class OutlineTask(Owned):
 
     def apply(self) -> None:
         if not self.ready():
-            raise ValueError("Preview Changes first; target or controls changed.")
+            raise ValueError("Preview again after changing the selection or settings.")
         self.accepted = None
         self.panel.table.setSortingEnabled(False)
         self.panel_class.apply(self.panel)
@@ -183,7 +205,7 @@ class OutlineTask(Owned):
 
     def discard(self) -> None:
         self.accepted = None
-        self.studio.shell.set_status("Preview discarded; font unchanged by discard.")
+        self.studio.shell.set_status("Preview discarded. The font is unchanged.")
 
     def row_chosen(self) -> None:
         try:
@@ -197,7 +219,7 @@ class OutlineTask(Owned):
                 name, master, identity = key
                 layer = self.studio.layer(name, master)
                 if getattr(layer, "id", id(layer)) != identity:
-                    raise ValueError("The captured layer changed; preview again.")
+                    raise ValueError("The layer changed. Preview again.")
                 self.studio.preview.load(name, master)
         except (ValueError, RuntimeError) as error:
             self.studio.shell.set_status(str(error))
@@ -240,6 +262,7 @@ def show(
         )
         if studio.preview is not None:
             shell.set_preview(studio.preview)
+        selection = []
         for label, module, cls in specs:
             panel_class = (
                 panels[label]
@@ -253,16 +276,73 @@ def show(
                 )
             )
             task = fontui._construct(OutlineTask, studio, panel_class)
+            if module == "overlap_nodes":
+                set_help(
+                    task.panel.table,
+                    "Overlap nodes",
+                    "Moves a neighbouring corner onto each selected tip and aligns its handle to the master’s italic angle. Contours stay separate.",
+                )
+            if module is None:
+                set_help(
+                    task.panel.table,
+                    "Superaligner",
+                    "Matches contour starts and directions to the first master. A glyph stays unchanged if the match is ambiguous.",
+                )
+            if cls in ("SelectionPanel", "GeometryPanel") and hasattr(
+                task.panel, "scope"
+            ):
+                set_help(
+                    task.panel.scope,
+                    "Masters",
+                    "Use the selected layers or all masters of the listed glyphs. Each layer uses its own selection.",
+                )
+            if cls == "SelectionPanel" and title == "Transform Studio":
+                selection.append((label, task))
+                continue
+            task.bind_actions(task)
             shell.add_tab(TabSpec(label, lambda owner, task=task: task))
         if title == "Transform Studio":
             shell.add_tab(
                 TabSpec(
-                    "Raise Ascender", lambda owner: fontui.raise_ascender_tab(studio)
+                    "Rotate & reflect",
+                    lambda owner: group(
+                        owner,
+                        selection,
+                        "Rotate selected nodes and components or flip them horizontally or vertically about their shared centre. Each layer has its own centre.",
+                    ),
                 )
             )
+            ascenders = shell.add_tab(
+                TabSpec("Ascenders", lambda owner: fontui.raise_ascender_tab(studio))
+            )
+
+            def footer_help(*args: Any) -> None:
+                if value(shell.tabs, "currentWidget") == ascenders.widget:
+                    set_help(
+                        shell.apply_button,
+                        "Raise Ascenders",
+                        "Moves the listed nodes and handles. Each layer selection has its own Undo step, including repeated selections.",
+                    )
+                    set_help(
+                        shell.refresh_button,
+                        "Refresh",
+                        "Clears the list. Preview Changes reads the selected layers again.",
+                    )
+                else:
+                    set_help(
+                        shell.apply_button,
+                        "Apply Changes",
+                        "Applies the previewed transformation to the chosen layers in one Undo step.",
+                    )
+                    set_help(
+                        shell.refresh_button,
+                        "Refresh",
+                        "Reads the selected glyphs again. Discard the current preview first.",
+                    )
+
+            shell.connect(shell.tabs.currentChanged, footer_help)
+            footer_help()
         shell.set_about(
-            title
-            + "\nPreview Changes before Apply Changes. Original selected-layer and Undo scopes are retained.\n"
             "Sources: github.com/fontlabcom/fontlab-python-scriptmix; github.com/simoncozens/GlyphsScripts.\n"
             "FontLab contributors (Apache-2.0), independent adaptations after Simon Cozens (MIT). See NOTICE."
         )

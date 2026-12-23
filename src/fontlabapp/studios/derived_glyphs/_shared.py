@@ -19,6 +19,7 @@ from PythonQt import QtCore, QtGui
 
 import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
 from fontlabapp.core.scripting import derived_glyphs_backends
+from fontlabapp.qt.help import set_help
 
 from .._kerning import ERRORS, NO_FONT
 from .._kerning_ui import Panel, button, check, label as text_label
@@ -71,7 +72,7 @@ def plural(count: int, word: str) -> str:
 def result_note(text: str, result: dict[str, Any]) -> str:
     """The originals' result tail: first five read-back mismatches, then the pending note."""
     if result.get("mismatches"):
-        text += " · did not read back as planned: " + "; ".join(
+        text += " · differences after applying changes: " + "; ".join(
             result["mismatches"][:5]
         )
     note = result.get("pending_note", "")
@@ -83,6 +84,14 @@ class PlanPanel(Panel):
 
     ACTION = "Apply"
     UNDO = ""
+    CONSENT_HELP = (
+        "Include glyphs that may make FontLab rebuild automatic composites. "
+        "Check those composites afterwards. Undo may leave their anchors or locks changed."
+    )
+    TABLE_HELP = (
+        "Shows the new name or why the source will be skipped. "
+        "Choose a row to see its source in the preview."
+    )
     HEADERS: tuple[str, ...] = ("Source", "New glyph", "Action")
     CONSENT = ""
     SELECTION = True
@@ -102,23 +111,43 @@ class PlanPanel(Panel):
         self.build_controls(self.form)
         self.consent = (
             check(
-                self.widget, self.form, self.CONSENT, False, self.contain(self.refresh)
+                self.widget,
+                self.form,
+                self.CONSENT,
+                False,
+                self.contain(self.refresh),
+                self.CONSENT_HELP,
             )
             if self.CONSENT
             else None
         )
         self.grid = self.table(list(self.HEADERS), self.row_chosen)
-        self.status = text_label(self.widget, self.layout)
+        set_help(self.grid.view, "Glyphs", self.TABLE_HELP)
+        set_help(
+            self.grid.filter_box,
+            "Filter",
+            "Show rows containing this text in any column. Hidden rows still count when you apply.",
+        )
         footer = QtGui.QHBoxLayout()
         self.layout.addLayout(footer)
+        self.buttons = QtGui.QHBoxLayout()
+        footer.addLayout(self.buttons)
         if self.SELECTION:
             self.selection_button = button(
-                self.widget, footer, "Use selection", self.contain(self.reselect)
+                self.widget,
+                self.buttons,
+                "Use selection",
+                self.contain(self.reselect),
+                f"List the {self.NOUN} selected in the Font window now. This clears permission to rebuild automatic glyphs.",
             )
-        self.add_buttons(footer)
-        footer.addStretch(1)
+        self.add_buttons(self.buttons)
+        self.status = text_label(self.widget, footer)
         self.apply_button = button(
-            self.widget, footer, self.ACTION, lambda: self.run(self.apply)
+            self.widget,
+            footer,
+            self.ACTION,
+            lambda: self.run(self.apply),
+            self.APPLY_HELP,
         )
         self.apply_button.setEnabled(False)
         self.ready = True
@@ -313,6 +342,10 @@ class CopiesPanel(PlanPanel):
     """
 
     ACTION = "Create glyphs"
+    APPLY_HELP = (
+        "Create the listed copies on every master. Existing glyphs stay as they are. "
+        "Each new glyph takes one Undo step, then all the outlines take one more."
+    )
     HEADERS = ("Source", "New glyph", "Action")
 
     def __init__(self, tool: Any) -> None:

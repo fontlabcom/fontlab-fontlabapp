@@ -91,8 +91,22 @@ class SmallCapsPanel(CopiesPanel):
         self.y_scale = spin(
             self.widget, 10, 200, 70, suffix=" %", slot=self.contain(self.refresh)
         )
-        form_row(self.widget, form, "Horizontal scale", self.x_scale)
-        form_row(self.widget, form, "Vertical scale", self.y_scale)
+        line = qt.QtGui.QHBoxLayout()
+        form.addLayout(line)
+        form_row(
+            self.widget,
+            line,
+            "Horizontal",
+            self.x_scale,
+            "Scale each selected capital and its advance width by this percentage to make a small cap on every master. H becomes h.sc.",
+        )
+        form_row(
+            self.widget,
+            line,
+            "Vertical",
+            self.y_scale,
+            "Scale the height of each small cap by this percentage about the baseline.",
+        )
 
     def survey(self, package: Any, facts: Any, allow_rebuild: bool) -> list[Any]:
         return survey(package, self.names or [], facts, allow_rebuild)

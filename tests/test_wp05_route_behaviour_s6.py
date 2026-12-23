@@ -1890,7 +1890,7 @@ def test_slant_when_half_x_height_then_pivot_and_italic_button(world: World) -> 
         ns["slant_matrix"](90, 0)
     world.same("A", square(0, 0, 100))
     panel, _ = panel_of("Slant")
-    assert panel.italic.text == "Current master’s italic angle (-12°)"
+    assert panel.italic.text == "Italic angle (-12°)"
     assert texts(panel)[0] == ["A · Light", "outline", "4 nodes", "250"]
     assert panel.preview.guide_y == 250
     panel.italic.clicked.emit()

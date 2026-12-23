@@ -103,9 +103,15 @@ class TabularPanel(CopiesPanel):
 
     def build_controls(self, form: Any) -> None:
         self.extra = spin(
-            self.widget, -200, 400, 0, suffix=" units", slot=self.contain(self.refresh)
+            self.widget, -200, 400, 0, suffix=" u", slot=self.contain(self.refresh)
         )
-        form_row(self.widget, form, "Extra width", self.extra)
+        form_row(
+            self.widget,
+            form,
+            "Extra width",
+            self.extra,
+            "Add this many font units to the widest eligible figure in each master. Each .tf copy is centred in that shared width.",
+        )
 
     def survey(self, package: Any, facts: Any, allow_rebuild: bool) -> list[Any]:
         return survey(package, self.names or [], facts, allow_rebuild)

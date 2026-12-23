@@ -6,6 +6,7 @@ import sys
 from types import SimpleNamespace as NS
 
 import pytest
+from PySide6.QtWidgets import QComboBox, QPushButton
 from _outline_fakes import T
 from _studio_qt import studio_qt  # noqa: F401
 from test_studio_outline_doctor import font, same_small
@@ -156,7 +157,7 @@ def test_missing_target_is_recorded_and_default_preview_read_only(editor, monkey
 def test_hidden_hint_action_and_changed_font_refuse(editor, monkeypatch):
     tab = editor.shell.operation_tabs[0]
     assert tab.remove_hints() == 0
-    for button in tab.widget.findChildren(editor.module.QtGui.QPushButton):
+    for button in tab.widget.findChildren(QPushButton):
         if button.text() == "Remove PostScript hints":
             assert button.isHidden() and not button.isEnabled()
     monkeypatch.setattr(tab.studio, "_selection", lambda: ["A"])
@@ -313,3 +314,50 @@ def test_straighten_route_keeps_mismatched_types_and_missing_selected_glyph(
     assert (
         "no current selected layer" in planner(NS(name="A"), "Regular", target)[0].new
     )
+
+
+@pytest.mark.parametrize("title", ["Outline Doctor", "Curve Editor"])
+def test_open_has_selection_and_help_for_every_operation(
+    editor, qt_doctor, monkeypatch, title
+):
+    from fontlabapp.qt.help import missing_help
+    import fontlabapp.core.scripting as scripting
+
+    monkeypatch.setattr(scripting, "names_selected_names", lambda: ["A"])
+    shell = editor.module.show(
+        title,
+        package=lambda: editor.pkg,
+        font=lambda: object(),
+        preview=lambda *a: None,
+    )
+    qt_doctor.owned.append(shell)
+    assert shell.tabs.count() <= 6
+    visible = set()
+    for index in range(shell.tabs.count()):
+        shell.tabs.setCurrentIndex(index)
+        choices = shell.tabs.currentWidget().findChild(QComboBox, "operation")
+        for choice in range(choices.count() if choices else 1):
+            if choices:
+                choices.setCurrentIndex(choice)
+            assert missing_help(shell.widget) == []
+            visible.update(
+                t.check().key for t in shell.operation_tabs if t.widget.isVisible()
+            )
+    assert visible == {t.check().key for t in shell.operation_tabs}
+    assert all(t.names() == ["A"] and t.accepted is None for t in shell.operation_tabs)
+    assert editor.pkg.writes() == []
+
+
+def test_grouped_actions_preserve_each_preview_and_dispatch_to_visible_task(editor):
+    shell = editor.shell
+    first = shell.operation_tabs[0]
+    first.glyphs_field.setText("A")
+    shell.preview_button.click()
+    assert first.ready()
+    chooser = shell.tabs.currentWidget().findChild(QComboBox, "operation")
+    chooser.setCurrentIndex(1)
+    assert not shell.apply_button.isEnabled()
+    assert first.ready()
+    chooser.setCurrentIndex(0)
+    assert shell.apply_button.isEnabled()
+    assert editor.pkg.writes() == []

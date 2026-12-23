@@ -545,6 +545,7 @@ def ss(studio_qt, monkeypatch):  # noqa: F811
         def highlight(self, **kwargs):
             self.calls.append(("highlight", kwargs))
 
+    monkeypatch.setattr("fontlabapp.core.scripting.names_selected_names", lambda: ["A"])
     pkg, preview = package(), QtPreview()
     shell = studios.show(
         package=lambda: pkg,
@@ -580,7 +581,7 @@ def test_show_when_built_then_three_tabs(ss):
     assert ss.studios.TAB_TITLES == ("Transform", "Slant", "Rotate & reflect")
     assert len(ss.studio.views) == 3 and ss.shell.preview is ss.preview
     assert (
-        tab(ss, 0).write_note.text() == "Writes go to Regular unless All masters is on."
+        tab(ss, 0).write_note.text() == "Only Regular changes unless All masters is on."
     )
     assert ss.studios.studio_for(ss.shell) is ss.studio
 
@@ -592,10 +593,7 @@ def test_transform_tab_when_preview_then_ghost_and_apply_labelled(ss):
     t.origin.setCurrentIndex(2)
     click(t, "Preview transform")
     assert ss.commits == [] and ss.pkg.writes() == []
-    assert (
-        ss.shell.status.text()
-        == f"{APP_LABEL}: 1 change(s) planned on 1 layer(s); nothing written."
-    )
+    assert ss.shell.status.text() == f"{APP_LABEL}: 1 proposed change across 1 layer."
     assert (
         overlays(ss)[-1] is not None and overlays(ss)[-1].contours[0].points[1].x == 150
     )
@@ -624,10 +622,7 @@ def test_slant_tab_when_italic_and_smart_then_labelled_steps(ss):
     t = tab(ss, 1)
     t.glyphs_field.setText("A")
     t.refresh()
-    assert (
-        t.italic.text() == "Current master’s italic angle (-12°)"
-        and t.italic.isEnabled()
-    )
+    assert t.italic.text() == "Italic angle (-12°)" and t.italic.isEnabled()
     t.italic.click()
     assert t.angle.value() == 12
     click(t, "Preview slant")
@@ -769,3 +764,17 @@ def test_shell_status_when_status_text_is_property_or_method_then_string(studio_
     bare = NS(status="own", shell=NS(status=None))
     assert Studio.shell_status(prop) == Studio.shell_status(call) == "Shell text"
     assert Studio.shell_status(bare) == Studio.shell_status(own) == "own"
+
+
+def test_tabs_when_opened_then_selection_and_help_on_every_page(ss):
+    from fontlabapp.qt.help import missing_help
+
+    for page in range(ss.shell.tabs.count()):
+        ss.shell.tabs.setCurrentIndex(page)
+        assert missing_help(ss.shell.widget) == []
+    for view in ss.studio.views:
+        assert view.__self__.glyphs_field.text() == "A"
+    first = tab(ss, 0)
+    first.glyphs_field.setText("O")
+    ss.studio.reload()
+    assert first.names() == ["O"]
