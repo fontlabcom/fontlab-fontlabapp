@@ -208,6 +208,23 @@ class MoveEditor(Editor):
     place: no copy, so its name, note, lock and flags stay as they are.
     """
 
+    @staticmethod
+    def planned(
+        package: Any, glyph: Any, layer: Any, changes: list[Change]
+    ) -> list[Change]:
+        """Keep attached offsets out of both the preview and live write lists."""
+        from fontlabapp.core.scripting import ATTACHED_NOTE, attached_component_ids
+
+        if not any(row.edit is not None for row in changes):
+            return changes
+        attached = attached_component_ids(package, glyph, layer)
+        return [
+            Change(row.name, row.old, ATTACHED_NOTE, key=row.edit[0])
+            if row.edit is not None and row.edit[0] in attached
+            else row
+            for row in changes
+        ]
+
     def prepare(self, layer: Any, edits: list[Any]) -> list[Any]:
         """Return (component shape, (dx, dy)) per edit, found before history."""
         return [

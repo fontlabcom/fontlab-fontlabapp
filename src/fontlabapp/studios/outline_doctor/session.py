@@ -19,6 +19,11 @@ from typing import Any, NamedTuple
 import fontlabapp.core.outline as outline
 import fontlabapp.core.sharing as sharing
 import fontlabapp.fontui as fontui
+from fontlabapp.core.scripting import (
+    ALL_ATTACHED,
+    ATTACHED_NOTE,
+    attached_component_ids,
+)
 
 from ..transform_studio.geometry import (
     Overlay,
@@ -59,6 +64,36 @@ class Row(NamedTuple):
     def problem(self) -> str:
         return next((issue.problem for issue in self.issues if issue.problem and issue.edit is None
                      and issue.problem != "gap"), "")  # fmt: skip
+
+
+def _skip_attached(
+    package: Any, glyph: Any, layer: Any, issues: tuple[Issue, ...]
+) -> tuple[Issue, ...]:
+    """Both Round Coordinates planners use the same offset edit payload."""
+    if not any(i.edit and i.edit[0] == "offset" for i in issues):
+        return issues
+    attached = attached_component_ids(package, glyph, layer)
+    if not attached:
+        return issues
+    return tuple(
+        i._replace(new=ATTACHED_NOTE, edit=None, key=i.edit[1].id)
+        if i.edit and i.edit[0] == "offset" and i.edit[1].id in attached
+        else i
+        for i in issues
+    )
+
+
+def _attached(rows: Sequence[Row]) -> set[tuple]:
+    return {
+        (row.glyph, row.master, issue.key)
+        for row in rows
+        for issue in row.issues
+        if issue.new == ATTACHED_NOTE
+    }
+
+
+def _only_attached(rows: Sequence[Row]) -> bool:
+    return not any(row.edits for row in rows) and bool(_attached(rows))
 
 
 class Doctor(Studio):
@@ -114,7 +149,7 @@ class Doctor(Studio):
         measures = self._measures(self.package()) if check.key == "near_miss" else None
         rows = []
         for name in names:
-            self.native_glyph(name)
+            glyph = self.native_glyph(name)
             reference = self.layer(name, self.master) if self.master else None
             for master in masters:
                 layer = self.layer(name, master)
@@ -130,6 +165,8 @@ class Doctor(Studio):
                             layer, values, Context(name, master, reference, measures)
                         )
                     )
+                    if check.key == "round_coordinates":
+                        issues = _skip_attached(self.package(), glyph, layer, issues)
                 except ERRORS as error:
                     rows.append(Row(name, master, layer, (), f"skipped: {error}"))
                     continue
@@ -180,7 +217,7 @@ class Doctor(Studio):
     # Writing -------------------------------------------------------------------
     def fix(self, check: Check, options: Mapping[str, Any] | None = None, names: Sequence[str] | None = None, *,
             all_masters: bool = False, compatible: bool = True, allow_hinted: bool = False,
-            allow_bases: bool = False) -> bool:  # fmt: skip
+            allow_bases: bool = False, reviewed: Sequence[Row] | None = None) -> bool:  # fmt: skip
         """Apply ``check`` to the planned layers as one Undo step; False when refused.
 
         ``allow_bases`` (only for checks whose original offered it) lets the
@@ -196,6 +233,13 @@ class Doctor(Studio):
         except ERRORS as error:
             self.say(f"{app}: {error}")
             return False
+        if check.key == "round_coordinates":
+            if _only_attached(rows):
+                self.say(ALL_ATTACHED)
+                return False
+            if reviewed is not None and _attached(rows) != _attached(reviewed):
+                self.say("Component attachments changed. Preview again.")
+                return False
         blocked = next((row for row in rows if row.problem), None)
         if blocked is not None:
             self.say(

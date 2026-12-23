@@ -35,7 +35,7 @@ class CsvPanel(AnchorPanel):
             self.widget,
             line,
             "CSV file",
-            line_edit(self.widget, "", ""),
+            line_edit(self.widget, slot=self.contain(self.path_changed)),
             help="Enter a UTF-8 CSV path and press Return to preview the current master. "
             "Use a name or glyph column and coordinate pairs such as top_x and top_y in font units. "
             "Leave both cells blank to skip an anchor.",
@@ -50,6 +50,14 @@ class CsvPanel(AnchorPanel):
         )
         self.csv_info = label(self.widget, form, transfer.CSV_INFO)
         self.records: dict = {}
+
+    def path_changed(self) -> None:
+        """Invalidate the old file immediately without reading a partial path."""
+        self.clear()
+        self.records.clear()
+        self.allow.setChecked(False)
+        self.csv_info.setText(transfer.CSV_INFO)
+        self.subtitle.setText(self.empty_message())
 
     def choose_csv(self) -> None:
         """Choose a CSV in a file dialog, then load its preview."""

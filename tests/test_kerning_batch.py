@@ -548,6 +548,17 @@ def test_stale_class_member_in_edited_pair_still_refused(monkeypatch):
     assert history == []
 
 
+def test_ignored_note_warns_about_undo_only_for_ignored_pairs(monkeypatch):
+    font, kerns, _, _ = font_double(monkeypatch)
+    kerns["Light"].values["@Lost", "V"] = -12
+    snapshot = batch.snapshot_kerning(font)
+    assert snapshot.ignored_note(["Bold"]) == ""
+    assert snapshot.ignored_note(["Light", "Bold"]) == (
+        " Ignored pairs with missing classes (Light: @Lost V)."
+        " Undo in FontLab deletes such pairs."
+    )
+
+
 def test_unresolved_when_changed_then_stale_and_readback_guards_still_apply(
     monkeypatch,
 ):

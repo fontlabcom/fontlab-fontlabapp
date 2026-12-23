@@ -14,6 +14,7 @@ Why: ``__init__`` builds these through ``TAB_CLASSES``.
 from collections.abc import Sequence
 from typing import Any
 
+from fontlabapp.core.scripting import ALL_ATTACHED, ATTACHED_HELP, ATTACHED_NOTE
 from fontlabapp.qt.help import set_help
 
 from ..transform_studio.tabs import (
@@ -28,7 +29,7 @@ from ..transform_studio.tabs import (
 )
 from .checks import TABS, in_tab
 from .model import Check, Option, plural
-from .session import Row
+from .session import Row, _only_attached
 
 COLUMNS = ("Glyph", "Master", "Item", "Now", "After", "Note")
 COMPATIBLE_LABEL = "Keep masters compatible"
@@ -72,7 +73,7 @@ OPTION_HELP = {
     "Distance up to": "Merges segments up to this length in font units. Curves are measured along the arc.",
     "Grid": "Rounds coordinates to the nearest multiple of this many font units.",
     "Anchors": "Also rounds anchor positions. A layer is kept if an anchor would move to the origin.",
-    "Component offsets": "Also rounds the horizontal and vertical positions of components in the chosen layers.",
+    "Component offsets": "Also rounds the horizontal and vertical positions of components in the chosen layers. " + ATTACHED_HELP,
     "Chord up to": "The greatest distance in font units between the two end nodes of a curve to straighten.",
     "Handles within": "Both handles must lie within this many font units of the line between the end nodes.",
     "Tolerance": "The largest difference allowed in each coordinate of matching nodes, in font units. Zero requires an exact match.",
@@ -94,11 +95,14 @@ def records(rows: Sequence[Row]) -> list[tuple[str, str, tuple[str, ...]]]:
             )
         for issue in row.issues:
             note = (issue.problem if issue.problem != "gap" else "") or row.note
+            new = issue.new
+            if new == ATTACHED_NOTE:
+                new, note = "", ATTACHED_NOTE
             out.append(
                 (
                     row.glyph,
                     row.master,
-                    (row.master, issue.name, issue.old, issue.new, note),
+                    (row.master, issue.name, issue.old, new, note),
                 )
             )
     return out
@@ -261,6 +265,14 @@ class ScanTab(CheckTab):
 class FixTab(CheckTab):
     """Preview (ghost, no writes) and Apply (one Undo step) for the tab's fixes."""
 
+    fix_button: Any = None
+    reviewed: Sequence[Row] | None = None
+
+    def check_changed(self) -> None:
+        super().check_changed()
+        self.reviewed = None
+        self.fix_button.setEnabled(self.targets.valid)
+
     def actions(self, layout: Any) -> None:
         _button(
             self.widget,
@@ -276,6 +288,7 @@ class FixTab(CheckTab):
             lambda: self.guard(self.apply_fix),
             help="Checks the listed glyphs again and fixes them in the chosen masters in one Undo step. Hinted layers are skipped unless you allow them.",
         )
+        self.fix_button = write
         self.targets.writes.append(write)
 
     def _kwargs(self) -> dict[str, Any]:
@@ -289,9 +302,15 @@ class FixTab(CheckTab):
         kwargs.pop("allow_bases")
         rows = self.studio.plan(self.check(), self.options(), names, **kwargs)
         self.show_rows(rows)
+        self.reviewed = rows
+        only_attached = _only_attached(rows)
+        if self.fix_button is not None:
+            self.fix_button.setEnabled(self.targets.valid and not only_attached)
         edits = sum(len(row.edits) for row in rows)
         self.studio.say(
-            f"Preview shows {plural(edits, 'change')} across {plural(len(rows), 'layer')}. The font is unchanged."
+            ALL_ATTACHED
+            if only_attached
+            else f"Preview shows {plural(edits, 'change')} across {plural(len(rows), 'layer')}. The font is unchanged."
         )
         if names:
             self.studio.show_glyph(names[0])
@@ -301,8 +320,18 @@ class FixTab(CheckTab):
     def apply_fix(self) -> bool:
         names = self.names()
         self.studio.set_glyphs(names)
-        done = self.studio.fix(self.check(), self.options(), names, **self._kwargs())
+        done = self.studio.fix(
+            self.check(),
+            self.options(),
+            names,
+            reviewed=self.reviewed,
+            **self._kwargs(),
+        )
+        if done:
+            self.reviewed = None
         self.show_rows(self.studio.rows)
+        if self.fix_button is not None and _only_attached(self.rows):
+            self.fix_button.setEnabled(False)
         if names:
             self.studio.show_glyph(names[0])
         return done

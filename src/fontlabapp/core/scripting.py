@@ -885,6 +885,40 @@ def inspectors_view_types() -> Any:
     return import_module("fontlabapp.proof.inspectors.views")
 
 
+ATTACHED_NOTE = "Attached by anchors: move the anchor instead."
+ALL_ATTACHED = "All components are attached by anchors. Move the anchors instead."
+ATTACHED_HELP = (
+    "To reposition components attached by anchors, move the anchors instead."
+)
+
+
+def attached_component_ids(package: Any, glyph: Any, layer: Any) -> set[int]:
+    """Match VFJ attachments by layer, element index and base, never by name alone."""
+    from fontlabapp.components.creation import _elements, _glyph_data
+
+    try:
+        elements = _elements(_glyph_data(package, glyph), layer)
+    except (AttributeError, TypeError, ValueError, RuntimeError):
+        return set()
+    if not elements:
+        return set()
+    shapes = layer.shapes
+    if len(elements) != len(shapes):
+        return set()
+    attached = set()
+    for shape, element in zip(shapes, elements, strict=True):
+        if not shape.isComponent or not isinstance(element, dict):
+            continue
+        component = element.get("component")
+        if (
+            isinstance(component, dict)
+            and component.get("attached") is True
+            and component.get("glyphName") == str(shape.shapeData.componentGlyph)
+        ):
+            attached.add(shape.id)
+    return attached
+
+
 def components_api() -> Any:
     """Load original component calculations without importing native Qt widgets."""
     from importlib import import_module

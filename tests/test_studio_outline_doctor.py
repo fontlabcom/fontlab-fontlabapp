@@ -831,6 +831,58 @@ def test_studio_for_when_new_shell_then_created_once():
 
 
 # Parity edges ----------------------------------------------------------------------
+def test_round_when_attached_then_preview_disables_apply_and_keeps_component(
+    ss, monkeypatch
+):
+    from _studio_qt import replace_text
+    from PySide6.QtWidgets import QPushButton
+
+    from fontlabapp.components import creation
+
+    attached = OShape(component="B", transform=T(10.6))
+    attached.id = 17
+    ss.pkg.layer("A", "Regular").shapes[:] = [attached]
+    data = {
+        "layers": [
+            {
+                "name": "Regular",
+                "elements": [{"component": {"glyphName": "B", "attached": True}}],
+            }
+        ]
+    }
+    monkeypatch.setattr(creation, "_glyph_data", lambda pkg, glyph: data)
+    t = tab(ss, 2)
+    choose(t, "round_coordinates")
+    replace_text(t.glyphs_field, "A")
+    click(t, "Preview")
+    button = next(b for b in t.widget.findChildren(QPushButton) if b.text() == "Apply")
+    assert not button.isEnabled()
+    assert t.records[0][2][-1] == "Attached by anchors: move the anchor instead."
+    assert (
+        ss.studio.status
+        == "All components are attached by anchors. Move the anchors instead."
+    )
+    assert not t.apply_fix() and not ss.commits
+    choose(t, "add_extremes")
+    assert button.isEnabled()
+    click(t, "Preview")
+    choose(t, "round_coordinates")
+    free = OShape(component="B", transform=T(11.6))
+    free.id = 18
+    ss.pkg.layer("A", "Regular").shapes.append(free)
+    elements = data["layers"][0]["elements"]
+    elements.append({"component": {"glyphName": "B"}})
+    click(t, "Preview")
+    elements[0]["component"]["attached"] = False
+    for _ in range(2):
+        click(t, "Apply")
+        assert not ss.commits and "Preview again" in ss.studio.status
+    elements[0]["component"]["attached"] = True
+    click(t, "Preview")
+    click(t, "Apply")
+    assert attached.log == [] and free.transform.dx() == 12
+
+
 def test_round_when_anchors_and_offset_then_snapped_in_one_step():
     def build(log, master):
         comp = OShape(component="B", transform=T(10.6, 0.0), log=log)

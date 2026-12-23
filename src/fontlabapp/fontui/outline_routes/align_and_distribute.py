@@ -149,11 +149,13 @@ def node_groups(
     return groups, notes
 
 
-def component_groups(layer: Any) -> tuple[list[Group], list[outline_writer.Change]]:
+def component_groups(
+    layer: Any, attached: set[int] | frozenset[int] = frozenset()
+) -> tuple[list[Group], list[outline_writer.Change]]:
     """Read selected component rectangles; never edit their base outlines."""
     groups, notes = [], []
     for index, shape in enumerate(layer.shapes, 1):
-        if not shape.isComponent or not shape.selected:
+        if not shape.isComponent or not shape.selected or shape.id in attached:
             continue
         if shape.contentLocked:
             notes.append(kept(f"component {index}", "locked component"))
@@ -205,6 +207,8 @@ def plan_layer(
     mode: str,
     all_nodes: bool = False,
     coordinate: float | None = None,
+    *,
+    attached: set[int] | frozenset[int] = frozenset(),
 ) -> list[outline_writer.Change]:
     """Plan each layer independently; stable distribution never changes endpoints."""
     if mode not in {key for _, key in OPERATIONS}:
@@ -232,7 +236,7 @@ def plan_layer(
         return [kept("layer", "locked or non-body layer")]
     groups, notes = node_groups(layer, all_nodes, distribute)
     if not distribute and not all_nodes:
-        components, component_notes = component_groups(layer)
+        components, component_notes = component_groups(layer, attached)
         groups += components
         notes += component_notes
     if not groups:
@@ -312,6 +316,7 @@ class GeometryPanel(outline_panel.panel_type()):
     """Preview repeated alignment actions through the shared history panel."""
 
     TITLE, KEY, UNIT = TITLE, KEY, "move"
+    MOVES_COMPONENTS = True
     HEADERS = ("Glyph · layer", "Selection", "Now", "After")
 
     def build_controls(self) -> None:
@@ -433,11 +438,17 @@ class GeometryPanel(outline_panel.panel_type()):
                 "Distribution needs selected nodes; choose Selected geometry."
             )
         keys = None if self.scope.currentIndex == 1 else self.layer_keys
-        return lambda glyph, master, layer: (
-            plan_layer(layer, mode, all_nodes, coordinate)
-            if keys is None or (glyph.name, master) in keys
-            else []
-        )
+
+        def plan(glyph: Any, master: str, layer: Any) -> list[outline_writer.Change]:
+            if keys is not None and (glyph.name, master) not in keys:
+                return []
+            if distribute or all_nodes:
+                return plan_layer(layer, mode, all_nodes, coordinate)
+            return self.selection_plan(
+                glyph, layer, plan_layer, mode, all_nodes, coordinate
+            )
+
+        return plan
 
     def editor(self) -> outline_writer.Editor:
         """Use one geometry writer for all eight operations."""

@@ -27,7 +27,7 @@ from fontlabapp.components.panel.model import (
     readable_palette,
 )
 from fontlabapp.qt.compact import _pack_form, panel_footer, panel_root
-from fontlabapp.qt.help import panel_help
+from fontlabapp.qt.help import panel_help, set_help
 from fontlabapp.qt.tables.items import _change_item
 
 QtCore, QtGui = _native("PythonQt").QtCore, _native("PythonQt").QtGui
@@ -62,6 +62,7 @@ class ComponentPanel(QtGui.QDialog):
         self.facts = history.auto_facts(())
         self.scopes: list[Any] = []
         self.rows = 0
+        self.preview_skipped: list[tuple] = []
         self.read_font()
         self.setWindowTitle(self.TITLE)
         self.setMinimumWidth(self.WIDTH)
@@ -195,15 +196,42 @@ class ComponentPanel(QtGui.QDialog):
         names = ", ".join(g.name for g in self.glyphs[:8]) + (" …" if count > 8 else "")
         return f"{count} glyph{'s' if count != 1 else ''}: {names}"
 
+    def _plan(
+        self, package: Any, glyphs: list[Any], *, writing: bool = False
+    ) -> component_writer.Plan:
+        """Filter anchor-driven offsets for scripts using the shared move editor."""
+        planner = self.planner()
+        if not isinstance(self.editor(), component_writer.MoveEditor):
+            return component_writer.collect(glyphs, self.chosen_masters(), planner)
+
+        set_help(
+            self.apply_button,
+            self.ACTION,
+            "Writes the listed changes in one Undo step. " + scripting.ATTACHED_HELP,
+        )
+
+        def moves(glyph: Any, master: str, layer: Any) -> list[component_writer.Change]:
+            rows = planner(glyph, master, layer)
+            return component_writer.MoveEditor.planned(package, glyph, layer, rows)
+
+        plan = component_writer.collect(glyphs, self.chosen_masters(), moves)
+        skipped = [
+            (label, row.key)
+            for label, row in plan.rows
+            if row.new == scripting.ATTACHED_NOTE
+        ]
+        if writing and skipped != self.preview_skipped:
+            raise ValueError("Component attachments changed. Preview again.")
+        self.preview_skipped = skipped
+        return plan
+
     def refresh(self) -> None:
         """Recompute the plan; fill the table; enable Apply only when it is safe."""
         self.subtitle.setText(self.intro())
         plan, problem = component_writer.Plan(), ""
         if self.package is not None and self.glyphs:
             try:
-                plan = component_writer.collect(
-                    self.glyphs, self.chosen_masters(), self.planner()
-                )
+                plan = self._plan(self.package, self.glyphs)
             except ValueError as error:
                 problem = str(error)
         if plan.problems:
@@ -217,6 +245,12 @@ class ComponentPanel(QtGui.QDialog):
                     problem = str(error)
         self.fill(plan)
         self.apply_button.setEnabled(bool(plan.work) and not problem)
+        if (
+            not problem
+            and not plan.work
+            and any(row.new == scripting.ATTACHED_NOTE for _, row in plan.rows)
+        ):
+            problem = scripting.ALL_ATTACHED
         self.status.setText(problem or self.summary(plan))
 
     def summary(self, plan: component_writer.Plan) -> str:
@@ -244,7 +278,11 @@ class ComponentPanel(QtGui.QDialog):
             cells = self.cells(label, change)
             for column, text in enumerate(cells):
                 item = _change_item(
-                    QtGui, QtCore.Qt, text, change, column == len(cells) - 1
+                    QtGui,
+                    QtCore.Qt,
+                    text,
+                    change,
+                    column == len(cells) - 1 and text != scripting.ATTACHED_NOTE,
                 )
                 item.setForeground(ink())
                 if column == len(cells) - 1:
@@ -282,9 +320,7 @@ class ComponentPanel(QtGui.QDialog):
 
             # Fresh component data: a planner may read it (Replace Reference).
             facts = self.facts = history.scan_auto_facts(package)
-            plan = component_writer.collect(
-                glyphs, self.chosen_masters(), self.planner()
-            )
+            plan = self._plan(package, glyphs, writing=True)
             if plan.problems:
                 raise ValueError(plan.problems[0])
             component_writer.require_safe(plan.work, facts)

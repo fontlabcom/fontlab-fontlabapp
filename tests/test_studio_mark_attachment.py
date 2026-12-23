@@ -571,6 +571,34 @@ def test_preview_when_font_changes_before_selector_then_repeatedly_refused(opene
 
 
 # ---------------------------------------------------------------- Align by anchor
+def test_align_when_attached_then_report_without_history(opened, monkeypatch):
+    from fontlabapp.components import creation
+
+    data = {
+        "layers": [
+            {
+                "name": "Regular",
+                "elements": [
+                    {"component": {"glyphName": "a"}},
+                    {"component": {"glyphName": "acutecomb", "attached": True}},
+                ],
+            }
+        ]
+    }
+    monkeypatch.setattr(creation, "_glyph_data", lambda owner, glyph: data)
+    app = opened(selection=("aacute",))
+    panel = app.panels["Align by anchor"]
+    app.shell.tabs.setCurrentIndex(app.shell.tabs.indexOf(panel.widget))
+    assert rows(panel)[0][2][-1] == "Attached by anchors: move the anchor instead."
+    assert (
+        panel.count.text()
+        == "All components are attached by anchors. Move the anchors instead."
+    )
+    assert "attached by anchors" in app.shell.apply_button.statusTip()
+    assert not app.shell.apply_button.isEnabled() and not panel.ready()
+    assert not panel.apply() and not app.history.calls
+
+
 def test_align_when_opened_then_original_rows_and_current_master_default(opened):
     app = opened()
     panel = app.panels["Align by anchor"]

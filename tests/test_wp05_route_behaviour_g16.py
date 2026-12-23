@@ -1265,3 +1265,44 @@ def test_explicit_fly_app_paths_have_no_private_names() -> None:
                 and parts[0] == "ap"
             ):
                 assert all(not part.startswith("_") for part in parts), (path, parts)
+
+
+@pytest.mark.parametrize("title", NAMES[:3])
+def test_attached_mark_stays_out_of_selection_pivot_and_write(
+    world: Any, title: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    nodes = seed(world, title)
+    layer = world.layer("A")
+    mark = Shape(world, base="acute", dx=200, dy=50)
+    mark.selected, mark.contentLocked = True, False
+    mark.boundingBox = Rect(0, 0, 40, 20)
+    layer._shapes.append(mark)
+    placed, update = mark.transform, layer.update
+    attempted = []
+
+    def snap_back() -> bool:
+        attempted.append(mark.transform is not placed)
+        mark.transform = placed
+        return update()
+
+    monkeypatch.setattr(layer, "update", snap_back)
+    module = load(title)
+    monkeypatch.setattr(
+        module["scripting"], "attached_component_ids", lambda *args: {mark.id}
+    )
+    panel = module["main"]()
+    rows = panel.table.row_texts()
+    assert any("Attached by anchors: move the anchor instead." in r for r in rows)
+    assert any("centre 50, 25" in r for r in rows)
+    press(panel)
+    assert attempted and not any(attempted)
+    assert (nodes[0].x, nodes[0].y) != (0, 0)
+    one_step(world, title, ["A/Light"], ["A"])
+    for node in nodes:
+        node.selected = False
+    panel.refresh()
+    assert not panel.apply_button.enabled
+    assert (
+        panel.status.text
+        == "All components are attached by anchors. Move the anchors instead."
+    )

@@ -14,7 +14,7 @@ from fontlabapp.qt.widgets import _cleanup_failure
 from fontlabapp.studios import TabSpec
 from fontlabapp.studios.outline_doctor.checks import by_key
 from fontlabapp.studios.outline_doctor.model import Check, Issue, Option
-from fontlabapp.studios.outline_doctor.session import Doctor
+from fontlabapp.studios.outline_doctor.session import Doctor, _attached, _only_attached
 from fontlabapp.studios.outline_doctor.tabs import (
     CHECK_HELP,
     COMPATIBLE_HELP,
@@ -291,7 +291,7 @@ class OperationTab(FixTab):
         }
 
     def discard(self) -> None:
-        self.accepted = None
+        self.accepted = self.reviewed = None
         self.show_rows([])
         if self.studio.preview is not None:
             self.studio.preview.set_overlay(None)
@@ -302,16 +302,26 @@ class OperationTab(FixTab):
         studio = self.studio
         studio.package()
         facts = []
+        locked_components = set()
+        rounding = self.check().key == "round_coordinates"
         for name in self.names():
             for master in studio.masters:
                 layer = studio.layer(name, master)
                 if layer is None:
                     facts.append((name, master, None))
                     continue
-                if layer.isLocked or any(shape.contentLocked for shape in layer.shapes):
+                if layer.isLocked:
                     raise ValueError(
-                        "Unlock the target layer and shapes before previewing changes."
+                        "Unlock the target layer before previewing changes."
                     )
+                for shape in layer.shapes:
+                    if not shape.contentLocked:
+                        continue
+                    if not rounding or not shape.isComponent:
+                        raise ValueError(
+                            "Unlock the target shapes before previewing changes."
+                        )
+                    locked_components.add((name, master, shape.id))
                 facts.append(
                     (
                         name,
@@ -343,6 +353,7 @@ class OperationTab(FixTab):
             studio.master,
             self.options(),
             self._kwargs(),
+            frozenset(locked_components),
             selected,
             tuple(facts),
         )
@@ -355,11 +366,19 @@ class OperationTab(FixTab):
             raise ValueError(
                 "Source changed during preview; refresh and preview again."
             )
-        self.accepted = before
+        # Only attached offsets are guaranteed to be omitted on the live replan.
+        locked_components = before[-3]
+        if locked_components and not locked_components.issubset(_attached(rows)):
+            raise ValueError("Unlock the target components before previewing changes.")
+        self.accepted = None if _only_attached(rows) else before
         return rows
 
     def ready(self) -> bool:
-        return self.targets.valid and self.accepted is not None and self.accepted == self.signature()
+        return (
+            self.targets.valid
+            and self.accepted is not None
+            and self.accepted == self.signature()
+        )
 
     def apply_changes(self) -> bool:
         if not self.ready():

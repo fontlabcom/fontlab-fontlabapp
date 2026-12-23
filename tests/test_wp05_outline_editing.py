@@ -7,7 +7,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 from PySide6.QtWidgets import QComboBox, QPushButton
-from _outline_fakes import T
+from _outline_fakes import OShape, T
 from _studio_qt import assert_tabs_fit, replace_text, studio_qt  # noqa: F401
 from test_studio_outline_doctor import font, same_small
 from test_studio_outline_doctor import qt_doctor as _qt_doctor
@@ -37,6 +37,99 @@ def editor(qt_doctor, monkeypatch):
     )
     qt_doctor.owned.append(shell)
     return NS(module=module, shell=shell, pkg=pkg)
+
+
+def attached_rounding(editor, monkeypatch, mixed=False):
+    from fontlabapp.components import creation
+
+    target = editor.pkg.layer("A", "Regular")
+    attached = OShape(component="acute", transform=T(10.6))
+    attached.id = 1
+    attached.contentLocked = True
+    target.shapes[:] = [attached]
+    if mixed:
+        free = OShape(component="acute", transform=T(11.6))
+        free.id = 2
+        target.shapes.append(free)
+    elements = [
+        {"component": {"glyphName": "acute", "attached": shape.id == 1}}
+        for shape in target.shapes
+    ]
+    data = {"layers": [{"name": "Regular", "elements": elements}]}
+    monkeypatch.setattr(creation, "_glyph_data", lambda pkg, glyph: data)
+    tab = next(
+        t for t in editor.shell.operation_tabs if t.check().key == "round_coordinates"
+    )
+    replace_text(tab.glyphs_field, "A")
+    return tab, target, elements
+
+
+def test_round_when_only_attached_then_no_preview_approval(editor, monkeypatch):
+    tab, _, _ = attached_rounding(editor, monkeypatch)
+    choices = editor.shell.tabs.currentWidget().findChildren(QComboBox)
+    next(box for box in choices if box.objectName() == "operation").setCurrentIndex(2)
+    editor.shell.preview_button.click()
+    assert not tab.ready() and not editor.shell.apply_button.isEnabled()
+    assert (
+        editor.shell.status.text()
+        == "All components are attached by anchors. Move the anchors instead."
+    )
+    assert tab.records[0][2][-1] == "Attached by anchors: move the anchor instead."
+    assert (
+        "attached by anchors" in tab.inputs["round_coordinates"]["offsets"].statusTip()
+    )
+
+
+def test_round_when_mixed_then_only_free_offsets_are_rounded(editor, monkeypatch):
+    tab, target, _ = attached_rounding(editor, monkeypatch, mixed=True)
+    attached, free = target.shapes
+
+    def snap_back():
+        attached.transform = T(10.6)
+
+    def history(label, glyphs, mutate, **kw):
+        mutate()
+        target.update()
+        return NS(mismatches=kw["read_back"]())
+
+    target.update = snap_back
+    monkeypatch.setattr(editor.shell, "history", history)
+    tab.preview_changes()
+    assert tab.ready() and tab.apply_changes()
+    assert attached.log == [] and free.transform.dx() == 12
+
+
+def test_round_when_detached_since_preview_then_no_hidden_move(editor, monkeypatch):
+    tab, target, elements = attached_rounding(editor, monkeypatch, mixed=True)
+    tab.preview_changes()
+    elements[0]["component"]["attached"] = False
+    monkeypatch.setattr(
+        editor.shell, "history", lambda *a, **k: pytest.fail("stale write")
+    )
+    assert not tab.apply_changes()
+    assert target.shapes[0].log == []
+
+
+def test_round_when_free_component_is_locked_then_still_refuse(editor, monkeypatch):
+    tab, target, _ = attached_rounding(editor, monkeypatch, mixed=True)
+    target.shapes[1].contentLocked = True
+    with pytest.raises(ValueError, match="Unlock"):
+        tab.preview_changes()
+    assert not tab.ready()
+
+
+def test_round_when_standalone_then_omit_attached_edits(editor, monkeypatch):
+    _, target, _ = attached_rounding(editor, monkeypatch, mixed=True)
+    route = importlib.import_module(
+        "fontlabapp.fontui.outline_routes.round_coordinates"
+    )
+    enabled = NS(isChecked=lambda: True)
+    panel = NS(package=editor.pkg, grid=NS(value=1), offsets=enabled, anchors=enabled)
+    plan = route.RoundCoordinates.planner(panel)
+    attached, free = plan(editor.pkg.findName("A"), "Regular", target)
+    assert attached.edit is None and attached.key == 1
+    assert attached.new == "Attached by anchors: move the anchor instead."
+    assert free.edit[1] == target.shapes[1]
 
 
 def test_named_routes_and_preview_apply_guard(editor):

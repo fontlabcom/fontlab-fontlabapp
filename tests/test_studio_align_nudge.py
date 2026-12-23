@@ -375,6 +375,39 @@ def test_show_when_built_then_four_tabs(ss):
     assert tab(ss, 1).allow_bases.isVisibleTo(tab(ss, 1).widget)
 
 
+def test_align_when_attached_then_omit_from_selection_and_keep_free_moves(
+    ss, monkeypatch
+):
+    from fontlabapp.core import scripting
+
+    layer = ss.pkg.layer("A")
+    mark = NShape(component=True, selected=True, box=(50, 0, 10, 10), log=ss.pkg.log)
+    mark.id = 21
+    layer.shapes[:] = [mark]
+    monkeypatch.setattr(scripting, "attached_component_ids", lambda *args: {21})
+    t = tab(ss, 0)
+    t.reference.setCurrentIndex(1)
+    click(t, "Align")
+    assert not ss.commits and mark.transform is None
+    assert t.records[0][2][-1] == "Attached by anchors: move the anchor instead."
+    assert (
+        ss.shell.status.text()
+        == "All components are attached by anchors. Move the anchors instead."
+    )
+    assert not t.targets.writes[0].isEnabled()
+    assert "attached by anchors" in t.targets.writes[0].statusTip()
+    free = NShape(component=True, selected=True, box=(70, 0, 10, 10), log=ss.pkg.log)
+    free.id = 22
+    layer.shapes.append(free)
+    click(t, "Preview alignment")
+    assert t.targets.writes[0].isEnabled()
+    click(t, "Align")
+    assert len(ss.commits) == 1 and free.transform.dx() == -70
+    assert mark.transform is None
+    click(t, "Preview alignment")
+    assert "All components are attached" not in ss.shell.status.text()
+
+
 def test_align_tab_when_preview_then_ghost_then_apply_labelled(ss):
     t = tab(ss, 0)
     t.glyphs_field.setText("A")

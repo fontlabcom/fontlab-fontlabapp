@@ -722,7 +722,7 @@ class RenameTab(Tab):
             delete,
             "List anchor names",
             self.list_names,
-            "Counts layers with each anchor name in the chosen glyphs and masters. Existing valid ticks stay selected.",
+            "Counts layers with each anchor name in the chosen glyphs and masters. Changing the glyphs or masters clears the ticks.",
         )
         self.pair(
             delete,
@@ -733,6 +733,7 @@ class RenameTab(Tab):
             "Deletes every anchor with a ticked name in the chosen glyphs and masters.",
         )
         self.layout.addLayout(delete)
+        self.census_scope: tuple | None = None
         self.census_list = QtGui.QListWidget(owner)
         self.census_list.setAccessibleName("Anchor names")
         set_help(
@@ -750,12 +751,17 @@ class RenameTab(Tab):
             signal.connect(lambda *args: self.live_rename())
         for signal in (
             self.glyphs_field.textChanged,
-            self.scope.currentIndexChanged,
             self.all_masters.toggled,
             self.master_box.currentIndexChanged,
         ):
             signal.connect(lambda *args: self.recount())
-        self.scope.currentIndexChanged.connect(lambda *args: self.live_rename())
+        self.scope.currentIndexChanged.connect(lambda *args: self._scope_changed())
+
+    def _scope_changed(self) -> None:
+        renaming = self.accepted_action == "rename anchors"
+        self.recount()
+        if renaming:
+            self.live_rename()
 
     def live_rename(self) -> None:
         """Keep rename conflicts visible while the fields change."""
@@ -768,17 +774,41 @@ class RenameTab(Tab):
                 )
             )
 
+    def _scope(self) -> tuple:
+        whole = _get(self.scope.currentIndex) == 1
+        names = self.studio.font_glyphs() if whole else self.names()
+        masters = tuple(self.studio.masters) if self.every_master() else ()
+        return (tuple(names), whole, self.studio.master, masters, self.studio.current)
+
+    def _clear_census(self) -> None:
+        self.census_scope = None
+        self.census_list.clear()
+        self.census_list.hide()
+        self.show_current([])
+
+    def refresh(self) -> None:
+        """A different tab can change the master with this tab's signals blocked."""
+        if self.census_scope is not None:
+            try:
+                changed = not self.targets.valid or self._scope() != self.census_scope
+            except ERRORS:
+                changed = True
+            if changed:
+                self._clear_census()
+        super().refresh()
+
     def recount(self) -> None:
-        """Rebuild deletion names when its glyph or master scope changes."""
-        if _get(self.scope.currentIndex) == 1 or self.names():
+        """Rebuild the list without carrying ticks into a different scope."""
+        self._clear_census()
+        if self.targets.valid and (_get(self.scope.currentIndex) == 1 or self.names()):
             self.list_names()
 
     def chosen(self) -> list[str]:
-        return (
-            self.studio.font_glyphs()
-            if _get(self.scope.currentIndex) == 1
-            else self.names()
-        )
+        scope = self._scope()
+        if self.census_scope is not None and self.census_scope != scope:
+            self._clear_census()
+            raise ValueError("The glyphs or masters changed. List anchor names again.")
+        return list(scope[0])
 
     def rename_planner(self) -> model.Planner:
         return self.studio.rename_planner(
@@ -789,8 +819,12 @@ class RenameTab(Tab):
         """Read-only census: every anchor name with editable and auto layer counts."""
 
         def go() -> dict[str, list[int]]:
+            scope = self._scope()
+            if self.census_scope is not None and scope != self.census_scope:
+                self._clear_census()
             checked = set(self.ticked())
-            counts = self.studio.census(self.chosen(), all_masters=self.every_master())
+            counts = self.studio.census(scope[0], all_masters=self.every_master())
+            self.census_scope = scope
             self.census_list.clear()
             self.census_list.setVisible(bool(counts))
             for name, (editable, auto) in counts.items():

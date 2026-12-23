@@ -15,7 +15,7 @@ import sys
 from types import SimpleNamespace
 
 import pytest
-from _studio_qt import studio_qt  # noqa: F401 - fixture
+from _studio_qt import replace_text, studio_qt  # noqa: F401 - fixture
 from _widths_anchors_originals import ORIGINALS
 
 
@@ -741,6 +741,31 @@ def test_csv_when_loaded_then_current_master_half_up_and_one_undo(opened, tmp_pa
         )
     ]
     assert app.pkg.layer("m", "Regular").points()["top"] == (11, 20)
+
+
+@pytest.mark.parametrize("edited", ["", "different.csv"])
+def test_csv_when_path_edited_then_clear_preview_and_disable_import(
+    opened, tmp_path, edited
+):
+    path = tmp_path / "anchors.csv"
+    path.write_text("name,top_x,top_y\nm,10,20\n")
+    app = opened()
+    panel = app.panels["CSV import"]
+    app.shell.tabs.setCurrentWidget(panel.widget)
+    replace_text(panel.csv_path, str(path))
+    panel.csv_path.returnPressed.emit()
+    assert rows(panel) and app.shell.apply_button.isEnabled()
+
+    replace_text(panel.csv_path, edited)
+    assert rows(panel) == [] and not panel.dry.work
+    assert not panel.apply_button.isEnabled() and not app.shell.apply_button.isEnabled()
+    assert panel.subtitle.text() == panel.empty_message()
+    assert panel.csv_info.text() == app.transfer.CSV_INFO
+    replace_text(panel.csv_path, str(path))
+    assert not app.shell.apply_button.isEnabled()
+    panel.csv_path.returnPressed.emit()
+    assert rows(panel) and app.shell.apply_button.isEnabled()
+    assert not app.history.calls
 
 
 def test_csv_when_unchanged_glyph_disappears_then_refused(opened, tmp_path):

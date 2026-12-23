@@ -27,7 +27,7 @@ from fontlabapp.contours.panel.model import (
     readable_palette,
 )
 from fontlabapp.qt.compact import _pack_form, panel_footer, panel_root
-from fontlabapp.qt.help import panel_help
+from fontlabapp.qt.help import panel_help, set_help
 from fontlabapp.qt.tables.items import _change_item
 
 QtCore, QtGui = _native("PythonQt").QtCore, _native("PythonQt").QtGui
@@ -54,6 +54,7 @@ class OutlinePanel(QtGui.QDialog):
     SCOPE = 0  # scope at open: 0 current master, 1 all masters (structural: always 1)
     RELOAD = "Reload selection"
     WIDTH = 600
+    MOVES_COMPONENTS = False
 
     def __init__(self, parent: Any = None) -> None:
         """Build every widget, then scan the font and the selection."""
@@ -129,6 +130,13 @@ class OutlinePanel(QtGui.QDialog):
         root.addLayout(footer)
         _pack_form(self.form)
         panel_help(self)
+        if self.MOVES_COMPONENTS:
+            set_help(
+                self.apply_button,
+                self.ACTION,
+                "Writes the listed changes in one Undo step. "
+                + scripting.ATTACHED_HELP,
+            )
         self.watch(self.reload_button.clicked, self.reload)
         self.watch(self.close_button.clicked, self.close)
         self.watch(self.apply_button.clicked, self.apply)
@@ -186,6 +194,42 @@ class OutlinePanel(QtGui.QDialog):
     def planner(self) -> outline_writer.Planner:
         """Subclass hook: return the per-layer planner. Raise ValueError on bad input."""
         raise NotImplementedError
+
+    def selection_plan(
+        self, glyph: Any, layer: Any, operation: Callable[..., list], *args: Any
+    ) -> list[outline_writer.Change]:
+        """Exclude attached marks before calculating the selection bounds."""
+        selected = [s for s in layer.shapes if s.isComponent and s.selected]
+        if not selected:
+            return operation(layer, *args)
+        attached = scripting.attached_component_ids(self.package, glyph, layer)
+        notes = [
+            outline_writer.Change(
+                str(shape.shapeData.componentGlyph),
+                "",
+                scripting.ATTACHED_NOTE,
+                key=shape.id,
+            )
+            for shape in selected
+            if shape.id in attached
+        ]
+        return notes + operation(layer, *args, attached=attached)
+
+    def attachment_keys(self, plan: outline_writer.Plan) -> list:
+        """Track attachments that can change without altering the shape matrix."""
+        return [
+            (label, row.key)
+            for label, row in plan.rows
+            if row.new == scripting.ATTACHED_NOTE
+        ]
+
+    def all_attached(self, plan: outline_writer.Plan) -> bool:
+        """Only anchor-attached components are in the preview."""
+        return (
+            self.MOVES_COMPONENTS
+            and bool(plan.rows)
+            and all(row.new == scripting.ATTACHED_NOTE for _, row in plan.rows)
+        )
 
     def editor(self) -> outline_writer.Editor:
         """Subclass hook: return the write strategy."""
@@ -274,6 +318,8 @@ class OutlinePanel(QtGui.QDialog):
                 outline_writer.require_safe()
             except ValueError as error:
                 problem = str(error)
+        if self.MOVES_COMPONENTS:
+            self.preview_attachments = self.attachment_keys(plan)
         self.fill(plan)
         self.apply_button.setEnabled(bool(plan.work) and not problem)
         self.status.setText(problem or self.summary(plan))
@@ -293,6 +339,8 @@ class OutlinePanel(QtGui.QDialog):
             )
         tail = "".join(f" · {note}" for note in notes)
         if not plan.work:
+            if self.all_attached(plan):
+                return scripting.ALL_ATTACHED
             return f"Nothing to change{tail}" if self.glyphs else ""
         return f"{outline_writer.plural(plan.edits, self.UNIT)} on {outline_writer.plural(len(plan.work), 'layer')}{tail}"
 
@@ -312,7 +360,11 @@ class OutlinePanel(QtGui.QDialog):
             cells = self.cells(label, change)
             for column, text in enumerate(cells):
                 item = _change_item(
-                    QtGui, QtCore.Qt, text, change, column == len(cells) - 1
+                    QtGui,
+                    QtCore.Qt,
+                    text,
+                    change,
+                    column == len(cells) - 1 and text != scripting.ATTACHED_NOTE,
                 )
                 item.setForeground(ink())
                 if column == len(cells) - 1:
@@ -359,6 +411,14 @@ class OutlinePanel(QtGui.QDialog):
             )
             if plan.problems:
                 raise ValueError(plan.problems[0])
+            if not plan.work and self.all_attached(plan):
+                self.refresh()
+                return
+            if (
+                self.MOVES_COMPONENTS
+                and self.attachment_keys(plan) != self.preview_attachments
+            ):
+                raise ValueError("Anchor attachments changed. Preview again.")
             if not plan.work:
                 raise ValueError("Nothing to change.")
             result = outline_writer.apply_work(

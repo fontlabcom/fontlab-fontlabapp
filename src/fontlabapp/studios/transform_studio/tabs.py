@@ -22,6 +22,7 @@ from PythonQt import QtGui
 
 import fontlabapp.fontui as fontui
 
+from fontlabapp.core.scripting import ALL_ATTACHED, ATTACHED_HELP, ATTACHED_NOTE
 from fontlabapp.qt.help import set_help
 from .._kerning_ui import AUTO_BASES_HELP, HINTED_HELP
 from .._kerning_ui import button as _button
@@ -83,7 +84,10 @@ def records(rows: Sequence[Row]) -> list[tuple[str, str, tuple[str, ...]]]:
     """Table rows: one per change, or one per layer without changes."""
     out = []
     for row in rows:
-        if not row.changes:
+        for i, _ in row.attached:
+            item = (row.master, f"component {i + 1}", "", "", ATTACHED_NOTE)
+            out.append((row.glyph, row.master, item))
+        if not row.changes and not row.attached:
             out.append(
                 (
                     row.glyph,
@@ -106,12 +110,15 @@ def records(rows: Sequence[Row]) -> list[tuple[str, str, tuple[str, ...]]]:
 class Tab:
     """A tab bound to the studio: glyph row, master row, the action area and a result table."""
 
+    COMPONENTS = False
     COLUMNS: Sequence[str] = PLAN_COLUMNS
     BASES = True  # False where the original script never offered the bases opt-in
 
     def __init__(self, studio: Studio) -> None:
         self.studio = studio
         self.app = studio.APP
+        self._preview_action = ""
+        self._preview_attachments: tuple | None = None
         self.widget = QtGui.QWidget()
         self.layout = QtGui.QVBoxLayout(self.widget)
         self.records: list[tuple[str, str | None, tuple[Any, ...]]] = []
@@ -184,6 +191,12 @@ class Tab:
             self.remove_hints,
             help="Removes PostScript hints immediately from the named glyphs in the chosen masters. Each layer has its own Undo step.",
         )
+        if self.COMPONENTS:
+            for signal in (
+                self.glyphs_field.textChanged,
+                self.all_masters.toggled,
+            ):
+                signal.connect(lambda *args: self.reset_selection())
         self.targets.writes.append(self.remove_hints_button)
         self.targets.load(studio.glyphs)
         self.table = fontui.glyph_table(list(self.COLUMNS), self.widget)
@@ -224,6 +237,12 @@ class Tab:
 
     def refresh(self) -> None:
         studio = self.studio
+        if (
+            self.COMPONENTS
+            and not self.every_master()
+            and _get(self.master_box.currentText) != studio.master
+        ):
+            self.reset_selection()
         self.master_box.blockSignals(True)
         self.master_box.clear()
         self.master_box.addItems(list(studio.masters))
@@ -253,11 +272,30 @@ class Tab:
             self.studio._refresh()
         self.studio.show_glyph(name)
 
+    def selected_components(self) -> bool:
+        return self.COMPONENTS
+
+    def reset_selection(self) -> None:
+        self._preview_attachments = None
+        self.enable_moves(True)
+
+    def enable_moves(self, enabled: bool) -> None:
+        for button in self.targets.writes:
+            if button is not self.remove_hints_button:
+                button.setEnabled(enabled and self.targets.valid)
+
     def show_rows(self, rows: Sequence[Row]) -> None:
         self.records = records(rows)
         self.table.set_rows(self.records)
+        if self.COMPONENTS:
+            attached = any(r.attached for r in rows) and not any(
+                r.has_selection for r in rows
+            )
+            self.enable_moves(not attached)
+            if attached:
+                self.studio.say(ALL_ATTACHED)
 
-    def preview(self, planner: Planner) -> list[Row]:
+    def preview(self, planner: Planner, action: str = "") -> list[Row]:
         """Plan ``planner`` without writing; fill the table and draw the ghost of the previewed glyph."""
         names = self.names()
         self.studio.set_glyphs(names)
@@ -266,12 +304,16 @@ class Tab:
             names,
             all_masters=self.every_master(),
             allow_hinted=self.hinted_allowed(),
+            selected_components=self.selected_components(),
         )
-        self.show_rows(rows)
+        if self.selected_components():
+            self._preview_action = action
+            self._preview_attachments = self.studio.attachments()
         changes = sum(1 for row in rows for change in row.changes if change.edit)
         self.studio.say(
             f"{self.app}: {plural(changes, 'proposed change')} across {plural(len(rows), 'layer')}."
         )
+        self.show_rows(rows)
         if names:
             self.studio.show_glyph(names[0])
         self.studio.ghost(rows)
@@ -281,8 +323,12 @@ class Tab:
         """Write ``planner`` to the chosen glyphs as one labelled step; show the plan."""
         chosen = self.names()
         self.studio.set_glyphs(chosen)
+        expected = self._preview_attachments if self._preview_action == action else None
         done = self.studio.apply(action, planner, chosen, all_masters=self.every_master(),
-                                 allow_bases=self.bases_allowed(), allow_hinted=self.hinted_allowed())  # fmt: skip
+                                 allow_bases=self.bases_allowed(), allow_hinted=self.hinted_allowed(),
+                                 selected_components=self.selected_components(), preview_attachments=expected)  # fmt: skip
+        if done:
+            self._preview_attachments = None
         self.show_rows(self.studio.rows)
         if chosen:
             self.studio.show_glyph(chosen[0])
@@ -315,7 +361,7 @@ class Tab:
             self.widget,
             layout,
             f"Preview {subject}",
-            lambda: self.guard(lambda: self.preview(planner())),
+            lambda: self.guard(lambda: self.preview(planner(), action)),
             help=f"Shows the proposed {subject} in the table and on the preview glyph. The font stays unchanged.",
         )
         write = _button(
@@ -323,7 +369,8 @@ class Tab:
             layout,
             action[0].upper() + action[1:],
             lambda: self.guard(lambda: self.run(action, planner())),
-            help=f"Applies the {subject} to the named glyphs in the chosen masters as one Undo step.",
+            help=f"Applies the {subject} to the named glyphs in the chosen masters as one Undo step."
+            + (" " + ATTACHED_HELP if self.COMPONENTS else ""),
         )
         self.targets.writes.append(write)
 
@@ -517,6 +564,7 @@ class SlantTab(Tab):
 class RotateTab(Tab):
     """Scriptmix Rotate Selection and Reflect Selection Horizontally/Vertically."""
 
+    COMPONENTS = True
     BASES = False  # the originals always refused bases of automatic composites
 
     def controls(self) -> None:
@@ -542,7 +590,7 @@ class RotateTab(Tab):
                     line,
                     f"{degrees}° {word}",
                     lambda value=sign * degrees: self.preset(value),
-                    help=f"Immediately rotates selected nodes and components {degrees}° {'clockwise' if sign < 0 else 'counterclockwise'} about their shared centre. Use Edit > Undo to reverse the rotation.",
+                    help=f"Immediately rotates selected nodes and components {degrees}° {'clockwise' if sign < 0 else 'counterclockwise'} about their shared centre. Use Edit > Undo to reverse the rotation. {ATTACHED_HELP}",
                 )
                 self.targets.writes.append(write)
         for axis in model.REFLECTIONS:
@@ -556,6 +604,7 @@ class RotateTab(Tab):
     def preset(self, value: float) -> Any:
         """A preset button sets the angle and applies immediately, as in the original."""
         self.angle.setValue(value)
+        self._preview_attachments = None
         return self.guard(lambda: self.run("rotate", self.planner()))
 
     def planner(self) -> Planner:

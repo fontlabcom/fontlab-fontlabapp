@@ -234,6 +234,7 @@ class RoundCoordinates(outline_panel.panel_type()):
     """Grid, component option and master scope; one row per layer item."""
 
     TITLE, KEY, ACTION, DONE, UNIT = TITLE, KEY, "Round", "Rounded", "item"
+    MOVES_COMPONENTS = True
     HEADERS: tuple[str, ...] = ("Glyph · master", "Item", "Now", "After")
 
     def build_controls(self) -> None:
@@ -251,7 +252,24 @@ class RoundCoordinates(outline_panel.panel_type()):
         if grid < 1:
             raise ValueError("The grid must be 1 unit or more.")
         anchors = self.anchors.isChecked()
-        return lambda glyph, master, layer: round_changes(layer, grid, offsets, anchors)
+
+        def plan(glyph: Any, master: str, layer: Any) -> list[outline_writer.Change]:
+            rows = round_changes(layer, grid, offsets, anchors)
+            if not any(row.edit and row.edit[0] == "offset" for row in rows):
+                return rows
+            attached = scripting.attached_component_ids(self.package, glyph, layer)
+            if not attached:
+                return rows
+            return [
+                outline_writer.Change(
+                    row.name, row.old, scripting.ATTACHED_NOTE, key=row.edit[1].id
+                )
+                if row.edit and row.edit[0] == "offset" and row.edit[1].id in attached
+                else row
+                for row in rows
+            ]
+
+        return plan
 
     def editor(self) -> outline_writer.Editor:
         return RoundEditor()

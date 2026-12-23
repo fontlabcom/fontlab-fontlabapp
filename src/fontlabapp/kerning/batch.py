@@ -43,6 +43,7 @@ class KerningSnapshot:
         ]
         return (
             " Ignored pairs with missing classes (" + ", ".join(names) + ")."
+            " Undo in FontLab deletes such pairs."
             if names
             else ""
         )

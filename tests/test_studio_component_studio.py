@@ -473,6 +473,32 @@ def test_show_when_opened_then_every_tab_has_help_and_selection(opened):
     ]
 
 
+def test_open_when_large_selection_then_defer_recipe_capture_until_requested(
+    opened, monkeypatch
+):
+    pkg = package()
+    names = [f"alt{i}" for i in range(100)]
+    for name in names:
+        pkg.add(name, {"Regular": comps(("A", (0, 0)))})
+    build = importlib.import_module(f"{PKG}.build")
+    calls = []
+    dump = build.dump_text
+
+    def counted():
+        calls.append("dump")
+        return dump()
+
+    monkeypatch.setattr(build, "dump_text", counted)
+    app = opened(pkg, selection=names)
+    panel = app.panels["Build"]
+    assert calls == [] and not panel.dumped.toPlainText()
+    assert "Show selection" in panel.dump_status.text()
+    buttons = panel.widget.findChildren(qt().QtGui.QPushButton)
+    next(button for button in buttons if button.text() == "Show selection").click()
+    assert calls == ["dump"]
+    assert panel.dumped.toPlainText().splitlines() == [f"A={name}" for name in names]
+
+
 def test_refresh_updates_selected_layers_without_overwriting_recipes(opened):
     app = opened(selection=("Aacute",))
     build = app.panels["Build"]
@@ -615,6 +641,131 @@ def test_label_when_one_or_many_glyphs_then_name_or_count(studio_qt):  # noqa: F
 
 
 # ---------------------------------------------------------------- Offsets
+def test_offsets_when_large_attached_selection_then_wait_for_position(
+    opened, monkeypatch
+):
+    from fontlabapp.components import creation
+
+    pkg = package()
+    names = [f"alt{i}" for i in range(501)]
+    for name in names:
+        pkg.add(
+            name,
+            {
+                "Regular": comps(("acute", (50, 0))),
+                "Bold": comps(("acute", (70, 0))),
+            },
+        )
+    reads = []
+
+    def data(package, glyph):
+        reads.append(glyph.name)
+        element = {"component": {"glyphName": "acute", "attached": True}}
+        return {"layers": [{"name": "Bold", "elements": [element]}]}
+
+    monkeypatch.setattr(creation, "_glyph_data", data)
+    app = opened(pkg, selection=names)
+    panel = app.panels["Offsets"]
+    assert not reads
+    app.shell.tabs.setCurrentIndex(3)
+    assert reads == names
+    message = "All components are attached by anchors. Move the anchors instead."
+    assert panel.count.text() == message
+    panel.grid.filter_box.setText("acute")
+    assert panel.count.text() == message
+    assert not app.shell.apply_button.isEnabled() and not app.history.calls
+
+
+def test_offsets_when_attached_then_only_free_shapes_move(opened, monkeypatch):
+    from fontlabapp.components import creation
+
+    pkg = package()
+    layer = pkg.layer("Aacute", "Bold")
+    base, mark = layer.shapes
+    base.transform.translate(14, 0)
+    original = mark.transform
+    reads = []
+
+    def snap_back():
+        mark.transform = original
+        return True
+
+    def vfj(owner, glyph):
+        reads.append((owner.id, glyph.name))
+        return {
+            "layers": [
+                {
+                    "name": "Bold",
+                    "elements": [
+                        {"component": {"glyphName": "A"}},
+                        {"component": {"glyphName": "acute", "attached": True}},
+                    ],
+                }
+            ]
+        }
+
+    monkeypatch.setattr(layer, "update", snap_back)
+    monkeypatch.setattr(creation, "_glyph_data", vfj)
+    app = opened(pkg, selection=("Aacute",))
+    panel = app.panels["Offsets"]
+    assert reads == [(pkg.id, "Aacute")]
+    assert rows(panel)[1][2][-1] == "Attached by anchors: move the anchor instead."
+    assert panel.apply() and panel.last_result["edits"] == 1
+    assert ("shape changed", mark.id) not in pkg.log
+    assert offsets(pkg, "Aacute", "Bold") == [("A", 0, 0), ("acute", 220, 640)]
+    assert "did not store" not in app.tool.status
+    app.shell.tabs.setCurrentIndex(3)
+    assert not app.shell.apply_button.isEnabled() and not panel.can_apply()
+    assert "attached by anchors" in app.shell.apply_button.statusTip()
+    assert (
+        panel.count.text()
+        == "All components are attached by anchors. Move the anchors instead."
+    )
+
+
+def test_offsets_when_attachment_changes_since_preview_then_no_write(
+    opened, monkeypatch
+):
+    from fontlabapp.components import creation
+
+    mark = {"glyphName": "acute", "attached": False}
+    data = {
+        "layers": [
+            {
+                "name": "Bold",
+                "elements": [{"component": {"glyphName": "A"}}, {"component": mark}],
+            }
+        ]
+    }
+    monkeypatch.setattr(creation, "_glyph_data", lambda owner, glyph: data)
+    app = opened(selection=("Aacute",))
+    panel = app.panels["Offsets"]
+    assert panel.can_apply()
+    mark["attached"] = True
+    assert not panel.apply()
+    assert not app.history.calls
+
+
+def test_offsets_when_unreadable_then_keep_readback(opened, monkeypatch):
+    from fontlabapp.components import creation
+
+    monkeypatch.setattr(creation, "_glyph_data", lambda owner, glyph: {})
+    app = opened(selection=("Aacute",))
+    panel = app.panels["Offsets"]
+    layer = app.pkg.layer("Aacute", "Bold")
+    mark = layer.shapes[1]
+    old = mark.transform
+
+    def snap_back():
+        mark.transform = old
+        return True
+
+    monkeypatch.setattr(layer, "update", snap_back)
+    assert panel.apply()
+    assert panel.last_result["mismatches"] == ["Bold/acute"]
+    assert "did not store" in app.tool.status
+
+
 def test_offsets_when_copied_then_one_step_on_target_layer(opened):
     app = opened(selection=("Aacute",))
     panel = app.panels["Offsets"]
@@ -645,6 +796,8 @@ def test_offsets_when_scaled_or_no_target_then_ratio_or_refusal(opened):
     panel.scale_box.setChecked(True)
     assert rows(panel)[1][2] == ("acute", "220, 640", "300, 600")
     item = panel.target_list.item(0)
+    flags = qt().QtCore.Qt
+    assert item.flags() == flags.ItemIsEnabled | flags.ItemIsUserCheckable
     item.setCheckState(qt().QtCore.Qt.Unchecked)
     assert (
         panel.count.text() == "Tick at least one target master."

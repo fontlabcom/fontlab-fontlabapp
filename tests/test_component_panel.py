@@ -358,3 +358,47 @@ def test_component_panel_when_parsed_then_shared_calls_go_through_modules():
         for alias in n.names
     }  # fmt: skip
     assert imported == set(), "a copied name would ignore a replaced function"
+
+
+def test_move_panel_reads_target_vfj_and_refuses_a_detached_preview(env, monkeypatch):
+    import fontlabapp.components.creation as creation
+
+    module, state = env
+    glyph, shape = accented(state)
+    layer = glyph.by_master["L"]
+    mark = {"glyphName": "A", "attached": True}
+    reads = []
+
+    def call(method, **kwargs):
+        reads.append((method, kwargs))
+        return {
+            "glyph": {
+                "layers": [
+                    {"name": "B", "elements": [{}, {"component": {"glyphName": "A"}}]},
+                    {"name": layer.name, "elements": [{}, {"component": mark}]},
+                ]
+            }
+        }
+
+    monkeypatch.setattr(state.native, "CurrentFont", lambda: NS(id=91), raising=False)
+    monkeypatch.setattr(creation, "_native", lambda name: NS(call=call))
+
+    class Move(module.ComponentPanel):
+        def planner(self):
+            return lambda *args: [cw.Change("A", "0, 0", "1, 2", (shape.id, (1, 2)))]
+
+        def editor(self):
+            return cw.MoveEditor()
+
+    panel = Move()
+    assert reads == [("get_glyph", {"font_id": 91, "glyph_name": "Aacute"})]
+    assert panel.table.texts()[0][-1] == "Attached by anchors: move the anchor instead."
+    assert (
+        panel.status.text
+        == "All components are attached by anchors. Move the anchors instead."
+    )
+    assert not panel.apply_button.enabled
+    mark["attached"] = False
+    with pytest.raises(ValueError, match="attachments changed"):
+        panel.apply()
+    assert not fld.history_events()
