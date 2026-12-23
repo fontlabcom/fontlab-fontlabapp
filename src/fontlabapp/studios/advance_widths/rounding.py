@@ -59,7 +59,7 @@ class RoundScalePanel(LayerPanel):
                 widths.STEP_MAX,
                 widths.STEP_DEFAULT,
                 suffix=" units",
-                slot=refresh,
+                slot=self.contain(self.schedule_refresh),
             ),
             "Widths become multiples of this number of units, for example 10.",
         )
@@ -82,7 +82,7 @@ class RoundScalePanel(LayerPanel):
                 widths.PERCENT_DEFAULT,
                 suffix=" %",
                 decimals=1,
-                slot=refresh,
+                slot=self.contain(self.schedule_refresh),
             ),
             "The new width in percent of the current one. Half of the change goes to "
             "each side.",

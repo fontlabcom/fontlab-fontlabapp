@@ -117,3 +117,18 @@ def test_audit_when_detached_explicit_label_loses_help_then_named():
     set_help(field, "Width", "Set a new width in font units.", label=label)
     label.setStatusTip("")
     assert missing_help(window) == ["QLabel Width"]
+
+
+def test_combo_when_editor_rebuilt_then_reapplying_help_restores_pointer_target():
+    from PythonQt import QtGui
+
+    box = QtGui.QComboBox()
+    box.setEditable(True)
+    set_help(box, "Master", "Select the master to edit.")
+    box.setEditable(False)
+    box.setEditable(True)
+    assert missing_help(box) == ["QComboBox Master (editor)"]
+    set_help(box, "Master", "Select the master to edit.")
+    assert box.lineEdit().statusTip() == box.statusTip()
+    assert box.lineEdit().toolTip() == box.toolTip()
+    assert missing_help(box) == []

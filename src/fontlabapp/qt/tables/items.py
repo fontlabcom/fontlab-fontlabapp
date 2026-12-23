@@ -17,10 +17,14 @@ _NUMBER = r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?%?"
 _VALUES = re.compile(rf"{_NUMBER}(?:\s*(?:,|->|→)\s*{_NUMBER})*")
 
 
-def _format_value(item: Any, text: str, qt: Any) -> None:
+def _format_value(item: Any, text: str, qt: Any, *, standard: bool = False) -> None:
     """Right-align measurements, coordinate pairs and before/after values."""
     if _VALUES.fullmatch(text):
-        item.setTextAlignment(qt.AlignRight | qt.AlignVCenter)
+        flags = int(qt.AlignRight | qt.AlignVCenter)
+        if standard:  # PySide6 QStandardItem.setTextAlignment rejects integers.
+            item.setData(flags, qt.TextAlignmentRole)
+        else:
+            item.setTextAlignment(flags)
     if text:
         item.setToolTip(text)
 

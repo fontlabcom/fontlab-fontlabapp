@@ -14,7 +14,7 @@ the planned glyph set changes. Used by the Advance Widths tab modules.
 
 from typing import Any
 
-from PythonQt import QtGui
+from PythonQt import QtCore, QtGui
 
 from .._kerning import Tool
 from .._kerning_ui import Panel, button, check, get, label
@@ -47,6 +47,9 @@ class LayerPanel(Panel):
         self.targets = QtGui.QHBoxLayout()
         form.addLayout(self.targets)
         self.scope = self.scope_box(self.targets, plain=True)
+        self._timer = QtCore.QTimer(self.widget)
+        self._timer.setSingleShot(True)
+        tool.shell.connect(self._timer.timeout, self.reload_view)
         self.build_controls(form)
         self.grids = {
             key: self.table(["Glyph", "Master", *headers, "Note"], self.row_chosen)
@@ -109,7 +112,15 @@ class LayerPanel(Panel):
         for key, grid in self.grids.items():
             grid.widget.setVisible(key == self.mode())
 
+    def schedule_refresh(self) -> None:
+        """Keep the old table visible during a burst, but invalidate its write plan."""
+        self.work, self.shown = [], ()
+        self._timer.start(200)
+        self.count.setText("Updating preview…")
+        self.apply_button.setEnabled(self.ready())
+
     def clear(self) -> None:
+        self._timer.stop()
         self.entries, self.work, self.shown, self.note = [], [], (), ""
         for grid in self.grids.values():
             grid.set_rows([])
@@ -162,9 +173,9 @@ class LayerPanel(Panel):
         return grid.proxy.rowCount() != len(grid.rows)
 
     def ready(self) -> bool:
-        """Only offer to write a complete, visible plan."""
+        """Apply flushes any pending preview before rechecking the plan."""
         return (
-            bool(self.work)
+            (bool(self.work) or get(self._timer.isActive))
             and not self._filtered()
             and (not self.note or bool(get(self.allow.isChecked)))
         )
@@ -195,6 +206,10 @@ class LayerPanel(Panel):
 
     def apply(self) -> bool:
         """Write the shown plan as one Undo step, then re-read every tab."""
+        if get(self._timer.isActive):
+            self.reload_view()
+            if not self.ready():
+                return False
         if self._filtered():
             return False
         work, shown = self.work, self.shown

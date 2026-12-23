@@ -56,7 +56,7 @@ class TabularPanel(LayerPanel):
             5000,
             widths.FIXED_DEFAULT,
             suffix=" units",
-            slot=self.contain(self.refresh),
+            slot=self.contain(self.schedule_refresh),
             title="Fixed width",
             help="The shared width in units. It counts only when Width is set to Fixed "
             "width.",

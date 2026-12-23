@@ -190,14 +190,11 @@ def test_polish_when_table_then_header_left_capped_with_tooltip_and_tool_widths_
     assert tip == model.headerData(1, QtCore.Qt.Horizontal)
 
 
-def test_polish_when_table_explicitly_ascending_then_a_comes_first(gui):
-    from PythonQt import QtCore
-
+def test_polish_when_sortable_table_opens_then_a_comes_first(gui):
     window, _, table = big_window(gui)
     table.setItem(0, 0, gui.QTableWidgetItem("B"))
     table.setItem(1, 0, gui.QTableWidgetItem("A"))
     table.setSortingEnabled(True)
-    table.sortByColumn(0, QtCore.Qt.AscendingOrder)
     polish.polish(window)
     assert [table.item(row, 0).text() for row in (0, 1)] == ["A", "B"]
 
@@ -257,6 +254,7 @@ def test_polish_when_table_explicitly_descending_then_preserves_order(gui):
     table.setItem(0, 0, gui.QTableWidgetItem("A"))
     table.setItem(1, 0, gui.QTableWidgetItem("B"))
     table.setSortingEnabled(True)
+    table.setProperty("fontlab_keep_sort_order", True)
     table.sortByColumn(0, QtCore.Qt.DescendingOrder)
     polish.polish(window)
     assert [table.item(row, 0).text() for row in (0, 1)] == ["B", "A"]

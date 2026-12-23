@@ -126,3 +126,28 @@ def test_sort_item_when_kerning_value_or_reason_then_align_or_show_tip(
 def test_table_when_spacing_comparison_is_a_percentage_then_right_aligned(studio_qt):  # noqa: F811
     table = make(studio_qt, [("A", "Regular", ("50.0%",))])
     assert table.model.item(0, 1).textAlignment() & studio_qt.QtCore.Qt.AlignRight
+
+
+def test_numeric_items_when_pythonqt_then_alignment_is_integer(
+    studio_qt,  # noqa: F811
+    isolated_studio_modules,  # noqa: F811
+    monkeypatch,
+):
+    from fontlabapp.qt.tables.items import _format_value
+    from fontlabapp.studios import _kerning_ui
+
+    class Item:
+        def __init__(self, text):
+            self.text = text
+
+        def setToolTip(self, text):
+            self.tip = text
+
+        def setTextAlignment(self, flags):
+            self.flags = flags
+
+    monkeypatch.setattr(_kerning_ui.QtGui, "QTableWidgetItem", Item)
+    item = Item("12")
+    _format_value(item, "12", studio_qt.QtCore.Qt)
+    assert type(item.flags) is int
+    assert type(_kerning_ui.SortItem("-12").flags) is int
