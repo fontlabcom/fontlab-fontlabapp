@@ -12,6 +12,12 @@ from typing import Any
 from fontlabapp import _native
 
 
+def _native_id(item: Any) -> int:
+    """FontLab rewraps native objects on read. Plain Python objects keep identity."""
+    identifier = getattr(item, "id", None)
+    return id(item) if identifier is None else identifier
+
+
 def presented_layer(info: Any, *, legacy_master: str | None = None) -> Any:
     """Return this text occurrence's layer, including an instance or a null result."""
     try:
@@ -69,6 +75,17 @@ def current_package(expected_id: int | None = None) -> Any | None:
     if expected_id is not None and package.id != expected_id:
         return None
     return package
+
+
+def _tool_error(result: dict) -> str:
+    """Read FontLab's diagnostic without showing the raw response."""
+    error = result.get("error")
+    if isinstance(error, dict):
+        error = error.get("message")
+    for text in (error, result.get("message")):
+        if isinstance(text, str) and text.strip():
+            return text.strip()
+    return ""
 
 
 def font_id(package: Any) -> int:
@@ -1087,7 +1104,18 @@ def component_studio_backends() -> Any:
     from types import SimpleNamespace
 
     def call(tool: str, **arguments: Any) -> Any:
-        return _native("fontpr").call(tool, **arguments)
+        result = _native("fontpr").call(tool, **arguments)
+        if not isinstance(result, dict):
+            return result
+        # The original recipe and lock panels expect a text error.
+        status = result.get("status")
+        if tool == "build_glyph" and status not in {"ok", "validated"}:
+            fallback = "FontLab could not build the glyph."
+        elif tool == "get_glyph" and (result.get("error") or status == "error"):
+            fallback = "FontLab could not read the glyph."
+        else:
+            return result
+        return {**result, "error": _tool_error(result) or fallback}
 
     return SimpleNamespace(
         components=import_module("fontlabapp.components.writer"),

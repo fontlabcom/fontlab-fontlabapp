@@ -537,7 +537,7 @@ def test_make_compatible_when_current_master_only_and_bases_opt_in_then_passed()
     d = doctor(pkg)
     d.master = "Bold"
     assert not d.make_compatible(["E"], all_masters=False, allow_bases=True)
-    assert d.status == "Interpolation Doctor: no change." and d.shell.calls == []
+    assert d.status == "Interpolation Doctor: Nothing to change." and d.shell.calls == []
     d.master = "Regular"
     assert d.make_compatible(["E"], all_masters=False, allow_bases=True)
     assert d.shell.calls[0][2] == [
@@ -551,7 +551,7 @@ def test_make_compatible_when_hinted_then_refused_until_opt_in():
     assert not d.make_compatible(["H"])
     assert d.shell.calls == [] and pkg.writes() == []
     assert d.status.startswith(
-        "Interpolation Doctor: no change. Skipped: H (Regular): "
+        "Interpolation Doctor: Nothing to change. Skipped: H (Regular): "
     )
     assert "Tick Edit hinted layers anyway" in d.status
     assert d.make_compatible(["H"], allow_hinted=True)
@@ -845,6 +845,81 @@ def test_fix_tab_when_bases_ticked_then_allow_bases_passed(ss):
     replace_text(t.glyphs_field, "E")
     click(t, "Make compatible")
     assert ss.commits[0][3] is True
+
+
+@pytest.mark.parametrize("reason", ["layer", "shape", "auto"])
+def test_fix_when_reference_protected_then_skip_whole_glyph_only(ss, reason):
+    t = tab(ss, 1)
+    ss.pkg.add("F", build_e, auto=("Bold",) if reason == "auto" else ())
+    reference = ss.pkg.layer("F", "Bold")
+    if reason == "layer":
+        object.__setattr__(reference, "isLocked", True)
+    elif reason == "shape":
+        reference.shapes[0].contentLocked = True
+    t.all_masters.setChecked(False)
+    replace_text(t.glyphs_field, "F E")
+    click(t, "Preview")
+    assert "F (Bold)" in ss.studio.status and "1 change" in ss.studio.status
+    click(t, "Make compatible")
+    assert ss.commits == [
+        ("Interpolation Doctor: make compatible E", [("E", "Regular")], ["E"], False)
+    ]
+    assert ss.pkg.writes() == [("curve",)]
+    assert "F (Bold)" in ss.studio.status
+
+
+def test_fix_when_none_editable_then_name_skips_and_disable_until_new_preview(ss):
+    t = tab(ss, 1)
+    object.__setattr__(ss.pkg.layer("E"), "isLocked", True)
+    ss.pkg.add("F", build_e, auto=("Bold",))
+    replace_text(t.glyphs_field, "E F B")
+    click(t, "Preview")
+    assert "Nothing to change." in ss.studio.status
+    assert "E (Regular)" in ss.studio.status and "F (Bold)" in ss.studio.status
+    assert "B: Master segment counts differ" in ss.studio.status
+    assert not t.targets.writes[0].isEnabled()
+    click(t, "Make compatible")
+    assert not ss.commits and not ss.pkg.writes()
+    object.__setattr__(ss.pkg.layer("E"), "isLocked", False)
+    click(t, "Preview")
+    assert t.targets.writes[0].isEnabled()
+    ss.pkg.layer("E", "Bold").shapes[0].contentLocked = True
+    click(t, "Make compatible")
+    assert "changed" in ss.studio.status and not ss.commits
+
+
+def test_fix_when_removing_hints_then_skip_protected_layers(ss):
+    t = tab(ss, 1)
+    ss.pkg.add("F", build_e, hinted=True, auto=("Bold",))
+    ss.pkg.add("H", build_e, hinted=True)
+    ss.pkg.add("J", build_a, hinted=True)
+    ss.pkg.layer("H").shapes[0].contentLocked = True
+    object.__setattr__(ss.pkg.layer("H", "Bold"), "isLocked", True)
+    replace_text(t.glyphs_field, "F H J")
+    click(t, "Preview")
+    assert not t.targets.writes[0].isEnabled() and t.remove_hints_button.isEnabled()
+    click(t, "Remove PostScript hints")
+    assert [commit[1] for commit in ss.commits] == [[("J", "Regular")], [("J", "Bold")]]
+    for text in (
+        "Removed PostScript hints from 2 layers.",
+        "F (Bold)",
+        "H (Regular)",
+        "H (Bold)",
+    ):
+        assert text in ss.studio.status
+
+
+def test_fix_when_non_master_automatic_then_skip_owner_even_for_current_master(ss):
+    t = tab(ss, 1)
+    auto = extra_layer(ss.pkg.add("F", build_e), "Service", service=True)
+    object.__setattr__(auto, "autoLayer", True)
+    t.all_masters.setChecked(False)
+    replace_text(t.glyphs_field, "E F")
+    click(t, "Preview")
+    assert "F (Service)" in ss.studio.status
+    object.__setattr__(auto, "autoLayer", False)
+    click(t, "Make compatible")
+    assert not ss.commits and "changed" in ss.studio.status
 
 
 def test_preview_tab_when_slider_moves_then_ghost_updates_without_writes(ss):

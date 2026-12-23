@@ -4,6 +4,7 @@
 
 from dataclasses import replace
 
+from fontlabapp.core.scripting import _native_id
 from fontlabapp.fontui.tglyph_model import Contour, Point
 
 
@@ -37,7 +38,7 @@ def literal(data, before, result, layer_id):
 def per_glyph(data, layer, edits):
     """Apply the per-glyph indices to detached points, leaving all live nodes alone."""
     native = [
-        contour
+        _native_id(contour)
         for shape in layer.shapes
         if not shape.isComponent
         for contour in shape.contours
@@ -46,7 +47,7 @@ def per_glyph(data, layer, edits):
         raise ValueError("TGlyph cannot display the captured node topology.")
     contours = list(data.contours)
     for contour, indices, handles in edits:
-        index = next(i for i, value in enumerate(native) if value is contour)
+        index = native.index(_native_id(contour))
         points = list(contours[index].points)
         for node in reversed(indices):
             point = points[node]

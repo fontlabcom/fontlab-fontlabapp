@@ -424,7 +424,7 @@ def test_panel_when_glyph_is_auto_base_then_skipped_until_consent_and_reload_cle
         and panel.table.cells[0, 3].tooltip == "skipped: base of auto Aacute"
     )
     assert (
-        panel.status.text == "Nothing to change · 1 glyph skipped"
+        panel.status.text == "Nothing to change · Skipped: A"
         and not panel.apply_button.enabled
     )
     panel.bases.setChecked(True)
@@ -451,7 +451,29 @@ def test_panel_when_glyph_has_auto_layer_then_other_glyphs_written_and_skip_coun
     skipped = panel.table.texts().index(["B", "glyph", "", "Skipped"])
     assert panel.table.cells[skipped, 3].tooltip == "skipped: has auto layers"
     panel.apply()
-    assert panel.status.text == "Shifted 1 shape on 1 layer · 1 skipped"
+    assert panel.status.text == "Shifted 1 shape on 1 layer · 1 skipped: B"
+
+
+@pytest.mark.parametrize("lock", ["layer", "shape"])
+def test_panel_when_locked_then_skip_and_name_only_protected_targets(env, lock):
+    modules, state = env
+    a, b = [tow.glyph(name, {"L": [tow.Shape(tow.SQUARE)]}) for name in "AB"]
+    state.package, state.names = font(a, b), ["A", "B"]
+    layer = a.by_master["L"]
+    if lock == "layer":
+        layer.isLocked = True
+    else:
+        layer.shapes[0].contentLocked = True
+    panel = shift_panel(modules.panel)()
+    assert panel.apply_button.enabled and "A/L" in panel.status.text
+    panel.apply()
+    assert "A/L" in panel.status.text
+    assert layer.shapes[0].contours[0].nodes()[0].x == 0
+    assert b.by_master["L"].shapes[0].contours[0].nodes()[0].x == 10
+    b.by_master["L"].isLocked = True
+    panel.refresh()
+    assert not panel.apply_button.enabled
+    assert "A/L" in panel.status.text and "B/L" in panel.status.text
 
 
 def test_panel_when_font_ignores_write_then_read_back_text_without_undo_claim(env):
@@ -571,6 +593,11 @@ def test_transform_panel_when_refreshed_then_preview_of_first_editable_glyph(env
         panel.preview.after[0][1] == (150.0, 0.0, True)
         and panel.preview.guide_y == 25.0
     )
+    first = state.package.findName("A").by_master["L"]
+    first.isLocked = True
+    panel.refresh()
+    assert not panel.preview.before and not panel.preview.after
+    first.isLocked = False
     state.facts = history.auto_facts([("A", True, ())])
     panel.reload()
     assert panel.preview.before == [] and panel.preview.after == [], (

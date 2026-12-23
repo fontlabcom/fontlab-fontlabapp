@@ -2,6 +2,84 @@
 this_file: WORK.md
 ---
 
+## 2026-12-23 — Issue 280, T36 menu command fixes
+
+The same 24 regression cases failed on clean source at `5738e6f87f78`
+and passed on the patched source. The two pytest processes used the same
+updated doubles and loaded App from different verified paths. The original
+tree was an existing clean checkout at the same commit.
+
+1. **Native identity.** `core/scripting.py` compares native IDs across reads.
+   Fixed `fontui/outline_studios.py`, `fontui/raise_ascender.py` and
+   `studios/spacing_studio/staged.py`. The search also covered identity,
+   membership, index lookup and Python IDs across App. Related fixes reached
+   Outline Doctor, Node Editor preview, Transform Studio, kerning, widths,
+   anchor transfer, linked metrics, derived components, background rollback,
+   Raise Ascender history and filter and palette plugins. Python-only
+   records and retained Qt receivers keep their own identity rules.
+   `_contour_fakes.py` issues fresh wrappers for packages through nodes
+   and anchors. `test_outline_wrapper_identity.py`, `test_wp05_outline_studios.py`,
+   `test_wp05_raise_tab.py`, `test_studio_spacing_studio.py`, `test_linked_metrics.py`
+   and the plugin tests exercise re-reads, changed targets and previews.
+   The shared shell ran all four Align and Nudge actions and all three
+   shared Transform Studio actions with panel doubles.
+
+2. **Protected targets.** `masters/layers/selection.py`, `contours/writer.py`,
+   the outline routes, `fontui/outline_editing.py`, the Outline, Interpolation
+   and Transform studio sessions and tabs, Node Duplicator and Raise Ascender
+   now keep protected targets out of edits and name skips. Compatibility
+   checks skip the entire glyph. Glyph history also excludes owners of
+   automatic layers, including ones outside the chosen master. A write
+   that would rebuild an automatic dependant can still be refused.
+   Align keeps free selected shapes editable beside a locked shape.
+   Mixed and fully protected selections, changed locks and history targets
+   are covered in `test_wp05_outline_editing.py`, `test_wp05_outline_compatibility.py`,
+   `test_studio_interpolation_doctor.py`, the outline panel and writer tests,
+   `test_raise_ascender_backend.py` and the node duplicator tests. The
+   selection contract tests include `test_layer_selection.py` and
+   `test_wp07_behaviour_g8.py`.
+
+3. **Plain results.** `fontui/node_editor/ui.py` and `session.py` report
+   insertions, skips, linked metrics and pending updates. Other raw
+   error responses surfaced in Component Studio builds and locks
+   (`core/scripting.py`), `glyphs/creation.py` and `font_file_drop_shelf.py`.
+   Covered by `test_fontui_node_editor.py`, `test_node_editor_session.py`,
+   `test_studio_component_studio.py`, `test_glyph_creation.py` and
+   `test_profile_drag_panels.py`.
+
+4. **Confirmation.** `studios/derived_glyphs/unicase.py` uses the trimmed
+   family name, the file name or “this font”. `test_studio_derived_glyphs.py`
+   checks all three and cancellation. The App search found no other
+   confirmation with this font-name problem.
+
+5. **Empty previews.** The outline, compatibility and node tab controllers
+   withhold Apply and give the available reason. The WP05 outline tests
+   cover Short curves, Simplify, Nodes, Clean up, Zero handles and
+   Make Compatible with unequal contour counts. `test_fontui_node_editor.py`
+   checks Duplicate nodes and Two handles after an earlier valid preview.
+   Raise Ascender also rejects an empty preview. The UI tests cover F1 help.
+
+Offscreen arm64 Python 3.11, with the existing App and sibling sources,
+ran `python -B -m pytest -q -p no:cacheprovider --tb=short`. The patched
+run used a dedicated temporary test directory. The full suite gained
+64 passes. The failing test IDs and assertion text matched after normalizing
+the two checkout paths.
+
+| Source | Passed | Skipped | Failed | Setup errors |
+| --- | ---: | ---: | ---: | ---: |
+| Clean | 18,262 | 22 | 4 | 8 |
+| T36 | 18,326 | 22 | 4 | 8 |
+
+Existing failures concern the Geometry Audit API map and tab width,
+the lifecycle source hash and the generated shim. All eight setup errors
+come from the worker hash in `test_ui_b09.py`. Public names matched the
+original source in all 49 touched production files. The focused run with
+Scriptmix passed 2,952 tests. Statement coverage was 95.3% overall and
+87–100% per changed module. Ruff 0.14.10 F821 and diff checks passed.
+Independent review checked protected writes and empty previews. The
+existing GitNexus index predates this checkout, so the impact report
+was checked against source. Native FontLab and real Undo remain untested.
+
 ## 2026-12-23 — Issue 280, T34 element transform history
 
 After history initialisation, `core.history.glyphs.commit` now captures stale

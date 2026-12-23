@@ -28,8 +28,10 @@ from fontlabapp.contours.raise_ascender.model import (
     Layer,
     associated_master,
     check,
+    number,
     plan,
 )
+from fontlabapp.contours.writer import _locked
 from fontlabapp.core.scripting import current_package
 
 
@@ -55,6 +57,7 @@ class Snapshot:
     dependencies: tuple
     rows: tuple[Bound, ...]
     carriers: tuple = field(compare=False, repr=False)
+    skipped: str = ""
 
 
 class Backend:
@@ -86,8 +89,17 @@ class Backend:
                 "The original font is no longer current; reopen Raise Ascender."
             )
         metrics = masters(package, deadline)
-        mapping, rows = dict(metrics), []
-        for glyph, layer in targets:
+        deps = dependencies(package, deadline)
+        # History cannot enrol a glyph that owns any automatic layer.
+        automatic = {
+            owner: name
+            for owner, _, layers in deps
+            for _, name, auto, _ in layers
+            if auto
+        }
+        mapping, rows, skipped = dict(metrics), [], []
+        protected = []
+        for index, (glyph, layer) in enumerate(targets):
             check(deadline)
             if (
                 int(layer.glyph.id) != int(glyph.id)
@@ -95,6 +107,14 @@ class Backend:
                 or not layer.isValid
             ):
                 raise ValueError("Target layer owner or identity changed.")
+            auto_master = automatic.get(int(glyph.id))
+            if layer.autoLayer or auto_master is not None or _locked(layer):
+                protected.append(
+                    (index, int(glyph.id), int(layer.id), bool(layer.autoLayer))
+                )
+                reason = layer.name if layer.autoLayer else auto_master or layer.name
+                skipped.append(f"{glyph.name}/{reason}")
+                continue
             points, state, _ = read(layer, deadline)
             master = associated_master(str(layer.name), mapping)
             key = f"{int(glyph.id)}:{int(layer.id)}"
@@ -115,9 +135,16 @@ class Backend:
                     layer,
                 )
             )
-        deps = dependencies(package, deadline)
         check(deadline)
-        return Snapshot(document.context, metrics, deps, tuple(rows), document.carriers)
+        note = ""
+        if skipped:
+            note = (
+                "Locked or automatic layers skipped: "
+                + ", ".join(dict.fromkeys(skipped))
+                + "."
+            )
+        context = (*document.context, tuple(protected))
+        return Snapshot(context, metrics, deps, tuple(rows), document.carriers, note)
 
     def execute(
         self, amount: str, all_layers: bool, *, disclosure: dict[str, Any] | None = None
@@ -133,6 +160,9 @@ class Backend:
         deadline = monotonic() + 5
         before = self.capture(all_layers, deadline)
         steps = plan(tuple(row.source for row in before.rows), amount, deadline)
+        skipped = {"skipped": before.skipped} if before.skipped else {}
+        if skipped and not steps and number(amount):
+            raise ValueError("Nothing to change. " + before.skipped)
         touched = {
             row.name
             for row, step in zip(before.rows, steps, strict=True)
@@ -148,7 +178,13 @@ class Backend:
                         "Automatic dependants cannot yet preserve full native history; no partial action."
                     )
         if not touched:
-            return {"occurrences": len(steps), "undo_steps": 0, "nodes": 0, **pending}
+            return {
+                "occurrences": len(steps),
+                "undo_steps": 0,
+                "nodes": 0,
+                **pending,
+                **skipped,
+            }
         native, qt = _native("fontlab"), _native("PythonQt")
         shapes, expected, work = {}, before, []
         linked = {}
@@ -196,7 +232,12 @@ class Backend:
             qt,
             deadline,
         )
-        return {**result, **pending, **({"linked": linked} if linked else {})}
+        return {
+            **result,
+            **pending,
+            **skipped,
+            **({"linked": linked} if linked else {}),
+        }
 
     def validate(self, expected: Snapshot, all_layers: bool, deadline: float) -> None:
         """Refuse callback-driven geometry/selection/metric changes before later scopes."""

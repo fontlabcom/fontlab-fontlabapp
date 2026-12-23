@@ -21,8 +21,9 @@ from fontlabapp.core.scripting import interpolation_view_type
 
 from .._kerning_ui import AUTO_BASES_HELP, HINTED_HELP, button, check
 from ..transform_studio.native import snapshot
+from ..transform_studio.session import _auto_master, _protected_note
 from ..transform_studio.tabs import Tab, _combo, _get, _index, _on
-from .session import Doctor, Fix, Found
+from .session import Doctor, Fix, Found, _nothing_to_change, _skipped_fixes
 
 CHECK_COLUMNS = (
     "Glyph",
@@ -494,7 +495,7 @@ class FixTab(DoctorTab):
             actions,
             "Make compatible",
             lambda: self.guard(self.apply_fixes),
-            help="Converts lines to cubic curves where another master has a cubic. Skips automatic layers and, by default, hinted layers. All changes form one Undo step.",
+            help="Converts lines to cubics to match other masters. Skips glyphs with locked or automatic layers. Hinted layers are skipped by default. All changes form one Undo step.",
         )
         self.targets.writes.append(write)
 
@@ -506,13 +507,17 @@ class FixTab(DoctorTab):
         """Check all reference masters, even for a single-master conversion."""
         facts = []
         for name in dict.fromkeys(self.names()):
+            if automatic := _auto_master(self.studio.native_glyph(name)):
+                facts.append((name, automatic, "automatic"))
+                continue
             for master in self.studio.masters:
                 layer = self.studio.layer(name, master)
                 if layer is None:
                     facts.append((name, master, None))
                     continue
-                if layer.isLocked or any(shape.contentLocked for shape in layer.shapes):
-                    raise ValueError(f"{name} in {master} has a locked layer or shape.")
+                if note := _protected_note(layer):
+                    facts.append((name, master, layer.id, note))
+                    continue
                 facts.append(
                     (
                         name,
@@ -547,6 +552,7 @@ class FixTab(DoctorTab):
 
     def preview_fixes(self) -> list[Fix]:
         self.accepted = None
+        self.enable_moves(False)
         before = self.signature()
         names = self.names()
         self.studio.set_glyphs(names)
@@ -560,10 +566,15 @@ class FixTab(DoctorTab):
         self.show_fixes(fixes)
         self.accepted = before
         edits = sum(len(fix.edits) for fix in fixes if not fix.note)
-        self.studio.say(
-            f"{self.app}: {edits} change{'s' if edits != 1 else ''} in "
+        self.enable_moves(bool(edits))
+        summary = (
+            f"{edits} change{'s' if edits != 1 else ''} in "
             f"{len(fixes)} layer{'s' if len(fixes) != 1 else ''} checked. Nothing changed in the font."
+            + _skipped_fixes(fixes)
+            if edits
+            else _nothing_to_change(fixes)
         )
+        self.studio.say(f"{self.app}: {summary}")
         if names:
             self.studio.show_glyph(names[0])
         return fixes

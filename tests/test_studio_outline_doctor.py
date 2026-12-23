@@ -962,7 +962,7 @@ def test_round_when_attached_then_preview_disables_apply_and_keeps_component(
     assert t.records[0][2][-1] == "Attached by anchors: move the anchor instead."
     assert (
         ss.studio.status
-        == "All components are attached by anchors. Move the anchors instead."
+        == "Nothing to change. All components are attached by anchors. Move the anchors instead."
     )
     assert not t.apply_fix() and not ss.commits
     choose(t, "add_extremes")

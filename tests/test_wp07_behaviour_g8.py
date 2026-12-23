@@ -8,7 +8,7 @@ import inspect
 from collections.abc import Callable, Iterable
 from pathlib import Path
 from types import SimpleNamespace as NS
-from typing import Any
+from typing import Any, Literal
 
 import pytest
 from _wp07_routes import behavior_path
@@ -27,7 +27,7 @@ def fake_catalog(*, deadline: float | None = None) -> Any:
 
 
 def fake_selection(
-    deadline: float, *, editing: bool = False, names_only: bool = False
+    deadline: float, *, editing: bool | Literal["outline"] = False, names_only: bool = False
 ) -> LayerSelection:
     """Require the native selection deadline instead of hiding missing arguments."""
     assert names_only and not editing, "Saving an encoding only reads glyph names"

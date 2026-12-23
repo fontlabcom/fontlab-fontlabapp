@@ -379,7 +379,12 @@ def test_open_in_fontlab_confirms_one_new_package(monkeypatch):
     monkeypatch.setattr("fontlabapp.core.controls.FontLab", Host)
     module.open_in_fontlab("/x.ttf")
     Host.result = {"status": "error"}
-    with pytest.raises(RuntimeError, match="could not open"):
+    with pytest.raises(RuntimeError, match=r"^FontLab could not open /x\.ttf\.$"):
+        module.open_in_fontlab("/x.ttf")
+    Host.result = {"status": "error", "error": {"message": "Missing file."}}
+    with pytest.raises(
+        RuntimeError, match=r"^FontLab could not open /x\.ttf\. Missing file\.$"
+    ):
         module.open_in_fontlab("/x.ttf")
     Host.result = {"status": "ok"}
     with pytest.raises(RuntimeError, match="expected one"):

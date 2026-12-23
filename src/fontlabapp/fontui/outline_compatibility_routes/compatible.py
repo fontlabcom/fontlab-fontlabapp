@@ -135,6 +135,10 @@ class ToolPanel(outline_panel.panel_type()):
     STRUCTURAL = False  # The planner applies its own cross-layer compatibility rule.
     SCOPE = 1
 
+    def options(self) -> dict[str, Any]:
+        """Every reference master must be editable, even in single-master scope."""
+        return {**super().options(), "compatible": True}
+
     def build_controls(self) -> None:
         """Build only the controls that this outline operation needs."""
 

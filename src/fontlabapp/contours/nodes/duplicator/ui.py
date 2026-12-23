@@ -31,6 +31,8 @@ def show_result(result: dict) -> Any:
                 if result["no_selection_message"]
                 else f"Inserted {result['inserted']} nodes."
             )
+            if result.get("skipped_layers"):
+                text += " Skipped " + ", ".join(result["skipped_layers"]) + "."
             if result["skipped"]:
                 text += " Skipped unavailable path/node indices:"
             if result.get("pending_note"):

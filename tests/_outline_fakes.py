@@ -12,7 +12,7 @@ exactly the planned layers inside one history step.
 
 from types import SimpleNamespace
 
-from _contour_fakes import Glyph, Package, Pin
+from _contour_fakes import Glyph, Native, Package, Pin
 
 MASTERS = ("Regular", "Bold")
 
@@ -200,7 +200,7 @@ class FontGate:
         return FgShape(self)
 
 
-class OLayer:
+class OLayer(Native):
     advanceWidth = 600
     isMasterLayer, isMaskLayer, isService = True, False, False
 
@@ -249,7 +249,8 @@ class OPackage(Package):
         pass
 
     def findName(self, name):
-        return self.by_name.get(name)
+        glyph = self.by_name.get(name)
+        return glyph.fresh() if glyph is not None else None
 
     def layer(self, name, master="Regular"):
         return self.by_name[name].findLayer(master)

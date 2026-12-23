@@ -6,7 +6,7 @@ What: ``Studio`` keeps the glyph list, the preview master and the last plan.
 ``plan`` reads each named glyph's explicit layer on the chosen masters
 (``flGlyph.findLayer``; never ``fgGlyph``), snapshots it with
 ``native.snapshot`` and runs ``planner(name, master, snapshot)``. Missing,
-auto, planner-noted and hinted layers are skipped with a note; hinted layers
+auto, locked, planner-noted and hinted layers are skipped with a note; hinted layers
 are written only when the user ticks "Edit hinted layers anyway" or runs
 "Remove PostScript hints" (``fontui.remove_hints``). ``ghost`` simulates the
 plan for the preview glyph and draws it with ``preview.set_overlay``.
@@ -87,12 +87,41 @@ def _movable_selection(
     return snap._replace(shapes=tuple(shapes)), tuple(omitted)
 
 
+def _auto_master(glyph: Any) -> str:
+    """History refuses every layer of an automatic owner, even explicit siblings."""
+    for layer in glyph.layers:
+        if layer.autoLayer:
+            return str(getattr(layer, "name", "") or "automatic layer")
+    return ""
+
+
+def _protected_note(layer: Any, *, rounding: bool = False) -> str:
+    """Keep automatic or locked outlines out of the plan and history."""
+    if layer.autoLayer:
+        return AUTO_NOTE
+    if layer.isLocked:
+        return "locked layer"
+    # Rounding checks actual offset edits after excluding attached components.
+    if any(s.contentLocked and not (rounding and s.isComponent) for s in layer.shapes):
+        return "locked shape"
+    return ""
+
+
 def no_change(rows: Sequence[Row]) -> str:
     """Keep distinct planner explanations when there is nothing to write."""
     return (
-        " ".join(dict.fromkeys(r.note for r in rows if r.note and not r.steps))
+        " ".join(dict.fromkeys(r.note for r in rows if r.snap and r.note and not r.steps))
         or "no change."
     )
+
+
+def _skipped(rows: Sequence[Row]) -> str:
+    notes = [
+        f"{row.glyph} ({row.master}): {row.note.removesuffix(', skipped')}"
+        for row in rows
+        if row.note and (row.steps or row.snap is None)
+    ]
+    return " Skipped: " + "; ".join(notes) if notes else ""
 
 
 def _selection() -> list[str]:
@@ -233,13 +262,16 @@ class Studio:
         rows = []
         for name in chosen:
             glyph = self.native_glyph(name)
+            if automatic := _auto_master(glyph):
+                rows.append(Row(name, automatic, None, (), AUTO_NOTE))
+                continue
             for master in targets:
                 layer = self.layer(name, master)
                 if layer is None:
                     rows.append(Row(name, master, None, (), MISSING_NOTE))
                     continue
-                if layer.autoLayer:
-                    rows.append(Row(name, master, None, (), AUTO_NOTE))
+                if note := _protected_note(layer):
+                    rows.append(Row(name, master, None, (), note))
                     continue
                 snap = native.snapshot(layer)
                 attached = ()
@@ -318,16 +350,8 @@ class Studio:
             self._refresh()
             return False
         pending = [row for row in rows if row.steps and not row.note]
-        skipped = [
-            f"{row.glyph} ({row.master}): {row.note}"
-            for row in rows
-            if row.note and row.steps
-        ]
         if not pending:
-            self.say(
-                f"{app}: {no_change(rows)}"
-                + (" Skipped: " + " ".join(skipped) if skipped else "")
-            )
+            self.say(f"{app}: {no_change(rows)}{_skipped(rows)}")
             self._refresh()
             return False
         if (
@@ -403,9 +427,7 @@ class Studio:
             text = f"{done} {plural(len(layers), 'layer')} in {plural(len(glyphs), 'glyph')}."
             if note := getattr(committed, "pending_note", ""):
                 text += " " + note
-            if skipped:
-                text += " Skipped: " + " ".join(skipped)
-            self.say(f"{text} {links.result(linked)}".strip())
+            self.say(f"{text}{_skipped(rows)} {links.result(linked)}".strip())
             links.tooltip(getattr(self.shell, "status", None), linked)
         if self.preview is not None:
             self.preview.set_overlay(None)
@@ -429,11 +451,18 @@ class Studio:
         try:
             chosen, targets = self._names(names), self.targets(all_masters)
             removed = 0
+            skipped = []
             for name in chosen:
                 glyph = self.native_glyph(name)
+                if automatic := _auto_master(glyph):
+                    skipped.append(f"{name} ({automatic}): automatic layer")
+                    continue
                 for master in targets:
                     layer = self.layer(name, master)
                     if layer is None or not fontui.layer_is_hinted(layer).ps_hints:
+                        continue
+                    if note := _protected_note(layer):
+                        skipped.append(f"{name} ({master}): {note}")
                         continue
                     state = fontui.remove_hints(
                         layer,
@@ -445,8 +474,12 @@ class Studio:
         except ERRORS as error:
             self.say(f"{app}: {error}")
             return 0
-        if not removed:
-            self.say(f"{app}: no PostScript hints removed.")
+        summary = (
+            f"Removed PostScript hints from {plural(removed, 'layer')}."
+            if removed
+            else f"{app}: no PostScript hints removed."
+        )
+        self.say(summary + (" Skipped: " + "; ".join(skipped) if skipped else ""))
         self._refresh()
         return removed
 

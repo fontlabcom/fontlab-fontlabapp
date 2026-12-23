@@ -404,6 +404,19 @@ def test_apply_when_hinted_then_refused_until_opt_in_or_hints_removed():
     )
 
 
+def test_apply_when_some_layers_protected_then_skip_and_name_them():
+    m, s = _model(), studio()
+    pkg = s.shell.pkg
+    object.__setattr__(pkg.layer("A"), "isLocked", True)
+    pkg.layer("O").shapes[0].contentLocked = True
+    pkg.add("U", lambda log: [NShape([square(log)], log=log)], auto=True)
+    assert not s.apply("transform", scale(m), ["A", "O", "U"])
+    assert not s.shell.calls and all(f"{name} (Regular)" in s.status for name in "AOU")
+    assert s.apply("transform", scale(m), ["A", "O", "U"], all_masters=True)
+    assert s.shell.calls[-1][2] == [("A", "Bold"), ("O", "Bold")]
+    assert all(f"{name} (Regular)" in s.status for name in "AOU")
+
+
 def test_apply_when_missing_auto_empty_or_errors_then_notes_and_no_write():
     m, s = _model(), studio()
     pkg = s.shell.pkg

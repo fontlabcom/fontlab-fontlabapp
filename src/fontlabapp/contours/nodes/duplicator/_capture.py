@@ -65,7 +65,9 @@ def node_record(node: Any, kind: str) -> Node:
     )
 
 
-def read_layer(layer: Any, glyph: Any, deadline: float) -> tuple[Layer, tuple, dict]:
+def read_layer(
+    layer: Any, glyph: Any, deadline: float, *, reference_only: bool = False
+) -> tuple[Layer, tuple, dict]:
     """Read own contours in shape/path order; components retain their owners."""
     paths, handles, metadata = [], {}, []
     for shape in layer.shapes:
@@ -86,7 +88,7 @@ def read_layer(layer: Any, glyph: Any, deadline: float) -> tuple[Layer, tuple, d
         if shape.isComposite:
             raise ValueError("Nested composite paths need a verified own-path mapping.")
         builder = data.builder
-        if builder is not None and not builder.isNull:
+        if not reference_only and builder is not None and not builder.isNull:
             raise ValueError("Generated paths cannot be edited as stored nodes.")
         for contour in shape.contours:
             check(deadline)
@@ -131,7 +133,7 @@ def read_layer(layer: Any, glyph: Any, deadline: float) -> tuple[Layer, tuple, d
             int(layer.id),
             int(glyph.id),
             tuple(paths),
-            not (layer.isMaskLayer or layer.isService),
+            not (reference_only or layer.isMaskLayer or layer.isService),
         ),
         facts,
         handles,
@@ -222,6 +224,7 @@ class Capture:
     bound: dict = field(compare=False, repr=False)
     native_nodes: dict = field(compare=False, repr=False)
     retained: Any = field(compare=False, repr=False)
+    skipped_layers: tuple[str, ...] = ()
 
 
 def capture(
@@ -230,7 +233,7 @@ def capture(
     """Capture all needed source/target layers and ordered first-layer selection."""
     native = native or _native("fontlab")
     selected = (
-        selected_layers(deadline, editing=True)
+        selected_layers(deadline, editing="outline")
         if provider is None
         else provider(deadline)
     )
@@ -249,9 +252,33 @@ def capture(
                     bound.setdefault(int(layer.id), (occurrence.glyph, layer))
     for o in selected.occurrences if mode == "all" else (first,):
         bound.setdefault(int(o.layer.id), (o.glyph, o.layer))
+    dependencies = dependency_facts(package, native, deadline)
+    # A deep glyph notification can rebuild even an unselected automatic master.
+    automatic = {name for name, _, auto, _ in dependencies if auto}
+    protected = {
+        key: f"{glyph.name}/{layer.name}"
+        for key, (glyph, layer) in bound.items()
+        if glyph.name in automatic
+        or layer.autoLayer
+        or getattr(layer, "isLocked", False)
+        or any(getattr(shape, "contentLocked", False) for shape in layer.shapes)
+    }
+    if protected and not any(
+        key not in protected and not (layer.isMaskLayer or layer.isService)
+        for key, (_, layer) in bound.items()
+    ):
+        raise ValueError(
+            "Locked or automatic. Skipped " + ", ".join(protected.values()) + "."
+        )
     layers, metadata, handles = [], [], {}
     for key, (glyph, layer) in bound.items():
-        row, facts, nodes = read_layer(layer, glyph, deadline)
+        if key in protected and key != int(first.layer.id):
+            # Keep occurrence identity without opening generated outlines for edit.
+            layers.append(Layer(key, int(glyph.id), (), target=False))
+            continue
+        row, facts, nodes = read_layer(
+            layer, glyph, deadline, reference_only=key in protected
+        )
         layers.append(row)
         metadata.append(facts)
         handles[key] = nodes
@@ -284,7 +311,6 @@ def capture(
         selection,
         any_selection,
     )
-    dependencies = dependency_facts(package, native, deadline)
     selection_facts = tuple(
         (o.package_id, o.glyph_id, o.layer_id, o.block_id, o.index)
         for o in selected.occurrences
@@ -299,4 +325,5 @@ def capture(
         bound,
         handles,
         selected,
+        tuple(protected.values()),
     )

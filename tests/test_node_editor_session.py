@@ -82,13 +82,19 @@ def test_per_glyph_preview_retains_plan_and_refuses_changed_geometry(monkeypatch
         work.apply()
     assert not work.dirty
     work.preview()
-    assert work.apply() == {"edits": 1, "skipped": 0}
+    plan.refused, plan.skipped = ["b"], ["a/Bold"]
+    assert work.apply() == {"edits": 1, "skipped": 2, "skipped_layers": ("b", "a/Bold")}
     plan.problems = ["locked"]
     with pytest.raises(ValueError, match="locked"):
         work.preview()
     plan.problems, plan.work = [], []
-    with pytest.raises(ValueError, match="Nothing"):
+    with pytest.raises(ValueError, match="Nothing to change. Skipped b, a/Bold"):
         work.preview()
+    plan.refused, plan.skipped = [], []
+    row.new = "Select on-curve nodes first"
+    with pytest.raises(ValueError, match="Nothing to change. Select on-curve nodes first."):
+        work.preview()
+    assert not work.dirty
 
 
 def test_native_boundary_rejects_changed_accepted_capture_before_history():

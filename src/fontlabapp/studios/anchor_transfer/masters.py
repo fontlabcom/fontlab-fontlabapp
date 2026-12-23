@@ -13,6 +13,7 @@ from typing import Any
 
 from PythonQt import QtGui
 
+from fontlabapp.core.scripting import _native_id
 from fontlabapp.qt.help import set_help
 
 from .._kerning_ui import CheckTable, check, combo, get, row
@@ -65,7 +66,7 @@ class MastersPanel(AnchorPanel):
     def fill_masters(self) -> None:
         """Refill the master lists only when the font's masters changed (keep the user's ticks)."""
         tool = self.tool
-        key = (id(tool.package), tuple(tool.masters))
+        key = (_native_id(tool.package), tuple(tool.masters))
         if key == self.filled_for:
             return
         self.filled_for = key

@@ -13,6 +13,7 @@ import sys
 from types import SimpleNamespace
 
 import pytest
+from _contour_fakes import Native
 from _studio_qt import replace_text, studio_qt  # noqa: F401 - fixture
 
 TABS = "fontlabapp.studios.spacing_studio.tabs"
@@ -152,7 +153,7 @@ class Glyph:
         return self._layers.get(master)
 
 
-class Package:
+class Package(Native):
     """Native package fake; ``log`` records every layer write and history flag."""
 
     def __init__(self, masters=("Regular", "Bold"), current="Regular"):
@@ -2114,6 +2115,7 @@ def test_show_current_when_called_after_preview_then_invalidate_rows(ss):
 
 
 def test_apply_when_rechecking_preview_then_write_only_the_checked_plan(ss):
+    ss.studio.package = ss.pkg.fresh
     side = tab(ss, 0)
     replace_text(side.glyphs_field, "H")
     side.lsb_field.setText("5")

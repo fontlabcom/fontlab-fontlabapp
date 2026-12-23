@@ -1264,6 +1264,17 @@ def test_align_when_shifted_types_then_rotates_to_reference(world: Any) -> None:
         ns["alignment"](CUBIC, CUBIC[:1])
 
 
+@pytest.mark.parametrize(("title", "reference"), [("Superaligner", "Light"), ("Make Compatible", "Bold")])
+def test_compatibility_when_reference_locked_then_no_partial_write(world, title, reference):
+    panel, _ = ready(world, title)
+    world.layer("a", reference).isLocked = True
+    panel.refresh()
+    assert not panel.apply_button.enabled and "a" in panel.status.text
+    assert "locked" in panel.table.row_texts()[0][-1]
+    press(panel)
+    assert not world.notifications()
+
+
 def test_comb_when_rectangle_then_exact_strips(world: Any) -> None:
     ns = load("Comb")
     points = square(0, 0, 100)

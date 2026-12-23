@@ -7,7 +7,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 from PySide6.QtWidgets import QComboBox, QLabel, QPushButton
-from _outline_fakes import OShape, T
+from _outline_fakes import OShape, T, blob
 from _studio_qt import assert_tabs_fit, replace_text, studio_qt  # noqa: F401
 from test_studio_outline_doctor import font, same_small
 from test_studio_outline_doctor import qt_doctor as _qt_doctor
@@ -72,7 +72,7 @@ def test_round_when_only_attached_then_no_preview_approval(editor, monkeypatch):
     assert not tab.ready() and not editor.shell.apply_button.isEnabled()
     assert (
         editor.shell.status.text()
-        == "All components are attached by anchors. Move the anchors instead."
+        == "Nothing to change. All components are attached by anchors. Move the anchors instead."
     )
     assert tab.records[0][2][-1] == "Attached by anchors: move the anchor instead."
     assert (
@@ -131,7 +131,11 @@ def test_round_refuses_retargeted_or_newly_eligible_offset(editor, monkeypatch, 
         editor.shell, "history", lambda *a, **k: pytest.fail("stale write")
     )
     assert not tab.ready()
-    assert not tab.apply_changes()
+    if change == "hints":
+        with pytest.raises(ValueError, match="Preview"):
+            tab.apply_changes()
+    else:
+        assert not tab.apply_changes()
     assert free.transform.dx() == 11.6
 
 
@@ -155,8 +159,8 @@ def test_round_when_locked_attachment_is_on_grid_then_round_free_offset(
 def test_round_when_free_component_is_locked_then_still_refuse(editor, monkeypatch):
     tab, target, _ = attached_rounding(editor, monkeypatch, mixed=True)
     target.shapes[1].contentLocked = True
-    with pytest.raises(ValueError, match="Unlock"):
-        tab.preview_changes()
+    tab.preview_changes()
+    assert "A" in tab.studio.status and "locked" in tab.studio.status
     assert not tab.ready()
 
 
@@ -174,7 +178,13 @@ def test_round_when_standalone_then_omit_attached_edits(editor, monkeypatch):
     assert free.edit[1] == target.shapes[1]
 
 
+def with_extremes(editor):
+    for master in editor.pkg.masters:
+        editor.pkg.layer("A", master).shapes[0].contours.append(blob(editor.pkg.log))
+
+
 def test_named_routes_and_preview_apply_guard(editor):
+    with_extremes(editor)
     assert len(editor.shell.operation_tabs) == 9
     tab = editor.shell.operation_tabs[0]
     replace_text(tab.glyphs_field, "A")
@@ -189,6 +199,7 @@ def test_named_routes_and_preview_apply_guard(editor):
 
 
 def test_preview_keeps_staged_plan_until_discard(editor):
+    with_extremes(editor)
     tab = editor.shell.operation_tabs[0]
     replace_text(tab.glyphs_field, "A")
     tab.preview_changes()
@@ -248,8 +259,9 @@ def test_apply_original_fix_and_reject_locked_shape(editor, monkeypatch):
     assert calls and not tab.ready()
     target = editor.pkg.layer("A", "Regular")
     target.shapes[0].contentLocked = True
-    with pytest.raises(ValueError, match="Unlock"):
-        tab.preview_changes()
+    tab.preview_changes()
+    assert "A" in tab.studio.status and "locked" in tab.studio.status
+    assert not tab.ready()
 
 
 def test_legacy_adapter_keeps_edits_and_reports_advice(editor):
@@ -322,6 +334,7 @@ def test_hidden_hint_action_and_changed_font_refuse(editor, monkeypatch):
 
 
 def test_source_raw_flags_and_notes_are_part_of_acceptance(editor):
+    with_extremes(editor)
     tab = editor.shell.operation_tabs[0]
     replace_text(tab.glyphs_field, "A")
     tab.preview_changes()
@@ -500,6 +513,7 @@ def test_open_has_selection_and_help_for_every_operation(
 
 
 def test_grouped_actions_preserve_each_preview_and_dispatch_to_visible_task(editor):
+    with_extremes(editor)
     shell = editor.shell
     first = shell.operation_tabs[0]
     replace_text(first.glyphs_field, "A")
@@ -526,3 +540,86 @@ def test_round_preview_when_linked_then_note_only_horizontal_extent_change(edito
     node.x = -0.25
     tab.preview_changes()
     assert "Linked sidebearings stay as they are: A." in editor.shell.status.text()
+
+
+@pytest.mark.parametrize(
+    "title, pages", [("Outline Doctor", (0, 2, 3)), ("Curve Editor", (2, 4))]
+)
+def test_no_changes_disable_apply_on_each_page(editor, qt_doctor, title, pages):
+    shell = editor.module.show(
+        title, package=lambda: editor.pkg, font=object, preview=lambda *a: None
+    )
+    qt_doctor.owned.append(shell)
+    for tab in shell.operation_tabs:
+        replace_text(tab.glyphs_field, "A")
+    for page in pages:
+        shell.tabs.setCurrentIndex(page)
+        shell.preview_button.click()
+        assert shell.status.text().startswith("Nothing to change."), shell.status.text()
+        assert not shell.apply_button.isEnabled()
+    assert editor.pkg.writes() == []
+
+
+@pytest.mark.parametrize("lock", ["shape", "layer", "auto"])
+@pytest.mark.parametrize("compatible", [True, False])
+def test_locked_or_automatic_master_skips_layer_or_whole_glyph(
+    editor, monkeypatch, lock, compatible
+):
+    pkg = editor.pkg
+    pkg.add("B", same_small)
+    for master in pkg.masters:
+        pkg.layer("B", master).shapes[0].transform = T()
+    layer = pkg.layer("A", "Bold")
+    if lock == "shape":
+        layer.shapes[0].contentLocked = True
+    else:
+        object.__setattr__(layer, "autoLayer" if lock == "auto" else "isLocked", True)
+    tab = editor.shell.operation_tabs[4]
+    replace_text(tab.glyphs_field, "A B")
+    tab.compatible.setChecked(compatible)
+    written = []
+
+    def history(label, glyphs, mutate, **kw):
+        written.extend((l.glyph, l.master) for l in kw["layers"])
+        mutate()
+        return NS(mismatches=kw["read_back"]())
+
+    monkeypatch.setattr(editor.shell, "history", history)
+    tab.preview_changes()
+    assert tab.ready() and "A" in tab.studio.status and "Bold" in tab.studio.status
+    assert tab.apply_changes()
+    assert "A" in tab.studio.status and "Bold" in tab.studio.status
+    expected = [] if compatible or lock == "auto" else [("A", "Regular")]
+    assert written == expected + [("B", "Regular"), ("B", "Bold")]
+    assert len(layer.shapes[0].contours) == 2
+
+
+def test_all_locked_names_every_glyph_and_refuses_apply(editor):
+    editor.pkg.add("B", same_small)
+    for glyph in ("A", "B"):
+        for master in editor.pkg.masters:
+            editor.pkg.layer(glyph, master).shapes[0].contentLocked = True
+    tab = editor.shell.operation_tabs[0]
+    replace_text(tab.glyphs_field, "A B")
+    editor.shell.preview_button.click()
+    status = editor.shell.status.text()
+    assert (
+        "Nothing to change." in status
+        and "A" in status
+        and "B" in status
+        and "locked" in status
+    )
+    assert not editor.shell.apply_button.isEnabled()
+    assert not editor.pkg.writes()
+
+
+def test_lock_changed_since_preview_invalidates_approval(editor):
+    tab = editor.shell.operation_tabs[4]
+    replace_text(tab.glyphs_field, "A")
+    tab.preview_changes()
+    assert tab.ready()
+    editor.pkg.layer("A", "Bold").shapes[0].contentLocked = True
+    assert not tab.ready()
+    with pytest.raises(ValueError, match="Preview"):
+        tab.apply_changes()
+    assert not editor.pkg.writes()

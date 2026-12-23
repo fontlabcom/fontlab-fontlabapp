@@ -8,19 +8,20 @@ from typing import Any
 
 import fontlabapp.fontui as fontui  # noqa: PLR0402 - native package lookup
 from fontlabapp.core import linked_metrics as links
-from fontlabapp.core.scripting import current_package
+from fontlabapp.core.scripting import _native_id, current_package
 from fontlabapp.masters.layers import selection as layer_selection
 from fontlabapp.qt.help import set_help
 from fontlabapp.qt.widgets import _cleanup_failure
 from fontlabapp.studios import TabSpec
 from fontlabapp.studios.outline_doctor.checks import by_key
 from fontlabapp.studios.outline_doctor.model import Check, Issue, Option, after
-from fontlabapp.studios.outline_doctor.session import Doctor, _only_attached
+from fontlabapp.studios.outline_doctor.session import Doctor
 from fontlabapp.studios.outline_doctor.tabs import (
     CHECK_HELP,
     COMPATIBLE_HELP,
     COMPATIBLE_LABEL,
     FixTab,
+    _edit_count,
 )
 from fontlabapp.studios.transform_studio.native import snapshot
 from fontlabapp.studios.transform_studio.tabs import _button, _check
@@ -54,21 +55,21 @@ def _after_edits(key: str, layer: Any, edits: list) -> tuple:
     moves, deleted, removed, ends = {}, set(), {}, set()
     for edit in edits:
         if key == "round_coordinates" and edit[0] == "nodes":
-            moves.update((id(n), (x, y)) for n, x, y in edit[1])
+            moves.update((_native_id(n), (x, y)) for n, x, y in edit[1])
         elif key == "retract_handles":
-            moves.update((id(n), (x, y)) for n, x, y in edit)
+            moves.update((_native_id(n), (x, y)) for n, x, y in edit)
         elif key == "delete_small_contours":
-            deleted.add(id(edit[1]))
+            deleted.add(_native_id(edit[1]))
         elif key in ("delete_close_points", "simplify_selected_nodes"):
-            removed[id(edit[0])] = set(edit[1])
+            removed[_native_id(edit[0])] = set(edit[1])
         elif key in (
             "straighten_all_curves",
             "straighten_short_curves",
             "fix_zero_handles",
         ):
-            ends.update(id(n) for n in edit[1])
+            ends.update(_native_id(n) for n in edit[1])
             if key == "fix_zero_handles":
-                moves.update((id(n), (x, y)) for n, x, y in edit[2])
+                moves.update((_native_id(n), (x, y)) for n, x, y in edit[2])
     if not (moves or deleted or removed or ends):
         return ()
     changes = []
@@ -76,17 +77,19 @@ def _after_edits(key: str, layer: Any, edits: list) -> tuple:
         if shape.isComponent:
             continue
         for ci, contour in enumerate(shape.contours):
-            if id(contour) in deleted:
+            contour_id = _native_id(contour)
+            if contour_id in deleted:
                 changes.extend(after(si, ci, None, shape))
                 continue
             nodes = list(contour.nodes())
-            skip = removed.get(id(contour), set())
-            for i, node in enumerate(nodes):
-                if id(node) in ends:
+            skip = removed.get(contour_id, set())
+            ids = [_native_id(n) for n in nodes]
+            for i, node_id in enumerate(ids):
+                if node_id in ends:
                     skip.update(((i - 1) % len(nodes), (i - 2) % len(nodes)))
-            if skip or any(id(n) in moves for n in nodes):
+            if skip or any(node_id in moves for node_id in ids):
                 points = [
-                    (*moves.get(id(n), (n.x, n.y)), n.isOn())
+                    (*moves.get(ids[i], (n.x, n.y)), n.isOn())
                     for i, n in enumerate(nodes)
                     if i not in skip
                 ]
@@ -262,7 +265,7 @@ def checks(title: str) -> tuple[Check, ...]:
 
 
 def _conversion(module: Any, layer: Any, context: Any) -> list:
-    selected = layer_selection.capture(monotonic() + 2, editing=True)
+    selected = layer_selection.capture(monotonic() + 2, editing="outline")
     reference = next(
         (o.layer for o in selected.occurrences if o.glyph_name == context.glyph), None
     )
@@ -352,28 +355,16 @@ class OperationTab(FixTab):
         self.studio.say("Preview cleared. The font is unchanged.")
 
     def signature(self) -> tuple:
-        """Read all masters used by compatibility checks; hold locked shapes/layers."""
+        """Include lock and automatic flags so a changed target needs a new preview."""
         studio = self.studio
         studio.package()
         facts = []
-        rounding = self.check().key == "round_coordinates"
         for name in self.names():
             for master in studio.masters:
                 layer = studio.layer(name, master)
                 if layer is None:
                     facts.append((name, master, None))
                     continue
-                if layer.isLocked:
-                    raise ValueError(
-                        "Unlock the target layer before previewing changes."
-                    )
-                for shape in layer.shapes:
-                    if not shape.contentLocked:
-                        continue
-                    if not rounding or not shape.isComponent:
-                        raise ValueError(
-                            "Unlock the target shapes before previewing changes."
-                        )
                 facts.append(
                     (
                         name,
@@ -398,7 +389,7 @@ class OperationTab(FixTab):
                 )
         selected = None
         if self.check().key in ("curve_all_straights", "straighten_all_curves"):
-            source = layer_selection.capture(monotonic() + 2, editing=True)
+            source = layer_selection.capture(monotonic() + 2, editing="outline")
             selected = (source, tuple(snapshot(o.layer) for o in source.occurrences))
         return (
             tuple(self.names()),
@@ -417,14 +408,8 @@ class OperationTab(FixTab):
             raise ValueError(
                 "Source changed during preview; refresh and preview again."
             )
-        if self.check().key == "round_coordinates" and any(
-            edit[0] == "offset" and edit[1].contentLocked
-            for row in rows
-            if not row.note
-            for edit in row.edits
-        ):
-            raise ValueError("Unlock the target components before previewing changes.")
-        self.accepted = None if _only_attached(rows) else before
+        if _edit_count(rows):
+            self.accepted = before
         return rows
 
     def ready(self) -> bool:
@@ -467,9 +452,7 @@ def show(
 
         def bound_package() -> Any:
             current = supplier()
-            if current is None or getattr(current, "id", id(current)) != getattr(
-                captured_package, "id", id(captured_package)
-            ):
+            if current is None or _native_id(current) != _native_id(captured_package):
                 raise ValueError(
                     "Active font changed; reopen the outline tool for that font."
                 )
@@ -523,7 +506,7 @@ def show(
         set_help(
             shell.preview_button,
             "Preview Changes",
-            "Lists changes for the named glyphs in the chosen masters. Unlock all their layers and elements first.",
+            "Skips locked layers and glyphs with automatic layers. Compatibility checks skip the whole glyph if a master is unavailable.",
         )
         set_help(
             shell.apply_button,

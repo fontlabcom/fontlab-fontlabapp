@@ -9,6 +9,7 @@ from fontlabapp import _native
 from fontlabapp.core import linked_metrics as links
 from fontlabapp.core.edit_guards import append_note
 from fontlabapp.core.signals.scope import Scope
+from fontlabapp.qt.help import set_help
 from fontlabapp.qt.properties import value
 from fontlabapp.contours.raise_ascender.native import Backend
 from fontlabapp.core.completion import install
@@ -52,11 +53,29 @@ def dialog_type(qt: Any = None) -> type:
                 root.addWidget(help_text)
                 form = gui.QFormLayout()
                 self.amount = gui.QLineEdit("10")
-                form.addRow("Amount", self.amount)
+                amount_label = gui.QLabel("Amount")
+                amount_label.setBuddy(self.amount)
+                form.addRow(amount_label, self.amount)
+                set_help(
+                    self.amount,
+                    "Amount",
+                    "Enter the distance in font units. Negative values lower the nodes.",
+                    label=amount_label,
+                )
                 root.addLayout(form)
                 self.go_this = gui.QPushButton("Raise this master")
                 self.go_all = gui.QPushButton("Raise all masters")
                 self.go_this.setDefault(True)
+                set_help(
+                    self.go_this,
+                    "Raise this master",
+                    "Move nodes in each selected layer, including repeats. Skip locked and automatic layers.",
+                )
+                set_help(
+                    self.go_all,
+                    "Raise all masters",
+                    "Move nodes in the first selected glyph’s foreground layers. Skip locked and automatic layers.",
+                )
                 for button, callback in (
                     (self.go_this, lambda: self.apply(False)),
                     (self.go_all, lambda: self.apply(True)),
@@ -72,6 +91,11 @@ def dialog_type(qt: Any = None) -> type:
                 self.status.setWordWrap(True)
                 root.addWidget(self.status)
                 self.close_button = gui.QPushButton("Close")
+                set_help(
+                    self.close_button,
+                    "Close",
+                    "Close the window without moving more nodes.",
+                )
                 root.addWidget(self.close_button)
                 self.signals.connect(
                     self.close_button.clicked,
@@ -103,7 +127,8 @@ def dialog_type(qt: Any = None) -> type:
                 links.tooltip(self.status, linked)
                 self.status.setText(
                     append_note(
-                        f"Moved {result['nodes']} nodes across {result['occurrences']} occurrences; {result['undo_steps']} Undo steps.",
+                        f"Moved {result['nodes']} nodes across {result['occurrences']} occurrences. "
+                        f"{result['undo_steps']} Undo steps. {result.get('skipped', '')}".strip(),
                         self.pending_disclosure,
                     )
                     + ("\n" + links.result(linked) if linked else "")

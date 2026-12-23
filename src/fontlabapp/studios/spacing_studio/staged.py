@@ -6,7 +6,7 @@ from typing import Any
 
 from PythonQt import QtGui
 
-from fontlabapp.core.scripting import advance_widths_backends, spacing_offset_backends
+from fontlabapp.core.scripting import advance_widths_backends, _native_id, spacing_offset_backends
 from fontlabapp.qt.help import set_help
 
 #: Original button text: the preview button text in the window and the planning method.
@@ -140,7 +140,7 @@ class Staged:
     def targets(self, rows: Any) -> tuple:
         """Stable native layer identities also catch replacement by equal metrics."""
         layers = [self.studio.layer(row.glyph, row.master) for row in rows]
-        return tuple(getattr(layer, "id", id(layer)) for layer in layers)
+        return tuple(_native_id(layer) for layer in layers)
 
     def ready(self) -> bool:
         if not (
@@ -164,7 +164,7 @@ class Staged:
         package, rows, _, targets = self.accepted
         self.request = self.accepted = None
         if (
-            self.studio.package() is not package
+            _native_id(self.studio.package()) != _native_id(package)
             or self.studio.plan(planner, names, **options) != rows
             or self.targets(rows) != targets
         ):

@@ -9,11 +9,12 @@ from fontlabapp.core import linked_metrics as links
 from fontlabapp.core import scripting
 from fontlabapp.fontui.appshell import AppShell
 from fontlabapp.fontui.lifecycle import Owned
+from fontlabapp.masters.layers.writer import plural
 from . import preview as overlays
 from fontlabapp.studios import TabSpec
 from fontlabapp.qt.help import set_help
 from fontlabapp.qt.properties import value
-from fontlabapp.fontui.node_editor.session import NativePlan, PerGlyphPlan
+from fontlabapp.fontui.node_editor.session import NativePlan, PerGlyphPlan, _skip_note
 
 TITLE = "Node Editor"
 OPEN_WINDOWS = []
@@ -150,12 +151,27 @@ class WriteTab(Owned):
         self.shell.set_status("Selection refreshed. Preview Changes before Apply.")
 
     def preview(self):
+        self.preview_view.set_overlay(None)
+        self.details.setText(self.instructions)
         result = self.session.preview()
         before = self.session.accepted
         if not before.bound:
             self.session.discard()
             raise ValueError("Select a glyph layer before previewing nodes.")
-        glyph, layer = next(iter(before.bound.values()))
+        if not result.inserted:
+            self.session.discard()
+            reason = (
+                "No matching nodes in the target layers."
+                if result.skipped
+                else "Select on-curve nodes first."
+            )
+            self.shell.set_status(
+                f"Nothing to change. {reason}" + _skip_note(before.skipped_layers)
+            )
+            return
+        keys = dict.fromkeys(op.layer for op in result.operations)
+        changed = [before.bound[key] for key in keys]
+        glyph, layer = changed[0]
         try:
             self.preview_view.load(str(glyph.name), str(layer.name))
             overlay = overlays.literal(
@@ -166,14 +182,12 @@ class WriteTab(Owned):
             self.session.discard()
             raise
         self.details.setText(
-            f"{result.inserted} inserted nodes, {len(result.skipped)} skipped.\n"
-            + ("No nodes selected.\n" if result.no_selection_message else "")
-            + "\n".join(
-                f"{g.name} · {layer.name}" for g, layer in before.bound.values()
-            )
+            f"{plural(result.inserted, 'node')} to insert, {len(result.skipped)} skipped.\n"
+            + "\n".join(f"{g.name} · {layer.name}" for g, layer in changed)
         )
         self.shell.set_status(
             "Preview ready. Apply changes to the layers listed above."
+            + _skip_note(before.skipped_layers)
         )
 
     def apply(self):
@@ -185,23 +199,22 @@ class WriteTab(Owned):
         self.preview_view.set_overlay(None)
         self.preview_view.refresh()
         linked = result.get("linked", {})
-        if linked:
-            skipped = result.get("skipped", ())
-            count = skipped if isinstance(skipped, int) else len(skipped)
-            summary = (
-                f"Inserted {result['inserted']} nodes."
-                if "inserted" in result
-                else f"Duplicated nodes on {result['layers']} layers."
-            )
-            if count:
-                summary += f" Skipped {count}."
-            if result.get("pending_note"):
-                summary += " " + result["pending_note"]
-            self.shell.set_status(summary + "\n" + links.result(linked))
+        if "inserted" not in result:
+            summary = f"Duplicated nodes on {plural(result['layers'], 'layer')}."
+        elif result["inserted"]:
+            summary = f"Inserted {plural(result['inserted'], 'node')}."
         else:
-            self.shell.set_status(
-                f"Applied: {result}. Use Edit > Undo to undo the operation."
-            )
+            summary = "Nothing to insert. Select nodes first."
+        skipped = result.get("skipped", ())
+        if skipped and ("inserted" in result or not result.get("skipped_layers")):
+            count = skipped if isinstance(skipped, int) else len(skipped)
+            summary += f" Skipped {count}."
+        summary += _skip_note(result.get("skipped_layers", ()))
+        if result.get("pending_note"):
+            summary += " " + result["pending_note"]
+        if linked:
+            summary += "\n" + links.result(linked)
+        self.shell.set_status(summary)
         links.tooltip(self.shell.status, linked)
 
     def close(self):
@@ -242,6 +255,7 @@ class DuplicateTab(PanelOwner):
         self.preview_view.refresh()
 
     def preview(self):
+        self.preview_view.set_overlay(None)
         plan = self.session.preview()
         glyph, layer, edits = plan.work[0]
         try:

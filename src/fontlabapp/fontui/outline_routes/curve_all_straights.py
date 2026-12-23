@@ -161,7 +161,7 @@ class ToolPanel(outline_panel.panel_type()):
 
     def planner(self) -> writer.Planner:
         """Capture the selected editor layers through the public layer-selection API."""
-        captured = layer_selection.capture(monotonic() + 2.0, editing=True)
+        captured = layer_selection.capture(monotonic() + 2.0, editing="outline")
         sources = {}
         for occurrence in captured.occurrences:
             sources.setdefault(occurrence.glyph.name, occurrence.layer)

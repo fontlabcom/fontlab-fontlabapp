@@ -158,6 +158,12 @@ def held_back(planned: dict[str, tuple[Any, list[Change]]], chosen: list[str]) -
     return ""
 
 
+def _locked(layer: Any) -> bool:
+    return getattr(layer, "isLocked", False) or any(
+        getattr(shape, "contentLocked", False) for shape in layer.shapes
+    )
+
+
 @sharing_operation()
 def collect(
     glyphs: Iterable[Any],
@@ -168,6 +174,7 @@ def collect(
     compatible: bool = False,
     all_masters: Iterable[str] = (),
     allow_bases: bool = False,
+    planner_handles_locks: bool = False,
 ) -> Plan:
     """Run `planner` on every chosen layer and return the Plan.
 
@@ -176,6 +183,7 @@ def collect(
     (unless `allow_bases`). FontLab rebuilds those composites and Undo does
     not restore them. With `compatible`, the planner also runs on the other
     masters, and a glyph whose structure edits would differ is held back.
+    Align checks locks per selected item, so it can still move a free shape.
     """
     plan = Plan()
     chosen = list(masters)
@@ -186,18 +194,33 @@ def collect(
             plan.refused.append(glyph.name)
             plan.rows.append((glyph.name, Change("glyph", "", f"skipped: {why}")))
             continue
-        planned: dict[str, tuple[Any, list[Change]]] = {}
+        editable = {}
         for master in every:
             layer = layer_of(glyph, master)
             if layer is None:
                 continue
             if layer.autoLayer:
-                if master in chosen:
-                    plan.skipped.append(f"{glyph.name}/{master}")
-                    note = Change("layer", "", "auto layer, skipped")
-                    plan.rows.append((f"{glyph.name} · {master}", note))
+                reason = "auto layer, skipped"
+            elif not planner_handles_locks and _locked(layer):
+                reason = "locked layer or shape, kept"
+            else:
+                editable[master] = layer
                 continue
-            planned[master] = (layer, planner(glyph, master, layer))
+            if compatible:
+                plan.refused.append(glyph.name)
+                note = Change("glyph", "", f"{master}: {reason}")
+                plan.rows.append((glyph.name, note))
+                editable.clear()
+                break
+            plan.skipped.append(f"{glyph.name}/{master}")
+            note = Change("layer", "", reason)
+            plan.rows.append((f"{glyph.name} · {master}", note))
+        if not editable:
+            continue
+        planned = {
+            master: (layer, planner(glyph, master, layer))
+            for master, layer in editable.items()
+        }
         hold = held_back(planned, chosen) if compatible else ""
         if hold:
             plan.held.append(glyph.name)
@@ -206,6 +229,11 @@ def collect(
                 continue
             layer, changes = planned[master]
             label = f"{glyph.name} · {master}"
+            # Align only targets layers with selected geometry.
+            if planner_handles_locks and changes and layer.isLocked:
+                plan.skipped.append(f"{glyph.name}/{master}")
+                plan.rows.append((label, Change("layer", "", "locked layer, kept")))
+                continue
             if hold:
                 changes = [
                     Change(c.name, c.old, hold) if c.edit is not None else c

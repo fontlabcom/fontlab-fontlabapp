@@ -386,7 +386,7 @@ class GeometryPanel(outline_panel.panel_type()):
 
     def capture_layers(self) -> Any:
         """Capture once per scan or action; never from a control-change preview."""
-        selected = layer_selection.capture(monotonic() + 2, editing=True)
+        selected = layer_selection.capture(monotonic() + 2, editing="outline")
         self.validate_selection(selected)
         self.layer_keys = {(i.glyph.name, i.layer.name) for i in selected.occurrences}
         self.layer_names = list(
@@ -424,7 +424,7 @@ class GeometryPanel(outline_panel.panel_type()):
 
     def options(self) -> dict[str, Any]:
         """Keep automatic dependants outside the editable domain."""
-        return {"compatible": False, "allow_bases": False}
+        return {"compatible": False, "allow_bases": False, "planner_handles_locks": True}
 
     def changes_x(self, edits: list[Any]) -> bool:
         """Whether the planned operation can change horizontal bounds."""

@@ -6,6 +6,7 @@ import sys
 from types import SimpleNamespace as NS
 
 import pytest
+from _outline_fakes import T
 from _studio_qt import assert_tabs_fit, replace_text, studio_qt  # noqa: F401
 from test_studio_outline_doctor import qt_doctor, font, same_small  # noqa: F401
 
@@ -41,6 +42,7 @@ def compatibility(qt_doctor, monkeypatch, request):  # noqa: F811 - imported fix
     for master in package.masters:
         object.__setattr__(package.layer("A", master), "advanceWidth", 600)
         object.__setattr__(package.layer("A", master), "isNull", False)
+        package.layer("A", master).shapes[0].transform = T()
     live = [package]
     canvas = qt_doctor.modules.lifecycle.Owned(None)
     canvas.load = lambda *args: None
@@ -93,7 +95,6 @@ def test_read_tabs_reject_replaced_font_and_stale_counts(compatibility, monkeypa
 
 def test_exact_compatible_conversion_and_staged_discard(compatibility, monkeypatch):
     from test_studio_interpolation_doctor import build_e
-    from _outline_fakes import T
 
     app = compatibility
     app.package.add("E", build_e)
@@ -359,3 +360,35 @@ def test_order_nine_masters_fit_labels_outlines_and_start_nodes(compatibility):
     with Painter(image) as painter:
         view.draw(painter)
     assert image.rect().contains(dots[-1][0].toPoint())
+
+
+def test_mismatched_counts_disable_apply_and_name_glyph(compatibility):
+    app = compatibility
+    app.package.layer("A", "Bold").shapes[0].contours.pop()
+    app.shell.tabs.setCurrentIndex(1)
+    replace_text(app.shell.compatible_tab.glyphs_field, "A")
+    app.shell.preview_button.click()
+    status = app.shell.status.text()
+    assert (
+        "Nothing to change." in status
+        and "A" in status
+        and "contour counts differ" in status
+    )
+    assert not app.shell.apply_button.isEnabled()
+
+
+@pytest.mark.parametrize("flag", ["isLocked", "autoLayer"])
+def test_make_compatible_skips_glyph_if_other_master_unwritable(compatibility, flag):
+    from test_studio_interpolation_doctor import build_e
+
+    app = compatibility
+    app.package.add("E", build_e)
+    for master in app.package.masters:
+        object.__setattr__(app.package.layer("E", master), "isNull", False)
+        app.package.layer("E", master).shapes[0].transform = T()
+    object.__setattr__(app.package.layer("E", "Bold"), flag, True)
+    tab = app.shell.compatible_tab
+    tab.all_masters.setChecked(False)
+    replace_text(tab.glyphs_field, "E")
+    tab.preview_changes()
+    assert not tab.ready() and "E" in tab.studio.status and "Bold" in tab.studio.status

@@ -66,7 +66,10 @@ def panel(monkeypatch):
 
 
 def test_default_original_actions_keep_amount_and_window_open(panel):
+    from fontlabapp.qt.help import missing_help
+
     dialog, backend, _app = panel
+    assert not missing_help(dialog)
     assert dialog.amount.text() == "10" and dialog.go_this.isDefault()
     assert dialog.windowTitle() == "Raise ascender" and not dialog.isModal()
     assert dialog.windowFlags() & C.Qt.WindowType_Mask == C.Qt.Tool

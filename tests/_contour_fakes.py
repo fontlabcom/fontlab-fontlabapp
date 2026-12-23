@@ -12,6 +12,35 @@ test can prove a read-only path wrote nothing.
 from types import SimpleNamespace
 
 
+class Native:
+    """Different Python wrappers share one native object's state and ID."""
+
+    def __new__(cls, *args, **kwargs):
+        item = super().__new__(cls)
+        object.__setattr__(item, "id", id(item.__dict__))
+        return item
+
+    def fresh(self):
+        wrapper = object.__new__(type(self))
+        object.__setattr__(wrapper, "__dict__", self.__dict__)
+        return wrapper
+
+    def __eq__(self, other):
+        return type(self) is type(other) and self.id == other.id
+
+    def __hash__(self):
+        return hash(self.id)
+
+
+class NativeList(list):
+    def __iter__(self):
+        return (item.fresh() for item in super().__iter__())
+
+    def __getitem__(self, index):
+        item = super().__getitem__(index)
+        return [v.fresh() for v in item] if isinstance(index, slice) else item.fresh()
+
+
 class Point:
     def __init__(self, x, y):
         self._x, self._y = x, y
@@ -23,7 +52,7 @@ class Point:
         return self._y
 
 
-class NNode:
+class NNode(Native):
     def __init__(
         self, x, y, on=True, smooth=False, selected=False, log=None, rounding=False
     ):
@@ -48,7 +77,7 @@ class NNode:
         return self.on
 
 
-class NContour:
+class NContour(Native):
     def __init__(self, nodes, closed=True, tt=False, log=None):
         self._nodes, self.closed, self.isTT, self.transform, self.log = (
             list(nodes),
@@ -59,18 +88,18 @@ class NContour:
         )
 
     def nodes(self):
-        return list(self._nodes)
+        return [node.fresh() for node in self._nodes]
 
     def removeAt(self, index):
         self.log.append(("remove", index))
         del self._nodes[index]
 
 
-class NShape:
+class NShape(Native):
     def __init__(self, contours=(), *, component=False, locked=False, refs=1, selected=False, box=None,
                  transform=None, log=None):  # fmt: skip
         self.contours, self.isComponent, self.contentLocked = (
-            list(contours),
+            NativeList(contours),
             component,
             locked,
         )
@@ -113,7 +142,7 @@ class Box:
         return self._v[3]
 
 
-class Pin:
+class Pin(Native):
     def __init__(self, name, x, y, log):
         object.__setattr__(self, "name", name)
         object.__setattr__(self, "point", Point(x, y))
@@ -124,14 +153,14 @@ class Pin:
         object.__setattr__(self, key, Point(value.x(), value.y()))
 
 
-class NLayer:
+class NLayer(Native):
     def __init__(self, glyph, master, shapes, anchors=(), advance=500, log=None, *, hinted=False, auto=False,
                  locked=False):  # fmt: skip
         object.__setattr__(self, "log", log)
-        for key, value in (("glyph", glyph), ("master", master), ("shapes", list(shapes)), ("autoLayer", auto),
+        for key, value in (("glyph", glyph), ("master", master), ("name", master), ("shapes", NativeList(shapes)), ("autoLayer", auto),
                            ("hasHints", hinted), ("isLocked", locked), ("advanceWidth", advance)):  # fmt: skip
             object.__setattr__(self, key, value)
-        object.__setattr__(self, "anchors", [Pin(n, x, y, log) for n, x, y in anchors])
+        object.__setattr__(self, "anchors", NativeList(Pin(n, x, y, log) for n, x, y in anchors))
 
         object.__setattr__(self, "_left", min((n.x for n in self.nodes()), default=0))
 
@@ -192,15 +221,20 @@ def curve(log, selected=(0,)):
     return NContour(nodes, log=log)
 
 
-class Glyph:
+class Glyph(Native):
     def __init__(self, name, layers):
         self.name, self.isNull, self._layers = name, False, layers
 
     def findLayer(self, master):
-        return self._layers.get(master)
+        layer = self._layers.get(master)
+        return layer.fresh() if layer is not None else None
+
+    @property
+    def layers(self):
+        return [layer.fresh() for layer in self._layers.values()]
 
 
-class Package:
+class Package(Native):
     def __init__(self, masters=("Regular", "Bold"), current="Regular", angles=None):
         self.log, self.masters, self.master, self.glyphs = (
             [],
@@ -230,7 +264,8 @@ class Package:
         return self.glyphs[name]
 
     def findName(self, name):
-        return self.glyphs.get(name)
+        glyph = self.glyphs.get(name)
+        return glyph.fresh() if glyph is not None else None
 
     def layer(self, name, master="Regular"):
         return self.glyphs[name].findLayer(master)
@@ -255,7 +290,7 @@ class Shell:
         )
 
     def package(self):
-        return self.pkg
+        return self.pkg.fresh() if self.pkg is not None else None
 
     def set_status(self, text):
         self.statuses.append(text)

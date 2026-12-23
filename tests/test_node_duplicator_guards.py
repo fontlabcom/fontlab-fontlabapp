@@ -2,11 +2,12 @@
 """Current writer safety rules over the actual literal Node Duplicator boundary."""
 
 from types import SimpleNamespace as NS
+from time import monotonic
 
 import pytest
 
 from test_node_duplicator_native import host
-from fontlabapp.contours.nodes.duplicator.native import execute
+from fontlabapp.contours.nodes.duplicator.native import capture, execute
 from fontlabapp.contours.nodes.duplicator._write import WriteError
 
 
@@ -90,6 +91,53 @@ def test_execute_when_all_owners_in_canvas_then_complete_original_scope_is_allow
     ]
     result = execute("all", native=native, qt=qt, provider=provider, report=False)
     assert result["inserted"] == 2 and len(notifications) == 1
+
+
+@pytest.mark.parametrize("protected", ["layer", "shape", "auto"])
+def test_all_skips_protected_owners_without_notifying_them(protected):
+    _, native, qt, calls, contour, provider, first, second = canvas_host()
+    layer = second.layers[0]
+    layer.isLocked = protected == "layer"
+    layer.autoLayer = protected == "auto"
+    layer.shapes[0].contentLocked = protected == "shape"
+    if layer.autoLayer:
+        layer.shapes[0].shapeData.builder = NS(isNull=False)
+    result = execute("all", native=native, qt=qt, provider=provider, report=False)
+    assert "b/Regular" in result["skipped_layers"]
+    assert len(contour.nodes()) == 2 and len(calls) == 1
+    assert not layer.events and not second.events and first.events
+
+
+@pytest.mark.parametrize("auto", [False, True])
+def test_all_keeps_protected_reference_and_rejects_stale_preview(auto):
+    _, native, qt, calls, contour, provider, first, second = canvas_host()
+    canvas = native.flWorkspace.instance().getActiveCanvas()
+    canvas.textBlocks = lambda: [
+        NS(glyphsCount=lambda: 2, getGlyphAt=lambda i: NS(glyph=[first, second][i]))
+    ]
+    second.layers[0].shapes[0].contours[0].nodes()[0].nodeState &= ~32
+    expected = capture("all", monotonic() + 2, native, provider)
+    first.layers[0].isLocked = not auto
+    first.layers[0].autoLayer = auto
+    if auto:
+        first.layers[0].shapes[0].shapeData.builder = NS(isNull=False)
+    with pytest.raises(ValueError, match="preview changed"):
+        execute("all", native=native, qt=qt, provider=provider, expected=expected)
+    assert not calls
+    result = execute("all", native=native, qt=qt, provider=provider, report=False)
+    assert result["skipped_layers"] == ("a/Regular",)
+    assert len(contour.nodes()) == 1 and not first.events
+    assert result["inserted"] == 1 and second.events and len(calls) == 1
+
+
+@pytest.mark.parametrize("mode", ["current", "handles", "all"])
+def test_when_all_targets_protected_then_refuse_with_names(mode):
+    _, native, qt, calls, contour, provider, first, second = canvas_host()
+    first.layers[0].isLocked = second.layers[0].isLocked = True
+    with pytest.raises(ValueError, match="a/Regular") as error:
+        execute(mode, native=native, qt=qt, provider=provider, report=False)
+    assert ("b/Regular" in str(error.value)) == (mode == "all")
+    assert len(contour.nodes()) == 1 and not calls
 
 
 @pytest.mark.parametrize("field", ["layer_note", "shape_name", "shape_note"])

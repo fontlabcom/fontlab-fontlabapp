@@ -9,7 +9,7 @@ from typing import Any
 from PythonQt import QtCore, QtGui
 
 import fontlabapp.fontui as fontui
-from fontlabapp.core.scripting import ATTACHED_HELP
+from fontlabapp.core.scripting import ATTACHED_HELP, _native_id
 from fontlabapp.qt.help import set_help
 from fontlabapp.qt.polish import fit_columns
 from fontlabapp.qt.properties import value
@@ -66,7 +66,7 @@ class OutlineTask(Owned):
                                 key = (
                                     glyph.name,
                                     master,
-                                    getattr(layer, "id", id(layer)),
+                                    _native_id(layer),
                                 )
                                 self.table.item(row, 0).setData(QtCore.Qt.UserRole, key)
                 self.table.setSortingEnabled(True)
@@ -123,7 +123,7 @@ class OutlineTask(Owned):
 
     def signature(self) -> tuple:
         package, glyphs = self.panel.live_glyphs()
-        if package is not self.studio.package():
+        if package is None or _native_id(package) != _native_id(self.studio.package()):
             raise ValueError("The active font changed. Reopen the studio.")
         chosen = list(self.panel.chosen_masters())
         masters = list(dict.fromkeys([*chosen, *self.panel.masters]))
@@ -161,8 +161,8 @@ class OutlineTask(Owned):
                     (
                         glyph.name,
                         master,
-                        getattr(glyph, "id", id(glyph)),
-                        getattr(layer, "id", id(layer)),
+                        _native_id(glyph),
+                        _native_id(layer),
                         bool(layer.autoLayer),
                         snapshot(layer),
                         raw,
@@ -220,7 +220,7 @@ class OutlineTask(Owned):
             if key is not None:
                 name, master, identity = key
                 layer = self.studio.layer(name, master)
-                if getattr(layer, "id", id(layer)) != identity:
+                if _native_id(layer) != identity:
                     raise ValueError("The layer changed. Preview again.")
                 self.studio.preview.load(name, master)
         except (ValueError, RuntimeError) as error:

@@ -30,8 +30,8 @@ def test_literal_preview_matches_planned_topology_without_mutating_source():
 
 @pytest.mark.parametrize("handles,count", [(False, 2), (True, 4)])
 def test_per_glyph_preview_keeps_component_contours_outside_scope(handles, count):
-    contour = object()
-    layer = NS(shapes=[NS(isComponent=True), NS(isComponent=False, contours=[contour])])
+    contour = NS(id=42)
+    layer = NS(shapes=[NS(isComponent=True), NS(isComponent=False, contours=[NS(id=42)])])
     data = GlyphData("a", "Regular", contours=(Contour((Point(1, 2, "move"),)),))
     overlay = per_glyph(data, layer, [(contour, (0,), handles)])
     assert len(overlay.contours[0].points) == count
