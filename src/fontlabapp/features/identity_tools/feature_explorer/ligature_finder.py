@@ -27,13 +27,12 @@ Benefit:
 from collections.abc import Iterable
 from typing import Any
 
-from fontlabapp.features.identity_tools import prepare
+from fontlabapp.features.identity_tools import PROOF_PAIRS, prepare
 from fontlabapp.qt.help import set_help
 import fontlabapp as ap
 from fontlabapp.features.identity_tools.table import fill
 from fontlabapp.core.scripting import (
     features_dialog_type,
-    show_script_dialog,
 )
 from fontlabapp.features.code import safe_name
 
@@ -97,6 +96,7 @@ def liga_text(rows: list[tuple[str, str, str]]) -> str:
 
 
 class Dialog(FeaturesDialog):
+    uses_page = True
     fill = fill
 
     def __init__(self, parent: Any = None) -> None:
@@ -116,10 +116,12 @@ class Dialog(FeaturesDialog):
         self.table = self.make_table(
             ["Ligature glyph", "Input glyphs", "Recipe status"]
         )
-        root.addWidget(self.table, 1)
+        lists = QtGui.QHBoxLayout()
+        lists.addWidget(self.table, 1)
+        root.addLayout(lists, 1)
         self.code = QtGui.QPlainTextEdit()
         self.code.setReadOnly(True)
-        root.addWidget(self.code, 1)
+        lists.addWidget(self.code, 1)
         set_help(
             self.search,
             "Filter ligatures",
@@ -165,10 +167,10 @@ class Dialog(FeaturesDialog):
 
     def proof_text(self) -> str:
         """Compare valid component sequences and their ligature glyphs."""
+        ready = [row for row in self.rows if row[2] == "Ready"][:PROOF_PAIRS]
         return "".join(
             "/" + name
-            for glyph, inputs, state in self.rows
-            if state == "Ready"
+            for glyph, inputs, _ in ready
             for name in [*inputs.split(), glyph]
         )
 
@@ -180,5 +182,7 @@ class Dialog(FeaturesDialog):
 
 
 def main() -> Any:
-    """Replace this tool through the shared owned-window registry."""
-    return show_script_dialog(Dialog, KEY)
+    """Open the studio at this tool."""
+    from fontlabapp.studios.feature_explorer.app import show
+
+    return show(tab="Ligature Finder")

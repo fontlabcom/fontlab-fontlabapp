@@ -34,13 +34,13 @@ from typing import Any
 
 import PythonQt as qt
 from fontlabapp.qt.help import set_help
+from fontlabapp.qt.properties import value as qt_value
 from fontlabapp.core.scripting import (
     names_dialog_type,
     names_font_glyphs,
     names_muted,
     names_selected_names,
     names_snapshot_refresh,
-    show_script_dialog,
 )
 
 import fontlab  # noqa: F401 - retained public native handle
@@ -107,6 +107,8 @@ muted = names_muted
 
 
 class CasePairs(names_dialog_type()):
+    uses_page = True
+
     def __init__(self, parent: Any = None) -> None:
         """Build original controls; refresh once and retain only owned resources."""
         super().__init__(parent, TITLE, KEY)
@@ -114,8 +116,7 @@ class CasePairs(names_dialog_type()):
         root = self.root
 
         self.table = self.make_table(["Glyph", "Counterpart", "How"])
-        self.table.setFocusPolicy(QtCore.Qt.NoFocus)
-        self.table.setSelectionMode(QtGui.QAbstractItemView.NoSelection)
+        self.page.view_only(self.table)
         self.table.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAsNeeded)
         self.table.horizontalHeader().setStretchLastSection(True)
         set_help(
@@ -123,27 +124,16 @@ class CasePairs(names_dialog_type()):
             "Case pairs",
             "Shows the other case of each selected glyph’s first code point. Unencoded alternates try the same suffix on the matching base. Multi-letter results are skipped.",
         )
-        root.addWidget(self.table, 1)
         self.keep = QtGui.QCheckBox("Keep originals")
         root.addWidget(self.keep)
+        root.addWidget(self.table, 1)
         set_help(
             self.keep,
             "Keep originals",
             "Selects both the original glyphs and their case partners. Otherwise only the partners stay selected.",
         )
 
-        footer = QtGui.QHBoxLayout()
-        self.status = QtGui.QLabel()
-        self.status.setStyleSheet(f"color: {muted(self)};")
-        footer.addWidget(self.status, 1)
-        self.reload_button = QtGui.QPushButton("Refresh")
-        self.close_button = QtGui.QPushButton("Close")
-        self.select_button = QtGui.QPushButton("Select counterparts")
-        self.select_button.setDefault(True)
-        footer.addWidget(self.reload_button)
-        footer.addWidget(self.close_button)
-        footer.addWidget(self.select_button)
-        root.addLayout(footer)
+        self.select_button = self.apply_button
 
         self._connect(self.reload_button.clicked, lambda *a: self.reload())
         self._connect(self.select_button.clicked, lambda *a: self.select_counterparts())
@@ -162,17 +152,6 @@ class CasePairs(names_dialog_type()):
                 (name, *counterpart(name, codes_of, by_code)) for name in self.selection
             ]
             found = [p for p in self.pairs if p[1]]
-            if not glyphs:
-                self.subtitle.setText("Open a font first.")
-            elif not self.selection:
-                self.subtitle.setText(
-                    "Select glyphs in the Font window, then click Refresh.",
-                )
-            else:
-                self.subtitle.setText(
-                    f"{len(found)} of {len(self.selection)} selected glyphs have a case counterpart "
-                    "in this font.",
-                )
             accent = QtGui.QColor(self.palette.color(QtGui.QPalette.Link))
             self.table.setRowCount(len(self.pairs))
             for row, (name, partner, how) in enumerate(self.pairs):
@@ -185,10 +164,21 @@ class CasePairs(names_dialog_type()):
                     self.table.setItem(row, column, item)
             self.select_button.setEnabled(bool(found))
             self.status.setText(
-                f"{len(found)} counterpart{'s' if len(found) != 1 else ''}"
+                "Open a font first."
+                if not glyphs
+                else "Select glyphs in the Font window, then click Refresh."
+                if not self.selection
+                else f"{len(found)} of {len(self.selection)} selected glyphs have a case counterpart in this font."
             )
         finally:
             self.table.setSortingEnabled(True)
+
+    def proof_text(self, limit: int) -> str:
+        """The glyph and its partner in the chosen row, else the first pairs."""
+        item = self.table.item(self.table.currentRow(), 0)
+        name = None if item is None else qt_value(item, "text")
+        shown = [pair for pair in self.pairs if pair[0] == name] or self.pairs[:limit]
+        return "".join("/" + n for pair in shown for n in pair[:2] if n)
 
     def select_counterparts(self) -> None:
         """Select mapped partners; optionally retain the originally scanned glyphs."""
@@ -204,8 +194,10 @@ class CasePairs(names_dialog_type()):
 
 
 def main() -> Any:
-    """Open or replace this owned modeless Names panel."""
-    return show_script_dialog(CasePairs, KEY)
+    """Open Character Consistency at Case Pairs."""
+    from fontlabapp.studios.character_consistency.app import show
+
+    return show(tab=TITLE)
 
 
 if __name__ == "__main__":

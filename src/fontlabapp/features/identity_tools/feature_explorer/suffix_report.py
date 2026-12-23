@@ -29,13 +29,12 @@ import re
 from collections.abc import Iterable
 from typing import Any
 
-from fontlabapp.features.identity_tools import prepare
+from fontlabapp.features.identity_tools import PROOF_PAIRS, prepare
 from fontlabapp.qt.help import set_help
 import fontlabapp as ap
 from fontlabapp.features.identity_tools.table import fill, selected_row
 from fontlabapp.core.scripting import (
     features_dialog_type,
-    show_script_dialog,
 )
 from fontlabapp.features.code import (
     feature_text,
@@ -121,6 +120,7 @@ def run(names: Iterable[str]) -> list[tuple[str, int, int, str]]:
 
 
 class Dialog(FeaturesDialog):
+    uses_page = True
     fill = fill
 
     def __init__(self, parent: Any = None) -> None:
@@ -135,13 +135,15 @@ class Dialog(FeaturesDialog):
             "Copies the suggested feature code for this suffix. Review and compile it in the Features panel.",
         )
         self.table = self.make_table(["Suffix", "Glyphs", "With base", "Suggested tag"])
-        root.addWidget(self.table, 1)
+        lists = QtGui.QHBoxLayout()
+        lists.addWidget(self.table, 1)
+        root.addLayout(lists, 1)
         self.code = QtGui.QPlainTextEdit()
         mono = QtGui.QFont("Menlo")
         mono.setStyleHint(QtGui.QFont.Monospace)
         self.code.setFont(mono)
         self.code.setReadOnly(True)
-        root.addWidget(self.code, 1)
+        lists.addWidget(self.code, 1)
         set_help(
             self.table,
             "Glyph suffixes",
@@ -192,7 +194,7 @@ class Dialog(FeaturesDialog):
         """Compare the base/alternate pairs of the selected suffix."""
         row = selected_row(self)
         pairs = suffix_pairs(self.names, self.rows[row][0]) if row >= 0 else []
-        return "".join("/" + name for pair in pairs for name in pair)
+        return "".join("/" + name for pair in pairs[:PROOF_PAIRS] for name in pair)
 
     def apply(self) -> None:
         """Perform the selected original tool action on its valid preview."""
@@ -202,5 +204,7 @@ class Dialog(FeaturesDialog):
 
 
 def main() -> Any:
-    """Replace this tool through the shared owned-window registry."""
-    return show_script_dialog(Dialog, KEY)
+    """Open the studio at this tool."""
+    from fontlabapp.studios.feature_explorer.app import show
+
+    return show(tab="Suffix Report")

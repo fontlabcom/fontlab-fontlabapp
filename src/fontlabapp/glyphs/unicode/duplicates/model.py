@@ -101,7 +101,6 @@ def plan(facts: Snapshot, removals: list[tuple[str, int]]) -> tuple:
 
 def show() -> object:
     """Open the complete writer lazily through Fly or directly inside FontLab."""
-    from fontlabapp.glyphs.unicode.duplicates.ui import dialog_type
-    from fontlabapp.core.scripting import show_script_dialog
+    from fontlabapp.studios.glyph_identity.app import show as show_studio
 
-    return show_script_dialog(dialog_type(), KEY)
+    return show_studio(tab="Duplicate Unicodes")

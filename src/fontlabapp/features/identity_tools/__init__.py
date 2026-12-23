@@ -3,6 +3,9 @@
 
 from typing import Any
 
+#: The preview text shows this many base and alternate pairs of a longer plan.
+PROOF_PAIRS = 30
+
 
 def prepare(panel: Any, action: str, action_help: str) -> Any:
     """Set up the inherited Font Info controls before adding the feature views."""

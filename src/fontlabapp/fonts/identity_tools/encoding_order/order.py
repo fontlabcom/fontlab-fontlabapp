@@ -37,7 +37,6 @@ from fontlabapp.core.scripting import (
     close_script_dialog,
     current_package,
     font_info_dialog_type,
-    show_script_dialog,
 )
 
 
@@ -47,6 +46,7 @@ fontlab = ap.fontlab
 QtCore, QtGui = qt.QtCore, qt.QtGui
 
 TITLE = "Glyph Order Preview & Export"
+TAB = "Glyph Order Preview and Export"
 KEY = "fontinfo_glyph_order_tool"
 
 
@@ -460,6 +460,8 @@ FontInfoDialog = font_info_dialog_type()
 
 
 class Dialog(FontInfoDialog):
+    uses_page = True
+
     def __init__(self, parent: Any = None) -> None:
         """Open the shared Font Info panel with this tool's controls and preview."""
         FontInfoDialog.__init__(
@@ -473,6 +475,7 @@ class Dialog(FontInfoDialog):
     def closeEvent(self, event: Any) -> None:
         """Disconnect owned slots and destroy this modeless dialog on close."""
         self._preview_valid = False
+        self.page.close()
         close_script_dialog(
             self,
             event,
@@ -499,11 +502,20 @@ class Dialog(FontInfoDialog):
         set_help(
             self.table,
             "Glyph order",
-            "Compare the current index with each glyph’s position in the export. Sorting a column changes only the view. Select a row to preview that glyph.",
+            "Compare the current index with each glyph’s position in the export. Sorting a column changes only the view. Select a row to preview the new order from that glyph on.",
         )
         self.apply_button.setText("Export order…")
         self._connect(self.mode.currentIndexChanged, lambda *a: self.refresh())
         self.records = glyph_records(self.package) if self.package else []
+
+    def proof_text(self, limit: int) -> str:
+        """The new order from the chosen row on; empty until the user chooses a row."""
+        item = self.table.item(self.table.currentRow(), 0)
+        if item is None:
+            return ""
+        order = self.last_result["order"]
+        start = order.index(str(value(item, "text")))
+        return "".join("/" + name for name in order[start : start + limit])
 
     def refresh(self) -> None:
         """Validate and display a complete preview before enabling Apply."""
@@ -578,8 +590,10 @@ def panel_type() -> type:
 
 
 def main() -> Any:
-    """Replace this tool's owned dialog using the shared script registry."""
-    return show_script_dialog(Dialog, KEY)
+    """Open Encoding and Order at this tool."""
+    from fontlabapp.studios.encoding_order.app import show
+
+    return show(tab=TAB)
 
 
 if __name__ == "__main__":

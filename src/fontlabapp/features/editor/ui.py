@@ -16,7 +16,11 @@ QtCore, QtGui = _native("PythonQt").QtCore, _native("PythonQt").QtGui
 
 
 class FeaturesDialog(FontInfoDialog):
-    """Reuse the proven panel lifecycle with each tool's original content."""
+    """Reuse the proven panel lifecycle with each tool's original content.
+
+    ``uses_page = True`` puts a subclass on a ``DialogPage``; without it the panel
+    keeps its own status, Close and Apply, for a tool that opens alone.
+    """
 
     def safe(self, action: Any) -> Any:
         """Invalidate both Apply and independently copyable previews on failure."""
@@ -29,13 +33,15 @@ class FeaturesDialog(FontInfoDialog):
             self.apply_button.setEnabled(False)
 
     def prepare(self) -> Any:
-        """Create a content layout before the shared footer for tool controls."""
+        """Return the layout for the tool's controls: ``process`` on a page."""
         self.font_data = _native("fontlab").CurrentFont() if self.package else None
         self.names = (
             sorted(g.name for g in self.font_data.glyphs) if self.font_data else []
         )
         self.last_result = None
         self.table.hide()
+        if self.uses_page:
+            return self.page.process
         self.setMinimumWidth(640)
         self.resize(780, 620)
         body = QtGui.QVBoxLayout()
@@ -59,7 +65,7 @@ class FeaturesDialog(FontInfoDialog):
         table.horizontalHeader().setSectionResizeMode(
             0, QtGui.QHeaderView.ResizeToContents
         )
-        return table
+        return self.page.view_only(table) if self.uses_page else table
 
     def fill(self, rows: list[tuple]) -> None:
         """Retain original rows and render numeric counts with right alignment."""

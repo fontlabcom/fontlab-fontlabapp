@@ -29,7 +29,7 @@ class Panel(SelectByMark):
         self.mode = QtGui.QComboBox()
         self.mode.addItems(["Choose marks", "Other colours"])
         self.mode.setCurrentIndex(int(other))
-        self.root.insertWidget(0, self.mode)
+        self.options.insertWidget(0, self.mode)
         set_help(
             self.mode,
             "Select by mark",
@@ -55,9 +55,14 @@ class Panel(SelectByMark):
 
     def switch(self, *args: Any) -> None:
         other = self.other()
-        for widget in (self.table, self.subtitle, self.add, self.status):
+        for widget in (self.table, self.add):
             widget.setVisible(not other)
         self.candidates.setVisible(other)
+        self.status.setText(
+            "Adds visible glyphs with other mark colours to the selection."
+            if other
+            else f"{len(self.groups)} mark value{'s' if len(self.groups) != 1 else ''}"
+        )
         # Revisiting a preview must not silently replace its selection.
         if other and self.package_id is None:
             if current_package() is None:
@@ -66,6 +71,13 @@ class Panel(SelectByMark):
                 )
             else:
                 self.refresh()
+
+    def proof_names(self) -> list[str]:
+        """The glyphs for the preview: of the chosen rows, or the other colours."""
+        if self.other():
+            indices = set(plan(self.before)) if self.before else ()
+            return [glyph.name for glyph in self.before if glyph.index in indices]
+        return self.names_of(self.chosen_rows() or [0])
 
     def refresh(self) -> None:
         if not self.other():

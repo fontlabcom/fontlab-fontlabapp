@@ -205,6 +205,8 @@ def panel_type() -> type:
     class AlternatesPanel(scripting.features_dialog_type()):
         """Reuse shared binding, guarded signals and disconnect-on-close logic."""
 
+        uses_page = True
+
         def __init__(self, parent: Any = None) -> None:
             """Bind one owned panel to the font that was current on opening."""
             super().__init__(
@@ -222,17 +224,21 @@ def panel_type() -> type:
                 "Writes the generated feature for the whole font in one Undo step. Compile it in the Features panel.",
             )
             self.source_edit = gui.QPlainTextEdit()
-            self.source_edit.setMaximumHeight(80)
+            source_label = gui.QLabel("Bases and alternates")
+            self.page.inputs.addWidget(source_label)
             set_help(
                 self.source_edit,
                 "Base glyphs and alternates",
                 "Enter each base once, followed by its alternate glyph names, separated by spaces. Use a new line for each base.",
+                label=source_label,
             )
             self.source_edit.setPlaceholderText("a a.ss01 a.ss02\nb b.ss01 b.ss02")
-            body.addWidget(self.source_edit)
-            grid = gui.QGridLayout()
+            self.page.inputs.addWidget(self.source_edit, 1)
+            grid, rare = gui.QHBoxLayout(), gui.QGridLayout()
             self.option_edits = {}
             body.addLayout(grid)
+            self.page.extras.addLayout(rare)
+            self.page.extras.addStretch(1)
             defaults = [
                 (
                     "Feature",
@@ -274,21 +280,16 @@ def panel_type() -> type:
                 field = gui.QLineEdit(value)
                 self.option_edits[label] = field
                 caption = gui.QLabel(label)
-                row, column = divmod(index, 3)
-                grid.addWidget(caption, row, column * 2)
-                if label != "Categories":
+                if label in ("Feature", "Lines", "Sequence"):
                     field.setMaximumWidth(76)
-                grid.addWidget(
-                    field, row, column * 2 + 1, 1, 5 if label == "Categories" else 1
-                )
+                    grid.addWidget(caption)
+                    grid.addWidget(field)
+                else:
+                    rare.addWidget(caption, index, 0)
+                    rare.addWidget(field, index, 1)
                 set_help(field, label, help_text, label=caption)
                 self._connect(field.textChanged, lambda *a: self.invalidate_preview())
-            self.preview_button = gui.QPushButton("Preview")
-            set_help(
-                self.preview_button,
-                "Preview",
-                "Generates contextual alternates and compares them with the existing feature code.",
-            )
+            grid.addStretch(1)
             previews = gui.QHBoxLayout()
             old_column, new_column = gui.QVBoxLayout(), gui.QVBoxLayout()
             self.existing_label = gui.QLabel("Existing feature")
@@ -330,15 +331,8 @@ def panel_type() -> type:
                 "Copy feature",
                 "Copies the complete generated feature without changing the font.",
             )
-            actions = gui.QHBoxLayout()
-            actions.addWidget(self.replace_check)
-            actions.addWidget(self.preview_button)
-            actions.addWidget(self.copy_button)
-            body.addLayout(actions)
+            body.addWidget(self.replace_check)
             self._connect(self.copy_button.clicked, lambda *a: self.copy_preview())
-            self._connect(
-                self.preview_button.clicked, lambda *a: self.preview_changes()
-            )
             self._connect(
                 self.source_edit.textChanged, lambda *a: self.invalidate_preview()
             )
@@ -487,11 +481,11 @@ def panel_type() -> type:
 
 
 def main() -> Any:
-    """Replace this tool's panel through the shared lifetime registry."""
-    import fontlabapp.core.scripting as scripting  # noqa: PLR0402
+    """Open Feature Authoring at this tool."""
+    from fontlabapp.studios.feature_authoring.app import show
 
     try:
-        return scripting.show_script_dialog(panel_type(), KEY)
+        return show(tab="Generate Random Alternates Feature")
     except (ValueError, RuntimeError, TimeoutError) as error:
         print(f"{TITLE}: {error}")
         return None

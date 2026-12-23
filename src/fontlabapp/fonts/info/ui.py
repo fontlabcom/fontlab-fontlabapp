@@ -22,9 +22,16 @@ QtCore, QtGui = _native("PythonQt").QtCore, _native("PythonQt").QtGui
 
 
 class FontInfoDialog(QtGui.QDialog):
-    """The existing six-tool dialog shell with guarded preview safety methods."""
+    """The existing six-tool dialog shell with guarded preview safety methods.
+
+    ``uses_page = True`` gives a subclass a ``DialogPage`` as ``self.page``: the form
+    and the table are in its ``process`` area, and the status and buttons in the
+    action bar.
+    """
 
     MASTER_BOUND: bool = False
+    uses_page = False
+    page: Any = None
 
     def __init__(
         self, parent: Any = None, *, title: str, subtitle: str, key: str
@@ -49,21 +56,26 @@ class FontInfoDialog(QtGui.QDialog):
         self.setStyleSheet(
             f"QAbstractSpinBox, QAbstractItemView {{ color: {ink.name()} }}",
         )
-        self.setMinimumWidth(700)
-        root = QtGui.QVBoxLayout(self)
-        root.setContentsMargins(20, 18, 20, 16)
-        root.setSpacing(12)
-        heading = QtGui.QLabel(title)
-        face = heading.font
-        face.setPointSizeF(face.pointSizeF() * 1.35)
-        face.setBold(True)
-        heading.setFont(face)
-        root.addWidget(heading)
-        self.subtitle = QtGui.QLabel(
-            subtitle if self.package else "Open a font, then reopen this tool.",
-        )
-        self.subtitle.setWordWrap(True)
-        root.addWidget(self.subtitle)
+        if self.uses_page:
+            from fontlabapp.fontui.dialog_page import DialogPage
+
+            root = DialogPage(self).process
+        else:
+            self.setMinimumWidth(700)
+            root = QtGui.QVBoxLayout(self)
+            root.setContentsMargins(20, 18, 20, 16)
+            root.setSpacing(12)
+            heading = QtGui.QLabel(title)
+            face = heading.font
+            face.setPointSizeF(face.pointSizeF() * 1.35)
+            face.setBold(True)
+            heading.setFont(face)
+            root.addWidget(heading)
+            self.subtitle = QtGui.QLabel(
+                subtitle if self.package else "Open a font, then reopen this tool.",
+            )
+            self.subtitle.setWordWrap(True)
+            root.addWidget(self.subtitle)
         self.form = QtGui.QGridLayout()
         root.addLayout(self.form)
         self.table = QtGui.QTableWidget()
@@ -74,9 +86,25 @@ class FontInfoDialog(QtGui.QDialog):
         self.table.setSelectionMode(QtGui.QAbstractItemView.NoSelection)
         self.table.setFocusPolicy(QtCore.Qt.NoFocus)
         self.table.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
-        self.table.setMinimumHeight(230)
         root.addWidget(self.table, 1)
         self.content = root
+        if self.uses_page:
+            self.page.view_only(self.table)
+            self.table.setMinimumWidth(480)
+            self.table.horizontalHeader().setStretchLastSection(True)
+        else:
+            self.table.setMinimumHeight(230)
+            self._footer(root)
+        self._connect(self.close_button.clicked, lambda *a: self.close())
+        self._connect(self.apply_button.clicked, lambda *a: self.apply())
+        self.apply_button.setEnabled(self.package is not None)
+        self._completion_lifetime = install(self, key)
+        self.safe(lambda: (self.setup(), self.refresh()))
+        if self.uses_page and self.package is None:
+            self.status.setText("Open a font first.")
+
+    def _footer(self, root: Any) -> None:
+        """The status line and the buttons of a dialog without a page."""
         self.status = QtGui.QLabel("")
         self.status.setWordWrap(True)
         muted = QtGui.QColor(
@@ -94,11 +122,6 @@ class FontInfoDialog(QtGui.QDialog):
         footer.addWidget(self.close_button)
         footer.addWidget(self.apply_button)
         root.addLayout(footer)
-        self._connect(self.close_button.clicked, lambda *a: self.close())
-        self._connect(self.apply_button.clicked, lambda *a: self.apply())
-        self.apply_button.setEnabled(self.package is not None)
-        self._completion_lifetime = install(self, key)
-        self.safe(lambda: (self.setup(), self.refresh()))
 
     def safe(self, action: Callable[[], Any]) -> Any:
         """Contain native callback failures and invalidate unsafe previews."""
@@ -152,4 +175,6 @@ class FontInfoDialog(QtGui.QDialog):
         self._preview_valid = False
         self.package = self.package_id = self.preview_master = None
         self._plan = []
+        if self.page is not None:
+            self.page.close()
         close_script_dialog(self, event, self.dialog_key)

@@ -35,9 +35,7 @@ import PythonQt as qt
 from fontlabapp.core.scripting import (
     names_dialog_type,
     names_font_window_selection,
-    names_muted,
     names_snapshot_refresh,
-    show_script_dialog,
 )
 from fontlabapp.qt.help import set_help
 from fontlabapp.qt.properties import value as qt_value
@@ -106,9 +104,6 @@ def groups(marks: list[tuple[str, int]]) -> list[tuple[int, list[str]]]:
 
 
 # ---------------------------------------------------------------- GUI
-muted = names_muted
-
-
 def swatch(mark: int, size: int = 16) -> Any:
     """Paint a native mark icon; always release the owned painter."""
     pixmap = QtGui.QPixmap(size, size)
@@ -136,6 +131,8 @@ def swatch(mark: int, size: int = 16) -> Any:
 
 
 class SelectByMark(names_dialog_type()):
+    uses_page = True
+
     def __init__(self, parent: Any = None) -> None:
         """Build original controls; refresh once and retain only owned resources."""
         super().__init__(parent, TITLE, KEY)
@@ -157,25 +154,17 @@ class SelectByMark(names_dialog_type()):
         )
 
         self.add = QtGui.QCheckBox("Add to selection")
-        root.addWidget(self.add)
+        self.options = QtGui.QHBoxLayout()
+        self.options.addWidget(self.add)
+        self.options.addStretch(1)
+        root.insertLayout(0, self.options)
         set_help(
             self.add,
             "Add to selection",
             "Keep the glyphs already selected in the Font window. With this off, the matching glyphs replace the selection.",
         )
 
-        footer = QtGui.QHBoxLayout()
-        self.status = QtGui.QLabel()
-        self.status.setStyleSheet(f"color: {muted(self)};")
-        footer.addWidget(self.status, 1)
-        self.reload_button = QtGui.QPushButton("Reload")
-        self.close_button = QtGui.QPushButton("Close")
-        self.select_button = QtGui.QPushButton("Select")
-        self.select_button.setDefault(True)
-        footer.addWidget(self.reload_button)
-        footer.addWidget(self.close_button)
-        footer.addWidget(self.select_button)
-        root.addLayout(footer)
+        self.select_button = self.apply_button
 
         self._connect(
             self.table.cellDoubleClicked,
@@ -191,13 +180,6 @@ class SelectByMark(names_dialog_type()):
         """Rescan the current font; render complete rows before enabling selection."""
         marks = font_marks()
         self.groups = groups(marks)
-        if not marks:
-            self.subtitle.setText("Open a font first.")
-        else:
-            marked = sum(len(names) for mark, names in self.groups if mark)
-            self.subtitle.setText(
-                f"{marked} of {len(marks)} glyphs have marks. Choose rows or double-click one to select it immediately.",
-            )
         self.table.setSortingEnabled(False)
         self.table.setRowCount(len(self.groups))
         for row, (mark, names) in enumerate(self.groups):
@@ -214,17 +196,36 @@ class SelectByMark(names_dialog_type()):
                 self.table.setItem(row, column, item)
         self.table.setSortingEnabled(True)
         self.select_button.setEnabled(bool(self.groups))
+        marked = sum(len(names) for mark, names in self.groups if mark)
         self.status.setText(
-            f"{len(self.groups)} mark value{'s' if len(self.groups) != 1 else ''}",
+            f"{len(self.groups)} mark value{'s' if len(self.groups) != 1 else ''} · "
+            f"{marked} of {len(marks)} glyphs have marks"
+            if marks
+            else "Open a font first."
+        )
+
+    def names_of(self, rows: list[int]) -> list[str]:
+        """The glyphs of the mark groups shown in these table rows."""
+        return [
+            name
+            for row in rows
+            if 0 <= row < len(self.groups)
+            for mark, names in self.groups
+            if mark_label(mark) == qt_value(self.table.item(row, 0), "text")
+            for name in names
+        ]
+
+    def chosen_rows(self) -> list[int]:
+        """The rows the user selected, from top to bottom."""
+        return sorted(
+            {index.row() for index in self.table.selectionModel().selectedRows()},
         )
 
     def select_rows(self, rows: list[int] | None = None) -> None:
         """Select requested mark groups; optionally add current selection."""
         self.ensure_snapshot()
         if rows is None:
-            rows = sorted(
-                {index.row() for index in self.table.selectionModel().selectedRows()},
-            )
+            rows = self.chosen_rows()
         rows = [
             next(
                 index
@@ -253,8 +254,10 @@ class SelectByMark(names_dialog_type()):
 
 
 def main() -> Any:
-    """Open or replace this owned modeless Names panel."""
-    return show_script_dialog(SelectByMark, KEY)
+    """Open Glyph Labels at Select by Mark."""
+    from fontlabapp.studios.glyph_labels.app import show
+
+    return show(tab=TITLE)
 
 
 if __name__ == "__main__":

@@ -37,9 +37,7 @@ import PythonQt as qt
 from fontlabapp.qt.help import set_help
 from fontlabapp.core.scripting import (
     names_dialog_type,
-    names_muted,
     names_snapshot_refresh,
-    show_script_dialog,
 )
 
 import fontlab
@@ -100,16 +98,14 @@ def describe(char: str) -> str:
 
 
 # ---------------------------------------------------------------- GUI
-muted = names_muted
-
-
 class CharsetCompare(names_dialog_type()):
+    uses_page = True
+
     def __init__(self, parent: Any = None) -> None:
         """Build original controls; refresh once and retain only owned resources."""
         super().__init__(parent, TITLE, KEY)
         self.available = font_chars()
         self.missing, self.extra = [], []
-        root = self.root
 
         row = QtGui.QHBoxLayout()
         row.addWidget(QtGui.QLabel("Preset"))
@@ -123,34 +119,24 @@ class CharsetCompare(names_dialog_type()):
             "Common Glyphs",
             "Lists names shared by all open fonts, including unencoded glyphs. Copy the first font’s characters or the complete report.",
         )
-        row.addWidget(self.common_button)
-        root.addLayout(row)
+        self.page.inputs.addLayout(row)
         self.text = QtGui.QPlainTextEdit()
         self.text.setPlaceholderText("Paste a text or a list of characters…")
-        self.text.setMaximumHeight(90)
-        root.addWidget(self.text)
+        self.page.inputs.addWidget(self.text, 1)
 
         lists = QtGui.QHBoxLayout()
         self.missing_label, self.missing_list = self._column(lists)
         self.extra_label, self.extra_list = self._column(lists)
-        root.addLayout(lists, 1)
+        self.root.addLayout(lists, 1)
 
-        footer = QtGui.QHBoxLayout()
-        self.status = QtGui.QLabel()
-        self.status.setStyleSheet(f"color: {muted(self)};")
-        footer.addWidget(self.status, 1)
+        # These two and Common Glyphs go to the action bar.
         self.copy_button = QtGui.QPushButton("Copy missing")
         self.select_button = QtGui.QPushButton("Select extra glyphs")
-        self.close_button = QtGui.QPushButton("Close")
-        footer.addWidget(self.copy_button)
-        footer.addWidget(self.select_button)
-        footer.addWidget(self.close_button)
-        root.addLayout(footer)
 
         set_help(
             self.preset,
             "Preset",
-            "Replaces the text below with a sample alphabet or character set. You can edit the sample before copying missing characters.",
+            "Replaces the text with a sample alphabet or character set. You can edit the sample before copying missing characters.",
         )
         set_help(
             self.text,
@@ -194,9 +180,6 @@ class CharsetCompare(names_dialog_type()):
         """Create a read-only character list with its count heading."""
         column = QtGui.QVBoxLayout()
         label = QtGui.QLabel()
-        bold = label.font
-        bold.setBold(True)
-        label.setFont(bold)
         listing = QtGui.QListWidget()
         listing.setSelectionMode(QtGui.QAbstractItemView.NoSelection)
         listing.setAlternatingRowColors(True)
@@ -219,12 +202,6 @@ class CharsetCompare(names_dialog_type()):
         text = self.text.toPlainText()
         self.missing, self.extra = compare(text, self.available)
         count = len(text_chars(text))
-        if not self.available:
-            self.subtitle.setText("Open a font with encoded glyphs first.")
-        else:
-            self.subtitle.setText(
-                f"The font encodes {len(self.available)} characters. The text uses {count}.",
-            )
         self.missing_label.setText(f"Missing from the font ({len(self.missing)})")
         self.extra_label.setText(f"Only in the font ({len(self.extra)})")
         alert = self.palette.color(QtGui.QPalette.Link)
@@ -246,7 +223,10 @@ class CharsetCompare(names_dialog_type()):
         covered = count - len(self.missing)
         self.status.setText(
             f"Coverage {covered}/{count}"
-            + (f" · {100.0 * covered / count:.0f}%" if count else ""),
+            + (f" · {100.0 * covered / count:.0f}%" if count else "")
+            + f" · {len(self.available)} characters in the font"
+            if self.available
+            else "Open a font with encoded glyphs first."
         )
 
     def show_common(self) -> None:
@@ -285,8 +265,10 @@ class CharsetCompare(names_dialog_type()):
 
 
 def main() -> Any:
-    """Open or replace this owned modeless Names panel."""
-    return show_script_dialog(CharsetCompare, KEY)
+    """Open Character Consistency at Character Set Compare."""
+    from fontlabapp.studios.character_consistency.app import show
+
+    return show(tab="Character Set Compare")
 
 
 if __name__ == "__main__":

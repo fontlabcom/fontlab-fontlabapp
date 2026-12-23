@@ -41,7 +41,13 @@ class SelectionPanel(QtGui.QDialog):
     SCOPE False hides the master scope (every master is
     planned); CONSENT "" hides the consent tick. ALIGN right-aligns the
     value columns of ready rows. NOUN names the selection in messages.
+    ``uses_page = True`` gives a ``DialogPage`` as ``self.page``: the selected glyphs
+    are in ``inputs``, the controls and the table in ``process``, and the status and
+    buttons in the action bar.
     """
+
+    uses_page = False
+    page: Any = None
 
     TITLE = ""
     KEY = ""
@@ -80,7 +86,14 @@ class SelectionPanel(QtGui.QDialog):
     # -- layout
     def build(self) -> None:
         """Create every widget before any font data is read."""
-        root, self.subtitle = panel_root(self)
+        if self.uses_page:
+            from fontlabapp.fontui.dialog_page import DialogPage
+
+            root = DialogPage(self).process
+            self.subtitle = self.status  # one text: refusals and results
+            self.name_list = self.page.add_selection()
+        else:
+            root, self.subtitle = panel_root(self)
         self.grid = QtGui.QGridLayout()
         self.grid.setHorizontalSpacing(4)
         self.grid.setVerticalSpacing(4)
@@ -104,16 +117,23 @@ class SelectionPanel(QtGui.QDialog):
         self.table.setEditTriggers(QtGui.QAbstractItemView.NoEditTriggers)
         self.table.horizontalHeader().setSectionResizeMode(QtGui.QHeaderView.Stretch)
         root.addWidget(self.table, 1)
-        self.status = QtGui.QLabel("")
-        self.status.setWordWrap(True)
         self.selection_button = QtGui.QPushButton("Use selection")
-        self.close_button = QtGui.QPushButton("Close")
-        self.apply_button = QtGui.QPushButton(self.ACTION)
-        self.apply_button.setDefault(True)
-        footer = panel_footer(
-            self.status, (self.selection_button,), self.apply_button, self.close_button
-        )
-        root.addLayout(footer)
+        if self.uses_page:
+            self.page.view_only(self.table)
+            self.page.inputs.addWidget(self.selection_button)
+        else:
+            self.status = QtGui.QLabel("")
+            self.status.setWordWrap(True)
+            self.close_button = QtGui.QPushButton("Close")
+            self.apply_button = QtGui.QPushButton(self.ACTION)
+            self.apply_button.setDefault(True)
+            footer = panel_footer(
+                self.status,
+                (self.selection_button,),
+                self.apply_button,
+                self.close_button,
+            )
+            root.addLayout(footer)
         _pack_form(self.grid)
         panel_help(self)
         self.watch(self.selection_button.clicked, self.reselect)
@@ -193,6 +213,8 @@ class SelectionPanel(QtGui.QDialog):
 
     def refresh(self) -> None:
         """Recompute the preview. A refusal disables the action and shows its reason."""
+        if self.page is not None:
+            self.page.show_names(self.name_list, self.names)
         try:
             self.rows = self.plan()
         except REFUSALS as error:
@@ -293,6 +315,8 @@ class SelectionPanel(QtGui.QDialog):
 
     def closeEvent(self, event: Any) -> None:
         """Disconnect owned signals, then delete the panel."""
+        if self.page is not None:
+            self.page.close()
         scripting.close_script_dialog(self, event, self.KEY)
 
 

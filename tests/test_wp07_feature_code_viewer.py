@@ -265,10 +265,12 @@ def test_apply_when_not_found_then_wraps_to_start(module) -> None:
     assert d.last_result == {"matches": d.match_count}
 
 
-def test_run_and_main_delegate(module) -> None:
+def test_run_and_main_delegate(module, monkeypatch) -> None:
     assert module.run(("a", "b")) == ["a", "b"]
-    assert module.main() == "shown"
-    assert module.shown == [(module.Dialog, module.KEY)]
+    app = ModuleType("fontlabapp.studios.feature_authoring.app")
+    app.show = lambda *, tab: f"shown {tab}"
+    monkeypatch.setitem(sys.modules, app.__name__, app)
+    assert module.main() == "shown Feature Code Viewer"
 
 
 def test_duplicate_unicodes_when_run_as_main_then_shows(monkeypatch) -> None:

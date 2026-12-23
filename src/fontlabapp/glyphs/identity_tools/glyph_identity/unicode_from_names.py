@@ -293,44 +293,38 @@ def _dialog_type() -> type:
     QtCore, QtGui = qt.QtCore, qt.QtGui
 
     class UnicodeFromNames(names_dialog_type()):
-        """Modeless Unicode assigner with a preview."""
+        """Unicode assigner with a preview."""
+
+        uses_page = True
 
         def __init__(self, parent: Any = None) -> None:
             super().__init__(parent, TITLE, KEY)
             self.facts: names_edit.Facts | None = None
             self.names: list[str] = []
             self.plan: list[tuple[str, list[int], int, str, str]] = []
-            form = QtGui.QGridLayout()
             self.scope = QtGui.QComboBox()
             self.scope.addItem("Selected glyphs (0)")
             self.scope.addItem("All glyphs")
+            self.page.inputs.addWidget(self.scope)
+            self.glyph_list = self.page.add_names(
+                "Glyphs to check",
+                "The glyphs whose names are checked. Click one to see it in the preview.",
+            )
             self.overwrite = QtGui.QCheckBox("Replace codes (other codes dropped)")
-            form.addWidget(QtGui.QLabel("Glyphs"), 0, 0)
-            form.addWidget(self.scope, 0, 1)
-            form.addWidget(self.overwrite, 0, 2)
-            form.setColumnStretch(1, 1)
-            self.root.addLayout(form)
+            self.show_all = QtGui.QCheckBox("Show unchanged")
+            options = QtGui.QHBoxLayout()
+            options.addWidget(self.overwrite)
+            options.addWidget(self.show_all)
+            options.addStretch(1)
+            self.root.addLayout(options)
             self.table = self.make_table(
                 ["Glyph", "Current", "From name", "Source", "Action"]
             )
-            self.table.setSelectionMode(QtGui.QAbstractItemView.NoSelection)
+            self.page.view_only(self.table)
+            self.table.setMinimumWidth(520)  # all columns fit when the window opens
             self.table.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAsNeeded)
             self.table.horizontalHeader().setStretchLastSection(True)
             self.root.addWidget(self.table, 1)
-            footer = QtGui.QHBoxLayout()
-            self.status = QtGui.QLabel()
-            self.status.setWordWrap(True)
-            footer.addWidget(self.status, 1)
-            self.show_all = QtGui.QCheckBox("Show unchanged")
-            footer.addWidget(self.show_all)
-            self.reload_button = QtGui.QPushButton("Refresh")
-            self.close_button = QtGui.QPushButton("Close")
-            self.apply_button = QtGui.QPushButton("Assign")
-            self.apply_button.setDefault(True)
-            footer.addWidget(self.reload_button)
-            footer.addWidget(self.close_button)
-            footer.addWidget(self.apply_button)
-            self.root.addLayout(footer)
             set_help(
                 self.scope,
                 "Glyphs",
@@ -349,9 +343,9 @@ def _dialog_type() -> type:
             set_help(
                 self.table,
                 "Unicode assignments",
-                "Only rows marked ‘assign’ will change. Names with suffixes or underscores are ignored. Glyphs tied to automatic layers are skipped.",
+                "Only rows marked ‘assign’ will change. Names like uni0141, u1F600, Lslash or Wacute give a code point. Names with suffixes or underscores are ignored. Glyphs tied to automatic layers are skipped.",
             )
-            self._connect(self.scope.currentIndexChanged, lambda *a: self.refresh())
+            self._connect(self.scope.currentIndexChanged, lambda *a: self.show_scope())
             self._connect(self.overwrite.toggled, lambda *a: self.refresh())
             self._connect(self.show_all.toggled, lambda *a: self.refresh())
             self._connect(self.reload_button.clicked, lambda *a: self.reload())
@@ -383,10 +377,15 @@ def _dialog_type() -> type:
                 ]
             except ValueError as error:
                 self.facts, self.names = None, []
-                self.subtitle.setText(str(error))
+                self.status.setText(str(error))
             self.scope.setItemText(0, f"Selected glyphs ({len(self.names)})")
             if not self.names:
                 self.scope.setCurrentIndex(1)
+            self.show_scope()
+
+        def show_scope(self) -> None:
+            """List the glyphs of the scope and check them."""
+            self.page.show_names(self.glyph_list, self.scope_names())
             self.refresh()
 
         def refresh(self) -> None:
@@ -404,10 +403,6 @@ def _dialog_type() -> type:
                 shown = [
                     r for r in self.plan if r[4] != "same" or self.show_all.isChecked()
                 ]
-                self.subtitle.setText(
-                    f"{len(names)} glyph{'s' if len(names) != 1 else ''} checked. Names like uni0141, "
-                    "u1F600, Lslash or Wacute give a code point. Suffixed names are skipped."
-                )
                 accent = QtGui.QColor(self.palette.color(QtGui.QPalette.Link))
                 self.table.setRowCount(len(shown))
                 for row, (name, current, code, source, status) in enumerate(shown):
@@ -456,10 +451,10 @@ def _dialog_type() -> type:
 
 
 def main() -> Any:
-    """Open or replace the Unicode from Names panel."""
-    from fontlabapp.core.scripting import show_script_dialog
+    """Open Glyph Identity at Unicode From Names."""
+    from fontlabapp.studios.glyph_identity.app import show
 
-    return show_script_dialog(_dialog_type(), KEY)
+    return show(tab="Unicode From Names")
 
 
 if __name__ == "__main__":

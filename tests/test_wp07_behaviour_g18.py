@@ -279,11 +279,15 @@ def test_feature_panel_preview_invalidation_and_copy(
         def addLayout(self, *args: Any) -> None:
             pass
 
+        def addStretch(self, *args: Any) -> None:
+            pass
+
     class PanelBase(Widget):
         def __init__(self, *args: Any, **kwargs: Any) -> None:
             super().__init__()
             self.apply_button = Widget()
             self.close_button, self.table = Widget(), Widget()
+            self.page = NS(inputs=Widget(), extras=Widget())
             self.names = ["a", "a.ss01", "b", "b.ss02"]
             self.status = Widget()
             self.package = host.package
@@ -401,13 +405,17 @@ def test_feature_panel_preview_invalidation_and_copy(
         panel.copy_preview()
 
 
-def test_feature_entry_contains_panel_failure(host: Any, capsys: Any) -> None:
-    def fail(*args: Any) -> None:
+def test_feature_entry_contains_panel_failure(
+    host: Any, capsys: Any, monkeypatch: Any
+) -> None:
+    def fail(*, tab: str) -> None:
+        assert tab == "Generate Random Alternates Feature"
         raise TimeoutError("panel deadline")
 
-    sys.modules["fly.ap.core.scripting"].show_script_dialog = fail
+    monkeypatch.setitem(
+        sys.modules, "fontlabapp.studios.feature_authoring.app", NS(show=fail)
+    )
     tool = load(2)
-    tool.panel_type = lambda: object
     assert tool.main() is None
     assert "panel deadline" in capsys.readouterr().out
 

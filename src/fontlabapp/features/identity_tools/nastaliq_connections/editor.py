@@ -267,6 +267,8 @@ def panel_type() -> type:
     class ConnectionPanel(scripting.features_dialog_type()):
         """Edit one pair at a time; save choices in feature source, not panel memory."""
 
+        uses_page = True
+
         def __init__(self, parent: Any = None) -> None:
             super().__init__(
                 parent,
@@ -284,37 +286,33 @@ def panel_type() -> type:
             )
             self.left_pick, self.family_pick = gui.QComboBox(), gui.QComboBox()
             self.variant_pick, self.master_pick = gui.QComboBox(), gui.QComboBox()
-            grid = gui.QGridLayout()
-            for index, (label, control, help_text) in enumerate(
+            inputs = self.page.inputs
+            for label, control, help_text in (
                 (
-                    (
-                        "Left glyph",
-                        self.left_pick,
-                        "Chooses a Qalmi medial or final form. Changing it recalls the saved alternate for the new pair.",
-                    ),
-                    (
-                        "Right family",
-                        self.family_pick,
-                        "Chooses the medial or initial forms that can join the left glyph. Only families with a default form numbered 1 appear.",
-                    ),
-                    (
-                        "Right alternate",
-                        self.variant_pick,
-                        "Chooses the form that replaces the default beside this left glyph. Saving the default removes the substitution for this pair.",
-                    ),
-                    (
-                        "Master",
-                        self.master_pick,
-                        "Shows the connection in this master. Saving changes the feature for all masters.",
-                    ),
-                )
+                    "Left glyph",
+                    self.left_pick,
+                    "Chooses a Qalmi medial or final form. Changing it recalls the saved alternate for the new pair.",
+                ),
+                (
+                    "Right family",
+                    self.family_pick,
+                    "Chooses the medial or initial forms that can join the left glyph. Only families with a default form numbered 1 appear.",
+                ),
+                (
+                    "Right alternate",
+                    self.variant_pick,
+                    "Chooses the form that replaces the default beside this left glyph. Saving the default removes the substitution for this pair.",
+                ),
+                (
+                    "Master",
+                    self.master_pick,
+                    "Shows the connection in this master. Saving changes the feature for all masters.",
+                ),
             ):
-                row, col = divmod(index, 2)
                 caption = gui.QLabel(label)
-                grid.addWidget(caption, row, col * 2)
-                grid.addWidget(control, row, col * 2 + 1)
+                inputs.addWidget(caption)
+                inputs.addWidget(control)
                 set_help(control, label, help_text, label=caption)
-            body.addLayout(grid)
             buttons = gui.QHBoxLayout()
             for label, callback, help_text in (
                 (
@@ -327,19 +325,14 @@ def panel_type() -> type:
                     lambda: self.step_variant(1),
                     "Shows the next alternate of the right family. Stops at the last form.",
                 ),
-                (
-                    "Reload",
-                    self.refresh,
-                    "Reads saved connections from the font and drops unsaved choices.",
-                ),
             ):
                 button = gui.QPushButton(label)
-                if label == "Reload":
-                    self.reload_button = button
                 set_help(button, label, help_text)
                 buttons.addWidget(button)
                 self._connect(button.clicked, lambda *a, cb=callback: cb())
-            body.addLayout(buttons)
+            inputs.addLayout(buttons)
+            inputs.addStretch(1)
+            self._connect(self.reload_button.clicked, lambda *a: self.refresh())
             self.pair_view = drawing_type()
             # Allow the drawing to shrink while keeping room for its two captions.
             self.pair_view.setMinimumHeight(96)
@@ -360,11 +353,10 @@ def panel_type() -> type:
             )
             self.kept_view = gui.QPlainTextEdit()
             self.kept_view.setReadOnly(True)
-            self.kept_view.setMaximumHeight(55)
             self.kept_view.setPlaceholderText("No pairs listed.")
             kept_label = gui.QLabel("Pairs without rules")
-            body.addWidget(kept_label)
-            body.addWidget(self.kept_view)
+            self.page.extras.addWidget(kept_label)
+            self.page.extras.addWidget(self.kept_view, 1)
             set_help(
                 self.kept_view,
                 "Pairs without rules",
@@ -372,7 +364,7 @@ def panel_type() -> type:
                 label=kept_label,
             )
             self.drop_stale = gui.QCheckBox("Remove unusable pairs on save")
-            body.addWidget(self.drop_stale)
+            self.page.extras.addWidget(self.drop_stale)
             set_help(
                 self.drop_stale,
                 "Remove unusable pairs on save",
@@ -503,7 +495,7 @@ def panel_type() -> type:
                 shown_left, shown_family, shown_target, self.known_names
             )
             if reason:
-                raise ValueError(f"Shown pair refused: {reason}. Click Reload.")
+                raise ValueError(f"Shown pair refused: {reason}. Click Refresh.")
             _, stale = partition_choices(self.saved, self.known_names)
             choices = self.proposed_choices()
             rows = []
@@ -538,7 +530,7 @@ def panel_type() -> type:
                 or left_glyph.isNull
                 or right_glyph.isNull
             ):
-                raise ValueError("Connection glyphs changed; click Reload.")
+                raise ValueError("Connection glyphs changed; click Refresh.")
             left = left_glyph.findLayer(master)
             right = right_glyph.findLayer(master)
             panels = []
@@ -599,7 +591,7 @@ def panel_type() -> type:
 
 
 def main() -> Any:
-    """Open or replace the connection editor through the shared registry."""
-    import fontlabapp.core.scripting as scripting  # noqa: PLR0402
+    """Open Nastaliq Connections."""
+    from fontlabapp.studios.nastaliq_connections.app import show
 
-    return scripting.show_script_dialog(panel_type(), KEY)
+    return show()

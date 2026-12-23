@@ -126,7 +126,9 @@ def _dialog_type() -> type:
     QtCore, QtGui = qt.QtCore, qt.QtGui
 
     class GlyphNotes(names_dialog_type()):
-        """Modeless note editor with a list of all notes."""
+        """Note editor with a list of all notes."""
+
+        uses_page = True
 
         def __init__(self, parent: Any = None) -> None:
             super().__init__(parent, TITLE, KEY)
@@ -134,24 +136,20 @@ def _dialog_type() -> type:
             self.glyph_name: str | None = None
             self.entries: list[tuple[str, str]] = []
             self.loaded = ""
-            bold = qt_value(self.subtitle, "font")
-            bold.setBold(True)
             self.editor_label = QtGui.QLabel()
-            self.editor_label.setFont(bold)
             self.root.addWidget(self.editor_label)
             self.editor = QtGui.QPlainTextEdit()
             self.editor.setPlaceholderText("Write a note for this glyph…")
-            self.root.addWidget(self.editor)
+            self.root.addWidget(self.editor, 1)
             self.list_label = QtGui.QLabel()
-            self.list_label.setFont(bold)
-            self.root.addWidget(self.list_label)
+            self.page.inputs.addWidget(self.list_label)
             self.list = self.make_table(["Glyph", "Note"])
             self.list.setSelectionMode(QtGui.QAbstractItemView.SingleSelection)
             header = self.list.horizontalHeader()
             header.setSectionResizeMode(QtGui.QHeaderView.Interactive)
             header.setSectionResizeMode(0, QtGui.QHeaderView.ResizeToContents)
             header.setStretchLastSection(True)
-            self.root.addWidget(self.list, 1)
+            self.page.inputs.addWidget(self.list, 1)
             set_help(
                 self.editor,
                 "Glyph note",
@@ -164,18 +162,6 @@ def _dialog_type() -> type:
                 "Shows the first line of every note in the font. Choose a row to edit its note or double-click to select the glyph in the Font window too.",
                 label=self.list_label,
             )
-            footer = QtGui.QHBoxLayout()
-            self.status = QtGui.QLabel()
-            self.status.setWordWrap(True)
-            footer.addWidget(self.status, 1)
-            self.reload_button = QtGui.QPushButton("Reload")
-            self.close_button = QtGui.QPushButton("Close")
-            self.apply_button = QtGui.QPushButton("Save note")
-            self.apply_button.setDefault(True)
-            footer.addWidget(self.reload_button)
-            footer.addWidget(self.close_button)
-            footer.addWidget(self.apply_button)
-            self.root.addLayout(footer)
             self._connect(self.editor.textChanged, lambda *a: self.edited())
             self._connect(self.list.cellClicked, lambda row, *a: self.load_row(row))
             self._connect(
@@ -206,12 +192,10 @@ def _dialog_type() -> type:
                     n for n in names_selected_names() if n in self.facts.entries
                 ]
                 self.entries = notes_in_font(self.facts)
-                self.subtitle.setText(
-                    "Select a glyph in the Font window and refresh, or choose a note below."
-                )
+                hint = "Select a glyph in the Font window and refresh, or choose a note in the list."
             except ValueError as error:
                 self.facts, selected, self.entries = None, [], []
-                self.subtitle.setText(str(error))
+                hint = str(error)
             self.list_label.setText(f"Glyphs with notes ({len(self.entries)})")
             self.list.setSortingEnabled(False)
             self.list.setRowCount(len(self.entries))
@@ -227,6 +211,8 @@ def _dialog_type() -> type:
                 else None
             )
             self.load(keep or (selected[0] if selected else None))
+            if not self.glyph_name:
+                self.status.setText(hint)
 
         def stored(self) -> str:
             """Return the note now stored in the font for the focused glyph."""
@@ -306,10 +292,10 @@ def _dialog_type() -> type:
 
 
 def main() -> Any:
-    """Open or replace the Glyph Notes panel."""
-    from fontlabapp.core.scripting import show_script_dialog
+    """Open Glyph Labels at Glyph Notes."""
+    from fontlabapp.studios.glyph_labels.app import show
 
-    return show_script_dialog(_dialog_type(), KEY)
+    return show(tab=TITLE)
 
 
 if __name__ == "__main__":

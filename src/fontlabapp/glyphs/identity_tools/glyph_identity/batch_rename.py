@@ -150,48 +150,41 @@ def _dialog_type() -> type:
     QtCore, QtGui = qt.QtCore, qt.QtGui
 
     class BatchRename(names_dialog_type()):
-        """Modeless find-and-replace renamer with a live preview."""
+        """Find-and-replace renamer with a live preview."""
+
+        uses_page = True
 
         def __init__(self, parent: Any = None) -> None:
             super().__init__(parent, TITLE, KEY)
             self.facts: names_edit.Facts | None = None
             self.names: list[str] = []
             self.plan: list[tuple[str, str, str]] = []
+            self.scope = QtGui.QComboBox()
+            self.scope.addItem("Selected glyphs (0)")
+            self.scope.addItem("All glyphs")
+            self.page.inputs.addWidget(self.scope)
+            self.glyph_list = self.page.add_names(
+                "Glyphs to search",
+                "The glyphs whose names are searched. Click one to see it in the preview.",
+            )
             form = QtGui.QGridLayout()
             self.find = QtGui.QLineEdit()
             self.find.setPlaceholderText("text or pattern, e.g. ^uni or \\.alt$")
             self.replace = QtGui.QLineEdit()
             self.replace.setPlaceholderText("replacement, groups as \\1")
             self.regex = QtGui.QCheckBox("Regular expression")
-            self.scope = QtGui.QComboBox()
-            self.scope.addItem("Selected glyphs (0)")
-            self.scope.addItem("All glyphs")
             form.addWidget(QtGui.QLabel("Find"), 0, 0)
-            form.addWidget(self.find, 0, 1, 1, 2)
+            form.addWidget(self.find, 0, 1)
             form.addWidget(QtGui.QLabel("Replace"), 1, 0)
-            form.addWidget(self.replace, 1, 1, 1, 2)
-            form.addWidget(QtGui.QLabel("Glyphs"), 2, 0)
-            form.addWidget(self.scope, 2, 1)
-            form.addWidget(self.regex, 2, 2)
+            form.addWidget(self.replace, 1, 1)
+            form.addWidget(self.regex, 2, 1)
             form.setColumnStretch(1, 1)
             self.root.addLayout(form)
             self.table = self.make_table(["Glyph", "New name", "Check"])
-            self.table.setSelectionMode(QtGui.QAbstractItemView.NoSelection)
+            self.page.view_only(self.table)
             self.table.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAsNeeded)
             self.table.horizontalHeader().setStretchLastSection(True)
             self.root.addWidget(self.table, 1)
-            footer = QtGui.QHBoxLayout()
-            self.status = QtGui.QLabel()
-            self.status.setWordWrap(True)
-            footer.addWidget(self.status, 1)
-            self.reload_button = QtGui.QPushButton("Refresh")
-            self.close_button = QtGui.QPushButton("Close")
-            self.apply_button = QtGui.QPushButton("Rename")
-            self.apply_button.setDefault(True)
-            footer.addWidget(self.reload_button)
-            footer.addWidget(self.close_button)
-            footer.addWidget(self.apply_button)
-            self.root.addLayout(footer)
             set_help(
                 self.find,
                 "Find",
@@ -220,7 +213,7 @@ def _dialog_type() -> type:
             for line in (self.find, self.replace):
                 self._connect(line.textChanged, lambda *a: self.refresh())
             self._connect(self.regex.toggled, lambda *a: self.refresh())
-            self._connect(self.scope.currentIndexChanged, lambda *a: self.refresh())
+            self._connect(self.scope.currentIndexChanged, lambda *a: self.show_scope())
             self._connect(self.reload_button.clicked, lambda *a: self.reload())
             self._connect(self.apply_button.clicked, lambda *a: self.apply())
             self._connect(self.close_button.clicked, lambda *a: self.close())
@@ -242,10 +235,23 @@ def _dialog_type() -> type:
                 ]
             except ValueError as error:
                 self.facts, self.names = None, []
-                self.subtitle.setText(str(error))
+                self.status.setText(str(error))
             self.scope.setItemText(0, f"Selected glyphs ({len(self.names)})")
             if not self.names:
                 self.scope.setCurrentIndex(1)
+            self.show_scope()
+
+        def scope_names(self) -> list[str]:
+            """Return the glyph names the scope combo selects."""
+            if self.facts is None:
+                return []
+            return (
+                self.names if self.scope.currentIndex == 0 else list(self.facts.entries)
+            )
+
+        def show_scope(self) -> None:
+            """List the glyphs of the scope and search them."""
+            self.page.show_names(self.glyph_list, self.scope_names())
             self.refresh()
 
         def refresh(self) -> None:
@@ -258,14 +264,7 @@ def _dialog_type() -> type:
                     self.plan = []
                     self.table.setRowCount(0)
                     return
-                self.subtitle.setText(
-                    "Kerning and feature code keep the old names. Check components after renaming."
-                )
-                names = (
-                    self.names
-                    if self.scope.currentIndex == 0
-                    else list(self.facts.entries)
-                )
+                names = self.scope_names()
                 error = ""
                 try:
                     pairs = [
@@ -339,10 +338,10 @@ def _dialog_type() -> type:
 
 
 def main() -> Any:
-    """Open or replace the Batch Rename panel."""
-    from fontlabapp.core.scripting import show_script_dialog
+    """Open Glyph Identity at Batch Rename."""
+    from fontlabapp.studios.glyph_identity.app import show
 
-    return show_script_dialog(_dialog_type(), KEY)
+    return show(tab=TITLE)
 
 
 if __name__ == "__main__":

@@ -164,12 +164,15 @@ def swatch_style(mark: int, border_idle: str) -> str:
     """Return the Qt style sheet of one swatch button. Dashed outline for none."""
     rgb = mark_rgb(mark)
     base = "border-radius: 8px; padding: 8px; text-align: left;"
+    chosen = (
+        " QPushButton:checked { border: 3px solid palette(window-text); padding: 6px; }"
+    )
     if rgb is None:
-        return f"QPushButton {{ border: 1px dashed {border_idle}; {base} }}"
+        return f"QPushButton {{ border: 1px dashed {border_idle}; {base} }}{chosen}"
     return (
         f"QPushButton {{ background: {hex_of(rgb)}; color: {ink_for(rgb)};"
         f" border: 1px solid {hex_of(rgb, 0.83)}; {base} }}"
-        f" QPushButton:pressed {{ background: {hex_of(rgb, 0.87)}; }}"
+        f" QPushButton:pressed {{ background: {hex_of(rgb, 0.87)}; }}{chosen}"
     )
 
 
@@ -206,7 +209,9 @@ def _dialog_type() -> type:
         return QtGui.QIcon(pixmap)
 
     class MarkPalette(names_dialog_type()):
-        """Modeless palette that marks the selected glyphs."""
+        """Palette that marks the selected glyphs."""
+
+        uses_page = True
 
         def __init__(self, parent: Any = None) -> None:
             super().__init__(parent, TITLE, KEY)
@@ -225,35 +230,14 @@ def _dialog_type() -> type:
                 self.swatches[mark] = button
                 self._connect(button.clicked, lambda *a, m=mark: self.apply(m))
             self.root.addLayout(grid)
-            caption = QtGui.QLabel("Selection")
-            bold = qt_value(caption, "font")
-            bold.setBold(True)
-            caption.setFont(bold)
-            self.root.addWidget(caption)
-            self.list = QtGui.QListWidget()
-            self.list.setViewMode(QtGui.QListView.IconMode)
-            self.list.setFlow(QtGui.QListView.LeftToRight)
-            self.list.setWrapping(True)
-            self.list.setResizeMode(QtGui.QListView.Adjust)
-            self.list.setSpacing(4)
-            self.list.setSelectionMode(QtGui.QAbstractItemView.NoSelection)
+            self.root.addStretch(1)
+            self.list = self.page.add_selection()
             self.list.setIconSize(QtCore.QSize(14, 14))
-            self.root.addWidget(self.list, 1)
             set_help(
                 self.list,
-                "Selection",
-                "Each dot shows the current mark of an editable glyph in the selection. An empty circle means the glyph has no mark.",
-                label=caption,
+                "Selected glyphs",
+                "The dot shows the current mark of each editable glyph in the selection. An empty circle means the glyph has no mark. Click a glyph to see it in the preview.",
             )
-            footer = QtGui.QHBoxLayout()
-            self.status = QtGui.QLabel()
-            self.status.setWordWrap(True)
-            footer.addWidget(self.status, 1)
-            self.reload_button = QtGui.QPushButton("Reload selection")
-            self.close_button = QtGui.QPushButton("Close")
-            footer.addWidget(self.reload_button)
-            footer.addWidget(self.close_button)
-            self.root.addLayout(footer)
             self._connect(self.reload_button.clicked, lambda *a: self.reload())
             self._connect(self.close_button.clicked, lambda *a: self.close())
             self.reload()
@@ -290,21 +274,17 @@ def _dialog_type() -> type:
                     f"{label}\n{in_font.get(mark, 0)} · {in_selection.get(mark, 0)} sel"
                 )
                 button.setEnabled(bool(self.targets))
-            count = len(self.targets)
-            if facts is None:
-                self.subtitle.setText("Open a font first.")
-            elif not self.names:
-                self.subtitle.setText("Select glyphs in the Font window, then refresh.")
-            else:
-                self.subtitle.setText(
-                    f"Choose a mark for {count} glyph{'s' if count != 1 else ''}. "
-                    "Counts show the whole font, then the editable selection."
-                )
-            self.list.clear()
-            for name in self.targets:
+            self.page.show_names(self.list, self.targets)
+            for row, name in enumerate(self.targets):
                 mark = int(facts.entries[name].glyph.mark or 0) if facts else 0
-                self.list.addItem(QtGui.QListWidgetItem(dot_icon(mark), name))
-            text = message or f"{len(facts.entries) if facts else 0} glyphs in font"
+                self.list.item(row).setIcon(dot_icon(mark))
+            text = message or (
+                "Open a font first."
+                if facts is None
+                else f"{len(facts.entries)} glyphs in font"
+                if self.names
+                else "Select glyphs in the Font window, then refresh."
+            )
             if self.refused and not message:
                 first = next(iter(self.refused.items()))
                 text += f" · {len(self.refused)} skipped ({first[0]}: {first[1]})"
@@ -337,10 +317,10 @@ def _dialog_type() -> type:
 
 
 def main() -> Any:
-    """Open or replace the Mark Color Palette panel."""
-    from fontlabapp.core.scripting import show_script_dialog
+    """Open Glyph Labels at Mark Color Palette."""
+    from fontlabapp.studios.glyph_labels.app import show
 
-    return show_script_dialog(_dialog_type(), KEY)
+    return show(tab=TITLE)
 
 
 if __name__ == "__main__":

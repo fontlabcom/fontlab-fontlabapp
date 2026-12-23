@@ -4,6 +4,8 @@
 
 from typing import Any
 
+PROOF_LIMIT = 60  # glyphs in the preview of a mark group
+
 
 def show(
     *, parent: Any = None, font: Any = None, package: Any = None, tab: str | None = None
@@ -12,6 +14,11 @@ def show(
 
     Route, assemble = fontui.identity_route, fontui.identity_studio
     different = tab == "Select Different Mark Colours"
+
+    def first_glyph(panel: Any) -> tuple[str, str | None]:
+        """Show a glyph as soon as the tab opens; a click then chooses another one."""
+        return panel.page.glyph(panel.glyph_list), None
+
     selection = "Reads the Font window selection again, or the current glyph if nothing is selected."
     skips = "Glyphs with automatic layers or no layers are skipped."
 
@@ -30,6 +37,8 @@ def show(
             refresh_help=selection,
             preview_help="Compares the old and new notes for the listed glyphs. An empty replacement clears their notes.",
             apply_help=f"Writes the changed notes across all masters in one Undo step. {skips}",
+            preview_target=first_glyph,
+            glyph_column=0,
         ),
         Route(
             "Glyph Notes",
@@ -46,6 +55,8 @@ def show(
             refresh_help="Lists all glyph notes and opens the first selected glyph or the current glyph. An unsaved note stays in the editor.",
             preview_help="Checks whether the note for this glyph has changed and whether you can save it.",
             apply_help="Replaces this glyph’s note for all masters in one Undo step. Saving an empty note clears it.",
+            preview_target=lambda panel: (panel.glyph_name or "", None),
+            preview_signals=(("list", "cellClicked"),),
         ),
         Route(
             "Glyph Tags",
@@ -59,6 +70,7 @@ def show(
             preview_help="Checks the typed tag or the tags ticked for removal. The glyphs keep their tags until you apply the change.",
             apply_help=f"Adds the typed tag or removes the ticked tags from the listed glyphs in one Undo step. {skips}",
             buttons=("add_button", "remove_button"),
+            preview_target=first_glyph,
         ),
         Route(
             "Mark Color Palette",
@@ -70,6 +82,7 @@ def show(
             refresh_help=selection,
             preview_help="Shows the current marks on the listed glyphs. The colour you chose replaces them only when you apply it.",
             apply_help=f"Replaces the marks on the listed glyphs in one Undo step. None clears the marks. {skips}",
+            preview_target=lambda panel: (panel.page.glyph(panel.list), None),
         ),
         Route(
             "Select by Mark",
@@ -87,13 +100,16 @@ def show(
             refresh_help="Lists the font’s marks again or finds colours missing from the current selection.",
             preview_help="Checks the chosen rows or lists glyphs with other colours. The Font window selection stays as it is.",
             apply_help="Selects glyphs with the chosen marks, replacing the selection unless Add is on. Other colours always adds to the selection and skips hidden glyphs.",
-            buttons=("select_button",),
+            preview_text=lambda panel: "".join(
+                "/" + name for name in panel.proof_names()[:PROOF_LIMIT]
+            ),
+            preview_signals=(("table", "itemSelectionChanged"),),
         ),
     )
     return assemble(
         "Glyph Labels",
         routes,
-        check_font=True,
+        preview="tglyph",
         parent=parent,
         font=font,
         package=package,

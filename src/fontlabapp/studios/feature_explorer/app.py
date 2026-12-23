@@ -56,7 +56,7 @@ def show(*, tab: str | None = None, parent: Any = None, **kwargs: Any) -> Any:
             refresh="reload",
             refresh_help=REFRESH_HELP[module],
             preview=None,
-            buttons=("apply_button",) if module == "alternate_preview" else (),
+            more=() if module == "alternate_preview" else ("apply_button",),
             apply=action,
             apply_label=label or "Apply Changes",
             preview_signals=SIGNALS[module],

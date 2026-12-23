@@ -109,6 +109,7 @@ def panel_type() -> type:
     """Build the source-bound order panel for embedding in the studio."""
     import fontlabapp.core.scripting as scripting  # noqa: PLR0402 - Fly module alias
     from fontlabapp import _native
+    from fontlabapp.fontui.dialog_page import DialogPage
 
     qt = _native("PythonQt")
 
@@ -118,58 +119,44 @@ def panel_type() -> type:
     class OrderPanel(gui.QDialog):
         """Keep a source-bound order preview until Save or Close."""
 
+        page: Any = None
+
         def __init__(self, parent: Any = None) -> None:
             super().__init__(parent)
             self._connections = []
+            self.order: tuple[str, ...] = ()
             self.source_names: tuple[str, ...] = ()
             self.insertion_name = ""
             self.package_id = None
             self.setWindowTitle("Paste Glyph Order Encoding")
-            column = gui.QVBoxLayout(self)
-            hint = gui.QLabel(
-                "Paste glyph names to move before the first selected glyph."
-            )
-            hint.setWordWrap(True)
-            column.addWidget(hint)
+            page = DialogPage(self)
+            hint = gui.QLabel("Glyph names to move")
+            page.inputs.addWidget(hint)
             self.pasted_names = gui.QPlainTextEdit()
             self.pasted_names.setPlaceholderText("Space-separated glyph names")
-            column.addWidget(self.pasted_names)
+            page.inputs.addWidget(self.pasted_names, 1)
             set_help(
                 self.pasted_names,
                 "Glyph names",
                 "Enter names separated by spaces or line breaks. The encoding moves each recognised name once, in pasted order, before the first glyph selected in the Font window.",
                 label=hint,
             )
+            result = gui.QLabel("New order")
+            page.process.addWidget(result)
             self.order_preview = gui.QPlainTextEdit()
             self.order_preview.setReadOnly(True)
             self.order_preview.setPlaceholderText("Preview to see the new order.")
-            column.addWidget(self.order_preview)
+            page.process.addWidget(self.order_preview, 1)
             set_help(
                 self.order_preview,
                 "Encoding preview",
                 "Shows the first 200 names in the new order and lists unsupported names separately. The file includes every supported name in the font.",
+                label=result,
             )
-            self.status = gui.QLabel("")
-            self.status.setWordWrap(True)
-            column.addWidget(self.status)
-            buttons = gui.QHBoxLayout()
-            column.addLayout(buttons)
-            for title, action in (
-                ("Preview", self.preview_order),
-                ("Save Encoding…", self.choose_file),
-                ("Close", lambda: self.close()),
+            for button, action in (
+                (self.apply_button, self.choose_file),
+                (self.close_button, lambda: self.close()),
             ):
-                button = gui.QPushButton(title)
-                buttons.addWidget(button)
-                setattr(
-                    self,
-                    {
-                        "Preview": "preview_button",
-                        "Save Encoding…": "apply_button",
-                        "Close": "close_button",
-                    }[title],
-                    button,
-                )
                 scripting.connect_guarded(
                     self, button.clicked, lambda *a, fn=action: self.safe_action(fn)
                 )
@@ -194,6 +181,7 @@ def panel_type() -> type:
                 raise ValueError("Font changed during capture; reopen the tool.")
             self.package_id = package.id
             self.source_names, self.insertion_name = names, insertion
+            self.order = ()
             self.status.setText(f"Insert before {self.insertion_name}.")
 
         def preview_order(self) -> tuple[str, ...]:
@@ -203,6 +191,7 @@ def panel_type() -> type:
             names, missing = insert_names(
                 self.source_names, self.pasted_names.toPlainText(), self.insertion_name
             )
+            self.order = names
             supported, kept = encoding_rows(names)
             self.order_preview.setPlainText(
                 "\n".join(
@@ -224,6 +213,15 @@ def panel_type() -> type:
                 message += f" Skipped {len(kept)} unsupported names."
             self.status.setText(message)
             return names
+
+        def proof_text(self, before: int = 12, after: int = 6) -> str:
+            """The glyphs around the insertion glyph, in the previewed order."""
+            order = self.order or self.source_names
+            if self.insertion_name not in order:
+                return ""
+            at = order.index(self.insertion_name)
+            shown = order[max(0, at - before) : at + after]
+            return "".join("/" + name for name in shown)
 
         def choose_file(self) -> None:
             """Open an owned modeless chooser; Save never overwrites an existing file."""
@@ -259,6 +257,7 @@ def panel_type() -> type:
 
         def closeEvent(self, event: Any) -> None:
             """Disconnect signals before deleting the owned panel and chooser."""
+            self.page.close()
             scripting.close_script_dialog(
                 self,
                 event,
@@ -270,10 +269,10 @@ def panel_type() -> type:
 
 
 def main() -> Any:
-    """Open the original standalone encoding panel."""
-    from fontlabapp.core.scripting import show_script_dialog
+    """Open Encoding and Order at this tool."""
+    from fontlabapp.studios.encoding_order.app import show
 
-    return show_script_dialog(panel_type(), "paste_glyph_order_encoding")
+    return show(tab="Paste Glyph Order Encoding")
 
 
 if __name__ == "__main__":

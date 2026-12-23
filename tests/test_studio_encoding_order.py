@@ -27,6 +27,10 @@ def order_studio(setup, monkeypatch):  # noqa: F811
             self.table = setup.gui.QTableWidget(1, 1, self)
             self.table.setItem(0, 0, setup.gui.QTableWidgetItem("g1"))
 
+        def proof_text(self, limit=None):
+            assert limit in (None, 60)
+            return "/g1" if self.table.currentRow() == 0 else ""
+
     monkeypatch.setattr(app.fontui, "identity_panel", Panel)
     monkeypatch.setattr(
         app.fontui, "metrics_preview", lambda font, **kw: Proof(kw["parent"])

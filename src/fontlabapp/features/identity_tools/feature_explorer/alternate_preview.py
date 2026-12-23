@@ -34,7 +34,6 @@ import fontlabapp as ap
 from fontlabapp.core.scripting import (
     features_dialog_type,
     names_selected_names,
-    show_script_dialog,
 )
 
 
@@ -161,6 +160,8 @@ class Proof(QtGui.QWidget):
 
 
 class Dialog(FeaturesDialog):
+    uses_page = True
+
     def __init__(self, parent: Any = None) -> None:
         """Initialize this owned tool and preserve its original controls."""
         super().__init__(parent, title=TITLE, subtitle=SUBTITLE, key=KEY)
@@ -261,5 +262,7 @@ class Dialog(FeaturesDialog):
 
 
 def main() -> Any:
-    """Replace this tool through the shared owned-window registry."""
-    return show_script_dialog(Dialog, KEY)
+    """Open the studio at this tool."""
+    from fontlabapp.studios.feature_explorer.app import show
+
+    return show(tab="Alternate Preview")

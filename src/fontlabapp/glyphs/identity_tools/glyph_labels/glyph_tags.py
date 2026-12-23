@@ -156,7 +156,9 @@ def _dialog_type() -> type:
     QtCore, QtGui = qt.QtCore, qt.QtGui
 
     class GlyphTags(names_dialog_type()):
-        """Modeless tag editor for the selected glyphs."""
+        """Tag editor for the selected glyphs."""
+
+        uses_page = True
 
         def __init__(self, parent: Any = None) -> None:
             super().__init__(parent, TITLE, KEY)
@@ -165,6 +167,7 @@ def _dialog_type() -> type:
             self.targets: list[str] = []
             self.refused: dict[str, str] = {}
             self.counts: list[tuple[str, int]] = []
+            self.glyph_list = self.page.add_selection()
             row = QtGui.QHBoxLayout()
             self.tag_row = row
             self.tag = QtGui.QLineEdit()
@@ -174,10 +177,8 @@ def _dialog_type() -> type:
             self.completer.setModel(self.completer_model)
             self.completer.setCaseSensitivity(QtCore.Qt.CaseInsensitive)
             self.tag.setCompleter(self.completer)
-            self.add_button = QtGui.QPushButton("Add to selection")
             row.addWidget(QtGui.QLabel("Tag"))
             row.addWidget(self.tag, 1)
-            row.addWidget(self.add_button)
             self.root.addLayout(row)
             self.table = self.make_table(["Tag (tick to remove)", "Selected glyphs"])
             self.table.setSelectionMode(QtGui.QAbstractItemView.NoSelection)
@@ -196,17 +197,11 @@ def _dialog_type() -> type:
                 "Tags in the selection",
                 "Shows how many editable glyphs in the selection have each tag. Tick tags to remove them from all those glyphs.",
             )
-            footer = QtGui.QHBoxLayout()
-            self.status = QtGui.QLabel()
-            self.status.setWordWrap(True)
-            footer.addWidget(self.status, 1)
-            self.reload_button = QtGui.QPushButton("Reload selection")
-            self.close_button = QtGui.QPushButton("Close")
-            self.remove_button = QtGui.QPushButton("Remove ticked")
-            footer.addWidget(self.reload_button)
-            footer.addWidget(self.close_button)
-            footer.addWidget(self.remove_button)
-            self.root.addLayout(footer)
+            # The action bar shows one button for both; see ``controls.tags``.
+            self.add_button = QtGui.QPushButton("Add to selection", self)
+            self.remove_button = QtGui.QPushButton("Remove ticked", self)
+            self.add_button.hide()
+            self.remove_button.hide()
             self._connect(self.tag.textChanged, lambda *a: self.update_buttons())
             self._connect(self.tag.returnPressed, lambda *a: self.add_tag())
             self._connect(self.add_button.clicked, lambda *a: self.add_tag())
@@ -245,15 +240,7 @@ def _dialog_type() -> type:
         def refresh(self, message: str = "") -> None:
             """Redraw the tag table and the buttons from the snapshot."""
             count = len(self.targets)
-            if self.facts is None:
-                self.subtitle.setText(message or "Open a font first.")
-            elif not self.names:
-                self.subtitle.setText("Select glyphs in the Font window, then refresh.")
-            else:
-                shown = ", ".join(self.targets[:8]) + (" …" if count > 8 else "")
-                self.subtitle.setText(
-                    f"{count} glyph{'s' if count != 1 else ''}: {shown}"
-                )
+            self.page.show_names(self.glyph_list, self.targets)
             self.counts = tag_counts(
                 [list(self.facts.entries[n].glyph.tags or []) for n in self.targets]
                 if self.facts is not None
@@ -280,6 +267,10 @@ def _dialog_type() -> type:
             if self.refused:
                 first = next(iter(self.refused.items()))
                 text += f" · {len(self.refused)} skipped ({first[0]}: {first[1]})"
+            if self.facts is None:
+                text = message or "Open a font first."
+            elif not self.names:
+                text = "Select glyphs in the Font window, then refresh."
             self.status.setText(text)
 
         def ticked(self) -> list[str]:
@@ -336,10 +327,10 @@ def _dialog_type() -> type:
 
 
 def main() -> Any:
-    """Open or replace the Glyph Tags panel."""
-    from fontlabapp.core.scripting import show_script_dialog
+    """Open Glyph Labels at Glyph Tags."""
+    from fontlabapp.studios.glyph_labels.app import show
 
-    return show_script_dialog(_dialog_type(), KEY)
+    return show(tab=TITLE)
 
 
 if __name__ == "__main__":

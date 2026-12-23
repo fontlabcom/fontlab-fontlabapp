@@ -13,6 +13,10 @@ def show(
     """Open the name and Unicode tools with their own result tables."""
     import fontlabapp.fontui as fontui
 
+    def first_glyph(panel: object) -> tuple[str, str | None]:
+        """Show a glyph as soon as the tab opens; a click then chooses another one."""
+        return panel.page.glyph(panel.glyph_list), None
+
     recheck = " Rechecks the font before writing. If the changes differ, refresh and preview again."
     routes = (
         fontui.identity_route(
@@ -31,6 +35,7 @@ def show(
             + recheck,
             apply="apply",
             glyph_column=0,
+            preview_target=first_glyph,
             buttons=("reload_button", "close_button", "apply_button"),
         ),
         fontui.identity_route(
@@ -49,6 +54,7 @@ def show(
             + recheck,
             apply="apply",
             glyph_column=0,
+            preview_target=first_glyph,
             buttons=("reload_button", "close_button", "apply_button"),
         ),
         fontui.identity_route(
@@ -67,6 +73,7 @@ def show(
             + recheck,
             apply="apply",
             glyph_column=0,
+            preview_target=first_glyph,
             buttons=("reload_button", "close_button", "apply_button"),
         ),
         fontui.identity_route(
@@ -98,8 +105,7 @@ def show(
     return fontui.identity_studio(
         "Glyph Identity",
         routes,
-        preview=None,
-        check_font=True,
+        preview="tglyph",
         parent=parent,
         font=font,
         package=package,

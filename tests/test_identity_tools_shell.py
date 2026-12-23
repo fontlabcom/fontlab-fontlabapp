@@ -120,7 +120,7 @@ def test_no_font_and_read_only_route(setup):
 
 @pytest.mark.parametrize("studio", ["glyph_identity", "glyph_labels"])
 @pytest.mark.parametrize("font", [None, "captured"])
-def test_studio_without_preview_checks_font_and_master(
+def test_glyph_studios_check_font_and_master(
     setup, monkeypatch, studio, font
 ):
     module = importlib.import_module(f"fontlabapp.studios.{studio}.app")
@@ -130,6 +130,8 @@ def test_studio_without_preview_checks_font_and_master(
         panel = setup.gui.QWidget(parent)
         panel.tree = setup.gui.QTreeWidget(panel)
         panel.mode = setup.gui.QComboBox(panel)
+        panel.table = setup.gui.QTableWidget(panel)
+        panel.list = setup.gui.QTableWidget(panel)
         return panel
 
     monkeypatch.setattr(setup.module.fontui, "identity_panel", build)
@@ -139,7 +141,7 @@ def test_studio_without_preview_checks_font_and_master(
         return
     app = module.show(package=lambda: None)
     setup.qt.owned.append(app)
-    assert app.preview is None
+    assert app.preview is None and app.preview_box.isHidden()
     assert "Open a font" in app.status.text()
 
 

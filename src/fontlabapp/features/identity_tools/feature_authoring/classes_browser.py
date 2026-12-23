@@ -31,7 +31,6 @@ import fontlabapp as ap
 from fontlabapp.features.identity_tools.table import fill, selected_row
 from fontlabapp.core.scripting import (
     features_dialog_type,
-    show_script_dialog,
 )
 
 
@@ -65,6 +64,7 @@ def run(groups: Any) -> list[tuple[str, int, str]]:
 
 
 class Dialog(FeaturesDialog):
+    uses_page = True
     fill = fill
 
     def __init__(self, parent: Any = None) -> None:
@@ -80,9 +80,10 @@ class Dialog(FeaturesDialog):
         )
         self.search = QtGui.QLineEdit()
         self.search.setPlaceholderText("Filter class names or members…")
-        root.addWidget(self.search)
+        self.page.inputs.addWidget(self.search)
         self.table = self.make_table(["Class", "Members", "Glyph names"])
-        root.addWidget(self.table, 1)
+        self.table.setMinimumWidth(320)
+        self.page.inputs.addWidget(self.table, 1)
         self.members = QtGui.QPlainTextEdit()
         self.members.setReadOnly(True)
         root.addWidget(self.members, 1)
@@ -157,5 +158,7 @@ class Dialog(FeaturesDialog):
 
 
 def main() -> Any:
-    """Replace this tool through the shared owned-window registry."""
-    return show_script_dialog(Dialog, KEY)
+    """Open the studio at this tool."""
+    from fontlabapp.studios.feature_authoring.app import show
+
+    return show(tab="Classes Browser")

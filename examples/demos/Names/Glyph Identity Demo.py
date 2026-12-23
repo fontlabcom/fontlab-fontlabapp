@@ -3,7 +3,7 @@
 # FLM: Names · Glyph Identity
 """Open Glyph Identity; controls, preview and actions share one owned window.
 
-Shared assembly: fontlabapp.fontui.identity_tools.
+Shared assembly: fontlabapp.fontui.identity_tools, with fontlabapp.fontui.dialog_page.
 Retained task models: fontlabapp.glyphs.identity_tools.
 
 What: Preview batch renames, suffix changes and Unicode assignments or removals.

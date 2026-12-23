@@ -329,6 +329,20 @@ def test_refresh_reads_new_font_names_and_exact_feature_source(feature_studio):
     assert any(row[0] == "alt" for row in suffix.rows)
 
 
+# First letters of the areas of each tab: extras, inputs, process. The Explorer tab
+# holds three reports with a page each.
+AREAS = {
+    "glyph_identity": ["ip", "ip", "ip", "p"],
+    "glyph_labels": ["ip", "ip", "ip", "ip", "p"],
+    "character_consistency": ["p", "ip", "p"],
+    "font_identity": ["p", "p", "ip"],
+    "encoding_order": ["p", "ip", "p"],
+    "feature_authoring": ["p", "ip", "p", "eip", ""],
+    "feature_explorer": ["p", "p", "p"],
+    "nastaliq_connections": ["eip"],
+}
+
+
 @pytest.mark.parametrize(
     "studio",
     [
@@ -490,6 +504,18 @@ def test_identity_studio_when_opened_then_every_tab_has_help(
         assert shell.preview.texts[-1] == "/b/a"
         assert panels[1].insertion_name == "b"
         assert panels[2].table.rowCount() > 0, panels[2].status.text()
+        assert shell.preview.texts[-1] == "/b/a", "The selection, until a row is chosen"
+        shell.tabs.setCurrentIndex(0)
+        order = panels[0].last_result["order"]
+        panels[0].table.selectRow(1)
+        chosen = panels[0].table.item(1, 0).text()
+        assert shell.preview.texts[-1] == "".join(
+            "/" + name for name in order[order.index(chosen) :]
+        )
+        shell.tabs.setCurrentIndex(2)
+        panels[2].table.selectRow(0)
+        assert panels[2].table.item(0, 0).text() == "Unicode bit 0"
+        assert sorted(shell.preview.texts[-1].split("/")[1:]) == ["A", "a", "b", "f", "i"]
     if studio == "feature_explorer":
         assert panels[0].base.text == "b"
     assert shell.tabs.count() <= 5
@@ -498,6 +524,19 @@ def test_identity_studio_when_opened_then_every_tab_has_help(
         shell.tabs.setCurrentIndex(index)
         assert missing_help(shell.widget) == [], shell.tabs.tabText(index)
         title = shell.tabs.tabText(index)
+        if studio in AREAS and index < len(shell.route_panels):
+            panel = shell.route_panels[index].panel
+            more = shell.route_panels[index].route.more
+            page = getattr(panel, "page", None)
+            assert "".join(sorted(key[0] for key in page.areas)) == AREAS[studio][index]
+            in_bar = [getattr(panel, name) for name in more]
+            own = [
+                button.text()
+                for button in panel.findChildren(QtWidgets.QPushButton)
+                if not button.isHidden() and button not in in_bar
+            ]
+            assert not {"Refresh", "Reload", "Preview", "Apply", "Close"} & set(own)
+            assert all(shell.action_bar.indexOf(button) >= 0 for button in in_bar)
         assert shell.about.text()
         if studio == "feature_authoring" and title in ("Classes", "Code"):
             assert shell.preview_button.isHidden() and shell.apply_button.isHidden()

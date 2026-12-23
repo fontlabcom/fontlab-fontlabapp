@@ -63,7 +63,7 @@ def test_rename_rejects_invalid_regex():
         (
             "glyph_identity",
             "Glyph Identity",
-            None,
+            "tglyph",
             ["batch_rename", "suffix_tool", "unicode_from_names"],
         ),
         (
@@ -118,11 +118,16 @@ def test_assembly_retains_all_routes_and_explicit_context(
     assert len(made) == (4 if studio == "glyph_identity" else 3)
 
     expected_glyph_columns = (
-        [0, 0, 0, None] if studio == "glyph_identity" else [0, None, None]
+        [0, 0, 0, None] if studio == "glyph_identity" else [None, None, None]
     )
     assert [
         getattr(item, "glyph_column", None) for item in result["routes"]
     ] == expected_glyph_columns
+    if studio == "character_consistency":
+        # Case Pairs shows the pair of the chosen row as text, not one glyph.
+        case_pairs = result["routes"][0]
+        assert case_pairs.preview_text(SimpleNamespace(proof_text=lambda n: n)) > 0
+        assert case_pairs.preview_signals == (("table", "itemSelectionChanged"),)
 
     if studio == "glyph_identity":
         rename, suffix, unicode, duplicates = result["routes"]

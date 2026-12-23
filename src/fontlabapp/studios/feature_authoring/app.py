@@ -45,6 +45,12 @@ APPLY_HELP = {
     "suffix_substitution": "Adds the listed substitutions to the font’s feature code in one Undo step. Compile it in the Features panel.",
     "random_alternates": "Writes the generated feature for the whole font in one Undo step. Replacing different code requires your tick. Compile it in the Features panel.",
 }
+MORE = {
+    "suffix_substitution": ("copy_button",),
+    "classes_browser": ("apply_button",),
+    "feature_code_viewer": ("apply_button",),
+    "random_alternates": ("copy_button",),
+}
 SIGNALS = {
     "suffix_substitution": (("suffix", "textChanged"), ("tag", "textChanged")),
     "classes_browser": (("table", "itemSelectionChanged"), ("search", "textChanged")),
@@ -96,7 +102,7 @@ def show(*, tab: str | None = None, parent: Any = None, **kwargs: Any) -> Any:
             if action
             else None,
             preview_help=PREVIEW_HELP.get(module, ""),
-            buttons=("preview_button",) if module == "random_alternates" else (),
+            more=MORE.get(module, ()),
             apply_help=APPLY_HELP.get(module, ""),
             apply=action,
             apply_label=label or "Apply Changes",

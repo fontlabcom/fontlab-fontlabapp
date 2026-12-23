@@ -864,6 +864,22 @@ def world(native_world: Any, monkeypatch: pytest.MonkeyPatch) -> Any:
         return NS(name="", point=point, anchor=False, appearance=0)
 
     native.flPinPoint = new_pin
+
+
+    class Page:
+        """The parts that ``fontui.dialog_page`` gives a task; its own tests use real Qt."""
+
+        def __init__(self, dialog: Any) -> None:
+            dialog.page, dialog.status, self.process = self, Label(), Widget()
+            for name in ("reload_button", "close_button", "apply_button"):
+                setattr(dialog, name, Button())
+
+        def close(self) -> None:
+            LOG.append(("page closed", True))
+
+    monkeypatch.setitem(
+        sys.modules, "fontlabapp.fontui.dialog_page", NS(DialogPage=Page)
+    )
     monkeypatch.setattr(
         Node,
         "getProperties",
@@ -1064,8 +1080,14 @@ def test_main_routes_to_shared_owned_registry(
     package.instances = [instance("Regular", "Family"), instance("Bold")]
     monkeypatch.setattr(fakes.FakeColor, "HexArgb", 1, raising=False)
     menu = load(title)
-    assert menu.main() is world.shown[-1][1]
-    assert world.shown[-1][0] == menu.KEY
+    opened: list[Any] = []
+    monkeypatch.setitem(
+        sys.modules,
+        "fontlabapp.studios.character_consistency.app",
+        NS(show=lambda **kw: opened.append(kw) or "studio"),
+    )
+    assert menu.main() == "studio" and opened == [{"tab": menu.TITLE}]
+    assert not world.history, "Opening must not edit the font"
 
 
 def test_style_panel_apply_and_empty_font_feedback(

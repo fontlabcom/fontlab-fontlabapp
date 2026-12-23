@@ -17,6 +17,11 @@ def _selection_proof(panel: Any) -> str:
     )
 
 
+def _row_proof(panel: Any) -> str:
+    """Show the glyphs of the chosen row, else the selection."""
+    return panel.proof_text(PROOF_LIMIT) or _selection_proof(panel)
+
+
 def show(
     parent: Any = None, *, package: Any = None, font: Any = None, tab: str | None = None
 ) -> Any:
@@ -33,14 +38,14 @@ def show(
                     factory_type=True,
                 ),
                 short_title="Glyph order",
-                preview_text=_selection_proof,
+                preview_text=_row_proof,
+                preview_signals=(("table", "itemSelectionChanged"),),
                 refresh="refresh",
                 refresh_help="Reads the current order and Unicode values for every glyph in the font.",
                 preview_help="Recalculates the export order for all glyphs using Sort by. The New index column shows the order in the file.",
                 apply="apply",
                 apply_label="Export order…",
                 apply_help="Saves one glyph name per line as UTF-8 text. The font’s glyph order stays unchanged. Replacing a file cannot be undone.",
-                glyph_column=0,
             ),
             fontui.identity_route(
                 "Paste Glyph Order Encoding",
@@ -51,9 +56,7 @@ def show(
                     factory_type=True,
                 ),
                 short_title="Paste names",
-                preview_text=lambda panel: (
-                    "/" + panel.insertion_name if panel.insertion_name else ""
-                ),
+                preview_text=lambda panel: panel.proof_text(),
                 refresh="read_source",
                 refresh_help="Reads the font order again and uses the first selected glyph as the new insertion point. Keeps your pasted text.",
                 preview="preview_order",
@@ -61,7 +64,6 @@ def show(
                 apply="choose_file",
                 apply_label="Save encoding…",
                 apply_help="Saves the complete order of supported glyph names to a new .enc file. Use File > Import > Encoding to see it in FontLab. Existing files and the font’s glyph indices stay unchanged.",
-                buttons=("preview_button",),
             ),
             fontui.identity_route(
                 "Unicode Ranges and Codepages",
@@ -72,7 +74,8 @@ def show(
                     factory_type=True,
                 ),
                 short_title="Coverage",
-                preview_text=_selection_proof,
+                preview_text=_row_proof,
+                preview_signals=(("table", "itemSelectionChanged"),),
                 refresh="refresh",
                 refresh_help="Checks all Unicode assignments in the font again. Shows the ranges present and counts missing printable characters for each single-byte codepage.",
                 preview=None,

@@ -26,15 +26,10 @@ def show(
             preview="reload",
             refresh_help="Looks up the other case of each glyph selected in the Font window. With no selection, it checks the current glyph if available.",
             preview_help="Checks the current selection again and shows each glyph beside its case partner, where one exists.",
-            preview_text=lambda panel: "".join(
-                "/" + name
-                for glyph, partner, _ in panel.pairs[:PROOF_LIMIT]
-                for name in (glyph, partner)
-                if name
-            ),
+            preview_text=lambda panel: panel.proof_text(PROOF_LIMIT),
+            preview_signals=(("table", "itemSelectionChanged"),),
             apply_help="Selects all available case partners in the Font window. The original glyphs stay selected only if you tick Keep originals.",
             apply="select_counterparts",
-            glyph_column=0,
             apply_label="Select counterparts",
             buttons=("reload_button", "close_button", "select_button"),
         ),
@@ -47,16 +42,15 @@ def show(
             ),
             short_title="Coverage",
             refresh="refresh",
-            refresh_help="Checks the text against the current font’s encoded characters again.",
-            preview_help="Compares the text with the whole font. The proof shows matching glyphs from the first 60 characters.",
+            refresh_help="Checks the text against the current font’s encoded characters again. The preview shows matching glyphs from the first 60 characters.",
             preview_text=lambda panel: "".join(
                 "/" + panel.available[char]
                 for char in panel.text.toPlainText()[:PROOF_LIMIT]
                 if char in panel.available
             ),
             preview_signals=(("text", "textChanged"),),
-            preview="refresh",
-            buttons=("close_button",),
+            preview=None,
+            more=("common_button", "copy_button", "select_button"),
         ),
         fontui.identity_route(
             "Style Linker",

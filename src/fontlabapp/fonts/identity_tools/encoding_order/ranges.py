@@ -32,10 +32,10 @@ from typing import Any
 import fontlabapp as ap
 from fontlabapp import _native
 from fontlabapp.qt.help import set_help
+from fontlabapp.qt.properties import value
 from fontlabapp.core.scripting import (
     current_package,
     font_info_dialog_type,
-    show_script_dialog,
 )
 
 
@@ -45,6 +45,7 @@ fontlab = ap.fontlab
 QtCore, QtGui = qt.QtCore, qt.QtGui
 
 TITLE = "Unicode Ranges & Codepage Hints"
+TAB = "Unicode Ranges and Codepages"
 KEY = "fontinfo_unicode_ranges"
 
 
@@ -339,10 +340,38 @@ def run(records: list[tuple[str, list[int]]]) -> tuple[list[int], list[tuple]]:
     return coverage({u for _, codes in records for u in codes if 0 <= u <= 0x10FFFF})
 
 
+def flag_glyphs(records: list[tuple[str, list[int]]], flag: str) -> list[str]:
+    """The glyphs of one report row: ``flag`` is its first cell, such as "Unicode bit 0"."""
+    kind, _, bit = flag.rpartition(" bit ")
+    if kind == "Unicode":
+        spans = [span for _, span in UNICODE_RANGES[int(bit)]]
+        if int(bit) == 57:
+            spans = [(0x10000, 0x10FFFF)]
+
+        def covers(code: int) -> bool:
+            return any(low <= code <= high for low, high in spans)
+    else:
+        codec = dict(CODEPAGES)[int(bit)]
+
+        def covers(code: int) -> bool:
+            try:
+                return bool(chr(code).encode(codec))
+            except UnicodeEncodeError:
+                return False
+
+    return [
+        name
+        for name, codes in records
+        if any(0 <= code <= 0x10FFFF and covers(code) for code in codes)
+    ]
+
+
 FontInfoDialog = font_info_dialog_type()
 
 
 class Dialog(FontInfoDialog):
+    uses_page = True
+
     def __init__(self, parent: Any = None) -> None:
         """Open the shared Font Info panel with this tool's controls and preview."""
         FontInfoDialog.__init__(
@@ -361,9 +390,17 @@ class Dialog(FontInfoDialog):
         set_help(
             self.table,
             "Character coverage",
-            "Counts distinct characters across all Unicode assignments in the font. A range appears with even one character, while a complete codepage needs every printable character. Check multibyte codepages by hand.",
+            "Counts distinct characters across all Unicode assignments in the font. A range appears with even one character, while a complete codepage needs every printable character. Check multibyte codepages by hand. Select a row to see its glyphs in the preview.",
         )
         self.records = glyph_records(self.package) if self.package else []
+
+    def proof_text(self, limit: int) -> str:
+        """The font's glyphs for the chosen row; empty until the user chooses a row."""
+        item = self.table.item(self.table.currentRow(), 0)
+        if item is None:
+            return ""
+        names = flag_glyphs(self.records, str(value(item, "text")))
+        return "".join("/" + name for name in names[:limit])
 
     def refresh(self) -> None:
         """Validate and display a complete preview before enabling Apply."""
@@ -413,8 +450,10 @@ def panel_type() -> type:
 
 
 def main() -> Any:
-    """Replace this tool's owned dialog using the shared script registry."""
-    return show_script_dialog(Dialog, KEY)
+    """Open Encoding and Order at this tool."""
+    from fontlabapp.studios.encoding_order.app import show
+
+    return show(tab=TAB)
 
 
 if __name__ == "__main__":

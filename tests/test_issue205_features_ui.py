@@ -103,3 +103,27 @@ def test_features_when_no_font_is_open_then_prepare_keeps_an_empty_read_only_pan
     assert panel.font_data is None and panel.names == [] and panel.rows == []
     assert not panel.apply_button.isEnabled() and "Open a font" in panel.subtitle.text()
     assert panel.last_result is None
+
+
+def test_features_when_a_tool_uses_a_page_then_controls_are_in_process_and_buttons_hidden(
+    panels,
+):
+    module = panels.modules["features.editor.ui"]
+
+    class Tool(module.FeaturesDialog):
+        def setup(self):
+            self.body = self.prepare()
+
+        def refresh(self):
+            self._preview_valid = True
+
+    class PageTool(Tool):
+        uses_page = True
+
+    alone = panels.own(Tool(title="Features", subtitle="Alone", key="alone"))
+    assert alone.page is None, "A tool that opens alone keeps its own footer"
+    assert not alone.close_button.isHidden() and not alone.status.isHidden()
+    paged = panels.own(PageTool(title="Features", subtitle="Page", key="paged"))
+    assert list(paged.page.areas) == ["process"] and paged.table.isHidden()
+    assert paged.body.parentWidget() is paged.page.areas["process"]
+    assert paged.close_button.isHidden() and paged.apply_button.isHidden()

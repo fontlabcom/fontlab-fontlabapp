@@ -10,6 +10,7 @@ from fontlabapp.glyphs.unicode.duplicates.tree import populate, publish_result, 
 from fontlabapp.core.signals.scope import Scope
 from fontlabapp.glyphs.unicode.duplicates.model import KEY, TITLE
 from fontlabapp.glyphs.unicode.duplicates.native import Backend
+from fontlabapp.qt.help import set_help
 from fontlabapp.qt.properties import value
 from fontlabapp.core.completion import install
 from fontlabapp.core.scripting import close_script_dialog
@@ -19,6 +20,7 @@ def dialog_type(qt: Any = None) -> type:
     """Bind actual PythonQt lazily, or inject a real standalone Qt for tests."""
     qt = _native("PythonQt") if qt is None else qt
     core, gui = qt.QtCore, qt.QtGui
+    from fontlabapp.fontui.dialog_page import DialogPage
 
     class Dialog(gui.QDialog):
         """Whole-font editable preview; only Apply invokes the precise writer."""
@@ -28,7 +30,7 @@ def dialog_type(qt: Any = None) -> type:
             gui.QDialog.__init__(self, parent)
             self.backend = Backend() if backend is None else backend
             self._connections, self.items = [], {}
-            self.facts = None
+            self.facts = self.page = None
             self._closed = self._closing = self._dead = self._busy = False
             self.signals = Scope(self.failure)
             self._completion_lifetime = install(self, KEY)
@@ -40,21 +42,8 @@ def dialog_type(qt: Any = None) -> type:
                     gui.QPalette.Text, palette.color(gui.QPalette.WindowText)
                 )
                 self.setPalette(palette)
-                self.setMinimumWidth(480)
-                self.resize(520, 480)
-                root = gui.QVBoxLayout(self)
-                root.setContentsMargins(20, 18, 20, 16)
-                root.setSpacing(12)
-                heading = gui.QLabel(TITLE)
-                font = value(heading, "font")
-                font.setPointSizeF(font.pointSizeF() * 1.35)
-                font.setBold(True)
-                heading.setFont(font)
-                root.addWidget(heading)
-                self.subtitle = gui.QLabel()
-                self.subtitle.setWordWrap(True)
-                self.subtitle.setTextFormat(core.Qt.PlainText)
-                root.addWidget(self.subtitle)
+                page = DialogPage(self)
+                root = page.process
                 self.tree = gui.QTreeWidget()
                 self.tree.setColumnCount(2)
                 self.tree.setHeaderLabels(["Code point · glyph", "Action"])
@@ -66,24 +55,24 @@ def dialog_type(qt: Any = None) -> type:
                     1, gui.QHeaderView.ResizeToContents
                 )
                 root.addWidget(self.tree, 1)
-                footer = gui.QHBoxLayout()
-                self.status = gui.QLabel()
-                self.status.setWordWrap(True)
+                page.view_only(self.tree)
+                set_help(
+                    self.tree,
+                    "Shared code points",
+                    "Tick a glyph to remove all occurrences of this code point from it. The glyph stays in the font. "
+                    "Ticking every glyph in a group removes that character from the font.",
+                )
                 self.status.setTextFormat(core.Qt.PlainText)
-                footer.addWidget(self.status, 1)
-                for attr, text, callback in [
-                    ("reload_button", "Rescan", self.reload),
-                    ("close_button", "Close", self.close),
-                    ("apply_button", "Remove ticked", self.apply),
-                ]:
-                    button = gui.QPushButton(text)
-                    setattr(self, attr, button)
-                    footer.addWidget(button)
+                for attr, callback in (
+                    ("reload_button", self.reload),
+                    ("close_button", self.close),
+                    ("apply_button", self.apply),
+                ):
                     self.connect_owned(
-                        button.clicked, callback, closing=attr == "close_button"
+                        getattr(self, attr).clicked,
+                        callback,
+                        closing=attr == "close_button",
                     )
-                self.apply_button.setDefault(True)
-                root.addLayout(footer)
                 self.connect_owned(self.tree.itemChanged, self.update_actions)
                 self.reload()
             except BaseException:
@@ -126,19 +115,6 @@ def dialog_type(qt: Any = None) -> type:
             facts = self.backend.capture()
             self.items = populate(qt, self.tree, facts)
             self.facts = facts
-            count = value(self.tree, "topLevelItemCount")
-            if facts is None:
-                self.subtitle.setText("Open a font first.")
-            elif not count:
-                self.subtitle.setText(
-                    f"No shared code points among {len(facts.glyphs)} glyphs."
-                )
-            else:
-                self.subtitle.setText(
-                    f"{count} code point{'s are' if count != 1 else ' is'} repeated. "
-                    "Tick a glyph to remove all occurrences of that code point from it. "
-                    "Unticked glyphs keep it."
-                )
             self.update_actions()
 
         def removals(self) -> list[tuple[str, int]]:
@@ -156,7 +132,13 @@ def dialog_type(qt: Any = None) -> type:
             update(qt, self.tree, self.items, value(self, "palette"))
             count = len(self.removals())
             self.apply_button.setEnabled(self.facts is not None and count > 0)
-            self.status.setText(f"{count} removal{'s' if count != 1 else ''} ticked")
+            if self.facts is None:
+                text = "Open a font first."
+            elif not self.items:
+                text = f"No shared code points among {len(self.facts.glyphs)} glyphs."
+            else:
+                text = f"{count} removal{'s' if count != 1 else ''} ticked"
+            self.status.setText(text)
 
         def apply(self) -> None:
             """Commit selected pairs, then rescan; failure never masquerades as success."""
@@ -193,6 +175,8 @@ def dialog_type(qt: Any = None) -> type:
                 return
             self._closing = True
             try:
+                if self.page is not None:
+                    self.page.close()
                 close_script_dialog(self, event, KEY)
             finally:
                 self._closing = False

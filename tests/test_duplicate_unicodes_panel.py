@@ -58,6 +58,9 @@ class Backend:
 def panel(monkeypatch):
     app = W.QApplication.instance() or W.QApplication([])
     qt = NS(QtCore=C, QtGui=Gui())
+    monkeypatch.setitem(sys.modules, "PythonQt", qt)
+    for name in ("lifecycle", "fly_page", "dialog_page"):
+        monkeypatch.delitem(sys.modules, "fontlabapp.fontui." + name, raising=False)
     monkeypatch.setattr(fontlabapp, "_native", lambda n: qt)
     monkeypatch.setattr(scripts, "_native", lambda n: qt)
     monkeypatch.setattr(sys, "_fontlab_samples", {}, raising=False)
@@ -75,7 +78,8 @@ def panel(monkeypatch):
 
 def test_all_original_controls_defaults_labels_unticking_apply_refresh(panel):
     _app, _qt, p, b = panel
-    assert "all occurrences" in p.subtitle.text()
+    assert "all occurrences" in p.tree.statusTip()
+    assert sorted(p.page.areas) == ["process"] and p.apply_button.isHidden()
     assert p.tree.topLevelItemCount() == 2 and p.tree.topLevelItem(0).isExpanded()
     assert p.items["primary", 65].checkState(0) == C.Qt.Unchecked
     assert p.items["secondary", 65].checkState(0) == C.Qt.Checked
@@ -110,10 +114,10 @@ def test_rescan_new_font_no_font_and_error_invalidates(panel):
     _app, _qt, p, b = panel
     b.facts = None
     p.reload_button.click()
-    assert p.subtitle.text() == "Open a font first." and not p.apply_button.isEnabled()
+    assert p.status.text() == "Open a font first." and not p.apply_button.isEnabled()
     b.facts = Snapshot((8,), (), ())
     p.reload_button.click()
-    assert "0 glyphs" in p.subtitle.text()
+    assert "0 glyphs" in p.status.text()
     b.facts = Backend().facts
     p.reload_button.click()
     b.fail = True

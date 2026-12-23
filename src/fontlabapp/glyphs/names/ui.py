@@ -55,7 +55,14 @@ def snapshot_refresh(method: Any) -> Any:
 
 
 class NamesDialog(QtGui.QDialog):
-    """Share theme, layout, owned signals, selection guards and Close cleanup."""
+    """Share theme, layout, owned signals, selection guards and Close cleanup.
+
+    ``uses_page = True`` gives a subclass a ``DialogPage`` as ``self.page``: ``root``
+    is then its ``process`` area, and the status and buttons are in the action bar.
+    """
+
+    uses_page = False
+    page: Any = None
 
     def __init__(self, parent: Any, title: str, key: str) -> None:
         QtGui.QDialog.__init__(self, parent)
@@ -68,8 +75,13 @@ class NamesDialog(QtGui.QDialog):
         palette = self.palette
         palette.setColor(QtGui.QPalette.Text, palette.color(QtGui.QPalette.WindowText))
         self.setPalette(palette)
-        self.setMinimumWidth(480)
-        self.root, self.subtitle = panel_root(self, muted(self))
+        if self.uses_page:
+            from fontlabapp.fontui.dialog_page import DialogPage
+
+            self.root, self.subtitle = DialogPage(self).process, None
+        else:
+            self.setMinimumWidth(480)
+            self.root, self.subtitle = panel_root(self, muted(self))
         self._completion_lifetime = install(self, key)
 
     def changeEvent(self, event: Any) -> None:
@@ -153,4 +165,6 @@ class NamesDialog(QtGui.QDialog):
     def closeEvent(self, event: Any) -> None:
         """Stop owned polling, disconnect callbacks and defer destruction."""
         timer = getattr(self, "timer", None)
+        if self.page is not None:
+            self.page.close()
         close_script_dialog(self, event, self._key, timers=(timer,) if timer else ())

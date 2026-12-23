@@ -61,7 +61,7 @@ def test_retained_route_has_original_callable_contract_and_app_imports(
 
 
 @pytest.mark.parametrize("studio,expected", [("glyph_labels", 5), ("glyph_browser", 4)])
-def test_studio_assembles_all_retained_tasks_and_only_browser_has_preview(
+def test_studio_assembles_all_retained_tasks_with_a_glyph_preview(
     monkeypatch, studio, expected
 ):
     import importlib
@@ -91,9 +91,7 @@ def test_studio_assembles_all_retained_tasks_and_only_browser_has_preview(
     (_title, routes), options = calls[0]
     assert len(routes) == expected
     assert options == {
-        **(
-            {"preview": "tglyph"} if studio == "glyph_browser" else {"check_font": True}
-        ),
+        "preview": "tglyph",
         "parent": "parent",
         "font": "font",
         "package": "package",
@@ -123,6 +121,9 @@ def test_different_colours_preview_apply_and_stale_refusals(studio_qt, monkeypat
         def __init__(self, parent):
             super().__init__(parent)
             self.root = QtWidgets.QVBoxLayout(self)
+            self.options = QtWidgets.QHBoxLayout()
+            self.root.addLayout(self.options)
+            self.groups = []
             self.table = QtWidgets.QTableWidget(self)
             self.subtitle = QtWidgets.QLabel(self)
             self.add = QtWidgets.QCheckBox(self)
@@ -155,6 +156,7 @@ def test_different_colours_preview_apply_and_stale_refusals(studio_qt, monkeypat
     panel = module.different(None)
     studio_qt.owned.append(panel)
     assert "Whole-font candidates: 1" in panel.candidates.toPlainText()
+    assert panel.proof_names() == ["B"]
     assert panel.candidates.toPlainText().endswith("\nB")
     assert panel.table.isHidden()
     panel.mode.setCurrentIndex(0)
@@ -229,6 +231,12 @@ def test_label_controls_stage_tag_and_mark_actions_before_apply(
 
     made = []
 
+    def swatch():
+        button = NS(clicked=Signal(), checkable=False, checked=False)
+        button.setCheckable = lambda on: setattr(button, "checkable", on)
+        button.setChecked = lambda on: setattr(button, "checked", on)
+        return button
+
     def build(parent):
         calls = []
         panel = NS(
@@ -240,7 +248,7 @@ def test_label_controls_stage_tag_and_mark_actions_before_apply(
             status=NS(setText=calls.append),
             add_button=NS(clicked=Signal()),
             remove_button=NS(clicked=Signal()),
-            swatches={0: NS(clicked=Signal()), 113: NS(clicked=Signal())},
+            swatches={0: swatch(), 113: swatch()},
             add_tag=lambda: calls.append("add"),
             remove_ticked=lambda: calls.append("remove"),
             apply=lambda value: calls.append(("apply", value)),
@@ -284,6 +292,8 @@ def test_label_controls_stage_tag_and_mark_actions_before_apply(
         marks.apply_staged()
     marks.swatches[113].clicked.emit()
     assert not any(isinstance(value, tuple) for value in marks.calls)
+    assert all(button.checkable for button in marks.swatches.values())
+    assert [button.checked for button in marks.swatches.values()] == [False, True]
     marks.apply_staged()
     assert marks.calls[-1] == ("apply", 113)
     marks.swatches[0].clicked.emit()

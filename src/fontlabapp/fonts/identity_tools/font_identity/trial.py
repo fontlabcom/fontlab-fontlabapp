@@ -306,6 +306,7 @@ def panel_type() -> type:
     base, gui = selection_panel.panel_type(), qt.QtGui
 
     class TrialPanel(base):
+        uses_page = True
         TITLE, KEY = TITLE, KEY
         ACTION = "Make Trial Copies"
         HEADERS = ("Export", "Trial copy", "Extra glyphs", "Action")
@@ -378,13 +379,7 @@ def panel_type() -> type:
                 self.watch(box.toggled)
             self.grid.addLayout(options, self.form_row, 0, 1, 2)
             self.form_row += 1
-            self.rescan_button = gui.QPushButton("Refresh Exports")
-            self.add_row("", self.rescan_button)
-            set_help(
-                self.rescan_button,
-                "Refresh Exports",
-                "Checks the export folder again for new or changed files.",
-            )
+            self.rescan_button = self.reload_button
             self.watch(self.rescan_button.clicked, self.refresh_exports)
 
         def refresh_exports(self) -> None:
@@ -499,11 +494,11 @@ def studio_panel_type() -> type:
 
 
 def main() -> Any:
-    """Open or replace only this tool's font-bound panel."""
-    import fontlabapp.core.scripting as scripting  # noqa: PLR0402
+    """Open Font Identity at Trial Font Maker."""
+    from fontlabapp.studios.font_identity.app import show
 
     try:
-        return scripting.show_script_dialog(panel_type(), KEY)
+        return show(tab=TITLE)
     except (ValueError, RuntimeError, TimeoutError) as error:
         print(f"{TITLE}: {error}")
         return None

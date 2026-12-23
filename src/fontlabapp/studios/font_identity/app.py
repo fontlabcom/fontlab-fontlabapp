@@ -59,7 +59,6 @@ def show(
                 apply="apply",
                 apply_label="Make copies",
                 apply_help="Creates a trial file from each matching static export, keeping the listed glyphs. Existing files and the open font stay unchanged. File creation cannot be undone in FontLab.",
-                buttons=("rescan_button",),
             ),
         ),
         parent=parent,

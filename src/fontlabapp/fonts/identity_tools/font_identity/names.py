@@ -40,7 +40,6 @@ from fontlabapp.qt.properties import value
 from fontlabapp.qt.help import escape_help, set_help
 from fontlabapp.core.scripting import (
     font_info_dialog_type,
-    show_script_dialog,
     write_font_info,
 )
 
@@ -51,6 +50,7 @@ fontlab = ap.fontlab
 QtCore, QtGui = qt.QtCore, qt.QtGui
 
 TITLE = "Names & Credits"
+TAB = "Names and Credits"
 KEY = "fontinfo_names_editor"
 
 
@@ -117,6 +117,7 @@ FontInfoDialog = font_info_dialog_type()
 
 
 class Dialog(FontInfoDialog):
+    uses_page = True
     MASTER_BOUND = True
 
     def __init__(self, parent: Any = None) -> None:
@@ -224,8 +225,10 @@ def panel_type() -> type:
 
 
 def main() -> Any:
-    """Replace this tool's owned dialog using the shared script registry."""
-    return show_script_dialog(Dialog, KEY)
+    """Open Font Identity at this tool."""
+    from fontlabapp.studios.font_identity.app import show
+
+    return show(tab=TAB)
 
 
 if __name__ == "__main__":

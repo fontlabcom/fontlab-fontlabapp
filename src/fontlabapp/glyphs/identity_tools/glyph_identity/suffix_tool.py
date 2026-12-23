@@ -240,14 +240,16 @@ def _dialog_type() -> type:
         return str(value() if callable(value) else value)
 
     class SuffixTool(names_dialog_type()):
-        """Modeless suffix editor for the selected glyphs."""
+        """Suffix editor for the selected glyphs."""
+
+        uses_page = True
 
         def __init__(self, parent: Any = None) -> None:
             super().__init__(parent, TITLE, KEY)
-            self.subtitle.setTextFormat(QtCore.Qt.PlainText)
             self.facts: names_edit.Facts | None = None
             self.names: list[str] = []
             self.plan: list[tuple[str, str, str]] = []
+            self.glyph_list = self.page.add_selection()
             form = QtGui.QGridLayout()
             self.mode = QtGui.QComboBox()
             for label, _ in MODES:
@@ -274,22 +276,11 @@ def _dialog_type() -> type:
             self.table = self.make_table(
                 ["Glyph", "New name", "Check", "Unicode removed"]
             )
-            self.table.setSelectionMode(QtGui.QAbstractItemView.NoSelection)
+            self.page.view_only(self.table)
+            self.table.setMinimumWidth(520)  # all columns fit when the window opens
             self.table.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAsNeeded)
             self.table.horizontalHeader().setStretchLastSection(True)
             self.root.addWidget(self.table, 1)
-            footer = QtGui.QHBoxLayout()
-            self.status = QtGui.QLabel()
-            self.status.setWordWrap(True)
-            footer.addWidget(self.status, 1)
-            self.reload_button = QtGui.QPushButton("Refresh")
-            self.close_button = QtGui.QPushButton("Close")
-            self.apply_button = QtGui.QPushButton("Apply")
-            self.apply_button.setDefault(True)
-            footer.addWidget(self.reload_button)
-            footer.addWidget(self.close_button)
-            footer.addWidget(self.apply_button)
-            self.root.addLayout(footer)
             set_help(
                 self.mode,
                 "Action",
@@ -353,7 +344,8 @@ def _dialog_type() -> type:
                 ]
             except ValueError as error:
                 self.facts, self.names = None, []
-                self.subtitle.setText(str(error))
+                self.status.setText(str(error))
+            self.page.show_names(self.glyph_list, self.names)
             self.mode_changed()
 
         def refresh(self) -> None:
@@ -367,16 +359,6 @@ def _dialog_type() -> type:
                     self.table.setRowCount(0)
                     return
                 count = len(self.names)
-                if not count:
-                    self.subtitle.setText(
-                        "Select glyphs in the Font window, then press Refresh."
-                    )
-                else:
-                    shown = ", ".join(self.names[:8]) + (" …" if count > 8 else "")
-                    self.subtitle.setText(
-                        f"{count} glyph{'s' if count != 1 else ''}: {shown}. "
-                        "Check components after renaming. Kerning and feature code keep the old names."
-                    )
                 pairs = [
                     (
                         n,
@@ -413,7 +395,11 @@ def _dialog_type() -> type:
                     parts.append(f"{refused} refused")
                 if count - len(self.plan):
                     parts.append(f"{count - len(self.plan)} not affected")
-                self.status.setText(" · ".join(parts))
+                self.status.setText(
+                    " · ".join(parts)
+                    if count
+                    else "Select glyphs in the Font window, then press Refresh."
+                )
             finally:
                 self.table.setSortingEnabled(True)
 
@@ -449,10 +435,10 @@ def _dialog_type() -> type:
 
 
 def main() -> Any:
-    """Open or replace the Suffix Tool panel."""
-    from fontlabapp.core.scripting import show_script_dialog
+    """Open Glyph Identity at Suffix Tool."""
+    from fontlabapp.studios.glyph_identity.app import show
 
-    return show_script_dialog(_dialog_type(), KEY)
+    return show(tab=TITLE)
 
 
 if __name__ == "__main__":

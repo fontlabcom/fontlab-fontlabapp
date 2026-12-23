@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Keep the three read-only reports together under Feature Authoring."""
 
+from types import SimpleNamespace
 from typing import Any
 
 from PythonQt import QtCore, QtGui
@@ -16,6 +17,7 @@ from fontlabapp.features.identity_tools.feature_explorer.suffix_report import (
     Dialog as Suffixes,
 )
 from fontlabapp.features.identity_tools.table import selected_row
+from fontlabapp.fontui.dialog_page import StatusText
 from fontlabapp.qt.help import set_help
 from fontlabapp.qt.polish import polish
 from fontlabapp.qt.properties import value
@@ -43,14 +45,36 @@ class Reports(QtGui.QTabWidget):
             panel.setMinimumSize(0, 0)
             polish(panel)
             panel.layout().setContentsMargins(0, 0, 0, 0)
-            panel.close_button.hide()
             panel.installEventFilter(self)
+            panel.page.status.on_text = lambda text, p=panel: self._say(p, text)
             self.addTab(panel, title)
         alternate, ligature, suffix = self.panels
-        alternate.apply_button.hide()
+        for panel in (ligature, suffix):
+            # The bar shows the buttons of the studio tab, not of one report.
+            panel.page.process.addWidget(panel.apply_button, 0, QtCore.Qt.AlignRight)
+            panel.apply_button.show()
+        self.page = SimpleNamespace(
+            areas={},
+            status=StatusText(self),
+            on_glyph=None,
+            on_areas_changed=None,
+            on_shown=None,
+            share_width=lambda width: None,
+        )
+        self.page.status.hide()
+        self.currentChanged.connect(lambda *args: self._show_status())
+        self._show_status()
         self.base, self.scope = alternate.base, alternate.scope
         self.search, self.ligatures = ligature.search, ligature.table
         self.suffixes = suffix.table
+
+    def _show_status(self) -> None:
+        panel = self.panels[value(self, "currentIndex")]
+        self.page.status.setText(str(value(panel.status, "text")))
+
+    def _say(self, panel: Any, text: str) -> None:
+        if panel is self.panels[value(self, "currentIndex")]:
+            self.page.status.setText(text)
 
     @property
     def reports(self) -> "Reports":

@@ -47,31 +47,23 @@ def tags(parent: Any) -> Any:
 
 
 def marks(parent: Any) -> Any:
-    from PythonQt import QtGui
-
     from .mark_color_palette import PRESETS, _dialog_type
 
     panel = _dialog_type()(parent)
     colours = {mark: label for label, mark in PRESETS}
-    panel.mark_choice = QtGui.QComboBox(panel)
-    panel.mark_choice.addItems(
-        ["Choose a mark"] + [colours[mark] for mark in panel.swatches]
-    )
-    panel.root.insertWidget(0, panel.mark_choice)
-    set_help(
-        panel.mark_choice,
-        "Mark colour",
-        "Choose a colour for the listed glyphs, or None to clear their marks. The swatches below make the same choice.",
-    )
     disconnect(panel, tuple(button.clicked for button in panel.swatches.values()))
+    panel.mark = None  # the chosen swatch; None until the user picks one
 
-    def stage(value: int) -> None:
-        panel.mark_choice.setCurrentIndex(list(panel.swatches).index(value) + 1)
+    def stage(mark: int) -> None:
+        panel.mark = mark
+        for value, button in panel.swatches.items():
+            button.setChecked(value == mark)
         panel.status.setText(
-            f"{colours[value]} selected. Preview the change before applying it."
+            f"{colours[mark]} selected. Preview the change before applying it."
         )
 
     for value, button in panel.swatches.items():
+        button.setCheckable(True)  # the host compares it before Apply
         label = colours[value]
         action = (
             f"Chooses {label.lower()} for" if value else "Chooses to clear marks from"
@@ -84,10 +76,9 @@ def marks(parent: Any) -> Any:
         panel._connect(button.clicked, lambda *args, value=value: stage(value))
 
     def apply() -> None:
-        index = qt_value(panel.mark_choice, "currentIndex")
-        if index == 0:
+        if panel.mark is None:
             raise ValueError("Choose a mark colour first.")
-        return panel.apply(list(panel.swatches)[index - 1])
+        return panel.apply(panel.mark)
 
     panel.apply_staged = apply
     return panel

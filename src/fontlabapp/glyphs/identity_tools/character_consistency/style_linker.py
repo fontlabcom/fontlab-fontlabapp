@@ -171,6 +171,8 @@ def panel_type() -> type:
     class LinkingPanel(scripting.names_dialog_type()):
         """Keep the preview bound to one font until the user refreshes it."""
 
+        uses_page = True
+
         def __init__(self, parent: Any = None) -> None:
             super().__init__(parent, TITLE, KEY)
             self.package_id: int | None = None
@@ -186,17 +188,8 @@ def panel_type() -> type:
                 "Style links",
                 "Shows the proposed style group and Bold and Italic settings for each exportable instance. A ‘kept’ row explains why that instance stays unchanged.",
             )
-            self.root.addWidget(self.table)
-            self.status = gui.QLabel("")
-            self.status.setWordWrap(True)
-            self.root.addWidget(self.status)
-            footer = gui.QHBoxLayout()
-            self.refresh_button = gui.QPushButton("Refresh")
-            self.apply_button = gui.QPushButton("Apply")
-            self.close_button = gui.QPushButton("Close")
-            for button in (self.refresh_button, self.close_button, self.apply_button):
-                footer.addWidget(button)
-            self.root.addLayout(footer)
+            self.root.addWidget(self.table, 1)
+            self.refresh_button = self.reload_button
             self._connect(self.refresh_button.clicked, lambda *a: self.read_font())
             self._connect(self.apply_button.clicked, lambda *a: self.write_links())
             self._connect(self.close_button.clicked, lambda *a: self.close())
@@ -235,10 +228,10 @@ def panel_type() -> type:
                             if column == 4 and reason:
                                 item.setToolTip(reason)
                             self.table.setItem(row, column, item)
-                    self.subtitle.setText(
-                        f"{len(self.proposals)} links · other instances stay as they are"
+                    self.status.setText(
+                        f"{len(self.proposals)} links · other instances stay as they are. "
+                        "Check the style groups before applying links."
                     )
-                    self.status.setText("Check the style groups before applying links.")
                     self.apply_button.setEnabled(bool(self.proposals))
                 except (ValueError, RuntimeError, TimeoutError) as error:
                     self.status.setText(str(error))
@@ -271,11 +264,11 @@ def panel_type() -> type:
 
 
 def main() -> Any:
-    """Open one owned Style Linker panel."""
-    import fontlabapp.core.scripting as scripting  # noqa: PLR0402 - lazy Fly module alias
+    """Open Character Consistency at Style Linker."""
+    from fontlabapp.studios.character_consistency.app import show
 
     try:
-        return scripting.show_script_dialog(panel_type(), KEY)
+        return show(tab=TITLE)
     except (ValueError, RuntimeError, TimeoutError) as error:
         print(f"{TITLE}: {error}")
         return None

@@ -28,11 +28,11 @@ Benefit:
 import re
 from typing import Any
 
-from fontlabapp.features.identity_tools import prepare
+from fontlabapp.features.identity_tools import PROOF_PAIRS, prepare
 from fontlabapp.qt.help import set_help
 import fontlabapp as ap
 from fontlabapp.features.identity_tools.table import fill
-from fontlabapp.core.scripting import features_dialog_type, show_script_dialog
+from fontlabapp.core.scripting import features_dialog_type
 from fontlabapp.features.code import (
     feature_text,
     safe_name,  # noqa: F401 - preserve sample helper interface
@@ -123,6 +123,7 @@ def run(
 
 
 class Dialog(FeaturesDialog):
+    uses_page = True
     fill = fill
 
     def __init__(self, parent: Any = None) -> None:
@@ -147,15 +148,16 @@ class Dialog(FeaturesDialog):
         form.addWidget(self.tag, 0, 3)
         root.addLayout(form)
         self.table = self.make_table(["Base", "Alternate"])
-        root.addWidget(self.table, 1)
         self.code = QtGui.QPlainTextEdit()
         mono = QtGui.QFont("Menlo")
         mono.setStyleHint(QtGui.QFont.Monospace)
         self.code.setFont(mono)
         self.code.setReadOnly(True)
-        root.addWidget(self.code, 1)
-        self.copy_button = QtGui.QPushButton("Copy preview")
-        root.addWidget(self.copy_button)
+        plan = QtGui.QHBoxLayout()
+        plan.addWidget(self.table, 1)
+        plan.addWidget(self.code, 1)
+        root.addLayout(plan, 1)
+        self.copy_button = QtGui.QPushButton("Copy preview")  # goes to the action bar
         set_help(
             self.suffix,
             "Suffix",
@@ -226,8 +228,8 @@ class Dialog(FeaturesDialog):
         self._preview_valid = True
 
     def proof_text(self) -> str:
-        """Show the exact base/alternate names from the current suffix plan."""
-        return "".join("/" + name for pair in self.pairs for name in pair)
+        """Show the first base/alternate names from the current suffix plan."""
+        return "".join("/" + name for pair in self.pairs[:PROOF_PAIRS] for name in pair)
 
     def apply(self) -> None:
         """Apply the last complete preview, refusing stale controls and references."""
@@ -259,5 +261,7 @@ class Dialog(FeaturesDialog):
 
 
 def main() -> Any:
-    """Replace this tool through the shared owned-window registry."""
-    return show_script_dialog(Dialog, KEY)
+    """Open the studio at this tool."""
+    from fontlabapp.studios.feature_authoring.app import show
+
+    return show(tab="Build Suffix Substitution")

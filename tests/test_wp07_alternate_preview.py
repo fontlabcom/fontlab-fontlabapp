@@ -349,6 +349,8 @@ def test_dialog_when_no_package_then_empty_scope_and_no_masters(module):
     assert dialog.chosen_masters == []
 
 
-def test_main_when_called_then_shows_dialog_under_key(module):
-    assert module.main() == "shown"
-    assert module.shown == [(module.Dialog, module.KEY)]
+def test_main_when_called_then_opens_the_studio_at_its_tab(module, monkeypatch):
+    app = ModuleType("fontlabapp.studios.feature_explorer.app")
+    app.show = lambda *, tab: f"shown {tab}"
+    monkeypatch.setitem(sys.modules, app.__name__, app)
+    assert module.main() == "shown Alternate Preview"

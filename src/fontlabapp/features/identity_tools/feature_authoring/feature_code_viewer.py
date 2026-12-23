@@ -33,7 +33,7 @@ from typing import Any
 from fontlabapp.features.identity_tools import prepare
 from fontlabapp.qt.help import set_help
 import fontlabapp as ap
-from fontlabapp.core.scripting import features_dialog_type, show_script_dialog
+from fontlabapp.core.scripting import features_dialog_type
 from fontlabapp.fontui.feature_blocks import read_feature_blocks
 
 
@@ -63,6 +63,8 @@ def run(features: Iterable[tuple[str, str]]) -> list[tuple[str, str]]:
 
 
 class Dialog(FeaturesDialog):
+    uses_page = True
+
     def __init__(self, parent: Any = None) -> None:
         """Initialize this owned tool and preserve its original controls."""
         super().__init__(parent, title=TITLE, subtitle=SUBTITLE, key=KEY)
@@ -197,5 +199,7 @@ class Dialog(FeaturesDialog):
 
 
 def main() -> Any:
-    """Replace this tool through the shared owned-window registry."""
-    return show_script_dialog(Dialog, KEY)
+    """Open the studio at this tool."""
+    from fontlabapp.studios.feature_authoring.app import show
+
+    return show(tab="Feature Code Viewer")

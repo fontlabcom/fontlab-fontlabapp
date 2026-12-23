@@ -19,18 +19,10 @@ from typing import Any
 
 
 def studio_panel(parent: Any) -> Any:
-    """Explain the shared editor’s checkboxes in the Duplicates tab."""
+    """Build the shared editor for the Duplicates tab."""
     from fontlabapp.glyphs.unicode.duplicates.ui import dialog_type
-    from fontlabapp.qt.help import set_help
 
-    panel = dialog_type()(parent)
-    set_help(
-        panel.tree,
-        "Shared code points",
-        "Tick a glyph to remove all occurrences of this code point from it. The glyph stays in the font. "
-        "Ticking every glyph in a group removes that character from the font.",
-    )
-    return panel
+    return dialog_type()(parent)
 
 
 def main() -> Any:

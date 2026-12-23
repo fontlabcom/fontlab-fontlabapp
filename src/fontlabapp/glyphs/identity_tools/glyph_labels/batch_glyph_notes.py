@@ -139,13 +139,16 @@ def _dialog_type() -> type:
     QtCore, QtGui = qt.QtCore, qt.QtGui
 
     class BatchGlyphNotes(names_dialog_type()):
-        """Modeless note writer for the selected glyphs."""
+        """Note writer for the selected glyphs."""
+
+        uses_page = True
 
         def __init__(self, parent: Any = None) -> None:
             super().__init__(parent, TITLE, KEY)
             self.facts: names_edit.Facts | None = None
             self.names: list[str] = []
             self.plan: list[tuple[str, str, str, str]] = []
+            self.glyph_list = self.page.add_selection()
             form = QtGui.QFormLayout()
             self.mode = QtGui.QComboBox()
             self.mode.addItems(["Replace", "Append"])
@@ -157,8 +160,7 @@ def _dialog_type() -> type:
             form.addRow(note_label, self.note_input)
             self.root.addLayout(form)
             self.table = self.make_table(["Glyph", "Old note", "New note"])
-            self.table.setSelectionMode(QtGui.QAbstractItemView.NoSelection)
-            self.table.setFocusPolicy(QtCore.Qt.NoFocus)
+            self.page.view_only(self.table)
             header = self.table.horizontalHeader()
             header.setSectionResizeMode(QtGui.QHeaderView.Interactive)
             header.setSectionResizeMode(0, QtGui.QHeaderView.ResizeToContents)
@@ -182,18 +184,6 @@ def _dialog_type() -> type:
                 "Compare each selected glyph’s note with its replacement. The last column also explains why a glyph will be skipped.",
             )
             self.root.addWidget(self.table, 1)
-            footer = QtGui.QHBoxLayout()
-            self.status = QtGui.QLabel()
-            self.status.setWordWrap(True)
-            footer.addWidget(self.status, 1)
-            self.reload_button = QtGui.QPushButton("Reload selection")
-            self.close_button = QtGui.QPushButton("Close")
-            self.apply_button = QtGui.QPushButton("Apply")
-            self.apply_button.setDefault(True)
-            footer.addWidget(self.reload_button)
-            footer.addWidget(self.close_button)
-            footer.addWidget(self.apply_button)
-            self.root.addLayout(footer)
             self._connect(self.mode.currentIndexChanged, lambda *a: self.refresh())
             self._connect(self.note_input.textChanged, lambda *a: self.refresh())
             self._connect(self.reload_button.clicked, lambda *a: self.reload())
@@ -217,7 +207,8 @@ def _dialog_type() -> type:
                 ]
             except ValueError as error:
                 self.facts, self.names = None, []
-                self.subtitle.setText(str(error))
+                self.status.setText(str(error))
+            self.page.show_names(self.glyph_list, self.names)
             self.refresh()
 
         def refresh(self) -> None:
@@ -232,11 +223,6 @@ def _dialog_type() -> type:
                 self.names,
                 self.note_input.toPlainText(),
                 qt_value(self.mode, "currentIndex") == 1,
-            )
-            self.subtitle.setText(
-                "Leave the note empty with Replace to clear the listed notes."
-                if self.names
-                else "Select glyphs in the Font window, then refresh."
             )
             self.table.setSortingEnabled(False)
             self.table.setRowCount(len(self.plan))
@@ -257,6 +243,8 @@ def _dialog_type() -> type:
                 f"{changing} of {len(self.plan)} glyph note"
                 f"{'' if len(self.plan) == 1 else 's'} "
                 f"change{'s' if len(self.plan) == 1 else ''}{note}"
+                if self.names
+                else "Select glyphs in the Font window, then refresh."
             )
 
         def apply(self) -> None:
@@ -291,10 +279,10 @@ def _dialog_type() -> type:
 
 
 def main() -> Any:
-    """Open or replace the Batch Glyph Notes panel."""
-    from fontlabapp.core.scripting import show_script_dialog
+    """Open Glyph Labels at Batch Glyph Notes."""
+    from fontlabapp.studios.glyph_labels.app import show
 
-    return show_script_dialog(_dialog_type(), KEY)
+    return show(tab=TITLE)
 
 
 if __name__ == "__main__":

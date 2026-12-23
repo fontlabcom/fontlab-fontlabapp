@@ -2,12 +2,15 @@
 # SPDX-License-Identifier: Apache-2.0
 """Embed retained task panels in AppShell with explicit preview acceptance."""
 
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from typing import Any, Callable
+from itertools import zip_longest
+from typing import Any
 
 from PythonQt import QtCore, QtGui
 
 import fontlabapp.fontui as fontui
+from fontlabapp.fontui.dialog_page import VIEW_ONLY
 from fontlabapp.fontui.lifecycle import Owned
 from fontlabapp.qt.help import set_help
 from fontlabapp.qt.polish import polish
@@ -26,6 +29,7 @@ class Route:
     apply: str | None = None
     apply_label: str = "Apply Changes"
     buttons: tuple[str, ...] = ()
+    more: tuple[str, ...] = ()  # buttons of the panel that belong in the action bar
     glyph_column: int | None = None
     glyph_table: str = "table"
     preview_target: Callable[[Any], tuple[str, str | None]] | None = None
@@ -37,9 +41,23 @@ class Route:
     apply_help: str = ""
     invalidate_on: Callable[[Any], Any] | None = None
 
+    @property
+    def shows_glyphs(self) -> bool:
+        """False when the task has nothing for the preview; its table then gets the space."""
+        return (
+            self.glyph_column is not None
+            or self.preview_target is not None
+            or self.preview_text is not None
+        )
+
 
 def fingerprint(widget: Any) -> tuple:
     """Capture editable fields without interpreting or normalising source text."""
+    return tuple(_states(widget))
+
+
+def _states(widget: Any) -> Iterator[tuple]:
+    """The parts of ``fingerprint``, one by one, so that a check can stop at a change."""
     fields = (
         (QtGui.QLineEdit, "text"),
         (QtGui.QPlainTextEdit, "toPlainText"),
@@ -52,22 +70,33 @@ def fingerprint(widget: Any) -> tuple:
     # Key by kind and position, not id(): PythonQt (and PySide) recreate the
     # wrapper of a Qt-owned child such as QTableCornerButton after it is
     # garbage-collected, so its id() changes between Preview and Apply.
-    inputs = tuple(
-        (kind.__name__, index, value(child, attribute))
-        for kind, attribute in fields
-        for index, child in enumerate(widget.findChildren(kind))
-        if not getattr(child, "isReadOnly", lambda: False)()
-    )
-    return inputs + tuple(
-        view_state(view) for view in widget.findChildren(QtGui.QAbstractItemView)
+    for kind, attribute in fields:
+        for index, child in enumerate(widget.findChildren(kind)):
+            if not getattr(child, "isReadOnly", lambda: False)():
+                yield kind.__name__, index, value(child, attribute)
+    for view in widget.findChildren(QtGui.QAbstractItemView):
+        yield view_state(view)
+
+
+def unchanged(accepted: tuple, widget: Any) -> bool:
+    """``accepted == fingerprint(widget)``, but it stops at the first difference."""
+    end = object()
+    return all(
+        old == new for old, new in zip_longest(accepted, _states(widget), fillvalue=end)
     )
 
 
 def view_state(view: Any) -> tuple:
-    """Include editable/checkable cells and selection in accepted table/tree plans."""
+    """Include editable/checkable cells and selection in accepted table/tree plans.
+
+    The selection of a ``DialogPage.view_only`` view only chooses what the preview shows.
+    """
     model = view.model()
     if model is None:
         return ()
+    # A header is an item view too, and it shares the selection of its table.
+    owner = view.parent() if view.inherits("QHeaderView") else view
+    view_only = bool(owner.property(VIEW_ONLY))
 
     # Qt makes columnCount private on list models, which have one column.
     single_column = model.inherits("QAbstractListModel")
@@ -82,7 +111,7 @@ def view_state(view: Any) -> tuple:
                     (
                         model.data(cell, QtCore.Qt.DisplayRole),
                         model.data(cell, QtCore.Qt.CheckStateRole),
-                        view.selectionModel().isSelected(cell),
+                        not view_only and view.selectionModel().isSelected(cell),
                     )
                     for cell in cells
                 )
@@ -126,8 +155,11 @@ class Panel(Owned):
         super().__init__(shell.tabs)
         self.shell, self.route = shell, route
         self.panel = None
+        self.page = None
         try:
             self.panel = route.build(self.widget)
+            page = getattr(self.panel, "page", None)
+            self.page = page if hasattr(page, "areas") else None  # the fly shows its areas
             widget = self.panel.widget if isinstance(self.panel, Owned) else self.panel
             widget.setParent(self.widget)
             widget.setWindowFlags(QtCore.Qt.Widget)
@@ -150,7 +182,6 @@ class Panel(Owned):
                 for name in dict.fromkeys(names + route.buttons)
                 if (button := getattr(self.panel, name, None)) is not None
             ]
-            self.baseline = fingerprint(widget)
             self.accepted = None
             current = shell.package()
             self.package_id = getattr(current, "id", None)
@@ -179,6 +210,9 @@ class Panel(Owned):
                 )
             if route.invalidate_on:
                 self.connect(route.invalidate_on(self.panel), self.invalidate)
+            if self.page is not None:
+                self.page.on_glyph = self.load_glyph
+                self.page.status.on_text = self.say
             shell.set_actions(
                 self,
                 refresh=self.refresh if route.refresh else None,
@@ -187,10 +221,28 @@ class Panel(Owned):
                 replaces=twins,
                 ready=self.ready,
                 apply_label=route.apply_label,
+                more=[getattr(self.panel, name) for name in route.more],
             )
+            self.baseline = fingerprint(widget)  # after the bar took its buttons
         except BaseException:
             self.close()
             raise
+
+    def is_current(self) -> bool:
+        return self.shell.tabs.currentWidget() is self.widget
+
+    def say(self, text: str) -> None:
+        """Show the status text of the task in the action bar while its tab is open."""
+        if self.is_current():
+            self.shell.discard_button.hide()  # this text replaces its question
+            self.shell.set_status(text)
+
+    def show_status(self) -> None:
+        """The status text of the tab that the user opened."""
+        from fontlabapp.fontui.fly import READY_TEXT
+
+        if self.page is not None:
+            self.shell.set_status(str(value(self.page.status, "text")) or READY_TEXT)
 
     def refresh(self) -> None:
         """Ask before reloading a tab that may discard edits."""
@@ -250,28 +302,38 @@ class Panel(Owned):
                 name = str(
                     value(table.item(item.row(), self.route.glyph_column), "text")
                 )
-            if name not in self.shell.identity_font:
-                return False
-            if self.shell.preview_kind == "tglyph":
-                self.shell.preview.load(name, self.shell.identity_layer)
-            else:
-                self.shell.preview.set_text("/" + name)
-            return True
+            return self._show_glyph(name)
         except Exception as error:  # noqa: BLE001 - native signal boundary
             self.shell.set_status(f"Preview: {error}")
             return False
 
+    def _show_glyph(self, name: str) -> bool:
+        if name not in self.shell.identity_font:
+            return False
+        if self.shell.preview_kind == "tglyph":
+            self.shell.preview.load(name, self.shell.identity_layer)
+        else:
+            self.shell.preview.set_text("/" + name)
+        return True
+
+    def load_glyph(self, name: str) -> None:
+        """Show the glyph that the user clicked in a list of the page."""
+        if self.shell.preview is None:
+            return
+        try:
+            self.require_target()
+            self._show_glyph(name)
+        except Exception as error:  # noqa: BLE001 - native signal boundary
+            self.shell.set_status(f"Preview: {error}")
+
     def sync_preview(self) -> None:
         """Use task-declared glyph/text bindings, never guess from unrelated controls."""
-        if (
-            self.shell.preview is None
-            or self.shell.tabs.currentWidget() is not self.widget
-        ):
+        if self.shell.preview is None or not self.is_current():
             return
         try:
             self.require_target()
             if self.route.preview_target is not None:
-                name, layer = self.route.preview_target(self.panel)
+                name, layer = self.route.preview_target(self.panel) or ("", None)
                 if name:
                     self.shell.preview.load(name, layer or self.shell.identity_layer)
             if self.route.glyph_column is not None and self.selection():
@@ -315,7 +377,7 @@ class Panel(Owned):
             current is not None
             and getattr(current, "id", None) == self.package_id
             and self.accepted is not None
-            and self.accepted == fingerprint(self.content)
+            and unchanged(self.accepted, self.content)
         )
 
     def apply(self) -> None:
@@ -373,6 +435,20 @@ def show(
                     hint_check=shell.hint_check,
                 )
             )
+        elif preview is not None:
+            shell.preview_box.hide()  # no font, so no empty area above the message
+            shell.preview_height = 0
+        shell.discard_button = set_help(
+            QtGui.QPushButton("Continue", shell.widget),
+            "Continue",
+            "Refreshes this tab even if it discards unsaved edits. Changes already applied to the font stay in place.",
+        )
+        # In the bar next to its question. It is not in ``more=`` of the tabs: the
+        # fly shows those buttons all the time, and this one only when it asks.
+        shell.discard_button.hide()
+        shell.action_bar.insertWidget(
+            shell.action_bar.indexOf(shell.refresh_button), shell.discard_button
+        )
         shell.route_panels = []
         for route in routes:
             panel = shell.add_tab(
@@ -388,18 +464,6 @@ def show(
             "https://github.com/fontlabcom/fontlab-fontlabapp"
         )
         shell.preview_button.setText("Preview")
-        shell.discard_button = set_help(
-            QtGui.QPushButton("Continue", shell.widget),
-            "Continue",
-            "Refreshes this tab even if it discards unsaved edits. Changes already applied to the font stay in place.",
-        )
-        # Put the confirmation next to the warning, away from a double-click on Refresh.
-        status_row = QtGui.QHBoxLayout()
-        shell.layout.removeWidget(shell.status)
-        status_row.addWidget(shell.status, 1)
-        status_row.addWidget(shell.discard_button)
-        shell.discard_button.hide()
-        shell.layout.insertLayout(shell.layout.indexOf(shell.splitter) + 1, status_row)
 
         def active_panel() -> Panel | None:
             current = shell.tabs.currentWidget()
@@ -423,7 +487,11 @@ def show(
             panel = active_panel()
             clear_warning(shell)
             if panel:
+                if shell.preview is not None:
+                    options = panel.page is not None and "extras" in panel.page.areas
+                    shell.preview_box.setVisible(panel.route.shows_glyphs or options)
                 panel.footer_help()
+                panel.show_status()
                 panel.sync_preview()
 
         shell.connect(shell.tabs.currentChanged, sync_active)
