@@ -77,12 +77,13 @@ def _show(part: int) -> Any:
     from fontlabapp import _native
     from fontlabapp.glyphs.character_map.capture import capture
     from fontlabapp.glyphs.character_map.ui import panel_type
-    from fontlabapp.core.scripting import show_script_dialog
+    from fontlabapp.fontui._window_layouts import character_map
+    from fontlabapp.fontui.hosting import show_hosted
 
     qt = _native("PythonQt")
     kind = panel_type(qt.QtCore, qt.QtGui, part)
-    return show_script_dialog(
-        lambda parent: kind(parent, capture), f"character_map_{part}"
+    return show_hosted(
+        lambda parent: kind(parent, capture), f"character_map_{part}", character_map
     )
 
 

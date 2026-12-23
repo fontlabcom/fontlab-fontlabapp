@@ -7,14 +7,12 @@ from types import SimpleNamespace
 
 import pytest
 from _feature_source_qt import owned_application, qt_namespace
+from _hosting_fake import fresh_modules
 
 
 @pytest.fixture
 def panel(monkeypatch):
-    names = ("fontinfo", "lifecycle", "font_info_metrics")
-    for name in names:
-        monkeypatch.delitem(sys.modules, "fontlabapp.fontui." + name, raising=False)
-    with owned_application() as app:
+    with owned_application() as app, fresh_modules(("fontlabapp.fontui", "fontlabapp.qt")):
         monkeypatch.setitem(sys.modules, "PythonQt", qt_namespace())
         monkeypatch.delitem(sys.modules, "fontlab", raising=False)
         module = importlib.import_module("fontlabapp.fontui.font_info_metrics")
@@ -40,8 +38,6 @@ def panel(monkeypatch):
         yield module, owner, info, writes
         owner.close()
         app.processEvents()
-    for name in names:
-        sys.modules.pop("fontlabapp.fontui." + name, None)
 
 
 def test_report_and_apply_when_captured_then_actual_editor_and_report(panel):

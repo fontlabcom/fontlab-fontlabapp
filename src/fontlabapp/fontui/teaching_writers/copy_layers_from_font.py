@@ -29,6 +29,7 @@ No upstream code, comments or assets copied. Implementation: Apache-2.0.
 """
 
 import math
+from pathlib import Path
 from time import monotonic
 from typing import Any
 
@@ -574,6 +575,7 @@ def panel_type() -> type:
             self.names: list[str] = []
             self.source_ids: list[int] = []
             self.destination_id: int | None = None
+            self.action_buttons: list[Any] = []
             for label, action in (
                 ("Use Selection / Refresh Fonts", self.reload_selection),
                 ("Add Mapping", self.add_mapping),
@@ -582,6 +584,7 @@ def panel_type() -> type:
             ):
                 button = gui.QPushButton(label)
                 self.stack_box.addWidget(button)
+                self.action_buttons.append(button)
                 scripting.connect_guarded(
                     self, button.clicked, lambda *args, call=action: call()
                 )
@@ -617,7 +620,7 @@ def panel_type() -> type:
             self.invalidate()
             self.source_picker.clear()
             for identity, label in source_fonts:
-                self.source_picker.addItem(f"{label} [{identity}]")
+                self.source_picker.addItem(f"{Path(label).name} [{identity}]")
             if hasattr(self, "lab_refresh_preview"):
                 self.mapping_table.setSortingEnabled(False)
             self.mapping_table.setItem(0, 0, gui.QTableWidgetItem(master))
@@ -690,9 +693,10 @@ def panel_type() -> type:
 
 def main() -> None:
     """Contain startup errors; the App guards owned signal callbacks."""
-    import fontlabapp.core.scripting as scripting  # noqa: PLR0402
+    from fontlabapp.fontui._window_layouts import copy_layers
+    from fontlabapp.fontui.hosting import show_hosted
 
     try:
-        scripting.show_script_dialog(panel_type(), KEY)
+        show_hosted(panel_type(), KEY, copy_layers)
     except (ValueError, RuntimeError) as error:
         print(f"{TITLE}: {error}")

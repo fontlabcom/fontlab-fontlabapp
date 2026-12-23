@@ -122,7 +122,10 @@ def show(
     area: str = "right",
     embedded: bool = False,
 ) -> Any:
-    """Attach one owned issues dock to FontLab's main window."""
+    """Attach one owned issues dock to FontLab's main window.
+
+    ``embedded`` fills ``main_window``, the host inside a lab tab, without a dock.
+    """
     import fly.ap.core.signals.scope as signals
     import fly.ap.glyphs.catalog.model as catalogue
     import fly.ap.qt.properties as properties
@@ -349,7 +352,12 @@ def show(
                 panel.status_line.setText(str(error))
             return True
 
-    panel.owned = widgets.create_panel(main_window, TITLE, None, area)
+    if embedded:
+        # A dock floats when its main window is hidden, as in a tab under construction.
+        panel.owned = widgets.create_widget(main_window, None, show=False)
+        main_window.setCentralWidget(panel.owned.widget)
+    else:
+        panel.owned = widgets.create_panel(main_window, TITLE, None, area)
     _PANELS.append(panel)
     try:
         panel.owned.widget.setAttribute(core.Qt.WA_QuitOnClose, False)

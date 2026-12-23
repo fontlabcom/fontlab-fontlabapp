@@ -19,11 +19,14 @@ def apply(
     friday: bool,
     holiday: bool,
     previous: tuple[Any, ...] = (),
+    header_colour: str = "",
 ) -> tuple[Any, ...]:
     """Replace only owned marks; May1 red wins when it is also the first Friday.
 
     The UI offers Bold/Italic/Plain. Keep the original latent Green header rule
     for programmatic callers without adding a new choice to that original UI.
+    ``header_colour`` keeps the headings readable on the light date surface;
+    without it FontLab draws them in the light text colour of its dark theme.
     """
     if any(
         type(index) is not int or not 0 <= index < 4 for index in (weekday, weekend)
@@ -52,6 +55,8 @@ def apply(
         )
         calendar.setWeekdayTextFormat(day, text)
     text = gui.QTextCharFormat()
+    if header_colour:
+        text.setForeground(gui.QBrush(gui.QColor(header_colour)))
     if header == "Bold":
         text.setFontWeight(int(gui.QFont.Bold))
     elif header == "Italic":

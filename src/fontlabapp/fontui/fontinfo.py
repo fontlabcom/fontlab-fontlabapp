@@ -112,8 +112,9 @@ class FontInfoEditor(Owned):
         super().__init__(parent)
         self.font, self.on_apply = font, on_apply
         self.fields: dict[str, Any] = {}
+        self.captions: dict[str, Any] = {}
         self.source_text: dict[str, str] = {}
-        scroll = QtGui.QScrollArea(self.widget)
+        scroll = self.scroll = QtGui.QScrollArea(self.widget)
         scroll.setWidgetResizable(True)
         content = QtGui.QWidget(scroll)
         form = QtGui.QFormLayout(content)
@@ -131,7 +132,7 @@ class FontInfoEditor(Owned):
             caption = QtGui.QLabel(label, content)
             caption.setBuddy(editor)
             form.addRow(caption, editor)
-            self.fields[name] = editor
+            self.fields[name], self.captions[name] = editor, caption
         actions = QtGui.QHBoxLayout()
         self.layout.addLayout(actions)
         self.apply_button = QtGui.QPushButton("&Apply", self.widget)

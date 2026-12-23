@@ -9,6 +9,28 @@ from types import ModuleType
 import pytest
 
 
+@pytest.fixture(autouse=True, scope="module")
+def keep_one_generation_of_app_modules():
+    """Give back the App modules as they were before this test file.
+
+    Many fixtures import App modules again over other Qt classes. When only some of
+    them stay behind, a widget of the old ``Owned`` class is no ``Owned`` for the new
+    modules, and unrelated test files fail in an order that differs per run.
+    """
+    before = {n: m for n, m in sys.modules.items() if n.startswith("fontlabapp")}
+    # Only plain packages: the modules of ``_legacy`` stand for another module.
+    packages = [m for m in before.values() if type(m) is ModuleType and "__path__" in vars(m)]
+    names = [(vars(package), vars(package).copy()) for package in packages]
+    yield
+    for name in [n for n in sys.modules if n.startswith("fontlabapp")]:
+        del sys.modules[name]
+    sys.modules.update(before)
+    for content, kept in names:  # submodules and names a lazy facade remembered
+        for name in [n for n in content if n not in kept]:
+            del content[name]
+        content.update(kept)
+
+
 @pytest.fixture(autouse=True)
 def isolate_demo_fly_aliases(request):
     """Keep real Fly imports from retaining a previous demo's canonical stand-ins."""

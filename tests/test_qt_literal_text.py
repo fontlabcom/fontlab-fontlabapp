@@ -4,6 +4,7 @@
 import os
 from types import SimpleNamespace as NS
 import pytest
+from _hosting_fake import plain_hosting
 
 if os.environ.get("FONTLABAPP_TEST_QT5") == "1":
     from PyQt5 import QtCore, QtGui, QtWidgets
@@ -18,6 +19,12 @@ from fontlabapp.qt.literal_text import (
 from fontlabapp.proof.text_holder.editor import editor_type, literal_text
 
 APP = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+
+
+@pytest.fixture(autouse=True)
+def without_layout(monkeypatch):
+    """The injected Qt has no PythonQt module; test_fontui_window_fly checks the layout."""
+    plain_hosting(monkeypatch)
 
 
 class Cursor(QtGui.QTextCursor):

@@ -76,7 +76,7 @@ def surface(qt: Any, calendar: Any) -> None:
 
     The surrounding form/report retain their host palette. Copy this widget's
     palette before changing its date-surface roles; never change application
-    or parent palettes, preferences, stylesheets or global theme settings.
+    or parent palettes, preferences, style sheets or global theme settings.
     """
     item = calendar.palette
     palette = qt.QtGui.QPalette(item() if callable(item) else item)
@@ -92,3 +92,8 @@ def surface(qt: Any, calendar: Any) -> None:
         qt.QtGui.QPalette.Disabled, qt.QtGui.QPalette.Text, qt.QtGui.QColor("#6b7280")
     )
     calendar.setPalette(palette)
+    # FontLab's style sheet draws lists dark and wins over a palette.
+    calendar.setStyleSheet(
+        "QAbstractItemView { background-color: white;"
+        " alternate-background-color: #f5f6f8; }"
+    )

@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from _hosting_fake import fake_hosting
 from _tglyph_fakes import editable_font, layered_font
 
 import _cov_qt as fq
@@ -73,6 +74,9 @@ def tg_mod(monkeypatch):
     for name, flag in MODIFIERS.items():
         monkeypatch.setattr(fq.FakeWidget, name, flag, raising=False)
     Painter.log = []
+    monkeypatch.setitem(
+        sys.modules, "fontlabapp.fontui.hosting", fake_hosting(handle.qt)
+    )
     module = handle.load("fontlabapp.fontui.tglyph")
     # Painter doubles use the light scheme; the real Qt suite checks resolution.
     monkeypatch.setattr(

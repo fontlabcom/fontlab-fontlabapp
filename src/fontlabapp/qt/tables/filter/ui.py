@@ -63,7 +63,7 @@ class FilterTableDialog(NamesDialog):
                 height += (
                     row_height
                     + int(value(header_hint, "height"))
-                    + 2 * view.frameWidth()
+                    + 2 * int(value(view, "frameWidth"))
                     - int(value(value(view, "sizeHint"), "height"))
                 )
             self.resize(max(640, int(value(hint, "width"))), max(460, height))

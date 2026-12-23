@@ -10,6 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 from _feature_source_qt import font_fixture, freeze, owned_application, qt_namespace
+from _hosting_fake import fresh_modules
 from PySide6 import QtCore, QtGui, QtTest, QtWidgets
 import shiboken6
 from ufoLib2 import Font
@@ -20,10 +21,12 @@ APP_ROOT = Path(__file__).resolve().parents[1]
 @pytest.fixture(scope="module", autouse=True)
 def real_compositions():
     global app, demo, font_info_metrics, Scope, create_dialog, default_font
-    with pytest.MonkeyPatch.context() as patch, owned_application() as application:
+    with (
+        pytest.MonkeyPatch.context() as patch,
+        owned_application() as application,
+        fresh_modules(("fontlabapp.fontui", "fontlabapp.qt")),
+    ):
         app = application
-        for name in ("fontinfo", "font_info_metrics", "lifecycle"):
-            patch.delitem(sys.modules, "fontlabapp.fontui." + name, raising=False)
         patch.setitem(sys.modules, "PythonQt", qt_namespace())
         font_info_metrics = importlib.import_module(
             "fontlabapp.fontui.font_info_metrics"
@@ -38,8 +41,6 @@ def real_compositions():
         default_font = QtGui.QFont(app.font())
         yield
         app.setFont(default_font)
-        for name in ("fontinfo", "font_info_metrics", "lifecycle"):
-            sys.modules.pop("fontlabapp.fontui." + name, None)
 
 
 def drain():
@@ -156,7 +157,7 @@ def assert_footer(owner, root, route):
         )
 
 
-def assert_reachable(owner, root):
+def assert_reachable(owner, root, route):
     areas = root.findChildren(QtWidgets.QScrollArea)
     assert len(areas) == 1, "All 24 fields need one real outer form scroll route"
     scroll = areas[0]
@@ -184,13 +185,20 @@ def assert_reachable(owner, root):
         )
         assert field.hasFocus() and field.isVisible(), name
         assert field.font().family() == default_font.family()
-        assert field.font().pointSize() == app.font().pointSize()
+        # Large windows use panel text: 11 where the application font is 13.
+        points = app.font().pointSize()
+        panel = 11 if points == 13 else points
+        sizes = (panel,) if route == "metrics" else (panel, points)
+        assert field.font().pointSize() in sizes
         assert field.accessibleName() and field.placeholderText() == "Not set"
         assert scroll.widget().layout().labelForField(field).buddy() is field
         if name in owner.MULTILINE:
             assert field.viewport().height() >= field.fontMetrics().height()
     assert owner.fields == originals and len(originals) == 24
-    assert root.findChildren(QtWidgets.QTabWidget) == []
+    # The Fly window keeps its page in a tab widget; no tab hides a field.
+    tabs = root.findChildren(QtWidgets.QTabWidget)
+    assert [view.count() for view in tabs] == ([1] if route == "metrics" else [])
+    assert not any(view.tabBar().isVisible() for view in tabs)
 
 
 @pytest.mark.parametrize("points", [9, 13])
@@ -228,7 +236,7 @@ def test_form_when_compact_then_all_fields_reachable_and_footer_visible(
         assert root.size().height() == dimensions[1], (root.size(), dimensions)
         assert root.size().width() == dimensions[0]
         assert_footer(owner, root, route)
-        assert_reachable(owner, root)
+        assert_reachable(owner, root, route)
         field = owner.fields["familyName"]
         if profile == "empty":
             assert all(f.isReadOnly() for f in owner.fields.values())
@@ -272,7 +280,10 @@ def test_form_when_compact_then_all_fields_reachable_and_footer_visible(
                 bar = view.verticalScrollBar()
                 bar.setValue(bar.maximum())
                 drain()
-                assert bar.maximum() > 0 and bar.value() == bar.maximum()
+                # The report beside the form can be high enough for all its text.
+                fits = route == "metrics" and view is owner.report_view
+                assert bar.maximum() > 0 or fits
+                assert bar.value() == bar.maximum()
         assert_footer(owner, root, route)
         assert freeze(ufo) == before
     finally:
@@ -301,7 +312,7 @@ def test_default_opening_when_unresized_then_compact(points, route):
         if route == "editor-demo":
             assert root.size().width() == 560
         assert_footer(owner, root, route)
-        assert_reachable(owner, root)
+        assert_reachable(owner, root, route)
     finally:
         retire(owner, root, wrapper)
         assert freeze(ufo) == before

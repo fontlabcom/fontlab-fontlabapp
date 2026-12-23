@@ -4,11 +4,12 @@
 
 from importlib import import_module
 
-from PythonQt import QtCore
+from PythonQt import QtCore, QtGui
 
 from fontlabapp import fontui
 from fontlabapp.core.scripting import current_package
 from fontlabapp.fontui.lifecycle import Owned
+from fontlabapp.qt.properties import value
 from fontlabapp.studios import TabSpec
 
 from .closing import CloseFilter
@@ -77,6 +78,17 @@ def publish(shell, payload, layer):
         shell.preview.load(payload[0], layer)
 
 
+def _in_bar(child, actions):
+    """The Close and Refresh buttons of a lesson that do the same as the action bar."""
+    names = {"Close", "Refresh"} if actions.get("refresh") else {"Close"}
+    widget = getattr(child, "widget", child)
+    return [
+        button
+        for button in widget.findChildren(QtGui.QPushButton)
+        if str(value(button, "text")).replace("&", "") in names
+    ]
+
+
 class Profile(Owned):
     """Own an existing lesson controller; preserve refused Close for retry."""
 
@@ -125,12 +137,16 @@ def show(lab_id, *, profile=None, parent=None, font=None, package=None):
                 factory(
                     captured,
                     shell.widget,
-                    controls=True,
+                    controls=False,
                     read_only=True,
                     hint_check=shell.hint_check,
                     layer=expected[1] if expected else None,
                 )
             )
+            if kind == "tmetrics":
+                shell.preview.empty_hint = (
+                    "Press Preview Changes to see the glyphs of this tab here."
+                )
         else:
             shell.set_status(
                 "Open a font to use the live preview. Lesson controls remain available."
@@ -172,7 +188,7 @@ def show(lab_id, *, profile=None, parent=None, font=None, package=None):
             for action in ("refresh", "preview", "apply"):
                 if actions.get(action) is not None:
                     actions[action] = guarded(actions[action], package, expected)
-            shell.set_actions(panel, **actions)
+            shell.set_actions(panel, replaces=_in_bar(child, actions), **actions)
         shell.set_about(
             f"{TITLES[lab_id]}\nEach named tab retains its original lesson controls and editing policy. "
             "Use the tab controls to refresh or apply its work; switching tabs keeps drafts. "

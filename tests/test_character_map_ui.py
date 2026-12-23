@@ -6,6 +6,7 @@ from types import SimpleNamespace as NS
 from unittest.mock import Mock
 
 import pytest
+from _hosting_fake import plain_hosting
 from fontlabapp.glyphs.character_map.model import Glyph, Snapshot
 from fontlabapp.glyphs.character_map.fonts import change
 from fontlabapp.glyphs.character_map.ui import panel_type
@@ -229,6 +230,7 @@ def test_real_paint_clipping_and_surrogate_refusal(panel):
 
 
 def test_lazy_public_entrypoints_and_bad_profiles(monkeypatch):
+    plain_hosting(monkeypatch)
     import fontlabapp
     import fontlabapp.glyphs.character_map.model as api
     import fontlabapp.glyphs.character_map.capture as source

@@ -2,6 +2,8 @@
 """Native control transport and owned resource lifetime stay exact."""
 
 import importlib
+import sys
+from types import ModuleType
 from types import SimpleNamespace as NS
 
 import pytest
@@ -91,12 +93,13 @@ def test_controls_when_owning_resources_then_context_closes_only_owned_in_revers
 def test_ui_when_panels_and_active_canvas_change_then_exact_selection_or_refusal(
     monkeypatch,
 ):
-    ui_module = importlib.import_module("fontlabapp.core.application.ui")
+    ui_module = ModuleType("fontlabapp.core.application.ui")  # the real one needs PythonQt
+    monkeypatch.setitem(sys.modules, ui_module.__name__, ui_module)
     ui = NS(
         panels={"preview": {"widget": object()}, "missing": {"widget": None}},
         glyphWindows=lambda: {"A": "one", "B": "two"},
     )
-    monkeypatch.setattr(ui_module, "ApplicationUI", lambda app: ui)
+    ui_module.ApplicationUI = lambda app: ui
     monkeypatch.setattr(
         controls,
         "GlyphWindow",

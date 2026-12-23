@@ -57,6 +57,7 @@ def build(panel: Any, core: Any, gui: Any) -> None:
     panel.text = gui.QLineEdit(central)
     panel.grid = grid_type(core, gui)(panel)
     panel.scroll_area = gui.QScrollArea(central)
+    panel.scroll_area.setMinimumHeight(150)  # some rows of characters stay in view
     if panel.part == 3:
         panel.grid.resize(panel.grid.sizeHint())
     panel.scroll_area.setWidget(panel.grid)

@@ -44,6 +44,11 @@ def _nothing(*args, **kwargs):
     return None
 
 
+def _show_owned(owner, *args, **kwargs):
+    owner.fly = None
+    owner.widget.show()
+
+
 def fake_hosting(qt):
     """The names the tools import, with plain fakes for the fly and its page."""
     module = ModuleType("fontlabapp.fontui.hosting")
@@ -81,10 +86,16 @@ def fake_hosting(qt):
     module.host_tool, module.add_browser = host_tool, add_browser
     module.add_text = module.add_sequence = module.open_tool = _nothing
     module.leave_tool = module.flatten = _nothing
-    module.show_owned = lambda owner, *args, **kwargs: owner.widget.show()
+    module.show_owned = _show_owned
+    module.favour_preview = module.open_fly = module.reopen_fly = _nothing
+    module.show_view = module.add_preview = module.host_fly = _nothing
     # The older preview has the same ``set_glyph``, ``name`` and ``font``.
     module.__getattr__ = lambda name: _preview(name)
     return module
+
+
+def _no_layout(window):
+    window.fly = None
 
 
 def plain_hosting(monkeypatch):
@@ -95,7 +106,8 @@ def plain_hosting(monkeypatch):
         return scripting.show_script_dialog(kind, key)
 
     for name, module in (
-        ("hosting", NS(show_hosted=show_hosted)),
+        ("hosting", NS(show_hosted=show_hosted, open_fly=_nothing, reopen_fly=_nothing)),
+        ("_window_layouts", NS(character_map=None, sidebearing_marker=None, copy_layers=None, text_holder=_no_layout)),
         ("_tool_layouts", NS(component_graph=None, find_files=None, reference_image=None, snapshot=None)),
     ):
         monkeypatch.setitem(sys.modules, "fontlabapp.fontui." + name, module)

@@ -39,6 +39,12 @@ SWATCHES = (
 )
 
 
+def _paint(css: str) -> str:
+    """The style of a swatch or tile, with a name that is readable on its colour."""
+    ink = {"transparent": "", "#0000ff": "color: white; "}.get(css, "color: black; ")
+    return f"background: {css}; {ink}border: 1px solid #808080; padding: 8px;"
+
+
 def mark_from_colour(hue: int, saturation: int, alpha: int) -> int:
     """Accept only the board's six opaque hue colours or a transparent clear."""
     if alpha == 0:
@@ -204,7 +210,7 @@ def panel_type(qt: Any) -> type:
             gui.QLabel.__init__(self, name, owner)
             self.board_owner, self.swatch_css = owner, css
             self.setStyleSheet(
-                f"background: {css}; border: 1px solid #808080; padding: 8px;"
+                _paint(css)
             )
             self.setToolTip("Drag " + name + " onto a glyph tile")
 
@@ -299,7 +305,7 @@ def panel_type(qt: Any) -> type:
                 )
                 css = next(row[2] for row in SWATCHES if row[1] == mark)
                 self.setStyleSheet(
-                    f"background: {css}; border: 1px solid #808080; padding: 8px;"
+                    _paint(css)
                 )
                 self.board_owner.message.setText(
                     result_guards.append_note(

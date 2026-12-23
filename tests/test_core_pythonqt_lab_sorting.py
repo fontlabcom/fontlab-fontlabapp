@@ -230,6 +230,8 @@ def test_sorted_unicode_dock_activation_keeps_source_identity(
     panel = module.show(
         qt, host, capture=lambda: NS(rows=(("B", "", ""), ("A", "", ""))), embedded=True
     )
+    assert host.centralWidget() is panel.owned.widget
+    assert not host.findChildren(QtWidgets.QDockWidget), "a dock would float"
     panel.issue_view.sortByColumn(0, QtCore.Qt.AscendingOrder)
     panel.issue_view.doubleClicked.emit(panel.issue_view.model().index(0, 0))
     assert selected == ["A"]

@@ -7,6 +7,7 @@ from types import SimpleNamespace as NS
 
 import fontlabapp.core.scripting as scripting  # noqa: PLR0402 - cold import must bypass native package fallback
 import pytest
+from _hosting_fake import plain_hosting
 from fontlabapp.proof.text_holder.ui import dialog_type
 from fontlabapp.proof.text_holder.storage import TextStore
 
@@ -221,6 +222,7 @@ def test_escape_and_parent_destruction_disconnect_and_late_handlers_are_inert(pa
 def test_public_show_recovers_text_with_explicit_store_and_default_route_is_injected_owned(
     panel, monkeypatch, tmp_path
 ):
+    plain_hosting(monkeypatch)
     dialog, store, _parent = panel
     dialog.close()
     store.save("recovered😀")

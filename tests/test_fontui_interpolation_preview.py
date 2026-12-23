@@ -7,7 +7,15 @@ from copy import deepcopy
 from types import SimpleNamespace as NS
 
 import pytest
+from _hosting_fake import fresh_modules
 from test_fontui_master_width_comparison import actual_qt, native_model  # noqa: F401
+
+
+@pytest.fixture(autouse=True)
+def own_modules():
+    """Bind the window modules to this Qt only; other tests keep theirs."""
+    with fresh_modules(("fontlabapp.fontui", "fontlabapp.qt")):
+        yield
 
 
 @pytest.fixture

@@ -187,3 +187,12 @@ def paint(painter: Any, records: tuple[Marker, ...], color: str) -> None:
             )
         finally:
             painter.restore()
+
+
+def show() -> Any:
+    """Open the small panel of the marker, or replace the one already open."""
+    from fontlabapp.fontui._window_layouts import sidebearing_marker
+    from fontlabapp.fontui.hosting import show_hosted
+    from fontlabapp.metrics.canvas_rsb.ui import KEY, CanvasRSBDialog
+
+    return show_hosted(CanvasRSBDialog, KEY, sidebearing_marker)

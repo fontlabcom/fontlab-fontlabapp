@@ -154,6 +154,7 @@ class Controls(CalendarBase):
             friday=bool(value(self.checks["friday"], "isChecked")),
             holiday=bool(value(self.checks["holiday"], "isChecked")),
             previous=self._marked,
+            header_colour="black",
         )
 
     def close(self) -> None:

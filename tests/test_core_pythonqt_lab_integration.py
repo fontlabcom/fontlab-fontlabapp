@@ -2,10 +2,18 @@
 """A complete drag lab sends real profile output into its TMetrics preview."""
 
 import importlib
-import sys
 
+import pytest
+from _hosting_fake import fresh_modules
 from fontParts.fontshell import RFont
 from test_studio_labs_e04_e06 import real_qt  # noqa: F401
+
+
+@pytest.fixture(autouse=True)
+def own_modules():
+    """Bind the window modules to this Qt only; other tests keep theirs."""
+    with fresh_modules(("fontlabapp.fontui", "fontlabapp.qt")):
+        yield
 
 
 def test_drag_lab_when_preview_clicked_then_metrics_receives_profile_text(
@@ -43,17 +51,6 @@ def test_drag_lab_when_preview_clicked_then_metrics_receives_profile_text(
     qt.QtGui.QLineEdit = LineEdit
     qt.QtGui.QCheckBox = CheckBox
     qt.QtGui.QSpinBox = SpinBox
-    for name in (
-        "fontlabapp.fontui.lifecycle",
-        "fontlabapp.fontui.fly_page",
-        "fontlabapp.fontui.fly_windows",
-        "fontlabapp.fontui.fly",
-        "fontlabapp.fontui.appshell",
-        "fontlabapp.fontui.tmetrics",
-        "fontlabapp.fontui.core_pythonqt_labs.app",
-        "fontlabapp.fontui.core_pythonqt_labs.closing",
-    ):
-        monkeypatch.delitem(sys.modules, name, raising=False)
     module = importlib.import_module("fontlabapp.fontui.core_pythonqt_labs.app")
     monkeypatch.setattr(module.fontui, "current_font", lambda: None)
     font = RFont()
@@ -75,9 +72,17 @@ def test_drag_lab_when_preview_clicked_then_metrics_receives_profile_text(
         shell.preview_button.click()
         assert shell.preview.text_control.text == "/A /V"
         assert shell.preview.read_only
-        assert [cell.name for cell in shell.preview.model.cells] == ["A", "V"], (
+        assert [cell.name for cell in shell.preview.cells] == ["A", "V"], (
             shell.preview.diagnostic.text()
         )
-        assert len(shell.children) == 7
+        lessons = [
+            button.text()
+            for button in shell.widget.findChildren(qt.QtGui.QPushButton)
+            if not button.isHidden()
+        ]
+        assert lessons.count("Refresh") == lessons.count("Close") == 1, (
+            "the action bar replaces these buttons of the lessons"
+        )
+        assert len(shell.children) == 8  # with the text bar of the preview
     finally:
         shell.close()

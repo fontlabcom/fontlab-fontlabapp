@@ -1112,11 +1112,25 @@ def show_tglyph(
             name = current_glyph_name(font)
         except Exception:
             name = None
-    window = TGlyph(font, name, layer, parent)
+    from ._window_layouts import glyph_editor
+    from .hosting import favour_preview, show_owned
+    from .ttext import TText
+
+    window = TText(
+        font,
+        parent,
+        name=name,
+        layer=layer,
+        mode="glyph",
+        controls=True,
+        read_only=False,
+        label_prefix="TGlyph",
+    )
     try:
         window.widget.setWindowTitle(TITLE)
-        window.widget.resize(640, 720)
-        window.widget.show()
+        show_owned(window, "Glyph", glyph_editor)
+        favour_preview(window.fly)
+        window.canvas.setFocus()  # its keys zoom and edit
     except Exception:
         window.close()
         raise

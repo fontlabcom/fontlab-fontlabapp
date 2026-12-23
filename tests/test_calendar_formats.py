@@ -114,7 +114,7 @@ def test_calendar_surface_accepts_pythonqt_property_and_copies_palette(controls)
 
     palette = QtGui.QPalette()
     palette.setColor(QtGui.QPalette.Base, QtGui.QColor("#777777"))
-    surface(controls.qt, NS(palette=palette, setPalette=controls.calendar.setPalette))
+    surface(controls.qt, NS(palette=palette, setPalette=controls.calendar.setPalette, setStyleSheet=controls.calendar.setStyleSheet))
     assert palette.color(QtGui.QPalette.Base).name() == "#777777", (
         "leave the input palette unchanged"
     )

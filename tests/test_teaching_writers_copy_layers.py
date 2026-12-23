@@ -6,6 +6,7 @@ import sys
 from types import SimpleNamespace as NS
 
 import pytest
+from _hosting_fake import plain_hosting
 
 MODULE = "fontlabapp.fontui.teaching_writers.copy_layers_from_font"
 
@@ -763,7 +764,7 @@ def panel_world(mod, monkeypatch):
 
 def test_panel_when_built_then_fonts_listed_and_mapping_seeded(panel_world):
     panel = panel_world.cls()
-    assert panel.source_ids == [1] and panel.source_picker.items == ["/src.vfj [1]"]
+    assert panel.source_ids == [1] and panel.source_picker.items == ["src.vfj [1]"]
     assert (
         panel.destination_id == 2
         and panel.names == ["A"]
@@ -880,6 +881,7 @@ def test_panel_when_closed_then_script_dialog_closed(panel_world, mod):
 
 
 def test_main_when_show_fails_then_title_printed(mod, monkeypatch, capsys):
+    plain_hosting(monkeypatch)
     import fontlabapp.core.scripting as scripting
 
     seen = []

@@ -16,7 +16,8 @@ from PythonQt import QtCore, QtGui
 
 from ..qt.compact import MARGIN, SPACING
 from ..qt.help import set_help
-from ..qt.polish import focus_first
+from ..qt.polish import focus_first, polish
+from ..qt.properties import value
 from .fly import FlyWidget
 from .fly_windows import _fit, _keep_on_screen, _main_window, _split, available_geometry
 from .hinting import package_of
@@ -194,12 +195,49 @@ def leave_tool(tool: Any) -> None:
     tool.fly = tool.page = None
 
 
-def show_owned(owner: Any, title: str, layout: Any) -> None:
+def show_view(fly: FlyWidget, view: Any) -> None:
+    """Use ``view``, a ``TText`` that owns the window, as the preview of ``fly``.
+
+    ``set_preview`` takes the whole widget of a view; here that is the window, so
+    only its canvas moves. Status texts of the view go to the action bar.
+    """
+    from .ttext_bar import TTextBar
+
+    fly.bar = TTextBar(view, fly.preview_box)
+    fly.preview_layout.insertWidget(0, view.canvas, 1)
+    fly.preview_row.insertWidget(0, fly.embed(fly.bar), 1)
+    fly.preview = view
+    view.diagnostic.hide()
+    view.diagnostic = fly.status
+    fly._show_head()
+
+
+def favour_preview(fly: FlyWidget) -> None:
+    """Give the preview all the height that the controls below it do not need."""
+    extent = value(fly.splitter, "height") - value(fly.splitter, "handleWidth")
+    need = value(fly.tabs, "minimumSizeHint").height()
+    fly.splitter.setSizes([extent - need, need])
+    fly.splitter.setStretchFactor(1, 0)
+    fly.preview.reflow()
+
+
+def reopen_fly(fly: FlyWidget, dialog: Any) -> None:
+    """Place a ``dialog`` that restored its own saved size; the size stays."""
+    area = available_geometry(_main_window())
+    polish(fly.widget)
+    _keep_on_screen(dialog, area, center=True)
+    _split(fly)
+    focus_first(dialog)
+
+
+def show_owned(
+    owner: Any, title: str, layout: Any, preview: str | None = "glyph", *, big: bool | None = None
+) -> None:
     """Show the window of an ``Owned`` tool; ``layout(owner, page)`` fills its one Fly page.
 
     What the page does not take, such as notes and a second Close button, is hidden.
     """
-    fly = owner.fly = host_fly(owner.widget, title, "glyph")
+    fly = owner.fly = host_fly(owner.widget, title, preview, big=big)
     page = owner.page = fly.add_page(title)
     layout(owner, page)
     for child in owner.widget.children():

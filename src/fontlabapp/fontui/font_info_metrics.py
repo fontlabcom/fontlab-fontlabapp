@@ -102,7 +102,10 @@ def show(font: Any, parent: Any = None) -> Any:
     owner = _construct(_panel_type(), font, parent)
     _HANDLES.append(owner)
     try:
-        owner.widget.show()
+        from ._window_layouts import font_info
+        from .hosting import show_owned
+
+        show_owned(owner, "Font Info", font_info, None, big=True)
     except BaseException:
         owner.close()
         raise

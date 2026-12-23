@@ -101,6 +101,8 @@ def show(*, path: Path | None = None, qt: Any = None) -> Any:
     from fontlabapp.core import scripting
     from fontlabapp.qt.properties import value
     from fontlabapp.core.scripting import show_script_dialog
+    from fontlabapp.fontui._window_layouts import text_holder
+    from fontlabapp.fontui.hosting import open_fly, reopen_fly
     from fontlabapp.proof.text_holder.ui import dialog_type
     from fontlabapp.proof.text_holder.storage import TextStore, default_path
 
@@ -117,10 +119,15 @@ def show(*, path: Path | None = None, qt: Any = None) -> Any:
         scripting._native("fontlab").MainWindow(), snapshot=(content, saved_frame)
     )
     try:
+        text_holder(candidate)
         result = show_script_dialog(lambda parent: candidate, KEY)
     except BaseException:
         candidate._discard()
         raise
     if result is not candidate:
         candidate._discard()
+    elif saved_frame is None:
+        open_fly(candidate.fly, candidate)
+    else:
+        reopen_fly(candidate.fly, candidate)
     return result

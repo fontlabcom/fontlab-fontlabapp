@@ -7,7 +7,9 @@ import types
 import pytest
 
 
-def test_studios_when_imported_then_no_child_loads():
+def test_studios_when_imported_then_no_child_loads(monkeypatch):
+    for name in [n for n in sys.modules if n.startswith("fontlabapp.studios")]:
+        monkeypatch.delitem(sys.modules, name)  # another test file may have loaded some
     import fontlabapp.studios as studios
 
     children = [name for name in sys.modules if name.startswith("fontlabapp.studios.")]

@@ -12,6 +12,8 @@ def show(font: Any, parent: Any = None) -> Any:
     """Show an owned inspector over one borrowed font, without implicit execution."""
     from fontlabapp import _native
     from fontlabapp.fontui import _construct
+    from fontlabapp.fontui._window_layouts import roundtrip
+    from fontlabapp.fontui.hosting import show_owned
     from fontlabapp.fontui.ufo_roundtrip_editor import RoundtripEditor
     from fontlabapp.qt.safe import main_window
 
@@ -23,8 +25,7 @@ def show(font: Any, parent: Any = None) -> Any:
     try:
         owner.widget.setWindowFlags(qt.QtCore.Qt.Window)
         owner.widget.setWindowTitle("UFO Roundtrip Inspector")
-        owner.widget.resize(800, 600)
-        owner.widget.show()
+        show_owned(owner, "Round trip", roundtrip, None, big=True)
     except BaseException:
         owner.close()
         raise
