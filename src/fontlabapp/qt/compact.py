@@ -22,6 +22,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from .properties import value
+from .safe import qt_list
 
 _LOG = logging.getLogger(__name__)
 
@@ -286,7 +287,7 @@ def _main_window() -> Any:
     app = _qt().QtGui.QApplication.instance()
     if app is None:
         return None
-    for widget in app.topLevelWidgets():
+    for widget in qt_list(app.topLevelWidgets):
         if widget.inherits("QMainWindow"):
             return widget
     return None

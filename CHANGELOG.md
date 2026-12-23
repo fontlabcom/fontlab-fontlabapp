@@ -20,6 +20,7 @@ this_file: CHANGELOG.md
 - Glyphs shown at a layer or a location in text keep that layer or location.
 
 ### Fixed
+- `compact_dialog` no longer risks a crash when Python frees an old window while the App looks for the main window.
 - Previews that no longer match the font are refused. Apply changes only what the preview shows.
 - A kerning pair that names a missing class no longer blocks its master. The pair is named and left alone. Kerning that cannot be read is never written.
 - Undo restores moved, slanted or scaled elements after a font-level change such as a master edit. FontLab lost them; the App first adds one empty Undo step.
