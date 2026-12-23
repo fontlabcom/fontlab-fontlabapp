@@ -83,6 +83,8 @@ def test_show_when_called_then_passes_title_routes_and_only(monkeypatch, mod, ti
     )
     assert owner.show(only="X") == "shell"
     (got, table, about), kwargs = calls[0]
+    if mod == "font_revision_comparison":
+        assert kwargs.pop("tab_type") is owner.RevisionTab
     assert (
         got == title
         and kwargs == dict(parent=None, only="X")
@@ -207,3 +209,65 @@ def test_revision_window_help_and_glyph_first_lists_on_open(monkeypatch):
     old = owner.show(only="Report Glyph Set Differences")
     assert old.tabs.count() == 2 and old.tabs.tabText(0) == "Glyph sets"
     assert "Open another font" in old.snapshot_tabs[0].output.toPlainText()
+
+
+def test_revision_launcher_contains_errors(audit, monkeypatch):
+    from fontlabapp.core import scripting
+    from fontlabapp.proof.crossfont import native
+    from fontlabapp.proof.crossfont.model import Snapshot
+
+    owner = importlib.import_module("fontlabapp.fontui.font_revision_comparison")
+    monkeypatch.setattr(native, "capture", lambda **kw: Snapshot(7, ()))
+
+    def launch():
+        raise RuntimeError("Cannot open dialog")
+
+    monkeypatch.setattr(scripting, "revision_compare_dialog_type", launch)
+    shell = owner.show()
+    shell.tabs.setCurrentIndex(0)
+    shell.snapshot_tabs[0].compare_button.click()
+    assert "Cannot open dialog" in shell.status.text()
+
+
+def test_revision_initial_refusals_stay_with_each_tab(audit, monkeypatch):
+    from fontlabapp.proof.crossfont import native
+
+    def fail(*, composites, deadline):
+        raise ValueError("Missing master" if composites else "Missing names")
+
+    owner = importlib.import_module("fontlabapp.fontui.font_revision_comparison")
+    monkeypatch.setattr(native, "capture", fail)
+    shell = owner.show()
+    expected = ["Missing master", "Missing names"]
+    assert shell.status.text() == expected[shell.tabs.currentIndex()]
+    for i in [1, 0]:
+        shell.tabs.setCurrentIndex(i)
+        assert shell.status.text() == expected[i]
+
+
+@pytest.mark.parametrize("index", [0, 1])
+def test_revision_copy_is_literal_and_lossy_display_refused(audit, monkeypatch, index):
+    from fontlabapp.proof.crossfont import model, native
+
+    owner = importlib.import_module("fontlabapp.fontui.font_revision_comparison")
+    name = "A\u00a0\u2028\u2029😀"
+    a = model.Font(7, None, "Light", (model.Glyph(name),))
+    b = model.Font(8, name + ".vfj", "Bold", ())
+    snapshot = model.Snapshot(7, (a, b))
+    monkeypatch.setattr(native, "capture", lambda **kw: snapshot)
+    shell = owner.show()
+    shell.tabs.setCurrentIndex(index)
+    tab = shell.snapshot_tabs[index]
+    tab.output.selectAll()
+    render = (model.composite_text, model.glyph_sets_text)[index]
+    assert tab.output.createMimeDataFromSelection().text() == render(
+        snapshot, readable=True
+    )
+    from fontlabapp.proof.text_holder import editor
+
+    monkeypatch.setattr(
+        editor, "_insert", lambda cursor, *args: cursor.insertText("lossy")
+    )
+    tab.refresh()
+    assert tab.report is None and not tab.output.toPlainText()
+    assert "preserve" in shell.status.text()

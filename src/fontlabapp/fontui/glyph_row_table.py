@@ -56,8 +56,16 @@ class GlyphTableTab(SnapshotAuditTab):
         self.connect(self.table.cellDoubleClicked, lambda row, *a: self.select([row]))
 
     def refresh(self) -> None:
+        self.report = None
+        self.select_button.setEnabled(False)
+        self.table.setRowCount(0)
         super().refresh()
-        rows = list(self.report.rows) if self.report else []
+        if self.report is None:
+            self.table.setRowCount(0)
+
+    def _display(self, report: Any, text: str) -> None:
+        super()._display(report, text)
+        rows = report.rows
         self.table.setRowCount(len(rows))
         for r, row in enumerate(rows):
             for c, text in enumerate(self.cells(row)):
@@ -88,8 +96,9 @@ class GlyphTableTab(SnapshotAuditTab):
                 self.report, [self.report.rows[r][0] for r in rows] if rows else None
             )
         except (ValueError, RuntimeError) as error:
-            self.shell.set_status(str(error))
+            self.set_message(str(error))
             return
+        self.message = self._status(self.report)
         self.shell.set_status(
             f"Selected {len(names)} glyph{'s' if len(names) != 1 else ''}."
         )

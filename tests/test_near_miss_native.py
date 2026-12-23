@@ -10,7 +10,12 @@ import fontlabapp.contours.near_miss.native as n
 
 
 def fixture(monkeypatch):
-    package = S(id=1, fgId=11, master="Bold", isNull=False)
+    package = S(id=1, master="Bold", isNull=False)
+    host = S(
+        flWorkspace=S(instance=lambda: S(currentPackage=package)),
+        CurrentFont=lambda: S(id=11),
+    )
+    monkeypatch.setattr(n.scripting, "_native", lambda name: host)
     point = lambda x, y: S(x=lambda: x, y=lambda: y)
     nodes = [
         S(

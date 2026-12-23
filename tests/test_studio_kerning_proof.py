@@ -6,6 +6,7 @@ import importlib
 import pytest
 from _studio_qt import assert_tabs_fit, isolated_studio_modules, studio_qt  # noqa: F401
 from test_kerning_symmetry_native import fixture
+from test_studio_kerning_studio import history_actions  # noqa: F401
 
 
 def stage(package):
@@ -496,3 +497,143 @@ def test_text_pairs_when_no_write_and_preview_fails_then_no_false_apply_claim(
         panel.apply()
     assert "Undo" not in str(error.value)
     assert panel.accepted is None and panel.snapshot is None
+
+
+def test_studio_pair_editor_routes_proof_tasks_with_six_tabs(monkeypatch, proof_qt):
+    from PythonQt import QtGui
+    from fontlabapp.qt.help import missing_help
+    from fontlabapp.studios.kerning_studio import show
+
+    package, kerns, history, state, names = fixture(monkeypatch)
+    for kern in kerns.values():
+        kern.get = lambda pair, kern=kern: kern.values.get(pair, 0)
+    shell = show(package=lambda: state.package, font=lambda: None, consolidated=True)
+    proof_qt.owned.append(shell)
+    assert shell.tabs.count() == 6
+    shell.tabs.setCurrentIndex(3)
+    task = shell.tabs.currentWidget().findChild(QtGui.QComboBox)
+    assert [task.itemText(i) for i in range(task.count())] == [
+        "Edit pairs",
+        "Pairs from text",
+        "Text proof",
+        "Symmetry",
+    ]
+    task.setCurrentIndex(1)
+    pairs = shell.kerning_proof_tabs["Pairs"]
+    pairs.text.setText("/a.sc/v.sc")
+    pairs.value.setValue(-60)
+    shell.preview_button.click()
+    assert pairs.ready() and shell.apply_button.isEnabled()
+    shell.apply_button.click()
+    assert kerns["Bold"].values[names[0], names[1]] == -60
+    assert len(history) == 2
+    task.setCurrentIndex(2)
+    assert not shell.apply_button.isEnabled()
+    assert shell.kerning_proof_tabs["Text"].master.count() == 2
+    task.setCurrentIndex(3)
+    shell.preview_button.click()
+    assert shell.apply_button.text() == "Apply Symmetry"
+    assert shell.apply_button.isEnabled()
+    assert missing_help(shell.widget) == []
+    state.package = type("Other", (), {"id": 99})()
+    shell.apply_button.click()
+    assert "original font" in shell.status.text()
+    assert len(history) == 2
+
+
+def test_filter_after_preview_never_applies_hidden_pairs(monkeypatch, proof_qt):
+    shell, kerns, history, _, names, _ = open_proof(monkeypatch, proof_qt)
+    pairs = shell.kerning_proof_tabs["Pairs"]
+    pairs.text.setText("/a.sc/v.sc /w.sc/y.sc")
+    pairs.value.setValue(-70)
+    pairs.preview_changes()
+    pairs.grid.filter_box.setText("w.sc")
+    assert not pairs.ready()
+    pairs.preview_changes()
+    pairs.apply()
+    assert kerns["Bold"].values == {(names[2], names[3]): -70}
+    symmetry = shell.kerning_proof_tabs["Symmetry"]
+    symmetry.preview_changes()
+    symmetry.table.filter_box.setText("nothing")
+    with pytest.raises(ValueError, match="filter"):
+        symmetry.apply()
+    assert len(history) == 2
+
+
+def test_symmetry_hidden_or_failed_report_blocks_apply(monkeypatch, proof_qt):
+    shell, _, history, _, _, _ = open_proof(monkeypatch, proof_qt)
+    panel = shell.kerning_proof_tabs["Symmetry"]
+    shell.tabs.setCurrentIndex(2)
+    shell.preview_button.click()
+    panel.table.filter_box.setText("nothing")
+    assert not shell.apply_button.isEnabled()
+    with pytest.raises(ValueError, match="filter"):
+        panel.apply()
+    panel.table.filter_box.clear()
+
+    def fail(report):
+        raise RuntimeError("display failed")
+
+    monkeypatch.setattr(panel, "render", fail)
+    shell.preview_button.click()
+    assert not panel.stage.ready() and not history
+
+
+def test_pairs_when_master_list_changes_before_refresh_refuse_partial_scope(
+    monkeypatch, proof_qt
+):
+    shell, _, history, state, _, _ = open_proof(monkeypatch, proof_qt)
+    panel = shell.kerning_proof_tabs["Pairs"]
+    panel.text.setText("/a.sc/v.sc")
+    panel.scope.setCurrentIndex(1)
+    state.package.masters.reverse()
+    with pytest.raises(ValueError, match="masters"):
+        panel.preview_changes()
+    assert not panel.ready() and not history
+
+
+def test_pairs_when_preview_display_fails_then_clear_acceptance(monkeypatch, proof_qt):
+    shell, _, history, _, _, _ = open_proof(monkeypatch, proof_qt)
+    panel = shell.kerning_proof_tabs["Pairs"]
+    panel.text.setText("/a.sc/v.sc")
+    panel.preview_changes()
+
+    def fail(text):
+        raise RuntimeError("preview failed")
+
+    monkeypatch.setattr(panel.tool.preview, "set_text", fail)
+    with pytest.raises(RuntimeError, match="preview failed"):
+        panel.preview_changes()
+    assert not panel.ready() and not history
+
+
+def test_studio_history_keeps_ticks_and_active_preview(
+    monkeypatch, proof_qt, history_actions
+):
+    from unittest.mock import Mock
+    from fontlabapp.studios.kerning_studio import show
+
+    pkg, kerns, history, _, names = fixture(monkeypatch)
+    pkg.ascender_value, pkg.descender_value = 800, -200
+    for kern in kerns.values():
+        kern.get = lambda pair, kern=kern: kern.values.get(pair, 0)
+    shell = show(package=lambda: pkg, font=lambda: None, consolidated=True)
+    proof_qt.owned.append(shell)
+    pairs, text, symmetry = shell.kerning_proof_tabs.values()
+    pairs.text.setText("/a.sc/v.sc /w.sc/y.sc /v.sc/y.sc")
+    pairs.refresh()
+    pairs.grid.model.item(1, 0).setCheckState(proof_qt.QtCore.Qt.Unchecked)
+    pairs.grid.filter_box.setText("a.sc")
+    pairs.preview_changes()
+    symmetry.preview_changes()
+    text.master.setCurrentIndex(0)
+    text.kerned.setChecked(False)
+    preview = text.tool.preview = Mock(
+        spec=["set_layer", "set_text", "set_view", "refresh"]
+    )
+    history_actions["actionUndo"].triggered.emit()
+    assert not pairs.ready() and not symmetry.stage.ready() and not history
+    pairs.grid.filter_box.clear()
+    assert pairs.ticked() == [names[:2], (names[1], names[3])]
+    assert shell.kerning_studio.snapshot is not None, shell.status.text()
+    assert not preview.method_calls

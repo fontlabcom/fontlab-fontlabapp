@@ -46,7 +46,7 @@ def run(mode: bounds.Mode) -> Extremes:
 
 
 def show_all() -> Any:
-    """Open the all-layer proof and retain numeric results in an owned panel.
+    """Choose the proof scope and retain numeric results in an owned panel.
 
     The source's highest/lowest coordinate messages stay available without
     overwriting Output. Run Again repeats the complete scan/new-tab workflow.

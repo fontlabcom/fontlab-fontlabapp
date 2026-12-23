@@ -11,6 +11,8 @@ from _studio_qt import studio_qt  # noqa: F401
 NAMES = (
     "fontlabapp.fontui.snapshot_audit",
     "fontlabapp.fontui.geometry_audit",
+    "fontlabapp.fontui.glyph_row_table",
+    "fontlabapp.fontui.open_contours",
     "fontlabapp.fontui.font_revision_comparison",
     "fontlabapp.fontui.master_structure_audit",
 )
@@ -134,6 +136,7 @@ def test_show_when_construction_fails_then_cleanup_failure_noted_and_owner_retai
                 "Master points",
                 "All points",
                 "Handles",
+                "Open Contours",
             ],
         ),
         (
@@ -235,6 +238,11 @@ def test_routes_when_built_then_each_tab_binds_its_own_capture_render_pair_and_s
     pairs = _pairs()
     owner = importlib.import_module(f"fontlabapp.fontui.{mod}")
     for title, _description, capture, render, status in owner.routes():
+        if title == "Open Contours":
+            from fontlabapp.contours.open_contours import model
+
+            assert render is model.render and status is model.summary
+            continue
         want_capture, want_render, want_status = pairs[title]
         if title == "All points":
             assert render.func is want_render and render.keywords == {
@@ -291,10 +299,10 @@ def test_geometry_tabs_help_selection_and_opening_one_handle_layer(audit, monkey
         lambda: calls.append("all") or (counts.GlyphCount("A.alt", (layer,)),),
     )
     shell = owner.show()
-    assert calls == ["near", "svg", "master", "all", "opened proof"]
-    calls.clear()
-    assert shell.tabs.count() == 6
-    assert "Select glyphs" in shell.status.text()
+    assert calls == []
+    assert shell.tabs.count() == 7
+    assert "Refresh" in shell.status.text()
+    assert "displayed layer" in shell.snapshot_tabs[0].description.text()
     for i in range(shell.tabs.count()):
         shell.tabs.setCurrentIndex(i)
         assert missing_help(shell.widget) == []
@@ -302,6 +310,12 @@ def test_geometry_tabs_help_selection_and_opening_one_handle_layer(audit, monkey
             tab = shell.snapshot_tabs[i]
             assert tab.output.statusTip() == tab.description.statusTip()
             assert shell.status.text() == tab.message
+            assert tab.report is None
+            shell.refresh_button.click()
+    assert calls == ["near", "svg", "master", "all", "opened proof"]
+    calls.clear()
+    shell.tabs.setCurrentIndex(0)
+    assert "Select glyphs" in shell.status.text()
     for tab in shell.snapshot_tabs[2:4]:
         assert tab.output.toPlainText().startswith("A.alt")
     shell.tabs.setCurrentIndex(4)
@@ -311,6 +325,57 @@ def test_geometry_tabs_help_selection_and_opening_one_handle_layer(audit, monkey
         output.viewport(), env.QtCore.Qt.LeftButton, pos=output.cursorRect().center()
     )
     assert calls == [(((("A.alt", "Bold"),),), {"expected_id": 42, "master": "Light"})]
+
+    def refuse(*a, **kwargs):
+        raise ValueError("Stale proof")
+
+    monkeypatch.setattr(named, "open_layer_rows", refuse)
+    QTest.mouseDClick(
+        output.viewport(), env.QtCore.Qt.LeftButton, pos=output.cursorRect().center()
+    )
+    shell.tabs.setCurrentIndex(0)
+    shell.tabs.setCurrentIndex(4)
+    assert shell.status.text() == "Stale proof"
     assert "whole font" in shell.refresh_button.statusTip()
     old = owner.show(only="Point Counter (Master Layers)")
     assert old.tabs.tabText(0) == "Master points" and old.tabs.count() == 2
+    assert calls[-1] == "master"
+
+
+def test_geometry_when_scans_refuse_then_each_tab_retains_its_error(audit, monkeypatch):
+    from fontlabapp.contours.dangerous_offcurves import native
+    from fontlabapp.contours.near_miss import native as near
+
+    def refuse():
+        raise ValueError("Unaddressable layer")
+
+    monkeypatch.setattr(near, "capture", lambda: ())
+    monkeypatch.setattr(native, "run", refuse)
+    owner = importlib.import_module("fontlabapp.fontui.geometry_audit")
+    shell = owner.show()
+    shell.refresh_button.click()
+    shell.tabs.setCurrentIndex(4)
+    assert "Refresh" in shell.status.text()
+    shell.refresh_button.click()
+    shell.tabs.setCurrentIndex(0)
+    assert "Select glyphs" in shell.status.text()
+    shell.tabs.setCurrentIndex(4)
+    assert shell.status.text() == "Unaddressable layer"
+
+
+def test_geometry_open_contours_selects_only_scanned_font(audit, monkeypatch):
+    from fontlabapp.contours.open_contours import model, native
+
+    owner = importlib.import_module("fontlabapp.fontui.geometry_audit")
+    report = model.OpenContoursReport(42, 2, (("a", "Bold", 1, 5, 1.2),))
+    monkeypatch.setattr(native, "capture", lambda: report)
+    monkeypatch.setattr(native.scripting, "current_package", lambda expected: None)
+    shell = owner.show(only="Open Contours App")
+    (tab,) = shell.snapshot_tabs
+    assert tab.table.item(0, 4).text() == "1.2"
+    assert "1 open contour" in shell.status.text()
+    tab.select_button.click()
+    assert "no longer current" in shell.status.text()
+    shell.tabs.setCurrentIndex(1)
+    shell.tabs.setCurrentIndex(0)
+    assert "no longer current" in shell.status.text()

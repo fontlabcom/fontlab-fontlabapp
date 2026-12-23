@@ -74,7 +74,7 @@ def current_package(expected_id: int | None = None) -> Any | None:
 def font_id(package: Any) -> int:
     """Return the ``font_id`` that FontLab's fontpr tools need for ``package``.
 
-    What: ``int(package.fgId)``, the FontGate id of the package.
+    Use the current FontGate font when the package lacks a direct FontGate id.
     Why: fontpr finds a font by its FontGate id (``MCPTools::findPackage``
     -> ``flWorkspace::findPackageId`` compares ``fgId``, source
     ``mcptools.cpp:1025-1035``, ``flworkspace.cpp:1278-1287``), and
@@ -85,7 +85,16 @@ def font_id(package: Any) -> int:
     Keep ``package.id`` for ``current_package(expected_id)`` and the other
     identity guards; those compare ``flPackage.id``.
     """
-    return int(package.fgId)
+    direct = getattr(package, "fgId", None)
+    if direct is not None:
+        return int(direct)
+    identity = package.id
+    if current_package(identity) is None:
+        raise ValueError("The active font changed.")
+    font = _native("fontlab").CurrentFont()
+    if font is None or current_package(identity) is None:
+        raise ValueError("The active font changed.")
+    return int(font.id)
 
 
 def select_glyphs(
@@ -451,7 +460,7 @@ def _carrier_id(font: Any, expected_fg_id: int) -> int:
 
     FontLab 9's legacy Font has no ``id`` (checked live on 9.0, 2026-11-03).
     Then the carrier counts as ``expected_fg_id`` only if the current package
-    has that fgId and a saved path equal to ``font.file_name``; unsaved fonts
+    has that FontGate id and a saved path equal to ``font.file_name``; unsaved fonts
     and every other mismatch raise.
     """
     try:
@@ -462,7 +471,7 @@ def _carrier_id(font: Any, expected_fg_id: int) -> int:
     path = str(font.file_name or "")
     if package is None or package.isNull or not path or str(package.path) != path:
         raise ValueError("Font-window carrier path differs from the current package.")
-    return int(package.fgId)
+    return font_id(package)
 
 
 def names_font_window_selection(
@@ -474,7 +483,7 @@ def names_font_window_selection(
     """Read the native font-order selection, optionally stopping after limit names.
 
     Existing zero-argument callers keep their original behavior. Bound callers
-    require FL.fl.font.id to equal flPackage.fgId; the official fgFont.id binding
+    require FL.fl.font.id to equal the FontGate id; the official fgFont.id binding
     returns owner.getPackageID (pyfontgate/fgfont.cxx). No fgPackage is read.
     One absolute monotonic deadline covers the whole-font scan. Native calls
     cannot be interrupted here; the next checkpoint diagnoses an overrun.
@@ -749,6 +758,7 @@ def proof_studio_backends() -> Any:
         return import_module(f"fontlabapp.{name}")
 
     return SimpleNamespace(
+        clear_canvas=load("proof.inspect").clear_canvas,
         random=load("proof.random"),
         text_tab=load("proof.tabs.text"),
         text_filter=load("proof.text_filter.model"),
@@ -757,7 +767,7 @@ def proof_studio_backends() -> Any:
         master_text=SimpleNamespace(
             **{
                 part: load(f"masters.text.{part}")
-                for part in ("capture", "model", "proof", "settings", "owners")
+                for part in ("capture", "model", "proof", "settings", "owners", "ui")
             }
         ),
     )

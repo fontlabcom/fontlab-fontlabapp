@@ -11,6 +11,8 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import pytest
 from PySide6 import QtCore, QtGui, QtWidgets
 from shiboken6 import isValid
+from _studio_qt import studio_qt  # noqa: F401
+from test_wp08_snapshot_audit import audit  # noqa: F401
 from test_revision_compare import source  # noqa: F401 - shared owned fixture
 
 APP = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
@@ -117,6 +119,9 @@ def test_controls_explicit_sources_comparison_search_details_and_close(
     panel, monkeypatch
 ):
     d, packages, _mod, _ = panel
+    from fontlabapp.qt.help import missing_help
+
+    assert missing_help(d) == []
     assert not d.isModal() and d.close_button.isEnabled()
     assert d.left_font.currentIndex == -1 and d.right_font.currentIndex == -1
     assert "1 · A.vfj" in d.left_font.itemText(0)
@@ -329,10 +334,12 @@ def test_no_master_domain_and_duplicate_titles_are_explicit(panel):
 
 
 def test_registry_replacement_closes_owned_old_panel_and_retains_new(
-    panel, monkeypatch
+    audit, panel, monkeypatch
 ):
     d, _packages, mod, _table = panel
     from fontlabapp.core import scripting
+    from fontlabapp.proof.crossfont import native
+    from fontlabapp.proof.crossfont.model import Snapshot
 
     monkeypatch.setattr(sys, "_fontlab_samples", {d.KEY: d}, raising=False)
     monkeypatch.setattr(
@@ -344,9 +351,14 @@ def test_registry_replacement_closes_owned_old_panel_and_retains_new(
             else NS(MainWindow=lambda: None)
         ),
     )
-    replacement = scripting.show_script_dialog(mod.RevisionCompareDialog, d.KEY)
+    monkeypatch.setattr(native, "capture", lambda **kw: Snapshot(7, ()))
+    shell = importlib.import_module("fontlabapp.fontui.font_revision_comparison").show()
+    shell.tabs.setCurrentIndex(0)
+    shell.snapshot_tabs[0].compare_button.click()
+    replacement = sys._fontlab_samples[d.KEY]
+    assert isinstance(replacement, mod.RevisionCompareDialog)
     assert d._closed and not d._connections
-    assert sys._fontlab_samples[d.KEY] is replacement and replacement.isVisible()
+    assert replacement is not d and replacement.isVisible()
     replacement.close()
 
 

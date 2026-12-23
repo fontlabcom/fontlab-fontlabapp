@@ -22,7 +22,6 @@ def host(monkeypatch):
     )
     package = NS(
         id=1,
-        fgId=2,
         master="R",
         masters=("R", "B"),
         findName=lambda n: glyph if n == "a" else None,
@@ -36,7 +35,8 @@ def host(monkeypatch):
         package=package,
         font=NS(glyphs=[NS(name="a", unicodes=[97])]),
     )
-    monkeypatch.setattr(capture, "fonts", lambda *a, **k: (source,))
+    monkeypatch.setattr(capture, "sources", lambda *a, **k: (source,))
+    monkeypatch.setattr(proof, "sources", capture.sources)
     monkeypatch.setattr(capture, "current_package", lambda *a: package)
     return package, source, glyph, layers
 
@@ -222,8 +222,52 @@ def test_capture_deadline_complete_unicode_and_all_identity_refusals(monkeypatch
     with pytest.raises(ValueError, match="glyph"):
         capture.read(100)
     glyph.isNull = False
-    monkeypatch.setattr(capture, "fonts", lambda *a, **k: ())
+    monkeypatch.setattr(capture, "sources", lambda *a, **k: ())
     with pytest.raises(ValueError, match="registered"):
         capture.read(100)
     with pytest.raises(ValueError, match="closed"):
         capture.validate(opening, 100)
+
+
+def test_registered_sources_use_package_id_and_fontgate_encodings(monkeypatch):
+    raw = NS(id=31, glyphs=[NS(name="a", unicodes=[97, 98])])
+    package = NS(
+        id=29,
+        isNull=False,
+        fgPackage=raw,
+        master="R",
+        masters=("R",),
+        findName=lambda name: NS(id=13, isNull=False, unicode=97),
+    )
+    native = NS(
+        flWorkspace=NS(instance=lambda: NS(packages=lambda: [package])),
+        flPackage=lambda item: item,
+        AllFonts=lambda: (raw,),
+    )
+    monkeypatch.setattr(capture, "_native", lambda name: native)
+    monkeypatch.setattr(capture, "require_main_thread", lambda: None)
+    monkeypatch.setattr(capture, "current_package", lambda *a: package)
+    monkeypatch.setattr(capture, "monotonic", lambda: 0)
+    opening = capture.read(100)
+    assert opening.identity == 29 and opening.glyphs == (("a", (97, 98), 13),)
+
+    native.AllFonts = lambda: (NS(id=32),)
+    with pytest.raises(ValueError, match="registered"):
+        capture.read(100)
+
+    class Unbacked:
+        isNull = False
+        id = 29
+
+        @property
+        def fgPackage(self):
+            pytest.fail("No allocation during a read")
+
+    native.flPackage = lambda item: Unbacked()
+    native.AllFonts = lambda: ()
+    with pytest.raises(ValueError, match="registered"):
+        capture.read(100)
+    Unbacked.id = 0
+    native.AllFonts = lambda: (raw,)
+    with pytest.raises(ValueError, match="registered"):
+        capture.read(100)

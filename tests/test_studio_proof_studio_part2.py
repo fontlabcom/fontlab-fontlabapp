@@ -162,7 +162,13 @@ def test_generate_when_seeded_or_note_then_status_names_source():
     from fontlabapp.studios.proof_studio.session import Studio
 
     shell = Shell()
-    studio = Studio(shell, font=ReadOnlyFont, selection=lambda: (), facts=lambda: FACTS)
+    studio = Studio(
+        shell,
+        font=ReadOnlyFont,
+        selection=lambda: (),
+        facts=lambda: FACTS,
+        package=lambda: NS(id=1),
+    )
     studio.generate(_gen("random"), "numbers", seed=5)
     studio.generate(_gen("random"), "numbers")
     studio.generate(_gen("text-by-master"), "text-by-master", values={"text": "Ham"})
@@ -252,13 +258,13 @@ def ps(studio_qt, monkeypatch):  # noqa: F811
         return stores.setdefault((organization, application), Settings())
 
     stores[("FontLab", "ScriptTextFilter")] = Settings(
-        {"input": "Saved input", "characters": "a-z "}
+        {"input": "Saved input", "characters": "a-z ", "output": "aved input"}
     )
     stores[("FontLabPythonExamples", "SavedProofSample")] = Settings(
         {"proof/sample": "Stored sample"}
     )
     shell = studios.show(
-        package=lambda: None,
+        package=lambda: NS(id=1, **PACKAGE),
         font=ReadOnlyFont,
         selection=lambda: ("n", "o"),
         preview=lambda shell, studio: preview,
@@ -350,6 +356,8 @@ def test_real_text_tab_when_switching_generators_then_pages_fields_and_open(
     object.__setattr__(
         tab.generator(), "open_current", lambda c, ctx: opened.append(ctx.text())
     )
+    assert tab.text.toPlainText() == ""
+    tab.simplify_button.click()
     assert tab.open() is True and opened == [tab.text.toPlainText()]
 
 
@@ -553,7 +561,7 @@ def test_studio_paint_when_no_font_no_canvas_or_failure_then_status(monkeypatch)
         studio.paint(gen, "waterfall", NS(), proof) is None
         and shell.statuses[-1] == "Waterfall: Open a font first."
     )
-    studio.package = lambda: ReadOnly(**PACKAGE)
+    studio = session.Studio(shell, package=lambda: ReadOnly(id=1, **PACKAGE))
     monkeypatch.setattr(
         session,
         "proof_api",
@@ -598,7 +606,13 @@ def stacked(ps, monkeypatch):
         ps.tabs, "proof_view_types", lambda: NS(WaterfallView=Fake, MasterRows=Fake)
     )
     monkeypatch.setattr(session, "proof_api", lambda: NS(glyph_run=_glyph_run))
-    ps.shell.proof_studio.package = lambda: ReadOnly(**PACKAGE)
+    studio = ps.shell.proof_studio
+    ps.shell.proof_studio = session.Studio(
+        ps.shell,
+        package=lambda: ReadOnly(id=1, **PACKAGE),
+        facts=studio.facts,
+        settings=studio.settings,
+    )
     return made
 
 
@@ -655,6 +669,9 @@ def test_canvas_when_view_type_fails_then_tab_kept_with_status(ps, monkeypatch):
     )
     tab = _tab(ps, "Waterfall")
     assert tab.canvases == {"waterfall": None} and tab.proof is not None
+    tab.regenerate()
+    assert tab.notes["waterfall"].isVisibleTo(tab.widget)
+    assert "stacked view unavailable: no views" in tab.notes["waterfall"].text()
     assert "Waterfall: stacked view unavailable: no views" in seen, (
         "the tab stays usable; the reason is shown"
     )
@@ -713,3 +730,288 @@ def test_reopen_after_tab_import_without_font_has_no_blank_preview(ps):
     ps.qt.owned.append(second)
     assert second.tabs.count() == 6 and second.preview_box.isHidden()
     assert "Select glyphs" in second.status.text()
+
+
+def test_patterns_remember_each_preview_and_refresh_only_active(ps):
+    shell = ps.shell
+    tab = shell.children[0].tab
+    tab.choice.setCurrentIndex(2)
+    original = tab.text.toPlainText()
+    shell.proof_studio.selection = lambda: ("A", "A")
+    tab.picker.setCurrentIndex(1)
+    tab.choice.setCurrentIndex(2)
+    surround = tab.text.toPlainText()
+    assert surround == "/I /A /I /A /I"
+    tab.picker.setCurrentIndex(0)
+    assert tab.choice_key() == "oldstyle" and tab.text.toPlainText() == original
+    shell.refresh_button.click()
+    assert tab.text.toPlainText().startswith("/A /zero.osf")
+    shell.proof_studio.selection = lambda: ("B",)
+    tab.picker.setCurrentIndex(1)
+    assert tab.text.toPlainText() == surround
+
+
+def test_patterns_when_font_changes_then_no_selection_or_open(ps):
+    tab = ps.shell.children[0].tab
+    studio = ps.shell.proof_studio
+    studio.package = lambda: NS(id=99)
+    studio.selection = lambda: pytest.fail("read another font")
+    object.__setattr__(
+        tab.generator(), "open", lambda *args: pytest.fail("opened another font")
+    )
+    ps.shell.refresh_button.click()
+    assert tab.proof is None and not tab.text.toPlainText()
+    assert "active font changed" in ps.shell.status.text()
+    assert not tab.open()
+    assert "active font changed" in ps.shell.status.text()
+
+
+@pytest.mark.parametrize("title", ["Waterfall", "By master"])
+def test_stacked_when_font_switches_or_drawing_fails_then_clear_and_report(
+    ps, monkeypatch, title
+):
+    from fontlabapp.studios.proof_studio import session
+    from fontlabapp.core.scripting import proof_view_types
+
+    active = [NS(id=1, **PACKAGE)]
+    studio = session.Studio(ps.shell, package=lambda: active[0], facts=lambda: FACTS)
+    studio.preview = ps.preview
+    views = proof_view_types()
+
+    class Rows(views.MasterRows):
+        width = property(views.MasterRows.width)
+
+    class Fall(views.WaterfallView):
+        width = property(views.WaterfallView.width)
+
+    monkeypatch.setattr(
+        ps.tabs, "proof_view_types", lambda: NS(MasterRows=Rows, WaterfallView=Fall)
+    )
+    monkeypatch.setattr(session, "proof_api", lambda: NS(glyph_run=_glyph_run))
+    tab = ps.tabs.GeneratorTab(studio, title, settings=lambda *_: Settings())
+    ps.qt.owned.append(NS(close=tab.widget.deleteLater))
+    view = tab.canvases[tab.generator().key]
+
+    def empty():
+        return (
+            not view.rows
+            if title == "By master"
+            else not (view.run or view.sizes or view.width_units)
+        )
+
+    assert not empty()
+    original = active[0]
+    active[0] = NS(id=2)
+    view.paintEvent(None)
+    assert empty() and "active font changed" in ps.shell.status.text()
+    assert tab.regenerate() is None and not tab.text.toPlainText()
+    assert ps.preview.calls[-1] == ("set_text", "")
+    active[0] = original
+    tab.regenerate()
+    assert not empty()
+    view.on_error("painter ended unexpectedly")
+    assert empty() and "painter ended unexpectedly" in ps.shell.status.text()
+    tab.regenerate()
+    assert not empty()
+    with monkeypatch.context() as patch:
+
+        def fail_preview(text):
+            raise RuntimeError("metrics preview failed")
+
+        patch.setattr(studio.preview, "set_text", fail_preview)
+        tab.regenerate()
+        assert empty() and "metrics preview failed" in ps.shell.status.text()
+    tab.regenerate()
+    assert not empty()
+    studio.facts = lambda: (_ for _ in ()).throw(ValueError("failed map"))
+    tab.regenerate()
+    assert empty() and "failed map" in ps.shell.status.text()
+    tab.close()
+    assert view.before_draw is view.on_error is None
+
+
+@pytest.mark.parametrize("key", ["random", "real-text"])
+def test_seeded_open_draws_fresh_and_open_preview_reuses_shown_text(ps, key):
+    tab = _tab(ps, "Text")
+    _pick(tab, key)
+    generator = tab.generator()
+    shown = tab.text.toPlainText()
+    opened = []
+    object.__setattr__(generator, "open", lambda choice: opened.append("fresh"))
+    object.__setattr__(
+        generator, "open_current", lambda choice, ctx: opened.append(ctx.text())
+    )
+    tab.open_button.click()
+    assert opened == ["fresh"]
+    tab.open_preview.click()
+    assert opened == ["fresh", shown]
+    tab.studio.package = lambda: NS(id=98765)
+    tab.open_button.click()
+    tab.open_preview.click()
+    assert opened == ["fresh", shown]
+    assert "changed" in ps.shell.status.text()
+
+
+def test_filter_restores_output_simplifies_and_keeps_last_result_on_error(ps):
+    store = ps.stores[("FontLab", "ScriptTextFilter")]
+    store.values["output"] = "previous"
+    tab = _tab(ps, "Text")
+    _pick(tab, "text-filter")
+    assert tab.text.toPlainText() == "previous"
+    opened = []
+    object.__setattr__(
+        tab.generator(), "open_current", lambda c, ctx: opened.append(ctx.text())
+    )
+    tab.simplify_button.click()
+    assert tab.text.toPlainText() == "aved input" and opened == []
+    assert store.values["output"] == "aved input"
+    tab.new_tab.setChecked(True)
+    tab.simplify_button.click()
+    assert opened == ["aved input"]
+    for invalid in ("z-a", "y-a"):
+        tab.inputs["text-filter"]["characters"].setPlainText(invalid)
+        tab.simplify_button.click()
+        assert "bad character range" in ps.shell.status.text()
+        assert not tab.open_button.isEnabled()
+        assert tab.text.toPlainText() == store.values["output"] == "aved input"
+        assert opened == ["aved input"]
+    tab.run(tab.generator(), tab.generator().actions[0])
+    assert tab.text.toPlainText() == "" and "output" not in store.values
+    _pick(tab, "random")
+    _pick(tab, "text-filter")
+    assert tab.text.toPlainText() == ""
+    tab.studio.package = lambda: NS(id=98765)
+    tab.simplify_button.click()
+    assert "changed" in ps.shell.status.text()
+    assert opened == ["aved input"]
+
+
+def test_word_finder_refuses_empty_changed_result_and_switched_font(ps):
+    from fontlabapp.studios.proof_studio.generators import Facts
+
+    tab = _tab(ps, "Word finder")
+    text = tab.text.toPlainText()
+    assert tab.copy() == text
+    assert ps.shell.status.text() == f"Copied {len(text.split())} words"
+    tab.studio.facts = lambda: Facts()
+    assert tab.copy() is None and ps.copied == [text]
+    assert tab.copy() is None and ps.copied == [text]
+    tab.studio.facts = lambda: FACTS
+    tab.regenerate()
+    tab.studio.package = lambda: NS(id=98765)
+    assert tab.copy() is None and ps.copied == [text]
+    assert "changed" in ps.shell.status.text()
+
+
+def test_master_comparison_holds_bad_input_and_reports_all_dropped(ps):
+    import json
+
+    tab = _tab(ps, "By master")
+    _pick(tab, "master-text")
+    assert not tab.open_button.isEnabled()
+    control = tab.inputs["master-text"]["custom"]
+    control.setPlainText("H\na")
+    assert tab.proof is None and "Multiline" in ps.shell.status.text()
+    control.setPlainText("zz,")
+    assert not tab.open_button.isEnabled()
+    report = json.loads(tab.report.toPlainText())
+    assert report["empty_words"] == [0, 1]
+    assert [row["text"] for row in report["dropped"]] == ["z", "z"]
+    control.setPlainText("Ham,zz")
+    assert tab.open_button.isEnabled()
+    assert len(json.loads(tab.report.toPlainText())["dropped"]) == 2
+    opened = []
+    object.__setattr__(
+        tab.generator(), "open_current", lambda *args: opened.append(1) or tab.open()
+    )
+    tab.open()
+    assert opened == [1]
+    tab.studio.package = lambda: NS(id=98765)
+    tab.inputs["master-text"]["preset"].setCurrentIndex(1)
+    object.__setattr__(tab.generator().actions[1], "run", lambda *a: opened.append(2))
+    tab.run(tab.generator(), tab.generator().actions[1])
+    assert opened == [1] and "changed" in ps.shell.status.text()
+
+
+def test_master_comparison_holds_unreadable_saved_custom_until_edited(ps):
+    store = ps.stores[("FontLabScriptmix", "MasterTextComparison")]
+    store.values["inputCustom"] = "H\na"
+    tab = _tab(ps, "By master")
+    _pick(tab, "master-text")
+    assert tab.values()["custom_held"]
+    tab.inputs["master-text"]["custom"].setPlainText("Ham")
+    assert not tab.values()["custom_held"]
+
+
+def test_seeded_when_font_missing_then_no_draw(monkeypatch):
+    from fontlabapp.studios.proof_studio.session import Studio
+
+    studio = Studio(Shell(), package=lambda: None)
+    for key in ("random", "real-text"):
+        generator = _gen(key)
+        object.__setattr__(
+            generator, "make", lambda *args: pytest.fail("drew with no font")
+        )
+        assert studio.generate(generator, generator.choices[0][1]) is None
+        assert "font" in studio.shell.statuses[-1]
+
+
+def test_master_when_previewed_then_open_uses_exact_snapshot_and_aliases(
+    ps, monkeypatch
+):
+    from fontlabapp.studios.proof_studio import session
+    from fontlabapp.studios.proof_studio.generators import master_text
+
+    mt = master_text._mt()
+    tab = _tab(ps, "By master")
+    studio = tab.studio
+    monkeypatch.setattr(studio, "facts", session.font_facts)
+    opening = NS(
+        identity=studio.source_id,
+        masters=FACTS.masters,
+        master=FACTS.master,
+        maps=lambda *a: (FACTS.cmap, FACTS.names, ((72, "H", "H.alt"),)),
+    )
+    monkeypatch.setattr(mt.capture, "read", lambda *a, **k: opening)
+    _pick(tab, "master-text")
+    tab.inputs["master-text"]["custom"].setPlainText("H")
+    assert "H.alt" in tab.report.toPlainText()
+    opened = []
+    monkeypatch.setattr(
+        mt.capture, "read", lambda *a, **k: pytest.fail("recaptured on Open")
+    )
+    monkeypatch.setattr(mt.proof, "open_proof", lambda o, *a, **k: opened.append(o))
+    assert tab.open() and opened == [opening]
+
+
+def test_filter_broken_saved_regex_remains_visible_and_blocked_after_switch(ps):
+    store = ps.stores[("FontLab", "ScriptTextFilter")]
+    store.values.update(output="previous", characters="z-a")
+    tab = _tab(ps, "Text")
+    for _ in range(2):
+        _pick(tab, "text-filter")
+        assert "bad character range" in ps.shell.status.text()
+        assert tab.text.toPlainText() == "previous"
+        assert not tab.open_button.isEnabled() and not tab.open()
+        _pick(tab, "random")
+
+
+def test_filter_footer_refresh_saves_new_output(ps):
+    store = ps.stores[("FontLab", "ScriptTextFilter")]
+    store.values["output"] = "previous"
+    tab = _tab(ps, "Text")
+    _pick(tab, "text-filter")
+    tab.regenerate()
+    assert store.values["output"] == tab.text.toPlainText() == "aved input"
+
+
+def test_failed_preset_read_leaves_saved_custom_held(ps, monkeypatch):
+    from fontlabapp.studios.proof_studio.generators import master_text
+
+    def fail(*args, **kwargs):
+        raise TimeoutError("preset timeout")
+
+    monkeypatch.setattr(master_text._mt().settings, "load_presets", fail)
+    tab = _tab(ps, "By master")
+    _pick(tab, "master-text")
+    assert tab.values()["custom_held"]

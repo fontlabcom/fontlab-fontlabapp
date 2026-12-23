@@ -21,9 +21,16 @@ from time import monotonic
 from typing import Any
 
 import fontlabapp.fontui as fontui
-from fontlabapp.core.scripting import current_package, layer_selection_api, proof_api
+from fontlabapp.core.scripting import (
+    current_package,
+    layer_selection_api,
+    proof_api,
+    proof_studio_backends,
+)
 
 from .generators import Action, Context, Facts, Generator, Options, Outcome, Proof
+
+clear_canvas = proof_studio_backends().clear_canvas
 
 APP = "Proof Studio"
 #: Failures shown in the status line instead of raised (no font, changed selection,
@@ -99,8 +106,20 @@ class Studio:
         self.facts = facts or font_facts
         #: ``(organization, application) -> QSettings``; None: the tabs' real QSettings.
         self.settings = settings
-        self.package = package or current_package
+        self.package = package or getattr(shell, "package", lambda: None)
+        source = self.package()
+        self.source_id = source.id if source is not None else None
+        self.master_opening = None
         self.preview: Any = None
+
+    def checked_package(self) -> Any:
+        """Read a fresh wrapper, keeping the font that owns the TMetrics preview."""
+        current = self.package()
+        if (current.id if current is not None else None) != self.source_id:
+            raise ValueError(
+                "The active font changed. Close and reopen this proof for that font."
+            )
+        return current
 
     def font(self) -> Any:
         return self._font()
@@ -118,11 +137,29 @@ class Studio:
     ) -> Proof | None:
         """The proof for ``choice``; None (with the reason in the status line) on failure."""
         try:
+            bound = generator.uses_selection or generator.uses_font or generator.seeded
+            if bound:
+                package = self.checked_package()
+                if generator.seeded and package is None:
+                    raise ValueError("Open a font before drawing a proof.")
             names = tuple(self.selection()) if generator.uses_selection else ()
-            facts = self.facts() if generator.uses_font else None
-            proof = generator.make(
-                choice, Options(names, seed, dict(values or {}), facts)
-            )
+            fields = dict(values or {})
+            if generator.key == "master-text" and self.facts is font_facts:
+                from .generators.master_text import _mt
+
+                if self.master_opening is None:
+                    opening = _mt().capture.read(monotonic() + 2.5)
+                    if opening.identity != self.source_id:
+                        raise ValueError("The opening font changed.")
+                    self.master_opening = opening
+                opening = self.master_opening
+                cmap, glyphs, fields["aliases"] = opening.maps()
+                facts = Facts(cmap, frozenset(glyphs), opening.masters, opening.master)
+            else:
+                facts = self.facts() if generator.uses_font else None
+            proof = generator.make(choice, Options(names, seed, fields, facts))
+            if bound:
+                self.checked_package()
         except ERRORS as error:
             self._status(f"{generator.title}: {error}")
             return None
@@ -173,13 +210,16 @@ class Studio:
         draw or the draw failed (reason in the status line).
         """
         if view is None or proof is None or not proof.canvas:
+            clear_canvas(view)
             return None
         try:
-            package = self.package()
+            package = self.checked_package()
             if package is None:
                 raise ValueError("Open a font first.")
             status = paint_canvas(view, package, proof.canvas)
-        except ERRORS as error:
+            self.checked_package()
+        except Exception as error:  # noqa: BLE001 - discard partial native outlines
+            clear_canvas(view)
             self._status(f"{generator.title}: {error}")
             return None
         text = f"{generator.scripts[choice]}: {proof.note} {status}"
@@ -212,6 +252,7 @@ class Studio:
             self._status(f"{name} has no FontLab Glyph tab; use Copy.")
             return False
         try:
+            self.checked_package()
             if generator.open_current is not None and context is not None:
                 if context.proof is None or not 0 <= context.part < len(
                     context.proof.parts
@@ -224,7 +265,7 @@ class Studio:
             else:
                 self._status("Nothing to open; preview a proof first.")
                 return False
-        except ERRORS as error:
+        except (*ERRORS, ExceptionGroup) as error:
             self._status(f"{name} did not open: {error}")
             return False
         self._status(message or f"{name}: opened in the Glyph window.")
@@ -235,8 +276,10 @@ class Studio:
     ) -> Outcome | None:
         """Run a generator action; its status goes to the status line (None on failure)."""
         try:
+            if generator.uses_font:
+                self.checked_package()
             outcome = action.run(context)
-        except ERRORS as error:
+        except (*ERRORS, ExceptionGroup) as error:
             self._status(f"{generator.title}: {action.label} failed: {error}")
             return None
         if outcome.status:

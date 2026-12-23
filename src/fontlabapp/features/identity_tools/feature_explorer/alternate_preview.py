@@ -220,6 +220,7 @@ class Dialog(FeaturesDialog):
         self.apply_button.setEnabled(False)
         if self.package is not None:
             self.ensure_font()
+            self.scope.setItemText(0, f"Current master ({self.package.master})")
         self.preview_names = (
             run(self.names, self.base.text.strip()) if self.base.text.strip() else []
         )
@@ -244,7 +245,6 @@ class Dialog(FeaturesDialog):
         self.ensure_font()
         self.names = sorted(g.name for g in fontlab.CurrentFont().glyphs)
         self.masters = list(self.package.masters)
-        self.scope.setItemText(0, f"Current master ({self.package.master})")
         self.scope.setItemText(1, f"All masters ({len(self.masters)})")
         self.refresh()
         self.last_result = {"names": self.preview_names, "masters": self.chosen_masters}

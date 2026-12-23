@@ -14,6 +14,7 @@ from fontlabapp.glyphs.common.model import MARK_HOLD, checkpoint, render
 import fontlabapp.glyphs.common.lifetime as lifetime
 from fontlabapp.core.signals.scope import Scope
 from fontlabapp.glyphs.common.mime import LiteralCopy
+from fontlabapp.qt.help import set_help
 from fontlabapp.qt.properties import value
 
 
@@ -69,6 +70,11 @@ def panel_type(gui: Any, *, qt: Any = None) -> type:
                 root.addWidget(self.representation)
                 self.editor = gui.QPlainTextEdit()
                 self.editor.setReadOnly(True)
+                set_help(
+                    self.editor,
+                    "Common glyphs",
+                    "Shared names and production mappings, followed by every font’s encodings. Use the Copy buttons to preserve Unicode spaces and line breaks.",
+                )
                 root.addWidget(self.editor)
                 self.literal_copy = LiteralCopy(
                     qt,
@@ -84,20 +90,36 @@ def panel_type(gui: Any, *, qt: Any = None) -> type:
                 )
                 self.charcoal.setChecked(False)
                 self.charcoal.setEnabled(False)
-                self.charcoal.setToolTip(MARK_HOLD)
+                set_help(self.charcoal, "Mark common glyphs", MARK_HOLD)
                 root.addWidget(self.charcoal)
                 self.hold = gui.QLabel(MARK_HOLD)
                 self.hold.setWordWrap(True)
                 root.addWidget(self.hold)
-                for attr, title in (
-                    ("refresh_button", "Refresh report"),
-                    ("copy_characters_button", "Copy Characters"),
-                    ("copy_report_button", "Copy Original Report"),
-                    ("mark_button", "Mark all open fonts — unavailable"),
-                    ("close_button", "Close"),
+                for attr, title, help_text in (
+                    (
+                        "refresh_button",
+                        "Refresh report",
+                        "Compares all currently open fonts again.",
+                    ),
+                    (
+                        "copy_characters_button",
+                        "Copy Characters",
+                        "Copies the first encoding of each encoded common glyph in the first open font, with a space after each character.",
+                    ),
+                    (
+                        "copy_report_button",
+                        "Copy Original Report",
+                        "Copies the original report with characters and names, excluding the JSON details.",
+                    ),
+                    ("mark_button", "Mark all open fonts — unavailable", MARK_HOLD),
+                    (
+                        "close_button",
+                        "Close",
+                        "Closes the report and leaves every font unchanged.",
+                    ),
                 ):
                     check()
-                    button = gui.QPushButton(title)
+                    button = set_help(gui.QPushButton(title), title, help_text)
                     setattr(self, attr, button)
                     root.addWidget(button)
                 self.mark_button.setEnabled(False)

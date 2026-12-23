@@ -42,7 +42,11 @@ def load(settings: Any) -> Outcome:
     saved = _backend().text_filter_settings.load(settings)
     return Outcome(
         "Input and output are saved for the next session.",
-        values={"input": saved.input, "characters": saved.characters},
+        values={
+            "input": saved.input,
+            "characters": saved.characters,
+            "output": saved.output,
+        },
     )
 
 
@@ -62,7 +66,7 @@ def reset(context: Context) -> Outcome:
     backends.text_filter_settings.reset(context.settings)
     return Outcome(
         "Output and character set reset. Input retained.",
-        values={"characters": backends.text_filter.DEFAULT_CHARACTERS},
+        values={"characters": backends.text_filter.DEFAULT_CHARACTERS, "output": ""},
     )
 
 

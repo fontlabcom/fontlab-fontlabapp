@@ -13,6 +13,23 @@ from fontlabapp.core.scripting import close_script_dialog, show_script_dialog
 from fontlabapp.proof.text_holder.editor import editor_type, literal_text
 
 
+def output_type(qt: Any) -> type:
+    """Copy the exact selection and reject a lossy display in either shell."""
+
+    class Output(editor_type(qt)):
+        """Native read-only interaction plus literal selection MIME export."""
+
+        def setPlainText(self, text: str) -> None:
+            super().setPlainText(text)
+            if literal_text(self) != text:
+                raise ValueError("The host cannot preserve the complete report text")
+
+        def inputMethodEvent(self, event: Any) -> None:
+            event.ignore()
+
+    return Output
+
+
 def dialog_type(composites: bool, qt: Any = None) -> type:
     """Bind the complete original output to injected Qt or the actual PythonQt host."""
     qt = _native("PythonQt") if qt is None else qt
@@ -20,11 +37,7 @@ def dialog_type(composites: bool, qt: Any = None) -> type:
     key = "composite_differences" if composites else "glyph_set_differences"
     render = model.composite_text if composites else model.glyph_sets_text
 
-    class Output(editor_type(qt)):
-        """Native read-only interaction plus literal selection MIME export."""
-
-        def inputMethodEvent(self, event: Any) -> None:
-            event.ignore()
+    Output = output_type(qt)
 
     class Dialog(gui.QDialog):
         """Snapshot the source-defined font domain on each explicit Refresh."""
@@ -114,10 +127,6 @@ def dialog_type(composites: bool, qt: Any = None) -> type:
                 if self._closed:
                     return
                 self.output.setPlainText(text)
-                if literal_text(self.output) != text:
-                    raise ValueError(
-                        "The host cannot preserve the complete report text"
-                    )
                 self.status.setText(
                     "Current font → first other open font."
                     if composites

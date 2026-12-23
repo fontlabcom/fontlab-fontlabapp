@@ -82,10 +82,37 @@ def show(
                     "Choose how to kern consecutive glyphs in a Glyph window. Preview the selected pairs before applying the change.",
                 )
 
+            def editor(owner: Any) -> Any:
+                from fontlabapp.studios._kerning import Tool
+                from fontlabapp.studios.kerning_proof.pairs import PairsPanel
+                from fontlabapp.studios.kerning_proof.tabs import (
+                    SymmetryPanel,
+                    TextPanel,
+                )
+
+                proof = Tool(owner, APP, font=studio.font)
+                proof.reload()
+                text = "".join(f"/{name}" for name in studio.selection)
+                panels = owner.kerning_proof_tabs = {
+                    "Pairs": PairsPanel(proof, text),
+                    "Text": TextPanel(proof, text),
+                    "Symmetry": SymmetryPanel(proof),
+                }
+                proof.preview = studio.preview
+                return task_page(
+                    owner,
+                    "Task",
+                    {
+                        "Edit pairs": PairEditorPanel(tool).widget,
+                        "Pairs from text": panels["Pairs"].widget,
+                        "Text proof": panels["Text"].widget,
+                        "Symmetry": panels["Symmetry"].widget,
+                    },
+                    "Edit master values, set or adjust ticked pairs, proof a master or compare reversed pairs.",
+                )
+
             shell.add_tab(TabSpec("Selection", selection))
-            shell.add_tab(
-                TabSpec("Pair Editor", lambda owner: PairEditorPanel(tool).widget)
-            )
+            shell.add_tab(TabSpec("Pair Editor", editor))
             shell.add_tab(
                 TabSpec("Punctuation", lambda owner: PunctuationPanel(tool).widget)
             )
@@ -125,6 +152,7 @@ def show(
             "Source: https://github.com/fontlabcom/fontlab-fontlabapp\n"
             "Alex Slobzheninov: Kern To Max, Delete Pair, Steal Kerning (Apache-2.0).\n"
             "https://github.com/slobzheninov/Glyphs-Scripts\n"
+            "Symmetry: independent implementation after Vassil Kateliev / Karandash Type Foundry, Science Gothic.\n"
             "Punctuation: independent MIT rewrite after Simon Cozens. https://github.com/simoncozens/GlyphsScripts"
         )
         studio.reload()
@@ -135,8 +163,12 @@ def show(
                 if first.pairs
                 else first.empty_hint()
             )
-        for actions in shell._actions.values():
-            actions["refresh"] = lambda: _refresh(shell, studio)
+        proof_widgets = {
+            p.widget for p in getattr(shell, "kerning_proof_tabs", {}).values()
+        }
+        for widget, actions in shell._actions.items():
+            if widget not in proof_widgets:
+                actions["refresh"] = lambda: _refresh(shell, studio)
         before = len(shell.connections)
         try:
             attached = fontui.follow_history(shell, lambda: _refresh(shell, studio))
@@ -183,6 +215,12 @@ def _refresh(shell: Any, studio: Studio) -> None:
         if tool is not None:
             from .pairs import PairEditorPanel
 
+            panels = shell.kerning_proof_tabs
+            pairs = panels["Pairs"]
+            keep_ticks = pairs.ticked(visible_only=False)
+            pairs.clear()
+            panels["Text"].clear()
+            panels["Symmetry"].discard()
             for view in tool.views:
                 panel = view.__self__
                 if isinstance(panel, PairEditorPanel):
@@ -197,6 +235,9 @@ def _refresh(shell: Any, studio: Studio) -> None:
             )
             for view in tool.views:
                 view.__self__.refresh()
+            pairs.contain(pairs.refresh)(keep_ticks)
+            text = panels["Text"]
+            text.contain(lambda: text.refresh(update_preview=text.widget.isVisible()))()
             # A derived punctuation plan needs an explicit Preview after history.
             from fontlabapp.studios.kerning_batch.punctuation import PunctuationPanel
 

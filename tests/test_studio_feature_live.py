@@ -58,7 +58,6 @@ def feature_studio(studio_qt, monkeypatch):  # noqa: F811
     names = ["a", "a.sc", "b", "b.sc", "f", "i", "f_i", "BEm1", "BEm2", "BEi1", "BEf1"]
     package = NS(
         id=17,
-        fgId=17,
         master="Regular",
         defaultMaster="Regular",
         masters=["Regular", "Bold"],
@@ -139,7 +138,7 @@ def test_authoring_actual_controls_change_proof_and_keep_source_read_only(
     feature_studio,
 ):
     shell = feature_studio("feature_authoring")
-    suffix, classes, viewer, random = [owner.panel for owner in shell.route_panels]
+    suffix, classes, viewer, random = [owner.panel for owner in shell.route_panels[:4]]
     assert suffix._preview_valid, suffix.status.text()
     assert "/a/a.sc" in shell.preview.texts[-1]
     suffix.suffix.setText("missing")
@@ -157,7 +156,60 @@ def test_authoring_actual_controls_change_proof_and_keep_source_read_only(
     random.source_edit.setPlainText("a a.sc")
     shell._run_action("preview")
     assert shell.preview.texts[-1] == "/a/a.sc"
-    assert shell.route_panels[-1].ready()
+    assert shell.route_panels[3].ready()
+
+
+def test_authoring_explorer_when_switching_reports_then_proof_tracks_active_report(
+    feature_studio,
+):
+    from fontlabapp.qt.help import missing_help
+
+    shell = feature_studio("feature_authoring")
+    shell.tabs.setCurrentIndex(4)
+    assert shell.tabs.tabText(4) == "Explorer"
+    reports = shell.route_panels[4].panel
+    assert [reports.tabText(i) for i in range(3)] == [
+        "Alternates",
+        "Ligatures",
+        "Suffixes",
+    ]
+    assert shell.preview_button.isHidden() and shell.apply_button.isHidden()
+    alternate = reports.currentWidget()
+    alternate.base.setText("b")
+    alternate.scope.setCurrentIndex(1)
+    assert alternate.chosen_masters == ["Regular", "Bold"]
+    assert shell.preview.texts[-1] == "/b/b.sc"
+    assert not alternate.canvas.isHidden()
+    assert missing_help(shell.widget) == []
+    reports.setCurrentIndex(1)
+    ligature = reports.currentWidget()
+    assert shell.preview.texts[-1] == "/f/i/f_i"
+    ligature.table.setCurrentCell(0, 0)
+    assert shell.preview.texts[-1] == "/f_i"
+    ligature.search.setText("f_f")
+    assert shell.preview.texts[-1] == ""
+    feature_studio.names.extend(["f_f", "orphan.sc"])
+    shell._run_action("refresh")
+    assert shell.preview.texts[-1] == "/f/f/f_f"
+    assert "sub f f by f_f;" in ligature.snippet
+    assert missing_help(shell.widget) == []
+    reports.setCurrentIndex(2)
+    shell._run_action("refresh")
+    suffix = reports.currentWidget()
+    assert suffix.rows == [("sc", 3, 2, "smcp")]
+    assert shell.preview.texts[-1] == "/a/a.sc/b/b.sc"
+    assert missing_help(shell.widget) == []
+    suffix.table.setCurrentCell(-1, -1)
+    assert shell.preview.texts[-1] == ""
+    reports.setCurrentIndex(0)
+    assert shell.preview.texts[-1] == "/b/b.sc"
+    feature_studio.package.id = 18
+    feature_studio.names.append("b.alt")
+    shell._run_action("refresh")
+    assert "no longer active" in shell.status.text()
+    assert alternate.preview_names == ["b", "b.sc"]
+    shell.close()
+    assert all(panel.package is None for panel in (alternate, ligature, suffix))
 
 
 def test_explorer_actual_base_suffix_and_table_controls_update_proof(feature_studio):
@@ -175,6 +227,28 @@ def test_explorer_actual_base_suffix_and_table_controls_update_proof(feature_stu
     assert header.sectionSize(0) >= header.sectionSizeHint(0)
     suffix.table.setCurrentCell(-1, -1)
     assert shell.preview.texts[-1] == ""
+
+
+def test_authoring_explorer_when_master_changes_then_label_tracks_outline(
+    feature_studio,
+):
+    shell = feature_studio("feature_authoring")
+    shell.tabs.setCurrentIndex(4)
+    alternate = shell.route_panels[4].panel.currentWidget()
+    feature_studio.package.master = "Bold"
+    alternate.base.setText("b")
+    assert alternate.chosen_masters == ["Bold"]
+    assert alternate.scope.currentText == "Current master (Bold)"
+
+
+def test_authoring_explorer_when_escape_then_close_studio(feature_studio):
+    from PySide6.QtTest import QTest
+
+    shell = feature_studio("feature_authoring")
+    shell.tabs.setCurrentIndex(4)
+    reports = shell.route_panels[4].panel
+    QTest.keyClick(reports.currentWidget().base, QtCore.Qt.Key_Escape)
+    assert shell.closed
 
 
 def test_nastaliq_actual_alternate_and_master_selectors_load_captured_target(
@@ -448,7 +522,7 @@ def test_feature_studios_when_selection_read_fails_then_show_error_without_guess
 
     monkeypatch.setattr(scripting, "names_selected_names", refuse)
     alternate = feature_studio("feature_explorer").route_panels[0].panel
-    random = feature_studio("feature_authoring").route_panels[-1].panel
+    random = feature_studio("feature_authoring").route_panels[3].panel
     assert alternate.base.text == random.source_edit.toPlainText() == ""
     assert alternate.status.text() == random.status.text() == "Cannot read selection"
     alternate.base.setText("b")

@@ -40,17 +40,20 @@ def glyph_reports(shell: Any, classify: Any) -> Any:
     pages.addWidget(csv.widget)
     xml = category_report(shell, classify)
     pages.addWidget(shell.embed(xml))
-    picker.currentIndexChanged.connect(
-        lambda *_: pages.setCurrentIndex(get(picker.currentIndex))
-    )
-    shell.set_actions(
-        widget,
-        refresh=lambda: (
+
+    def switch(*args: Any) -> None:
+        pages.setCurrentIndex(get(picker.currentIndex))
+        if get(picker.currentIndex) == 1:
             xml.refresh()
-            if get(picker.currentIndex) == 1
-            else shell.font_audit.refresh()
-        ),
-    )
+
+    picker.currentIndexChanged.connect(switch)
+
+    def refresh() -> None:
+        shell.font_audit.refresh()
+        if get(picker.currentIndex) == 1:
+            xml.refresh()
+
+    shell.set_actions(widget, refresh=refresh)
     return widget
 
 
@@ -79,7 +82,7 @@ def guarded(studio: Any, action: Any) -> Any:
 
 
 def captured_package(getter: Any) -> Any:
-    """Keep the original package; refuse refresh after the active document changes."""
+    """Guard the selected package between explicit Refresh requests."""
     package = getter()
     identity = None if package is None else package.id
 
@@ -87,7 +90,7 @@ def captured_package(getter: Any) -> Any:
         active = getter()
         active_id = None if active is None else active.id
         if active_id != identity:
-            raise ValueError("Activate the original font or reopen Font Audit.")
+            raise ValueError("Activate the original font and refresh the report.")
         return package
 
     return current
@@ -95,13 +98,7 @@ def captured_package(getter: Any) -> Any:
 
 def show(*, classify: Any = None, **kwargs: Any) -> Any:
     """Open all nine reports for the font active at launch."""
-    from fontlabapp.core.scripting import current_package
-    from fontlabapp.fontui import current_font
-
-    kwargs["package"] = captured_package(kwargs.get("package") or current_package)
-    font = (kwargs.get("font") or current_font)()
-    kwargs["package"]()
-    kwargs["font"] = lambda: font
+    kwargs["bind_package"] = captured_package
     specs = tuple(
         TabSpec(
             title,
