@@ -1835,16 +1835,83 @@ def test_angle_when_other_font_is_painted_then_keeps_typed_angles_until_return(o
     original = other_font(app)
     panel.gauge.before_draw()
     assert panel.spins["Bold"].value() == -10 and panel.view.rowCount() == 2
-    assert not app.shell.apply_button.isEnabled()
     assert "no longer current" in panel.status.text()
+    app.shell.apply_button.click()
+    assert not app.writes and "no longer current" in app.shell.status.text()
     app.shell.refresh_button.click()
     assert panel.spins["Bold"].value() == -10, "Refresh must not discard the typed angle"
     panel.spins["Regular"].setValue(-2)
     app.shell.package = original
-    panel.gauge.before_draw()
+    app.shell.preview_button.click()  # no repaint
     assert app.shell.apply_button.isEnabled()
     assert panel.status.text() == "2 masters changed"
+    assert "no longer current" not in app.shell.status.text()
     assert panel.gauge.angles == [("Regular", -2.0), ("Bold", -10.0)]
+
+
+def test_angle_when_typed_under_another_font_then_applies_after_return(opened):
+    app = opened()
+    panel = app.panels["Italic angle"]
+    apply = apply_button(panel)
+    original = other_font(app)
+    panel.spins["Bold"].setValue(-10)
+    assert "no longer current" in panel.status.text()
+    app.shell.package = original
+    apply.click()
+    assert [w[2] for w in app.writes] == [{"Bold": -10.0}]
+
+
+@pytest.mark.parametrize("step", ["apply", "preview", "refresh", "type", "revert"])
+def test_angle_when_back_on_master_without_repaint_then_no_dead_end(opened, step):
+    app = opened()
+    panel = app.panels["Italic angle"]
+    apply = apply_button(panel)
+    panel.gauge.before_draw = lambda: pytest.fail("depends on a repaint")
+    panel.spins["Bold"].setValue(-10)
+    app.pkg.setMaster("Bold")
+    apply.click()
+    assert not app.writes and "Make Regular" in app.shell.status.text()
+    assert "Make Regular" in panel.status.text() and apply.isEnabled()
+    app.pkg.setMaster("Regular")
+    if step == "apply":
+        apply.click()
+        assert [w[2] for w in app.writes] == [{"Bold": -10.0}]
+    elif step == "preview":
+        app.shell.preview_button.click()
+    elif step == "refresh":
+        app.shell.refresh_button.click()
+        assert "before refreshing" in app.shell.status.text()
+    elif step == "type":
+        panel.spins["Bold"].setValue(-9)
+    else:
+        revert(panel)
+        assert panel.spins["Bold"].value() == -12
+    assert "Make Regular" not in app.shell.status.text() + panel.status.text()
+    if step in ("preview", "refresh", "type"):
+        assert apply.isEnabled() and panel.status.text() == "1 master changed"
+
+
+@pytest.mark.parametrize("step", ["preview", "refresh"])
+def test_angle_when_master_switched_without_repaint_then_actions_say_so(opened, step):
+    app = opened()
+    panel = app.panels["Italic angle"]
+    apply_button(panel)
+    panel.spins["Bold"].setValue(-10)
+    app.pkg.setMaster("Bold")
+    getattr(app.shell, step + "_button").click()
+    assert "Make Regular" in panel.status.text()
+    assert panel.spins["Bold"].value() == -10
+
+
+def test_angle_when_apply_finds_changed_angle_then_says_so(opened):
+    app = opened()
+    panel = app.panels["Italic angle"]
+    apply = apply_button(panel)
+    panel.spins["Bold"].setValue(-10)
+    app.pkg.angles["Regular"] = -1
+    apply.click()
+    assert not app.writes and panel.snapshot is None and not apply.isEnabled()
+    assert "angles or masters changed" in app.shell.status.text()
 
 
 def test_angle_when_painted_then_reads_no_other_master(opened, monkeypatch):
@@ -1866,10 +1933,10 @@ def test_angle_when_master_switched_then_keeps_typed_angles_until_return(opened)
     app.pkg.setMaster("Bold")
     apply.click()  # no paint yet: Apply checks for itself
     assert not app.writes and panel.spins["Bold"].value() == -10
-    assert "Regular" in app.tool.status and not apply.isEnabled()
+    assert "Regular" in app.tool.status and apply.isEnabled()
     panel.gauge.before_draw()
     panel.spins["Regular"].setValue(-2)
-    assert not apply.isEnabled() and "Regular" in panel.status.text()
+    assert apply.isEnabled() and "Regular" in panel.status.text()
     app.shell.refresh_button.click()
     assert panel.spins["Bold"].value() == -10
     app.pkg.setMaster("Regular")

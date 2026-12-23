@@ -44,7 +44,7 @@ class AnglePanel(_shared.EditPanel):
             "in one Undo step without slanting the outlines.",
         )
         self.actions(
-            "Restores the italic angles of all masters from the font.", self.show_plan
+            "Restores the italic angles of all masters from the font.", self.recheck
         )
 
         self.snapshot: Any = None
@@ -97,7 +97,7 @@ class AnglePanel(_shared.EditPanel):
             item.setFlags(QtCore.Qt.ItemIsEnabled | QtCore.Qt.ItemIsSelectable)
             self.view.setItem(number, 0, item)
             box = spin(self.widget, found.MIN_ANGLE, found.MAX_ANGLE, angle, suffix="°", decimals=1,
-                       slot=_shared.keep(self, self.show_plan))  # fmt: skip
+                       slot=self.recheck)  # fmt: skip
             box.setAccessibleName(f"Italic angle of {master}")
             set_help(
                 box,
@@ -123,7 +123,7 @@ class AnglePanel(_shared.EditPanel):
 
         Reading another master's angle switches the master, so a paint compares
         only the current one; Apply compares them all. Another current font or
-        master keeps the typed angles and only holds Apply back.
+        master keeps the typed angles, and Apply refuses until the user is back.
         """
         try:
             package = self.tool.shell.package()
@@ -153,14 +153,42 @@ class AnglePanel(_shared.EditPanel):
             self.hold("", "")
 
     def hold(self, reason: str, idle: str) -> None:
-        """Keep the typed angles, but let Apply wait while there is a ``reason``."""
+        """Keep the typed angles, but let Apply refuse while there is a ``reason``."""
         if reason != self.away:
-            self.away, self.idle = reason, idle
+            old, self.away, self.idle = self.away, reason, idle
             self.show_plan()
+            if old and get(self.tool.shell.status.text).endswith(old):
+                self.tool.say("Ready.")
             self.update_footer()
 
+    def recheck(self, *args: Any) -> bool:
+        """Compare with the font now; False when it changed and the tab was cleared.
+
+        FontLab does not repaint the preview after a master switch, so every
+        action of the tab asks for itself.
+        """
+        if self.snapshot is None:
+            return True
+        try:
+            self.check_source()
+        except ERRORS:  # ``failed`` has shown the reason
+            return False
+        self.show_plan()
+        self.update_footer()
+        return True
+
+    def run(self, action: Any) -> Any:
+        if not self.recheck() and action == self.apply_checked:
+            return None
+        return super().run(action)
+
+    def revert(self) -> None:
+        self.refresh()
+        self.tool.say("Ready.")
+
     def dirty(self) -> bool:
-        """Typed angles are a draft even while another font or master disables Apply."""
+        """Typed angles are a draft also under another font or master (Refresh asks this)."""
+        self.recheck()
         return bool(self.pending())
 
     def stale(self) -> bool:
@@ -200,7 +228,7 @@ class AnglePanel(_shared.EditPanel):
                 [(master, edited[master]) for master, _ in self.snapshot.angles]
             )
         pending = self.pending()
-        self.can_apply = bool(pending) and not self.away
+        self.can_apply = bool(pending)
         changed = f"{_shared.plural(len(pending), 'master')} changed"
         self.status.setText(
             (self.away or changed)
@@ -212,7 +240,6 @@ class AnglePanel(_shared.EditPanel):
         pending = self.pending()
         if self.snapshot is None or not pending:
             raise ValueError("Nothing to change.")
-        self.check_source()
         if self.away:
             raise ValueError(self.away)
         title = _shared.label("set italic angle", pending)

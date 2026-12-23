@@ -42,6 +42,7 @@ this_file: CHANGELOG.md
 - Studios open with "Open a font first." when no font is open.
 - Glyph and text previews draw with FontLab's own Qt; reports no longer crash on `QObject` and `fontMetrics`.
 - The documentation site builds again: outdated test values are updated and repeated rows in the API map are removed.
+- Anchor Studio's anchor cloud keeps its drawing until you press Refresh after you edit an anchor or an outline.
 
 ### Moved
 - Developer demos: from `Scripts` to `examples/demos`.
