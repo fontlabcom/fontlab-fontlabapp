@@ -28,6 +28,7 @@ from fontlabapp.core.scripting import (
 
 from ..transform_studio.geometry import (
     Contour,
+    Layer,
     Node,
     Overlay,
     OverlayContour,
@@ -60,6 +61,13 @@ class Row(NamedTuple):
     layer: Any
     issues: tuple[Issue, ...]
     note: str = ""
+    snap: Layer | None = None
+    scope: tuple = ()
+
+    def review(self) -> tuple:
+        """Compare planned results without retaining native edit wrappers as identity."""
+        changes = tuple(i._replace(edit=i.edit is not None) for i in self.issues)
+        return self.glyph, self.master, self.note, self.scope, self.snap, changes
 
     @property
     def edits(self) -> list[Any]:
@@ -115,6 +123,7 @@ class Doctor(Studio):
     def font_glyphs(self) -> list[str]:
         return [str(glyph.name) for glyph in self.package().glyphs]
 
+    @sharing.sharing_operation()
     def scan(self, check: Check, options: Mapping[str, Any] | None = None, names: Sequence[str] | None = None, *,
              all_masters: bool = False, whole_font: bool = False) -> list[Row]:  # fmt: skip
         """Run ``check`` as a read-only report: no history step, no writes."""
@@ -130,24 +139,37 @@ class Doctor(Studio):
         )
         return rows
 
+    @sharing.sharing_operation()
     def plan(self, check: Check, options: Mapping[str, Any] | None = None, names: Sequence[str] | None = None, *,
              all_masters: bool = False, compatible: bool = True, allow_hinted: bool = False) -> list[Row]:  # fmt: skip
         """Plan ``check`` (read-only). Structural fixes with ``compatible`` plan every master."""
-        chosen, targets = self._names(names), self.targets(all_masters)
         guard = check.structural and compatible
+        chosen, targets = self._names(names), self.targets(all_masters)
+        package = self.package()
         rows = self._rows(
             check,
             options,
             chosen,
-            list(self.masters) if guard else targets,
+            self.targets(True) if guard and not all_masters else targets,
             allow_hinted=allow_hinted,
         )
         if guard:
             rows = self._guard(rows, targets)
-        self.rows = [row for row in rows if row.master in targets]
+        scope = (
+            getattr(package, "id", None),
+            check.key,
+            tuple(sorted({**check.defaults(), **(options or {})}.items())),
+            all_masters,
+            guard,
+            allow_hinted,
+        )
+        self.rows = [
+            row._replace(scope=scope, snap=snapshot(row.layer) if row.edits else None)
+            for row in rows
+            if row.master in targets
+        ]
         return self.rows
 
-    @sharing.sharing_operation()  # one component-user count per scan or plan pass
     def _rows(self, check: Check, options: Mapping[str, Any] | None, names: Sequence[str], masters: Sequence[str],
               *, allow_hinted: bool) -> list[Row]:  # fmt: skip
         values = {**check.defaults(), **(options or {})}
@@ -238,13 +260,14 @@ class Doctor(Studio):
         except ERRORS as error:
             self.say(f"{app}: {error}")
             return False
-        if check.key == "round_coordinates":
-            if _only_attached(rows):
-                self.say(ALL_ATTACHED)
-                return False
-            if reviewed is not None and _attached(rows) != _attached(reviewed):
-                self.say("Component attachments changed. Preview again.")
-                return False
+        if check.key == "round_coordinates" and _only_attached(rows):
+            self.say(ALL_ATTACHED)
+            return False
+        if reviewed is not None and [r.review() for r in rows] != [
+            r.review() for r in reviewed
+        ]:
+            self.say("The targets or proposed fixes changed. Preview again.")
+            return False
         blocked = next((row for row in rows if row.problem), None)
         if blocked is not None:
             self.say(
@@ -336,20 +359,20 @@ def linked_preview(rows: Sequence[Row]) -> str:
     """Compare the planned ghost and component offsets with the current ink bounds."""
     names = []
     for row in rows:
-        if row.note or not row.edits or not links.formulas(row.layer):
+        before = row.snap
+        if row.note or before is None or not before.formulas:
             continue
-        before = snapshot(row.layer)
         changes = dict(entry for issue in row.issues for entry in issue.after)
         overlay = after_overlay(row.layer, changes)
         contours = tuple(
             Contour(tuple(Node(p.x, p.y, p.on_curve) for p in c.points), c.closed)
             for c in overlay.contours
         )
-        offsets = {id(edit[1]): edit[2] for edit in row.edits if edit[0] == "offset"}
+        offsets = {edit[1].id: edit[2] for edit in row.edits if edit[0] == "offset"}
         shapes = [Shape(contours=contours)]
-        for shape, native in zip(before.shapes, row.layer.shapes, strict=True):
+        for shape in before.shapes:
             if shape.component:
-                offset = offsets.get(id(native), shape.matrix[4:])
+                offset = offsets.get(shape.component_id, shape.matrix[4:])
                 shapes.append(shape._replace(matrix=(*shape.matrix[:4], *offset)))
         if extent_changed(before, before._replace(shapes=tuple(shapes))):
             names.append(row.glyph)

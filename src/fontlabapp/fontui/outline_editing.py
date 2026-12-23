@@ -15,7 +15,7 @@ from fontlabapp.qt.widgets import _cleanup_failure
 from fontlabapp.studios import TabSpec
 from fontlabapp.studios.outline_doctor.checks import by_key
 from fontlabapp.studios.outline_doctor.model import Check, Issue, Option, after
-from fontlabapp.studios.outline_doctor.session import Doctor, _attached, _only_attached
+from fontlabapp.studios.outline_doctor.session import Doctor, _only_attached
 from fontlabapp.studios.outline_doctor.tabs import (
     CHECK_HELP,
     COMPATIBLE_HELP,
@@ -356,7 +356,6 @@ class OperationTab(FixTab):
         studio = self.studio
         studio.package()
         facts = []
-        locked_components = set()
         rounding = self.check().key == "round_coordinates"
         for name in self.names():
             for master in studio.masters:
@@ -375,13 +374,12 @@ class OperationTab(FixTab):
                         raise ValueError(
                             "Unlock the target shapes before previewing changes."
                         )
-                    locked_components.add((name, master, shape.id))
                 facts.append(
                     (
                         name,
                         master,
-                        getattr(layer, "id", id(layer)),
                         snapshot(layer),
+                        bool(fontui.layer_is_hinted(layer)),
                         bool(layer.autoLayer),
                         tuple(
                             (
@@ -407,7 +405,6 @@ class OperationTab(FixTab):
             studio.master,
             self.options(),
             self._kwargs(),
-            frozenset(locked_components),
             selected,
             tuple(facts),
         )
@@ -420,9 +417,12 @@ class OperationTab(FixTab):
             raise ValueError(
                 "Source changed during preview; refresh and preview again."
             )
-        # Only attached offsets are guaranteed to be omitted on the live replan.
-        locked_components = before[-3]
-        if locked_components and not locked_components.issubset(_attached(rows)):
+        if self.check().key == "round_coordinates" and any(
+            edit[0] == "offset" and edit[1].contentLocked
+            for row in rows
+            if not row.note
+            for edit in row.edits
+        ):
             raise ValueError("Unlock the target components before previewing changes.")
         self.accepted = None if _only_attached(rows) else before
         return rows
@@ -436,7 +436,11 @@ class OperationTab(FixTab):
 
     def apply_changes(self) -> bool:
         if not self.ready():
-            raise ValueError("Preview Changes first; inputs or source changed.")
+            message = "Preview Changes first; inputs or source changed."
+            if self.check().key == "round_coordinates" and self.accepted is not None:
+                self.studio.say(message)
+                return False
+            raise ValueError(message)
         try:
             return self.apply_fix()
         finally:

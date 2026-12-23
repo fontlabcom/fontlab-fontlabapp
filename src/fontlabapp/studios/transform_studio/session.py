@@ -78,13 +78,12 @@ def _movable_selection(
     attached = scripting.attached_component_ids(package, glyph, layer)
     if not attached:
         return snap, ()
-    native_shapes = layer.shapes
     shapes = list(snap.shapes)
     omitted = []
     for i, shape in enumerate(shapes):
-        if shape.component and shape.selected and native_shapes[i].id in attached:
+        if shape.component and shape.selected and shape.component_id in attached:
             shapes[i] = shape._replace(selected=False)
-            omitted.append((i, native_shapes[i].id))
+            omitted.append((i, shape.component_id))
     return snap._replace(shapes=tuple(shapes)), tuple(omitted)
 
 
@@ -125,6 +124,7 @@ class Studio:
         self.master: str | None = None
         self.glyphs: list[str] = []
         self.rows: list[Row] = []
+        self._scope: tuple = ()
         self.views: list[Callable[[], None]] = []
         self.preview: Any = None
         self.status = ""
@@ -188,6 +188,8 @@ class Studio:
     def targets(self, all_masters: bool) -> list[str]:
         if not self.masters or self.master is None:
             raise ValueError(NO_FONT)
+        if all_masters and list(map(str, self.package().masters)) != self.masters:
+            raise ValueError("The masters changed. Refresh and preview again.")
         return list(self.masters) if all_masters else [self.master]
 
     def _names(self, names: Sequence[str] | None) -> list[str]:
@@ -257,13 +259,17 @@ class Studio:
                     note = hinted.text() + HINT_NOTE if hinted else ""
                 rows.append(Row(name, master, snap, tuple(result), note, attached))
         self.rows = rows
+        self._scope = (
+            getattr(self.package(), "id", None),
+            all_masters,
+            selected_components,
+            allow_hinted,
+        )
         return rows
 
     def attachments(self) -> tuple:
-        """Selected components omitted from the latest plan, by layer and shape."""
-        return tuple(
-            (row.glyph, row.master, row.attached) for row in self.rows if row.attached
-        )
+        """Bind omitted attachments to the complete immutable plan they came from."""
+        return self._scope, tuple(self.rows)
 
     def ghost(self, rows: Sequence[Row]) -> geometry.Overlay | None:
         """Draw the planned outline of the previewed glyph on the preview master; None when there is none."""
@@ -301,12 +307,6 @@ class Studio:
         except ERRORS as error:
             self.say(f"{app}: {error}")
             return False
-        if (
-            preview_attachments is not None
-            and self.attachments() != preview_attachments
-        ):
-            self.say("Component attachments changed. Preview again before applying.")
-            return False
         blocked = [row for row in rows if row.blocked]
         if blocked:
             first = next(
@@ -329,6 +329,14 @@ class Studio:
                 + (" Skipped: " + " ".join(skipped) if skipped else "")
             )
             self._refresh()
+            return False
+        if (
+            preview_attachments is not None
+            and self.attachments() != preview_attachments
+        ):
+            self.say(
+                "Selection or proposed edits changed. Preview again before applying."
+            )
             return False
         label = f"{app}: {action} {geometry.subject([row.glyph for row in pending])}"
         try:

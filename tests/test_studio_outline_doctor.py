@@ -442,6 +442,82 @@ def test_retract_handles_when_curve_then_current_master_only():
     assert (nodes[2].x, nodes[2].y) == (100, 0)
 
 
+def test_round_refuses_an_extra_off_grid_node_since_preview(monkeypatch):
+    monkeypatch.setattr(mod("session").fontui, "layer_is_hinted", lambda _: False)
+    pkg = font(A=same_small)
+    d, rounding = doctor(pkg), check("round_coordinates")
+    nodes = layer(pkg, "A").shapes[0].contours[0].nodes()
+    nodes[0].x = 0.6
+    reviewed = d.plan(rounding, {}, ["A"])
+    nodes[1].x = 102.6
+    assert not d.fix(rounding, {}, ["A"], reviewed=reviewed)
+    assert not d.shell.calls and "Preview again" in d.status
+    assert (nodes[0].x, nodes[1].x) == (0.6, 102.6)
+    nodes[1].x = 100
+    assert d.fix(rounding, {}, ["A"], reviewed=reviewed)
+    assert nodes[0].x == 1
+
+
+def test_reviewed_round_uses_values_across_fresh_wrappers():
+    pkg = font(A=same_small)
+    d, rounding = doctor(pkg), check("round_coordinates")
+    original = layer(pkg, "A")
+    original.id = 42
+    original.shapes[0].contours[0].nodes()[0].x = 0.6
+    reviewed = d.plan(rounding, {}, ["A"])
+    pkg.add("A", same_small)
+    target = layer(pkg, "A")
+    target.id = 43
+    node = target.shapes[0].contours[0].nodes()[0]
+    node.x = 0.6
+    assert not d.fix(rounding, {}, ["A"], reviewed=reviewed)
+    assert not d.shell.calls
+    target.id = 42
+    assert d.fix(rounding, {}, ["A"], reviewed=reviewed)
+    assert node.x == 1
+
+
+def test_all_masters_fix_refuses_changed_master_scope():
+    pkg = font(A=same_small)
+    d, remove = doctor(pkg), check("delete_small_contours")
+    reviewed = d.plan(remove, names=["A"], all_masters=True)
+    pkg.masters.append("Wide")
+    assert not d.fix(remove, names=["A"], all_masters=True, reviewed=reviewed)
+    assert not d.shell.calls
+    pkg.masters.pop()
+    d.choose_master("Bold")  # Viewing another reviewed row does not change this edit.
+    assert d.fix(remove, names=["A"], all_masters=True, reviewed=reviewed)
+
+
+def test_linked_preview_reuses_one_component_user_count(monkeypatch):
+    session = mod("session")
+    names = list("ABCDE")
+    pkg = font(**dict.fromkeys(names, same_small))
+    pkg.id = 1
+    for name in names:
+        target = layer(pkg, name)
+        target.glyph = pkg.findName(name)
+        target.glyph.package = pkg
+        target.metricsLeft, target.advanceWidth = "=H", 600
+        shape = target.shapes[0]
+        shape.shapeData.referenceCount = 2
+        shape.contours[0].nodes()[0].x = -0.6
+        pkg.add(name + ".alt", lambda log, master, base=name: [OShape(component=base)])
+    pkg.fgPackage = SimpleNamespace(glyphs=pkg.glyphs)
+    calls = []
+    users = session.sharing._users
+
+    def counted(package, master):
+        calls.append(master)
+        return users(package, master)
+
+    monkeypatch.setattr(session.sharing, "_users", counted)
+    rows = doctor(pkg).plan(check("round_coordinates"), {}, names)
+    assert calls == ["Regular"]
+    assert session.linked_preview(rows)
+    assert calls == ["Regular"]
+
+
 def test_round_coordinates_when_link_reapplies_then_check_untouched_nodes_too():
     from _contour_fakes import NShape, Package, square
 
@@ -1035,3 +1111,22 @@ def test_scan_doctor_help_covers_every_check_and_option(ss):
             choose(panel, check.key)
             assert panel.check_box.statusTip()
             assert all(box.statusTip() for box in panel.inputs[check.key].values())
+
+
+def test_linked_preview_matches_component_id_across_wrappers(monkeypatch):
+    from copy import copy
+
+    session = mod("session")
+    pkg = font(A=same_small)
+    target = layer(pkg, "A")
+    target.metricsLeft = "=H"
+    component = OShape(component="B", transform=T(10.6))
+    component.id = 17
+    component.boundingBox = SimpleNamespace(
+        x=lambda: 0, y=lambda: 0, width=lambda: 100, height=lambda: 100
+    )
+    target.shapes[:] = [component]
+    monkeypatch.setattr(session, "attached_component_ids", lambda *args: set())
+    rows = doctor(pkg).plan(check("round_coordinates"), {}, ["A"])
+    target.shapes[:] = [copy(component)]
+    assert session.linked_preview(rows)

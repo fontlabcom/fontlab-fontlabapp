@@ -280,7 +280,10 @@ class SelectionPanel(outline_panel.panel_type()):
 
     def apply_preset(self, value: float) -> None:
         """Set the signed angle and apply one rotation with the normal guards."""
-        self.degrees.setValue(value)
+        if self.degrees.value == value:
+            self.refresh()  # No valueChanged signal for a repeated preset.
+        else:
+            self.degrees.setValue(value)
         self.apply()
 
     def planner(self) -> outline_writer.Planner:

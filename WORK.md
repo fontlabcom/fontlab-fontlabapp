@@ -45,6 +45,48 @@ new glyph no longer blocks Copy. The census test now checks both counts.
   focused run passed 955 with the same six skips. No second full run.
   No live FontLab, Undo or Redo verification.
 
+## 2026-12-23 — Issue 280, T33d independent review R14
+
+All five assigned findings reproduced before the fixes.
+
+- **1 · Fixed.** Angularizzle stages linked previews from the opening
+  placements. Both passes leave the component x, anchor x and advance at
+  (506, 528, 1106). Cancel verifies restoration to (268, 290, 868), with
+  the intentional mark retained. If the host moves an unsettled layer on
+  Cancel, verification reports the difference.
+  `test_linked_apply_repeat_and_cancel_preserve_fences`
+- **7 · Fixed.** Transform Studio, the standalone selection panels and
+  Outline Doctor check live targets, scope, skips and planned changes
+  against preview values before opening history. Unchanged inputs and
+  immediate angle presets still work.
+  `test_rotation_only_writes_reviewed_selection`,
+  `test_rotate_rejects_new_node_with_same_attached_mark`,
+  `test_round_refuses_an_extra_off_grid_node_since_preview`,
+  `test_rotate_preset_with_same_angle_uses_current_selection`
+- **8 · Fixed.** Embedded Round Coordinates checks component identity,
+  base, source and hint state. Only proposed offset moves require
+  unlocked components.
+  `test_round_refuses_retargeted_or_newly_eligible_offset`,
+  `test_round_when_locked_attachment_is_on_grid_then_round_free_offset`
+- **Outline Doctor · Fixed.** Five linked bases share one count of
+  component users. The preview reuses the plan and matches native IDs.
+  `test_linked_preview_reuses_one_component_user_count`,
+  `test_linked_preview_matches_component_id_across_wrappers`
+- **Transform Studio · Fixed.** Skipped marks show the base and the
+  component number, excluding outlines from the count.
+  `test_attached_mark_row_names_base_and_occurrence`
+
+The focused Python 3.11 run passed 809 tests. The single offscreen
+`./test.sh -q` run used the existing Python 3.14 environment. A temporary
+launcher reused the four verified editable installs without reinstalling.
+18,141 passed, 22 skipped, 13 failed and 8 errored. Eleven failures and
+all eight errors matched the supplied baseline. Its API map failure did
+not recur. The other two failures were Angularizzle canvas cases whose
+fixture lacked the opening record. After adding the empty unlinked record
+to that fixture, all 174 canvas and Angularizzle tests passed in the same
+environment. The full suite was not repeated. Ruff F821 and
+`git diff --check` passed. No FontLab session.
+
 ## 2026-12-23 — Issue 280, T28a component and anchor tools
 
 Component Studio and Component Audit > Nested show the first 500 rows

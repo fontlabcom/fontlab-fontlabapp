@@ -133,6 +133,9 @@ class Shape:
                 n.nodeState &= ~0x3008
         return result
 
+    def changed(self):
+        return None
+
     def removeContour(self, contour):
         self.contours.remove(contour)
 
@@ -242,7 +245,8 @@ def host():
         UpdateAll=lambda: events.append("update"),
     )
     qt = NS(
-        QtCore=NS(QPointF=Point, QDateTime=NS(currentDateTimeUtc=lambda: "new date"))
+        QtCore=NS(QPointF=Point, QDateTime=NS(currentDateTimeUtc=lambda: "new date")),
+        QtGui=NS(QTransform=lambda *m: Transform(m[6], m[7], m[0])),
     )
     occ = NS(package=package, glyph=glyph, layer=layer, block_id=1, index=0)
     selection = NS(context=(10, "Regular", "editor", 1), occurrences=(occ,))
@@ -295,7 +299,9 @@ def test_capture_process_repeat_cancel_preserves_components_raw_and_metadata(hos
     )
     assert session.process("80", True)
     first = session.current.copy()
+    first_shape = host.layer.shapes[0]
     assert session.process("80", True) and session.current == first
+    assert host.layer.shapes[0] is first_shape
     assert host.layer.shapes[1] is component and host.layer.mark == 280
     assert host.layer.shapes[0].shapeData.note == "note"
     assert session.cancel()
@@ -947,7 +953,39 @@ def test_untouched_singular_component_transform_does_not_narrow_source_scope(hos
     assert host.layer.shapes[1] is component and component.transform.scale == 0
 
 
+def linked_session(host):
+    layer = host.layer
+    layer.metricsLeft = "=H"
+    layer.anchors.append(NS(id=identity(), name="bottom", point=Point(22, 0)))
+    layer.update()  # Settle the opening metrics before capturing a preview.
+    auxiliary = Layer("Other", [Shape([square(30)])])
+    host.glyph.layers.append(auxiliary)
+    host.occ.layer = auxiliary
+    return Session(host.backend)
+
+
 def test_linked_apply_repeat_and_cancel_preserve_fences(host):
+    session = linked_session(host)
+    layer = host.layer
+    component = layer.shapes[1]
+
+    def positions():
+        return component.transform.tx, layer.anchors[0].point.x(), layer.advanceWidth
+
+    opening = positions()
+    assert opening == (268, 290, 868)
+    assert session.process("100", True)
+    first = positions()
+    assert session.process("50", True)
+    second = positions()
+    assert session.cancel()
+    assert positions() == opening
+    assert first == second == (506, 528, 1106)
+    assert layer.shapes[1] is component and layer.mark == 280
+    assert not host.backend.poisoned
+
+
+def test_linked_unsettled_opening_cannot_claim_exact_cancel(host):
     host.layer.metricsLeft = "=H"
     host.layer.anchors.append(NS(id=identity(), name="bottom", point=Point(22, 0)))
     session = Session(host.backend)
@@ -956,8 +994,60 @@ def test_linked_apply_repeat_and_cancel_preserve_fences(host):
     assert host.layer.anchors[0].point.x() == 290
     assert host.layer.advanceWidth == 868
     assert session.process("100", True)
+    # The host applies the link even on Cancel, changing the opening geometry.
+    with pytest.raises(NativeAdapterError, match="verification"):
+        session.cancel()
+    assert host.backend.poisoned
+
+
+def test_linked_same_plane_does_not_repeat_shift(host):
+    session = linked_session(host)
+    assert session.process("100", True) and session.process("100", True)
+    assert host.layer.shapes[1].transform.tx == 506
     assert session.cancel()
-    assert not host.backend.poisoned
+    assert host.layer.advanceWidth == 868
+
+
+def test_linked_repeat_failure_restores_previous_placements(host):
+    session = linked_session(host)
+    assert session.process("100", True)
+    layer = host.layer
+    layer.fail_update = True
+    with pytest.raises(NativeAdapterError, match="failed"):
+        session.process("50", True)
+    assert layer.shapes[1].transform.tx == 506
+    assert layer.anchors[0].point.x() == 528
+    assert layer.advanceWidth == 1106
+
+
+def test_linked_anchor_edit_refuses_cancel_before_history(host):
+    session = linked_session(host)
+    assert session.process("100", True)
+    host.layer.anchors[0].point = Point(51, 22)
+    host.events.clear()
+    with pytest.raises(ValueError, match="source changed"):
+        session.cancel()
+    assert not host.events
+
+
+@pytest.mark.parametrize("damage", ["advance", "common shift"])
+def test_linked_cancel_verifies_opening_geometry(host, damage):
+    session = linked_session(host)
+    assert session.process("100", True)
+
+    def corrupt():
+        if damage == "advance":
+            host.layer.advanceWidth += 1
+        else:
+            for shape in host.layer.shapes:
+                shape.transform.tx += 1
+            pin = host.layer.anchors[0]
+            pin.point = Point(pin.point.x() + 1, pin.point.y())
+
+    host.native.UpdateAll = corrupt
+    with pytest.raises(NativeAdapterError, match="verification"):
+        session.cancel()
+    assert host.backend.poisoned and not session.closed
 
 
 @pytest.mark.parametrize("damage", ["metadata", "component", "anchor", "node"])

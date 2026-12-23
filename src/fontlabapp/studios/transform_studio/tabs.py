@@ -85,9 +85,17 @@ def records(rows: Sequence[Row]) -> list[tuple[str, str, tuple[str, ...]]]:
     """Table rows: one per change, or one per layer without changes."""
     out = []
     for row in rows:
-        for i, _ in row.attached:
-            item = (row.master, f"component {i + 1}", "", "", ATTACHED_NOTE)
-            out.append((row.glyph, row.master, item))
+        if row.attached:
+            components = (s for s in row.snap.shapes if s.component)
+            attached = {identity for _, identity in row.attached}
+            for number, shape in enumerate(components, 1):
+                if shape.component_id not in attached:
+                    continue
+                name = f"component {number}"
+                if shape.base:
+                    name = f"{shape.base} ({name})"
+                item = (row.master, name, "", "", ATTACHED_NOTE)
+                out.append((row.glyph, row.master, item))
         if not row.changes and not row.attached:
             out.append(
                 (
@@ -111,6 +119,7 @@ def records(rows: Sequence[Row]) -> list[tuple[str, str, tuple[str, ...]]]:
 class Tab:
     """A tab bound to the studio: glyph row, master row, the action area and a result table."""
 
+    SELECTION = True
     COMPONENTS = False
     COLUMNS: Sequence[str] = PLAN_COLUMNS
     BASES = True  # False where the original script never offered the bases opt-in
@@ -277,7 +286,7 @@ class Tab:
         return self.COMPONENTS
 
     def reset_selection(self) -> None:
-        self._preview_attachments = None
+        # A scope change can re-enable the controls, but cannot approve new edits.
         self.enable_moves(True)
 
     def enable_moves(self, enabled: bool) -> None:
@@ -307,7 +316,7 @@ class Tab:
             allow_hinted=self.hinted_allowed(),
             selected_components=self.selected_components(),
         )
-        if self.selected_components():
+        if self.SELECTION:
             self._preview_action = action
             self._preview_attachments = self.studio.attachments()
         changes = sum(1 for row in rows for change in row.changes if change.edit)
@@ -392,6 +401,8 @@ class Tab:
 class TransformTab(Tab):
     """Scriptmix Transform: scale, skew, rotate and move about a chosen origin."""
 
+    SELECTION = False
+
     def controls(self) -> None:
         line = self.line()
         self.scale_x = _dspin(
@@ -467,6 +478,8 @@ class TransformTab(Tab):
 
 class SlantTab(Tab):
     """Scriptmix Slant (shear about a pivot) and Smart Slant (shear that keeps spacing)."""
+
+    SELECTION = False
 
     def controls(self) -> None:
         line = self.line()

@@ -201,6 +201,7 @@ class FontGate:
 
 
 class OLayer:
+    advanceWidth = 600
     isMasterLayer, isMaskLayer, isService = True, False, False
 
     def __init__(
