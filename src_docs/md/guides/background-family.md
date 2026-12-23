@@ -24,7 +24,10 @@ are not read. Existing mask custom metadata, identity, width and inherited mark
 state remain attached while old shapes, anchors and nonhint guides are replaced.
 
 Scale, Shift, Replace and both Clear commands skip locked and automatic
-foregrounds and masks. A protected layer also protects its shared mask.
+foregrounds and masks. A protected layer also protects its shared mask,
+even if that layer is outside the selection or the current master.
+For example, if Regular shares a background with locked Bold, the report
+names both layers and explains why Regular was skipped.
 Clear previews the eligible removals and skips before you confirm. It also
 keeps backgrounds needed by automatic dependants. With one protected target,
 the command names it and refuses. With no eligible targets it writes nothing.
@@ -41,8 +44,8 @@ background content refuses before mutation. Copies are staged before history.
 One history notification covers the changed glyphs. If the active Glyph
 window cannot undo the entire batch, use the Font window. On a write failure
 App attempts to restore the original backgrounds and modification dates.
-Recovery can itself fail, and a failed notification can leave native history
-uncertain. Inspect any recovery errors. Reopen only
+Recovery can itself fail. If notification or the final date update fails,
+one Undo step without effect may remain. Inspect any recovery errors. Reopen only
 after reviewing native history. No global Undo, UpdateAll, preference writer,
 Output clearing or event pump is used. Paint updates restore their prior state.
 

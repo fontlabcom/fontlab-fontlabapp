@@ -10,6 +10,8 @@ from dataclasses import dataclass
 from typing import Any
 from time import monotonic
 
+from fontlabapp.masters.background.mask import shared_reason
+
 
 @dataclass(frozen=True)
 class Layer:
@@ -57,6 +59,12 @@ class Removal:
 def plan(
     source: Snapshot, masters: bool, deadline: float | None = None
 ) -> tuple[Removal, ...]:
+    """Return the same safe removals as the preview, without its skip report."""
+    deadline = monotonic() + 2 if deadline is None else deadline
+    return eligible(source, masters, deadline)[0]
+
+
+def _candidates(source: Snapshot, masters: bool, deadline: float) -> tuple[Removal, ...]:
     """Preserve font/layer order; reject unrepresentable relationships prewrite.
 
     A native fallback can share one mask between a master and an auxiliary.
@@ -64,7 +72,6 @@ def plan(
     Unmapped native masks have no original per-layer counterpart; diagnose them
     rather than silently adopting or leaving them in an all-background action.
     """
-    deadline = monotonic() + 2 if deadline is None else deadline
 
     def checkpoint() -> None:
         if monotonic() >= deadline:
@@ -115,8 +122,7 @@ def plan(
         if row.background is None or row.background in seen:
             continue
         owners = linked[row.background]
-        if masters and any(not owner.master for owner in owners):
-            raise ValueError("Background is shared with an excluded auxiliary layer.")
+        seen.add(row.background)
         background = by_id[row.background]
         result.append(
             Removal(
@@ -127,7 +133,6 @@ def plan(
                 tuple(owner.identity for owner in owners),
             )
         )
-        seen.add(row.background)
     checkpoint()
     return tuple(result)
 
@@ -166,7 +171,8 @@ def _reachable(edges: dict[str, set[str]], targets: set[str], deadline: float) -
 
 def eligible(source: Snapshot, masters: bool, deadline: float) -> tuple[tuple[Removal, ...], tuple[str, ...]]:
     """Use one plan for preview and writing, grouping both masks of each owner."""
-    removals = plan(source, masters, deadline)
+    reasons: dict[int, str] = {}
+    removals = _candidates(source, masters, deadline)
     by_id = {row.identity: row for row in source.layers}
     # Trace bases once, so an automatic sibling does not block a manual master.
     links: dict[str, set[str]] = {}
@@ -178,29 +184,31 @@ def eligible(source: Snapshot, masters: bool, deadline: float) -> tuple[tuple[Re
         if auto:
             bases.update(components)
     blocked = _reachable(links, bases, deadline)
-    reasons = {}
     for item in removals:
-        for identity in item.foreground_ids:
-            owner = by_id[identity]
+        owners = [by_id[key] for key in item.foreground_ids]
+        shared = ""
+        if len(owners) > 1:
+            shared = shared_reason((o.name, o.locked, o.auto) for o in owners)
+            if masters and not shared and any(not owner.master for owner in owners):
+                raise ValueError("Background is shared with an excluded auxiliary layer.")
+        for owner in owners:
+            identity = owner.identity
             if owner.locked:
                 reasons[identity] = "foreground is locked"
             elif owner.auto:
                 reasons[identity] = "automatic layer"
+            elif shared:
+                reasons[identity] = shared
             elif owner.glyph in blocked:
                 reasons[identity] = "automatic dependant"
             elif item.mask_id is not None:
                 mask = by_id[item.mask_id]
                 if mask.locked or mask.auto:
                     reasons[identity] = "locked background" if mask.locked else "automatic background"
-    # A shared separate mask must survive for every owner if any one is protected.
-    for item in removals:
-        if any(key in reasons for key in item.foreground_ids):
-            for key in item.foreground_ids:
-                reasons.setdefault(key, "shared with a protected layer")
     accepted = tuple(item for item in removals if item.foreground_ids[0] not in reasons)
     skipped = tuple(
         f"{by_id[key].glyph} ({by_id[key].name}) — {reason}"
-        for key, reason in reasons.items()
+        for key, reason in reasons.items() if not masters or by_id[key].master
     )
     if monotonic() >= deadline:
         raise TimeoutError("Background planning expired.")

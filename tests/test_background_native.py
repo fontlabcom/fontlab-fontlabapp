@@ -487,7 +487,7 @@ def test_cache_and_recovery_failure_are_both_retained():
     )
 
 
-@pytest.mark.parametrize("fault", ["notify", "stamp", "paint-restore", "paint-block"])
+@pytest.mark.parametrize("fault", ["notify", "stamp", "post-stamp", "paint-restore", "paint-block"])
 def test_late_failures_never_claim_atomic_success_or_suppress_retained_errors(fault):
     from fontlabapp.masters.background.transaction import BackgroundWriteError
 
@@ -498,17 +498,21 @@ def test_late_failures_never_claim_atomic_success_or_suppress_retained_errors(fa
 
     if fault == "notify":
         h.native.flItems = lambda: NS(notifyChangesApplied=fail)
-    elif fault == "stamp":
+    elif fault in ("stamp", "post-stamp"):
         g = h.glyphs[0]
 
         class FailedDate(type(g)):
+            sets = 0
+
             @property
             def lastModified(self):
                 return "old date"
 
             @lastModified.setter
             def lastModified(self, value):
-                fail()
+                self.sets += 1
+                if fault == "stamp" or self.sets == 2:
+                    fail()
 
         g.__class__ = FailedDate
     else:
@@ -523,6 +527,8 @@ def test_late_failures_never_claim_atomic_success_or_suppress_retained_errors(fa
     with pytest.raises(BackgroundWriteError) as error:
         h.backend.apply(h.backend.capture("shift"), Transform("shift", 3))
     assert error.value.errors and h.backend.poisoned
+    if fault in ("notify", "post-stamp"):
+        assert "One Undo step without effect may remain" in str(error.value)
     if fault != "paint-restore":
         assert h.window.updatesEnabled
 
@@ -609,18 +615,59 @@ def test_batch_outside_canvas_undo_scope_never_starts_history(monkeypatch):
     assert not h.events and all(not g.events for g in h.glyphs)
 
 
-@pytest.mark.parametrize("locked", ["Regular", "Bold"])
-def test_shared_mask_skips_each_owner_once_even_if_only_one_locked(locked):
-    h = owned()
+def share_with_bold(h):
     glyph = h.glyphs[0]
     bold = h.Layer("Bold")
     glyph.layers.append(bold)
     bold.glyph = glyph
     bold.getMaskLayer = glyph.findLayer("Regular").getMaskLayer
+    return bold
+
+
+@pytest.mark.parametrize("locked", ["Regular", "Bold"])
+def test_shared_mask_skips_each_owner_once_even_if_only_one_locked(locked):
+    h = owned()
+    glyph = h.glyphs[0]
+    bold = share_with_bold(h)
     glyph.findLayer(locked).isLocked = True
     h.selection.occurrences += (NS(glyph=glyph, layer=bold, block_id=1, index=1),) * 2
     source = h.backend.capture("shift")
     result = h.backend.apply(source, Transform("shift", 10))
     assert result["skipped_count"] == 2 and result["changed"] == 0
     assert "a (Regular)" in result["skip_note"] and "a (Bold)" in result["skip_note"]
+    assert not h.events
+
+
+@pytest.mark.parametrize("mode", ["scale", "shift"])
+@pytest.mark.parametrize("flag,reason", [("isLocked", "locked"), ("autoLayer", "automatic")])
+def test_single_regular_refuses_shared_mask_of_unselected_bold(mode, flag, reason):
+    h = owned()
+    setattr(share_with_bold(h), flag, True)
+    with pytest.raises(ValueError, match=rf"a \(Regular\) — shares its background with {reason} layer Bold"):
+        h.backend.capture(mode)
+    assert not h.events and not h.glyphs[0].events
+
+
+@pytest.mark.parametrize("mode", ["scale", "shift", "replace"])
+@pytest.mark.parametrize("flag,reason", [("isLocked", "locked"), ("autoLayer", "automatic")])
+def test_batch_skips_shared_mask_but_writes_independent_glyph(mode, flag, reason):
+    h = batch()
+    setattr(share_with_bold(h), flag, True)
+    a, b = h.glyphs
+    before = tuple(a.findLayer("mask.Regular").shapes)
+    operation = None if mode == "replace" else Transform(mode, 50)
+    result = h.backend.apply(h.backend.capture(mode), operation)
+    assert result["skipped"] == (f"a (Regular) — shares its background with {reason} layer Bold",)
+    assert result["changed"] == 1 and tuple(a.findLayer("mask.Regular").shapes) == before
+    (notified,) = [args[1] for kind, args in h.events if kind == "notify"]
+    assert b in notified and a not in notified
+
+
+def test_shared_layer_lock_change_invalidates_replace_before_history():
+    h = batch()
+    bold = share_with_bold(h)
+    source = h.backend.capture("replace")
+    bold.isLocked = True
+    with pytest.raises(ValueError, match="changed"):
+        h.backend.apply(source, None)
     assert not h.events

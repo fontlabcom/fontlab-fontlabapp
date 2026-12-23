@@ -155,8 +155,9 @@ def test_eligible_skips_only_bases_of_automatic_dependants_and_protected_aliases
     source = replace(source, dependencies=(("X", True, ("Y",)), ("Y", False, ("B",))))
     kept, skipped = eligible(source, False, monotonic() + 2)
     assert [item.glyph for item in kept] == ["C"]
+    assert plan(source, False) == kept
     assert set(skipped) == {
-        "A (Regular) — shared with a protected layer",
+        "A (Regular) — shares its background with locked layer Bold",
         "A (Bold) — foreground is locked",
         "B (Regular) — automatic dependant",
     }

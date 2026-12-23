@@ -2,6 +2,27 @@
 this_file: WORK.md
 ---
 
+## 2026-12-23 — Issue 280, T06 shared masks
+
+Scale, Shift and Replace check all owners of a separate mask, including
+unselected layers. Clear uses the same protection rule on its captured
+owners. A protected auxiliary keeps the shared mask intact in master-only
+mode. Only requested foregrounds count as skipped. For example, the report
+can say “a (Regular) — shares its background with locked layer Bold”.
+
+FontLab window observers can change modification dates during notification.
+Both writers keep the final date update and warn that recovery may leave
+one Undo step without effect. Native history remains unverified.
+
+The new checks failed before the fixes. All 352 focused App checks passed
+on Python 3.11 with 97% statement coverage across the five changed modules.
+Ruff F821 and independent review passed. The two Scriptmix commands were
+checked in a temporary copy against this App source. All 158 G1 tests
+passed there. The separate checkout was left unchanged.
+Full Python 3.14 `./test.sh -q` returned 17,262 passes, 22 skips, 227 warnings,
+12 failures and 8 errors. The sorted failure and error lines matched
+`baseline-app-failures.txt` byte for byte.
+
 ## 2026-12-23 — Issue 280, T06 batch follow-up
 
 Scale, Shift, Replace and both Clear scopes leave locked and automatic

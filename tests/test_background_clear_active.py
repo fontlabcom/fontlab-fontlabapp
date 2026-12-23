@@ -116,3 +116,24 @@ def test_clear_automatic_single_target_names_layer(monkeypatch):
     with pytest.raises(ValueError, match=r"A \(Regular\).*automatic"):
         backend.apply(backend.capture(), False)
     assert not log
+
+
+@pytest.mark.parametrize("flag,reason", [("isLocked", "locked"), ("autoLayer", "automatic")])
+def test_master_clear_keeps_mask_shared_with_protected_auxiliary(monkeypatch, flag, reason):
+    from test_background_clear_capture import native_layer
+
+    backend, _, glyph, body, mask, aux, log, *_ = setup(monkeypatch)
+    aux.getMaskLayer = body.getMaskLayer
+    setattr(aux, flag, True)
+    second = native_layer(13, "mask.Bold", mask=True, service=True)
+    bold = native_layer(14, "Bold")
+    bold.getMaskLayer = lambda create: second if second in glyph.layers else None
+    bold.checkInitHistoryState = lambda zero: log.append(("history", bold.id, zero))
+    second.glyph = bold.glyph = glyph
+    glyph.layers.extend((bold, second))
+    result = backend.apply(backend.capture(), True)
+    assert result["skipped"] == (
+        f"A (Regular) — shares its background with {reason} layer Regular.copy",
+    )
+    assert mask in glyph.layers and second not in glyph.layers
+    assert log[-1] == ("notify", (14, 1))
