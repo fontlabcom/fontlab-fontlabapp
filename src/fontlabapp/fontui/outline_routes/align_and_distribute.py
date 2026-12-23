@@ -25,7 +25,7 @@ preview.
 Use: Select nodes or components in a Glyph window. Choose an operation, inspect
 the table and Apply. All nodes is for alignment only; distribution requires
 selected nodes. All masters processes each loaded glyph's masters; node
-selection is read separately in each layer. Reload selection after choosing
+selection is read separately in each layer. Refresh after choosing
 other glyphs or editor layers. Apply reads selected layers and geometry again.
 A single item with Selection bounds has no move. Choose Coordinate to move it.
 Two selected nodes that share one curve handle are kept; select the handle
@@ -419,7 +419,7 @@ class GeometryPanel(outline_panel.panel_type()):
         if self.package is None:
             return "Open a font first."
         if not self.glyphs:
-            return "Select nodes or components in a Glyph window, then press Reload selection."
+            return "Select nodes or components in a Glyph window, then press Refresh."
         return f"{len(self.glyphs)} glyph(s): " + ", ".join(
             g.name for g in self.glyphs[:8]
         )

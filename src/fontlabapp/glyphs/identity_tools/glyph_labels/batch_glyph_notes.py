@@ -28,7 +28,7 @@ never calls UpdateAll (fl#8537), and discloses queued ids and their possible
 date changes.
 
 USE: Select glyphs in the Font window. Run the script. Choose Set or Append,
-type the note, check the table, press Apply. Press Reload selection after you
+type the note, check the table, press Apply. Press Refresh after you
 change the selection.
 
 BENEFIT: Review comments or to-do remarks reach many glyphs in one undoable

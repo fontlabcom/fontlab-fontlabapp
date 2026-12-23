@@ -21,7 +21,7 @@ compatible" ticked, a glyph is held back when the masters would get
 different curves, or when only some masters are in scope.
 
 Use: Select glyphs. Run the script. Choose the option and the masters. Press
-Fix. Press Reload selection after you change the selection.
+Fix. Press Refresh after you change the selection.
 
 Benefit: Finds and fixes a common outline fault over many glyphs and masters
 in one Undo step.

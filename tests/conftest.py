@@ -22,7 +22,8 @@ def keep_one_generation_of_app_modules():
     packages = [m for m in before.values() if type(m) is ModuleType and "__path__" in vars(m)]
     names = [(vars(package), vars(package).copy()) for package in packages]
     yield
-    for name in [n for n in sys.modules if n.startswith("fontlabapp")]:
+    # ``fly.ap`` names stand for App modules; Fly finds the current ones again.
+    for name in [n for n in sys.modules if n.startswith(("fontlabapp", "fly."))]:
         del sys.modules[name]
     sys.modules.update(before)
     for content, kept in names:  # submodules and names a lazy facade remembered

@@ -157,6 +157,7 @@ class FlyWidget(Owned):
         self.refused = False  # the last action of the bar did not do its work
         self.on_close: Callable[[], Any] | None = None
         self._pages: dict[Any, Any] = {}
+        self._tab_owners: dict[Any, Any] = {}
         self._actions: dict[Any, dict[str, Any]] = {}
         self._status: dict[Any, str] = {}  # the last text of each tab
         self._sync = self._updating = False
@@ -167,9 +168,13 @@ class FlyWidget(Owned):
         self._build_frame()
         self._build_bar()
         self.about = self._build_about(about or ABOUT_TEXT)
-        for spec in tabs:
-            self.add_tab(spec)
-        self._build_pages()
+        try:
+            for spec in tabs:
+                self.add_tab(spec)
+            self._build_pages()
+        except BaseException:
+            self._drop_half_built()
+            raise
         if value(self.tabs, "count"):
             self.tabs.setCurrentIndex(0)
         self._update_actions()
@@ -196,6 +201,13 @@ class FlyWidget(Owned):
         from .tmetrics import _current_font
 
         return _current_font()
+
+    def _drop_half_built(self) -> None:
+        """Close what a failed ``build`` left. Its own error is the one to report."""
+        try:
+            self.close()
+        except Exception:  # noqa: BLE001 - see above
+            self.widget.hide()
 
     # --- the frame -------------------------------------------------------------------
     def _build_frame(self) -> None:
@@ -342,7 +354,7 @@ class FlyWidget(Owned):
 
     def _remove_page(self, widget: Any) -> None:
         self.tabs.removeTab(self.tabs.indexOf(widget))
-        for known in (self._actions, self._pages, self._status):
+        for known in (self._actions, self._pages, self._status, self._tab_owners):
             known.pop(widget, None)
         for child in [c for c in self.children if c.widget is widget]:
             self.children.remove(child)
@@ -373,6 +385,7 @@ class FlyWidget(Owned):
         page = owner if hasattr(owner, "areas") else getattr(owner, "page", None)
         page = page if hasattr(page, "areas") else None  # some panels have another "page"
         self._pages[widget] = page
+        self._tab_owners[widget] = page or owner  # its ``uses_preview`` counts
         if page is owner and owner is not built and owner is not None:
             self.children.append(owner)  # a panel handed over the root of its page
         if page is not None:
@@ -448,10 +461,11 @@ class FlyWidget(Owned):
         page = self._current_page()
         extras = page is not None and "extras" in page.areas
         self.sidebar.setVisible(extras)
-        opted_out = any(not _uses_preview(p) for p in self._pages.values())
-        if page is not None and self.preview_kind is not None and opted_out:
+        opted_out = any(not _uses_preview(owner) for owner in self._tab_owners.values())
+        if self.preview_kind is not None and opted_out:
+            owner = self._tab_owners.get(value(self.tabs, "currentWidget"))
             # The button for the extras is under the preview, so it needs the preview.
-            self.preview_box.setVisible(_uses_preview(page) or extras)
+            self.preview_box.setVisible(_uses_preview(owner) or extras)
         in_head = extras and self.preview_kind is None
         self.preview_foot.setVisible(self.bar is not None or extras)
         self.head.setVisible(value(self.strip, "count") > 1 or in_head)
@@ -597,7 +611,10 @@ class FlyWidget(Owned):
         """See ``escape_closes``. A text field or the preview may take the key first."""
         qt = QtCore.Qt
         if self.escape_closes and key == qt.Key_Escape:
-            self._run_action("close")
+            if self._has_edits():
+                self.set_status("Apply or revert your edits, or press Close to discard them.")
+            else:
+                self._run_action("close")
             return True
         button = self._primary if self.return_presses else None
         if button is None or key not in (qt.Key_Return, qt.Key_Enter):
@@ -606,12 +623,23 @@ class FlyWidget(Owned):
             button.click()
         return True
 
+    def _has_edits(self) -> bool:
+        """True while a tab holds edits that nobody applied; closing would lose them."""
+        for actions in self._actions.values():
+            dirty = actions.get("dirty")
+            try:
+                if callable(dirty) and dirty():
+                    return True
+            except Exception:  # noqa: BLE001, S112 - the font of these edits is gone
+                continue
+        return False
+
     def _run_action(self, action: str) -> None:
         if action == "close":
             try:
                 (self.on_close or self.close)()
             except Exception as error:  # noqa: BLE001 - contain task and Qt callback failures
-                self.set_status(f"Close incomplete: {error}. Retry Close.")
+                self.set_status(f"Close incomplete: {str(error).rstrip('.')}. Retry Close.")
             return
         if self.closed:
             return

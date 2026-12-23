@@ -528,13 +528,13 @@ def test_panel_when_font_master_or_glyph_changed_then_apply_refused(env):
     LOG.clear()
     state.package.master = "B"
     panel.apply()
-    assert panel.status.text == "Error: Master changed; press Reload selection."
+    assert panel.status.text == "Error: Master changed; press Refresh."
     state.package = font(tow.glyph("b", {"L": []}))
     panel.apply()
-    assert panel.status.text == "Error: Glyphs changed; press Reload selection."
+    assert panel.status.text == "Error: Glyphs changed; press Refresh."
     state.package = font(tow.glyph("A", {"L": []}), pid=9)
     panel.apply()
-    assert panel.status.text == "Error: The font changed; press Reload selection."
+    assert panel.status.text == "Error: The font changed; press Refresh."
     assert fld.history_events() == []
 
 

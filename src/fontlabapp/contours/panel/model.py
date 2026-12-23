@@ -6,7 +6,7 @@ What: ``panel_type()`` returns ``OutlinePanel``, the non-modal PythonQt
 panel of the Contours writer scripts: script controls, the master scope, a
 "Keep masters compatible" tick for scripts that change the node structure,
 a consent tick for bases of automatic composites, a live preview table,
-Reload selection, Close and Apply. ``ink``, ``muted`` and
+Refresh, Close and Apply. ``ink``, ``muted`` and
 ``readable_palette`` give readable text colours in FontLab's light and dark
 themes. ``ERROR_COLOR`` colours blocked rows; ``MAX_ROWS`` limits the
 preview rows. The helpers are the same objects as in
@@ -90,7 +90,7 @@ MEMBERS = (
     "package_id",  # flPackage.id of the bound font, for current_package()
     "refresh",  # plan again and fill the table and status line
     "reload",  # scan again; a failure shows in the status line
-    "reload_button",  # the Reload selection button
+    "reload_button",  # the Refresh button
     "scan",  # read font, selection and auto facts again (clears the consent)
     "scope",  # the master scope combo box: 0 current master, 1 all masters
     "slot_error",  # "" or the text of the last refusal of Reload or Apply

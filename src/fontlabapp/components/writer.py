@@ -127,7 +127,7 @@ def shape_index(layer: Any, shape_id: Any) -> int:
     for index, shape in enumerate(layer.shapes):
         if shape.id == shape_id:
             return index
-    raise ValueError("A component changed since the scan; press Reload selection.")
+    raise ValueError("A component changed since the scan; press Refresh.")
 
 
 @sharing_operation()

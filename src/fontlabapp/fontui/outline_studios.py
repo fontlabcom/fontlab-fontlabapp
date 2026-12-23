@@ -69,12 +69,6 @@ class OutlineTask(Owned):
         owner = self
 
         class Embedded(panel_class):
-            def intro(self) -> str:
-                text = super().intro()
-                return (
-                    text if self.glyphs else text.replace("Reload selection", "Refresh")
-                )
-
             def fill(self, plan: Any) -> None:
                 self.table.setSortingEnabled(False)
                 panel_class.fill(self, plan)

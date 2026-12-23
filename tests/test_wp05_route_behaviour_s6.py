@@ -1414,7 +1414,7 @@ def test_apply_when_font_switched_then_refuses_with_reload_hint(
     make_work(panel, name)
     world.no_font = True
     press(panel)
-    assert "Reload selection" in panel.status.text
+    assert "Refresh" in panel.status.text
     assert world.history() == []
 
 

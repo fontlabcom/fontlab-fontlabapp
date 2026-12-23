@@ -70,7 +70,7 @@ class OutlinePanel(QtGui.QDialog):
         False  # True: edits change node counts or order; offer the master check
     )
     SCOPE = 0  # scope at open: 0 current master, 1 all masters (structural: always 1)
-    RELOAD = "Reload selection"
+    RELOAD = "Refresh"
     WIDTH = 600
     MOVES_COMPONENTS = False
 
@@ -120,7 +120,7 @@ class OutlinePanel(QtGui.QDialog):
         self.bases.setToolTip(
             "FontLab rebuilds the automatic composites of an edited base glyph. "
             "Check their anchors and locks after Apply. "
-            "Reload selection clears this tick."
+            "Refresh clears this tick."
         )
         self.add_row("", self.bases)
         self.watch(self.bases.toggled)
@@ -286,7 +286,7 @@ class OutlinePanel(QtGui.QDialog):
         ids = frozenset((item.glyph.id, item.layer.id) for item in views)
         if self._background_ids is not None and ids != self._background_ids:
             layer_selection._require_foreground(occurrences)
-            raise ValueError("The background changed. Reload selection.")
+            raise ValueError("The background changed. Refresh.")
         self._background_ids = ids
         self._backgrounds = {
             (item.glyph.name, item.layer.name): item.layer for item in views
@@ -378,7 +378,7 @@ class OutlinePanel(QtGui.QDialog):
         if self.package is None:
             return "Open a font first."
         if not self.glyphs:
-            return "Select glyphs in the Font window, then press Reload selection."
+            return "Select glyphs in the Font window, then press Refresh."
         count = len(self.glyphs)
         names = ", ".join(g.name for g in self.glyphs[:8]) + (" …" if count > 8 else "")
         return f"{count} glyph{'s' if count != 1 else ''}: {names}"
@@ -495,17 +495,17 @@ class OutlinePanel(QtGui.QDialog):
         """Re-resolve the bound font and the scanned glyphs. ValueError when stale."""
         package = scripting.current_package(self.package_id)
         if package is None:
-            raise ValueError("The font changed; press Reload selection.")
+            raise ValueError("The font changed; press Refresh.")
         if package.master != self.current_master:
-            raise ValueError("Master changed; press Reload selection.")
+            raise ValueError("Master changed; press Refresh.")
         if (
             self.scope.currentIndex == 1
             and list(package.masters) != self.masters
         ):
-            raise ValueError("Masters changed; press Reload selection.")
+            raise ValueError("Masters changed; press Refresh.")
         glyphs = [package.findName(glyph.name) for glyph in self.glyphs]
         if any(glyph is None or glyph.isNull for glyph in glyphs):
-            raise ValueError("Glyphs changed; press Reload selection.")
+            raise ValueError("Glyphs changed; press Refresh.")
         return package, glyphs
 
     @scripting._selection_action()

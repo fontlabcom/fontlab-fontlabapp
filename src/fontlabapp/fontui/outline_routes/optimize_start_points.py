@@ -19,7 +19,7 @@ Why: A predictable start node makes masters easier to compare, helps
 interpolation and keeps the order of points in exported fonts stable.
 
 Use: Select glyphs. Run the script. Choose the rule and the masters. Press
-Optimize. Press Reload selection after you change the selection.
+Optimize. Press Refresh after you change the selection.
 
 Benefit: Sets consistent start points over many glyphs and masters in one
 Undo step.

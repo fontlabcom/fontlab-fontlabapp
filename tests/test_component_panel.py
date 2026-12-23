@@ -279,13 +279,13 @@ def test_panel_when_font_master_or_glyph_changed_then_apply_refused(env):
     panel = decompose_panel(module, lambda: state.package)()
     LOG.clear()
     state.package.master = "B"
-    with pytest.raises(ValueError, match="Master changed; Reload selection."):
+    with pytest.raises(ValueError, match="Master changed; Refresh."):
         panel.apply()
     state.package = font(fld.Glyph("b", L=[]))
-    with pytest.raises(ValueError, match="Glyphs changed; Reload selection."):
+    with pytest.raises(ValueError, match="Glyphs changed; Refresh."):
         panel.apply()
     state.package = font(fld.Glyph("Aacute", L=[]), pid=9)
-    with pytest.raises(ValueError, match="The font changed; press Reload selection."):
+    with pytest.raises(ValueError, match="The font changed; press Refresh."):
         panel.apply()
     assert fld.history_events() == []
 

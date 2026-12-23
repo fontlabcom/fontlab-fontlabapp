@@ -15,6 +15,9 @@ this_file: CHANGELOG.md
 - Copy in a report copies the table on show as text with tabs. With Full JSON on, it copies the whole report.
 
 ### Changed
+- Escape does not close a window while a tab has edits that are not applied. Close still does.
+- The button "Reload selection" is now "Refresh" everywhere, as in the other tools.
+- A `FlyWidget` whose `build` fails closes what it made.
 - The studios, reports, labs and single tools use the new window. Counts and results are in the bar instead of in the tab.
 - Component Studio has the tabs Offsets and Locations instead of a Position menu. Font Audit has a Categories tab. Feature Authoring shows Alternates, Ligatures and Suffixes as tabs.
 

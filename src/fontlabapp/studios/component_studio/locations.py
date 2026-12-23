@@ -375,7 +375,7 @@ class LocationsPanel(_shared.ComponentPanel):
         """Discard field edits so the next preview reads current component data.
 
         The original fixed the axis columns when the panel opened; the tab
-        takes them from the font on the first Reload selection.
+        takes them from the font on the first Refresh.
         """
         self.coordinate_rows = []
         self.axis_controls = {}

@@ -5,7 +5,7 @@
 What: ``panel_type()`` returns ``ComponentPanel``, the non-modal PythonQt
 panel of the Components scripts (Align By Anchor, Build From Recipes, Copy
 Offsets Between Masters, Decompose, Nested Finder, Replace Reference, Unlock
-Lock): script controls, a live preview table, Reload selection, Close and
+Lock): script controls, a live preview table, Refresh, Close and
 Apply. ``ink``, ``muted`` and ``readable_palette`` give readable text colours
 in FontLab's light and dark themes. ``ERROR_COLOR`` colours blocked rows;
 ``MAX_ROWS`` limits the preview rows. The helpers are the same objects as in

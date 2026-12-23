@@ -26,7 +26,7 @@ a fresh glyph note on build 9784). It never calls UpdateAll (that feeds the
 fl#8537 pending-update queue). It discloses queued ids and their possible date
 changes.
 
-USE: Select glyphs in the Font window. Run the script. Press Reload selection
+USE: Select glyphs in the Font window. Run the script. Press Refresh
 after you change the selection. A tag has 1 to 64 characters, no spaces and
 no commas.
 

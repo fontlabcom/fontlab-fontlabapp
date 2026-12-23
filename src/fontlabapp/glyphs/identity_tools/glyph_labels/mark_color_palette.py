@@ -26,7 +26,7 @@ Swatch colours come from plain HLS arithmetic, so the colour logic works and
 is testable without Qt.
 
 USE: Select glyphs in the Font window. Run the script. Click a swatch. Press
-Reload selection after you change the selection.
+Refresh after you change the selection.
 
 BENEFIT: Colour marks sort work (done, check, kerning needed) and show in the
 Font window. One Edit > Undo reverts one click.

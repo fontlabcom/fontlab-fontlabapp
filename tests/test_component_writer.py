@@ -262,7 +262,7 @@ def test_shape_index_when_shape_gone_then_value_error_asks_for_reload(native):
     layer = aacute.by_master["L"]
     assert cw.shape_index(layer, component.id) == 1
     with pytest.raises(
-        ValueError, match="changed since the scan; press Reload selection"
+        ValueError, match="changed since the scan; press Refresh"
     ):
         cw.shape_index(layer, -1)
 
@@ -734,7 +734,7 @@ def test_move_editor_when_font_keeps_old_offset_then_did_not_store(native):
     prepared = [(layer, editor.prepare(layer, [(component.id, (150.0, 2.0))]))]
     assert editor.check(prepared) == ["Aacute/L/acute"]
     assert editor.retain(prepared[0][1]) == [], "an in-place move removes nothing"
-    with pytest.raises(ValueError, match="Reload selection"):
+    with pytest.raises(ValueError, match="Refresh"):
         editor.prepare(layer, [(-1, (0.0, 0.0))])
 
 

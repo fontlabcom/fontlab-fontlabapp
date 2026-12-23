@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import importlib
 import sys
 from types import ModuleType
 from types import SimpleNamespace as NS
@@ -38,12 +39,10 @@ def names_edit(monkeypatch):
         return NS(mismatches=bad, pending_note="n", pending_updates=(1,))
 
     mod.commit = commit
-    for name in ("fly", "fly.ap", "fly.ap.glyphs", "fly.ap.glyphs.names"):
-        monkeypatch.setitem(
-            sys.modules, name, sys.modules.get(name) or ModuleType(name)
-        )
+    # The real packages, whatever the test files before this one loaded.
+    names = importlib.import_module("fly.ap.glyphs.names")
     monkeypatch.setitem(sys.modules, "fly.ap.glyphs.names.model", mod)
-    monkeypatch.setattr(sys.modules["fly.ap.glyphs.names"], "model", mod, raising=False)
+    monkeypatch.setattr(names, "model", mod, raising=False)
     return mod
 
 
@@ -148,14 +147,9 @@ def test_write_map_when_read_back_differs_then_runtime_error(names_edit):
 def catalog(monkeypatch):
     mod = ModuleType("fly.ap.glyphs.catalog.model")
     mod.capture = lambda: NS(rows=[("A",), ("V",), ("T",), ("o",), ("a b",)])
-    for name in ("fly", "fly.ap", "fly.ap.glyphs", "fly.ap.glyphs.catalog"):
-        monkeypatch.setitem(
-            sys.modules, name, sys.modules.get(name) or ModuleType(name)
-        )
+    catalog = importlib.import_module("fly.ap.glyphs.catalog")
     monkeypatch.setitem(sys.modules, "fly.ap.glyphs.catalog.model", mod)
-    monkeypatch.setattr(
-        sys.modules["fly.ap.glyphs.catalog"], "model", mod, raising=False
-    )
+    monkeypatch.setattr(catalog, "model", mod, raising=False)
 
 
 def test_build_output_when_product_then_ordered_pairs(catalog):

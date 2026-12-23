@@ -695,3 +695,57 @@ def test_masters_when_unknown_name_then_refused_without_error(fly):
     control.set_masters(["Thin", "Bold"], "Thin")
     assert not control.set_current("Black") and control.current() == "Thin"
     assert control.set_current("Bold") and control.current() == "Bold"
+
+
+def test_preview_when_a_plain_tab_does_not_use_it_then_hidden_only_there(fly):
+    app = tool(fly, "Glyphs", preview="tglyph")
+    lifecycle = importlib.import_module("fontlabapp.fontui.lifecycle")
+    plain = app.add_tab(NS(title="Text", build=lambda shell: lifecycle.Owned(shell.widget)))
+    plain.uses_preview = False
+    app.tabs.setCurrentIndex(1)
+    assert app.preview_box.isHidden()
+    app.tabs.setCurrentIndex(0)
+    assert not app.preview_box.isHidden()
+
+
+def test_escape_when_any_tab_has_edits_then_the_window_stays_until_close(fly):
+    app = tool(fly, "One", "Two")
+    app.escape_closes = True
+    edits = [1]
+    app.set_actions(app.made[1], dirty=lambda: bool(edits))
+    assert app.window_key(QtCore.Qt.Key_Escape)
+    assert not app.closed and "Apply or revert your edits" in app.status.text()
+    edits.clear()
+    assert app.window_key(QtCore.Qt.Key_Escape) and app.closed
+
+
+def test_escape_when_the_font_of_the_edits_is_gone_then_closes(fly):
+    app = tool(fly, "One")
+    app.escape_closes = True
+    app.set_actions(app.made[0], dirty=lambda: 1 / 0)
+    assert app.window_key(QtCore.Qt.Key_Escape) and app.closed
+
+
+def test_widget_when_build_fails_then_what_it_made_is_closed(fly):
+    made = []
+
+    class Broken(fly.fly.FlyWidget):
+        def build(self):
+            made.append(self)
+            self.add_page("Half")
+            raise ValueError("no masters")
+
+    with pytest.raises(ValueError, match="no masters"):
+        Broken("Broken", package=lambda: PACKAGE)
+    assert made[0].closed
+
+
+def test_close_when_it_fails_with_a_sentence_then_one_period(fly):
+    app = tool(fly, "One")
+
+    def refuse():
+        raise RuntimeError("Still writing.")
+
+    app.on_close = refuse
+    app._run_action("close")
+    assert app.status.text() == "Close incomplete: Still writing. Retry Close."

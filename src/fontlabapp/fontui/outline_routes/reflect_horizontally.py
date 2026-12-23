@@ -16,7 +16,7 @@ instead transforms whole layers.
 
 Use: Select nodes or components. Open the panel, inspect the table and
 press Reflect. Choose all masters to process stored selections on multiple
-master layers together. Reload selection after choosing other glyphs.
+master layers together. Refresh after choosing other glyphs.
 
 Benefit: Repeat a selection edit across glyphs with one planned batch action.
 

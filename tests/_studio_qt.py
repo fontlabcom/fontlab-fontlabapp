@@ -22,6 +22,7 @@ MODULES = (
     "fontlabapp.fontui.table",
     "fontlabapp.fontui.fly_page",
     "fontlabapp.fontui.fly_windows",
+    "fontlabapp.fontui._text_field",
     "fontlabapp.fontui.fly",
     "fontlabapp.fontui.appshell",
 )

@@ -119,10 +119,10 @@ class ProofDialog(NamesDialog):
         self.status = QtGui.QLabel()
         self.status.setStyleSheet(f"color: {muted(self)};")
         if reload_selection:
-            self.reload_button = QtGui.QPushButton("Reload selection")
+            self.reload_button = QtGui.QPushButton("Refresh")
             set_help(
                 self.reload_button,
-                "Reload selection",
+                "Refresh",
                 "Redraws every master for the glyphs selected in the Font window. "
                 "If nothing is selected, the grid uses the current glyph.",
             )

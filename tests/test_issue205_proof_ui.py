@@ -58,7 +58,7 @@ def test_proof_when_optional_controls_and_failed_scan_then_cached_paints_are_dis
     assert panel.scroll_area.horizontalScrollBarPolicy() == QtCore.Qt.ScrollBarAlwaysOff
     assert (
         panel.copy_button.text() == "Copy words"
-        and panel.reload_button.text() == "Reload selection"
+        and panel.reload_button.text() == "Refresh"
     )
     panel.grid = NS(
         cells=["cached"], masters=["Regular"], painted=1, update=lambda: None

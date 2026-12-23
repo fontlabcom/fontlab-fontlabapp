@@ -22,7 +22,7 @@ is listed and kept (fl#8527).
 
 Use: Select glyphs. Run the script. Set the grid and the masters; untick
 "Component offsets" to keep them. Anchors starts ticked; untick Anchors to
-round only nodes and offsets. Press Round. Press Reload selection after
+round only nodes and offsets. Press Round. Press Refresh after
 you change the selection.
 
 Benefit: Cleans many glyphs over many masters in one Undo step, and shows

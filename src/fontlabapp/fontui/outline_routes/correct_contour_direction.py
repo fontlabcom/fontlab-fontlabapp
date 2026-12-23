@@ -20,7 +20,7 @@ imports and pasted outlines get the right direction. A wrong direction makes
 holes fill in some renderers and spoils overlap removal.
 
 Use: Select glyphs. Run the script. Choose the masters. Press Correct. Press
-Reload selection after you change the selection.
+Refresh after you change the selection.
 
 Benefit: Fixes many glyphs over many masters in one Undo step, and lists
 each wrong contour before anything changes.

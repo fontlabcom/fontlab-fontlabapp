@@ -21,7 +21,7 @@ glyph is held back when the masters would get different nodes, or when only
 some masters are in scope: different nodes break interpolation.
 
 Use: Select glyphs. Run the script. Choose the masters. Press Add Extremes.
-Press Reload selection after you change the selection.
+Press Refresh after you change the selection.
 
 Benefit: Fixes many glyphs over many masters in one Undo step, and keeps the
 masters compatible.

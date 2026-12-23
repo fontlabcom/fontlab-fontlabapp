@@ -23,7 +23,7 @@ masters at once, and shows the result first. For a slant about the x-height
 with the font's italic angle, use Contours > Slant.
 
 Use: Select glyphs. Run the script. Set the values, the origin and the
-masters. Press Transform. Press Reload selection after you change the
+masters. Press Transform. Press Refresh after you change the
 selection.
 
 Benefit: Exact, repeatable transforms over many glyphs and masters in one

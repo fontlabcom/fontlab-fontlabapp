@@ -23,7 +23,7 @@ The italic button copies the current master’s angle into the shared angle
 field; that same angle is then applied to every chosen master.
 
 Use: Select glyphs. Run the script. Set the angle, the pivot and the
-masters. Press Slant. Press Reload selection after you change the selection.
+masters. Press Slant. Press Refresh after you change the selection.
 
 Benefit: A consistent oblique over many glyphs and masters in one Undo step.
 

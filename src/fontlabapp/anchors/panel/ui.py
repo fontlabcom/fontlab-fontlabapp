@@ -102,7 +102,7 @@ class AnchorPanel(QtGui.QDialog):
         root.addWidget(self.table, 1)
         self.status = QtGui.QLabel()
         self.status.setStyleSheet(f"color: {muted(self)};")
-        self.reload_button = QtGui.QPushButton("Reload selection")
+        self.reload_button = QtGui.QPushButton("Refresh")
         self.close_button = QtGui.QPushButton("Close")
         self.apply_button = QtGui.QPushButton(self.ACTION)
         self.apply_button.setDefault(True)
@@ -202,7 +202,7 @@ class AnchorPanel(QtGui.QDialog):
         if self.package is None:
             return "Open a font first."
         if not self.glyphs:
-            return "Select glyphs in the Font window, then press Reload selection."
+            return "Select glyphs in the Font window, then press Refresh."
         count = len(self.glyphs)
         names = ", ".join(g.name for g in self.glyphs[:8]) + (" …" if count > 8 else "")
         return f"{count} glyph{'s' if count != 1 else ''}: {names}"
@@ -273,18 +273,18 @@ class AnchorPanel(QtGui.QDialog):
     def apply(self) -> None:
         """Plan again from live data, check safety again and write once.
 
-        Refuse ("Reload selection") when the font, the current master or a
+        Refuse ("Refresh") when the font, the current master or a
         glyph changed since the scan. The status then says what changed.
         """
         try:
             package = scripting.current_package(self.package_id)
             if package is None:
-                raise ValueError("The font changed; press Reload selection.")
+                raise ValueError("The font changed; press Refresh.")
             if package.master != self.current_master:
-                raise ValueError("Master changed; Reload selection.")
+                raise ValueError("Master changed; Refresh.")
             glyphs = [package.findName(glyph.name) for glyph in self.glyphs]
             if any(glyph is None or glyph.isNull for glyph in glyphs):
-                raise ValueError("Glyphs changed; Reload selection.")
+                raise ValueError("Glyphs changed; Refresh.")
 
             plan = anchor_writer.collect(glyphs, self.chosen_masters(), self.planner())
             if plan.problems:

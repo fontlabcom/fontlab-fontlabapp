@@ -23,7 +23,7 @@ when the masters would lose different contours, or when only some masters
 are in scope.
 
 Use: Select glyphs. Run the script. Set the tolerance and the masters. Press
-Delete. Press Reload selection after you change the selection.
+Delete. Press Refresh after you change the selection.
 
 Benefit: Removes hidden copies over many glyphs and masters in one Undo
 step, and names the contour each copy repeats.

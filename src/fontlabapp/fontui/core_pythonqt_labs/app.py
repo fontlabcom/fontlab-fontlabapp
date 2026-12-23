@@ -188,6 +188,7 @@ def show(lab_id, *, profile=None, parent=None, font=None, package=None):
             for action in ("refresh", "preview", "apply"):
                 if actions.get(action) is not None:
                     actions[action] = guarded(actions[action], package, expected)
+            panel.uses_preview = callable(actions.get("preview"))
             shell.set_actions(panel, replaces=_in_bar(child, actions), **actions)
         shell.set_about(
             f"{TITLES[lab_id]}\nEach named tab retains its original lesson controls and editing policy. "

@@ -486,13 +486,13 @@ def test_panel_when_font_master_or_glyph_changed_then_apply_refused(env):
     panel = shift_panel(module)()
     LOG.clear()
     state.package.master = "Bold"
-    with pytest.raises(ValueError, match="Master changed; Reload selection."):
+    with pytest.raises(ValueError, match="Master changed; Refresh."):
         panel.apply()
     state.package = font(Glyph("b", [("top", 1, 2)]))
-    with pytest.raises(ValueError, match="Glyphs changed; Reload selection."):
+    with pytest.raises(ValueError, match="Glyphs changed; Refresh."):
         panel.apply()
     state.package = font(Glyph("a", [("top", 1, 2)]), pid=9)
-    with pytest.raises(ValueError, match="The font changed; press Reload selection."):
+    with pytest.raises(ValueError, match="The font changed; press Refresh."):
         panel.apply()
     assert LOG == []
 

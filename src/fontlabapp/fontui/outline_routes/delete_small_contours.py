@@ -20,7 +20,7 @@ would lose different contours, or when only some masters are in scope:
 different contour counts break interpolation.
 
 Use: Select glyphs. Run the script. Set the threshold and the masters. Press
-Delete. Press Reload selection after you change the selection.
+Delete. Press Refresh after you change the selection.
 
 Benefit: Removes specks over many glyphs and masters in one Undo step, and
 shows each one first.

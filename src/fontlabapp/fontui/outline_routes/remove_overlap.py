@@ -23,7 +23,7 @@ different contours, or when only some masters are in scope: the merge would
 break interpolation.
 
 Use: Select glyphs. Run the script. Choose the masters. Press Remove
-Overlap. Press Reload selection after you change the selection.
+Overlap. Press Refresh after you change the selection.
 
 Benefit: Cleans many glyphs over many masters in one Undo step, and lists
 each merge before anything changes.

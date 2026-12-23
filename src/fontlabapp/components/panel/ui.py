@@ -48,7 +48,7 @@ class ComponentPanel(QtGui.QDialog):
     ACTION = "Apply"
     DONE = "Changed"
     HEADERS: tuple[str, ...] = ("Glyph · master", "Component", "Current", "New")
-    RELOAD = "Reload selection"
+    RELOAD = "Refresh"
     WIDTH = 580
 
     def __init__(self, parent: Any = None) -> None:
@@ -193,7 +193,7 @@ class ComponentPanel(QtGui.QDialog):
         if self.package is None:
             return "Open a font first."
         if not self.glyphs:
-            return "Select glyphs in the Font window, then press Reload selection."
+            return "Select glyphs in the Font window, then press Refresh."
         count = len(self.glyphs)
         names = ", ".join(g.name for g in self.glyphs[:8]) + (" …" if count > 8 else "")
         return f"{count} glyph{'s' if count != 1 else ''}: {names}"
@@ -316,12 +316,12 @@ class ComponentPanel(QtGui.QDialog):
         """Re-resolve the bound font and the scanned glyphs. ValueError when stale."""
         package = scripting.current_package(self.package_id)
         if package is None:
-            raise ValueError("The font changed; press Reload selection.")
+            raise ValueError("The font changed; press Refresh.")
         if package.master != self.current_master:
-            raise ValueError("Master changed; Reload selection.")
+            raise ValueError("Master changed; Refresh.")
         glyphs = [package.findName(glyph.name) for glyph in self.glyphs]
         if any(glyph is None or glyph.isNull for glyph in glyphs):
-            raise ValueError("Glyphs changed; Reload selection.")
+            raise ValueError("Glyphs changed; Refresh.")
         return package, glyphs
 
     def apply(self) -> None:
@@ -336,7 +336,7 @@ class ComponentPanel(QtGui.QDialog):
                 raise ValueError(plan.problems[0])
             component_writer.require_safe(plan.work, facts)
             if component_writer._plan_snapshot(plan) != self.preview_key:
-                raise ValueError("Components changed. Reload selection.")
+                raise ValueError("Components changed. Refresh.")
             self.last_result = component_writer.apply_work(
                 plan.work, self.TITLE, facts, self.editor()
             )

@@ -18,7 +18,7 @@ space. With "Keep masters compatible" ticked, a glyph is held back when the
 masters would get different curves, or when only some masters are in scope.
 
 Use: Select glyphs. Run the script. Set the two limits and the masters.
-Press Straighten. Press Reload selection after you change the selection.
+Press Straighten. Press Refresh after you change the selection.
 
 Benefit: Cleans many glyphs over many masters in one Undo step, with the
 worst deviation shown before anything changes.
