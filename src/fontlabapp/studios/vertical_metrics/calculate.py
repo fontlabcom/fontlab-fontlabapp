@@ -12,7 +12,7 @@ and off, as in the original. "Apply Changes" writes exactly the listed plan
 through the original writer ``core.scripting.write_font_info`` (it refuses a
 value that changed since the preview) as one
 ``Vertical Metrics: calculate metrics of <masters>`` Undo step. Bounds are
-captured on Refresh; press Refresh after outline edits.
+captured on Refresh and checked again before Apply.
 
 The glyph list keeps the original ``glyph_records`` read (legacy
 ``FL.fl.font`` order and ``fgGlyph.unicodes``); moving it to the shared
@@ -246,18 +246,26 @@ class CalculatePanel(_shared.EditPanel):
         self.layout.addWidget(self.report, 1)
         self.bounds: dict[str, tuple[float, float, int]] = {}
         self.plan: list[tuple] = []
+        tool.shell.connect(tool.shell.tabs.currentChanged, self.tab_changed)
+
+    def tab_changed(self, index: int) -> None:
+        if self.tool.shell.tabs.widget(index) is self.widget:
+            self.compare()
 
     def clear(self) -> None:
         self.bounds, self.plan = {}, []
         self.show_rows()
 
     def refresh(self) -> None:
-        self.bounds, self.plan = {}, []
-        tool = self.tool
-        if tool.package is not None:
-            self.scope.setItemText(0, f"Current master ({tool.current})")
-            self.scope.setItemText(1, f"All masters ({len(tool.masters)})")
-            self.bounds = scan_bounds(tool.package)
+        self.clear()
+        self.compare()
+        if self.tool.package is not None:
+            package = self.tool.shell.package()
+            self.current = package.master
+            self.master_names = list(package.masters)
+            self.scope.setItemText(0, f"Current master ({self.current})")
+            self.scope.setItemText(1, f"All masters ({len(self.master_names)})")
+            self.bounds = scan_bounds(package)
         self.show_plan()
 
     def fields(self) -> list[str]:
@@ -269,11 +277,7 @@ class CalculatePanel(_shared.EditPanel):
         ]
 
     def masters(self) -> list[str]:
-        return (
-            list(self.tool.masters)
-            if get(self.scope.currentIndex)
-            else [self.tool.current]
-        )
+        return self.master_names if get(self.scope.currentIndex) else [self.current]
 
     def show_plan(self) -> None:
         """Build the explicit per-master plan from the controls (the original ``changes``)."""
@@ -303,10 +307,22 @@ class CalculatePanel(_shared.EditPanel):
         plan = list(self.plan)
         if self.tool.package is None or not any(old != new for _, _, old, new in plan):
             raise ValueError("Nothing to change.")
-        if self.tool.package.master != self.tool.current:
-            self.plan = []
-            self.show_rows()
-            raise ValueError("Master changed; refresh before applying metrics.")
+        package = self.tool.package
+        try:
+            if (
+                package.master != self.current
+                or list(package.masters) != self.master_names
+            ):
+                raise ValueError(
+                    "Master changed. Please refresh before applying metrics."
+                )
+            if scan_bounds(package) != self.bounds:
+                raise ValueError(
+                    "Glyph bounds changed. Please refresh before applying metrics."
+                )
+        except ERRORS:
+            self.clear()
+            raise
         title = _shared.label("calculate metrics", [c[0] for c in plan if c[2] != c[3]])
         result = write_font_info(self.tool.package, plan, undo_name=title)
         refresh_error = ""
@@ -321,10 +337,14 @@ class CalculatePanel(_shared.EditPanel):
 
     def compare(self) -> None:
         """The Vertical Metrics Reporter: one read of every open font and master."""
-        reporter = _shared.backends().reporter
         self.report.setPlainText("")
-        report = reporter.native.capture()
-        self.report.setPlainText(reporter.model.render(report))
+        try:
+            reporter = _shared.backends().reporter
+            report = reporter.native.capture()
+            self.report.setPlainText(reporter.model.render(report))
+        except ERRORS as error:
+            self.report_status.setText(str(error))
+            return
         self.report_status.setText(f"{report.fonts} fonts, {len(report.rows)} masters")
 
 

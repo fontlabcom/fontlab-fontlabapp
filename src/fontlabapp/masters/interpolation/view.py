@@ -4,6 +4,8 @@
 
 from typing import Any
 
+from fontlabapp.qt.properties import value
+
 from fontlabapp.anchors.inspect.views import AnchorView, QtCore, QtGui
 from fontlabapp.masters.interpolation.model import fit_transform, outline_path
 
@@ -25,21 +27,23 @@ class BlendView(AnchorView):
     def paint(self, painter: Any) -> None:
         """Draw both full endpoint paths, the mixed outline and every on-curve node."""
         painter.setRenderHint(QtGui.QPainter.Antialiasing)
-        palette = self.palette
-        painter.fillRect(self.rect, palette.color(QtGui.QPalette.Base))
+        palette = value(self, "palette")
+        painter.fillRect(value(self, "rect"), palette.color(QtGui.QPalette.Base))
         text = QtGui.QColor(
             palette.color(QtGui.QPalette.Active, QtGui.QPalette.WindowText)
         )
         if self.message:
             painter.setPen(text)
             painter.drawText(
-                self.rect,
+                value(self, "rect"),
                 int(QtCore.Qt.AlignCenter | QtCore.Qt.TextWordWrap),
                 self.message,
             )
         path_a, path_b = (outline_path(self.a), outline_path(self.b))
         rect = path_a.boundingRect().united(path_b.boundingRect())
-        painter.setTransform(fit_transform(rect, self.width, self.height, 24))
+        painter.setTransform(
+            fit_transform(rect, value(self, "width"), value(self, "height"), 24)
+        )
         faint = QtGui.QColor(text)
         faint.setAlpha(70)
         pen = QtGui.QPen(faint)

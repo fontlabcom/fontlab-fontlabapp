@@ -38,7 +38,8 @@ def show(
             shell.add_tab(spec)
         shell.set_about(
             "Credits: FontLab App contributors.\n"
-            "Licence: Apache-2.0; see the package NOTICE and source licences."
+            "Licence: Apache-2.0; see the package NOTICE and source licences.\n"
+            + studio.audit.ABOUT
         )
         shell.children.append(OverlayCloser(studio))  # clears the ghost on close
         studio.reload()
@@ -57,11 +58,17 @@ def _open_selection(studio: Doctor) -> None:
     hint = "Select glyphs in the Font window, or type glyph names."
     try:
         names = studio.use_selection()
-    except ERRORS:
+    except (*ERRORS, TimeoutError, AttributeError):
         names = []
+        studio.selection_snapshot = None
+        studio.set_glyphs([])
         hint = "Could not read the Font window selection. Type glyph names or try Use font selection again."
     for view in studio.views:
-        view.__self__.targets.load(names)
+        tab = view.__self__
+        if hasattr(tab, "set_selection"):
+            tab.set_selection(names)
+        else:
+            tab.targets.load(names)
     if not all(view.__self__.targets.valid for view in studio.views):
         return
     if not names:

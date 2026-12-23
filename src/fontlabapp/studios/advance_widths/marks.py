@@ -12,7 +12,7 @@ from typing import Any
 
 from .._kerning_ui import check, combo, get, row
 from . import widths
-from ._layers import LayerPanel
+from ._layers import LayerPanel, check_source
 
 ONLY_MARKS = "Only combining marks (Mn, Me, or name ending in comb)"
 
@@ -45,9 +45,23 @@ class MarksPanel(LayerPanel):
             "is, moves left by the old width, or is centred on the zero point.",
         )
 
+    def reload_view(self) -> None:
+        """Only Refresh adopts a new selection. Editing the options keeps the same names."""
+        self.names = []
+
+        def capture() -> None:
+            if self.tool.package is not None:
+                self.tool.shell.package()
+                self.names = self.tool.selected_names()
+            self.refresh()
+
+        self.contain(capture)()
+
     def target_glyphs(self) -> list[Any]:
-        self.names = self.tool.selected_names()
+        check_source(self.tool)
         glyphs = widths.find_glyphs(self.tool.package, self.names)
+        if len(glyphs) != len(self.names):
+            raise ValueError("A captured glyph is missing. Press Refresh.")
         if get(self.only_marks.isChecked):
             glyphs = [
                 g
@@ -55,6 +69,20 @@ class MarksPanel(LayerPanel):
                 if widths.is_mark(g, widths.glyph_unicodes(self.tool.package, g))
             ]
         return glyphs
+
+    def apply(self) -> bool:
+        """Recheck links, auto layers, component bases and mark eligibility before writing."""
+        if not self.ready():
+            return False
+
+        def checked() -> bool:
+            _, work, dependants = self._survey(self.target_glyphs())
+            check_source(self.tool)
+            if widths.fingerprint(work) != self.shown or dependants != self.dependants:
+                raise ValueError("Mark targets changed. Press Refresh.")
+            return super(MarksPanel, self).apply()
+
+        return bool(self.contain(checked)())
 
     def empty_message(self) -> str:
         if getattr(self, "names", None) and get(self.only_marks.isChecked):

@@ -57,10 +57,16 @@ def italic_angles(package: Any, masters: list[str]) -> dict[str, float]:
         for master in masters:
             if package.master != master:
                 package.setMaster(master)
+                if package.master != master:
+                    raise ValueError(
+                        f"Cannot activate {master} to read its italic angle."
+                    )
             angles[master] = float(package.italicAngle_value)
     finally:
         if package.master != current:
             package.setMaster(current)
+            if package.master != current:
+                raise ValueError(f"Could not restore the original master {current}.")
     return angles
 
 

@@ -9,7 +9,7 @@ Launch inside FontLab with::
 One ``AppShell`` window, read-only TMetrics on top, five tabs: Table (Width
 Table), Round & scale (Round Advances, Scale Advances), Tabular (Tabular
 Width, Check Tabular Widths), Marks (Zero-Width Marks) and Chart (Width
-Chart). Table, Chart and Check Tabular only read. Each edit tab lists exactly
+Chart and Glyph Weight Chart). Table, Chart and Check Tabular only read. Each edit tab lists exactly
 the layers it will change; Apply writes exactly that set (a layer changed in
 between is refused as stale) as one ``Advance Widths: <action> <subject>``
 Undo step through ``AppShell.history``.

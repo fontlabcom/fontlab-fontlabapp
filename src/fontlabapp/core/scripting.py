@@ -1253,6 +1253,13 @@ def anchor_transfer_backends() -> Any:
     )
 
 
+def master_structure_audit_api() -> Any:
+    """Load the snapshot readers and credits shared by Interpolation Doctor."""
+    from importlib import import_module
+
+    return import_module("fontlabapp.fontui.master_structure_audit")
+
+
 def interpolation_api() -> Any:
     """Load original node blending and lazy native path calculations."""
     from importlib import import_module

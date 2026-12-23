@@ -6,11 +6,11 @@ Launch inside FontLab with::
 
     from fly.ap.studios.vertical_metrics import show; show()
 
-One ``AppShell`` window, read-only TMetrics on top, five tabs: Metrics table
+One ``AppShell`` window, read-only TMetrics on top, six tabs: Metrics table
 (Master Metrics Table), Calculate (Calculate Vertical Metrics; Vertical
 Metrics Reporter), Zones (Alignment Zones; Suggest Zones From Overshoots),
-Italic angle (Italic Angle) and Diagram (Vertical Metrics Diagram; Nodes Near
-Zones). The Diagram tab and the Reporter only read. Each edit tab lists
+Italic angle (Italic Angle), Diagram (Vertical Metrics Diagram; Nodes Near
+Zones) and Overview. The Diagram tab and the Reporter only read. Each edit tab lists
 exactly the master values it will change; Apply writes exactly that list (a
 source changed in between is refused as stale) as one
 ``Vertical Metrics: <action> of <masters>`` Undo step. These are master and
@@ -27,7 +27,14 @@ from fontlabapp.studios import TabSpec
 APP = "Vertical Metrics & Zones"
 #: The Undo label prefix (Issue 242 controller note).
 LABEL = "Vertical Metrics"
-TAB_TITLES = ("Metrics table", "Calculate", "Zones", "Italic angle", "Diagram")
+TAB_TITLES = (
+    "Metrics table",
+    "Calculate",
+    "Zones",
+    "Italic angle",
+    "Diagram",
+    "Overview",
+)
 #: Tab title -> (tab module, panel class).
 PANELS = {
     "Metrics table": ("table", "MetricsTablePanel"),
@@ -35,6 +42,7 @@ PANELS = {
     "Zones": ("zones", "ZonesPanel"),
     "Italic angle": ("angle", "AnglePanel"),
     "Diagram": ("diagram", "DiagramPanel"),
+    "Overview": ("overview", "OverviewPanel"),
 }
 
 

@@ -14,6 +14,9 @@ one TGlyph preview here.
 
 from collections.abc import Callable, Sequence
 from typing import Any, NamedTuple
+from time import monotonic
+
+from fontlabapp.core import scripting
 
 import fontlabapp.core.sharing as sharing
 import fontlabapp.fontui as fontui
@@ -57,6 +60,7 @@ class Found(NamedTuple):
     flagged: list[str]
     status: str
     marks: dict[tuple[str, str], tuple] = {}
+    source: tuple = ()
 
 
 def _select(package: Any, names: Sequence[str]) -> list[str]:
@@ -78,7 +82,49 @@ class Doctor(Studio):
                  **kwargs: Any) -> None:  # fmt: skip
         super().__init__(shell, **kwargs)
         self._select_names = select or _select
+        self._selection = kwargs.get("selection")
+        self.audit = scripting.master_structure_audit_api()
         self.fixes: list[Fix] = []
+        package = shell.package()
+        self.package_id = package.id if package is not None else None
+        self.selection_snapshot = None
+        self.blend_view = None
+
+    def package(self) -> Any:
+        package = super().package()
+        if package.id != self.package_id:
+            raise ValueError("The font changed. Reopen Interpolation Doctor.")
+        if self.masters and (
+            list(package.masters) != self.masters
+            or package.master != self.current
+            or self.current not in self.masters
+            or len(set(self.masters)) != len(self.masters)
+            or not all(self.masters)
+        ):
+            raise ValueError("The masters changed. Reopen Interpolation Doctor.")
+        return package
+
+    def selection(self, deadline: float) -> tuple:
+        package = self.package()
+        slots = self.audit.selected_slots(deadline)
+        if slots is None:
+            names = tuple(
+                self._selection()
+                if self._selection
+                else scripting.names_font_window_selection(deadline=deadline)
+            )
+        else:
+            if slots.context[:2] != (package.id, package.master):
+                raise ValueError("The selected font or master changed.")
+            names = tuple(row.glyph_name for row in slots.occurrences)
+        self.package()
+        return names, slots
+
+    def use_selection(self) -> list[str]:
+        self.selection_snapshot = self.selection(monotonic() + 2)
+        names = self.selection_snapshot[0]
+        self.set_glyphs(names)
+        return self.glyphs
 
     # Reading -------------------------------------------------------------------
     def font_glyphs(self) -> list[str]:
@@ -100,16 +146,29 @@ class Doctor(Studio):
             raise ValueError(f"Unknown check: {kind}")
         if not self.masters:
             raise ValueError("Open a font first.")
-        glyphs = self.found_glyphs(self.scope(names, whole_font))
+        scope = self.scope(names, whole_font)
+        glyphs = self.found_glyphs(scope)
         found = getattr(self, f"_{kind}")(glyphs, only_bad)
+        self.package()
+        found = found._replace(
+            source=(
+                kind,
+                whole_font,
+                only_bad,
+                tuple(scope),
+                tuple(g.id for g in glyphs),
+                found.source,
+            )
+        )
         self.say(f"{self.APP}: {found.status}")
         return found
 
     def _masters(self, glyphs: Sequence[Any], _only_bad: bool) -> Found:
-        records, failing, marks = [], [], {}
+        records, failing, marks, structures = [], [], {}, []
         for glyph in glyphs:
             name = str(glyph.name)
             sigs, ok, problems = m.check(glyph, self.masters)
+            structures.append(sigs)
             if not ok:
                 failing.append(name)
             records.append(
@@ -148,6 +207,7 @@ class Doctor(Studio):
             failing,
             f"{len(failing)} of {len(glyphs)} glyphs incompatible",
             marks,
+            tuple(structures),
         )
 
     def _anchors(self, glyphs: Sequence[Any], only_bad: bool) -> Found:
@@ -181,7 +241,7 @@ class Doctor(Studio):
                 )
         status = (f"{len(bad)} glyph{_plural(len(bad))} with different anchors across masters" if bad
                   else "All masters carry the same anchor names")  # fmt: skip
-        return Found(records, bad, status)
+        return Found(records, bad, status, source=tuple(rows))
 
     def _components(self, glyphs: Sequence[Any], only_bad: bool) -> Found:
         rows = [
@@ -204,14 +264,15 @@ class Doctor(Studio):
                                                if master in odd else "")))  # fmt: skip
         status = (f"{len(bad)} glyph{_plural(len(bad))} with incompatible components" if bad
                   else "All composites have the same components on every master")  # fmt: skip
-        return Found(records, bad, status)
+        return Found(records, bad, status, source=tuple(rows))
 
     def node_counts(self, names: Sequence[str] | None = None, *, whole_font: bool = False,
                     only_flagged: bool = False) -> Found:  # fmt: skip
         """Contours / nodes per glyph and master (Node Statistics); read-only."""
         if not self.masters:
             raise ValueError("Open a font first.")
-        glyphs = self.found_glyphs(self.scope(names, whole_font))
+        scope = self.scope(names, whole_font)
+        glyphs = self.found_glyphs(scope)
         data = {str(g.name): m.node_cells(g, self.masters) for g in glyphs}
         flagged = [name for name, cells in data.items() if m.counts_differ(cells)]
         records = []
@@ -230,26 +291,38 @@ class Doctor(Studio):
                 )
         status = f"{len(flagged)} of {len(data)} glyphs have masters that differ"
         self.say(f"{self.APP}: {status}")
-        return Found(records, flagged, status)
+        self.package()
+        return Found(
+            records,
+            flagged,
+            status,
+            source=(tuple(scope), whole_font, only_flagged, data),
+        )
 
-    def report(self, kind: str, names: Sequence[str] | None = None) -> str:
-        """One of ``REPORTS`` as the originals' literal text; read-only."""
-        chosen = self._names(names)
-        if kind == "node":
-            groups = [(str(g.name), [(str(layer.name), m.paths(layer)) for layer in m.report_masters(g, self.masters)])
-                      for g in self.found_glyphs(list(dict.fromkeys(chosen)))]  # fmt: skip
-            return m.node_report(groups)
-        glyphs = self.found_glyphs(chosen)
-        if kind == "why":
-            return m.why_report([(str(g.name), [m.why_layer(layer) for layer in m.foreground_layers(g, self.masters)])
-                                 for g in glyphs])  # fmt: skip
-        if kind == "points":
-            return m.point_report([(str(g.name), [(str(layer.name), m.counts(layer))
-                                                  for layer in m.stored_foreground(g)]) for g in glyphs])  # fmt: skip
-        if kind == "master points":
-            return m.master_point_report([(str(layer.name), m.counts(layer)) for g in glyphs
-                                          for layer in m.stored_masters(g)])  # fmt: skip
-        raise ValueError(f"Unknown report: {kind}")
+    def report(
+        self,
+        kind: str,
+        names: Sequence[str] | None = None,
+        *,
+        expected: tuple | None = None,
+    ) -> str:
+        """Read selected slots or typed names twice using the original report readers."""
+        deadline = monotonic() + 2
+        chosen = list(self.glyphs if names is None else names)
+
+        def slots() -> Any:
+            package = self.package()
+            if expected is not None:
+                current = self.selection(deadline)
+                if current != expected:
+                    raise ValueError("Selection changed. Use font selection again.")
+                if current[1] is not None:
+                    return current[1]
+            return self.audit.named_slots(package, chosen)
+
+        text = self.audit.report_for(kind, slots, deadline)
+        self.package()
+        return text
 
     def select(self, names: Sequence[str], what: str) -> list[str]:
         """Select ``names`` in the Font window (the originals' select action); no history step."""
@@ -275,29 +348,55 @@ class Doctor(Studio):
 
         The write master (``self.master``) is left alone: previewing never retargets the Fix tab.
         """
-        glyph = self.native_glyph(name)
-        layers = m.master_layers(glyph, self.masters)
-        a_layer, b_layer = layers.get(first), layers.get(second)
-        a = m.outline(a_layer) if a_layer is not None else []
-        b = m.outline(b_layer) if b_layer is not None else []
-        why = m.problem(a, b)
-        overlay = None
-        if why is None:
-            drawn = b if ghost_second else m.blend(a, b, percent / 100.0)
-            closed = _closed(b_layer if ghost_second else a_layer)
-            overlay = to_overlay(drawn, closed)
-            self.say(
-                f"{name}: {percent} % from {first} to {second} · {sum(len(c) for c in a)} nodes"
-            )
-        else:
-            self.say(f"{name} cannot interpolate between these masters: {why}")
-        if self.preview is not None:
-            if a_layer is not None:
-                self.preview.load(name, first)
-            self.preview.set_overlay(overlay)
-        return overlay
+
+        def read() -> tuple:
+            layers = m.master_layers(self.native_glyph(name), self.masters)
+            a_layer, b_layer = layers.get(first), layers.get(second)
+            a = m.outline(a_layer) if a_layer is not None else []
+            b = m.outline(b_layer) if b_layer is not None else []
+            return a, b, _closed(a_layer), _closed(b_layer), a_layer is not None
+
+        def verify() -> None:
+            if read() != source:
+                raise ValueError("Master geometry changed. Show the blend again.")
+            self.package()
+
+        try:
+            a, b, ac, bc, present = source = read()
+            why = m.problem(a, b)
+            mix = m.blend(a, b, percent / 100.0) if why is None else []
+            overlay = None
+            if why is None:
+                overlay = to_overlay(
+                    b if ghost_second else mix, bc if ghost_second else ac
+                )
+            if self.preview is not None:
+                if present:
+                    self.preview.load(name, first)
+                self.preview.set_overlay(overlay)
+            verify()
+            if self.blend_view is not None:
+                view = self.blend_view
+                view.before_draw = verify
+                view.a, view.b, view.mix, view.message = a, b, mix, why or ""
+                view.update()
+            if why is None:
+                self.say(
+                    f"{name}: {percent} % from {first} to {second} · {sum(len(c) for c in a)} nodes"
+                )
+            else:
+                self.say(f"{name} cannot interpolate between these masters: {why}")
+            return overlay
+        except Exception:
+            self.clear_overlay()
+            raise
 
     def clear_overlay(self) -> None:
+        if self.blend_view is not None:
+            view = self.blend_view
+            view.before_draw = None
+            view.a, view.b, view.mix, view.message = [], [], [], ""
+            view.update()
         if self.preview is not None:
             self.preview.set_overlay(None)
 
@@ -306,7 +405,7 @@ class Doctor(Studio):
     def plan_compatible(self, names: Sequence[str] | None = None, *, all_masters: bool = True,
                         allow_hinted: bool = False) -> list[Fix]:  # fmt: skip
         """Plan Make Compatible on the chosen masters (read-only)."""
-        chosen, targets = self._names(names), self.targets(all_masters)
+        chosen, targets = dict.fromkeys(self._names(names)), self.targets(all_masters)
         fixes = []
         for name in chosen:
             self.native_glyph(name)
@@ -315,6 +414,11 @@ class Doctor(Studio):
                 layer = layers[master]
                 if layer is None:
                     fixes.append(Fix(name, master, None, (), MISSING_NOTE))
+                    continue
+                if layer.isLocked or any(shape.contentLocked for shape in layer.shapes):
+                    fixes.append(
+                        Fix(name, master, None, (), "locked layer or shape, skipped")
+                    )
                     continue
                 if layer.autoLayer:
                     fixes.append(Fix(name, master, None, (), AUTO_NOTE))

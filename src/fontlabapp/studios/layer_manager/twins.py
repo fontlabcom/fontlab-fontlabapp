@@ -23,11 +23,13 @@ from PythonQt import QtGui
 import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
 
 from .._kerning_ui import check, combo, get, row
+from ._from_font import registered_fonts
 from ._shared import (
     Modules,
     PlanTab,
     append_note,
     apply_editor,
+    displayed_selection,
     ident,
     label as undo_label,
 )
@@ -35,8 +37,6 @@ from ._shared import (
 contour_copy = Modules("contour_copy")
 anchors = Modules("anchors")
 outlines = Modules("outlines")
-selection = Modules("selection")
-catalog = Modules("catalog")
 
 
 TITLE, KEY = "Master Twins", "masters_master_twins"
@@ -329,7 +329,6 @@ class TwinsPanel(PlanTab):
     )
     HEADERS = ("Glyph", "From", "To", "Action")
     NO_FONT_TEXT = "Open a font with at least two masters."
-    CHANGED_TEXT = "The font changed; press Refresh."
 
     def build_controls(self, form: Any) -> None:
         masters = QtGui.QHBoxLayout()
@@ -376,22 +375,24 @@ class TwinsPanel(PlanTab):
             for title in content_help
         ]
         self.kept_rows: list[tuple[str, str]] = []
-        self.all_names: list[str] = []
+        self.skipped = ""
 
     def selection(self) -> list[str]:
         """The captured layer selection's glyphs, as the original read them."""
-        capture = selection.capture(monotonic() + 2.0, names_only=True)
-        return list(dict.fromkeys(capture.glyph_names))
+        names, self.skipped = displayed_selection(self.bound())
+        return names
+
+    def subtitle_text(self) -> str:
+        if get(self.all_glyphs.isChecked):
+            return "All glyphs"
+        return " ".join(filter(None, (super().subtitle_text(), self.skipped)))
 
     def bind(self) -> None:
         """Bind to the current font; retain master choices when possible."""
-        self.package_id = None
         package = self.tool.shell.package()
         if package is None or len(package.masters) < 2:
-            self.names = []
-            return
+            raise ValueError(self.NO_FONT_TEXT)
         super().bind()
-        self.all_names = [row[0] for row in catalog.capture().rows]
         masters = [str(m) for m in package.masters]
         for box in (self.from_master, self.to_master):
             box.blockSignals(True)
@@ -409,7 +410,16 @@ class TwinsPanel(PlanTab):
 
     def plan(self) -> list[Any]:
         package = self.bound()
-        names = self.all_names if get(self.all_glyphs.isChecked) else self.names
+        names = self.names
+        if get(self.all_glyphs.isChecked):
+            if not any(
+                item.id == package.id for _, item in registered_fonts().values()
+            ):
+                raise ValueError("Open a registered font before copying all glyphs.")
+            names = [str(glyph.name) for glyph in package.fgPackage]
+            self.bound()
+        elif not names and self.skipped:
+            raise ValueError(self.skipped + " Select glyphs or choose All glyphs.")
         self.kept_rows = []
         return copy_work(package, names, str(get(self.from_master.currentText)), str(get(self.to_master.currentText)),
                          Content(*(bool(get(s.isChecked)) for s in self.switches)),
