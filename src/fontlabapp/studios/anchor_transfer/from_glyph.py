@@ -28,15 +28,14 @@ class FromGlyphPanel(AnchorPanel):
         "Replace all anchors also removes anchors missing from the source. Automatic layers are skipped."
     )
     UNDO = "copy anchors"
+    USES_SELECTION = True
     copy_source: tuple | None = None
 
     def build_controls(self, form: Any) -> None:
         refresh = self.contain(lambda: self.refresh(reselect=False))
-        source = QtGui.QHBoxLayout()
-        form.addLayout(source)
         self.source = row(
             self.widget,
-            source,
+            self.page.inputs,
             "Source glyph",
             line_edit(self.widget, "", "e.g. n"),
             help="Type the name of the glyph whose anchors you want to copy. "
@@ -54,7 +53,7 @@ class FromGlyphPanel(AnchorPanel):
         self.scope_plain = False
         self.scope = row(
             self.widget,
-            source,
+            self.page.inputs,
             "Masters",
             combo(self.widget, [], refresh),
             SCOPE_HELP,

@@ -175,19 +175,17 @@ class ReplacePanel(_shared.ComponentPanel):
             self.new_edit,
             "Choose a different base glyph in this font. It must have every layer the components use.",
         )
-        scope = QtGui.QHBoxLayout()
-        form.addLayout(scope)
         self.glyph_scope = combo(
             self.widget, ["Selected glyphs", "Whole font"], self.contain(self.refresh)
         )
         row(
             self.widget,
-            scope,
+            self.page.inputs,
             "Glyphs",
             self.glyph_scope,
             "Search only the selected glyphs or replace matching components throughout the font.",
         )
-        self.scope_box(scope)
+        self.scope_box(self.page.inputs)
         self.timer = QtCore.QTimer(self.widget)
         self.timer.setSingleShot(True)
         self.timer.setInterval(DEBOUNCE_MS)

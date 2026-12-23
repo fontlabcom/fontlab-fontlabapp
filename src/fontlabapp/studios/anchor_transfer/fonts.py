@@ -47,51 +47,47 @@ class FontsPanel(TransferPanel):
         form = QtGui.QVBoxLayout()
         self.layout.addLayout(form)
         refresh = self.contain(self.refresh)
-        source = QtGui.QHBoxLayout()
-        form.addLayout(source)
+        inputs, extras = self.page.inputs, self.page.extras
         self.source_font = row(
             self.widget,
-            source,
+            inputs,
             "From",
             combo(self.widget, [], self.contain(self.font_chosen)),
             help="Choose the open font to copy anchors from. Both sides can use the same font.",
         )
         self.source_layer = row(
             self.widget,
-            source,
+            inputs,
             "Master",
             combo(self.widget, [], refresh),
             help="Choose a source master or all masters. When copying several masters, only matching names are used.",
         )
-        destination = QtGui.QHBoxLayout()
-        form.addLayout(destination)
         self.destination_font = row(
             self.widget,
-            destination,
+            inputs,
             "To",
             combo(self.widget, [], self.contain(self.font_chosen)),
             help="Choose the open font to receive the anchors. Only glyphs with matching names can receive them.",
         )
         self.destination_layer = row(
             self.widget,
-            destination,
+            inputs,
             "Master",
             combo(self.widget, [], refresh),
             help="Choose the destination master or all masters. Both sides must have the same number of chosen masters.",
         )
-        scope = QtGui.QHBoxLayout()
-        form.addLayout(scope)
         self.selected = row(
             self.widget,
-            scope,
+            inputs,
             "Copy from",
             combo(self.widget, SOURCE_SCOPES, refresh),
             help="Copy from the whole source font or only its selected glyphs. "
             "For a selection, activate the source Font window first.",
         )
+        inputs.addStretch(1)
         self.which = row(
             self.widget,
-            scope,
+            form,
             "Include",
             combo(self.widget, ANCHOR_SCOPES, refresh),
             help="Copy every source anchor or just the ones listed in Names.",
@@ -115,7 +111,7 @@ class FontsPanel(TransferPanel):
         )
         self.italic = check(
             self.widget,
-            position,
+            extras,
             "Use italic angle",
             False,
             refresh,
@@ -134,12 +130,10 @@ class FontsPanel(TransferPanel):
         )
         self.angle.setAccessibleName("Italic angle")
         self.angle.setMaximumWidth(76)
-        position.addWidget(self.angle)
-        conflicts = QtGui.QHBoxLayout()
-        form.addLayout(conflicts)
+        extras.addWidget(self.angle)
         self.collision = row(
             self.widget,
-            conflicts,
+            extras,
             "Same name",
             combo(self.widget, COLLISIONS, refresh),
             help="Overwrite removes the first matching destination anchor before copying. "
@@ -148,7 +142,7 @@ class FontsPanel(TransferPanel):
         self.collision.setCurrentIndex(1)
         self.rename_side = row(
             self.widget,
-            conflicts,
+            extras,
             "Rename",
             combo(self.widget, RENAMES, refresh),
             help="Choose which anchor gets the suffix when names match. Incoming renames the copy and "
@@ -157,11 +151,12 @@ class FontsPanel(TransferPanel):
         self.rename_side.setCurrentIndex(1)
         self.suffix = row(
             self.widget,
-            conflicts,
+            extras,
             "Suffix",
             line_edit(self.widget, ".bak", ".bak"),
             help="Text added to the renamed anchor, including any dot. For example, .bak changes top to top.bak.",
         )
+        extras.addStretch(1)
         self.changes(
             COLUMNS,
             "Check each anchor change and its destination coordinates in font units. "
@@ -266,6 +261,7 @@ class FontsPanel(TransferPanel):
             and not plan.problem
             and not self.filter_active()
         )
+        self.update_footer()  # the count line reaches the bar before this state
 
     def font_chosen(self) -> None:
         if not self.ready:
@@ -299,6 +295,7 @@ class FontsPanel(TransferPanel):
         )  # fmt: skip
         plan = self.plan
         self.grid.set_rows(plan.rows)
+        self.grid.view.resizeColumnsToContents()
         skipped = len(plan.snapshot.skipped)
         text = (
             (

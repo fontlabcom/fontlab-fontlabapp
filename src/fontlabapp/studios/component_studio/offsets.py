@@ -21,6 +21,7 @@ from typing import Any
 from PythonQt import QtCore, QtGui
 
 from fontlabapp.core.scripting import ALL_ATTACHED, ATTACHED_HELP, _all_kept, _is_kept
+from fontlabapp.qt.help import set_help
 
 from .._kerning_ui import check, combo, get, row
 from . import _shared
@@ -100,7 +101,7 @@ class OffsetsPanel(_shared.ComponentPanel):
         form.addLayout(options)
         row(
             self.widget,
-            options,
+            self.page.inputs,
             "From",
             self.source_box,
             "Use this master’s horizontal and vertical offsets for each selected glyph. "
@@ -108,13 +109,17 @@ class OffsetsPanel(_shared.ComponentPanel):
         )
         self.target_list = QtGui.QListWidget(self.widget)
         self.target_list.setAlternatingRowColors(True)
-        row(
-            self.widget,
-            form,
-            "To",
+        self.target_list.setAccessibleName("To")
+        self.target_list.setMaximumHeight(160)
+        caption = QtGui.QLabel("To", self.widget)
+        set_help(
             self.target_list,
+            "To",
             "Tick the masters that should receive the offsets. Components must match by name and order.",
+            label=caption,
         )
+        self.page.inputs.addWidget(caption)
+        self.page.inputs.addWidget(self.target_list)
         self.scale_box = check(
             self.widget,
             options,

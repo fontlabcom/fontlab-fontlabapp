@@ -168,7 +168,7 @@ class LocksPanel(_shared.ComponentPanel):
             "Lock each component in the selected glyphs or unlock it for editing. "
             "The base glyphs and layers keep their own locks.",
         )
-        self.scope_box(scope)
+        self.scope_box(self.page.inputs)
 
     def locking(self) -> bool:
         return get(self.action.currentIndex) == 0

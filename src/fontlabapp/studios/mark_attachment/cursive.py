@@ -32,7 +32,7 @@ from PythonQt import QtCore, QtGui
 
 from fontlabapp.core.scripting import current_package
 
-from .._kerning_ui import button, get, label, line_edit, row
+from .._kerning_ui import button, get, line_edit, note, row
 from . import _shared
 
 TITLE = "Save Cursive Sample"
@@ -280,11 +280,9 @@ class CursivePanel(_shared.PlanPanel):
     WRITER = "anchors"
 
     def build_controls(self, form: Any) -> None:
-        line = QtGui.QHBoxLayout()
-        form.addLayout(line)
         self.sample_path = row(
             self.widget,
-            line,
+            self.page.inputs,
             "Sample",
             line_edit(
                 self.widget,
@@ -296,20 +294,20 @@ class CursivePanel(_shared.PlanPanel):
         )
         self.browse_button = button(
             self.widget,
-            line,
+            self.page.inputs,
             "Browse…",
             lambda: self.run(self.choose_profile),
             "Opens a cursive sample file for the current master and updates the list of anchors to add.",
         )
         self.sample_button = button(
             self.widget,
-            line,
+            self.page.inputs,
             "Save sample…",
             lambda: self.run(self.get_sample),
             "Measures the join at entry or exit anchors inside the closed outlines of one selected layer. "
             "Saves a new JSON file without replacing an existing file or changing the font.",
         )
-        self.sample_info = label(self.widget, form)
+        self.sample_info = note(self.widget, form)
 
     # file choosers (tests replace them) -------------------------------------------
     def dialog(self, title: str, folder: str) -> Any:

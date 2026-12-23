@@ -21,7 +21,8 @@ from PythonQt import QtGui
 from fontlabapp.qt.help import set_help
 
 from .._kerning import Tool
-from .._kerning_ui import Panel, button, check, get, label
+from .._kerning_ui import Panel, button, check, get
+from .._tool_page import SelectionInput, TabText
 from . import transfer
 
 SHOWN_NAMES = 8
@@ -55,7 +56,7 @@ class TransferPanel(Panel):
             "Filter",
             "Shows only rows containing the text you type. Clear the filter before applying changes.",
         )
-        self.count = label(self.widget, self.layout)
+        self.count = TabText(self.tool.shell, self.widget)
         self.apply_button = button(self.widget, self.layout, self.ACTION, self.apply)
         filtered = self.contain(self.sync)
         self.grid.filter_box.textChanged.connect(lambda *args: filtered())
@@ -78,10 +79,21 @@ class AnchorPanel(TransferPanel):
     ACTION = "Apply"
     #: The Undo label's action ("copy anchors", ...).
     UNDO = ""
+    #: The tab works on the Font window selection and lists it at the left.
+    USES_SELECTION = False
+    selection: Any = None
 
     def __init__(self, tool: Tool) -> None:
         super().__init__(tool)
         self.ready = False  # option slots fire while the controls are built
+        if self.USES_SELECTION:
+            self.selection = SelectionInput(
+                self.widget,
+                read=self.contain(self.refresh),
+                on_current=lambda name: show_glyph(self.tool, name, self.tool.current),
+            )
+            self.page.inputs.addWidget(self.page.embed(self.selection), 2)
+            self.page.inputs.addWidget(self.subtitle)
         form = QtGui.QVBoxLayout()
         self.layout.addLayout(form)
         self.build_controls(form)
@@ -177,11 +189,17 @@ class AnchorPanel(TransferPanel):
         if not self.ready:
             return
         self.clear_plan()
-        dry = self.plan()
+        try:
+            dry = self.plan()
+        finally:
+            if self.selection is not None:
+                self.selection.set_names(glyph.name for glyph in self.glyphs)
         if dry is None:
             return
         self.dry = dry
         self.subtitle.setText(self.intro())
+        if self.selection is not None:
+            self.subtitle.hide()  # the list at the left says the same
         if dry.bases != self.override_for:
             self.allow.setChecked(False)
             self.override_for = dry.bases

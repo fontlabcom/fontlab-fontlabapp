@@ -29,11 +29,9 @@ class CsvPanel(AnchorPanel):
     UNDO = "import anchors"
 
     def build_controls(self, form: Any) -> None:
-        line = QtGui.QHBoxLayout()
-        form.addLayout(line)
         self.csv_path = row(
             self.widget,
-            line,
+            self.page.inputs,
             "CSV file",
             line_edit(self.widget, slot=self.contain(self.path_changed)),
             help="Enter a UTF-8 CSV path and press Return to preview the current master. "
@@ -43,12 +41,13 @@ class CsvPanel(AnchorPanel):
         self.csv_path.returnPressed.connect(lambda *args: self.tool.reload())
         button(
             self.widget,
-            line,
+            self.page.inputs,
             "Browse…",
             lambda: self.run(self.choose_csv),
             help="Choose a UTF-8 CSV file to preview anchor changes on the current master.",
         )
         self.csv_info = label(self.widget, form, transfer.CSV_INFO)
+        self.page.inputs.addStretch(1)
         self.records: dict = {}
 
     def path_changed(self) -> None:

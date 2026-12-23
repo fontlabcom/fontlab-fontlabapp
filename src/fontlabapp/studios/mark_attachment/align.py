@@ -153,7 +153,7 @@ class AlignPanel(_shared.PlanPanel):
             "Choose a base anchor to match its mark anchor, such as top and _top. "
             "Automatic uses the first matching pair for each mark.",
         )
-        self.scope = self.scope_box(line)
+        self.scope = self.scope_box(self.page.inputs)
         self.choice = ""
 
     def changed(self) -> None:

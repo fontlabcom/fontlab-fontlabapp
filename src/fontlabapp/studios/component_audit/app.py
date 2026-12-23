@@ -45,7 +45,6 @@ def show(
         from .nested import NestedPanel
 
         set_help(shell.apply_button, NestedPanel.ACTION, NestedPanel.APPLY_HELP)
-        shell.set_actions(shell.about, apply_label=NestedPanel.ACTION)
         for view in tool.views:
             panel = view.__self__
             if isinstance(panel, NestedPanel):
@@ -59,7 +58,10 @@ def show(
                 )
             else:
                 shell.set_actions(
-                    panel.widget, refresh=tool.reload, apply_label=NestedPanel.ACTION
+                    panel.widget,
+                    refresh=tool.reload,
+                    more=panel.bar_buttons,
+                    primary=panel.bar_buttons[-1],
                 )
         shell.set_about(
             "Component Audit by FontLab App contributors · Apache-2.0\n"

@@ -20,10 +20,12 @@ from PythonQt import QtCore, QtGui
 
 import fontlabapp.fontui as fontui
 from fontlabapp.qt.help import set_help
+from fontlabapp.ui import FlyPage
 
 from .._kerning import ERRORS
-from .._kerning_ui import AUTO_BASES_HELP, GlyphTargets, button, check, combo, line_edit, row, spin
+from .._kerning_ui import AUTO_BASES_HELP, button, check, combo, line_edit, note, row, spin
 from .._kerning_ui import get as _get
+from .._tool_page import MasterList
 from . import APP, model
 from .session import NO_FONT, Row, Studio
 
@@ -96,80 +98,82 @@ class Tab:
 
     def __init__(self, studio: Studio) -> None:
         self.studio = studio
-        self.widget = QtGui.QWidget()
-        self.layout = QtGui.QVBoxLayout(self.widget)
+        self.helps: dict[str, str] = {}
+        self.page = FlyPage(None, say=studio.say)
+        self.widget, self.layout = self.page.widget, self.page.process
         self.records: list[tuple[str, str | None, tuple[Any, ...]]] = []
         self.accepted: tuple[Row, ...] | None = None
         self.accepted_action: str | None = None
         self.must_preview = False
+        #: One per operation: (name, preview button, write button).
+        self.operations: list[tuple[str, Any, Any]] = []
+        self.blocks: list[Any] = []
+        self.chooser: Any = None
+        self.more: list[Any] = []
         owner = self.widget
-        glyphs = QtGui.QHBoxLayout()
-        self.glyphs_field = row(
-            owner,
-            glyphs,
+        glyphs = self.page.add_glyphs(on_current=studio.show_glyph)
+        glyphs.use_selection = self.use_selection  # the tab also reads anchors
+        self.glyphs_field, self.targets = glyphs.field, glyphs.targets
+        set_help(
+            self.glyphs_field,
             "Glyphs",
-            line_edit(owner, placeholder="A B /Aacute"),
             "Type glyph names separated by spaces, commas or slashes. "
             "Whole font overrides this list for renaming, deletion and clean-up.",
         )
-        self.targets = GlyphTargets(self.glyphs_field, studio.say)
-        button(
-            owner,
-            glyphs,
+        set_help(
+            glyphs.button,
             "Use font selection",
-            self.use_selection,
             "Replaces this list with the Font window selection or the current glyph. "
             "The preview shows the first glyph.",
         )
-        self.layout.addLayout(glyphs)
-        masters = QtGui.QHBoxLayout()
-        self.master_box = row(
+        self.master_box = MasterList(
             owner,
-            masters,
+            title="Master",
+            on_current=lambda name: self._master_changed(),
+        )
+        self.page.inputs.addWidget(self.page.embed(self.master_box))
+        set_help(
+            self.master_box.view,
             "Master",
-            combo(owner, []),
             "Shows this master in the preview on every tab. "
             "Clean-up always uses every master and optical alignment uses only this one.",
         )
-        self.master_box.currentIndexChanged.connect(
-            lambda *args: self._master_changed()
-        )
-        hints = QtGui.QHBoxLayout()
-        self.all_masters = check(
-            owner,
-            hints if self.CLEANUP else masters,
+        self.all_masters = self.master_box.all_box
+        set_help(
+            self.all_masters,
             "All masters",
-            False,
-            help="Remove hints from the listed glyphs in every master. Clean-up itself always uses every master."
+            "Remove hints from the listed glyphs in every master. Clean-up itself always uses every master."
             if self.CLEANUP
             else "Include every master of each glyph in this tab’s actions. Optical alignment always uses the preview master.",
         )
         self.all_masters.setVisible(self.WRITES)
-        self.allow_bases = check(
-            owner,
-            masters,
-            "Edit bases of auto glyphs",
-            False,
-            help=AUTO_BASES_HELP,
-        )
-        self.allow_bases.setVisible(self.WRITES)
-        self.write_note = QtGui.QLabel("", owner)
-        self.write_note.setWordWrap(True)
-        masters.addWidget(self.write_note, 1)
-        self.layout.addLayout(masters)
-        self.controls()
+        self.write_note = note(owner, self.page.inputs)
+        self.allow_bases = None
         if self.WRITES:
-            hints.addWidget(QtGui.QLabel("Hinted layers are skipped.", owner), 1)
+            extras = self.page.extras
+            if self.CLEANUP:
+                extras.addWidget(self.all_masters)  # it only affects the hint remover
+            self.allow_bases = check(
+                owner,
+                extras,
+                "Edit bases of auto glyphs",
+                False,
+                help=AUTO_BASES_HELP,
+            )
             remove = button(
                 owner,
-                hints,
+                extras,
                 "Remove PostScript hints",
                 self.remove_hints,
-                "Removes PostScript hints from the listed glyphs in the chosen masters, "
-                "even when Whole font is selected. Each layer has its own Undo step.",
+                "Hinted layers are skipped. Removes PostScript hints from the listed glyphs in the "
+                "chosen masters, even when Whole font is selected. Each layer has its own Undo step.",
             )
             self.targets.writes.append(remove)
-            self.layout.addLayout(hints)
+            extras.addStretch(1)
+        self.controls()
+        if self.chooser is not None:
+            self.chooser.currentIndexChanged.connect(lambda *args: self.choose())
+            self.choose()
         self.table = fontui.glyph_table(list(self.COLUMNS), owner)
         set_help(
             self.table.view,
@@ -181,9 +185,68 @@ class Tab:
             "Select a row to preview its glyph and master.",
         )
         self.table.row_selected.connect(self.row_chosen)
-        self.layout.addWidget(studio.shell.embed(self.table), 1)
+        self.layout.addWidget(self.page.embed(self.table), 1)
         self.glyphs_field.textChanged.connect(lambda *args: self._glyphs_changed())
         studio.views.append(self.refresh)
+        self.bind()
+
+    # Operations and the action bar --------------------------------------------
+    def operation_box(self, help: str) -> None:
+        """A combo at the top of the settings; ``block`` adds one set of settings per item."""
+        line = QtGui.QHBoxLayout()
+        self.chooser = row(self.widget, line, "Action", combo(self.widget, []), help)
+        line.addStretch(1)
+        self.layout.addLayout(line)
+
+    def block(self, name: str) -> Any:
+        """The layout for the settings of operation ``name``."""
+        box = QtGui.QWidget(self.widget)
+        layout = QtGui.QVBoxLayout(box)
+        layout.setContentsMargins(0, 0, 0, 0)
+        self.layout.addWidget(box)
+        self.blocks.append(box)
+        if self.chooser is not None:
+            self.chooser.addItem(name)
+        return layout
+
+    def operation_index(self) -> int:
+        return max(_get(self.chooser.currentIndex), 0) if self.chooser is not None else 0
+
+    def choose(self) -> None:
+        for index, box in enumerate(self.blocks):
+            box.setVisible(index == self.operation_index())
+        if getattr(self, "table", None) is not None:  # not during construction
+            self.bind()
+
+    def current_operation(self) -> tuple[str, Any, Any]:
+        return self.operations[self.operation_index()]
+
+    def bind(self) -> None:
+        """Put the chosen operation's Preview and write buttons in the action bar."""
+        _, _, write = self.current_operation()
+        hidden = [b for op in self.operations for b in op[1:]]
+        self.studio.shell.set_actions(
+            self.widget,
+            refresh=self.studio.reload,
+            preview=lambda: self.current_operation()[1].click(),
+            apply=lambda: self.current_operation()[2].click(),
+            ready=lambda: bool(self.studio.master)
+            and bool(_get(self.current_operation()[2].isEnabled)),
+            apply_label=_get(write.text),
+            replaces=hidden,
+            more=self.more,
+            primary="apply",
+        )
+        self.action_help()
+
+    def action_help(self) -> None:
+        """F1 text of the shared Preview and Apply buttons, while this tab is shown."""
+        shell = self.studio.shell
+        if _get(shell.tabs.currentWidget) != self.widget:
+            return
+        _, preview, write = self.current_operation()
+        for target, source in ((shell.preview_button, preview), (shell.apply_button, write)):
+            set_help(target, _get(source.text), self.helps[_get(source.text)])
 
     def controls(self) -> None:  # pragma: no cover - overridden
         pass
@@ -221,17 +284,10 @@ class Tab:
     def _glyphs_changed(self) -> None:
         self.show_current([])
         self._master_note()
+        self.studio.shell.update_actions()
 
     def _master_note(self) -> None:
-        studio = self.studio
-        if not studio.master:
-            self.write_note.setText(NO_FONT)
-        elif self.CLEANUP:
-            self.write_note.setText("Clean-up uses every master.")
-        elif self.WRITES:
-            self.write_note.setText(f"{studio.master} unless All masters is on.")
-        else:
-            self.write_note.setText(f"Preview only · {studio.master}")
+        self.write_note.setText("" if self.studio.master else NO_FONT)
 
     def read_current(self, names: list[str]) -> None:
         """A missing glyph on another tab must not overwrite the result of an edit."""
@@ -264,12 +320,14 @@ class Tab:
 
     def refresh(self) -> None:
         studio = self.studio
-        self.master_box.blockSignals(True)
-        self.master_box.clear()
-        self.master_box.addItems(list(studio.masters))
-        if studio.master in studio.masters:
-            self.master_box.setCurrentIndex(studio.masters.index(studio.master))
-        self.master_box.blockSignals(False)
+        box = self.master_box
+        # Never refill from a click in the list: only a changed font does that.
+        if box.all_names() != list(studio.masters):
+            box.set_masters(studio.masters, studio.master)
+        elif studio.master in studio.masters and box.current() != studio.master:
+            blocked = box.view.blockSignals(True)
+            box.setCurrentIndex(studio.masters.index(studio.master))
+            box.view.blockSignals(blocked)
         self._master_note()
         if self.WRITES and studio.master and not self.records and self.targets.valid and self.names():
             self.read_current(self.names())
@@ -277,7 +335,7 @@ class Tab:
             self.table.set_rows(self.records)
 
     def _master_changed(self) -> None:
-        name = _get(self.master_box.currentText)
+        name = self.master_box.current()
         if name and name != self.studio.master and self.targets.valid:
             self.studio.set_glyphs(self.names())
             self.studio.choose_master(name)
@@ -402,25 +460,33 @@ class Tab:
         caption: str = "",
         masters: Callable[[], Sequence[str] | None] = lambda: None,
     ) -> Any:
-        """Keep the original Undo label even when the button uses a shorter name."""
-        button(
+        """One operation: its Preview and write buttons. The action bar runs them.
+
+        The write button keeps the original Undo label even with a shorter name.
+        """
+        help_preview = preview_help + " The font stays unchanged."
+        help_write = (apply_help + " Skips hinted and automatic layers. The edit takes one Undo step. "
+                      "Undo cannot restore anchors or locks on rebuilt automatic glyphs.")  # fmt: skip
+        preview = button(
             self.widget,
             layout,
             f"Preview {subject}",
             lambda: self.guard(
                 lambda: self.preview(planner(), masters=masters(), action=action)
             ),
-            preview_help + " The font stays unchanged.",
+            help_preview,
         )
         write = button(
             self.widget,
             layout,
             caption or action.capitalize(),
             lambda: self.guard(lambda: self.run(action, planner(), masters=masters())),
-            apply_help + " Skips hinted and automatic layers. The edit takes one Undo step. "
-            "Undo cannot restore anchors or locks on rebuilt automatic glyphs.",
+            help_write,
         )
         self.targets.writes.append(write)
+        self.helps[f"Preview {subject}"] = help_preview
+        self.helps[caption or action.capitalize()] = help_write
+        self.operations.append((subject, preview, write))
         return write
 
 
@@ -476,6 +542,11 @@ class AlignTab(Tab):
 
     def controls(self) -> None:
         owner = self.widget
+        self.operation_box(
+            "Choose what to do with the anchors: centre them, snap them to a metric, "
+            "round them to a grid or centre the top anchor optically."
+        )
+        box = self.block("Centre")
         centre = QtGui.QHBoxLayout()
         self.centre_names = row(
             owner,
@@ -504,7 +575,7 @@ class AlignTab(Tab):
             "Set the horizontal position from 0% at the left edge to 100% at the right. "
             "Use 50% to centre the anchors.",
         )
-        self.layout.addLayout(centre)
+        box.addLayout(centre)
         slant = QtGui.QHBoxLayout()
         angle = QtGui.QDoubleSpinBox(owner)
         angle.setRange(*ANGLE_RANGE)
@@ -536,16 +607,16 @@ class AlignTab(Tab):
             "Shows where the named anchors would move horizontally on the listed glyphs.",
             "Moves the named anchors sideways on the listed glyphs in the chosen masters.",
         )
-        self.angle_warning = QtGui.QLabel("", owner)
-        self.angle_warning.setWordWrap(True)
+        self.angle_warning = note(owner, slant)
         set_help(
             self.angle_warning,
             "Italic angle scope",
             "Warns when one italic angle is being used for several masters.",
         )
-        slant.addWidget(self.angle_warning, 1)
         self.all_masters.toggled.connect(lambda *args: self._angle_note())
-        self.layout.addLayout(slant)
+        slant.addStretch(1)
+        box.addLayout(slant)
+        box = self.block("Snap to metric")
         snap = QtGui.QHBoxLayout()
         self.snap_names = row(
             owner,
@@ -569,16 +640,14 @@ class AlignTab(Tab):
             spin(owner, *OFFSET_RANGE, 0),
             "Distance from the metric in font units. Positive moves up and negative moves down.",
         )
-        self.layout.addLayout(snap)
+        box.addLayout(snap)
         snap_actions = QtGui.QHBoxLayout()
-        self.snap_values = QtGui.QLabel("", owner)
-        self.snap_values.setWordWrap(True)
+        self.snap_values = note(owner, snap_actions)
         set_help(
             self.snap_values,
             "Metric heights",
             "Shows the target metric height for each chosen master.",
         )
-        snap_actions.addWidget(self.snap_values, 1)
         self.pair(
             snap_actions,
             "snapping",
@@ -587,7 +656,8 @@ class AlignTab(Tab):
             "Shows the new heights for the named anchors in each chosen master.",
             "Moves the named anchors on the listed glyphs to each master’s metric plus the offset, keeping x.",
         )
-        self.layout.addLayout(snap_actions)
+        box.addLayout(snap_actions)
+        box = self.block("Round to grid")
         grid = QtGui.QHBoxLayout()
         self.round_names = row(
             owner,
@@ -609,7 +679,7 @@ class AlignTab(Tab):
         self.do_y = check(
             owner, grid, "Round y", True, help="Round vertical positions to the grid."
         )
-        self.layout.addLayout(grid)
+        box.addLayout(grid)
         rounding = QtGui.QHBoxLayout()
         self.pair(
             rounding,
@@ -619,9 +689,10 @@ class AlignTab(Tab):
             "Shows the anchor coordinates that would change on the listed glyphs.",
             "Rounds the ticked coordinates to the grid on the listed glyphs in the chosen masters.",
         )
-        self.layout.addLayout(rounding)
+        box.addLayout(rounding)
+        box = self.block("Optical centre")
         optical = QtGui.QHBoxLayout()
-        optical.addWidget(QtGui.QLabel("Preview master only", owner))
+        optical.addWidget(QtGui.QLabel("Moves top anchors in the shown master only.", owner))
         self.pair(
             optical,
             "optical centre",
@@ -631,7 +702,7 @@ class AlignTab(Tab):
             "Moves each existing top anchor sideways to the optical centre in the preview master only.",
             masters=lambda: [self.studio.master] if self.studio.master else None,
         )
-        self.layout.addLayout(optical)
+        box.addLayout(optical)
 
     def use_italic_angle(self) -> float:
         angle = self.guard(self.studio.italic_angle)
@@ -680,6 +751,8 @@ class RenameTab(Tab):
 
     def controls(self) -> None:
         owner = self.widget
+        self.operation_box("Rename anchors, or list their names and delete the ticked ones.")
+        box = self.block("Rename")
         rename = QtGui.QHBoxLayout()
         self.find = row(
             owner,
@@ -702,11 +775,11 @@ class RenameTab(Tab):
             False,
             help="Treat Find as a pattern. For example, ^top$ matches only the full name top.",
         )
-        self.layout.addLayout(rename)
+        box.addLayout(rename)
         actions = QtGui.QHBoxLayout()
         self.scope = row(
             owner,
-            actions,
+            self.page.inputs,
             "Scope",
             combo(owner, SCOPES),
             "List, rename or delete anchors in the listed glyphs or the whole font.",
@@ -719,7 +792,8 @@ class RenameTab(Tab):
             "Lists proposed names and conflicts in the chosen glyphs and masters.",
             "Renames matching anchors in the chosen glyphs and masters, keeping their positions.",
         )
-        self.layout.addLayout(actions)
+        box.addLayout(actions)
+        box = self.block("Delete")
         delete = QtGui.QHBoxLayout()
         button(
             owner,
@@ -736,7 +810,7 @@ class RenameTab(Tab):
             "Lists the anchors with ticked names that would be removed from the chosen layers.",
             "Deletes every anchor with a ticked name in the chosen glyphs and masters.",
         )
-        self.layout.addLayout(delete)
+        box.addLayout(delete)
         self.census_scope: tuple | None = None
         self.census_layers: dict[str, set[tuple[str, str, int]]] = {}
         self.census_list = QtGui.QListWidget(owner)
@@ -747,7 +821,7 @@ class RenameTab(Tab):
             "Tick the names to delete. Counts show layers with that name, with automatic layers counted separately.",
         )
         self.census_list.hide()
-        self.layout.addWidget(self.census_list, 1)
+        box.addWidget(self.census_list, 1)
         self.timer = QtCore.QTimer(owner)
         self.timer.setSingleShot(True)
         self.timer.setInterval(250)
@@ -760,7 +834,7 @@ class RenameTab(Tab):
             signal.connect(lambda *args: self.live_rename(typing=True))
         for signal in (self.regex.toggled, self.allow_bases.toggled):
             signal.connect(lambda *args: self.live_rename())
-        for signal in (self.all_masters.toggled, self.master_box.currentIndexChanged):
+        for signal in (self.all_masters.toggled, self.master_box.view.currentTextChanged):
             signal.connect(lambda *args: self.recount())
         self.scope.currentIndexChanged.connect(lambda *args: self._scope_changed())
 
@@ -802,6 +876,7 @@ class RenameTab(Tab):
             return
         self.timer.stop()
         self.rename_button.setEnabled(False)
+        self.studio.shell.update_actions()
         self.show_current([])
         whole = _get(self.scope.currentIndex) == 1
         if not whole and not self.names():
@@ -853,6 +928,7 @@ class RenameTab(Tab):
             self.studio.say(f"Cannot rename anchors in {name}: {reason}.")
         elif not any(r.blocked for r in rows):
             self.rename_button.setEnabled(self.targets.valid)
+        self.studio.shell.update_actions()
         return rows
 
     def _scope(self) -> tuple:
@@ -981,36 +1057,33 @@ class CleanupTab(Tab):
     CLEANUP = True
 
     def controls(self) -> None:
-        settings = QtGui.QHBoxLayout()
         self.scope = row(
             self.widget,
-            settings,
+            self.page.inputs,
             "Scope",
             combo(self.widget, SCOPES),
             "Mark clean-up uses every master of the listed glyphs or the whole font.",
         )
-        button(
-            self.widget,
-            settings,
-            "Open duplicate finder",
-            self.open_duplicates,
-            "Opens the complete duplicate finder with its own whole-font or opening-selection scope, "
-            "automatic-layer findings, protected-layer skips and checked one-step fix.",
-        )
-        self.layout.addLayout(settings)
-        extra = QtGui.QHBoxLayout()
-        self.layout.addWidget(
-            QtGui.QLabel(
-                "Marks with _top lose bottom. Marks with _bottom lose top.", self.widget
+        holder = QtGui.QHBoxLayout()
+        self.layout.addLayout(holder)
+        self.more.append(
+            button(
+                self.widget,
+                holder,
+                "Open duplicate finder",
+                self.open_duplicates,
+                "Opens the complete duplicate finder with its own whole-font or opening-selection scope, "
+                "automatic-layer findings, protected-layer skips and checked one-step fix.",
             )
         )
+        extra = QtGui.QHBoxLayout()
         self.pair(
             extra,
             "mark clean-up",
             self.studio.extraneous_planner,
             "remove extraneous anchors",
             "Lists bottom anchors on layers with _top and top anchors on layers with _bottom in every master.",
-            "Removes bottom where _top exists and top where _bottom exists in every master of the chosen glyphs.",
+            "Marks with _top lose bottom and marks with _bottom lose top, in every master of the chosen glyphs.",
             caption="Clean up marks",
             masters=lambda: list(self.studio.masters) or None,
         )
@@ -1040,11 +1113,29 @@ class OverlaysTab(Tab):
         super().__init__(studio)
         self.table.widget.hide()
 
+    def bind(self) -> None:
+        """Read only: one main button that runs the chosen view; no Preview or Apply."""
+        self.studio.shell.set_actions(
+            self.widget,
+            refresh=self.studio.reload,
+            more=self.more,
+            replaces=self.views_buttons,
+            primary=self.show_button,
+        )
+
+    def choose(self) -> None:
+        for index, box in enumerate(self.blocks):
+            box.setVisible(index == self.operation_index())
+
     def controls(self) -> None:
         self.clouds: dict[str, Any] = {}
         self.cloud_anchor = ""
         self.cloud_source: tuple | None = None
         owner = self.widget
+        self.operation_box(
+            "Choose what to show: one anchor on all outlines, stacked anchors or a list of all anchors."
+        )
+        box = self.block("Anchor cloud")
         cloud = QtGui.QHBoxLayout()
         self.anchor = row(
             owner,
@@ -1053,7 +1144,7 @@ class OverlaysTab(Tab):
             combo(owner, [CLOUD_DEFAULT], self._anchor_changed),
             "Choose an anchor ranked by its frequency across the listed glyphs and every master.",
         )
-        button(
+        show_cloud = button(
             owner,
             cloud,
             "Show cloud",
@@ -1061,14 +1152,20 @@ class OverlaysTab(Tab):
             "Superimposes outlines and marks the named anchor on the preview master. "
             "The table lists its positions in every master.",
         )
-        button(
+        self.layout_cloud = box
+        box.addLayout(cloud)
+        box = self.block("Stacked anchors")
+        rings = QtGui.QHBoxLayout()
+        anchors = self.block("Anchor list")
+        listing = QtGui.QHBoxLayout()
+        anchors.addLayout(listing)
+        list_anchors = button(
             owner,
-            cloud,
+            listing,
             "List anchors",
             self.list_anchors,
             "Lists all anchors of the listed glyphs in every master, with coordinates in font units.",
         )
-        self.layout.addLayout(cloud)
         from fontlabapp.core.scripting import anchors_api, anchors_view_types
 
         self.cloud_api = anchors_api()
@@ -1083,7 +1180,6 @@ class OverlaysTab(Tab):
             "Ranges use rounded font-unit positions.",
         )
         self.layout.addWidget(self.cloud_view, 1)
-        rings = QtGui.QHBoxLayout()
         self.size = row(
             owner,
             rings,
@@ -1092,7 +1188,7 @@ class OverlaysTab(Tab):
             "Sets the spacing between rings in font units. Choose Show rings to see the new size.",
         )
         self.size.setCurrentIndex(1)
-        button(
+        show_rings = button(
             owner,
             rings,
             "Show rings",
@@ -1100,24 +1196,33 @@ class OverlaysTab(Tab):
             "Lists stacked anchors in the preview master and draws rings on the first glyph. "
             "Anchors stack when both coordinates differ by less than one font unit.",
         )
-        button(
+        live = button(
             owner,
             rings,
             "Open live rings",
             self.open_live_rings,
             "Opens the live Glyph-window overlay across every occurrence and tool, with automatic refresh and counts.",
         )
-        button(
+        clear = button(
             owner,
             rings,
             "Clear overlay",
             self.clear,
             "Removes the cloud or rings and anchor highlights from the preview. The tables stay unchanged.",
         )
-        self.layout.addLayout(rings)
-        self.summary = QtGui.QLabel("", owner)
-        self.summary.setWordWrap(True)
-        self.layout.addWidget(self.summary)
+        box.addLayout(rings)
+        self.views_buttons = [show_cloud, show_rings, list_anchors]
+        holder = QtGui.QHBoxLayout()
+        self.layout.addLayout(holder)
+        self.show_button = button(
+            owner,
+            holder,
+            "Show",
+            lambda: self.views_buttons[self.operation_index()].click(),
+            "Shows the chosen view: the anchor cloud, the stacked anchor rings or the anchor list.",
+        )
+        self.more = [live, clear, self.show_button]
+        self.summary = note(owner, self.layout)
         self.anchor_table = fontui.glyph_table(list(ANCHOR_COLUMNS), owner)
         set_help(
             self.anchor_table.view,

@@ -17,7 +17,7 @@ from PythonQt import QtCore, QtGui
 
 from fontlabapp.qt.help import set_help
 
-from .._kerning_ui import button, get, line_edit
+from .._kerning_ui import button, get, line_edit, row
 from ._shared import AuditPanel, backends, clear_button, hline, plural
 
 
@@ -38,7 +38,14 @@ class WhereUsedPanel(AuditPanel):
         clear_button(
             self.search, "Clears the base glyph name and its list of composites."
         )
-        self.layout.addWidget(self.search)
+        row(
+            self.widget,
+            self.page.inputs,
+            "Base glyph",
+            self.search,
+            "Type a glyph name or choose a suggestion to find composites that use it in any master.",
+        )
+        self.page.inputs.addStretch(1)
         self.grid = self.table(["Composite", "Masters", "Layers"], self.row_chosen)
         self.grid.filter_box.hide()  # the search box is the original filter
         set_help(
@@ -56,6 +63,7 @@ class WhereUsedPanel(AuditPanel):
             help="Selects every composite listed for this base glyph in the Font window.",
         )
         self.select_button.setEnabled(False)
+        self.bar_buttons = (self.select_button,)
 
     def scan(self, api: Any) -> Any:
         return api.usage_index(self.package, self.names, self.masters)

@@ -15,7 +15,7 @@ from typing import Any
 
 from fontlabapp.qt.help import set_help
 
-from .._kerning_ui import button, clipboard, combo, get, line_edit
+from .._kerning_ui import button, clipboard, combo, get, line_edit, row
 from ._shared import AuditPanel, backends, clear_button, hline
 from .graph import graph_button
 
@@ -46,9 +46,17 @@ class CompositesPanel(AuditPanel):
             help="Lists composites in the current master or in all masters of the font. "
             "Copy CSV uses the same masters.",
         )
-        bar = hline(self.layout)
-        bar.addWidget(self.filter, 1)
-        bar.addWidget(self.scope)
+        line = hline(self.page.inputs)
+        row(
+            self.widget,
+            line,
+            "Masters",
+            self.scope,
+            "Lists composites in the current master or in all masters of the font. "
+            "Copy CSV uses the same masters.",
+        )
+        self.page.inputs.addStretch(1)
+        self.layout.addWidget(self.filter)
         self.grid = self.table(columns, self.row_chosen)
         self.grid.filter_box.hide()  # the original filter (scope + "auto") replaces it
         set_help(
@@ -70,6 +78,7 @@ class CompositesPanel(AuditPanel):
         )
         self.open_button = graph_button(self, buttons)
         self.copy_button.setEnabled(False)
+        self.bar_buttons = (self.open_button, self.copy_button)
 
     # original calculations ----------------------------------------------------
     def matches(self, values: Any) -> Any:

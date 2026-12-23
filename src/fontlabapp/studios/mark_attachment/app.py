@@ -7,6 +7,7 @@ from typing import Any
 from fontlabapp.qt.help import set_help
 
 from .. import _kerning_app
+from .._kerning_ui import get
 from . import APP, register_tabs
 
 
@@ -32,6 +33,24 @@ def show(
         "Apache-2.0. See the package NOTICE and source files for individual licences."
     )
     panels = {view.__self__.widget: view.__self__ for view in shell.kerning_tool.views}
+
+    for widget, panel in panels.items():
+        if hasattr(panel, "sample_button"):  # Save sample belongs to the bar
+            shell.set_actions(
+                widget,
+                refresh=shell.kerning_tool.reload,
+                apply=panel.apply,
+                ready=panel.ready,
+                apply_label=panel.ACTION,
+                replaces=panel.footer_twins,
+                more=(panel.sample_button,),
+            )
+            # The window is shown: the bar does not give a late button its font.
+            panel.sample_button.setFont(get(shell.refresh_button.font))
+        elif not hasattr(panel, "apply"):  # a read-only tab
+            shell.set_actions(
+                widget, refresh=shell.kerning_tool.reload, primary="refresh"
+            )
 
     def action_help(index: int) -> None:
         panel = panels.get(shell.tabs.widget(index))

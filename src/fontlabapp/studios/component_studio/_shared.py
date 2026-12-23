@@ -27,7 +27,7 @@ from fontlabapp.qt.help import set_help
 
 from .._kerning import NO_FONT, Tool
 from .._kerning_ui import SCOPE_HELP, Panel, button, combo, get, row
-from .._kerning_ui import label as text_label
+from .._tool_page import SelectionInput, TabText
 
 APP = "Component Studio"
 STALE = "The glyphs changed since the preview. Press Refresh."
@@ -142,6 +142,9 @@ class ComponentPanel(Panel):
     HEADERS: tuple[str, ...] = ("Glyph · master", "Component", "Becomes")
     #: The original's master scope default: 0 current master, 1 all masters.
     SCOPE = 0
+    #: The tab works on glyphs and lists them at the left.
+    USES_SELECTION = True
+    selection: Any = None
 
     def __init__(self, tool: Tool) -> None:
         super().__init__(tool)
@@ -153,6 +156,14 @@ class ComponentPanel(Panel):
         self.current_master = ""
         self.glyphs: list[Any] = []
         self.facts = history.auto_facts(())
+        if self.USES_SELECTION:
+            self.selection = SelectionInput(
+                self.widget,
+                read=self.contain(self.refresh),
+                on_current=self.show_name,
+            )
+            self.page.inputs.addWidget(self.page.embed(self.selection), 2)
+            self.page.inputs.addWidget(self.subtitle)
         form = QtGui.QVBoxLayout()
         self.layout.addLayout(form)
         self.form = form
@@ -171,7 +182,7 @@ class ComponentPanel(Panel):
             self.TABLE_HELP + " Choose a row to preview its glyph and master. "
             f"The table shows the first {MAX_ROWS} rows. Apply changes all eligible rows.",
         )
-        self.count = text_label(self.widget, self.layout)
+        self.count = TabText(self.tool.shell, self.widget)
         self.apply_button = button(
             self.widget, self.layout, self.ACTION, self.apply, self.APPLY_HELP
         )
@@ -185,6 +196,11 @@ class ComponentPanel(Panel):
         self.ready = True
 
     # controls ----------------------------------------------------------------
+    def show_name(self, name: str) -> None:
+        """A click in the glyph list: show that glyph on the font's master."""
+        if self.tool.preview is not None:
+            self.tool.preview.load(name, self.current_master or None)
+
     def scope_box(
         self, layout: Any, *, plain: bool = False, title: str = "Masters"
     ) -> Any:
@@ -335,6 +351,8 @@ class ComponentPanel(Panel):
         if self.package is not None:
             self.glyphs = find_glyphs(self.package, self.glyph_names())
             self.facts = history.scan_auto_facts(self.package)
+        if self.selection is not None:
+            self.selection.set_names(glyph.name for glyph in self.glyphs)
         self.on_reload()
         self.replan()
 
@@ -343,6 +361,8 @@ class ComponentPanel(Panel):
         if not self.ready:
             return
         self.subtitle.setText(self.intro())
+        if self.selection is not None and self.glyphs:
+            self.subtitle.hide()  # the list at the left says the same
         plan, problem = backends().components.Plan(), ""
         if self.package is not None and self.glyphs:
             plan, problem = self.make_plan(self.package, self.glyphs, self.facts)

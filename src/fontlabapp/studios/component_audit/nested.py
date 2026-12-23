@@ -25,7 +25,7 @@ import fontlabapp.core.scripting as scripting  # noqa: PLR0402 - the package __g
 
 from .._kerning_ui import combo, get, row
 from ..component_studio import _shared as studio_shared
-from ._shared import hline, label
+from ._shared import label
 
 #: The original's module name, read by the verbatim function below.
 component_writer = studio_shared.Modules("components")
@@ -92,16 +92,15 @@ class NestedPanel(studio_shared.ComponentPanel):
         self.glyph_scope = combo(
             self.widget, ["Selected glyphs", "Whole font"], self.contain(self.refresh)
         )
-        line = hline(form)
         row(
             self.widget,
-            line,
+            self.page.inputs,
             "Glyphs",
             self.glyph_scope,
             "Look for nested components in the Font window selection or across the whole font. "
             "Unnest works on all matching glyphs in this group.",
         )
-        self.scope_box(line)
+        self.scope_box(self.page.inputs)
 
     def glyph_names(self) -> list[str]:
         if get(self.glyph_scope.currentIndex) == 1:

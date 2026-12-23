@@ -6,7 +6,7 @@ from typing import Any
 
 import fontlabapp.fontui as fontui
 from fontlabapp.qt.help import set_help
-from fontlabapp.studios import TabSpec, tabs
+from fontlabapp.studios import tabs
 
 from .._kerning import Tool
 from . import APP, register_tabs
@@ -54,38 +54,17 @@ def show(
 
 
 def _add_tabs(shell: Any, tool: Tool) -> None:
-    """Keep both position editors alive and route the footer to the visible one."""
-    from PythonQt import QtGui
-
-    from .._kerning_ui import combo, get, row
+    """One tab for each task; the action bar follows the visible one."""
+    from .._kerning_ui import get
     from ._shared import SHOWN_NAMES
+    from .build import BuildPanel
+    from .offsets import OffsetsPanel
 
-    position = QtGui.QWidget()
-    layout = QtGui.QVBoxLayout(position)
-    mode = row(
-        position,
-        layout,
-        "Position",
-        combo(position, ["Copy offsets", "Set locations"]),
-        "Copy component positions between masters, or change which variation of a base glyph a component uses.",
-    )
-    stack = QtGui.QStackedWidget(position)
-    layout.addWidget(stack)
     for spec in tabs(APP):
-        if spec.title in ("Offsets", "Locations"):
-            panel = spec.build(shell)
-            panel.layout().setContentsMargins(0, 0, 0, 0)
-            stack.addWidget(panel)
-            if spec.title == "Offsets":
-                shell.add_tab(TabSpec("Position", lambda _: position))
-        else:
-            page = shell.add_tab(spec)
-            if spec.title == "Build":
-                recipes = page
-
+        shell.add_tab(spec)
     pages = {view.__self__.widget: view.__self__ for view in tool.views}
-    build = pages[recipes]
-    offsets = pages[stack.widget(0)]
+    build = next(p for p in pages.values() if isinstance(p, BuildPanel))
+    offsets = next(p for p in pages.values() if isinstance(p, OffsetsPanel))
 
     def refresh(*, opening: bool = False) -> None:
         tool.reload()
@@ -99,30 +78,27 @@ def _add_tabs(shell: Any, tool: Tool) -> None:
             return
         build.dump()
 
-    for panel in pages.values():
-        panel.apply_button.hide()
-
-    def activate(*args: Any) -> None:
-        page = get(shell.tabs.currentWidget)
-        stack.setCurrentIndex(get(mode.currentIndex))
-        panel = pages.get(get(stack.currentWidget) if page == position else page)
-        if panel is None:
-            set_help(
-                shell.apply_button,
-                "Apply Changes",
-                "Choose a task tab to change components.",
-            )
-            return
-        if panel is offsets and offsets.defer_large:
-            offsets.defer_large = False
-            offsets.contain(offsets.replan)()
+    for widget, panel in pages.items():
+        more = (
+            (panel.show_button, panel.check_button) if panel is build else ()
+        )
         shell.set_actions(
-            page,
+            widget,
             refresh=refresh,
             apply=panel.apply,
             ready=panel.can_apply,
             apply_label=panel.ACTION,
+            replaces=panel.footer_twins,
+            more=more,
         )
+
+    def activate(*args: Any) -> None:
+        panel = pages.get(get(shell.tabs.currentWidget))
+        if panel is None:
+            return
+        if panel is offsets and offsets.defer_large:
+            offsets.defer_large = False
+            offsets.contain(offsets.replan)()
         set_help(shell.apply_button, panel.ACTION, panel.APPLY_HELP)
 
     set_help(
@@ -132,7 +108,6 @@ def _add_tabs(shell: Any, tool: Tool) -> None:
         "discards location edits you have not applied.",
     )
     shell.connect(shell.tabs.currentChanged, activate)
-    shell.connect(mode.currentIndexChanged, activate)
     activate()
     refresh(opening=True)
 

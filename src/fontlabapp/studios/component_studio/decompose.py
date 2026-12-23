@@ -266,7 +266,7 @@ class DecomposePanel(_shared.ComponentPanel):
             "All and Serif decompose one level in the current master by default. "
             "Serif matches names starting with Serif. Named flattens every level and defaults to all masters.",
         )
-        self.scope_box(scope)
+        self.scope_box(self.page.inputs)
         self.source_edit = line_edit(
             self.widget, "", "Exact component source name", self.contain(self.replan)
         )

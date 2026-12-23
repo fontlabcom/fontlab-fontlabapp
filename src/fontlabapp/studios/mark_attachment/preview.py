@@ -18,7 +18,8 @@ from fontlabapp.core.scripting import anchors_view_types
 from fontlabapp.qt.help import set_help
 
 from .._kerning import ERRORS, Tool
-from .._kerning_ui import Panel, combo, get, label, row
+from .._kerning_ui import Panel, combo, get, row
+from .._tool_page import TabText
 from . import _shared
 
 
@@ -38,8 +39,7 @@ class MarkPreviewPanel(Panel):
             "Shows the mark on the base in each master. The offsets are in font units. "
             "Previewing leaves both glyphs unchanged.",
         )
-        line = QtGui.QHBoxLayout()
-        self.layout.addLayout(line)
+        line = self.page.inputs
         self.base = row(
             self.widget,
             line,
@@ -64,7 +64,8 @@ class MarkPreviewPanel(Panel):
             "Choose a pair shared by the two glyphs on the current master. "
             "The preview lines up the two anchors in each master.",
         )
-        self.status = label(self.widget, self.layout)
+        line.addStretch(1)
+        self.status = TabText(tool.shell, self.widget)
         self.bases: list[str] = []
         self.marks: list[str] = []
         self.offsets: dict[str, Any] = {}

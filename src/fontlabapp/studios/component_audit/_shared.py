@@ -24,7 +24,8 @@ from fontlabapp.core.scripting import component_audit_backends
 from fontlabapp.qt.help import set_help
 
 from .._kerning import NO_FONT, Tool
-from .._kerning_ui import Panel, label as text_label
+from .._kerning_ui import Panel
+from .._tool_page import TabText
 
 APP = "Component Audit"
 #: The original inspectors' stale-source refusals, verbatim.
@@ -79,6 +80,8 @@ class AuditPanel(Panel):
     """
 
     CHANGED = ""
+    #: Buttons for the action bar; the last one is the tab's main action.
+    bar_buttons: tuple[Any, ...] = ()
 
     def __init__(self, tool: Tool) -> None:
         super().__init__(tool)
@@ -90,7 +93,7 @@ class AuditPanel(Panel):
         self.source: Any = None
         self.result: Any = None
         self.build_controls()
-        self.status = text_label(self.widget, self.layout)
+        self.status = TabText(tool.shell, self.widget)
 
     def build_controls(self) -> None:  # pragma: no cover - overridden
         pass

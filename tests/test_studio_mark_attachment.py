@@ -1219,3 +1219,14 @@ def test_demo_when_run_then_opens_studio_or_says_why(monkeypatch, studio_qt):  #
     stub_natives(monkeypatch, fontlabapp, lambda name: NS(QtGui=NS(QMessageBox=NS(Ok=1)), MainWindow=lambda: None))  # fmt: skip
     runpy.run_path(str(DEMO), run_name="__main__")
     assert shown == ["Mark Attachment did not open: no font"]
+
+
+def test_window_when_opened_then_three_tabs_have_inputs_and_hidden_apply(opened):
+    app = opened(selection=("aacute", "beh.init"))
+    shell = app.shell
+    views = [view.__self__ for view in shell.kerning_tool.views]
+    assert len(views) == 3
+    for panel in views:
+        assert sorted(panel.page.areas) == ["inputs", "process"], type(panel).__name__
+        for twin in getattr(panel, "footer_twins", ()):
+            assert twin.isHidden(), type(panel).__name__

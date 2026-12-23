@@ -1461,3 +1461,33 @@ def test_show_when_assembly_fails_then_shell_closed_and_error_raised(monkeypatch
     with pytest.raises(RuntimeError, match="no preview"):
         at_app.show(package=lambda: None, font=lambda: None, preview=broken)
     assert closed == [True]
+
+
+def test_window_when_opened_then_glyphs_left_settings_middle_and_bar_applies(opened):
+    app = opened()
+    areas = {title: sorted(panel.page.areas) for title, panel in app.panels.items()}
+    assert areas.pop("Between fonts") == ["extras", "inputs", "process"]
+    assert areas.pop("From components") == ["process"]  # always the whole font
+    assert set(map(tuple, areas.values())) == {("inputs", "process")}, areas
+    for title, panel in app.panels.items():
+        assert panel.apply_button.isHidden(), title
+    selection = app.panels["Between masters"].selection
+    assert [selection.view.item(i).text() for i in range(selection.view.count())] == [
+        "m",
+        "h",
+    ]
+
+
+def test_fonts_when_refreshed_outside_a_slot_then_bar_copy_follows_the_plan(
+    opened, monkeypatch
+):
+    snapshot = {}
+    result = {"anchors": 1, "layers": 1, "skipped": (), "zero_advance": ()}
+    setup, snap, _ = fonts_setup(monkeypatch, snapshot, result)
+    snapshot["value"] = snap()
+    app = opened(setup=setup)
+    panel = app.panels["Between fonts"]
+    app.shell.tabs.setCurrentIndex(2)
+    panel.refresh()
+    assert panel.apply_button.isEnabled()
+    assert app.shell.apply_button.isEnabled()

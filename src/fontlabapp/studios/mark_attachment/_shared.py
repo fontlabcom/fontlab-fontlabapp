@@ -23,7 +23,7 @@ from fontlabapp.qt.help import set_help
 
 from .._kerning import NO_FONT, Tool
 from .._kerning_ui import Panel, button, get
-from .._kerning_ui import label as text_label
+from .._tool_page import SelectionInput, TabText
 
 APP = "Mark Attachment"
 STALE = "The glyphs changed since the preview. Press Refresh."
@@ -208,6 +208,13 @@ class PlanPanel(Panel):
     def __init__(self, tool: Tool) -> None:
         super().__init__(tool)
         self.built = False  # option slots fire while the controls are built
+        self.selection = SelectionInput(
+            self.widget,
+            read=self.contain(self.reload_view),
+            on_current=lambda name: self.row_chosen(name, self.tool.current),
+        )
+        self.page.inputs.addWidget(self.page.embed(self.selection), 2)
+        self.page.inputs.addWidget(self.subtitle)
         form = QtGui.QVBoxLayout()
         self.layout.addLayout(form)
         self.form = form
@@ -221,7 +228,7 @@ class PlanPanel(Panel):
             "Shows only rows containing the text you type. Clear Filter before Apply.",
         )
         self.grid.connect(self.grid.filter_box.textChanged, lambda *args: self.sync())
-        self.count = text_label(self.widget, self.layout)
+        self.count = TabText(tool.shell, self.widget)
         buttons = QtGui.QHBoxLayout()
         self.layout.addLayout(buttons)
         self.footer_twins = [
@@ -289,6 +296,7 @@ class PlanPanel(Panel):
         masters = self.masters()
         self.glyphs = glyphs
         self.subtitle.setText(self.intro())
+        self.subtitle.hide()  # the list at the left says the same
         planner = self.planner(glyphs, masters)
         return dry_run(
             getattr(backends(), self.WRITER), tool.package, glyphs, masters, planner
@@ -305,7 +313,10 @@ class PlanPanel(Panel):
         if not self.built:
             return
         self.clear()
-        dry = self.plan()
+        try:
+            dry = self.plan()
+        finally:
+            self.selection.set_names(glyph.name for glyph in self.glyphs)
         if dry is None:
             return
         self.dry = dry

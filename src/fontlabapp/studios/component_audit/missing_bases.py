@@ -43,6 +43,7 @@ class MissingBasesPanel(AuditPanel):
             help="Selects all affected composites in the Font window, including rows hidden by the filter.",
         )
         self.select_button.setEnabled(False)
+        self.bar_buttons = (self.select_button,)
 
     def scan(self, api: Any) -> Any:
         return api.missing(self.package, self.names, self.masters)

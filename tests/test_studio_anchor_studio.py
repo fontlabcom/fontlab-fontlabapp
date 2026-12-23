@@ -1057,7 +1057,9 @@ def tab(ss, index):
 def click(t, text):
     from PySide6.QtWidgets import QPushButton
 
-    button = next(b for b in t.widget.findChildren(QPushButton) if b.text() == text)
+    # A button is in the tab, or in the action bar at the bottom of the window.
+    buttons = [*t.widget.findChildren(QPushButton), *t.studio.shell.widget.findChildren(QPushButton)]
+    button = next(b for b in buttons if b.text() == text)
     button.click()
 
 
@@ -1116,8 +1118,9 @@ def test_show_when_built_then_five_tabs_and_master_notes(ss):
         "Overlays",
     )
     assert len(ss.studio.views) == 5 and ss.shell.preview is ss.preview
-    assert tab(ss, 0).write_note.text() == "Regular unless All masters is on."
-    assert tab(ss, 4).write_note.text() == "Preview only · Regular"
+    for index in (0, 4):
+        panel = tab(ss, index)
+        assert panel.master_box.current() == "Regular" and not panel.write_note.text()
     assert ss.studios.studio_for(ss.shell) is ss.studio
 
 
@@ -1345,7 +1348,7 @@ def test_apply_when_inactive_tab_has_unknown_glyph_then_keep_write_status(ss):
     assert other.write_note.text() == "Glyph NOT_IN_FONT is not in the font."
     assert not other.table.rows
     click(other, "Use font selection")
-    assert other.write_note.text() == "Regular unless All masters is on."
+    assert other.write_note.text() == "" and other.master_box.current() == "Regular"
 
 
 def test_tabs_when_master_or_row_chosen_then_preview_follows(ss):
@@ -1353,7 +1356,7 @@ def test_tabs_when_master_or_row_chosen_then_preview_follows(ss):
     replace_text(t.glyphs_field, "A")
     t.master_box.setCurrentIndex(1)
     assert ss.studio.master == "Bold" and ("load", "A", "Bold") in ss.preview.calls
-    assert t.write_note.text() == "Bold unless All masters is on."
+    assert t.master_box.current() == "Bold"
     assert t.table.rows[0].values == ("Bold", "top", "290, 700", "", "")
     t.row_chosen("O", "Regular")
     assert ss.studio.master == "Regular" and ss.preview.calls[-1] == (
@@ -1937,10 +1940,9 @@ def test_base_opt_in_warns_about_undo(ss):
 
 
 def test_anchor_write_help_limits_undo_promise(ss):
-    from PySide6.QtWidgets import QPushButton
-
-    buttons = tab(ss, 0).widget.findChildren(QPushButton)
-    assert any("Undo cannot restore" in b.statusTip() for b in buttons)
+    ss.shell.tabs.setCurrentIndex(0)
+    assert ss.shell.apply_button.text() == "Place anchors"
+    assert "Undo cannot restore" in ss.shell.apply_button.statusTip()
 
 
 def test_round_when_link_moves_unselected_pin_to_origin_then_warn(qt_anchor):
@@ -1996,3 +1998,36 @@ def test_cloud_when_repainted_then_no_anchor_or_outline_is_read(ss, monkeypatch)
     with pytest.raises(ValueError, match="changed"):
         t.cloud_view.before_draw()
     assert not t.cloud_view.panels and reads == [1]
+
+
+def test_window_when_built_then_areas_and_no_tab_buttons_for_bar_actions(ss):
+    from fontlabapp.qt.help import missing_help
+
+    for index in range(5):
+        panel = tab(ss, index)
+        ss.shell.tabs.setCurrentIndex(index)
+        assert missing_help(ss.shell.widget) == []
+        assert sorted(panel.page.areas) == (
+            ["extras", "inputs", "process"] if panel.WRITES else ["inputs", "process"]
+        )
+        assert all(b.isHidden() for op in panel.operations for b in op[1:])
+
+
+def test_action_combo_when_changed_then_bar_runs_that_operation(ss):
+    align = tab(ss, 1)
+    ss.shell.tabs.setCurrentIndex(1)
+    assert ss.shell.apply_button.text() == "Centre anchors"
+    align.chooser.setCurrentIndex(2)
+    assert ss.shell.apply_button.text() == "Round anchors"
+    assert ss.shell.apply_button.statusTip().startswith("**Round anchors**")
+    ss.shell.preview_button.click()
+    assert align.accepted_action == "round anchors" and ss.commits == []
+
+
+def test_bar_apply_when_glyph_list_is_invalid_then_disabled_like_the_old_button(ss):
+    place = tab(ss, 0)
+    ss.shell.tabs.setCurrentIndex(0)
+    assert ss.shell.apply_button.isEnabled()
+    assert not place.targets.load(["two words"])  # a name the field cannot keep
+    assert not place.current_operation()[2].isEnabled()
+    assert not ss.shell.apply_button.isEnabled()

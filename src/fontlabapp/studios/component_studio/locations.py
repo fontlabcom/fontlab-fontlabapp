@@ -314,9 +314,8 @@ class LocationsPanel(_shared.ComponentPanel):
             "Set changes only edited rows. Reset makes every matching component use the layer "
             "with the same name as its master, even in rows you have not edited.",
         )
-        self.scope_box(options)
-        targets = QtGui.QHBoxLayout()
-        form.addLayout(targets)
+        self.scope_box(self.page.inputs)
+        targets = self.page.inputs
         self.target_box = combo(
             self.widget, ["Selected", "All in selection"], self.contain(self.replan)
         )

@@ -224,6 +224,7 @@ class BuildPanel(_shared.ComponentPanel):
     """Recipe text, master scope and the replace option; one row per target layer."""
 
     ACTION, UNDO = "Build", "add master layers"
+    USES_SELECTION = False  # the recipes name the glyphs
     TABLE_HELP = (
         "Review the recipe check for each target glyph and master before building."
     )
@@ -253,7 +254,8 @@ class BuildPanel(_shared.ComponentPanel):
         form.addWidget(self.recipes)
         options = QtGui.QHBoxLayout()
         form.addLayout(options)
-        self.scope_box(options)
+        self.scope_box(self.page.inputs)
+        self.page.inputs.addStretch(1)
         self.replace = check(
             self.widget,
             options,
@@ -263,7 +265,7 @@ class BuildPanel(_shared.ComponentPanel):
             "Allows Build to replace existing target layers in the chosen masters. "
             "Leave this off to protect their contents.",
         )
-        button(
+        self.check_button = button(
             self.widget,
             options,
             "Check",
@@ -284,19 +286,17 @@ class BuildPanel(_shared.ComponentPanel):
             "Copy component names in drawing order, without offsets or transformations. "
             "The glyph name comes last here and must come first in a Build recipe.",
         )
-        self.dumped.setMaximumHeight(90)
-        form.addWidget(self.dumped)
-        selection = QtGui.QHBoxLayout()
-        form.addLayout(selection)
-        button(
+        extras = self.page.extras
+        extras.addWidget(self.dumped, 1)
+        self.show_button = button(
             self.widget,
-            selection,
+            extras,
             "Show selection",
             self.contain(self.dump),
             "Lists components of the selected layers in the Font or Glyph window. "
             "Layers without components are omitted. Your recipes above stay unchanged.",
         )
-        self.dump_status = text_label(self.widget, selection, "")
+        self.dump_status = text_label(self.widget, extras, "")
 
     def replacing(self) -> bool:
         return bool(get(self.replace.isChecked))

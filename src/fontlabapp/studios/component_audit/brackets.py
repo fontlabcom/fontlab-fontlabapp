@@ -52,6 +52,7 @@ class BracketsPanel(AuditPanel):
             help="Opens the bracket-layer glyphs and all component dependants in a new Glyph tab.",
         )
         self.report: Any = None
+        self.bar_buttons = (self.proof_button,)
 
     def open_proof(self) -> None:
         def run() -> None:

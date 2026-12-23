@@ -464,9 +464,15 @@ def test_show_when_opened_then_every_tab_has_help_and_selection(opened):
         "Build",
         "Replace",
         "Decompose",
-        "Position",
+        "Offsets",
+        "Locations",
         "Locks",
     ]
+    for panel in app.panels.values():
+        assert panel.apply_button.isHidden(), "no tab has its own Apply button"
+    assert sorted(app.panels["Build"].page.areas) == ["extras", "inputs", "process"]
+    for name in ("Replace", "Decompose", "Offsets", "Locations", "Locks"):
+        assert sorted(app.panels[name].page.areas) == ["inputs", "process"], name
     assert app.panels["Build"].dumped.toPlainText() == "A+acute=Aacute\n"
     assert "Undo" in app.shell.apply_button.statusTip()
     for i in range(tabs.count()):
@@ -505,7 +511,7 @@ def test_open_when_large_selection_then_defer_recipe_capture_until_requested(
     panel = app.panels["Build"]
     assert calls == [] and not panel.dumped.toPlainText()
     assert "Show selection" in panel.dump_status.text()
-    buttons = panel.widget.findChildren(qt().QtGui.QPushButton)
+    buttons = app.shell.widget.findChildren(qt().QtGui.QPushButton)
     next(button for button in buttons if button.text() == "Show selection").click()
     assert calls == ["dump"]
     assert panel.dumped.toPlainText().splitlines() == [f"A={name}" for name in names]
@@ -539,7 +545,7 @@ def test_selection_read_failure_does_not_prevent_build_or_clear_recipes(
     assert panel.dump_status.text() == "Cannot read selected layers."
     assert panel.recipes.toPlainText() == build.EXAMPLE
     assert builds(app) == []
-    buttons = panel.widget.findChildren(qt().QtGui.QPushButton)
+    buttons = app.shell.widget.findChildren(qt().QtGui.QPushButton)
     next(button for button in buttons if button.text() == "Check").click()
     assert app.shell.apply_button.isEnabled()
 
@@ -548,15 +554,13 @@ def test_position_when_switching_then_footer_acts_only_on_visible_panel(opened):
     app = opened(selection=("Aacute",))
     shell = app.shell
     shell.tabs.setCurrentIndex(3)
-    mode = shell.tabs.currentWidget().findChildren(qt().QtGui.QComboBox)
-    switch = next(box for box in mode if box.currentText() == "Copy offsets")
     assert shell.apply_button.text() == "Copy" and shell.apply_button.isEnabled()
-    switch.setCurrentIndex(1)
+    shell.tabs.setCurrentIndex(4)
     assert not shell.apply_button.isEnabled()
     app.panels["Locations"].axis_table.item(1, 0).setText("650")
-    switch.setCurrentIndex(0)
+    shell.tabs.setCurrentIndex(3)
     assert shell.apply_button.text() == "Copy"
-    switch.setCurrentIndex(1)
+    shell.tabs.setCurrentIndex(4)
     assert "location" in shell.apply_button.statusTip()
     shell.apply_button.click()
     assert [call[0] for call in app.history.calls] == [

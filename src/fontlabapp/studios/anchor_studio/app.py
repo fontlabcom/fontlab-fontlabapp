@@ -35,6 +35,7 @@ def show(parent: Any = None, *, package: Any = None, font: Any = None, preview: 
             shell.set_preview(studio.preview)
         for spec in tabs(APP):
             shell.add_tab(spec)
+        _follow_help(shell, studio)
         shell.set_about(
             "Anchor Studio — FontLab App contributors. Apache-2.0.\n"
             "Optical centre based on Simon Cozens’ GlyphsScripts (MIT, 2017).\n"
@@ -64,7 +65,11 @@ def _open_selection(studio: Studio) -> None:
     panels = [view.__self__ for view in studio.views]
     for panel in panels:
         panel.targets.load(names)
+        before = studio.status
         panel.settle()
+        if studio.status != before:  # a tab's own count belongs to that tab
+            studio.shell.set_status(studio.status, panel.widget)
+            studio.say(before)
     if not all(panel.targets.valid for panel in panels):
         return
     studio.show_glyph(names[0])
@@ -75,6 +80,19 @@ def _open_selection(studio: Studio) -> None:
         studio.say(f"Showing the first {LISTED_GLYPHS} glyphs. Actions use all {len(names)}.")
     elif not any(master == studio.master for _, master, *_ in anchors):
         studio.say("The selected glyphs have no anchors in this master.")
+
+
+def _follow_help(shell: Any, studio: Studio) -> None:
+    """The shared Preview and Apply buttons explain the operation of the shown tab."""
+    panels = [view.__self__ for view in studio.views]
+
+    def changed(*args: Any) -> None:
+        for panel in panels:
+            if panel.operations:
+                panel.action_help()
+
+    shell.connect(shell.tabs.currentChanged, changed)
+    changed()
 
 
 def _glyph_preview(shell: Any, studio: Studio) -> Any:

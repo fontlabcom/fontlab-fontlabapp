@@ -16,7 +16,8 @@ from PythonQt import QtGui
 from fontlabapp.core.scripting import _native_id
 from fontlabapp.qt.help import set_help
 
-from .._kerning_ui import CheckTable, check, combo, get, row
+from .._kerning_ui import check, combo, get, row
+from .._tool_page import MasterTicks
 from . import transfer
 from ._panel import SCALE_HELP, AnchorPanel
 
@@ -30,12 +31,13 @@ class MastersPanel(AnchorPanel):
         "Automatic layers are skipped. Coordinates round to whole font units."
     )
     UNDO = "mirror anchors"
+    USES_SELECTION = True
 
     def build_controls(self, form: Any) -> None:
         refresh = self.contain(self.refresh)
         self.source = row(
             self.widget,
-            form,
+            self.page.inputs,
             "From master",
             combo(self.widget, [], refresh),
             help="Use the anchors of each selected glyph in this master. "
@@ -54,13 +56,14 @@ class MastersPanel(AnchorPanel):
             refresh,
             help="Adds anchors by name without moving existing anchors in the ticked masters.",
         )
-        self.targets = CheckTable(self.widget, form, ["To masters"], refresh)
+        self.targets = MasterTicks(self.widget, title="To masters", on_change=refresh)
         set_help(
             self.targets.view,
             "To masters",
             "Tick the masters that should receive the selected glyphs’ anchors. "
             "The source master is always skipped.",
         )
+        self.page.inputs.addWidget(self.page.embed(self.targets))
         self.filled_for: tuple = ()
 
     def fill_masters(self) -> None:
@@ -77,8 +80,10 @@ class MastersPanel(AnchorPanel):
         if tool.current in tool.masters:
             self.source.setCurrentIndex(tool.masters.index(tool.current))
         self.source.blockSignals(False)
-        self.targets.set_rows(
-            [(m,) for m in tool.masters], [m != tool.current for m in tool.masters]
+        self.targets.set_masters(
+            tool.masters,
+            tool.current,
+            [m for m in tool.masters if m != tool.current],
         )
 
     def source_master(self) -> str:

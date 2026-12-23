@@ -241,8 +241,19 @@ def test_window_when_opened_then_every_tab_has_help_and_selection(opened):
     for index in range(shell.tabs.count()):
         shell.tabs.setCurrentIndex(index)
         assert missing_help(shell.widget) == [], shell.tabs.tabText(index)
-        assert shell.apply_button.text() == "Unnest"
-        assert shell.apply_button.isEnabled() == (shell.tabs.tabText(index) == "Nested")
+        title = shell.tabs.tabText(index)
+        panel = app.panels[title]
+        if title == "Nested":
+            assert shell.apply_button.text() == "Unnest"
+            assert shell.apply_button.isEnabled()
+            assert sorted(panel.page.areas) == ["inputs", "process"]
+        else:
+            assert shell.apply_button.isHidden() and not shell.apply_button.isEnabled()
+            assert sorted(panel.page.areas) == (
+                ["inputs", "process"] if title in ("Composites", "Where used") else ["process"]
+            )
+            for button in panel.bar_buttons:
+                assert not panel.widget.isAncestorOf(button), "actions sit in the bar"
     assert text(app.panels["Where used"].search) == "A"
     assert rows(app.panels["Where used"])
     nested = app.panels["Nested"]
