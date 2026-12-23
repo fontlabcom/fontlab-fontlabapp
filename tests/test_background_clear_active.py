@@ -81,3 +81,38 @@ def test_unreadable_nonempty_active_resolver_never_authorizes_a_write(
     with pytest.raises(ValueError, match="resolver"):
         backend.capture()
     assert not log
+
+
+@pytest.mark.parametrize("masters", [False, True])
+@pytest.mark.parametrize("protected", ["locked", "automatic", "locked background", "both"])
+def test_clear_protected_masters_before_history(monkeypatch, masters, protected):
+    from test_background_clear_capture import native_layer
+
+    backend, _, glyph, body, mask, aux, log, *_ = setup(monkeypatch)
+    second = native_layer(13, "mask.Bold", mask=True, service=True)
+    second.glyph = glyph
+    glyph.layers.append(second)
+    aux.name = "Bold"
+    aux.getMaskLayer = lambda create: second if second in glyph.layers else None
+    body.isLocked = protected in ("locked", "both")
+    mask.isLocked = protected == "locked background"
+    body.autoLayer = protected == "automatic"
+    aux.autoLayer = protected == "both"
+    result = backend.apply(backend.capture(), masters)
+    assert "A (Regular)" in result["skip_note"] and mask in glyph.layers
+    if protected == "both":
+        assert result["skipped_count"] == 2 and result["backgrounds"] == 0
+        assert "A (Bold)" in result["skip_note"] and "automatic" in result["skip_note"]
+        assert not log and second in glyph.layers
+    else:
+        assert result["skipped_count"] == result["backgrounds"] == 1
+        assert protected in result["skip_note"]
+        assert log == [("history", 12, 0), ("history", 1, 0), ("remove", 13), ("notify", (12, 1))]
+
+
+def test_clear_automatic_single_target_names_layer(monkeypatch):
+    backend, _, _, body, _, _, log, *_ = setup(monkeypatch)
+    body.autoLayer = True
+    with pytest.raises(ValueError, match=r"A \(Regular\).*automatic"):
+        backend.apply(backend.capture(), False)
+    assert not log

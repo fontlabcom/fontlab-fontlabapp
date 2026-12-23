@@ -7,6 +7,7 @@ owned-host qualification; source and fake checks alone do not establish them.
 """
 
 import warnings
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from time import monotonic
 from typing import Any
@@ -135,9 +136,8 @@ def _font_rows(document: _Document, deadline: float) -> tuple[LayerOccurrence, .
 
 
 def _editor_rows(
-    document: _Document, deadline: float, editing: bool
+    document: _Document, deadline: float, resolve: Callable
 ) -> tuple[tuple[LayerOccurrence, ...], tuple[str, ...], tuple[str, ...]]:
-    resolve = editable_layer if editing else presented_layer
     rows, skipped, names = [], [], []
     for block in document.blocks:
         _check(deadline)
@@ -164,14 +164,14 @@ def _editor_rows(
     return tuple(rows), tuple(skipped), tuple(names)
 
 
-def _read(deadline: float, editing: bool) -> LayerSelection:
+def _read(deadline: float, resolve: Callable) -> LayerSelection:
     document = _document(deadline)
     if document.context[2] == "font":
         rows = _font_rows(document, deadline)
         skipped = ()
         names = tuple(row.glyph_name for row in rows)
     else:
-        rows, skipped, names = _editor_rows(document, deadline, editing)
+        rows, skipped, names = _editor_rows(document, deadline, resolve)
     _check(deadline)
     return LayerSelection(document.context, rows, document.carriers, skipped, names)
 
@@ -206,14 +206,20 @@ def capture(
     No CurrentGlyph, selection/master writer, fgGlyph or fgPackage getter is used.
     Native calls cannot be preempted; checkpoints diagnose expiry on return.
     """
-    first, second = _read(deadline, editing), _read(deadline, editing)
+    second = _capture(deadline, editable_layer if editing else presented_layer)
+    if not names_only:
+        _report_skipped(second.skipped, bool(second.occurrences))
+    return second
+
+
+def _capture(deadline: float, resolve: Callable) -> LayerSelection:
+    """Fence both reads using the same operation-specific slot resolver."""
+    first, second = _read(deadline, resolve), _read(deadline, resolve)
     if first != second or second.context != _document(deadline).context:
         raise ValueError(
             "Selected layers or their font/master/document changed; refresh."
         )
     _check(deadline)
-    if not names_only:
-        _report_skipped(second.skipped, bool(second.occurrences))
     return second
 
 

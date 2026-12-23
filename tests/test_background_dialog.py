@@ -103,7 +103,7 @@ def test_panel_reads_current_numeric_field_and_successfully_closes(
 ):
     calls = []
     monkeypatch.setattr(
-        api, "run", lambda mode, value: calls.append((mode, value)) or {"changed": 3}
+        api, "run", lambda mode, value, *, confirm: calls.append((mode, value)) or {"changed": 3}
     )
     dialog = ui.show_dialog(mode)
     assert not dialog.closed and dialog.button.default
@@ -122,7 +122,7 @@ def test_panel_reads_current_numeric_field_and_successfully_closes(
 def test_invalid_input_is_actionable_without_closing_or_clearing_the_field(
     owned, monkeypatch
 ):
-    def run(mode, value):
+    def run(mode, value, *, confirm):
         api.numeric(value)
 
     monkeypatch.setattr(api, "run", run)
@@ -178,3 +178,46 @@ def test_public_modes_delegate_and_validate_before_capture(monkeypatch):
     )
     with pytest.raises(ValueError):
         api.show("other")
+
+
+def test_skip_summary_is_bounded_and_immediate_replace_reports_it(monkeypatch):
+    entries = tuple(f"{name} (Bold) — locked" for name in "abcdef")
+    assert api.skip_status(()) == {}
+    status = api.skip_status(entries)
+    assert status["skipped_count"] == 6 and status["skipped"] == entries
+    note = status["skip_note"]
+    assert note.startswith("Skipped 6: a (Bold) — locked") and "f (Bold)" not in note
+    messages = []
+    window = NS(statusBar=lambda: NS(showMessage=messages.append))
+    monkeypatch.setattr(api, "_native", lambda name: NS(MainWindow=lambda: window))
+    monkeypatch.setattr(api, "run", lambda mode: {"changed": 0, **status})
+    assert api.show("replace")["changed"] == 0
+    assert note in messages[0]
+
+
+def test_numeric_mixed_batch_previews_before_apply(owned, monkeypatch):
+    skipped = ("a (Regular) — locked", "b (Bold) — automatic")
+    writes = []
+    source = NS(skipped=skipped, targets=(object(),), fingerprint=("selection",))
+    backend = NS(capture=lambda mode: source, apply=lambda *args: writes.append(args) or {"changed": 1})
+    monkeypatch.setattr(native, "Backend", lambda: backend)
+    dialog = ui.show_dialog("shift")
+    dialog.input.text = "20"
+    dialog.button.clicked.emit(True)
+    assert not writes and not dialog.closed
+    assert "Skipped 2" in dialog.status.text and "a (Regular)" in dialog.status.text
+    dialog.button.clicked.emit(True)
+    assert len(writes) == 1 and dialog.closed
+
+
+def test_numeric_skip_preview_never_applies_changed_selection(owned, monkeypatch):
+    source = NS(skipped=("a (Bold) — locked",), targets=(object(),), fingerprint=("a",))
+    backend = NS(capture=lambda mode: source, apply=lambda *args: pytest.fail("stale confirmation"))
+    monkeypatch.setattr(native, "Backend", lambda: backend)
+    dialog = ui.show_dialog("scale")
+    dialog.input.text = "50"
+    dialog.button.clicked.emit(True)
+    source.skipped, source.fingerprint = (), ("b",)
+    dialog.button.clicked.emit(True)
+    assert not dialog.closed and "changed" in dialog.status.text
+    dialog.close()

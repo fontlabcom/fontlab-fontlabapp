@@ -21,6 +21,9 @@ def test_interruption_runs_remaining_cleanup_and_retains_other_errors(phase, kin
             self.layers = [S(id=identity * 10)]
             self.sets = 0
 
+        def setLayers(self, layers):
+            self.layers = layers
+
         def removeLayer(self, mask):
             log.append(("remove", self.id))
             self.layers.remove(mask)
@@ -71,7 +74,7 @@ def test_interruption_runs_remaining_cleanup_and_retains_other_errors(phase, kin
     assert len([item for item in log if item[0] == "remove"]) == (
         1 if phase == "remove" else 2
     )
-    assert not one.layers
+    assert one.layers[0].id == 10 and two.layers[0].id == 20
 
 
 def test_interruption_before_first_attempt_does_not_notify_or_suggest_undo(monkeypatch):
@@ -117,6 +120,7 @@ def test_interrupted_readback_finalizes_conservative_counts(
             raise interruption
         owner.layers.remove(target)
 
+    owner.setLayers = lambda layers: setattr(owner, "layers", layers)
     owner.removeLayer = remove
     reads = []
 
@@ -146,9 +150,9 @@ def test_interrupted_readback_finalizes_conservative_counts(
             {1: ()},
         )
     assert caught.value is interruption and log == ["notify"]
-    assert owner.lastModified == "stamp"
+    assert owner.lastModified == "before"
     assert f"{confirmed} confirmed removals" in interruption.__notes__[-1]
-    assert (mask in owner.layers) == (stage == "remove-before")
+    assert owner.layers == [mask]
 
 
 def test_first_interruption_survives_later_cleanup_interruption():
@@ -162,6 +166,7 @@ def test_first_interruption_survives_later_cleanup_interruption():
     def notify(*args):
         raise second
 
+    owner.setLayers = lambda layers: setattr(owner, "layers", layers)
     owner.removeLayer = remove
     with pytest.raises(KeyboardInterrupt) as caught:
         api.Backend._remove(
@@ -176,4 +181,4 @@ def test_first_interruption_survives_later_cleanup_interruption():
         )
     assert caught.value is first
     assert any("SystemExit: second" in note for note in first.__notes__)
-    assert owner.lastModified == "stamp"
+    assert owner.lastModified == "before"

@@ -37,6 +37,13 @@ def setup(monkeypatch):
         target.glyph = None
 
     glyph.removeLayer = remove
+
+    def restore(layers):
+        glyph.layers[:] = layers
+        for layer in layers:
+            layer.glyph = glyph
+
+    glyph.setLayers = restore
     for obj in (mask, body, aux, glyph):
         obj.checkInitHistoryState = lambda zero, obj=obj: log.append(
             ("history", obj.id, zero)
@@ -141,7 +148,7 @@ def test_native_failure_after_removal_still_finalizes_attempted_history(monkeypa
     with pytest.raises(api.PartialWriteError) as caught:
         backend.apply(source, False)
     assert caught.value.attempted == 1 and caught.value.removed == 0
-    assert mask not in glyph.layers and log[-1] == ("notify", (10, 1))
+    assert glyph.layers == [mask, body, aux] and log[-1] == ("notify", (10, 1))
     assert "Undo" in str(caught.value)
 
 
@@ -175,7 +182,7 @@ def test_notification_failure_is_explicit_partial_outcome(monkeypatch):
     )
     with pytest.raises(api.PartialWriteError, match="notify failed"):
         backend.apply(source, False)
-    assert mask not in glyph.layers and glyph.lastModified == "stamp"
+    assert glyph.layers == [mask, body, aux] and glyph.lastModified == "before"
 
 
 def test_bound_capture_refuses_switched_font_and_expired_deadline(monkeypatch):

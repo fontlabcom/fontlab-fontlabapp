@@ -98,7 +98,8 @@ def panel_type(core: Any, gui: Any, masters: bool) -> type:
                 self.last_result, self.last_error = result, ""
                 self.status.setText(
                     append_note(
-                        f"Removed {result['backgrounds']} backgrounds from {result['layers']} layers",
+                        f"Removed {result['backgrounds']} backgrounds from {result['layers']} layers"
+                        + (" " + result["skip_note"] if result.get("skip_note") else ""),
                         self.pending_disclosure,
                     )
                 )

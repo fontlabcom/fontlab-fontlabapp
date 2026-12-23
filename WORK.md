@@ -2,6 +2,30 @@
 this_file: WORK.md
 ---
 
+## 2026-12-23 — Issue 280, T06 batch follow-up
+
+Scale, Shift, Replace and both Clear scopes leave locked and automatic
+targets out of a batch. Results list each skipped foreground once, including
+owners of shared masks. The summary gives the count and first three reasons.
+A protected single target gets a named refusal. An all-skipped batch writes
+nothing. Clear previews the eligible rows. Mixed numeric edits require a
+second click and reject a changed selection. App's immediate Replace reports
+skips in the status bar. The separate Scriptmix panel has its own writer.
+
+Eligible writes share one notification after checking the active Undo scope.
+Clear now retains original layer order and embedded shapes for rollback.
+All writers attempt recovery on write and finalization errors, restore
+modification dates and retain recovery errors. Native Undo, Redo, layer
+metadata, cache state and save/reopen still require live verification.
+
+Regression checks failed before implementation, including a changed preview,
+shared masks and notification failure. Python 3.11 passed 296 focused tests
+with 97% statement coverage across 11 changed modules (minimum 92%).
+Independent review and Ruff F821 passed. GitNexus rated the change critical.
+Full Python 3.14 `./test.sh -q` returned 17,248 passes, 22 skips, 227 warnings,
+12 failures and 8 errors. The sorted failure and error lines matched
+`baseline-app-failures.txt` byte for byte.
+
 ## 2026-12-23 — Issue 280, T06 App review round 1
 
 - Scale, Shift and Selection To All Backgrounds check the actual history

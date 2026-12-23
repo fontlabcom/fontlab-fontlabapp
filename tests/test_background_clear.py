@@ -138,3 +138,25 @@ def test_public_both_facades_own_distinct_keys_and_lazy_shared_registry(monkeypa
     assert api.show_all() == ("owned", False, "parent")
     assert api.show_masters() == ("owned", True, "parent")
     assert calls == ["background_clear_all", "background_clear_masters"]
+
+
+def test_eligible_skips_only_bases_of_automatic_dependants_and_protected_aliases():
+    from dataclasses import replace
+    from time import monotonic
+    from fontlabapp.masters.background.clear.model import eligible
+
+    source = facts(
+        replace(layer(10, "Regular", background=13), embedded=True),
+        replace(layer(11, "Bold", background=13), locked=True),
+        layer(13, "mask", mask=True, service=True),
+        replace(layer(20, "Regular", glyph="B", glyph_id=2), embedded=True),
+        replace(layer(30, "Regular", glyph="C", glyph_id=3), embedded=True),
+    )
+    source = replace(source, dependencies=(("X", True, ("Y",)), ("Y", False, ("B",))))
+    kept, skipped = eligible(source, False, monotonic() + 2)
+    assert [item.glyph for item in kept] == ["C"]
+    assert set(skipped) == {
+        "A (Regular) — shared with a protected layer",
+        "A (Bold) — foreground is locked",
+        "B (Regular) — automatic dependant",
+    }

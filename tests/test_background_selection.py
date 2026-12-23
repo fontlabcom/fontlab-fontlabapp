@@ -132,3 +132,18 @@ def test_first_context_staleness_is_rejected(source, monkeypatch):
     monkeypatch.setattr(api, "read", read)
     with pytest.raises(ValueError):
         api.capture(monotonic() + 2)
+
+
+@pytest.mark.parametrize("mode", ["scale", "shift", "replace"])
+def test_provider_retains_protected_slots_for_batch_but_refuses_instances(source, mode):
+    source.workspace.activeFontPanel = None
+    info = source.info()
+    info.activeLayer = source.bold
+    info.isEditable = False
+    source.bold.isLocked = True
+    source.records[0] = info
+    result = Backend()._selection(mode, monotonic() + 2)
+    assert result.occurrences[0].layer is source.bold
+    source.bold.name = "#instance"
+    with pytest.raises(ValueError, match="instance"):
+        Backend()._selection(mode, monotonic() + 2)

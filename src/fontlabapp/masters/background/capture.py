@@ -7,6 +7,7 @@ from time import monotonic
 from typing import Any
 
 import fontlabapp.masters.background.mask as masks
+from fontlabapp.masters.background.model import skip_note
 from fontlabapp.masters.background.records import check, layer_record, selection_record
 
 
@@ -39,6 +40,7 @@ class Capture:
     targets: tuple
     fingerprint: tuple
     source: Any
+    skipped: tuple[str, ...] = ()
 
 
 def read(backend: Any, mode: str) -> Capture:
@@ -87,8 +89,9 @@ def read(backend: Any, mode: str) -> Capture:
                 )
             domain.append((str(row.name), int(glyph.id), int(foreground.id)))
             requests.append((glyph, foreground))
-    targets = []
     keys = {}
+    protected = set()
+    owners = {}
     for glyph, foreground in requests:
         check(deadline)
         if foreground.isMaskLayer:
@@ -96,9 +99,17 @@ def read(backend: Any, mode: str) -> Capture:
         mask = masks.find(foreground)
         if mask is not None and int(mask.glyph.id) != int(glyph.id):
             raise ValueError("The background belongs to a different glyph.")
-        writes_mask = mask is not None or mode == "replace"
-        if writes_mask and (foreground.isLocked or (mask is not None and mask.isLocked)):
-            raise ValueError("The foreground or its background is locked.")
+        key = (int(glyph.id), int(mask.id if mask is not None else foreground.id))
+        # A geometry view always reports autoLayer=False, even on an auto layer.
+        locked = foreground.isLocked or (mask is not None and mask.isLocked)
+        automatic = foreground.autoLayer or (mask is not None and mask.autoLayer)
+        reason = "locked" if locked else "automatic" if automatic else ""
+        owners[int(glyph.id), int(foreground.id)] = (key, glyph, foreground, reason)
+        if reason:
+            protected.add(key)
+            keys.pop(key, None)
+        if key in protected:
+            continue
         if (
             mask is not None
             and not masks.is_view(mask)  # a view shows the foreground's own hints
@@ -112,28 +123,27 @@ def read(backend: Any, mode: str) -> Capture:
             raise ValueError(
                 "Replacing native hinted backgrounds needs a qualified hint-preservation route."
             )
-        key = (
-            int(glyph.id),
-            int(mask.id) if mask is not None else int(foreground.id),
-        )
         if key in keys:
             if mode != "replace":
                 keys[key].repeat += 1
             continue
-        target = Target(
+        keys[key] = Target(
             glyph,
             foreground,
             mask,
             layer_record(mask, deadline, components=mode != "scale"),
         )
-        # A geometry view always reports autoLayer=False, even on an auto layer.
-        storage = target.history_layer
-        if writes_mask and storage is not None and storage.autoLayer:
-            raise ValueError("Cannot edit a background stored on an automatic layer.")
-        targets.append(target)
-        keys[key] = target
+    # One shared mask is one write, but each protected foreground needs a name.
+    omitted = tuple(
+        f"{glyph.name} ({layer.name}) — {reason or 'shared with a protected layer'}"
+        for key, glyph, layer, reason in owners.values()
+        if key in protected
+    )
+    if not keys and len(omitted) == 1:
+        raise ValueError(skip_note(omitted))
+    targets = tuple(keys.values())
     source = first.layer
-    source_record = selection_record(source, deadline) if mode == "replace" else ()
+    source_record = selection_record(source, deadline) if mode == "replace" and targets else ()
     facts = tuple(
         (
             int(t.glyph.id),
@@ -157,7 +167,8 @@ def read(backend: Any, mode: str) -> Capture:
     return Capture(
         mode,
         selection,
-        tuple(targets),
-        (mode, selection.context, occurrences, tuple(domain), facts, source_record),
+        targets,
+        (mode, selection.context, occurrences, tuple(domain), facts, source_record, omitted),
         source,
+        omitted,
     )

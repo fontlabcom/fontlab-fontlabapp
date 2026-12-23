@@ -9,28 +9,40 @@ background own path nodes about the origin, and leaves components untouched.
 Shift takes a finite x offset, moves every background own path node and
 component position, and preserves y and the component linear transform.
 Both process selected layers in order; a repeated layer receives the operation
-again. The dialog captures selection when Apply is pressed and closes on success.
+again. The dialog reads the selection when you press Scale or Shift.
+If some targets are protected, it lists the skips before writing. Press
+the button again to apply to the remaining targets.
 Invalid input leaves the field and dialog open for correction.
 
-Selection to All the Backgrounds runs immediately. It uses only the first
+App's `show("replace")` runs immediately. It uses only the first
 selected layer, copies each whole path whose every node is selected (including
 an empty contour), and excludes components. It replaces that layer background
-and the selected-master background of **every glyph in font order**. The first
+and each eligible selected-master background in font order. The first
 layer may be auxiliary, so its background is an additional destination. No
 selected whole paths means clear all those backgrounds. Later selected layers
 are not read. Existing mask custom metadata, identity, width and inherited mark
 state remain attached while old shapes, anchors and nonhint guides are replaced.
 
-FontLab mapping uses native mask layers. Foreign, automatic or hint-bearing
-replacement masks and missing selected-master foregrounds diagnose the whole
-operation before history; no subset is reported as success. Existing background
+Scale, Shift, Replace and both Clear commands skip locked and automatic
+foregrounds and masks. A protected layer also protects its shared mask.
+Clear previews the eligible removals and skips before you confirm. It also
+keeps backgrounds needed by automatic dependants. With one protected target,
+the command names it and refuses. With no eligible targets it writes nothing.
+Batch results with skips include `skipped_count`, all `skipped` descriptions
+and a `skip_note` with the first three names, layers and reasons.
+
+Foreign masks, hint-bearing separate replacement masks and missing
+selected-master foregrounds stop the operation before history. Existing background
 metadata remains in place. Copies preserve notes, raw node states, open/closed
 and cubic/quadratic topology. Originals are never executed or packaged.
 
 A changed selection, document, master, complete destination inventory or
 background content refuses before mutation. Copies are staged before history.
-Attachment failures attempt scoped geometry recovery, retain all errors and
-poison the adapter; late history/cache failures may retain changes. Reopen only
+One history notification covers the changed glyphs. If the active Glyph
+window cannot undo the entire batch, use the Font window. On a write failure
+App attempts to restore the original backgrounds and modification dates.
+Recovery can itself fail, and a failed notification can leave native history
+uncertain. Inspect any recovery errors. Reopen only
 after reviewing native history. No global Undo, UpdateAll, preference writer,
 Output clearing or event pump is used. Paint updates restore their prior state.
 

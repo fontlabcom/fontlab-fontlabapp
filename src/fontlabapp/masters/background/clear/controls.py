@@ -5,7 +5,8 @@
 from time import monotonic
 from typing import Any
 
-from fontlabapp.masters.background.clear.model import plan, automatic_dependants
+from fontlabapp.masters.background.clear.model import eligible
+from fontlabapp.masters.background.model import skip_note
 from fontlabapp.masters.background.clear.capture import check
 
 
@@ -68,7 +69,7 @@ def render(owner: Any, gui: Any) -> None:
     if owner.facts is None:
         owner.status.setText("Open a font, then Refresh.")
         return
-    removals = plan(owner.facts, owner.masters, deadline)
+    removals, skipped = eligible(owner.facts, owner.masters, deadline)
     check(deadline)
     by_id = {row.identity: row for row in owner.facts.layers}
     owner.table.setRowCount(len(removals))
@@ -83,12 +84,6 @@ def render(owner: Any, gui: Any) -> None:
         for column, text in enumerate(labels):
             owner.table.setItem(index, column, gui.QTableWidgetItem(text))
     check(deadline)
-    auto = automatic_dependants(
-        owner.facts, {item.glyph for item in removals}, deadline
-    )
-    owner.status.setText(
-        "Automatic layers/dependants prevent clearing this scan."
-        if auto
-        else f"{len(removals)} backgrounds across {len({item.glyph_id for item in removals})} glyphs."
-    )
-    owner.apply_button.setEnabled(bool(removals) and not auto)
+    summary = f"{len(removals)} backgrounds across {len({item.glyph_id for item in removals})} glyphs."
+    owner.status.setText(f"{summary} {skip_note(skipped)}".strip())
+    owner.apply_button.setEnabled(bool(removals))

@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Complete bounded native adapter for Pedro's three background operations."""
 
-from functools import partial
 from time import monotonic
 from types import SimpleNamespace as NS
 from typing import Any
@@ -11,7 +10,8 @@ import fontlabapp.masters.background.mask as masks
 import fontlabapp.masters.layers.selection as layers
 from fontlabapp import _native
 from fontlabapp.masters.background.capture import Capture
-from fontlabapp.masters.background.model import Transform
+from fontlabapp.masters.background.model import Transform, skip_status
+from fontlabapp.masters.background.selection import background_layer
 from fontlabapp.masters.background.records import check, clone, shape_record
 from fontlabapp.masters.background.stage import selected_shapes, transform_shape
 from fontlabapp.masters.background.transaction import publish
@@ -30,14 +30,16 @@ class Backend:
     """Inject native-shaped providers for offline checks; native calls stay lazy."""
 
     def __init__(self, provider=None, first_provider=None, native=_native):
-        self.provider = provider or partial(layers.capture, editing=True)
+        self.provider = provider
         self.first_provider = first_provider
         self.native = native
         self.poisoned = False
 
     def _selection(self, mode: str, deadline: float) -> Any:
         if mode != "replace":
-            return self.provider(deadline)
+            if self.provider is not None:
+                return self.provider(deadline)
+            return layers._capture(deadline, background_layer)
         if self.first_provider is not None:
             return self.first_provider(deadline)
         from fontlabapp.masters.background.selection import capture
@@ -66,7 +68,7 @@ class Backend:
         jobs = []
         template = (
             selected_shapes(source.source, self.native("fontlab"), qt, deadline)
-            if source.mode == "replace"
+            if source.mode == "replace" and source.targets
             else ()
         )
         for target in source.targets:
@@ -124,7 +126,7 @@ class Backend:
                 "Background source, selection, master or complete destination set changed; run again."
             )
         if not jobs:
-            return {"changed": 0, "mode": source.mode}
+            return {"changed": 0, "mode": source.mode, **skip_status(source.skipped)}
         try:
             publish(
                 tuple(jobs),
@@ -140,4 +142,4 @@ class Backend:
         except BaseException:
             self.poisoned = True
             raise
-        return {"changed": len(jobs), "mode": source.mode}
+        return {"changed": len(jobs), "mode": source.mode, **skip_status(source.skipped)}

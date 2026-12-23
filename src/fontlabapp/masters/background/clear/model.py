@@ -147,17 +147,64 @@ def automatic_dependants(
             if monotonic() >= deadline:
                 raise TimeoutError("Background dependency scan expired.")
             reverse.setdefault(base, set()).add(name)
+    return sorted(automatic.intersection(_reachable(reverse, targets, deadline)))
+
+
+def _reachable(edges: dict[str, set[str]], targets: set[str], deadline: float) -> set[str]:
     affected, pending = set(targets), list(targets)
     while pending:
         if monotonic() >= deadline:
             raise TimeoutError("Background dependency scan expired.")
-        for name in reverse.get(pending.pop(), ()):
+        for name in edges.get(pending.pop(), ()):
             if name not in affected:
                 affected.add(name)
                 pending.append(name)
     if monotonic() >= deadline:
         raise TimeoutError("Background dependency scan expired.")
-    return sorted(automatic.intersection(affected))
+    return affected
+
+
+def eligible(source: Snapshot, masters: bool, deadline: float) -> tuple[tuple[Removal, ...], tuple[str, ...]]:
+    """Use one plan for preview and writing, grouping both masks of each owner."""
+    removals = plan(source, masters, deadline)
+    by_id = {row.identity: row for row in source.layers}
+    # Trace bases once, so an automatic sibling does not block a manual master.
+    links: dict[str, set[str]] = {}
+    bases = set()
+    for name, auto, components in source.dependencies:
+        if monotonic() >= deadline:
+            raise TimeoutError("Background dependency scan expired.")
+        links.setdefault(name, set()).update(components)
+        if auto:
+            bases.update(components)
+    blocked = _reachable(links, bases, deadline)
+    reasons = {}
+    for item in removals:
+        for identity in item.foreground_ids:
+            owner = by_id[identity]
+            if owner.locked:
+                reasons[identity] = "foreground is locked"
+            elif owner.auto:
+                reasons[identity] = "automatic layer"
+            elif owner.glyph in blocked:
+                reasons[identity] = "automatic dependant"
+            elif item.mask_id is not None:
+                mask = by_id[item.mask_id]
+                if mask.locked or mask.auto:
+                    reasons[identity] = "locked background" if mask.locked else "automatic background"
+    # A shared separate mask must survive for every owner if any one is protected.
+    for item in removals:
+        if any(key in reasons for key in item.foreground_ids):
+            for key in item.foreground_ids:
+                reasons.setdefault(key, "shared with a protected layer")
+    accepted = tuple(item for item in removals if item.foreground_ids[0] not in reasons)
+    skipped = tuple(
+        f"{by_id[key].glyph} ({by_id[key].name}) — {reason}"
+        for key, reason in reasons.items()
+    )
+    if monotonic() >= deadline:
+        raise TimeoutError("Background planning expired.")
+    return accepted, skipped
 
 
 def _show(masters: bool) -> Any:

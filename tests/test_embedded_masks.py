@@ -155,10 +155,11 @@ def background(*, without=()):
 @pytest.mark.parametrize("flag,reason", [("autoLayer", "automatic"), ("isLocked", "locked")])
 def test_embedded_when_owner_protected_then_no_history(mode, flag, reason):
     h = background()
-    body = h.glyphs[1 if mode == "replace" else 0].findLayer("Regular")
+    h.font.glyphs = h.font.glyphs[:1]
+    body = h.glyphs[0].findLayer("Regular")
     setattr(body, flag, True)
     assert masks.find(body).autoLayer is False
-    with pytest.raises(ValueError, match=reason):
+    with pytest.raises(ValueError, match=rf"a \(Regular\).*{reason}"):
         h.backend.capture(mode)
     assert not h.events
 
@@ -169,7 +170,7 @@ def test_replace_when_new_mask_owner_becomes_protected_then_no_write(flag, reaso
     source = h.backend.capture("replace")
     body = h.glyphs[1].findLayer("Regular")
     setattr(body, flag, True)
-    with pytest.raises(ValueError, match=reason):
+    with pytest.raises(ValueError, match="changed"):
         h.backend.apply(source, None)
     assert not h.events and not body.embedded
 
