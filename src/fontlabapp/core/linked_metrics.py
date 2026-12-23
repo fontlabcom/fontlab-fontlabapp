@@ -274,6 +274,7 @@ def shift(
     # Do not split a one-unit error between two already integral movements.
     if low > high or (dx is None and tolerance < 1 and len(whole) > 1):
         raise ValueError("A node or anchor differs from the plan.")
+    whole_shift = None
     if exact and len(whole) == 1 and least <= (moved_by := next(iter(whole))) <= most:
         # The whole nodes show the shift itself, so a component offset may only be
         # rounded. Fractional nodes that contradict it mean a fractional shift.
@@ -283,7 +284,7 @@ def shift(
             if abs(got[4] - want[4] - moved_by) > 0.5 + matrix_tolerance:
                 raise ValueError("Component placement differs from the plan.")
         if low <= moved_by <= high:
-            low = high = moved_by
+            whole_shift = moved_by
     # A sole object cannot corroborate its own displacement. For a width-only
     # link, require both a common shift and a matching change in advance.
     sole = len(before.points) + len(before.components) == 1
@@ -297,13 +298,15 @@ def shift(
         ):
             return advance_delta
         raise ValueError("No independent evidence of a linked horizontal shift.")
-    return low + (high - low) / 2
+    return low + (high - low) / 2 if whole_shift is None else whole_shift
 
 
-def linked_bases(layer: Any, _seen: frozenset[str] = frozenset()) -> tuple[tuple, ...]:
+def linked_bases(layer: Any, cache: dict[tuple[str, str], tuple]) -> tuple[tuple, ...]:
     """``(base layer, its geometry, its own linked bases)`` per component.
 
     A base without links, or one that leads back to itself, is ``(None, None, ())``.
+    ``cache``: one empty dict for all layers of one write in one font. It holds
+    each base layer once, by glyph and master name.
 
     FontLab moves a component the opposite way when a link moves its base, so
     the drawing stays in place. Call this after all writes and before the
@@ -317,13 +320,16 @@ def linked_bases(layer: Any, _seen: frozenset[str] = frozenset()) -> tuple[tuple
         if not shape.isComponent:
             continue
         name = str(getattr(getattr(shape, "shapeData", None), "componentGlyph", ""))
-        glyph = None if name in _seen else package.findName(name)
-        rows = () if glyph is None or getattr(glyph, "isNull", False) else glyph.layers
-        base = next((row for row in rows if str(row.name) == str(layer.name)), None)
-        before = None if base is None else capture(base)
-        bases.append(
-            (None, None, ()) if before is None else (base, before, linked_bases(base, _seen | {name}))
-        )
+        key = name, str(layer.name)
+        if key not in cache:
+            cache[key] = None, None, ()  # a component loop ends here
+            glyph = package.findName(name)
+            rows = () if glyph is None or getattr(glyph, "isNull", False) else glyph.layers
+            base = next((row for row in rows if str(row.name) == key[1]), None)
+            before = None if base is None else capture(base)
+            if before is not None:
+                cache[key] = base, before, linked_bases(base, cache)
+        bases.append(cache[key])
     return tuple(bases) if any(row[0] is not None for row in bases) else ()
 
 

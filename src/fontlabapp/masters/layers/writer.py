@@ -181,7 +181,8 @@ def write_checks(
                 linked.append((layer, steps, expected, originals))
             settle(layer)
         if linked_geometry:
-            bases.update((id(layer), linked_metrics.linked_bases(layer)) for layer, _ in prepared)
+            cache = {}
+            bases.update((id(layer), linked_metrics.linked_bases(layer, cache)) for layer, _ in prepared)
             for index, item in enumerate(ordinary):
                 if bases[id(item[0])] and not edit.check([item]):
                     followed[index] = linked_metrics.planned(item[0], (), unlinked=True)

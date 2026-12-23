@@ -420,7 +420,8 @@ class Studio:
                         )
                     else:
                         expected[index] = stored
-            bases.extend(links.linked_bases(layer) for layer in layers)
+            cache = {}
+            bases.extend(links.linked_bases(layer, cache) for layer in layers)
 
         def read_back() -> list[str]:
             problems = list(rounding_errors)

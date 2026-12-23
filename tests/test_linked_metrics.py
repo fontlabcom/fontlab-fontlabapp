@@ -295,7 +295,7 @@ def follow_link(layer, base, offset, *, base_moves=-7, layer_moves=0):
 )
 def test_follows_when_link_moves_the_base_then_only_the_opposite_shift_passes(offset, base_moves, layer_moves, fits):
     layer, base = composite_of_linked_base()
-    before, bases = links.planned(layer, (), unlinked=True), links.linked_bases(layer)
+    before, bases = links.planned(layer, (), unlinked=True), links.linked_bases(layer, {})
     follow_link(layer, base, offset, base_moves=base_moves, layer_moves=layer_moves)
     assert links.follows(before, layer, bases) is fits
 
@@ -303,7 +303,7 @@ def test_follows_when_link_moves_the_base_then_only_the_opposite_shift_passes(of
 @pytest.mark.parametrize(("offset", "fits"), [(37, True), (40, False)])
 def test_shift_when_linked_composite_has_a_moved_base_then_both_shifts_count(offset, fits):
     layer, base = composite_of_linked_base(linked=True)
-    before, bases = links.capture(layer), links.linked_bases(layer)
+    before, bases = links.capture(layer), links.linked_bases(layer, {})
     follow_link(layer, base, offset, layer_moves=10)
     if fits:
         assert links.shift(before, layer, bases=bases) == pytest.approx(10)
@@ -326,19 +326,42 @@ def test_follows_when_the_linked_base_is_itself_a_composite_of_a_moved_base(loop
     package = NS(findName=lambda name: NS(layers=[layers[name]]))
     for item in (c, cent, layer):
         object.__setattr__(item, "glyph", NS(package=package))
-    before, bases = links.planned(layer, (), unlinked=True), links.linked_bases(layer)
-    if loop:
-        return  # a component loop must only end
+    before, bases = links.planned(layer, (), unlinked=True), links.linked_bases(layer, {})
+    if loop:  # FontLab has no such glyph; the walk must end at the second cent
+        assert bases == ((cent, links.capture(cent), ((c, links.capture(c), ()),)),)
+        assert links.follows(before, layer, bases)
+        return
     for node in (*c.nodes(), *cent.nodes()):
         node.x -= 7
     layer.shapes[0].transform = T(dx=27)  # the c in cent moved by its link and back
     assert links.follows(before, layer, bases)
 
 
+def test_linked_bases_when_layers_share_a_base_then_it_is_read_once(monkeypatch):
+    layer, base = composite_of_linked_base()
+    read = []
+    capture = links.capture
+    monkeypatch.setattr(links, "capture", lambda item: read.append(item) or capture(item))
+    cache = {}
+    first, second = links.linked_bases(layer, cache), links.linked_bases(layer, cache)
+    assert first == second and first[0][0] is base
+    assert read == [base]
+
+
+def test_shift_when_width_link_moves_whole_nodes_then_fractional_advance_is_accepted():
+    layer = NLayer("a", "Regular", [NShape([square([])])], log=[])
+    layer.metricsWidth = "=b"
+    before = links.capture(layer)
+    for node in layer.nodes():
+        node.x += 5
+    layer.advanceWidth += 4.6
+    assert links.shift(before, layer) == pytest.approx(4.6)
+
+
 def test_linked_bases_when_no_base_is_linked_then_empty():
     layer, base = composite_of_linked_base()
     base.metricsLeft = ""
-    assert links.linked_bases(layer) == ()
+    assert links.linked_bases(layer, {}) == ()
 
 
 @pytest.mark.parametrize(("offset", "problems"), [(27, []), (35, ["Regular: a shape"])])
@@ -362,7 +385,7 @@ def test_transform_studio_verify_when_link_moves_the_base_of_an_edited_composite
     from fontlabapp.studios.transform_studio import geometry, native
 
     layer, base = composite_of_linked_base()
-    plan, bases = native.snapshot(layer), links.linked_bases(layer)
+    plan, bases = native.snapshot(layer), links.linked_bases(layer, {})
     follow_link(layer, base, offset)
     steps = [("shape", 1, plan.shapes[1].matrix, False)]
     assert (not geometry.verify("eogonek", plan, native.snapshot(layer), steps, bases=bases)) is ok
