@@ -127,8 +127,9 @@ class MasterTable:
         self.view.setHorizontalHeaderLabels(columns)
         self.view.setAccessibleName(columns[0])
         self.view.horizontalHeader().setSectionResizeMode(QtGui.QHeaderView.Interactive)
+        # Font order until the user clicks a header: masters run from light to bold, not A to Z.
+        self.view.horizontalHeader().setSortIndicator(-1, QtCore.Qt.AscendingOrder)
         self.view.setSortingEnabled(True)
-        self.view.sortItems(0, QtCore.Qt.AscendingOrder)
         self.view.setSelectionBehavior(QtGui.QAbstractItemView.SelectRows)
         layout.addWidget(self.view, 1)
         self.editable = editable

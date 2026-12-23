@@ -1673,3 +1673,14 @@ def test_calculate_when_empty_master_added_then_all_masters_plan_expires(opened)
     app.pkg.masters.append("Light")
     apply_button(panel).click()
     assert not app.info and not panel.can_apply and not panel.plan
+
+
+def test_metrics_table_when_opened_then_masters_keep_font_order(opened):
+    app = opened()
+    table = app.panels["Metrics table"].grid
+    masters = [str(name) for name in app.pkg.masters]
+    assert masters != sorted(masters), "the fixture must not be A to Z already"
+    shown = [table.view.item(r, 0).text() for r in range(table.count())]
+    assert shown == masters
+    table.view.sortByColumn(0, table.view.horizontalHeader().sortIndicatorOrder())
+    assert [table.view.item(r, 0).text() for r in range(table.count())] == sorted(masters)
