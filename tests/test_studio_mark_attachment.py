@@ -319,6 +319,41 @@ def test_show_when_opened_then_three_tabs_tmetrics_preview_and_masters(opened):
     assert ("set_layer", "Regular") in app.preview.calls
 
 
+def test_window_when_switching_tabs_then_help_and_one_footer(opened, tmp_path):
+    from fontlabapp.qt.help import missing_help
+
+    app = opened(selection=("aacute", "beh.init"))
+    shell = app.shell
+    for index in range(shell.tabs.count()):
+        shell.tabs.setCurrentIndex(index)
+        assert missing_help(shell.widget) == []
+        for caption in shell.tabs.currentWidget().findChildren(qt().QtGui.QLabel):
+            if caption.buddy() is not None:
+                assert caption.statusTip() == caption.buddy().statusTip()
+    align = app.panels["Align by anchor"]
+    shell.tabs.setCurrentWidget(align.widget)
+    assert shell.apply_button.isEnabled() and shell.apply_button.text() == "Align"
+    assert shell.apply_button.statusTip().startswith("**Align**")
+    assert all(button.isHidden() for button in align.footer_twins)
+    assert [align.grid.model.item(0, i).text() for i in range(5)] == [
+        "aacute",
+        "Regular",
+        "acutecomb @ top",
+        "0, 0",
+        "150, 500",
+    ]
+    cursive = app.panels["Cursive"]
+    shell.tabs.setCurrentWidget(cursive.widget)
+    assert all(button.isHidden() for button in cursive.footer_twins)
+    assert not shell.apply_button.isEnabled()
+    cursive.sample_path.setText(write_sample(tmp_path))
+    assert shell.apply_button.isEnabled() and shell.apply_button.text() == "Add anchors"
+    assert shell.apply_button.statusTip().startswith("**Add anchors**")
+    shell.apply_button.click()
+    assert len(app.history.calls) == 1
+    assert not shell.apply_button.isEnabled()
+
+
 def test_registry_when_imported_then_lazy_and_idempotent():
     import fontlabapp.studios as studios
 
@@ -404,6 +439,16 @@ def test_shared_helpers_when_called_then_label_subject_and_module_proxy(studio_q
 
 
 # ---------------------------------------------------------------- Mark preview (read only)
+def test_preview_when_multiple_marks_then_selected_mark_and_pair_on_open(opened):
+    pkg = package()
+    pkg.add("gravecomb", {"Regular": ({"_top": (150, 0)}, None), "Bold": ({}, None)})
+    app = opened(pkg=pkg, selection=("o", "gravecomb"))
+    panel = app.panels["Mark preview"]
+    assert panel.mark.currentText() == "gravecomb"
+    assert panel.offsets["Regular"] == (90, 500)
+    assert ("set_text", "/o/gravecomb") in app.preview.calls
+
+
 def test_preview_when_opened_then_bases_marks_and_one_panel_per_master(opened):
     app = opened(selection=("o", "aacute"))
     panel = app.panels["Mark preview"]
@@ -416,9 +461,7 @@ def test_preview_when_opened_then_bases_marks_and_one_panel_per_master(opened):
     assert [p[5] for p in panel.view.panels] == ["offset 140, 500", "offset 150, 510"]
     assert panel.offsets == {"Regular": (140, 500), "Bold": (150, 510)}
     assert panel.status.text() == "Mark offset = base anchor − mark anchor"
-    assert panel.subtitle.text() == (
-        "acutecomb attached to o with top / _top on 2 masters. 4 base and 1 mark glyphs found."
-    )
+    assert panel.subtitle.text() == "acutecomb on o with top / _top · 4 bases, 1 mark"
     assert ("set_text", "/o/acutecomb") in app.preview.calls
     assert app.history.calls == [] and not [
         e for e in app.pkg.log if e[0] in ("add", "shape changed")
@@ -456,12 +499,24 @@ def test_preview_when_no_font_then_original_text(opened):
     assert panel.view.panels == []
 
 
+def test_preview_when_no_shared_pair_then_explains_selection(opened):
+    app = opened(selection=("beh.init",))
+    panel = app.panels["Mark preview"]
+    panel.base.setCurrentIndex(panel.bases.index("sample"))
+    assert (
+        panel.subtitle.text()
+        == "Choose a base and a mark with matching anchors, such as top and _top."
+    )
+    assert panel.status.text() == ""
+    assert app.panels["Align by anchor"].count.text().startswith("Select composites")
+
+
 # ---------------------------------------------------------------- Align by anchor
 def test_align_when_opened_then_original_rows_and_current_master_default(opened):
     app = opened()
     panel = app.panels["Align by anchor"]
     assert panel.scope.currentIndex() == 0
-    assert panel.family.itemText(0) == "Automatic (first matching pair)"
+    assert panel.family.itemText(0) == "Automatic"
     assert rows(panel) == [
         ("aacute", "Regular", ("acutecomb @ top", "0, 0", "150, 500")),
         ("ocomb", "Regular", ("acutecomb", "0, 0", "scaled or slanted, kept")),
@@ -489,7 +544,7 @@ def test_align_when_applied_all_masters_then_one_labelled_step_and_offsets(opene
         app.tool.status
         == "Mark Attachment: align components aacute. Moved 1 component on 1 layer"
     )
-    assert panel.count.text() == "All marks already sit on their anchors"
+    assert panel.count.text() == "Nothing to change"
     assert not panel.apply_button.isEnabled()
 
 
@@ -498,7 +553,7 @@ def test_align_when_named_pair_missing_then_no_matching_anchors(opened):
     panel = app.panels["Align by anchor"]
     app.pkg.layer("o", "Regular")  # unused base keeps "bottom" out of the choices
     items = [panel.family.itemText(i) for i in range(panel.family.count())]
-    assert items == ["Automatic (first matching pair)", "top"]
+    assert items == ["Automatic", "top"]
     panel.family.setCurrentIndex(1)
     assert panel.choice == "top"
     assert rows(panel)[0][2][2] == "150, 500"
@@ -512,7 +567,7 @@ def test_align_when_glyph_changed_after_dry_run_then_stale_and_nothing_written(o
     assert app.history.calls == []
     assert (
         app.tool.status
-        == "Mark Attachment: The glyphs changed since the dry run; press Refresh."
+        == "Mark Attachment: The glyphs changed since the preview. Press Refresh."
     )
 
 
@@ -627,6 +682,7 @@ def write_sample(tmp_path, master="Regular", profile=PROFILE, raw=None):
 def test_cursive_when_no_sample_then_apply_off_and_reason(opened):
     app = opened(selection=("beh.init",))
     panel = app.panels["Cursive"]
+    assert panel.subtitle.text() == "1 glyph: beh.init"
     assert not panel.apply_button.isEnabled()
     assert (
         panel.count.text() == "Choose a sample file."
@@ -639,7 +695,7 @@ def test_cursive_when_sample_chosen_then_missing_exit_and_entry_planned(
     app = opened(selection=("beh.init", "beh.medi"))
     panel = app.panels["Cursive"]
     panel.sample_path.setText(write_sample(tmp_path))
-    assert panel.sample_info.text() == "No text conversion needed."
+    assert panel.sample_info.text() == "Sample for Regular."
     assert rows(panel) == [
         ("beh.init", "Regular", ("exit", "missing", "(1, 50)")),
         ("beh.medi", "Regular", ("exit", "missing", "(1, 50)")),
@@ -670,7 +726,9 @@ def test_cursive_when_sample_converted_or_wrong_master_then_original_texts(
     panel.sample_path.setText(
         write_sample(tmp_path, raw=b"\xef\xbb\xbf" + text.encode() + b"\r\n")
     )
-    assert panel.sample_info.text() == "BOM removed; CR/CRLF read as LF."
+    assert panel.sample_info.text() == (
+        "Ignored the file’s encoding marker. Converted line endings while reading."
+    )
     assert panel.apply_button.isEnabled()
     other = tmp_path / "bold"
     other.mkdir()

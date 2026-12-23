@@ -35,6 +35,8 @@ No source code was copied.
 
 from typing import Any
 
+from PythonQt import QtGui
+
 import fontlabapp.core.edit_guards as edit_guards  # noqa: PLR0402 - the package __getattr__ is native
 import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
 
@@ -244,16 +246,38 @@ class DecomposePanel(_shared.ComponentPanel):
     """Components scope (all / named / Serif), source name for named, master scope."""
 
     ACTION, DONE = "Decompose", "Decomposed"
+    TABLE_HELP = (
+        "See which components will become editable parts and which will stay linked."
+    )
+    APPLY_HELP = (
+        "Replaces matching components in the selected glyphs with editable parts in one Undo step. "
+        "New contours are unlocked. Named components skip locked or automatic layers."
+    )
     HEADERS: tuple[str, ...] = ("Glyph · master", "Component", "Becomes")
 
     def build_controls(self, form: Any) -> None:
+        scope = QtGui.QHBoxLayout()
+        form.addLayout(scope)
         self.kind = combo(self.widget, list(SCOPES), self.contain(self.rescope))
-        row(self.widget, form, "Components", self.kind)
+        row(
+            self.widget,
+            scope,
+            "Components",
+            self.kind,
+            "All and Serif decompose one level in the current master by default. "
+            "Serif matches names starting with Serif. Named flattens every level and defaults to all masters.",
+        )
+        self.scope_box(scope)
         self.source_edit = line_edit(
             self.widget, "", "Exact component source name", self.contain(self.replan)
         )
-        row(self.widget, form, "Component", self.source_edit)
-        self.scope_box(form)
+        row(
+            self.widget,
+            form,
+            "Base glyph",
+            self.source_edit,
+            "For Named component, enter the exact base glyph name. Other components stay linked.",
+        )
         self.source_edit.setEnabled(False)
 
     def chosen_kind(self) -> str:

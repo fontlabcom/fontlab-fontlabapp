@@ -7,6 +7,7 @@ from typing import Any
 import fontlabapp.fontui as fontui
 from fontlabapp.studios import tabs
 
+from .._kerning import ERRORS
 from . import APP
 from .session import Studio
 
@@ -19,9 +20,7 @@ def studio_for(shell: Any) -> Studio:
     return studio
 
 
-def show(
-    parent: Any = None, *, package: Any = None, font: Any = None, preview: Any = None
-) -> Any:
+def show(parent: Any = None, *, package: Any = None, font: Any = None, preview: Any = None) -> Any:
     """Open Anchor Studio for the current font; return the shell.
 
     ``package``/``font`` are getters and ``preview`` a factory ``(shell, studio)``
@@ -36,12 +35,43 @@ def show(
             shell.set_preview(studio.preview)
         for spec in tabs(APP):
             shell.add_tab(spec)
+        shell.set_about(
+            "Anchor Studio — FontLab App contributors. Apache-2.0.\n"
+            "Optical centre based on Simon Cozens’ GlyphsScripts (MIT, 2017).\n"
+            "See the package NOTICE for component licences."
+        )
         studio.reload()
+        try:
+            if studio.master:
+                _open_selection(studio)
+        except ERRORS as error:
+            studio.say(f"Could not show the selection. {error}")
         shell.show()
     except BaseException:
         shell.close()
         raise
     return shell
+
+
+def _open_selection(studio: Studio) -> None:
+    """Read the selection once for all tabs, without running any editing action."""
+    names = studio.use_selection()
+    if not names:
+        studio.say("Select glyphs in the Font window or type their names.")
+        return
+    from .tabs import LISTED_GLYPHS
+
+    panels = [view.__self__ for view in studio.views]
+    for panel in panels:
+        panel.glyphs_field.setText(" ".join(names))
+    studio.show_glyph(names[0])
+    anchors = studio.anchor_rows(names[:LISTED_GLYPHS])
+    for panel in panels:
+        panel.show_current(anchors)
+    if len(names) > LISTED_GLYPHS:
+        studio.say(f"Showing the first {LISTED_GLYPHS} glyphs. Actions use all {len(names)}.")
+    elif not any(master == studio.master for _, master, *_ in anchors):
+        studio.say("The selected glyphs have no anchors in this master.")
 
 
 def _glyph_preview(shell: Any, studio: Studio) -> Any:

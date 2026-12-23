@@ -31,7 +31,7 @@ MAX_COLUMNS = 512
 HANDLE_SIZES = (5, 8, 12)
 ORIGIN_ERROR = "FontLab cannot restore an existing anchor moved to 0, 0 with Redo; move it elsewhere."
 DUPLICATE_ERROR = (
-    "{names} used more than once on this layer; use Clean-up > Find duplicates first."
+    "{names} used more than once on this layer. Use Clean-up > Preview duplicates first."
 )
 APPEARANCE = {
     "top": 5, "_bottom": 5, "bottom": 6, "_top": 6, "left": 7, "_left": 7,
@@ -525,7 +525,7 @@ def verify(
     for name in sorted(set(want) | set(have)):
         if want[name] != have[name]:
             problems.append(
-                f"{where}: {name} stored {have[name]} times, planned {want[name]}"
+                f"{where}: {name} count is {have[name]}, expected {want[name]}"
             )
     olds = {pin.name: pin for pin in before}
     found = {pin.name: pin for pin in stored}
@@ -544,7 +544,7 @@ def verify(
                 )
             elif abs(value - new[index]) > TOLERANCE:
                 problems.append(
-                    f"{where}: {name} {axis} {fmt(value)}, planned {fmt(new[index])}"
+                    f"{where}: {name} {axis} {fmt(value)}, expected {fmt(new[index])}"
                 )
     return problems
 

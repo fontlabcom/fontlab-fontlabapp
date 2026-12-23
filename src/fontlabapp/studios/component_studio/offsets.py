@@ -80,18 +80,46 @@ class OffsetsPanel(_shared.ComponentPanel):
     """Source master, target checklist, scale option; one row per component."""
 
     ACTION, DONE, UNDO = "Copy", "Moved", "copy component offsets"
+    TABLE_HELP = (
+        "Compare current and proposed horizontal and vertical offsets in font units."
+    )
+    APPLY_HELP = (
+        "Copies component offsets in font units to the ticked masters of the selected glyphs "
+        "in one Undo step. Layers with different components or a different order stay unchanged."
+    )
     HEADERS: tuple[str, ...] = ("Glyph · master", "Component", "Offset", "New")
 
     def build_controls(self, form: Any) -> None:
         self.ticked: set[str] = set()
         self.source_box = combo(self.widget, [], self.contain(self.retarget))
-        row(self.widget, form, "From", self.source_box)
+        options = QtGui.QHBoxLayout()
+        form.addLayout(options)
+        row(
+            self.widget,
+            options,
+            "From",
+            self.source_box,
+            "Use this master’s horizontal and vertical offsets for each selected glyph. "
+            "This master stays unchanged.",
+        )
         self.target_list = QtGui.QListWidget(self.widget)
         self.target_list.setAlternatingRowColors(True)
-        self.target_list.setMinimumHeight(90)
-        row(self.widget, form, "To", self.target_list)
-        self.scale_box = check(self.widget, form, "Scale x by advance-width ratio", False,
-                               self.contain(self.replan))  # fmt: skip
+        row(
+            self.widget,
+            form,
+            "To",
+            self.target_list,
+            "Tick the masters that should receive the offsets. Components must match by name and order.",
+        )
+        self.scale_box = check(
+            self.widget,
+            options,
+            "Scale X by width",
+            False,
+            self.contain(self.replan),
+            "Multiply each horizontal offset by the target advance divided by the source advance, "
+            "then round to a font unit. A zero source width skips scaling. Vertical offsets copy unchanged.",
+        )
         self.target_list.itemChanged.connect(self.contain(self.toggled))
 
     def on_reload(self) -> None:

@@ -4,34 +4,62 @@
 
 Copies each selected glyph's anchors from one master ("From master", the
 current master by default) into the ticked masters ("To masters", every
-other master by default). "Scale x by advance-width ratio" is on and "Only
-add missing anchors" off, as in the original; positions round half up.
+other master by default). "Scale x to width" is on and "Missing
+anchors only" off, as in the original; positions round half up.
 Apply writes one ``Anchor Transfer: mirror anchors <subject>`` Undo step.
 """
 
 from typing import Any
 
+from PythonQt import QtGui
+
+from fontlabapp.qt.help import set_help
+
 from .._kerning_ui import CheckTable, check, combo, get, row
 from . import transfer
-from ._panel import AnchorPanel
+from ._panel import SCALE_HELP, AnchorPanel
 
 
 class MastersPanel(AnchorPanel):
     """Mirror Across Masters."""
 
-    ACTION = "Mirror"
+    ACTION = "Copy"
+    APPLY_HELP = (
+        "Copies each selected glyph’s anchors to the ticked masters as one Undo step. "
+        "Automatic layers are skipped. Coordinates round to whole font units."
+    )
     UNDO = "mirror anchors"
 
     def build_controls(self, form: Any) -> None:
         refresh = self.contain(self.refresh)
         self.source = row(
-            self.widget, form, "From master", combo(self.widget, [], refresh)
+            self.widget,
+            form,
+            "From master",
+            combo(self.widget, [], refresh),
+            help="Use the anchors of each selected glyph in this master. "
+            "This master stays unchanged even if ticked below.",
         )
-        self.scale = check(self.widget, form, transfer.SCALE_LABEL, True, refresh)
+        options = QtGui.QHBoxLayout()
+        form.addLayout(options)
+        self.scale = check(
+            self.widget, options, transfer.SCALE_LABEL, True, refresh, help=SCALE_HELP
+        )
         self.only_missing = check(
-            self.widget, form, transfer.ONLY_MISSING, False, refresh
+            self.widget,
+            options,
+            transfer.ONLY_MISSING,
+            False,
+            refresh,
+            help="Adds anchors by name without moving existing anchors in the ticked masters.",
         )
         self.targets = CheckTable(self.widget, form, ["To masters"], refresh)
+        set_help(
+            self.targets.view,
+            "To masters",
+            "Tick the masters that should receive the selected glyphs’ anchors. "
+            "The source master is always skipped.",
+        )
         self.filled_for: tuple = ()
 
     def fill_masters(self) -> None:

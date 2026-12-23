@@ -4,6 +4,8 @@
 
 from typing import Any
 
+from fontlabapp.qt.help import set_help
+
 from .. import _kerning_app
 from . import APP, register_tabs
 
@@ -22,9 +24,29 @@ def show(
     (tests inject them); by default the live package, Fontport font and an
     embedded control-less read-only TMetrics are used.
     """
-    return _kerning_app.show(
+    shell = _kerning_app.show(
         APP, register_tabs, parent=parent, package=package, font=font, preview=preview
     )
+    shell.set_about(
+        "Mark Attachment · FontLab App contributors\n"
+        "Apache-2.0. See the package NOTICE and source files for individual licences."
+    )
+    panels = {view.__self__.widget: view.__self__ for view in shell.kerning_tool.views}
+
+    def action_help(index: int) -> None:
+        panel = panels.get(shell.tabs.widget(index))
+        if hasattr(panel, "APPLY_HELP"):
+            set_help(shell.apply_button, panel.ACTION, panel.APPLY_HELP)
+        else:
+            set_help(
+                shell.apply_button,
+                "Apply Changes",
+                "Choose Align by anchor or Cursive to edit selected glyphs.",
+            )
+
+    shell.connect(shell.tabs.currentChanged, action_help)
+    action_help(0)
+    return shell
 
 
 __all__ = ["show", "tool_for"]

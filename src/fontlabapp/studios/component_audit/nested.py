@@ -25,7 +25,7 @@ import fontlabapp.core.scripting as scripting  # noqa: PLR0402 - the package __g
 
 from .._kerning_ui import combo, get, row
 from ..component_studio import _shared as studio_shared
-from ._shared import label
+from ._shared import hline, label
 
 #: The original's module name, read by the verbatim function below.
 component_writer = studio_shared.Modules("components")
@@ -79,15 +79,29 @@ class NestedPanel(studio_shared.ComponentPanel):
     """Glyph scope and master scope; one row per nested component."""
 
     ACTION, DONE, UNDO = "Unnest", "Unnested", "unnest components"
-    HEADERS: tuple[str, ...] = ("Glyph · master", "Component", "Contains", "Becomes")
+    TABLE_HELP = "Lists each composite base, the glyphs it uses and what would replace it."
+    APPLY_HELP = (
+        "On the Nested tab, replaces each nested component with its contours and components, one level deep. "
+        "All changes in the chosen glyphs and masters form one Undo step, even if the table "
+        "shows only some rows. Automatic layers stay unchanged."
+    )
+    HEADERS: tuple[str, ...] = ("Glyph · master", "Base", "Uses", "Becomes")
     SCOPE = 1  # every master, like the original
 
     def build_controls(self, form: Any) -> None:
         self.glyph_scope = combo(
             self.widget, ["Selected glyphs", "Whole font"], self.contain(self.refresh)
         )
-        row(self.widget, form, "Glyphs", self.glyph_scope)
-        self.scope_box(form)
+        line = hline(form)
+        row(
+            self.widget,
+            line,
+            "Glyphs",
+            self.glyph_scope,
+            "Look for nested components in the Font window selection or across the whole font. "
+            "Unnest works on all matching glyphs in this group.",
+        )
+        self.scope_box(line)
 
     def glyph_names(self) -> list[str]:
         if get(self.glyph_scope.currentIndex) == 1:

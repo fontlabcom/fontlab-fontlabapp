@@ -6,11 +6,11 @@ Launch inside FontLab with::
 
     from fly.ap.studios.component_studio import show; show()
 
-One ``AppShell`` window, control-less TGlyph preview on the right, six
-tabs: Build (Build From Recipes, with Dump Component Recipes as "Dump from
+One ``AppShell`` window, control-less TGlyph preview on the right, five task
+tabs: Build (Build From Recipes, with Dump Component Recipes as "Show
 selection"), Replace (Replace Reference), Decompose (Decompose, Decompose
-Named Components and Decompose Serif Components as three scopes), Offsets
-(Copy Offsets Between Masters), Locations (Set Component Locations) and
+Named Components and Decompose Serif Components as three scopes), Position
+(Copy Offsets Between Masters and Set Component Locations) and
 Locks (Unlock Lock). Each tab lists exactly the component edits it will
 write; Apply writes exactly that plan (a font changed in between is refused
 as stale) as one ``Component Studio: <action> <subject>`` Undo step through

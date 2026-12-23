@@ -139,28 +139,55 @@ class ReplacePanel(_shared.ComponentPanel):
     """Old and new glyph names, glyph scope and master scope."""
 
     ACTION, DONE, UNDO = "Replace", "Replaced", "replace component reference"
+    TABLE_HELP = "Review which base glyph will replace each component at its current offset in font units."
+    APPLY_HELP = (
+        "Changes the base glyph of each matching component in the chosen glyphs and masters "
+        "in one Undo step. Each component keeps its position, scale and slant."
+    )
     HEADERS: tuple[str, ...] = ("Glyph · master", "Component", "Offset", "Becomes")
 
     def build_controls(self, form: Any) -> None:
+        names = QtGui.QHBoxLayout()
+        form.addLayout(names)
         self.old_edit = line_edit(
             self.widget,
             "",
-            "component to replace, e.g. period",
+            "period",
             self.contain(self.typed),
         )
-        row(self.widget, form, "Replace", self.old_edit)
+        row(
+            self.widget,
+            names,
+            "Replace",
+            self.old_edit,
+            "Enter the exact base glyph name to find in components, such as period.",
+        )
         self.new_edit = line_edit(
             self.widget,
             "",
-            "new component glyph, e.g. period.alt",
+            "period.alt",
             self.contain(self.typed),
         )
-        row(self.widget, form, "With", self.new_edit)
+        row(
+            self.widget,
+            names,
+            "With",
+            self.new_edit,
+            "Choose a different base glyph in this font. It must have every layer the components use.",
+        )
+        scope = QtGui.QHBoxLayout()
+        form.addLayout(scope)
         self.glyph_scope = combo(
             self.widget, ["Selected glyphs", "Whole font"], self.contain(self.refresh)
         )
-        row(self.widget, form, "Glyphs", self.glyph_scope)
-        self.scope_box(form)
+        row(
+            self.widget,
+            scope,
+            "Glyphs",
+            self.glyph_scope,
+            "Search only the selected glyphs or replace matching components throughout the font.",
+        )
+        self.scope_box(scope)
         self.timer = QtCore.QTimer(self.widget)
         self.timer.setSingleShot(True)
         self.timer.setInterval(DEBOUNCE_MS)

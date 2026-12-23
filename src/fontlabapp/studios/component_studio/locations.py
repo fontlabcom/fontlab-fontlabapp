@@ -34,6 +34,8 @@ from PythonQt import QtGui
 import fontlabapp.core.edit_guards as guards  # noqa: PLR0402 - the package __getattr__ is native
 import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
 
+from fontlabapp.qt.help import set_help
+
 from .._kerning_ui import combo, get, line_edit, row
 from . import _shared
 
@@ -288,28 +290,64 @@ class LocationsPanel(_shared.ComponentPanel):
     """Per-occurrence coordinate table and read-only action preview."""
 
     ACTION, DONE = "Apply", "Changed"
+    TABLE_HELP = "Compare current and proposed source layers or axis locations for each component."
+    APPLY_HELP = (
+        "Sets edited component locations or resets all matching components in the chosen masters "
+        "in one Undo step. Locked and automatic layers stay unchanged."
+    )
     HEADERS: tuple[str, ...] = ("Glyph · master", "Component", "Current", "New")
     SCOPE = 1
 
     def build_controls(self, form: Any) -> None:
         """Keep one table signal; rebuilding rows creates no widget connections."""
+        options = QtGui.QHBoxLayout()
+        form.addLayout(options)
         self.mode_box = combo(
             self.widget,
             ["Set location", "Reset to current layer"],
             self.contain(self.replan),
         )
-        row(self.widget, form, "Action", self.mode_box)
-        self.target_box = combo(self.widget, ["Selected components", "All components in selected glyphs"],
-                                self.contain(self.replan))  # fmt: skip
+        row(
+            self.widget,
+            options,
+            "Action",
+            self.mode_box,
+            "Set changes only edited rows. Reset makes every matching component use the layer "
+            "with the same name as its master, even in rows you have not edited.",
+        )
+        self.scope_box(options)
+        targets = QtGui.QHBoxLayout()
+        form.addLayout(targets)
+        self.target_box = combo(
+            self.widget, ["Selected", "All in selection"], self.contain(self.replan)
+        )
         self.target_box.setCurrentIndex(1)
-        row(self.widget, form, "Components", self.target_box)
+        row(
+            self.widget,
+            targets,
+            "Components",
+            self.target_box,
+            "Use components selected in the Glyph window, or all components of the selected glyphs. "
+            "Selected components must match by position and base glyph across masters.",
+        )
         self.filter_edit = line_edit(
             self.widget, "", "Optional exact source name", self.contain(self.replan)
         )
-        row(self.widget, form, "Source", self.filter_edit)
-        self.scope_box(form)
+        row(
+            self.widget,
+            targets,
+            "Base glyph",
+            self.filter_edit,
+            "Enter the exact name of a base glyph to change only its components. "
+            "Leave blank for all base glyphs. Changing the list resets edited coordinates.",
+        )
         self.axis_table = QtGui.QTableWidget(0, 0, self.widget)
-        self.axis_table.setMinimumHeight(120)
+        set_help(
+            self.axis_table,
+            "Axis coordinates",
+            "Edit each component separately for each master. Use design coordinates within the "
+            "range of each axis. Refresh discards edits you have not applied.",
+        )
         self.axis_table.setMaximumHeight(200)
         form.addWidget(self.axis_table)
         self.axis_table.itemChanged.connect(self.contain(lambda *_item: self.replan()))
@@ -389,8 +427,11 @@ class LocationsPanel(_shared.ComponentPanel):
                 try:
                     values = current_coordinates(package, shape, key[1])
                 except (ValueError, RuntimeError, TimeoutError) as error:
-                    self.coordinate_errors[key] = str(error)
-                    text += f" — {error}"
+                    message = str(error).replace(
+                        "the native instance control", "FontLab’s instance control"
+                    )
+                    self.coordinate_errors[key] = message
+                    text += f" — {message}"
                 self.baselines[key] = values
                 labels.append(text)
                 for column, (axis, _low, _high) in enumerate(self.control_schema or []):
@@ -448,9 +489,15 @@ class LocationsPanel(_shared.ComponentPanel):
         if not plan.rows and self.selected_only():
             return (
                 plan,
-                "Select components in a Glyph window, or choose All components in selected glyphs.",
+                "Select components in a Glyph window, or choose All in selection.",
             )
         return plan, ""
+
+    def cells(self, change: Any) -> tuple[str, ...]:
+        base, current, result = super().cells(change)
+        if result == "kept: component location changed; reload selection":
+            result = "kept: component location changed. Press Refresh."
+        return base, current, result
 
     def editor(self) -> Any:
         return LocationEditor()
