@@ -62,7 +62,7 @@ def _item(value: Any, measurement: bool = True) -> Any:
     )
     item.setData(shown, QtCore.Qt.DisplayRole)
     if measurement:
-        _format_value(item, str(shown), QtCore.Qt)
+        _format_value(item, str(shown), QtCore.Qt, standard=True)
     item.setEditable(False)
     return item
 

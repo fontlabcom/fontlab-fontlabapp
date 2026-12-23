@@ -33,7 +33,11 @@ _SEEN = "fontlab_polished"
 
 
 def polish(window: Any) -> Any:
-    """Apply the panel look to ``window`` and everything in it; return ``window``."""
+    """Apply the panel look to ``window`` and its children and return ``window``.
+
+    For a deliberate first-column descending sort, call
+    ``view.setProperty("fontlab_keep_sort_order", True)`` before the first polish.
+    """
     _try(_polish, window)
     return window
 
@@ -216,7 +220,20 @@ def _header(view: Any, header: Any) -> None:
             model.setHeaderData(column, qt.Horizontal, text, qt.ToolTipRole)
     if not header.property(_SEEN):
         header.setProperty(_SEEN, True)
+        _try(_ascending, view, header)
         fit_columns(view, untouched=True)
+
+
+def _ascending(view: Any, header: Any) -> None:
+    """Qt defaults to descending on column zero. Leave other sort choices alone."""
+    qt = _qt().QtCore.Qt
+    if (
+        not view.property("fontlab_keep_sort_order")
+        and value(view, "isSortingEnabled")
+        and value(header, "sortIndicatorSection") == 0
+        and value(header, "sortIndicatorOrder") == qt.DescendingOrder
+    ):
+        view.sortByColumn(0, qt.AscendingOrder)
 
 
 def fit_columns(view: Any, *, untouched: bool = False) -> None:

@@ -16,6 +16,7 @@ from types import SimpleNamespace
 import pytest
 from _studio_qt import studio_qt  # noqa: F401 - fixture
 from _widths_anchors_originals import ORIGINALS
+from PySide6.QtTest import QSignalSpy, QTest
 
 
 def _forget_studio_children():
@@ -361,6 +362,7 @@ def test_round_when_step_one_then_dry_run_and_one_labelled_undo(opened):
     p = app.panels["Round & scale"]
     p.scope.setCurrentIndex(1)
     p.step.setValue(1)
+    assert QSignalSpy(p._timer.timeout).wait(1000)
     assert (
         rows(p) == [] and p.count.text() == "Nothing to change"
     )  # whole units already
@@ -381,8 +383,10 @@ def test_round_when_step_two_to_hundred_then_unchanged_behaviour(opened):
     p = app.panels["Round & scale"]
     p.scope.setCurrentIndex(1)
     p.step.setValue(2)
+    assert QSignalSpy(p._timer.timeout).wait(1000)
     assert [r[:2] for r in rows(p)] == [("H", "Regular"), ("H", "Bold")]
     p.step.setValue(100)
+    assert QSignalSpy(p._timer.timeout).wait(1000)
     assert rows(p) == [("H", "Regular", ("Regular", "603", "600", "-3", "")), ("H", "Bold", ("Bold", "707", "700", "-7", "")),
                        ("O", "Bold", ("Bold", "698", "700", "+2", ""))]  # fmt: skip
     assert (
@@ -436,6 +440,7 @@ def test_scale_when_percent_then_split_shift_and_one_undo(opened):
         and not p.apply_button.isEnabled()
     )
     p.percent.setValue(110.0)
+    assert QSignalSpy(p._timer.timeout).wait(1000)
     assert rows(p, "scale") == [("V", "Regular", ("Regular", "600", "660", "+30", ""))]
     assert (
         p.subtitle.text()
@@ -537,6 +542,7 @@ def test_auto_bases_when_rebuild_note_then_refused_until_tick_and_reset_for_othe
     assert p.apply() and app.history.calls[0][3] is True
     reselect(app, "H", "V")
     p.step.setValue(7)
+    assert QSignalSpy(p._timer.timeout).wait(1000)
     assert not p.allow.isChecked()  # another glyph set: the tick resets
 
 
@@ -595,6 +601,7 @@ def test_tabular_when_fixed_or_selected_or_empty_then_original_rules(opened):
     p.width_mode.setCurrentIndex(1)
     assert p.fixed.isEnabled()
     p.fixed.setValue(700)
+    assert QSignalSpy(p._timer.timeout).wait(1000)
     assert rows(p) == [("H", "Regular", ("Regular", "603", "700", "50", "100", ""))]
 
 
@@ -1042,3 +1049,65 @@ def test_refresh_when_table_cannot_display_plan_then_no_apply(opened, monkeypatc
         panel.refresh()
     assert not panel.ready()
     assert not panel.apply() and app.history.calls == []
+
+
+def test_spin_when_stepping_then_one_refresh_after_pause(opened, monkeypatch):
+    app = opened(selection=("H",))
+    panel = app.panels["Round & scale"]
+    original = panel.planner
+    calls = []
+
+    def counted(*args):
+        calls.append(panel.step.value())
+        return original(*args)
+
+    monkeypatch.setattr(panel, "planner", counted)
+    panel.step.setValue(2)
+    panel.step.setValue(3)
+    panel.step.setValue(4)
+    assert calls == []
+    QTest.qWait(300)
+    assert calls == [4]
+    assert rows(panel)[0][2][2] == "604"
+
+
+@pytest.mark.parametrize("control", ["step", "percent", "fixed"])
+def test_apply_when_spin_pending_then_flush_latest_before_write(opened, control):
+    app = opened(selection=("H",))
+    panel = app.panels["Tabular" if control == "fixed" else "Round & scale"]
+    app.shell.tabs.setCurrentWidget(panel.widget)
+    if control == "fixed":
+        panel.group.setCurrentIndex(2)
+        panel.width_mode.setCurrentIndex(1)
+    if control == "percent":
+        panel.action.setCurrentIndex(1)
+    before = rows(panel)
+    getattr(panel, control).setValue({"step": 4, "percent": 200, "fixed": 700}[control])
+    assert rows(panel) == before
+    app.shell.apply_button.click()
+    assert len(app.history.calls) == 1
+    assert (
+        app.pkg.findName("H").findLayer("Regular").advanceWidth
+        == {"step": 604, "percent": 1206, "fixed": 700}[control]
+    )
+    assert not panel._timer.isActive()
+
+
+def test_apply_when_spin_cancels_all_changes_then_no_previous_plan_written(opened):
+    app = opened(selection=("H",))
+    panel = app.panels["Round & scale"]
+    assert panel.work
+    panel.step.setValue(1)
+    assert not panel.apply()
+    assert rows(panel) == [] and app.history.calls == []
+
+
+def test_spin_when_window_closes_then_no_delayed_read(opened, monkeypatch):
+    app = opened()
+    panel = app.panels["Round & scale"]
+    reads = []
+    monkeypatch.setattr(panel, "refresh", lambda: reads.append(True))
+    panel.step.setValue(4)
+    app.shell.close()
+    QTest.qWait(300)
+    assert reads == []

@@ -70,6 +70,8 @@ def set_help(widget: Any, title: str, text: str, label: Any = None) -> Any:
 
     The label of a field gets the same help: ``label`` when given, else its
     buddy label, else the QLabel directly before it in the same row.
+    A combo replaces its editor when editability is turned off and on.
+    Call ``set_help`` again after rebuilding it, or run ``polish(window)``.
     Raises ``ValueError`` for a text FontLab would cut or that says nothing.
     A widget that refuses the help is logged, so a window still opens.
     """
