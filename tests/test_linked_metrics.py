@@ -234,3 +234,88 @@ def test_check_moves_when_link_rounds_component_offset_then_accepted(stored, fit
     else:
         with pytest.raises(RuntimeError, match="Undo"):
             _contours.check_moves(layer, moves, placed)
+
+
+def composite_of_linked_base(*, linked=False):
+    """eogonek: an ogonek outline and the component e, whose left side follows o (Issue 280, T57)."""
+    base = NLayer("e", "Regular", [NShape([square([], x0=100)])], log=[])
+    base.metricsLeft = "=o"
+    shapes = [NShape([square([])]), NShape(component=True, base="e", transform=T(dx=20, m21=0.2))]
+    layer = NLayer("eogonek", "Regular", shapes, log=[])
+    if linked:
+        layer.metricsLeft = "e"
+    package = NS(findName=lambda name: NS(layers=[base]) if name == "e" else None)
+    object.__setattr__(layer, "glyph", NS(package=package))
+    return layer, base
+
+
+def follow_link(layer, base, offset, *, base_moves=-7, layer_moves=0):
+    for node in base.nodes():
+        node.x += base_moves
+    for node in layer.nodes():
+        node.x += layer_moves
+    layer.shapes[1].transform = T(dx=offset, m21=0.2)
+
+
+@pytest.mark.parametrize(
+    ("offset", "base_moves", "layer_moves", "fits"),
+    [
+        (27, -7, 0, True),  # the opposite of the base
+        (26, -7, 0, True),  # FontLab rounds base and component separately
+        (28, -7, 0, True),
+        (29, -7, 0, False),
+        (20, -7, 0, False),  # the drawing moved with the base
+        (27, 0, 0, False),  # no base moved
+        (27, -7, 3, False),  # the outline of a layer without links moved
+    ],
+)
+def test_follows_when_link_moves_the_base_then_only_the_opposite_shift_passes(offset, base_moves, layer_moves, fits):
+    layer, base = composite_of_linked_base()
+    before, bases = links.planned(layer, (), unlinked=True), links.linked_bases(layer)
+    follow_link(layer, base, offset, base_moves=base_moves, layer_moves=layer_moves)
+    assert links.follows(before, layer, bases) is fits
+
+
+@pytest.mark.parametrize(("offset", "fits"), [(37, True), (40, False)])
+def test_shift_when_linked_composite_has_a_moved_base_then_both_shifts_count(offset, fits):
+    layer, base = composite_of_linked_base(linked=True)
+    before, bases = links.capture(layer), links.linked_bases(layer)
+    follow_link(layer, base, offset, layer_moves=10)
+    if fits:
+        assert links.shift(before, layer, bases=bases) == pytest.approx(10)
+    else:
+        with pytest.raises(ValueError):
+            links.shift(before, layer, bases=bases)
+
+
+def test_linked_bases_when_no_base_is_linked_then_empty():
+    layer, base = composite_of_linked_base()
+    base.metricsLeft = ""
+    assert links.linked_bases(layer) == ()
+
+
+@pytest.mark.parametrize(("offset", "problems"), [(27, []), (35, ["Regular: a shape"])])
+def test_write_checks_when_link_moves_the_base_of_an_edited_composite(offset, problems):
+    from fontlabapp.contours.transform.model import TransformEditor
+    from fontlabapp.masters.layers.writer import write_checks
+
+    layer, base = composite_of_linked_base()
+    object.__setattr__(layer, "changed", lambda: None)
+    editor = TransformEditor()
+    editor.write = lambda *args: None  # the shape already has the planned matrix
+    steps = [("shapes", [(layer.shapes[1], (1, 0, 0.2, 1, 20, 0), False, None)])]
+    mutate, read_back = write_checks(editor, [(layer, steps)])
+    mutate()
+    follow_link(layer, base, offset)
+    assert read_back() == problems
+
+
+@pytest.mark.parametrize(("offset", "ok"), [(27, True), (35, False)])
+def test_transform_studio_verify_when_link_moves_the_base_of_an_edited_composite(offset, ok):
+    from fontlabapp.studios.transform_studio import geometry, native
+
+    layer, base = composite_of_linked_base()
+    plan, bases = native.snapshot(layer), links.linked_bases(layer)
+    follow_link(layer, base, offset)
+    steps = [("shape", 1, plan.shapes[1].matrix, False)]
+    assert (not geometry.verify("eogonek", plan, native.snapshot(layer), steps, bases=bases)) is ok

@@ -164,6 +164,8 @@ def write_checks(
     linked = []
     ordinary = []
     missed = []
+    bases = {}  # layer id: linked bases of its components
+    followed = {}  # position in ordinary: geometry of a stored edit
 
     def mutate() -> None:
         for layer, steps in prepared:
@@ -178,9 +180,22 @@ def write_checks(
                 missed.extend(edit.check([(layer, steps)]))
                 linked.append((layer, steps, expected, originals))
             settle(layer)
+        if linked_geometry:
+            bases.update((id(layer), linked_metrics.linked_bases(layer)) for layer, _ in prepared)
+            for index, item in enumerate(ordinary):
+                if bases[id(item[0])] and not edit.check([item]):
+                    followed[index] = linked_metrics.planned(item[0], (), unlinked=True)
 
     def read_back() -> list[str]:
         problems = missed + (edit.check(ordinary) if ordinary else [])
+        if problems and followed:
+            # A linked base that moved also moved its component in this layer.
+            rest = [
+                item for index, item in enumerate(ordinary)
+                if index not in followed
+                or not linked_metrics.follows(followed[index], item[0], bases[id(item[0])])
+            ]  # fmt: skip
+            problems = missed + (edit.check(rest) if rest else [])
         for layer, steps, expected, originals in linked:
             try:
                 dx = linked_metrics.shift(
@@ -188,6 +203,7 @@ def write_checks(
                     layer,
                     tolerance=getattr(edit, "readback_tolerance", 0.5),
                     original_anchors=originals,
+                    bases=bases[id(layer)],
                 )
             except ValueError as error:
                 # A reverted component is an unstored edit. Preserve partial-write

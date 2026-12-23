@@ -62,13 +62,19 @@ def planned(
     *,
     shapes: Iterable[Any] | None = None,
     anchors: Iterable[Any] | None = None,
+    unlinked: bool = False,
 ) -> _Geometry | None:
-    """Use planned local node positions and component placements when available."""
+    """Use planned local node positions and component placements when available.
+
+    ``unlinked`` also freezes a layer without links.
+    """
     fields = getattr(layer, "formulas", None)
     if fields is None:
         fields = formulas(layer, keep_slots=True)
     if not fields:
-        return None
+        if not unlinked:
+            return None
+        fields = ("",) * len(LINK_FIELDS)
     from fontlabapp.core.scripting import _native_id
 
     positions = {_native_id(n): (x, y, smooth) for n, x, y, smooth in moves}
@@ -179,8 +185,13 @@ def shift(
     radial: bool = False,
     moved_anchors: Iterable[str] = (),
     original_anchors: set[int] | None = None,
+    bases: Sequence[tuple[Any, _Geometry | None]] = (),
 ) -> float:
-    """Return the common x displacement. A link never excuses a second displacement or a y change."""
+    """Return the common x displacement. A link never excuses a second displacement or a y change.
+
+    ``bases`` (see ``linked_bases``) allows for the components that FontLab
+    moved because a link moved their base.
+    """
     # Check raw positions before normalising x, including unselected pins.
     moved = set(moved_anchors)
     if moved:
@@ -198,7 +209,7 @@ def shift(
     before = expected if isinstance(expected, _Geometry) else capture(expected)
     if before is None:
         return 0.0
-    after = capture(actual)
+    after = planned(actual, (), unlinked=bool(bases))
     if (
         after is None
         or before.fields != after.fields
@@ -210,7 +221,8 @@ def shift(
     dx = None
     low, high = -math.inf, math.inf
     matrix_tolerance = min(tolerance, _MATRIX_TOLERANCE)
-    for want, got in zip(before.components, after.components, strict=True):
+    moves = [shift(old, base) if base is not None else 0.0 for base, old in bases] or [0.0] * len(after.components)
+    for want, got, moved_by in zip(before.components, after.components, moves, strict=True):
         if not all(abs(b - a) <= matrix_tolerance for a, b in zip(want[:4], got[:4], strict=True)):
             raise ValueError("Component placement differs from the plan.")
         # FontLab rounds a fractional component offset to whole units.
@@ -218,6 +230,12 @@ def shift(
             0.5 + matrix_tolerance if _rounded(want[5], got[5]) else matrix_tolerance
         ):
             raise ValueError("Component placement differs from the plan.")
+        if moved_by:
+            # FontLab moved the component against its base and rounded both.
+            near = 1.5 if _rounded(want[4], got[4]) else 1.0
+            x = got[4] + moved_by - want[4]
+            low, high = max(low, x - near), min(high, x + near)
+            continue
         if _rounded(want[4], got[4]):
             left, right = _shifts(want[4], got[4], 0.5)
             low, high = max(low, left), min(high, right)
@@ -263,6 +281,37 @@ def shift(
             return advance_delta
         raise ValueError("No independent evidence of a linked horizontal shift.")
     return low + (high - low) / 2
+
+
+def linked_bases(layer: Any) -> tuple[tuple[Any, _Geometry | None], ...]:
+    """``(base layer, its geometry)`` per component; ``(None, None)`` for a base without links.
+
+    FontLab moves a component the opposite way when a link moves its base, so
+    the drawing stays in place. Call this after all writes and before the
+    history notification. Return ``()`` when no base is linked.
+    """
+    package = getattr(getattr(layer, "glyph", None), "package", None)
+    if package is None:
+        return ()
+    bases = []
+    for shape in layer.shapes:
+        if not shape.isComponent:
+            continue
+        glyph = package.findName(str(shape.shapeData.componentGlyph))
+        rows = () if glyph is None or getattr(glyph, "isNull", False) else glyph.layers
+        base = next((row for row in rows if str(row.name) == str(layer.name)), None)
+        before = None if base is None else capture(base)
+        bases.append((None, None) if before is None else (base, before))
+    return tuple(bases) if any(base is not None for base, _ in bases) else ()
+
+
+def follows(expected: Any, actual: Any, bases: Sequence[tuple]) -> bool:
+    """Whether a layer without links differs from the plan only because its bases moved."""
+    before = expected if isinstance(expected, _Geometry) else planned(expected, (), unlinked=True)
+    try:
+        return not shift(before, actual, bases=bases) and before.advance == planned(actual, (), unlinked=True).advance
+    except ValueError:
+        return False
 
 
 def for_work(work: Iterable) -> dict[str, tuple[str, ...]]:

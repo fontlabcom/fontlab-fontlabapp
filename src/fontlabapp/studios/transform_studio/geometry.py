@@ -411,8 +411,12 @@ def verify(
     steps: Sequence[tuple],
     *,
     original: Layer | None = None,
+    bases: tuple = (),
 ) -> list[str]:
-    """Read-back problems: nodes and anchors beyond 0.5 unit, transforms beyond 1e-6, wrong counts."""
+    """Read-back problems: nodes and anchors beyond 0.5 unit, transforms beyond 1e-6, wrong counts.
+
+    ``bases`` are the ``links.linked_bases`` of the layer after the write.
+    """
     if expected.formulas:
         try:
             links.shift(
@@ -421,6 +425,7 @@ def verify(
                 NODE_TOLERANCE,
                 radial=True,
                 original_anchors=links._nonzero_anchors(original or expected),
+                bases=bases,
             )
         except ValueError as error:
             return [f"{label}: {error}"]
@@ -461,4 +466,6 @@ def verify(
                 )
         elif step[0] == "advance" and abs(actual.advance - step[1]) > NODE_TOLERANCE:
             problems.append(f"{label}: advance is {actual.advance:g}, not {step[1]:g}")
+    if problems and bases and links.follows(expected, actual, bases):
+        return []
     return problems

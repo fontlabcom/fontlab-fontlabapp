@@ -403,6 +403,7 @@ class Studio:
             return False
 
         rounding_errors = []
+        bases = []
 
         def mutate() -> None:
             for index, (row, layer) in enumerate(zip(pending, layers)):
@@ -418,16 +419,18 @@ class Studio:
                         )
                     else:
                         expected[index] = stored
+            bases.extend(links.linked_bases(layer) for layer in layers)
 
         def read_back() -> list[str]:
             problems = list(rounding_errors)
-            for row, layer, want in zip(pending, layers, expected):
+            for row, layer, want, moving in zip(pending, layers, expected, bases):
                 problems += geometry.verify(
                     f"{row.glyph} ({row.master})",
                     want,
                     native.snapshot(layer),
                     row.steps,
                     original=row.snap,
+                    bases=moving,
                 )
             return problems
 
