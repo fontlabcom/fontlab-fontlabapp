@@ -792,6 +792,7 @@ def world(native_world: Any, monkeypatch: pytest.MonkeyPatch) -> Any:
                 package=native_world.package,
                 glyph=glyph,
                 layer=glyph.findLayer(native_world.package.master),
+                geometry_view=False,
             )
             for name, glyph in native_world.glyphs.items()
             if name in native_world.selected
@@ -912,6 +913,28 @@ def test_live_node_selection_is_replanned(world: Any, title: str) -> None:
         node.selected = False
     press(panel)
     assert not world.history(), "no write from an old selection preview"
+
+
+@pytest.mark.parametrize("title", NAMES[:3])
+def test_apply_when_display_switches_to_embedded_mask_then_refuse(
+    world: World, title: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import fly.ap.masters.layers.selection as selection
+
+    seed(world, title)
+    glyph, layer = world.glyphs["A"], world.layer("A")
+    glyph.id, layer.id = next(IDS), next(IDS)
+    before = world.points("A")
+    panel = load(title)["main"]()
+    assert panel.apply_button.enabled
+    mask = NS(name=layer.name, id=layer.id, isGeometryView=True)
+    slot = selection.LayerOccurrence(world.package, glyph, mask, 1, 0)
+    monkeypatch.setattr(
+        selection, "capture", lambda deadline, *, editing: NS(occurrences=(slot,))
+    )
+    press(panel)
+    assert not world.history() and world.points("A") == before
+    assert "foreground" in panel.status.text
 
 
 @pytest.mark.parametrize("title", NAMES[:3])
@@ -1093,12 +1116,9 @@ def test_auxiliary_editor_layer_uses_exact_selected_occurrence(
     layer = glyph.by_master.pop("Light")
     layer.name, layer.marker = "Light@Alternate", "A/Light@Alternate"
     glyph.by_master[layer.name] = layer
+    slot = NS(package=world.package, glyph=glyph, layer=layer, geometry_view=False)
     monkeypatch.setattr(
-        selection,
-        "capture",
-        lambda deadline, *, editing: NS(
-            occurrences=(NS(package=world.package, glyph=glyph, layer=layer),)
-        ),
+        selection, "capture", lambda deadline, *, editing: NS(occurrences=(slot,))
     )
     panel = load(title)["main"]()
     assert panel.apply_button.enabled, panel.status.text
@@ -1138,6 +1158,7 @@ def test_mixed_editor_layers_do_not_edit_cross_product(
             package=world.package,
             glyph=world.glyphs[name],
             layer=world.layer(name, master),
+            geometry_view=False,
         )
         for name, master in (("A", "Light"), ("B", "Bold"))
     )

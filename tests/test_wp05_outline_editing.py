@@ -164,6 +164,25 @@ def test_round_when_free_component_is_locked_then_still_refuse(editor, monkeypat
     assert not tab.ready()
 
 
+@pytest.mark.parametrize("native", [False, True])
+def test_round_only_checks_locks_on_changed_outlines(editor, native):
+    tab = editor.shell.operation_tabs[-1]
+    check = editor.module.by_key("round_coordinates") if native else tab.check()
+    target = editor.pkg.layer("A", "Regular")
+    locked = target.shapes[0]
+    locked.contentLocked = True
+    free = same_small(editor.pkg.log, "Regular")[0]
+    free.transform = T()
+    target.shapes.append(free)
+    free.contours[0].nodes()[0].x = 0.6
+    assert tab.studio.plan(check, names=["A"])[0].edits
+    locked.contours[0].nodes()[0].x = 0.6
+    row = tab.studio.plan(check, names=["A"])[0]
+    assert not row.edits and "locked" in row.note
+    assert not tab.studio.fix(check, names=["A"])
+    assert free.contours[0].nodes()[0].x == 0.6
+
+
 def test_round_when_standalone_then_omit_attached_edits(editor, monkeypatch):
     _, target, _ = attached_rounding(editor, monkeypatch, mixed=True)
     route = importlib.import_module(

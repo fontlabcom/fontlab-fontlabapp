@@ -164,6 +164,10 @@ def _locked(layer: Any) -> bool:
     )
 
 
+class _LockedLayer(Change):
+    """A planner found a locked target. Skip this layer and name it in the summary."""
+
+
 @sharing_operation()
 def collect(
     glyphs: Iterable[Any],
@@ -183,7 +187,7 @@ def collect(
     (unless `allow_bases`). FontLab rebuilds those composites and Undo does
     not restore them. With `compatible`, the planner also runs on the other
     masters, and a glyph whose structure edits would differ is held back.
-    Align checks locks per selected item, so it can still move a free shape.
+    Align and Round check locks on the actual targets.
     """
     plan = Plan()
     chosen = list(masters)
@@ -229,10 +233,11 @@ def collect(
                 continue
             layer, changes = planned[master]
             label = f"{glyph.name} · {master}"
-            # Align only targets layers with selected geometry.
             if planner_handles_locks and changes and layer.isLocked:
+                changes = [_LockedLayer("layer", "", "locked layer, kept")]
+            if changes and isinstance(changes[0], _LockedLayer):
                 plan.skipped.append(f"{glyph.name}/{master}")
-                plan.rows.append((label, Change("layer", "", "locked layer, kept")))
+                plan.rows.append((label, changes[0]))
                 continue
             if hold:
                 changes = [

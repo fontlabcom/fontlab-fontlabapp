@@ -167,21 +167,27 @@ def write_checks(
 
     def mutate() -> None:
         for layer, steps in prepared:
+            originals = (
+                linked_metrics._nonzero_anchors(layer) if linked_geometry else None
+            )
             edit.write(layer, steps)
             expected = linked_metrics.capture(layer) if linked_geometry else None
             if expected is None:
                 ordinary.append((layer, steps))
             else:
                 missed.extend(edit.check([(layer, steps)]))
-                linked.append((layer, steps, expected))
+                linked.append((layer, steps, expected, originals))
             settle(layer)
 
     def read_back() -> list[str]:
         problems = missed + (edit.check(ordinary) if ordinary else [])
-        for layer, steps, expected in linked:
+        for layer, steps, expected, originals in linked:
             try:
                 dx = linked_metrics.shift(
-                    expected, layer, tolerance=getattr(edit, "readback_tolerance", 0.5)
+                    expected,
+                    layer,
+                    tolerance=getattr(edit, "readback_tolerance", 0.5),
+                    original_anchors=originals,
                 )
             except ValueError as error:
                 # A reverted component is an unstored edit. Preserve partial-write

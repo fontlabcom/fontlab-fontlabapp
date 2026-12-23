@@ -1476,6 +1476,47 @@ def test_round_when_components_then_offsets_rounded_matrix_kept(world: World) ->
     assert texts(panel) == []
 
 
+@pytest.mark.parametrize("lock", ["layer", "outline", "offset"])
+def test_round_skips_locked_edit_targets_only(world: World, lock: str) -> None:
+    mark = Shape(world, base="acute", dx=10.4)
+    outline = world.outline(square(0.6, 0, 100))
+    world.glyph("A", {"Light": [outline, mark]})
+    world.layer("A").isLocked = lock == "layer"
+    outline.contentLocked = lock == "outline"
+    mark.contentLocked = lock == "offset"
+    world.same("B", square(0.6, 0, 100))
+    panel, _ = panel_of("Round Coordinates")
+    press(panel)
+    assert "A/Light" in panel.status.text
+    assert world.points("A")[0][0][0] == 0.6 and mark.transform.dx() == 10.4
+    assert world.points("B")[0][0][0] == 1
+    assert world.notifications()[0][2] == ["B/Light", "B"]
+    press(panel)
+    assert len(world.notifications()) == 1
+
+
+@pytest.mark.parametrize("locked", ["attached", "on_grid"])
+def test_round_keeps_locked_non_targets_and_rounds_free_nodes(
+    world: World, monkeypatch: Any, locked: str
+) -> None:
+    kept = (
+        Shape(world, base="acute", dx=10.4)
+        if locked == "attached"
+        else world.outline(square(0, 0, 100))
+    )
+    kept.contentLocked = True
+    free = world.outline(square(0.6, 0, 100))
+    world.glyph("A", {"Light": [kept, free]})
+    script = load("Round Coordinates")
+    monkeypatch.setattr(
+        script["scripting"], "attached_component_ids", lambda *a: {kept.id}
+    )
+    panel = script["main"]()
+    press(panel)
+    assert free.contours[0].nodes()[0].x == 1, panel.status.text
+    assert len(world.notifications()) == 1
+
+
 def test_round_when_grid_five_then_counts_and_moves(world: World) -> None:
     world.same("A", [(12, 0, 1), (20, 7.5, 1), (0, 0, 1)])
     panel, _ = panel_of("Round Coordinates")
@@ -2208,6 +2249,25 @@ def test_round_when_anchor_option_off_then_positions_kept(world: World) -> None:
     pin = world.layer("A").anchors[0]
     assert (pin.point.x(), pin.point.y()) == (1.4, 2.6)
     assert not world.notifications()
+
+
+def test_round_when_link_moves_existing_pin_to_origin_then_warn(world: World) -> None:
+    world.glyph("A", anchors={"Light": [("bottom", -39, 0)]})
+    layer = world.layer("A")
+    layer.metricsLeft = "=H"
+
+    def settle() -> bool:
+        pin = layer.anchors[0]
+        pin.point = Point(pin.point.x() + 40, 0)
+        layer.advanceWidth += 40
+        return True
+
+    layer.update = settle
+    panel, _ = panel_of("Round Coordinates")
+    panel.grid.setValue(10)
+    press(panel)
+    assert layer.anchors[0].point.x() == 0
+    assert "0, 0" in panel.status.text and "Undo" in panel.status.text
 
 
 def test_round_when_anchor_write_ignored_then_read_back_reports(world: World) -> None:

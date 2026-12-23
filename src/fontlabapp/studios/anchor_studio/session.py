@@ -504,22 +504,21 @@ class Studio:
 
         def mutate() -> None:
             for layer, layer_steps in zip(layers, steps):
+                originals = links._nonzero_anchors(layer)
                 write(layer, layer_steps)
-                expected.append(links.capture(layer))
+                expected.append((links.capture(layer), originals))
 
         def read_back() -> list[str]:
             problems = []
-            for row, layer, snapshot, moves in zip(
-                pending, layers, expected, steps, strict=True
+            for row, layer, (snapshot, originals) in zip(
+                pending, layers, expected, strict=True
             ):
                 try:
                     dx = links.shift(
                         snapshot,
                         layer,
                         model.EPSILON,
-                        moved_anchors=(
-                            pin.name for step, pin, _ in moves if step == "move"
-                        ),
+                        original_anchors=originals,
                     )
                 except ValueError as error:
                     problems.append(f"{row.glyph} ({row.master}): {error}")

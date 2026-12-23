@@ -132,6 +132,22 @@ def planned(
     return _Geometry(fields, tuple(structure), tuple(points), tuple(components), float(advance))
 
 
+def _pins(layer: Any) -> Iterable[tuple[int, str, float, float]]:
+    from fontlabapp.core.scripting import _native_id
+
+    for index, pin in enumerate(getattr(layer, "anchors", ())):
+        if isinstance(pin, tuple):
+            # Transform Studio snapshots keep the same pin order throughout.
+            yield index, *pin
+        else:
+            yield _native_id(pin), str(pin.name), pin.point.x(), pin.point.y()
+
+
+def _nonzero_anchors(layer: Any) -> set[int]:
+    """Only surviving originals can make a new move to the origin (fl#8527)."""
+    return {key for key, _, x, y in _pins(layer) if x or y}
+
+
 def shift(
     expected: Any,
     actual: Any,
@@ -139,21 +155,20 @@ def shift(
     *,
     radial: bool = False,
     moved_anchors: Iterable[str] = (),
+    original_anchors: set[int] | None = None,
 ) -> float:
     """Return the common x displacement. A link never excuses a second displacement or a y change."""
-    # Check raw positions before normalising x. Copy From Glyph moves the
-    # last pin with a given name. Newly created anchors can be at the origin.
+    # Check raw positions before normalising x, including unselected pins.
     moved = set(moved_anchors)
     if moved:
-        points = {
-            pin.name: (pin.point.x(), pin.point.y())
-            for pin in actual.anchors
-            if pin.name in moved
-        }
-        for name, point in points.items():
-            if point == (0, 0):
+        # Copy From Glyph moves the last pin with each name.
+        last = {name: key for key, name, _, _ in _pins(actual) if name in moved}
+        original_anchors = set(last.values()).union(original_anchors or ())
+    if original_anchors:
+        for key, name, x, y in _pins(actual):
+            if key in original_anchors and (x, y) == (0, 0):
                 raise ValueError(
-                    f"{name} moved to 0, 0. Use Edit > Undo. Redo cannot restore this move."
+                    f"{name} moved to 0, 0. Redo cannot restore it. Use Edit > Undo"
                 )
     if expected is None:
         return 0.0

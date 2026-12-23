@@ -14,10 +14,23 @@ and the copy's ``contours``/``countNodes`` are touched: probing other
 FontGate attributes has crashed the host (AGENTS.md, Issue 235).
 """
 
+from collections.abc import Iterable
 from typing import Any
 
 from fontlabapp import _native
 from fontlabapp.core import scripting
+
+
+def _round_lock(rows: Iterable[Any]) -> str:
+    """Check proposed node moves and offsets after omitting attached components."""
+    for row in rows:
+        if not row.edit:
+            continue
+        if row.edit[0] == "nodes" and row.key is not None:
+            return "locked shape"
+        if row.edit[0] == "offset" and row.edit[1].contentLocked:
+            return "locked component"
+    return ""
 
 
 def _within_node_rounding(dx: float, dy: float) -> bool:

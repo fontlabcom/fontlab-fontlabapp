@@ -683,11 +683,13 @@ def plan_round(layer: Any, options: Mapping[str, Any], context: Context) -> list
             anchor_edits.append((index, str(pin.name), new))
     shapes, notes = outline_shapes(layer)
     moves, ghosts = [], ()
+    locked = None
     for position, shape in shapes:
         dx, dy = translation(shape) or (0.0, 0.0)
         if abs(snap(dx, 1) - dx) > EPSILON or abs(snap(dy, 1) - dy) > EPSILON:
             notes.append("fractional shape offset, kept")
             continue
+        start = len(moves)
         for index, contour in enumerate(shape.contours):
             changed = {}
             for i, node in enumerate(contour.nodes()):
@@ -700,6 +702,8 @@ def plan_round(layer: Any, options: Mapping[str, Any], context: Context) -> list
                 ghosts += after(
                     position, index, replaced(node_points(contour), changed), shape
                 )
+        if len(moves) > start and shape.contentLocked:
+            locked = _native_id(shape)
     rows = []
     if moves:
         rows.append(
@@ -708,6 +712,7 @@ def plan_round(layer: Any, options: Mapping[str, Any], context: Context) -> list
                 f"{len(moves)} off grid",
                 f"on grid {fmt(grid)}",
                 ("nodes", moves),
+                key=locked,
                 after=ghosts,
             )
         )

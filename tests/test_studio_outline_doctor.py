@@ -518,6 +518,19 @@ def test_linked_preview_reuses_one_component_user_count(monkeypatch):
     assert calls == ["Regular"]
 
 
+def test_round_when_link_moves_existing_pin_to_origin_then_warn():
+    from _contour_fakes import Package
+
+    pkg = Package()
+    pkg.add("B", lambda log: ([], [("bottom", -39, 0)]))
+    target = layer(pkg, "B")
+    target.metricsLeft, target._left = "=H", 40
+    d = doctor(pkg)
+    assert not d.fix(check("round_coordinates"), {"grid": 10}, ["B"])
+    assert target.anchors[0].point.x() == 0
+    assert "0, 0" in d.status and "Undo" in d.status
+
+
 def test_round_coordinates_when_link_reapplies_then_check_untouched_nodes_too():
     from _contour_fakes import NShape, Package, square
 

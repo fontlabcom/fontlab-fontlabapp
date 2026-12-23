@@ -659,6 +659,34 @@ def test_transform_tab_when_preview_then_ghost_and_apply_labelled(ss):
     )  # the 1% floor keeps the original's flatten refusal unreachable from the UI
 
 
+def test_transform_when_skipped_layer_loses_hints_then_refuse_batch(ss):
+    t = tab(ss, 0)
+    replace_text(t.glyphs_field, "A H")
+    t.move_x.setValue(20)
+    click(t, "Preview transform")
+    assert ss.studio.rows[1].note
+    ss.pkg.layer("H").removeHints()
+    click(t, "Transform")
+    assert not ss.commits and not ss.pkg.writes()
+    assert "Preview again" in ss.shell.status.text()
+
+
+@pytest.mark.parametrize(
+    "index, action", [(0, "transform"), (1, "slant"), (1, "smart slant")]
+)
+def test_whole_layer_when_outline_changed_after_preview_then_refuse(ss, index, action):
+    t = tab(ss, index)
+    if index == 0:
+        t.scale_x.setValue(150)
+    click(t, f"Preview {action}")
+    assert overlays(ss)[-1] is not None
+    ss.pkg.layer("A").nodes()[1].x = 240
+    ss.pkg.log.clear()
+    click(t, action.capitalize())
+    assert not ss.commits and not ss.pkg.writes()
+    assert "Preview again" in ss.shell.status.text()
+
+
 def test_transform_tab_when_hinted_then_refused_then_opt_in(ss):
     t = tab(ss, 0)
     replace_text(t.glyphs_field, "H")
@@ -682,6 +710,9 @@ def test_slant_tab_when_italic_and_smart_then_labelled_steps(ss):
     click(t, "Preview slant")
     assert ss.commits == [] and overlays(ss)[-1] is not None
     t.all_masters.setChecked(True)
+    click(t, "Slant")
+    assert not ss.commits and "Preview again" in ss.shell.status.text()
+    click(t, "Preview slant")
     click(t, "Slant")
     assert ss.commits[-1] == (
         "Transform Studio: slant A",
@@ -1013,6 +1044,37 @@ def test_apply_when_shift_not_explained_by_link_then_failure(fault):
     layer.update = faulty_update
     assert not s.apply("transform", scale(_model(), 90), ["B"])
     assert "Partly applied" in s.status and "Undo" in s.status
+
+
+def test_transform_when_both_axes_round_to_origin_then_refuse_before_history():
+    s = studio()
+    layer = linked_glyph(s.shell.pkg)
+
+    def move(name, master, snap):
+        return _geo().transform_changes(
+            snap, _geo().translate(-309.6, 0.4), True, "Move"
+        )
+
+    assert not s.apply("transform", move, ["B"])
+    assert "0, 0" in s.status and not s.shell.calls
+    assert layer.anchors[0].point.x() == 310
+
+
+@pytest.mark.parametrize("at_origin", [False, True])
+def test_transform_when_link_settles_pin_at_origin_then_warn_only_on_move(at_origin):
+    s = studio()
+    layer = linked_glyph(s.shell.pkg)
+    layer.anchors[0].point._x = 0 if at_origin else 20
+
+    def move(name, master, snap):
+        return _geo().transform_changes(
+            snap, _geo().translate(20, 0), at_origin, "Move"
+        )
+
+    assert s.apply("transform", move, ["B"]) == at_origin, s.status
+    assert layer.anchors[0].point.x() == 0
+    if not at_origin:
+        assert "0, 0" in s.status and "Undo" in s.status
 
 
 def test_preview_and_result_when_multiple_links_then_one_note_and_tooltip(ss):
