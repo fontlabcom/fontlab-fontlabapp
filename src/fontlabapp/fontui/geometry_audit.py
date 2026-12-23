@@ -3,10 +3,10 @@
 """S60 Geometry Audit: contour reports over the existing snapshot owners.
 
 Routes reuse the capture/render pair of each original report (Close But No
-Cigar, Dangerous Offcurves, Dump to SVG Path Commands, both Point Counters).
+Cigar, Dangerous Offcurves, Dump to SVG Path Commands, both Point Counters
+and Open Contours).
 All are read-only; Dangerous Offcurves opens its exact-layer proof tab as it
-always did. Live Glyph Info, Nodes Near Zones and Open Contours stay Scriptmix
-dialogs (no App model) and are not routed here.
+always did, only when requested.
 """
 
 from functools import partial
@@ -15,6 +15,7 @@ from typing import Any
 from PythonQt import QtCore, QtGui
 
 from fontlabapp.proof.reports.layer_links import link_layers
+from .open_contours import OpenContoursTab, routes as open_contour_routes
 from .snapshot_audit import SnapshotAuditTab, show_snapshots
 
 _TITLES = {
@@ -23,6 +24,7 @@ _TITLES = {
     "Dump to Svg Path Commands": "SVG paths",
     "Point Counter (Master Layers)": "Master points",
     "Point Counter": "All points",
+    "Open Contours App": "Open Contours",
 }
 
 ABOUT = (
@@ -35,8 +37,10 @@ ABOUT = (
 class GeometryTab(SnapshotAuditTab):
     """The handle scan already opens a proof. A row reopens just that layer."""
 
+    on_demand = True
+    by_title = {"Open Contours": OpenContoursTab}
     refresh_help = (
-        "Rechecks the current selection for this report. Handles scans the whole font "
+        "Runs only this report. Open Contours scans all masters. Handles scans the whole font "
         "and opens affected layers in a new Glyph tab."
     )
 
@@ -44,7 +48,7 @@ class GeometryTab(SnapshotAuditTab):
         super().__init__(shell, title, *parts)
         if title == "Handles":
             self._links = link_layers(
-                self.output, QtCore, QtGui, self._layers, shell.set_status
+                self.output, QtCore, QtGui, self._layers, self.set_message
             )
 
     def _layers(self) -> tuple:
@@ -108,7 +112,6 @@ def routes() -> tuple:
                 f"Glyphs counted: {len(rows)}. Repeated glyphs count separately."
             ),
         ),
-        # Opening the proof can change the active selection. Read the selected layers first.
         (
             "Handles",
             "Checks all foreground layers in the whole font for handles less than 0.05 font units from a curve. "
@@ -117,6 +120,7 @@ def routes() -> tuple:
             offcurves_model.render,
             lambda report: "Checked handles throughout the font.",
         ),
+        *open_contour_routes(),
     )
 
 

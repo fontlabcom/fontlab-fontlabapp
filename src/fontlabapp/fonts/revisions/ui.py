@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from fontlabapp import _native
+from fontlabapp.qt.help import set_help
 from fontlabapp.glyphs.names.ui import NamesDialog, QtCore, QtGui
 
 api = import_module("fontlabapp.fonts.revisions.model")
@@ -98,7 +99,45 @@ class RevisionCompareDialog(NamesDialog):
         footer.addWidget(self.status, 1)
         footer.addWidget(self.close_button)
         self.root.addLayout(footer)
+        set_help(
+            self.refresh_button,
+            "Refresh Font List",
+            "Reload open fonts and masters after opening or closing a font.",
+        )
+        set_help(
+            self.compare_button,
+            "Compare",
+            "List changed fields for the chosen fonts and masters without editing either font.",
+        )
+        set_help(
+            self.search, "Search", "Filter differences by glyph name or changed field."
+        )
+        set_help(
+            self.table,
+            "Differences",
+            "Select a row to inspect the left and right values below.",
+        )
+        set_help(
+            self.details,
+            "Field details",
+            "Compare each changed field in the selected row. Raw flags include node selection.",
+        )
+        set_help(
+            self.close_button,
+            "Close",
+            "Close the comparison and leave both fonts open.",
+        )
         for side in ("left", "right"):
+            set_help(
+                getattr(self, side + "_font"),
+                side.title() + " font",
+                "Choose one of two different open fonts.",
+            )
+            set_help(
+                getattr(self, side + "_master"),
+                side.title() + " master",
+                "Choose which master to read from this font.",
+            )
             self._connect(
                 getattr(self, side + "_font").currentIndexChanged,
                 lambda *args, side=side: self.font_changed(side),

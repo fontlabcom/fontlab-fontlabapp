@@ -9,9 +9,8 @@ What: ``Studio`` keeps the glyph list, the preview master and the last plan.
 layers are skipped with a note. ``apply`` builds every native pin first, then
 writes all pending layers through ``AppShell.history`` as one
 ``"Anchor Studio: <action> <subject>"`` Undo step on those explicit layers,
-reads every layer back and checks it with ``model.verify``: a move beyond
-``model.TOLERANCE`` or a sub-unit move that FontLab rounded to no change is
-reported as "Partly applied", never as success (Scriptmix TODO:78).
+reads every layer back and checks it with ``model.verify``: any changed
+coordinate that FontLab did not store is reported as "Partly applied".
 Why: Contract §1.3/§1.4. Hinted layers stay refused until the user runs
 "Remove PostScript hints", the shared Issue 241 remover (``fontui.remove_hints``).
 Read-only paths (``plan``, ``census``, ``cloud``, ``rings``, ``optical``)
@@ -33,6 +32,7 @@ NO_FONT = "Open a font first."
 NO_GLYPHS = "Choose glyphs first: type names or use the font selection."
 MISSING_NOTE = "no layer in this master"
 AUTO_NOTE = "auto layer, skipped"
+LOCKED_NOTE = "locked layer, skipped"
 HINT_NOTE = " Use Remove PostScript hints first."
 ROUNDING_NOTE = "Check Preferences > Rounding."
 
@@ -92,19 +92,30 @@ def facts_of(layer: Any) -> Facts:
     return Facts(pins_of(layer), ink, float(layer.advanceWidth))
 
 
-def layer_rings(layer: Any) -> list[list[tuple[float, float]]]:
+def layer_rings(
+    layer: Any, deadline: float = float("inf")
+) -> list[list[tuple[float, float]]]:
     """Closed polygons of the outline with component transforms (PythonQt ``QPolygonF`` is read by index)."""
     from PythonQt import QtGui
 
     path = QtGui.QPainterPath()
     for shape in layer.shapes:
+        if monotonic() >= deadline:
+            raise TimeoutError("Optical centre layer time budget exceeded.")
         part = QtGui.QPainterPath()
         for contour in shape.getContours():
+            if monotonic() >= deadline:
+                raise TimeoutError("Optical centre layer time budget exceeded.")
             part.addPath(contour.path())
         path.addPath(shape.transform.map(part))
     rings = []
     for polygon in path.toSubpathPolygons():
-        points = [(polygon.at(i).x(), polygon.at(i).y()) for i in range(polygon.size())]
+        points = []
+        for i in range(polygon.size()):
+            if monotonic() >= deadline:
+                raise TimeoutError("Optical centre layer time budget exceeded.")
+            point = polygon.at(i)
+            points.append((point.x(), point.y()))
         if len(points) > 1 and points[0] == points[-1]:
             points.pop()
         if len(points) >= 3:
@@ -171,7 +182,7 @@ class Studio:
         selection: Callable[[], list[str]] | None = None,
         font_names: Callable[[], list[str]] | None = None,
         metrics: Callable[[Any, str], Any] | None = None,
-        rings: Callable[[Any], list] | None = None,
+        rings: Callable[[Any, float], list] | None = None,
     ) -> None:
         self.shell = shell
         self._font = font or fontui.current_font
@@ -187,6 +198,7 @@ class Studio:
         self.views: list[Callable[[], None]] = []
         self.preview: Any = None
         self.status = ""
+        self.package_id: Any = None
 
     def say(self, text: str) -> None:
         self.status = text
@@ -203,6 +215,11 @@ class Studio:
             self.masters, self.current = [], None
             self.say(NO_FONT)
         else:
+            if self.package_id is None:
+                self.package_id = package.id
+            elif package.id != self.package_id:
+                self.say("The font changed. Reopen Anchor Studio.")
+                return
             self.masters = [str(name) for name in package.masters]
             self.current = str(package.master)
         if self.master not in self.masters:
@@ -234,6 +251,8 @@ class Studio:
         package = self.shell.package()
         if package is None:
             raise ValueError(NO_FONT)
+        if self.package_id is not None and package.id != self.package_id:
+            raise ValueError("The font changed. Reopen Anchor Studio.")
         return package
 
     def native_glyph(self, name: str) -> Any:
@@ -247,10 +266,23 @@ class Studio:
         layer = self.native_glyph(name).findLayer(master)
         return None if layer is None or getattr(layer, "isNull", False) else layer
 
-    def targets(self, all_masters: bool) -> list[str]:
+    def targets(
+        self, all_masters: bool, masters: Sequence[str] | None = None
+    ) -> list[str]:
         if not self.masters or self.master is None:
             raise ValueError(NO_FONT)
-        return list(self.masters) if all_masters else [self.master]
+        package = self.package()
+        if str(package.master) != self.current:
+            raise ValueError("The active master changed. Press Refresh.")
+        targets = (
+            list(masters)
+            if masters is not None
+            else list(self.masters) if all_masters else [self.master]
+        )
+        live = {str(name) for name in package.masters}
+        if any(master not in live for master in targets):
+            raise ValueError("The masters changed. Press Refresh.")
+        return targets
 
     def _names(self, names: Sequence[str] | None) -> list[str]:
         chosen = list(names) if names is not None else list(self.glyphs)
@@ -272,7 +304,7 @@ class Studio:
              masters: Sequence[str] | None = None) -> list[Row]:  # fmt: skip
         """Plan ``planner(name, facts, layer, master)`` for each glyph layer; skipped layers carry a note."""
         chosen = self._names(names)
-        targets = list(masters) if masters is not None else self.targets(all_masters)
+        targets = self.targets(all_masters, masters)
         rows = []
         for name in chosen:
             self.native_glyph(name)
@@ -282,17 +314,19 @@ class Studio:
                     rows.append(Row(name, master, None, (), MISSING_NOTE))
                     continue
                 facts = facts_of(layer)
-                if layer.autoLayer:
-                    rows.append(Row(name, master, facts, (), AUTO_NOTE))
-                    continue
                 result = planner(name, facts, layer, master)
                 if isinstance(result, str):
                     rows.append(Row(name, master, facts, (), result))
                     continue
                 note = ""
                 if any(change.edit for change in result):
-                    hinted = fontui.layer_is_hinted(layer)
-                    note = hinted.text() + HINT_NOTE if hinted else ""
+                    if layer.autoLayer:
+                        note = AUTO_NOTE
+                    elif layer.isLocked:
+                        note = LOCKED_NOTE
+                    else:
+                        hinted = fontui.layer_is_hinted(layer)
+                        note = hinted.text() + HINT_NOTE if hinted else ""
                 rows.append(Row(name, master, facts, tuple(result), note))
         self.rows = rows
         return rows
@@ -312,8 +346,9 @@ class Studio:
     def optical(self, layer: Any) -> int | str:
         """Optical x of ``layer`` within the per-layer time budget, or the reason it failed."""
         try:
+            deadline = monotonic() + model.OPTICAL_BUDGET
             return model.estimate_rings(
-                self._rings(layer), monotonic() + model.OPTICAL_BUDGET
+                self._rings(layer, deadline), deadline
             )
         except (ValueError, TimeoutError, RuntimeError, TypeError) as error:
             return str(error)
@@ -341,7 +376,7 @@ class Studio:
                     if pin.name == anchor
                 ]
                 if found:
-                    contours.extend(model.outline(self._rings(layer)))
+                    contours.extend(model.outline(self._rings(layer, float("inf"))))
                     hits.extend(found)
             contours.extend(model.marker(x, y, 6) for _, _, x, y in hits)
             overlays[master] = model.Overlay(tuple(contours))
@@ -384,13 +419,17 @@ class Studio:
 
     # Writes ----------------------------------------------------------------
     def apply(self, action: str, planner: model.Planner, names: Sequence[str] | None = None, *,
-              all_masters: bool = False, masters: Sequence[str] | None = None, allow_bases: bool = False) -> bool:  # fmt: skip
+              all_masters: bool = False, masters: Sequence[str] | None = None, allow_bases: bool = False,
+              checked: Sequence[Row] | None = None) -> bool:  # fmt: skip
         """Plan, then write every changed layer as one ``"Anchor Studio: <action> <subject>"`` step."""
-        try:
-            rows = self.plan(planner, names, all_masters=all_masters, masters=masters)
-        except (ValueError, KeyError, TypeError, TimeoutError, RuntimeError) as error:
-            self.say(f"{APP}: {error}")
-            return False
+        if checked is None:
+            try:
+                rows = self.plan(planner, names, all_masters=all_masters, masters=masters)
+            except (ValueError, KeyError, TypeError, TimeoutError, RuntimeError) as error:
+                self.say(f"{APP}: {error}")
+                return False
+        else:
+            rows = self.rows = list(checked)
         blocked = [row for row in rows if row.blocked]
         if blocked:
             first = next(
@@ -405,12 +444,28 @@ class Studio:
         skipped = [
             f"{row.glyph} ({row.master}): {row.note}"
             for row in rows
-            if row.note and row.edits
+            if row.note and row.note not in (AUTO_NOTE, LOCKED_NOTE) and row.edits
+        ]
+        automatic = [
+            f"{row.glyph} ({row.master})" for row in rows if row.note == AUTO_NOTE
+        ]
+        protected = [
+            f"{row.glyph} ({row.master}): {row.note}"
+            for row in rows
+            if row.note == LOCKED_NOTE
         ]
         if not pending:
             self.say(
                 f"{APP}: no change."
                 + (" Skipped: " + " ".join(skipped) if skipped else "")
+                + (
+                    f" Skipped automatic layer{'s' if len(automatic) != 1 else ''}: "
+                    + ", ".join(automatic)
+                    + "."
+                    if automatic
+                    else ""
+                )
+                + (" Skipped: " + " ".join(protected) if protected else "")
             )
             self._refresh()
             return False
@@ -437,7 +492,7 @@ class Studio:
             problems = []
             for row, layer, snapshot in zip(pending, layers, expected, strict=True):
                 try:
-                    dx = links.shift(snapshot, layer, model.TOLERANCE)
+                    dx = links.shift(snapshot, layer, model.EPSILON)
                 except ValueError as error:
                     problems.append(f"{row.glyph} ({row.master}): {error}")
                     continue
@@ -471,10 +526,17 @@ class Studio:
                 + "; ".join(mismatches)
                 + f". {ROUNDING_NOTE}"
             )
-        elif skipped or linked:
+        else:
+            count = sum(len(row.edits) for row in pending)
             text = self.shell_status()
             if skipped:
                 text += " Skipped: " + " ".join(skipped)
+            text += f" Changed {count} anchors on {len(pending)} layer{'s' if len(pending) != 1 else ''}."
+            if automatic:
+                text += f" Skipped automatic layer{'s' if len(automatic) != 1 else ''}: "
+                text += ", ".join(automatic) + "."
+            if protected:
+                text += " Skipped: " + " ".join(protected)
             if linked:
                 text += "\n" + links.result(linked)
             self.say(text)
@@ -499,11 +561,18 @@ class Studio:
         try:
             chosen, targets = self._names(names), self.targets(all_masters)
             removed = 0
+            protected = []
             for name in chosen:
                 glyph = self.native_glyph(name)
                 for master in targets:
                     layer = self.layer(name, master)
-                    if layer is None or not fontui.layer_is_hinted(layer).ps_hints:
+                    if layer is None:
+                        continue
+                    hinted = fontui.layer_is_hinted(layer)
+                    if not hinted.ps_hints:
+                        continue
+                    if layer.isLocked:
+                        protected.append(f"{name} ({master}): {LOCKED_NOTE}")
                         continue
                     state = fontui.remove_hints(
                         layer,
@@ -515,8 +584,12 @@ class Studio:
         except (ValueError, KeyError, TypeError, RuntimeError) as error:
             self.say(f"{APP}: {error}")
             return 0
-        if not removed:
-            self.say(f"{APP}: no PostScript hints removed.")
+        summary = (
+            f"Removed PostScript hints from {removed} layer{'s' if removed != 1 else ''}."
+            if removed
+            else f"{APP}: no PostScript hints removed."
+        )
+        self.say(summary + (" Skipped: " + " ".join(protected) if protected else ""))
         self._refresh()
         return removed
 

@@ -77,6 +77,7 @@ class Proof:
     kerning: bool = True
     note: str = ""
     canvas: tuple[Any, ...] = ()
+    report: str = ""
 
     def preview(self, index: int) -> str:
         """Part ``index`` as a single TMetrics text line; empty when out of range."""
@@ -128,6 +129,7 @@ class Context:
     proof: Proof | None = None
     part: int = 0
     cancelled: Callable[[], bool] = lambda: False
+    show_report: Callable[[str], None] = lambda text: None
 
     def text(self) -> str:
         """The exact text of the chosen part ("" when there is none)."""

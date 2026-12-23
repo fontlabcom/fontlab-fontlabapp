@@ -177,8 +177,12 @@ def test_pending_updates_when_queued_then_one_read_and_no_clear():
     assert guards.pending_updates(NS(flGlyph=NS(updatedFgGlyphs=read))) == (4, 9)
     assert reads == [True] and queue == [4, 9]
     assert guards.pending_note(()) == ""
-    note = guards.pending_note((4, 9))
-    assert "2 glyphs" in note and "modification dates" in note and "8537" in note
+    assert guards.pending_note((4,)) == (
+        "FontLab may also update the modification dates of 1 other glyph."
+    )
+    assert guards.pending_note((4, 9)) == (
+        "FontLab may also update the modification dates of 2 other glyphs."
+    )
 
 
 def test_append_note_uses_stored_note_once_and_has_no_empty_separator(capsys):

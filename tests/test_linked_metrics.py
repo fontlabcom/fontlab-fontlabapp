@@ -35,6 +35,16 @@ def test_shift_when_layer_is_linked_then_check_every_object(field):
         links.shift(before, layer)
 
 
+def test_shift_when_link_changes_side_then_reject_even_if_formula_is_unchanged():
+    layer = NLayer("B", "Regular", [NShape([square([])])], log=[])
+    layer.metricsLeft = "=H"
+    before = links.capture(layer)
+    layer.metricsLeft, layer.metricsRight = "", "=H"
+    layer.advanceWidth += 10
+    with pytest.raises(ValueError, match="metrics links changed"):
+        links.shift(before, layer)
+
+
 def test_notes_when_multiple_masters_then_show_unique_glyph_names():
     names = ["B", "E", "B"]
     assert links.preview(names) == "Linked sidebearings stay as they are: B, E."

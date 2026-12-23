@@ -499,13 +499,13 @@ def test_create_glyphs_when_updates_queued_then_writes_and_reports_before_and_du
         world.package, [spec("x.alt")], "Make", world.facts, fill=lambda m: None
     )
     assert result.pending_updates == (3,)
-    assert result.pending_note.count("1 glyph") == 1 and "8537" in result.pending_note
+    assert result.pending_note.count("modification dates of 1 other glyph.") == 1
     assert world.native.pending == [3, 9] and result.glyphs
     import fontlabapp.core.edit_guards as guards
 
     guards.disclose(result)
     output = capsys.readouterr().out
-    assert result["pending_note"] in output and "8537" in output
+    assert result["pending_note"] in output and "modification dates of" in output
 
 
 def test_create_glyphs_when_auto_layer_changes_then_mismatch_with_read_back(world):

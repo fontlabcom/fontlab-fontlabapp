@@ -33,6 +33,14 @@ class IGlyph:
 class IPackage(OPackage):
     """``add(name, build, auto=(masters...))``: ``build(log, master)`` returns shapes or (shapes, anchors)."""
 
+    @property
+    def id(self):
+        return self.__dict__.setdefault("_id", id(self))
+
+    @id.setter
+    def id(self, value):
+        self._id = value
+
     def add(self, name, build, masters=None, *, auto=(), hinted=False):
         layers = {}
         for master in masters or self.masters:
@@ -48,7 +56,30 @@ class IPackage(OPackage):
                 auto=master in auto,
             )
         self.by_name[name] = IGlyph(name, layers, self.log)
-        return self.by_name[name]
+        glyph = self.by_name[name]
+        object.__setattr__(glyph, "id", id(glyph))
+        object.__setattr__(glyph, "package", self)
+        for layer in layers.values():
+            bind(layer, glyph)
+        return glyph
+
+
+def bind(layer, glyph):
+    object.__setattr__(layer, "glyph", glyph)
+    object.__setattr__(layer, "isValid", True)
+    object.__setattr__(layer, "advanceWidth", 500)
+    object.__setattr__(layer, "isNull", False)
+    object.__setattr__(layer, "id", id(layer))
+    for pin in layer.anchors:
+        object.__setattr__(pin, "id", id(pin))
+    for shape in layer.shapes:
+        shape.id = id(shape)
+        shape.isComposite = False
+        for contour in shape.contours:
+            contour.id = id(contour)
+            for node in contour.nodes():
+                object.__setattr__(node, "isNull", False)
+                object.__setattr__(node, "id", id(node))
 
 
 def extra_layer(glyph, name, shapes=(), *, master=False, mask=False, service=False):
@@ -60,5 +91,6 @@ def extra_layer(glyph, name, shapes=(), *, master=False, mask=False, service=Fal
         ("isService", service),
     ):
         object.__setattr__(layer, key, value)
+    bind(layer, glyph)
     glyph.extra.append(layer)
     return layer

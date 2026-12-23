@@ -11,13 +11,14 @@ the "Suffix" (".bak") and "Use italic angle" with its angle (10°).
 Refresh captures both fonts and lists every edit
 ``anchors.crossfont.model.copy_layer`` plans; Copy writes them through the
 crossfont backend as one ``Anchor Transfer: copy anchors from <font> to
-<subject>`` Undo step in the destination font. The same font on both sides
-is refused. Two-font history and reopen are qualified natively in T29.
+<subject>`` Undo step in the destination font. Both sides can use the same font.
 """
 
 from typing import Any
 
 from PythonQt import QtGui
+
+from fontlabapp.qt.help import set_help
 
 from .._kerning_ui import check, combo, get, line_edit, row, spin
 from . import transfer
@@ -53,7 +54,7 @@ class FontsPanel(TransferPanel):
             source,
             "From",
             combo(self.widget, [], self.contain(self.font_chosen)),
-            help="Choose the open font to copy anchors from. It stays unchanged.",
+            help="Choose the open font to copy anchors from. Both sides can use the same font.",
         )
         self.source_layer = row(
             self.widget,
@@ -69,7 +70,7 @@ class FontsPanel(TransferPanel):
             destination,
             "To",
             combo(self.widget, [], self.contain(self.font_chosen)),
-            help="Choose a different open font to receive the anchors. Only glyphs with matching names can receive them.",
+            help="Choose the open font to receive the anchors. Only glyphs with matching names can receive them.",
         )
         self.destination_layer = row(
             self.widget,
@@ -166,6 +167,15 @@ class FontsPanel(TransferPanel):
             "Check each anchor change and its destination coordinates in font units. "
             "Selecting a row previews the glyph only if the destination is the font shown on the right.",
         )
+        self.details = QtGui.QPlainTextEdit(self.widget)
+        self.details.setReadOnly(True)
+        self.details.setMaximumHeight(90)
+        set_help(
+            self.details,
+            "Copy details",
+            "Select and copy the full list of missing glyphs, missing layers and width warnings.",
+        )
+        self.layout.addWidget(self.details)
         self.fonts: tuple = ()
         self.plan: Any = None
         self.ready = True
@@ -229,9 +239,21 @@ class FontsPanel(TransferPanel):
     # state -------------------------------------------------------------------
     def clear(self) -> None:
         self.plan = None
+        self.details.clear()
+        self.details.hide()
         self.grid.set_rows([])
         self.count.setText("")
         self.apply_button.setEnabled(False)
+
+    def sync(self) -> None:
+        """Disable Copy while a filter hides part of the checked plan."""
+        plan = self.plan
+        self.apply_button.setEnabled(
+            plan is not None
+            and bool(plan.rows)
+            and not plan.problem
+            and not self.filter_active()
+        )
 
     def font_chosen(self) -> None:
         if not self.ready:
@@ -247,10 +269,7 @@ class FontsPanel(TransferPanel):
         if reread:
             self.fill_fonts()
         if not self.fonts:
-            self.subtitle.setText("Open two fonts to copy anchors between them.")
-            return
-        if len(self.fonts) < 2:
-            self.subtitle.setText("Open a second font to copy anchors into.")
+            self.subtitle.setText("Open a font to copy anchors.")
             return
         source, destination = (
             self.chosen(self.source_font),
@@ -275,15 +294,14 @@ class FontsPanel(TransferPanel):
             else "Nothing to change."
         )
         if skipped:
-            text += (
-                f" · {skipped} skipped: "
-                + "; ".join(plan.snapshot.skipped[:3])
-                + (" …" if skipped > 3 else "")
-            )
+            text += f" · {skipped} skipped"
+        if plan.details:
+            self.details.setPlainText("\n".join(plan.details))
+            self.details.show()
         if plan.problem:
             text = f"Refused. {plan.problem}"
         self.count.setText(text)
-        self.apply_button.setEnabled(bool(plan.rows) and not plan.problem)
+        self.sync()
 
     def row_chosen(self, name: str, master: Any) -> None:
         """Preview the glyph only when the destination is the shown font."""
@@ -298,6 +316,7 @@ class FontsPanel(TransferPanel):
         plan = self.plan
 
         def write() -> bool:
+            self.require_unfiltered()
             if plan is None:
                 raise ValueError("Nothing to change.")
             source = next((f for f in self.fonts if f.identity == plan.args[0]), None)

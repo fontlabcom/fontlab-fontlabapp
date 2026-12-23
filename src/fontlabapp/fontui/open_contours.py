@@ -11,6 +11,7 @@ selection.
 from typing import Any
 
 from fontlabapp.contours.open_contours import model, native
+from fontlabapp.qt.help import set_help
 
 from .glyph_row_table import STALE, GlyphTableTab  # noqa: F401
 from .snapshot_audit import show_snapshots
@@ -28,6 +29,16 @@ class OpenContoursTab(GlyphTableTab):
 
     def __init__(self, *args: Any) -> None:
         super().__init__(*args)
+        set_help(
+            self.table,
+            "Open contours",
+            "Each row lists one open contour. End gap is the distance between its end nodes in font units. Double-click to select its glyph.",
+        )
+        set_help(
+            self.select_button,
+            "Select glyphs",
+            "Selects the highlighted glyphs in the scanned Font window. With no rows highlighted, selects every listed glyph.",
+        )
 
     HEADERS = ("Glyph", "Master", "Contour", "Nodes", "End gap")
     RED_COLUMN = 4

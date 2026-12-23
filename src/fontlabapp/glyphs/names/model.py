@@ -225,11 +225,14 @@ def commit(
 
 
 __all__ = [
+    "Changes",
     "Entry",
     "Facts",
     "commit",
     "editable",
     "fresh_facts",
     "refusal",
+    "rename_changes",
+    "require_same_changes",
     "scan",
 ]

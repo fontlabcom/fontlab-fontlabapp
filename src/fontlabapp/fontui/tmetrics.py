@@ -228,7 +228,13 @@ class TMetrics(Owned):
             self.readout = QtGui.QLabel("", self.widget)
             self.pair_readout = QtGui.QLabel("", self.widget)
         self.diagnostic.setWordWrap(True)
-        for label in (self.diagnostic, self.readout, self.pair_readout):
+        self.kerning_note = _quiet_label(self.widget)
+        for label in (
+            self.diagnostic,
+            self.kerning_note,
+            self.readout,
+            self.pair_readout,
+        ):
             self.layout.addWidget(label)
         edits = QtGui.QHBoxLayout()
         self.metric_controls = {
@@ -377,10 +383,24 @@ class TMetrics(Owned):
             if unread and self.model.settings.kerning and self.model.cells:
                 status += f"; Kerning of master {unread} could not be read, so no kerning is shown."
             self.diagnostic.setText(status)
+            self._show_kerning_note()
             self._relayout()
             self._refresh_generation += 1
         except Exception as error:
             self.fail(error)
+
+    def _show_kerning_note(self) -> None:
+        """Keep missing classes visible even when a write changes the status."""
+        pairs = self._reads.unresolved_pairs
+        if not pairs or not self.model.settings.kerning or not self.model.cells:
+            self.kerning_note.setText("")
+            return
+        self.kerning_note.setText(
+            "1 kerning pair names a missing class and is ignored."
+            if len(pairs) == 1
+            else f"{len(pairs)} kerning pairs name a missing class and are ignored."
+        )
+        self.kerning_note.setToolTip("\n".join(pairs))
 
     def follow(self) -> None:
         """Follow callback: refresh unless the font still shows our own last write."""

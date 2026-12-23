@@ -165,13 +165,12 @@ class Glyph:
 
 class Package:
     def __init__(self):
-        self.log, self.masters, self.master, self.glyphs, self.id, self.fgId = (
+        self.log, self.masters, self.master, self.glyphs, self.id = (
             [],
             ["Regular", "Bold"],
             "Regular",
             {},
             7,
-            70,
         )
         self.axes = [
             NS(
@@ -351,6 +350,11 @@ def opened(studio_qt, monkeypatch):  # noqa: F811
 
     def open_app(pkg=None, selection=("Aacute", "Aring", "I"), history_type=Recorder):
         pkg = package() if pkg is None else pkg
+        monkeypatch.setattr(
+            scripting,
+            "_native",
+            lambda name: NS(CurrentFont=lambda: NS(id=70)),
+        )
         fontpr = FontPr(pkg)
         ink = NS(ink=lambda: qt().QtGui.QBrush())  # main-window palette brush
         found = NS(**{**vars(component_studio_backends()), "pr": fontpr, "panel": ink})
@@ -647,6 +651,13 @@ def test_offsets_when_left_link_restores_all_components_then_show_kept_link(open
     app = opened(pkg, selection=("Aacute",))
     panel = app.panels["Offsets"]
     preview = panel.count.text()
+    panel.grid.filter_box.setText("absent")
+    assert panel.count.text().splitlines() == [
+        "Clear the table filter before applying changes.",
+        "Linked sidebearings stay as they are: Aacute.",
+    ]
+    assert not panel.apply_button.isEnabled()
+    panel.grid.filter_box.clear()
     assert panel.apply()
     assert offsets(pkg, "Aacute", "Bold") == [("A", 0, 0), ("acute", 240, 600)]
     assert "Aacute keeps its linked sidebearings (=A)." in app.tool.status
@@ -656,13 +667,16 @@ def test_offsets_when_left_link_restores_all_components_then_show_kept_link(open
 def test_offsets_when_only_y_changes_then_no_link_preview(opened):
     pkg = package()
     target = pkg.layer("Aacute", "Bold")
-    target.metricsLeft = "=A"
+    target.metricsWidth = "=A"
+    target.update = lambda: setattr(target, "advanceWidth", 620) or True
     target.shapes[1].transform.translate(-20, 0)
     app = opened(pkg, selection=("Aacute",))
     panel = app.panels["Offsets"]
     assert "Linked sidebearings" not in panel.count.text()
     assert panel.apply()
     assert offsets(pkg, "Aacute", "Bold")[1] == ("acute", 200, 600)
+    assert "Aacute keeps its linked sidebearings (=A)." in app.tool.status
+    assert app.shell.status.toolTip() == "Aacute"
 
 
 def test_offsets_when_scaled_or_no_target_then_ratio_or_refusal(opened):
@@ -1178,6 +1192,44 @@ def test_build_when_layer_add_refused_or_check_fails_on_apply_then_nothing_built
     assert app.tool.status == "Component Studio: The font changed; press Check."
 
 
+def test_build_when_target_layers_change_after_check_then_stale_result_refused(opened):
+    pkg = package()
+    pkg.add("Aacute.sc", {"Regular": None})
+    app = opened(pkg)
+    panel = app.panels["Build"]
+    panel.scope.setCurrentIndex(1)
+    panel.recipes.setPlainText("Aacute.sc = A + acute\n")
+    panel.reloaded()
+    assert any(result.adds_layer for result in panel.results)
+    pkg.findName("Aacute.sc").findLayerCreate("Bold")
+    assert panel.apply() is False
+    assert "target layers changed since Check" in app.tool.status
+    assert panel.checked is False and not panel.apply_button.isEnabled()
+    assert panel.apply() is False
+    assert not any(
+        call[1].get("dry_run") is False
+        for call in app.fontpr.calls
+        if call[0] == "build_glyph"
+    )
+
+
+def test_build_when_existing_target_layer_locked_then_check_refuses(opened):
+    app = opened(selection=("Aacute",))
+    app.pkg.layer("Aacute", "Regular").isLocked = True
+    panel = app.panels["Build"]
+    panel.recipes.setPlainText("Aacute = A + acute\n")
+    panel.scan()
+    assert len(panel.results) == 1
+    assert panel.results[0].message == "locked layer"
+    assert not panel.apply_button.isEnabled()
+    assert panel.apply() is False
+    assert not any(
+        call[1].get("dry_run") is False
+        for call in app.fontpr.calls
+        if call[0] == "build_glyph"
+    )
+
+
 def test_dump_when_pressed_then_read_only_recipes_and_summary(opened, monkeypatch):
     app = opened(history_type=lambda shell: Forbidden())
     panel = app.panels["Build"]
@@ -1210,6 +1262,75 @@ def test_dump_when_pressed_then_read_only_recipes_and_summary(opened, monkeypatc
         panel.dump_status.text()
         == "Select glyphs with components, then press Show selection."
     )
+
+
+def test_dump_when_valid_selection_has_no_components_then_reports_zero_and_scope(
+    opened,
+):
+    app = opened(history_type=lambda shell: Forbidden())
+    panel = app.panels["Build"]
+    recipes = app.backends.recipes
+    snapshot = recipes.RecipeSnapshot(
+        7, "Regular", (recipes.RecipeLayer("A", ()), recipes.RecipeLayer("acute", ()))
+    )
+    app.backends.recipes = NS(capture=lambda: snapshot, recipes=recipes.recipes)
+    panel.dump()
+    assert panel.dumped.toPlainText() == ""
+    assert (
+        panel.dump_status.text()
+        == "Recipes: 0 · Layers: 2 · Current master: Regular. Refresh after changes."
+    )
+
+
+def test_shared_component_preview_shows_first_500_rows(studio_qt):  # noqa: F811
+    shared = importlib.import_module(f"{PKG}._shared")
+    assert shared.MAX_ROWS == 500
+
+
+def test_shared_component_panel_when_501_actionable_rows_then_apply_refused(opened):
+    app = opened(selection=("Aacute",))
+    panel = app.panels["Offsets"]
+    writer = app.backends.components
+    glyph = app.pkg.findName("Aacute")
+    layer = glyph.findLayer("Regular")
+    plan = writer.Plan(
+        work=[(glyph, layer, list(range(501)))],
+        rows=[
+            (
+                "Aacute · Regular",
+                writer.Change("acute", "old", "new", edit=index),
+            )
+            for index in range(501)
+        ],
+    )
+    panel.make_plan = lambda package, glyphs, facts: (plan, "")
+    panel.replan()
+    assert len(panel.grid.rows) == 500
+    assert not panel.apply_button.isEnabled()
+    assert "501 rows exceed the 500-row preview" in panel.count.text()
+    assert panel.apply() is False and app.history.calls == []
+
+
+def test_shared_component_panel_when_filtered_then_apply_refused(opened):
+    app = opened(selection=("Aacute",))
+    panel = app.panels["Offsets"]
+    assert panel.apply_button.isEnabled()
+    panel.grid.filter_box.setText("acute")
+    assert not panel.apply_button.isEnabled()
+    assert panel.apply() is False and app.history.calls == []
+    assert "Clear the table filter" in app.tool.status
+
+
+def test_build_when_checked_results_filtered_then_build_refused(opened):
+    app = opened(selection=("Aacute",))
+    panel = app.panels["Build"]
+    panel.scan()
+    assert panel.apply_button.isEnabled()
+    checked = list(app.fontpr.calls)
+    panel.grid.filter_box.setText("Aacute")
+    assert not panel.apply_button.isEnabled()
+    assert panel.apply() is False and app.fontpr.calls == checked
+    assert "Clear the table filter" in app.tool.status
 
 
 # ---------------------------------------------------------------- preview, no font, demo

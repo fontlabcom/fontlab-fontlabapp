@@ -6,16 +6,26 @@ from dataclasses import replace
 from time import monotonic
 
 from fontlabapp import _native
-from fontlabapp.anchors.crossfont.capture import fonts, read
-from fontlabapp.anchors.crossfont.model import Options
+from fontlabapp.anchors.crossfont.capture import Layer, Snapshot, fonts, read
+from fontlabapp.anchors.crossfont.model import Options, Result
 from fontlabapp.anchors.crossfont.transaction import (
     PartialWriteError,
     pending,
+    plan_layer,
     prepare,
     publish,
 )
 from fontlabapp.anchors.duplicates.capture import check, require_main_thread
 from fontlabapp.core import linked_metrics as links
+
+
+def preview_layer(
+    source: Layer, target: Layer, options: Options, deadline: float
+) -> Result:
+    """Plan a layer without touching the actual destination."""
+    return plan_layer(
+        source, target, options, _native("fontlab"), _native("PythonQt"), deadline
+    )
 
 
 class Backend:
@@ -34,6 +44,8 @@ class Backend:
         only_selected: bool,
         options: Options,
         title: str | None = None,
+        *,
+        expected: Snapshot | None = None,
     ) -> dict:
         """Dispatch every current original option once, retaining skips and failures.
 
@@ -53,6 +65,8 @@ class Backend:
             deadline,
         )
         before = read(*args)
+        if expected is not None and before != expected:
+            raise ValueError("Anchors changed since the preview. Please press Refresh.")
         if read(*args) != before:
             raise ValueError(
                 "Source or destination changed during capture; retry after refresh."
@@ -70,7 +84,7 @@ class Backend:
                 "skipped": before.skipped,
                 "zero_advance": (),
             }
-        targets = {
+        snapshots = {
             key: links.planned(
                 before.handles[key][1],
                 (),
@@ -94,7 +108,7 @@ class Backend:
                 raise ValueError(
                     "Font, selection or dependency source changed during copying."
                 )
-            expected = {key: (result, clones) for _, key, result, clones in jobs}
+            targets = {key: (result, clones) for _, key, result, clones in jobs}
             for old_row, new_row in zip(before.layers, after.layers, strict=True):
                 if old_row[:3] != new_row[:3]:
                     raise ValueError("Captured layer mapping changed during copying.")
@@ -103,7 +117,7 @@ class Backend:
                         if old != new:
                             raise ValueError("A missing layer changed during copying.")
                         continue
-                    snapshot = targets.get(old.identity)
+                    snapshot = snapshots.get(old.identity)
                     if (old.identity, old.automatic) != (
                         new.identity,
                         new.automatic,
@@ -114,8 +128,8 @@ class Backend:
                     dx = links.shift(snapshot, after.handles[new.identity][1], 0.0)
                     if snapshot and (dx or old.width != new.width):
                         result.setdefault("linked", {})[old_row[0]] = snapshot.formulas
-                    if old.identity in expected:
-                        planned, clones = expected[old.identity]
+                    if old.identity in targets:
+                        planned, clones = targets[old.identity]
                         wanted = tuple(
                             replace(pin, identity=int(clones[pin.identity].id))
                             if pin.identity in clones

@@ -91,7 +91,7 @@ class Layer:
     def __init__(self, log, glyph, master, anchors=None, shapes=(), *, auto=False):
         self.log, self.glyph, self.master, self.name = log, glyph, master, master
         self.advanceWidth, self.autoLayer, self.isNull = 500, auto, False
-        self.isMaskLayer = self.isService = False
+        self.isLocked = self.isMaskLayer = self.isService = False
         self.anchors = [Pin(n, x, y) for n, (x, y) in (anchors or {}).items()]
         self.shapes = list(shapes)
 
@@ -105,6 +105,13 @@ class Layer:
         self.log.append(("layer changed", self.glyph, self.master))
 
     def update(self):
+        if getattr(self, "metricsLeft", ""):
+            dx = -min(shape.transform.dx() for shape in self.shapes)
+            for shape in self.shapes:
+                shape.transform.translate(dx, 0)
+            for pin in self.anchors:
+                pin.point = Point(pin.point.x() + dx, pin.point.y())
+            self.advanceWidth += dx
         return True
 
 
@@ -126,6 +133,7 @@ class Package:
             {},
             7,
         )
+        self.isNull = False
 
     def add(self, name, per_master, **kwargs):
         """``per_master``: master -> (anchors, shapes-builder or None)."""
@@ -258,7 +266,7 @@ def opened(studio_qt, monkeypatch):  # noqa: F811
         pkg = package() if pkg is None else pkg
         real = mark_attachment_backends()
         fake_inspect = NS(**{n: getattr(inspect_model, n) for n in
-                             ("classify", "families", "attachment", "attachment_layer_of", "anchor_points")},
+                             ("classify", "families", "attachment", "attachment_layer_of", "anchor_points", "source_values")},
                           font_glyph_names=lambda: list(pkg.glyphs),
                           glyph_path=lambda layer: qt().QtGui.QPainterPath())  # fmt: skip
         found = NS(**{**vars(real), "inspect": fake_inspect})
@@ -439,14 +447,14 @@ def test_shared_helpers_when_called_then_label_subject_and_module_proxy(studio_q
 
 
 # ---------------------------------------------------------------- Mark preview (read only)
-def test_preview_when_multiple_marks_then_selected_mark_and_pair_on_open(opened):
+def test_preview_when_multiple_marks_then_original_first_mark_is_default(opened):
     pkg = package()
     pkg.add("gravecomb", {"Regular": ({"_top": (150, 0)}, None), "Bold": ({}, None)})
     app = opened(pkg=pkg, selection=("o", "gravecomb"))
     panel = app.panels["Mark preview"]
-    assert panel.mark.currentText() == "gravecomb"
-    assert panel.offsets["Regular"] == (90, 500)
-    assert ("set_text", "/o/gravecomb") in app.preview.calls
+    assert panel.mark.currentText() == "acutecomb"
+    assert panel.offsets["Regular"] == (140, 500)
+    assert ("set_text", "/o/acutecomb") in app.preview.calls
 
 
 def test_preview_when_opened_then_bases_marks_and_one_panel_per_master(opened):
@@ -511,6 +519,64 @@ def test_preview_when_no_shared_pair_then_explains_selection(opened):
     assert app.panels["Align by anchor"].count.text().startswith("Select composites")
 
 
+def test_preview_when_master_layer_missing_without_pair_then_names_master(opened):
+    pkg = package()
+    pkg.add("single", {"Regular": ({"entry": (0, 0)}, None)})
+    app = opened(pkg=pkg, selection=("single",))
+    panel = app.panels["Mark preview"]
+    assert panel.family.currentText() == ""
+    assert panel.status.text() == "Missing glyph layers on Bold"
+
+
+def test_preview_when_source_changes_before_selector_then_drawing_is_refused(opened):
+    app = opened(selection=("a",))
+    panel = app.panels["Mark preview"]
+    app.pkg.layer("a", "Regular").anchors[0].point = Point(260, 500)
+    panel.base.setCurrentIndex(panel.bases.index("o"))
+    assert panel.view.panels == []
+    assert panel.offsets == {}
+    assert panel.status.text() == "Anchor or outline source changed. Press Refresh."
+    assert app.tool.status.endswith("Anchor or outline source changed. Press Refresh.")
+    panel.base.setCurrentIndex(panel.bases.index("a"))
+    assert panel.view.panels == []
+    assert panel.status.text() == "Anchor or outline source changed. Press Refresh."
+
+
+def test_preview_when_displayed_glyph_removed_then_clear_drawing(opened):
+    app = opened(selection=("a",))
+    panel = app.panels["Mark preview"]
+    del app.pkg.glyphs["a"]
+    panel.base.setCurrentIndex(panel.bases.index("o"))
+    assert not panel.view.panels and not panel.offsets
+    assert "Glyph source changed" in panel.status.text()
+
+
+def test_preview_when_master_changes_before_selector_then_repeatedly_refused(opened):
+    app = opened(selection=("a",))
+    panel = app.panels["Mark preview"]
+    app.pkg.master = "Bold"
+    panel.base.setCurrentIndex(panel.bases.index("o"))
+    assert panel.view.panels == []
+    assert panel.status.text() == "The active master changed. Press Refresh."
+    panel.base.setCurrentIndex(panel.bases.index("a"))
+    assert panel.view.panels == []
+    assert panel.status.text() == "The active master changed. Press Refresh."
+
+
+def test_preview_when_font_changes_before_selector_then_repeatedly_refused(opened):
+    app = opened(selection=("a",))
+    panel = app.panels["Mark preview"]
+    replacement = package()
+    replacement.id = 8
+    app.shell._package = lambda: replacement
+    panel.base.setCurrentIndex(panel.bases.index("o"))
+    assert panel.view.panels == []
+    assert panel.status.text() == "The original font changed. Press Refresh."
+    panel.base.setCurrentIndex(panel.bases.index("a"))
+    assert panel.view.panels == []
+    assert panel.status.text() == "The original font changed. Press Refresh."
+
+
 # ---------------------------------------------------------------- Align by anchor
 def test_align_when_opened_then_original_rows_and_current_master_default(opened):
     app = opened()
@@ -569,6 +635,107 @@ def test_align_when_glyph_changed_after_dry_run_then_stale_and_nothing_written(o
         app.tool.status
         == "Mark Attachment: The glyphs changed since the preview. Press Refresh."
     )
+
+
+def test_align_when_selection_changes_then_options_keep_refreshed_selection(opened):
+    app = opened(selection=("aacute",))
+    panel = app.panels["Align by anchor"]
+    app.selection[:] = ["beh.init"]
+    panel.scope.setCurrentIndex(1)
+    assert {row[0] for row in rows(panel)} == {"aacute"}
+
+
+def test_align_when_active_master_changes_then_apply_refused(opened):
+    app = opened(selection=("aacute",))
+    panel = app.panels["Align by anchor"]
+    app.pkg.master = "Bold"
+    assert not panel.apply()
+    assert app.history.calls == []
+    assert app.tool.status.endswith("The active master changed. Press Refresh.")
+
+
+def test_align_when_package_identity_changes_then_apply_refused(opened):
+    app = opened(selection=("aacute",))
+    panel = app.panels["Align by anchor"]
+    replacement = package()
+    replacement.id = 8
+    app.shell._package = lambda: replacement
+    assert not panel.apply()
+    assert app.history.calls == []
+    assert app.tool.status.endswith("The original font changed. Press Refresh.")
+
+
+def test_align_when_original_font_closes_then_apply_refused_by_shell(opened):
+    app = opened(selection=("aacute",))
+    panel = app.panels["Align by anchor"]
+    app.pkg.isNull = True
+    assert not panel.apply()
+    assert app.history.calls == []
+    assert app.tool.status.endswith("The original font is closed; reopen this tool.")
+
+
+def test_align_when_layer_locked_then_named_and_refused(opened):
+    app = opened(selection=("aacute",))
+    app.pkg.layer("aacute", "Regular").isLocked = True
+    app.tool.reload()
+    panel = app.panels["Align by anchor"]
+    assert rows(panel)[0] == (
+        "aacute",
+        "Regular",
+        ("blocked", "", "locked layer"),
+    )
+    assert not panel.apply_button.isEnabled()
+    assert not panel.apply()
+    assert app.history.calls == []
+
+
+def test_align_when_more_than_preview_limit_then_every_actionable_row_shown(
+    opened, monkeypatch
+):
+    app = opened(selection=("aacute",))
+    panel = app.panels["Align by anchor"]
+    shared = importlib.import_module(f"{PKG}._shared")
+    work = [
+        (NS(name=f"g{i}"), NS(name="Regular"), [object()]) for i in range(401)
+    ]
+    dry = shared.Dry(
+        work=work,
+        rows=[(f"g{i}", "Regular", ("mark", "0, 0", "1, 1")) for i in range(401)],
+    )
+    monkeypatch.setattr(panel, "plan", lambda: dry)
+    panel.refresh()
+    assert len(panel.grid.rows) == 401
+    assert panel.count.text() == "401 component changes on 401 layers"
+
+
+def test_align_when_filter_hides_rows_then_apply_requires_clear_filter(opened):
+    app = opened(selection=("aacute",))
+    panel = app.panels["Align by anchor"]
+    panel.grid.filter_box.setText("absent")
+    assert not panel.apply_button.isEnabled()
+    assert panel.count.text() == "Clear Filter before Apply; hidden changes would be written."
+    assert not panel.apply()
+    assert app.history.calls == []
+    panel.grid.filter_box.clear()
+    assert panel.apply_button.isEnabled()
+
+
+def test_align_when_linked_and_filtered_then_warning_precedes_preview(opened):
+    pkg = package()
+    pkg.layer("a", "Regular").anchors[0].point = Point(50, 500)
+    pkg.layer("aacute", "Regular").metricsLeft = "=a"
+    app = opened(pkg, selection=("aacute",))
+    panel = app.panels["Align by anchor"]
+    panel.grid.filter_box.setText("absent")
+    assert panel.count.text().splitlines() == [
+        "Clear Filter before Apply; hidden changes would be written.",
+        "Linked sidebearings stay as they are: aacute.",
+    ]
+    assert not panel.apply_button.isEnabled()
+    panel.grid.filter_box.clear()
+    assert panel.apply()
+    assert offsets(pkg, "aacute", "Regular") == [("a", 50, 0), ("acutecomb", 0, 500)]
+    assert "aacute keeps its linked sidebearings (=a)." in app.tool.status
 
 
 def _base_of_auto(app):
@@ -750,8 +917,8 @@ def test_cursive_when_layer_cannot_be_fitted_then_note_row_and_apply_refused(
     assert not panel.apply_button.isEnabled()
 
 
-def test_cursive_when_get_sample_then_new_file_only_and_no_history(
-    opened, tmp_path, monkeypatch
+def test_cursive_when_get_sample_then_new_file_only_output_and_no_history(
+    opened, tmp_path, monkeypatch, capsys
 ):
     app = opened(selection=("sample",))
     panel = app.panels["Cursive"]
@@ -772,6 +939,7 @@ def test_cursive_when_get_sample_then_new_file_only_and_no_history(
     assert json.loads(target.read_text()) == document
     assert panel.sample_path.text() == str(target)
     assert app.tool.status == f"Saved cursive sample: {target}"
+    assert capsys.readouterr().out == f"Saved cursive sample: {target}\n"
     assert app.history.calls == [] and not [e for e in app.pkg.log if e[0] == "add"]
     panel.run(panel.get_sample)
     assert (
@@ -780,6 +948,26 @@ def test_cursive_when_get_sample_then_new_file_only_and_no_history(
     )
     monkeypatch.setattr(panel, "save_path", lambda: "")
     assert panel.get_sample() is None
+
+
+def test_cursive_when_selection_changes_then_sample_uses_refreshed_selection(
+    opened, tmp_path
+):
+    app = opened(selection=("beh.init",))
+    panel = app.panels["Cursive"]
+    app.selection[:] = ["beh.medi"]
+    panel.sample_path.setText(write_sample(tmp_path))
+    assert {row[0] for row in rows(panel)} == {"beh.init"}
+
+
+def test_cursive_when_active_master_changes_then_apply_refused(opened, tmp_path):
+    app = opened(selection=("beh.init",))
+    panel = app.panels["Cursive"]
+    panel.sample_path.setText(write_sample(tmp_path))
+    app.pkg.master = "Bold"
+    assert not panel.apply()
+    assert app.history.calls == []
+    assert app.tool.status.endswith("The active master changed. Press Refresh.")
 
 
 def test_cursive_when_get_sample_refused_then_original_texts(opened, tmp_path):

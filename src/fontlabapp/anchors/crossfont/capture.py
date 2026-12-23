@@ -59,7 +59,10 @@ def fonts(
         tick()
         package = native.flPackage(item)
         tick()
-        registered[int(package.fgId)] = package
+        key = int(getattr(package, "fgId", package.id))
+        if key in registered:
+            raise ValueError("An open font has an ambiguous workspace identity.")
+        registered[key] = package
     result = []
     raw_fonts = native.AllFonts()
     tick()
@@ -155,6 +158,7 @@ class Layer:
     automatic: bool
     history: int
     pins: tuple[Pin, ...]
+    locked: bool = False
 
 
 @dataclass(frozen=True)
@@ -209,6 +213,7 @@ def read(
                     bool(layer.autoLayer),
                     int(glyph.currentHistoryState()),
                     pins(layer, deadline),
+                    bool(layer.isLocked),
                 )
                 captured.append(value)
                 handles[value.identity] = (glyph, layer)

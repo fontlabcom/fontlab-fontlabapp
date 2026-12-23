@@ -10,6 +10,8 @@ import re
 from pathlib import Path
 from types import SimpleNamespace as NS
 
+import pytest
+
 import fontlabapp.contours.raise_ascender._capture as capture
 import fontlabapp.core.scripting as scripting  # noqa: PLR0402 - from-import hits the package __getattr__
 
@@ -22,6 +24,24 @@ WRONG = re.compile(r"""(?:font_id\s*=|"font_id":)\s*(?:int\()?\s*[\w.]*\.id\b"""
 def test_font_id_when_ids_differ_then_fgid():
     assert scripting.font_id(NS(id=7, fgId=40)) == 40, "fontpr finds fonts by fgId"
     assert type(scripting.font_id(NS(id=7, fgId=40.0))) is int
+
+
+def test_font_id_when_only_package_id_then_bind_current_fontgate_font(monkeypatch):
+    package = NS(id=7, isNull=False)
+    workspace = NS(currentPackage=package)
+    native = NS(flWorkspace=NS(instance=lambda: workspace), CurrentFont=lambda: NS(id=40))
+    monkeypatch.setattr(scripting, "_native", lambda name: native)
+    assert scripting.font_id(package) == 40
+    with pytest.raises(ValueError, match="active font changed"):
+        scripting.font_id(NS(id=8))
+
+    def switch():
+        workspace.currentPackage = NS(id=8, isNull=False)
+        return NS(id=41)
+
+    native.CurrentFont = switch
+    with pytest.raises(ValueError, match="active font changed"):
+        scripting.font_id(package)
 
 
 def test_app_sources_when_scanned_then_no_font_id_from_package_id():

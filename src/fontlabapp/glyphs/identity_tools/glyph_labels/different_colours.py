@@ -83,7 +83,8 @@ class Panel(SelectByMark):
             )
             return
         self.candidates.setPlainText(
-            "Only visible glyphs will be added.\n" + ", ".join(names)
+            f"Whole-font candidates: {len(names)}. Only visible glyphs will be added.\n"
+            + ", ".join(names)
             if names
             else "No glyphs have other mark colours."
         )
@@ -104,7 +105,12 @@ class Panel(SelectByMark):
             raise ValueError(
                 "Font, marks or selection changed; refresh and preview again."
             )
+        count = len(plan(self.before))
         names = select_different_mark_colours()
         self.refresh()
-        self.candidates.setPlainText("Added: " + (", ".join(names) or "None"))
+        if count:
+            added = ", ".join(names) or "No additions. Check the Font window filter."
+            self.candidates.setPlainText(
+                f"Whole-font candidates: {count}\nAdded ({len(names)}): {added}"
+            )
         return names

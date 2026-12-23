@@ -219,6 +219,7 @@ class Pin:
 
 
 class Layer:
+    isLocked = False
     isNull = False
 
     def __init__(self, glyph, master, pins, auto=False):
@@ -474,7 +475,7 @@ def test_panel_when_updates_queued_then_writes_discloses_and_queue_kept(env):
     assert LOG and state.native.pending == [41]
     assert (
         panel.last_result["pending_updates"] == (41,)
-        and "8537" in panel.status.text
+        and "modification dates of" in panel.status.text
         and panel.last_result["pending_note"] in panel.status.text
     )
 

@@ -51,7 +51,7 @@ def sample_layer(width: int, **anchors: tuple[int, int]) -> SimpleNamespace:
         for name, (x, y) in anchors.items()
     ]
     return SimpleNamespace(
-        isNull=False, autoLayer=False, advanceWidth=width, anchors=pins
+        isNull=False, autoLayer=False, isLocked=False, advanceWidth=width, anchors=pins
     )
 
 

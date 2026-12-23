@@ -83,7 +83,7 @@ class Backend:
                 raise ValueError("Reopen the tool for its original font.")
             return None
         context, package, font = _context(deadline)
-        identity = (int(package.id), int(package.fgId))
+        identity = (int(package.id), int(context[1]))
         if self._identity is not None and identity != self._identity:
             raise ValueError("Reopen the tool for its original font.")
         masters = tuple(package.masters)

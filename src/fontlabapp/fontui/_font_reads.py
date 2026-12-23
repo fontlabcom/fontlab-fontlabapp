@@ -140,11 +140,7 @@ class FontReads:
         return self._read("kerning", self._default_kerning)
 
     def _default_kerning(self) -> dict[Any, Any]:
-        """Fontport's kerning; none when it cannot name a kerning group (issue 280).
-
-        FontLab fonts can hold a pair whose group no longer exists. Fontport then
-        refuses the whole read, which left the preview empty, not just unkerned.
-        """
+        """Read resolved pairs. Older Fontport may refuse the whole read."""
         try:
             return dict(self.font.kerning.items())
         except NotImplementedError as error:
@@ -173,11 +169,38 @@ class FontReads:
             self._memo["kerning_unread"] = name
             return {}
 
+    @property
+    def unresolved_pairs(self) -> tuple[str, ...]:
+        """Names omitted by Fontport on the displayed master, once per refresh."""
+
+        def names() -> tuple[str, ...]:
+            if self.kerning_unread:
+                return ()
+            read = getattr(getattr(self.font, "kerning", None), "unresolved", None)
+            if not callable(read):
+                return ()
+            try:
+                pairs = read(self.other_master)
+            except (KeyError, NotImplementedError) as error:
+                LOG.debug("FontReads: unresolved kerning unavailable: %s", error)
+                return ()
+            return tuple(
+                f"{'@' if pair.left_mode == 'groupMode' else ''}{pair.left} "
+                f"{'@' if pair.right_mode == 'groupMode' else ''}{pair.right}"
+                for pair in pairs
+            )
+
+        return self._read("unresolved_pairs", names)
+
     def kerning_digest(self) -> Any:
         """Cheap change token of the kerning snapshot: one hash per snapshot, not per tick."""
         return self._read(
             "kerning_digest",
-            lambda: (len(self.kerning), hash(frozenset(self.kerning.items()))),
+            lambda: (
+                len(self.kerning),
+                hash(frozenset(self.kerning.items())),
+                self.unresolved_pairs,
+            ),
         )
 
     @property

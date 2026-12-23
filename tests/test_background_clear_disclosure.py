@@ -97,14 +97,14 @@ def test_real_panel_keeps_queue_warning_through_write_and_rescan(
     try:
         panel.apply_button.click()
         text = panel.status.text()
-        assert text.count("FontLab issue 8537") == 1
+        assert text.count("modification dates of") == 1
         assert ("Undo" in text) == (failure != "none")
         assert (panel.last_result is None) == (failure != "none")
         assert capsys.readouterr().out == ""
         # A later refresh error must not inherit the previous action's warning.
         backend.capture = lambda: (_ for _ in ()).throw(ValueError("new capture error"))
         panel.refresh()
-        assert "8537" not in panel.status.text()
+        assert "modification dates of" not in panel.status.text()
     finally:
         panel.close()
 

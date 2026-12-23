@@ -35,6 +35,15 @@ def _row(name: str, layer: Any, values: tuple) -> tuple:
     return (name, layer, tuple(values))
 
 
+def _visible(table: Any) -> list[int]:
+    """Visible source rows in font order, regardless of sorting."""
+    return [
+        i
+        for i in range(len(table.rows))
+        if table.proxy.mapFromSource(table.model.index(i, 0)).isValid()
+    ]
+
+
 def _clipboard(text: str) -> None:
     QtGui.QApplication.clipboard().setText(text)
 
@@ -62,6 +71,20 @@ class Tab:
     def refresh(self) -> None:  # pragma: no cover - overridden
         pass
 
+    def rescan(self) -> None:
+        """Re-read native records for a changed report filter."""
+        self.studio.capture()
+        self.refresh()
+
+    def current_report(self) -> Any:
+        """Read the scanned document again before selecting or exporting."""
+        self.studio.check(self.package_id)
+        cat = self.studio.read(self.studio.package())
+        self.studio.check(self.package_id)
+        if cat is None:
+            raise ValueError("Refresh the report.")
+        return cat
+
     def run(self, action: Callable[[], Any]) -> Any:
         """Run a button action; a refusal goes to the status line."""
         try:
@@ -88,7 +111,8 @@ class OverviewTab(Tab):
         set_help(
             self.note,
             "Glyph counts",
-            "The empty count here excludes composites. The Empty tab checks contours only.",
+            model.OVERVIEW_STATUS
+            + " A glyph can count in both. The Empty tab checks contours only.",
         )
         set_help(
             self.label_title,
@@ -168,6 +192,17 @@ class OverviewTab(Tab):
         self.marks_table.set_rows(
             [_row(model.mark_label(m), None, (len(n),)) for m, n in self.marks]
         )
+        for i, (mark, _) in enumerate(self.marks):
+            colour = model.mark_rgb(mark)
+            if colour:
+                mode, *values = colour
+                pixmap = QtGui.QPixmap(14, 14)
+                pixmap.fill(
+                    QtGui.QColor.fromHsl(*values)
+                    if mode == "hsl"
+                    else QtGui.QColor(*values)
+                )
+                self.marks_table.model.item(i, 0).setIcon(QtGui.QIcon(pixmap))
         self.suffix_table.set_rows(
             [_row(s or "(no suffix)", None, (len(n),)) for s, n in self.suffixes]
         )
@@ -191,14 +226,16 @@ class OverviewTab(Tab):
 
     def select_group(self, groups: list, row: int) -> list[str] | None:
         """Select a mark or suffix group, optionally keeping the current selection (Label Statistics)."""
-        self.studio.check(self.package_id)
+        cat = self.current_report()
         if not 0 <= row < len(groups):
             return None
+        marks, suffixes = model.statistics(model.font_labels(cat))
+        if groups != (marks if groups is self.marks else suffixes):
+            raise ValueError("Labels changed. Refresh the report.")
         _key, names = groups[row]
         self.studio.show_glyphs(names)
-        current = self.studio.selection() if _get(self.add.isChecked) else []
         selected = self.studio.select(
-            list(dict.fromkeys(current + list(names))), self.package_id
+            names, self.package_id, add=bool(_get(self.add.isChecked))
         )
         self.studio.say(f"Selected {len(selected)} glyph{model.plural(len(selected))}")
         return selected
@@ -223,7 +260,7 @@ class GlyphTableTab(Tab):
             form,
             "Glyphs",
             combo(self.widget, ()),
-            help="Choose the whole font or the last selection read from the Font window. "
+            help="Choose the whole font or read the current Font window selection. "
             "Refresh starts with all glyphs if fewer than two are selected.",
         )
         self.path = row(
@@ -250,31 +287,62 @@ class GlyphTableTab(Tab):
             buttons,
             "Copy CSV",
             lambda: self.run(self.copy),
-            help="Copies every row in the chosen scope in font order, including rows hidden by the filter.",
+            help="Copies the visible rows in font order.",
         )
         self.export_button = _button(
             self.widget,
             buttons,
             "Export CSV",
             lambda: self.run(self.export),
-            help="Writes every row in the chosen scope as UTF-8 CSV in font order, including filtered rows. "
+            help="Writes visible rows as UTF-8 CSV in font order. "
             "An existing file is replaced and FontLab cannot undo this.",
         )
-        self.scope.currentIndexChanged.connect(lambda *args: self.fill())
+        self.scope.currentIndexChanged.connect(lambda *args: self.run(self.rescan))
         self.path.textChanged.connect(lambda *args: self.update_buttons())
 
-    def refresh(self) -> None:
-        """Re-read the selection and choose the original default scope (Selected when more than one)."""
-        self.selection = (
-            self.studio.selection() if self.studio.catalogue is not None else []
-        )
-        self.scope.blockSignals(True)
-        self.scope.clear()
-        self.scope.addItem("All glyphs")
-        self.scope.addItem(f"Selected glyphs ({len(self.selection)})")
-        self.scope.setCurrentIndex(1 if len(self.selection) > 1 else 0)
-        self.scope.blockSignals(False)
-        self.fill()
+    def rescan(self) -> None:
+        self.studio.capture()
+        self.refresh(_get(self.scope.currentIndex))
+
+    def refresh(self, scope: int | None = None) -> None:
+        """Publish the new CSV snapshot only after the table displays it."""
+        self.header, self.rows = [], []
+        self.copy_button.setEnabled(False)
+        self.export_button.setEnabled(False)
+        self.package_id = None
+        cat = self.studio.catalogue
+        try:
+            self.selection = self.studio.selection() if cat is not None else []
+            self.scope.blockSignals(True)
+            try:
+                self.scope.clear()
+                self.scope.addItem("All glyphs")
+                self.scope.addItem(f"Selected glyphs ({len(self.selection)})")
+                self.scope.setCurrentIndex(
+                    int(len(self.selection) > 1) if scope is None else scope
+                )
+            finally:
+                self.scope.blockSignals(False)
+            if cat is None:
+                self.subtitle.setText(NO_FONT)
+                self._replace_table(["glyph"])
+                self.view.set_rows([])
+                return
+            header, rows = model.table(cat, self.names())
+            self._replace_table(header)
+            self.view.set_rows([_row(row[0], None, tuple(row[1:])) for row in rows])
+            self.subtitle.setText(model.table_subtitle(cat, rows))
+            self.header, self.rows = header, rows
+            self.package_id = cat.package_id
+            self.update_buttons()
+        except Exception as error:
+            self.header, self.rows, self.package_id = [], [], None
+            self.copy_button.setEnabled(False)
+            self.export_button.setEnabled(False)
+            self.view.model.setRowCount(0)
+            self.view.rows = []
+            self.subtitle.setText(str(error))
+            self.studio.say(f"{APP}: {error}")
 
     def names(self) -> list[str]:
         cat = self.studio.catalogue
@@ -286,24 +354,9 @@ class GlyphTableTab(Tab):
             else list(self.selection)
         )
 
-    def fill(self) -> None:
-        cat = self.studio.catalogue
-        self.header, self.rows = [], []
-        if cat is None:
-            self.subtitle.setText(NO_FONT)
-            self._replace_table(["glyph"])
-            self.update_buttons()
-            return
-        self.header, self.rows = model.table(cat, self.names())
-        self.subtitle.setText(model.table_subtitle(cat, self.rows))
-        self._replace_table(self.header)
-        self.view.set_rows([_row(row[0], None, tuple(row[1:])) for row in self.rows])
-        self.update_buttons()
-
     def _replace_table(self, columns: list[str]) -> None:
         """GlyphTable columns are fixed, so a new master list gets a new table."""
         if self.view is not None and list(self.view.columns) == list(columns):
-            self.view.set_rows([])
             return
         old = self.view
         self.view = fontui.glyph_table(list(columns), self.widget)
@@ -315,6 +368,7 @@ class GlyphTableTab(Tab):
             label=self.subtitle,
         )
         self.view.row_selected.connect(self.row_chosen)
+        self.view.filter_box.textChanged.connect(lambda *_: self.update_buttons())
         self.layout.insertWidget(
             self.layout.indexOf(old.widget) if old is not None else 2,
             self.studio.shell.embed(self.view),
@@ -327,8 +381,9 @@ class GlyphTableTab(Tab):
     def update_buttons(self) -> None:
         """Export needs rows and a file; Copy needs rows (the original rule)."""
         path = _get(self.path.text).strip()
-        self.export_button.setEnabled(bool(self.rows) and bool(path))
-        self.copy_button.setEnabled(bool(self.rows))
+        ready = bool(self.rows) and bool(self.view.proxy.rowCount())
+        self.export_button.setEnabled(ready and bool(path))
+        self.copy_button.setEnabled(ready)
         if not path and self.studio.catalogue is not None:
             self.studio.say(model.CSV_HINT)
 
@@ -350,19 +405,36 @@ class GlyphTableTab(Tab):
         self.chooser.fileSelected.connect(lambda path, *args: self.path.setText(path))
         self.chooser.open()
 
+    def output_rows(self) -> list:
+        """Refuse an obsolete font or selection, even if the table still has rows."""
+        cat = self.current_report()
+        if _get(self.scope.currentIndex) == 1:
+            names = self.studio.selection()
+            self.studio.check(self.package_id)
+        else:
+            names = [record.name for record in cat.records]
+        if model.table(cat, names) != (self.header, self.rows):
+            raise ValueError("Glyphs or selection changed. Refresh the glyph table.")
+        rows = [self.rows[i] for i in _visible(self.view)]
+        if not rows:
+            raise ValueError("No visible rows to export.")
+        return rows
+
     def copy(self) -> None:
-        """Copy the complete computed CSV snapshot to the clipboard."""
-        self.clipboard(model.to_csv(self.header, self.rows))
-        self.studio.say(f"Copied {len(self.rows)} rows")
+        """Copy the visible CSV snapshot to the clipboard."""
+        rows = self.output_rows()
+        self.clipboard(model.to_csv(self.header, rows))
+        self.studio.say(f"Copied {len(rows)} rows")
 
     def export(self, path: Any = None) -> Any:
-        """Write the computed snapshot to the chosen UTF-8 (BOM) CSV file."""
+        """Write the visible snapshot to the chosen UTF-8 (BOM) CSV file."""
         path = path or _get(self.path.text).strip()
         if not path or not self.rows:
             raise ValueError(model.CSV_HINT)
-        size = model.write_csv(path, self.header, self.rows)
-        self.last_result = {"path": path, "rows": len(self.rows), "bytes": size}
-        self.studio.say(f"Wrote {len(self.rows)} rows to {pathlib.Path(path).name}")
+        rows = self.output_rows()
+        size = model.write_csv(path, self.header, rows)
+        self.last_result = {"path": path, "rows": len(rows), "bytes": size}
+        self.studio.say(f"Wrote {len(rows)} rows to {pathlib.Path(path).name}")
         return path
 
 
@@ -376,7 +448,7 @@ class UnicodeTab(Tab):
             self.layout,
             "Show empty blocks",
             False,
-            self.refresh,
+            lambda: self.run(self.rescan),
             help="Include Unicode blocks with no characters encoded in this font.",
         )
         self.view = self.table(
@@ -386,7 +458,7 @@ class UnicodeTab(Tab):
             self.view.view,
             "Unicode blocks",
             "Compare the font’s code points with the assigned characters in each block. "
-            "Choose a row to preview its glyphs.",
+            "Choose a row to preview its glyphs. Double-click to select them.",
             label=self.subtitle,
         )
         buttons = QtGui.QHBoxLayout()
@@ -399,6 +471,12 @@ class UnicodeTab(Tab):
             help="Replaces the Font window selection with glyphs in the chosen block. "
             "For a shared code point, only the first glyph is used.",
         )
+        self.view.view.doubleClicked.connect(
+            lambda index: self.run(
+                lambda: self.select_block(self.view.proxy.mapToSource(index).row())
+            )
+        )
+        self.view.filter_box.textChanged.connect(lambda *_: self.progress())
         self.case = CaseTab(studio)
         buttons.addStretch(1)
         buttons.addWidget(self.case.widget)
@@ -440,8 +518,27 @@ class UnicodeTab(Tab):
                 for start, end, name, covered, total in self.rows
             ]
         )
+        self.progress()
         self.studio.say(model.coverage_status(self.rows, self.outside))
         self.package_id = cat.package_id
+
+    def progress(self) -> None:
+        """Install bars on visible proxy rows, including newly unfiltered blocks."""
+        for i, (_, _, name, covered, total) in enumerate(self.rows):
+            index = self.view.proxy.mapFromSource(self.view.model.index(i, 2))
+            if not index.isValid() or self.view.view.indexWidget(index) is not None:
+                continue
+            bar = QtGui.QProgressBar(self.view.view)
+            bar.setRange(0, max(1, total))
+            bar.setValue(min(covered, max(1, total)))
+            bar.setFormat(model.percent(covered, total))
+            bar.setMaximumHeight(16)
+            set_help(
+                bar,
+                name,
+                f"{covered} code points covered out of {total} assigned characters.",
+            )
+            self.view.view.setIndexWidget(index, bar)
 
     def row_chosen(self, name: str, *args: Any) -> None:
         names = [r[2] for r in self.rows]
@@ -452,9 +549,11 @@ class UnicodeTab(Tab):
 
     def select_block(self, row: int | None = None) -> list[str] | None:
         """Select encoded glyphs in the requested block of the scanned font."""
-        self.studio.check(self.package_id)
+        cat = self.current_report()
+        if model.font_codes(cat) != self.codes:
+            raise ValueError("Encodings changed. Refresh the report.")
         row = self.current if row is None else row
-        if not 0 <= row < len(self.rows):
+        if row not in _visible(self.view):
             return None
         start, end, name = self.rows[row][:3]
         selected = self.studio.select(
@@ -476,7 +575,7 @@ class EmptyTab(Tab):
             self.layout,
             model.HIDE_SPACES,
             True,
-            self.refresh,
+            lambda: self.run(self.rescan),
             help="Omit spaces, control characters and glyphs often left empty on purpose, including .notdef.",
         )
         self.view: Any = None
@@ -489,15 +588,20 @@ class EmptyTab(Tab):
             buttons,
             SELECT,
             lambda: self.run(self.select_rows),
-            help="Replaces the Font window selection with the chosen glyph. "
-            "With no row chosen, it selects all results, including filtered rows.",
+            help="Replaces the Font window selection with the chosen glyphs. Double-click to select one. "
+            "With no row chosen, it selects all visible results.",
         )
         self.rows: list[tuple[str, list[str]]] = []
         self.masters: tuple[str, ...] = ()
-        self.current: str | None = None
         self.package_id: Any = None
 
     def help_table(self) -> None:
+        self.view.view.setSelectionMode(QtGui.QAbstractItemView.ExtendedSelection)
+        self.view.view.doubleClicked.connect(
+            lambda index: self.run(
+                lambda: self.select_rows([self.view.proxy.mapToSource(index).row()])
+            )
+        )
         set_help(
             self.view.view,
             "Empty glyphs",
@@ -508,7 +612,7 @@ class EmptyTab(Tab):
 
     def refresh(self) -> None:
         cat = self.studio.catalogue
-        self.package_id, self.rows, self.current = None, [], None
+        self.package_id, self.rows = None, []
         self.select_button.setEnabled(False)
         if cat is None:
             self.subtitle.setText(NO_FONT)
@@ -547,18 +651,28 @@ class EmptyTab(Tab):
         self.package_id = cat.package_id
 
     def row_chosen(self, name: str, *args: Any) -> None:
-        self.current = name
         self.studio.show_glyphs([name])
 
     def select_rows(self, rows: list[int] | None = None) -> list[str] | None:
         """Select the chosen row, or every row when none is chosen (the original rule)."""
         if self.package_id is None:
             raise ValueError("Refresh the report with an open font first.")
-        self.studio.check(self.package_id)
+        cat = self.current_report()
+        if (
+            cat.masters != self.masters
+            or model.scan_empty(cat, bool(_get(self.skip.isChecked))) != self.rows
+        ):
+            raise ValueError("Empty glyphs changed. Refresh the report.")
         if rows is None:
-            names = [self.current] if self.current else [name for name, _ in self.rows]
-        else:
-            names = [self.rows[r][0] for r in rows if 0 <= r < len(self.rows)]
+            selected = self.view.view.selectionModel().selectedRows()
+            rows = sorted(
+                self.view.proxy.mapToSource(index).row() for index in selected
+            )
+            if not rows:
+                rows = _visible(self.view)
+        names = [self.rows[r][0] for r in rows if 0 <= r < len(self.rows)]
+        if not names:
+            return None
         selected = self.studio.select(names, self.package_id)
         self.studio.say(f"Selected {len(selected)} glyph{model.plural(len(selected))}")
         return selected
@@ -641,26 +755,48 @@ class UnreferencedTab(Tab):
             buttons,
             SELECT,
             lambda: self.run(self.apply),
-            help="Checks the font again and replaces the Font window selection with all unreferenced glyphs, "
-            "including filtered rows. No glyphs are deleted.",
+            help="Checks the font again and replaces the Font window selection with the visible "
+            "unreferenced glyphs. No glyphs are deleted.",
         )
         self.rows: list[tuple[str, str]] = []
         self.package_id: Any = None
         self.last_result: dict | None = None
+        studio.shell.connect(studio.shell.tabs.currentChanged, self.load_if_current)
+
+    def snapshot(self, package: Any) -> tuple:
+        """Include the full ordered source, even if the candidates do not change."""
+        backend = self.studio.backends().unreferenced
+        source = backend.source_values(package)
+        result = (package.master, tuple(package.masters), source)
+        self.studio.check(package.id)
+        return result
 
     def refresh(self) -> None:
-        self.rows, self.package_id = [], None
+        self.rows, self.package_id, self.source = [], None, None
         self.select_button.setEnabled(False)
         self.view.set_rows([])
+        self.subtitle.clear()
+        self.load_if_current()
+
+    def load_if_current(self, *args: Any) -> None:
+        """Scan once per refresh, only when this report is in front."""
+        tabs = self.studio.shell.tabs
+        index = tabs.indexOf(self.widget)
+        if self.package_id is not None or index < 0 or index != _get(tabs.currentIndex):
+            return
         if self.studio.catalogue is None:
             self.subtitle.setText("Open a font, then run this script again.")
             return
         try:
             package = self.studio.package()
-            self.rows = [
+            self.source = self.snapshot(package)
+            rows = [
                 tuple(row)
                 for row in self.studio.backends().unreferenced.unreferenced(package)
             ]
+            if self.snapshot(package) != self.source:
+                raise ValueError("Unreferenced glyphs changed; refresh this tab.")
+            self.rows = rows
         except ERRORS as error:
             self.subtitle.setText(str(error))
             self.studio.say(f"{APP}: {error}")
@@ -689,9 +825,11 @@ class UnreferencedTab(Tab):
                 self.studio.package()
             )
         ]
-        if fresh != self.rows:
+        if fresh != self.rows or self.snapshot(self.studio.package()) != self.source:
             raise ValueError("Unreferenced glyphs changed; refresh this tab.")
-        names = [name for name, _ in self.rows]
+        names = [self.rows[i][0] for i in _visible(self.view)]
+        if not names:
+            raise ValueError("No visible unreferenced glyphs.")
         selected = self.studio.select(names, self.package_id)
         self.last_result = {"selected": len(set(names))}
         self.studio.say(

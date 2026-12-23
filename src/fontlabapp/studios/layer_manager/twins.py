@@ -22,12 +22,17 @@ from PythonQt import QtGui
 
 import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
 
+from fontlabapp.core import linked_metrics as links
+
 from .._kerning_ui import check, combo, get, row
+from ._from_font import registered_fonts
 from ._shared import (
     Modules,
     PlanTab,
+    _copy_changes_x,
     append_note,
     apply_editor,
+    displayed_selection,
     ident,
     label as undo_label,
 )
@@ -35,8 +40,6 @@ from ._shared import (
 contour_copy = Modules("contour_copy")
 anchors = Modules("anchors")
 outlines = Modules("outlines")
-selection = Modules("selection")
-catalog = Modules("catalog")
 
 
 TITLE, KEY = "Master Twins", "masters_master_twins"
@@ -324,12 +327,11 @@ class TwinsPanel(PlanTab):
         "The font stays unchanged."
     )
     APPLY_HELP = (
-        "Replaces the ticked content kinds in the listed target master layers from the source master. "
-        "All listed glyphs are changed in one Undo step."
+        "Only rows marked for copying change. "
+        "Replaces the ticked content in the target layers with content from the source master in one Undo step."
     )
     HEADERS = ("Glyph", "From", "To", "Action")
     NO_FONT_TEXT = "Open a font with at least two masters."
-    CHANGED_TEXT = "The font changed; press Refresh."
 
     def build_controls(self, form: Any) -> None:
         masters = QtGui.QHBoxLayout()
@@ -376,22 +378,24 @@ class TwinsPanel(PlanTab):
             for title in content_help
         ]
         self.kept_rows: list[tuple[str, str]] = []
-        self.all_names: list[str] = []
+        self.skipped = ""
 
     def selection(self) -> list[str]:
         """The captured layer selection's glyphs, as the original read them."""
-        capture = selection.capture(monotonic() + 2.0, names_only=True)
-        return list(dict.fromkeys(capture.glyph_names))
+        names, self.skipped = displayed_selection(self.bound())
+        return names
+
+    def subtitle_text(self) -> str:
+        if get(self.all_glyphs.isChecked):
+            return "All glyphs"
+        return " ".join(filter(None, (super().subtitle_text(), self.skipped)))
 
     def bind(self) -> None:
         """Bind to the current font; retain master choices when possible."""
-        self.package_id = None
         package = self.tool.shell.package()
         if package is None or len(package.masters) < 2:
-            self.names = []
-            return
+            raise ValueError(self.NO_FONT_TEXT)
         super().bind()
-        self.all_names = [row[0] for row in catalog.capture().rows]
         masters = [str(m) for m in package.masters]
         for box in (self.from_master, self.to_master):
             box.blockSignals(True)
@@ -409,7 +413,16 @@ class TwinsPanel(PlanTab):
 
     def plan(self) -> list[Any]:
         package = self.bound()
-        names = self.all_names if get(self.all_glyphs.isChecked) else self.names
+        names = self.names
+        if get(self.all_glyphs.isChecked):
+            if not any(
+                item.id == package.id for _, item in registered_fonts().values()
+            ):
+                raise ValueError("Open a registered font before copying all glyphs.")
+            names = [str(glyph.name) for glyph in package.fgPackage]
+            self.bound()
+        elif not names and self.skipped:
+            raise ValueError(self.skipped + " Select glyphs or choose All glyphs.")
         self.kept_rows = []
         return copy_work(package, names, str(get(self.from_master.currentText)), str(get(self.to_master.currentText)),
                          Content(*(bool(get(s.isChecked)) for s in self.switches)),
@@ -426,7 +439,15 @@ class TwinsPanel(PlanTab):
         return tuple(self.rows(items)), tuple(ident(layer) for _, layer, _ in items)
 
     def summary(self, items: list[Any]) -> str:
-        return f"{len(items)} layers to copy · {len(self.kept_rows)} kept. Check master compatibility afterwards."
+        text = f"{len(items)} layers to copy · {len(self.kept_rows)} kept. Check master compatibility afterwards."
+        note = links.preview(
+            glyph.name
+            for glyph, target, [(source, options)] in items
+            if (options.contours or options.components)
+            and links.formulas(source if options.metrics else target)
+            and _copy_changes_x(source, target)
+        )
+        return text + ("\n" + note if note else "")
 
     def write(self, items: list[Any]) -> str | None:
         try:
@@ -443,7 +464,11 @@ class TwinsPanel(PlanTab):
             ) from error
         if result is None:
             return None
-        return append_note(f"Copied {result['layers']} layers.", result)
+        text = append_note(f"Copied {result['layers']} layers.", result)
+        linked = result["linked"]
+        links.tooltip(self.status, linked)
+        links.tooltip(self.tool.shell.status, linked)
+        return text + ("\n" + links.result(linked) if linked else "")
 
 
 __all__ = ["METRICS", "TITLE", "Content", "TwinsPanel", "anchor_edits", "check_component_graph", "copy_work",

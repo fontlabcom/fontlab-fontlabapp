@@ -59,6 +59,7 @@ class Layer:
         d(self, "right", right)
         d(self, "advanceWidth", width)
         d(self, "autoLayer", auto)
+        d(self, "isLocked", False)
         d(self, "isNull", False)
         d(self, "metricsLeft", link)
         d(self, "metricsRight", "")
@@ -1124,3 +1125,169 @@ def test_spin_when_window_closes_then_no_delayed_read(opened, monkeypatch):
     app.shell.close()
     QTest.qWait(300)
     assert reads == []
+
+
+def test_marks_keep_names_until_refresh_and_refuse_missing_even_if_filtered(opened):
+    app = opened(selection=("gravecmb", "H"))
+    panel = app.panels["Marks"]
+    app.selection[:] = ["O"]
+    panel.placement.setCurrentIndex(1)
+    assert rows(panel) == [("gravecmb", "Regular", ("Regular", "140", "0", "-140", ""))]
+    del app.pkg.glyphs["H"]
+    assert not panel.apply() and not app.history.calls
+    assert "missing" in app.tool.status
+    panel.only_marks.setChecked(False)
+    assert not rows(panel)
+    app.tool.reload()
+    assert [r[0] for r in rows(panel)] == ["O"]
+
+
+@pytest.mark.parametrize(
+    "change", ["link", "auto", "encoding", "master", "base", "new"]
+)
+def test_marks_when_eligibility_changes_then_refuse_before_history(opened, change):
+    import fontlabapp.core.history.glyphs as history
+
+    app = opened(selection=("gravecmb", "dieresis"))
+    panel = app.panels["Marks"]
+    layer = app.pkg.findName("gravecmb").findLayer("Regular")
+    if change == "link":
+        layer.metricsWidth = "=H"
+    elif change == "auto":
+        layer.autoLayer = True
+    elif change == "encoding":
+        app.pkg.fg["gravecmb"].unicodes.clear()
+    elif change == "master":
+        app.pkg.master = "Bold"
+    elif change == "base":
+        app.facts.value = history.auto_facts([("auto", True, ("gravecmb",))])
+    else:
+        app.pkg.fg["dieresis"].unicodes.append(0x301)
+    assert not panel.apply() and not app.history.calls and not writes(app.pkg)
+    assert "Refresh" in app.tool.status
+
+
+def test_chart_when_master_changes_during_read_then_clear(opened, monkeypatch):
+    from fontlabapp.studios.advance_widths import widths
+
+    app = opened()
+    panel = app.panels["Chart"]
+    original = widths.master_widths
+
+    def change(glyph, order):
+        app.pkg.master = "Bold"
+        return original(glyph, order)
+
+    monkeypatch.setattr(widths, "master_widths", change)
+    panel.reload_view()
+    assert not panel.chart.series and not panel.data
+    assert "changed" in panel.subtitle.text()
+
+
+@pytest.mark.parametrize("failure", ["font", "paint"])
+def test_chart_when_draw_fails_then_clear_and_report(opened, monkeypatch, failure):
+    app = opened()
+    panel = app.panels["Chart"]
+    panel.chart.grab()
+    assert not panel.chart.paint_error
+    if failure == "font":
+        app.pkg.isNull = True
+    else:
+
+        def fail(painter):
+            raise RuntimeError("paint error")
+
+        monkeypatch.setattr(panel.chart, "draw", fail)
+    panel.chart.grab()
+    assert not panel.chart.series and not panel.data
+    assert "Drawing failed" in panel.status.text()
+    assert ("closed" if failure == "font" else "paint error") in panel.status.text()
+
+
+def test_chart_ink_area_when_nested_then_counters_subtracted_and_missing_zero(opened):
+    from fontlabapp.qt.help import missing_help
+    from PySide6.QtGui import QTransform
+
+    def square(a, b):
+        nodes = [
+            SimpleNamespace(x=x, y=y, isOn=lambda: True)
+            for x, y in ((a, a), (b, a), (b, b), (a, b))
+        ]
+        return SimpleNamespace(nodes=lambda: nodes)
+
+    pkg = package()
+    pkg.axes = [SimpleNamespace(shortName="wght")]
+    pkg.location = lambda master: {"wght": 1 if master == "Regular" else 0}
+    names = [f"g{i}" for i in range(11)]
+    for name in names:
+        glyph = pkg.add(name, {"Regular": (0, 100, 100)})
+        glyph.findLayer("Regular").shapes.append(
+            SimpleNamespace(
+                transform=QTransform(),
+                contours=[square(0, 100), square(10, 90), square(20, 80)],
+            )
+        )
+    app = opened(pkg, selection=names)
+    panel = app.panels["Chart"]
+    panel.ink.setChecked(True)
+    panel.bars.grab()
+    assert not panel.bars.paint_error
+    assert panel.bars.masters == ["Bold", "Regular"]
+    assert panel.bars.groups == [(n, [0.0, 7200.0]) for n in names[:10]]
+    assert panel.table.horizontalHeaderItem(2).text() == "Regular (units²)"
+    assert panel.table.item(0, 2).text() == "7,200"
+    assert "overlapping" in panel.status.text() and "first 10" in panel.status.text()
+    assert missing_help(app.shell.widget) == []
+    app.pkg.isNull = True
+    panel.bars.grab()
+    assert not panel.bars.groups and panel.table.rowCount() == 0
+    assert not app.history.calls and not writes(pkg)
+
+
+def test_marks_when_master_changes_during_survey_then_refuse(opened, monkeypatch):
+    from fontlabapp.studios.advance_widths import widths
+
+    app = opened(selection=("gravecmb",))
+    survey = widths.survey
+
+    def change(*args):
+        app.pkg.master = "Bold"
+        return survey(*args)
+
+    monkeypatch.setattr(widths, "survey", change)
+    assert not app.panels["Marks"].apply()
+    assert not app.history.calls and not writes(app.pkg)
+
+
+def test_marks_when_dependants_change_beyond_label_then_reset_consent(opened):
+    import fontlabapp.core.history.glyphs as history
+
+    app = opened(selection=("gravecmb",))
+    facts = [(f"a{i}", True, ("gravecmb",)) for i in range(5)]
+    app.facts.value = history.auto_facts([*facts, ("x", True, ("gravecmb",))])
+    app.tool.reload()
+    panel = app.panels["Marks"]
+    panel.allow.setChecked(True)
+    assert panel.ready()
+    app.facts.value = history.auto_facts([*facts, ("y", True, ("gravecmb",))])
+    assert not panel.apply() and not app.history.calls
+    app.tool.reload()
+    assert not panel.allow.isChecked()
+
+
+@pytest.mark.parametrize("title", ["Marks", "Round & scale", "Tabular"])
+@pytest.mark.parametrize("locked", ["initial", "after"])
+def test_locked_width_targets_are_skipped_or_refused(opened, title, locked):
+    pkg = package()
+    name = {"Marks": "gravecmb", "Round & scale": "H", "Tabular": "one"}[title]
+    layer = pkg.findName(name).findLayer("Regular")
+    layer.isLocked = locked == "initial"
+    app = opened(pkg, selection=(name,))
+    panel = app.panels[title]
+    if locked == "initial":
+        assert "locked" in rows(panel)[0][2][-1] and not panel.ready()
+    else:
+        assert panel.ready()
+        layer.isLocked = True
+    assert not panel.apply()
+    assert not app.history.calls and not writes(pkg)

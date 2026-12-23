@@ -51,7 +51,7 @@ def test_commit_masters_when_two_masters_then_one_notify_after_master_restore(gu
     assert result["pending_updates"] == (5, 7), (
         "queued ids must be disclosed, not cleared"
     )
-    assert "8537" in result["pending_note"], (
+    assert "modification dates of" in result["pending_note"], (
         f"pending note expected: {result.pending_note!r}"
     )
     assert result[0] is result.values, "tuple indexing must keep working"

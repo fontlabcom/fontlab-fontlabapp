@@ -175,9 +175,10 @@ def synced(before: Metrics, reference: Metrics, proportional: bool) -> Plan | st
     """Sync Sidebearings: the reference master's sidebearings, scaled by ink width when proportional."""
     ink = reference.right - reference.left
     factor = (before.right - before.left) / ink if proportional and ink > 0 else 1
-    lsb = reference.left
-    rsb = reference.width - reference.right
-    return make_plan(before, unit(lsb * factor), unit(rsb * factor))
+    lsb = unit(reference.left * factor)
+    rsb = unit((reference.width - reference.right) * factor)
+    # Sync always reconstructs the advance, even when both rounded sides match.
+    return make_plan(before, lsb, rsb, lsb + before.ink + rsb)
 
 
 def italic(

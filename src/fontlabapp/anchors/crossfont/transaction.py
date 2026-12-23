@@ -12,9 +12,10 @@ from typing import Any
 
 from fontlabapp.anchors.copy.model import APPEARANCE
 from fontlabapp.anchors.duplicates.capture import check
-from fontlabapp.anchors.crossfont.model import TITLE, Edit, Options, copy_layer
-from fontlabapp.anchors.crossfont.capture import Snapshot, pin_record
+from fontlabapp.anchors.crossfont.model import TITLE, Edit, Options, Result, copy_layer
+from fontlabapp.anchors.crossfont.capture import Layer, Snapshot, pin_record
 from fontlabapp.anchors.crossfont.names import insertion_name
+from fontlabapp.core.edit_guards import require_history_scope
 from fontlabapp.guides.inspect.model import affected_auto_layers
 
 
@@ -88,6 +89,27 @@ def clone_pin(
     return clone
 
 
+def plan_layer(
+    source: Layer,
+    target: Layer,
+    options: Options,
+    native: Any,
+    qt: Any,
+    deadline: float,
+) -> Result:
+    """Resolve the same native insertion names in the preview and the writer."""
+    return copy_layer(
+        source.pins,
+        target.pins,
+        source.width,
+        target.width,
+        options,
+        normalize_insertion=lambda n, existing: insertion_name(
+            n, existing, native, qt, deadline
+        ),
+    )
+
+
 def prepare(
     facts: Snapshot, options: Options, native: Any, qt: Any, deadline: float
 ) -> tuple:
@@ -97,18 +119,11 @@ def prepare(
         check(deadline)
         if source is None or target is None:
             continue
-        result = copy_layer(
-            source.pins,
-            target.pins,
-            source.width,
-            target.width,
-            options,
-            normalize_insertion=lambda n, existing: insertion_name(
-                n, existing, native, qt, deadline
-            ),
-        )
+        result = plan_layer(source, target, options, native, qt, deadline)
         if not result.edits:
             continue
+        if target.locked:
+            raise ValueError(f"{name}/{right}: the destination layer is locked.")
         if target.automatic:
             raise ValueError(
                 "Automatic destination layers cannot safely receive copied anchors."
@@ -194,6 +209,7 @@ def publish(
             for _, key, _, _ in jobs
         }.values()
     )
+    require_history_scope(glyphs, native=native)
     objects = layers + glyphs
     for obj in objects:
         check(deadline)

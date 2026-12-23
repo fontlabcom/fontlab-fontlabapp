@@ -27,10 +27,14 @@ def panel(request, studio_qt, isolated_studio_modules, monkeypatch):  # noqa: F8
         module = "fontlabapp.fontui.outline_editing"
         monkeypatch.delitem(sys.modules, module, raising=False)
     monkeypatch.setattr("fontlabapp.core.scripting.names_selected_names", lambda: LONG)
+    if key == "interpolation_doctor":  # no Glyph window: the Font window selection counts
+        audit = import_module("fontlabapp.fontui.master_structure_audit")
+        monkeypatch.setattr(audit, "selected_slots", lambda deadline: None)
+        monkeypatch.setattr("fontlabapp.core.scripting.names_font_window_selection", lambda **k: LONG)
     glyphs = {
-        n: NS(name=n, layers=[], findLayer=lambda m: None) for n in [*LONG, "uniFFFF"]
+        n: NS(id=i, name=n, layers=[], findLayer=lambda m: None) for i, n in enumerate([*LONG, "uniFFFF"])
     }
-    pkg = NS(master="Regular", masters=["Regular"], findName=glyphs.get)
+    pkg = NS(id=1, master="Regular", masters=["Regular"], findName=glyphs.get)
     shell = import_module(module).show(
         package=lambda: pkg, font=object, preview=lambda *_: None
     )
@@ -59,7 +63,10 @@ def test_open_preserves_long_selection_on_every_tab(panel):
     for view in panel.studio.views:
         assert view.__self__.names() == LONG
     if hasattr(panel.tab, "signature"):
-        assert panel.tab.signature()[0] == tuple(LONG)
+        signature = panel.tab.signature()
+        # Interpolation Doctor records facts per glyph and master; Outline Doctor the names first.
+        found = signature[0] if signature[0] is not True else tuple(fact[0] for fact in signature[-1])
+        assert found == tuple(LONG)
 
 
 def test_selection_button_replaces_edits_with_all_names(panel):

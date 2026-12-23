@@ -80,7 +80,7 @@ class Layer(Frozen):
 class Glyph(Frozen):
     def __init__(self, name, codes, layers, mark=0, note=None):
         self.name = name
-        self.unicodes = list(codes)
+        self.unicode = codes[0] if codes else 0
         self.layers = layers
         self.mark = mark
         self.note = note
@@ -160,7 +160,8 @@ class World:
         self.selections = []
         self.font = NS(
             glyphs=[
-                NS(name=g.name, unicodes=list(g.unicodes), mark=g.mark) for g in glyphs
+                NS(name=g.name, unicodes=list(g.fgGlyph.unicodes), mark=g.mark)
+                for g in glyphs
             ]
         )
         world = self
@@ -597,7 +598,14 @@ class Backends:
                 self.calls.append(("report", report, title, key)) or "report window"
             )
         )
-        self.unreferenced = NS(unreferenced=lambda package: list(self.rows))
+        self.source = "feature text"
+        self.unreferenced = NS(
+            source_values=lambda package: (
+                self.source,
+                tuple(g.name for g in world.font.glyphs),
+            ),
+            unreferenced=lambda package: list(self.rows),
+        )
 
 
 @pytest.fixture
@@ -614,7 +622,11 @@ def fa(studio_qt, world, monkeypatch):  # noqa: F811
     preview = QtPreview()
     backends = Backends(world)
 
-    def select(names, *, package_id):
+    def select(names, *, package_id, add=False):
+        if add:
+            from fontlabapp.core.scripting import names_font_window_selection
+
+            names = list(dict.fromkeys(names_font_window_selection() + list(names)))
         world.selections.append((list(names), package_id))
         return list(names)
 
@@ -649,6 +661,9 @@ def _tab(fa, title, **kwargs):
     tab = fa.tabs.TAB_CLASSES[title](fa.studio, **kwargs)
     fa.qt.owned.append(NS(close=tab.widget.deleteLater))
     fa.studio.reload()
+    if title == "Unreferenced":
+        fa.shell.tabs.addTab(tab.widget, title)
+        fa.shell.tabs.setCurrentWidget(tab.widget)
     return tab
 
 
@@ -706,6 +721,67 @@ def test_menu_when_opened_then_selection_and_unreferenced_results(
     assert missing_help(shell.widget) == []
 
 
+def test_unreferenced_when_hidden_then_defer_scan_until_next_visit(studio_qt, world):
+    from unittest.mock import Mock
+
+    from PySide6.QtWidgets import QPushButton, QTableView
+    from fontlabapp.studios.font_audit import practical
+
+    backends = Backends(world)
+    report = backends.unreferenced = Mock(wraps=backends.unreferenced)
+    shell = practical.show(
+        package=lambda: world.current,
+        preview=lambda *_: None,
+        backends=lambda: backends,
+    )
+    studio_qt.owned.append(shell)
+    shell.refresh_button.click()
+    report.source_values.assert_not_called()
+    report.unreferenced.assert_not_called()
+    shell.tabs.setCurrentIndex(4)
+    table = shell.tabs.currentWidget().findChild(QTableView)
+    select = next(
+        b
+        for b in shell.tabs.currentWidget().findChildren(QPushButton)
+        if b.text() == "Select in Font window"
+    )
+    assert table.model().rowCount() == 2 and select.isEnabled()
+    shell.tabs.setCurrentIndex(0)
+    shell.tabs.setCurrentIndex(4)
+    report.unreferenced.assert_called_once()
+    shell.tabs.setCurrentIndex(0)
+    report.reset_mock()
+    backends.rows.pop()
+    shell.refresh_button.click()
+    report.source_values.assert_not_called()
+    report.unreferenced.assert_not_called()
+    assert table.model().rowCount() == 0 and not select.isEnabled()
+    shell.tabs.setCurrentIndex(4)
+    assert table.model().rowCount() == 1 and select.isEnabled()
+    backends.rows.clear()
+    shell.refresh_button.click()
+    assert report.unreferenced.call_count == 2
+    assert table.model().rowCount() == 0 and not select.isEnabled()
+
+
+def test_refresh_when_on_overview_then_help_explains_csv_scope_reset(fa):
+    from PySide6.QtWidgets import QComboBox
+
+    fa.shell.tabs.setCurrentIndex(1)
+    scope = fa.shell.tabs.currentWidget().findChild(QComboBox)
+    assert scope.currentIndex() == 1
+    fa.world.selected = {"A"}
+    scope.setCurrentIndex(0)
+    scope.setCurrentIndex(1)
+    assert scope.currentText() == "Selected glyphs (1)"
+    fa.shell.tabs.setCurrentIndex(0)
+    fa.shell.refresh_button.click()
+    assert scope.currentText() == "All glyphs"
+    help_text = fa.shell.refresh_button.statusTip()
+    assert "any tab" in help_text and "resets the CSV scope" in help_text
+    assert "All glyphs" in help_text and "two or more" in help_text
+
+
 def test_show_when_opened_then_six_tabs_in_order(fa):
     titles = [
         fa.shell.tabs.tabText(i).replace("&&", "&")
@@ -732,7 +808,10 @@ def test_overview_tab_when_refreshed_then_cards_metrics_and_labels(fa):
     assert tab.subtitle.text() == "Fake Sans · 1000 units per em · current master Bold"
     assert [r[0] for r in tab.metrics.rows] == ["Regular", "Bold"]
     assert tab.metrics.rows[1][2] == ("760.5", "700", "500.25", "-250", 1)
-    assert tab.note.text().startswith("Composites: a component on any master.")
+    for text in (tab.note.text(), tab.note.statusTip()):
+        assert "Composites: a component on any master." in text
+        assert "no contours and no components on the current master" in text
+    assert "Empty tab checks contours only" in tab.note.statusTip()
     assert [r[0] for r in tab.marks_table.rows][:2] == ["Unmarked", "Red (hue 4°)"]
     tab.mark_chosen("Red (hue 4°)")
     assert fa.world.selections[-1] == (["A", "a"], 7)
@@ -868,7 +947,7 @@ def test_empty_tab_when_scanned_then_masters_and_select(fa):
         "Choose a glyph to preview it. With no row chosen, Select in Font window selects all results."
     )
     assert tab.select_rows() == names  # no row chosen: every row
-    tab.row_chosen("a.sc")
+    assert tab.view.select("a.sc")
     assert fa.preview.calls[-1] == ("set_text", "/a.sc") and tab.select_rows() == [
         "a.sc"
     ]
@@ -941,7 +1020,7 @@ def test_unreferenced_tab_when_backend_refuses_or_no_font_then_status(fa):
     def refuse(package):
         raise ValueError("Glyph source changed; reopen this tool.")
 
-    fa.backends.unreferenced = NS(unreferenced=refuse)
+    fa.backends.unreferenced.unreferenced = refuse
     tab = _tab(fa, "Unreferenced")
     assert (
         fa.studio.shell.statuses[-1]
@@ -1003,3 +1082,218 @@ def test_package_when_imported_then_lazy():
 
     assert "fontlabapp.studios.font_audit.app" not in sys.modules
     assert callable(studios.show) and callable(studios.studio_for)
+
+
+@pytest.mark.parametrize("change", ["source", "master", "masters", "order"])
+def test_unreferenced_when_inputs_change_then_refuse_same_candidates(fa, change):
+    tab = _tab(fa, "Unreferenced")
+    if change == "source":
+        fa.backends.source += "# comment"
+    elif change == "master":
+        object.__setattr__(fa.world.package, "master", "Regular")
+    elif change == "masters":
+        fa.world.package.masters.reverse()
+    else:
+        fa.world.font.glyphs.reverse()
+    tab.select_button.click()
+    assert not fa.world.selections
+    assert "refresh" in fa.shell.status.text().lower()
+
+
+def test_reports_when_policy_invalid_and_legacy_order_differs_then_native_data(fa):
+    fa.world.legacy.reverse()
+    fa.world.fl.font.reverse()
+    fa.world.package.packageLib["public.skipExportGlyphs"] = 1
+    del fa.world.package._glyphs["A"]
+    tab = _tab(fa, "Overview")
+    assert tab.cards["Glyphs"] == 9
+    assert dict(tab.marks)[5] == ["A", "a"]
+    assert not tab.marks_table.model.item(1, 0).icon().isNull()
+    assert len(_tab(fa, "Glyph table").rows) == 1
+    assert _tab(fa, "Empty").rows
+    assert _tab(fa, "Coverage").codes[65] == "A"
+
+
+def test_labels_when_add_selection_unreadable_then_no_replacement(fa):
+    tab = _tab(fa, "Overview")
+    tab.add.setChecked(True)
+
+    def broken(i):
+        raise RuntimeError("selection unavailable")
+
+    fa.world.fl.Selected = broken
+    tab.suffix_chosen(".sc")
+    assert not fa.world.selections
+    assert "selection unavailable" in fa.shell.status.text()
+
+
+def test_csv_when_scope_or_font_changes_then_no_stale_export(fa, tmp_path):
+    copies = []
+    tab = _tab(fa, "Glyph table", clipboard=copies.append)
+    tab.scope.setCurrentIndex(0)
+    fa.world.selected = {"space"}
+    tab.scope.setCurrentIndex(1)
+    assert [r[0] for r in tab.rows] == ["space"]
+    assert tab.scope.itemText(1) == "Selected glyphs (1)"
+    path = tmp_path / "stale.csv"
+    tab.path.setText(str(path))
+    fa.world.current = Package([], pid=8)
+    tab.copy_button.click()
+    tab.export_button.click()
+    assert not copies and not path.exists()
+
+
+def test_csv_when_display_fails_then_clear_and_disable(fa, monkeypatch):
+    tab = _tab(fa, "Glyph table")
+    tab.path.setText("test.csv")
+
+    def fail(rows):
+        raise RuntimeError("display failed")
+
+    monkeypatch.setattr(tab.view, "set_rows", fail)
+    tab.scope.setCurrentIndex(0)
+    assert not tab.rows and not tab.header and not tab.view.model.rowCount()
+    assert not tab.copy_button.isEnabled() and not tab.export_button.isEnabled()
+    assert "display failed" in fa.shell.status.text()
+
+
+def test_empty_when_filter_changes_then_refresh_and_select_subset(fa):
+    tab = _tab(fa, "Empty")
+    del fa.world.package._glyphs["a.sc"]
+    tab.skip.setChecked(False)
+    assert "a.sc" not in dict(tab.rows)
+    view = tab.view.view
+    view.sortByColumn(0, fa.qt.QtCore.Qt.DescendingOrder)
+    model = view.model()
+    flags = fa.qt.QtCore.QItemSelectionModel
+    for row in [0, 2]:
+        view.selectionModel().select(model.index(row, 0), flags.Select | flags.Rows)
+    tab.select_button.click()
+    assert set(fa.world.selections[-1][0]) == {model.index(i, 0).data() for i in [0, 2]}
+    view.doubleClicked.emit(model.index(1, 0))
+    assert fa.world.selections[-1] == ([model.index(1, 0).data()], 7)
+
+
+def test_unicode_when_filter_changes_then_refresh_bar_and_double_click(fa):
+    from fontlabapp.qt.help import missing_help
+
+    tab = _tab(fa, "Coverage")
+    fa.world.font.glyphs[0].unicodes = [0x410]
+    tab.show_all.setChecked(True)
+    assert tab.codes[0x410] == "A"
+    tab.view.filter_box.setText("Basic Latin")
+    view = tab.view.view
+    bar = view.indexWidget(view.model().index(0, 2))
+    assert bar.value() == 3
+    view.doubleClicked.emit(view.model().index(0, 0))
+    assert fa.world.selections == [(["a", "A.alt", "space"], 7)]
+    assert missing_help(tab.widget) == []
+
+
+def test_menu_when_refresh_after_switch_then_new_font_and_preview(studio_qt, world):
+    from PySide6.QtWidgets import QWidget
+    from fontlabapp.studios.font_audit import practical
+
+    previews = []
+
+    def build(shell, studio):
+        widget = QWidget()
+        widget.set_text = lambda text: previews.append((studio.font(), text))
+        return widget
+
+    shell = practical.show(
+        package=lambda: world.current,
+        font=lambda: world.current.id,
+        preview=build,
+        backends=lambda: Backends(world),
+    )
+    studio_qt.owned.append(shell)
+    initial = shell.preview
+    world.current = Package(list(world.package._glyphs.values()), pid=8)
+    world.selected = {"A"}
+    shell.refresh_button.click()
+    assert shell.font_audit.catalogue.package_id == 8
+    assert shell.preview is not initial and initial.isHidden()
+    assert previews[-1] == (8, "/A")
+
+    from PySide6.QtWidgets import QComboBox
+
+    shell.tabs.setCurrentIndex(1)
+    chooser = next(
+        c
+        for c in shell.tabs.currentWidget().findChildren(QComboBox)
+        if c.accessibleName() == "Report"
+    )
+    chooser.setCurrentIndex(1)
+    world.current = world.package
+    shell.refresh_button.click()
+    assert shell.font_audit.catalogue.package_id == 7
+    assert previews[-1] == (7, "/A")
+
+
+def test_reports_when_table_filter_hides_results_then_only_visible_rows_used(
+    fa, tmp_path
+):
+    copies = []
+    csv = _tab(fa, "Glyph table", clipboard=copies.append)
+    empty = _tab(fa, "Empty")
+    unref = _tab(fa, "Unreferenced")
+    coverage = _tab(fa, "Coverage")
+    csv.view.filter_box.setText("0041")
+    csv.copy()
+    path = tmp_path / "visible.csv"
+    csv.export(path)
+    assert copies[0] == path.read_text(encoding="utf-8-sig")
+    assert len(copies[0].splitlines()) == 2
+    csv.view.filter_box.setText("no match")
+    assert not csv.copy_button.isEnabled()
+    empty.view.select("a.sc")
+    empty.view.filter_box.setText("Aacute")
+    assert empty.select_rows() == ["Aacute"]
+    unref.view.filter_box.setText(".sc")
+    assert unref.apply() == ["a.sc"]
+    coverage.view.select("Basic Latin")
+    coverage.view.filter_box.setText("no match")
+    assert coverage.select_block() is None
+
+
+def test_labels_when_native_mark_differs_then_native_label_and_swatch(fa):
+    fa.world.font.glyphs[0].mark = 0
+    tab = _tab(fa, "Overview")
+    assert "A" in dict(tab.marks)[0]
+    assert tab.cards["Marked"] == 5
+
+
+def test_csv_when_current_selection_changed_then_refuse_saved_scope(fa):
+    copies = []
+    tab = _tab(fa, "Glyph table", clipboard=copies.append)
+    fa.world.selected = {"space"}
+    tab.copy_button.click()
+    assert copies == []
+    assert "refresh" in fa.shell.status.text().lower()
+
+
+def test_csv_when_filtered_width_changed_then_no_stale_file(fa, tmp_path):
+    tab = _tab(fa, "Glyph table")
+    tab.view.filter_box.setText("0041")
+    path = tmp_path / "stale.csv"
+    tab.path.setText(str(path))
+    layer = fa.world.package.findName("A").findLayer("Bold")
+    object.__setattr__(layer, "advanceWidth", 999)
+    tab.export_button.click()
+    assert not path.exists()
+    assert "refresh" in fa.shell.status.text().lower()
+
+
+def test_reports_when_data_changes_under_filter_then_refuse_stale_selection(fa):
+    empty = _tab(fa, "Empty")
+    coverage = _tab(fa, "Coverage")
+    empty.view.filter_box.setText("a.sc")
+    coverage.view.filter_box.setText("Basic Latin")
+    coverage.view.select("Basic Latin")
+    del fa.world.package._glyphs["a.sc"]
+    fa.world.font.glyphs[0].unicodes = [0x410]
+    empty.select_button.click()
+    coverage.select_button.click()
+    assert not fa.world.selections
+    assert "refresh" in fa.shell.status.text().lower()

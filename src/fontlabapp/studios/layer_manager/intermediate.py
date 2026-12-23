@@ -7,7 +7,7 @@ location: one coordinate control per declared axis, the new layer named
 in FontLab's location form (``:wt=550``). The planning is the original's,
 verbatim: automatic glyphs and their bases, an existing layer or
 location, missing, locked, service, image or incompatible master layers
-are listed and kept. Add Layers plans again, refuses a plan that differs
+are listed and kept. Add layers plans again, refuses a plan that differs
 from the list, and adds every interpolated layer as ONE
 ``Layer Manager: add intermediate layers <subject>`` Undo step through
 ``AppShell.history`` with no target layers (the original's
@@ -28,6 +28,7 @@ from .._kerning_ui import get, row as form_row, spin
 from ._shared import (
     Modules,
     PlanTab,
+    append_note,
     commit,
     ident,
     label as undo_label,
@@ -258,9 +259,9 @@ def write_rows(
 
 
 class IntermediatePanel(PlanTab):
-    """One coordinate control per declared axis, the new-layer table, Use selection and Add Layers."""
+    """One coordinate control per declared axis, the new-layer table, Use selection and Add layers."""
 
-    ACTION = "Add Layers"
+    ACTION = "Add layers"
     APPLY_HELP = (
         "Adds an interpolated layer at the shown axis coordinates to each eligible selected glyph. "
         "All listed additions use one Undo step."
@@ -353,7 +354,7 @@ class IntermediatePanel(PlanTab):
         text = f"Added {result['layers']} intermediate layer(s)"
         if result.get("kept"):
             text += "; " + "; ".join(result["kept"])
-        return text
+        return append_note(text, result)
 
 
 __all__ = ["TITLE", "IntermediatePanel", "IntermediateRow", "keep_reason", "location_values", "position_matches",

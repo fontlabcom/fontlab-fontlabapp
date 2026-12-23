@@ -22,6 +22,7 @@ from fontlabapp.anchors.duplicates.capture import (
 )
 from fontlabapp.guides.inspect.model import affected_auto_layers
 from fontlabapp.core.scripting import current_package
+from fontlabapp.fontui import layer_is_hinted
 
 
 class PartialWriteError(RuntimeError):
@@ -112,7 +113,18 @@ class Backend:
                 int(layer.id),
                 bool(layer.autoLayer),
                 tuple(pin_value(p, deadline) for p in pins),
-            ) != (source.glyph_id, source.identity, False, source.pins):
+                "locked layer"
+                if bool(layer.isLocked)
+                else "hinted layer"
+                if layer_is_hinted(layer)
+                else "",
+            ) != (
+                source.glyph_id,
+                source.identity,
+                False,
+                source.pins,
+                source.protected,
+            ):
                 raise ValueError(
                     "Target changed before history; refresh or reopen this tool."
                 )

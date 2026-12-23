@@ -245,11 +245,13 @@ def test_queue_warning_visible_on_success_and_failure_then_cleared(panel, fail, 
     dialog, backend, _ = panel
     backend.pending, backend.fail = (99,), fail
     dialog.go_this.click()
-    assert dialog.status.text().count("8537") == 1
+    assert dialog.status.text().count("modification dates of") == 1
     assert ("Undo" if fail else "Moved") in dialog.status.text()
     backend.pending = ()
     dialog.go_all.click()
-    assert "8537" not in dialog.status.text(), (
+    assert "modification dates of" not in dialog.status.text(), (
         "Do not reuse an earlier action's warning"
     )
-    assert "8537" not in capsys.readouterr().out, "GUI warnings belong in owned status"
+    assert "modification dates of" not in capsys.readouterr().out, (
+        "GUI warnings belong in owned status"
+    )

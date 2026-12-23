@@ -3,7 +3,8 @@
 """Read-only comparison of named revision fields, never complete font equality.
 
 All records contain immutable plain data. Native packages are promoted only from
-the registered workspace list; font_id is fgId, not the distinct flObject id.
+the registered workspace list. The font_id identifies the backing FontGate
+font and package_id its registered owner.
 No master activation, glyph FontGate getter, history or persistence API is used.
 """
 
@@ -73,26 +74,36 @@ def _matrix(transform: Any) -> tuple[float, ...]:
 def _packages(workspace: Any) -> tuple:
     native = _native("fontlab")
     packages = tuple(native.flPackage(item) for item in workspace.packages())
+    # A missing FontGate backing can be allocated by the fgPackage getter.
+    opened = tuple(int(font.id) for font in native.AllFonts())
+    if len(packages) != len(opened):
+        raise ValueError("Open font registration and FontGate backing disagree")
     choices = []
     for package in packages:
         if package is None or package.isNull:
             raise ValueError("Open font registration changed")
-        if int(package.fgId) <= 0:
+        package_id = int(package.id)
+        backing_id = int(package.fgPackage.id) if package_id > 0 else 0
+        if backing_id <= 0:
             raise ValueError("Open font has no registered FontGate backing")
         masters = tuple(str(master) for master in package.masters)
         if len(masters) != len(set(masters)):
             raise ValueError("Open font has duplicate master names")
         choices.append(
             FontChoice(
-                int(package.fgId),
-                int(package.id),
+                backing_id,
+                package_id,
                 str(package.title_name()),
                 masters,
                 str(package.path),
             )
         )
+    if len(choices) != len({choice.package_id for choice in choices}):
+        raise ValueError("Open fonts have duplicate package IDs")
     if len(choices) != len({choice.font_id for choice in choices}):
         raise ValueError("Open fonts have duplicate FontGate IDs")
+    if {choice.font_id for choice in choices} != set(opened):
+        raise ValueError("Open font registration changed")
     return packages, tuple(choices)
 
 

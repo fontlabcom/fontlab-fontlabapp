@@ -13,7 +13,7 @@ import sys
 from types import SimpleNamespace
 
 import pytest
-from _studio_qt import studio_qt  # noqa: F401 - fixture
+from _studio_qt import replace_text, studio_qt  # noqa: F401 - fixture
 
 TABS = "fontlabapp.studios.spacing_studio.tabs"
 SESSION = "fontlabapp.studios.spacing_studio.session"
@@ -103,6 +103,7 @@ class Layer:
         d(self, "right", right)
         d(self, "advanceWidth", width)
         d(self, "autoLayer", auto)
+        d(self, "isLocked", False)
         d(self, "hasHints", hinted)
         d(self, "metricsLeft", "")
         d(
@@ -223,7 +224,7 @@ class Shell:
             self.set_status("Partly applied: " + "; ".join(problems))
             return None
         self.set_status(f"{label}.")
-        return SimpleNamespace(pending_note="")
+        return SimpleNamespace(pending_note="", mismatches=())
 
 
 def studio(pkg=None, *, users=None, selection=None, font=None):
@@ -311,13 +312,22 @@ def test_synced_when_proportional_then_scaled_by_ink():
     m = _model()
     before = m.measure((100, 1100), 1300)
     ref = m.measure((50, 550), 600)
-    assert m.synced(before, ref, True) == m.Plan(0, 1300, 100, 100, True) or True
     plan = m.synced(before, ref, True)
-    assert (plan.lsb, plan.rsb) == (100, 100)
+    assert plan == m.Plan(0, 1200, 100, 100, True)
     plan = m.synced(before, ref, False)
     assert (plan.lsb, plan.rsb, plan.dx) == (50, 50, -50)
     flat = m.measure((0, 0.0), 0)
     assert m.synced(before, flat, True).lsb == 0
+
+
+def test_synced_when_fractional_then_round_bearings_and_both_ink_edges():
+    m = _model()
+    ref = m.measure((35, 435), 432)
+    assert m.synced(m.measure((40, 640), 660), ref, True) == m.Plan(
+        13, 649, 53, -4, True
+    )
+    before = m.measure((35.25, 435.5), 432.5)
+    assert m.synced(before, ref, False) == m.Plan(0, 433, 35, -3, True)
 
 
 def test_italic_when_add_and_set_then_shift_and_width():
@@ -546,6 +556,16 @@ def test_remove_hints_when_hinted_then_one_labelled_step_per_layer(monkeypatch):
     assert s.shell.statuses[-1] == "Spacing Studio: Glyph Zed is not in the font."
 
 
+def test_remove_hints_when_locked_then_no_history_or_hint_loss():
+    pkg = package()
+    glyph = pkg.add("Hh", {"Regular": (50, 550, 600)}, hinted=True)
+    layer = glyph.findLayer("Regular")
+    layer.isLocked = True
+    s = studio(pkg)
+    assert s.remove_hints(["Hh"]) == 0
+    assert layer.hasHints and not s.shell.calls
+
+
 def test_apply_when_read_back_differs_then_partial_status():
     s = studio()
     layer = s.shell.pkg.glyphs["H"].findLayer("Regular")
@@ -642,6 +662,18 @@ def test_sync_planner_when_reference_master_then_other_masters_follow():
     s.choose_master("Bold")
     assert not s.apply("sync", s.sync_planner("Regular", True), ["b"])
     assert s.rows[0].note == "no layer in the reference master"
+
+
+def test_sync_planner_when_reference_empty_then_distinguishes_absent_layer():
+    s = studio()
+    s.shell.pkg.add("b", {"Regular": (0, 0, 40), "Bold": (10, 20, 40)})
+    s.shell.pkg.add("c", {"Bold": (10, 20, 40)})
+    rows = s.plan(s.sync_planner("Regular", False), ["b", "c"], masters=["Bold"])
+    assert [row.note for row in rows] == [
+        "reference has no outline",
+        "no layer in the reference master",
+    ]
+    assert all(row.plan is None for row in rows)
 
 
 def test_italic_planner_when_slanted_then_deslanted_edges_drive_plan():
@@ -760,7 +792,7 @@ def ss(studio_qt, monkeypatch):  # noqa: F811
         mutate()
         problems = kwargs["read_back"]() if kwargs.get("read_back") else []
         assert problems == [], problems
-        return SimpleNamespace(pending_note="")
+        return SimpleNamespace(pending_note="", mismatches=())
 
     monkeypatch.setattr(guards, "require_history_scope", lambda glyphs, **k: None)
     monkeypatch.setattr(
@@ -814,7 +846,7 @@ def test_show_when_opened_then_four_tabs_and_current_master(ss):
 
 def test_sidebearings_tab_when_tune_then_label_layers_and_table(ss):
     side = tab(ss, 0)
-    side.glyphs_field.setText("H /O")
+    replace_text(side.glyphs_field, "H /O")
     side.lsb_field.setText("5")
     assert side.tune()
     assert ss.commits == [
@@ -840,7 +872,7 @@ def test_sidebearings_tab_when_tune_then_label_layers_and_table(ss):
 
 def test_sidebearings_tab_when_equalize_centre_all_masters_then_one_step_each(ss):
     side = tab(ss, 0)
-    side.glyphs_field.setText("O")
+    replace_text(side.glyphs_field, "O")
     side.all_masters.setChecked(True)
     side.rule.setCurrentIndex(4)
     assert side.equalize() is False  # already equal: "no change."
@@ -862,7 +894,7 @@ def test_sidebearings_tab_when_remove_hints_then_status(ss, monkeypatch):
     side = tab(ss, 0)
     ss.pkg.add("Hh", {"Regular": (50, 550, 600)}, hinted=True)
     monkeypatch.setattr("fontlabapp.hints.postscript.hint_counts", lambda layer: (0, 0))
-    side.glyphs_field.setText("Hh")
+    replace_text(side.glyphs_field, "Hh")
     assert side.remove_hints() == 1
     assert ss.commits[-1] == (
         "Spacing Studio: remove hints Hh",
@@ -889,7 +921,7 @@ def test_selection_button_when_empty_then_status(ss, monkeypatch):
 
 def test_reference_tab_when_copy_and_sync_then_reference_excluded_and_labels(ss):
     ref = tab(ss, 1)
-    ref.glyphs_field.setText("H O")
+    replace_text(ref.glyphs_field, "H O")
     assert not ref.copy()
     assert ss.shell.status.text() == "Spacing Studio: Type a reference glyph first."
     ref.reference_field.setText("H")
@@ -904,13 +936,13 @@ def test_reference_tab_when_copy_and_sync_then_reference_excluded_and_labels(ss)
         ["O"],
     )
     assert ref.glyphs_field.text() == "O"
-    ref.glyphs_field.setText("H")
+    replace_text(ref.glyphs_field, "H")
     assert not ref.copy()
     assert (
         ss.shell.status.text()
         == "Spacing Studio: Choose glyphs other than the reference."
     )
-    ref.glyphs_field.setText("H")
+    replace_text(ref.glyphs_field, "H")
     ref.sync_master.setCurrentIndex(0)
     assert not ref.sync()
     assert "current master is the reference" in ss.shell.status.text()
@@ -924,12 +956,58 @@ def test_reference_tab_when_copy_and_sync_then_reference_excluded_and_labels(ss)
     )
 
 
+@pytest.mark.parametrize("before_preview", [True, False])
+def test_sync_when_locked_then_no_write_even_if_lock_is_new(ss, before_preview):
+    ss.shell.tabs.setCurrentIndex(1)
+    ref = tab(ss, 1)
+    replace_text(ref.glyphs_field, "H")
+    ref.sync_master.setCurrentIndex(1)
+    ref.sync_rule.setCurrentIndex(1)
+    target = ss.pkg.glyphs["H"].findLayer("Regular")
+    target.isLocked = before_preview
+    ref.staged.choose(ref.sync)
+    if before_preview:
+        assert "locked" in ref.table.rows[0].values[-1]
+    else:
+        assert ss.shell.apply_button.isEnabled()
+        target.isLocked = True
+        ss.shell.apply_button.click()
+        assert "changed since preview" in ss.shell.status.text()
+    assert not ss.shell.apply_button.isEnabled()
+    assert ss.commits == [] and target.left == 50 and target.advanceWidth == 600
+
+
+def test_sync_when_commit_differs_then_report_mismatch_and_pending_note(
+    ss, monkeypatch
+):
+    import fontlabapp.core.history.glyphs as history
+
+    def commit(title, layers, glyphs, mutate, **kwargs):
+        mutate()
+        layers[0].advanceWidth += 1
+        return history.Committed((), tuple(kwargs["read_back"]()), (7,), "Queued 7")
+
+    monkeypatch.setattr(history, "commit", commit)
+    ss.shell.tabs.setCurrentIndex(1)
+    ref = tab(ss, 1)
+    replace_text(ref.glyphs_field, "H space")
+    ref.sync_master.setCurrentIndex(1)
+    ref.sync_rule.setCurrentIndex(1)
+    ref.staged.choose(ref.sync)
+    assert ss.shell.apply_button.isEnabled()
+    ss.shell.apply_button.click()
+    status = ss.shell.status.text()
+    assert "H (Regular): advance 621, planned 620" in status
+    assert "Queued 7" in status and "empty (no outline)" in status
+    assert not ss.shell.apply_button.isEnabled()
+
+
 def test_reference_tab_when_compare_then_read_only_table_and_clipboard(ss):
     ref = tab(ss, 1)
     before = len(ss.commits)
     assert ref.copy_table() == ""
     assert ss.shell.status.text() == "Spacing Studio: Compare layers first."
-    ref.glyphs_field.setText("H O")
+    replace_text(ref.glyphs_field, "H O")
     rows = ref.compare()
     assert rows[0] == ("H", "Regular", "600", "+0") and len(rows) == 4
     assert ref.table.rows[0].values == ("Advance", "600", "+0", "")
@@ -946,7 +1024,7 @@ def test_reference_tab_when_compare_then_read_only_table_and_clipboard(ss):
 def test_italic_tab_when_defaults_then_prefilled_and_apply(ss):
     italic = tab(ss, 2)
     assert (italic.angle_field.text(), italic.pivot_field.text()) == ("-12", "240")
-    italic.glyphs_field.setText("H")
+    replace_text(italic.glyphs_field, "H")
     assert not italic.apply()
     assert (
         ss.shell.status.text()
@@ -996,7 +1074,7 @@ def test_strings_tab_when_no_font_or_bad_input_then_status(ss):
     ss.studio._font = lambda: None
     assert strings.open_window() is None
     assert ss.shell.status.text() == "Open a font first."
-    strings.glyphs_field.setText("Zed")
+    replace_text(strings.glyphs_field, "Zed")
     assert strings.preview_offset() == []
     assert ss.shell.status.text() == "Spacing Studio: Glyph Zed is not in the font."
 
@@ -1090,7 +1168,7 @@ def _refusing_commit(monkeypatch, commits):
             (title, [(layer.glyph, layer.master) for layer in layers], allow_bases)
         )
         mutate()
-        return SimpleNamespace(pending_note="")
+        return SimpleNamespace(pending_note="", mismatches=())
 
     monkeypatch.setattr(history, "commit", commit)
 
@@ -1100,7 +1178,7 @@ def test_allow_bases_when_off_then_base_of_auto_glyph_refused(ss, monkeypatch):
     _refusing_commit(monkeypatch, commits)
     side = tab(ss, 0)
     assert not side.allow_bases.isChecked()  # off by default
-    side.glyphs_field.setText("n")
+    replace_text(side.glyphs_field, "n")
     side.lsb_field.setText("5")
     assert not side.tune()
     assert commits == [] and shifts(ss.pkg) == [] and advances(ss.pkg) == []
@@ -1113,7 +1191,7 @@ def test_allow_bases_when_on_then_write_reaches_explicit_layer_with_label(
     commits = []
     _refusing_commit(monkeypatch, commits)
     side = tab(ss, 0)
-    side.glyphs_field.setText("n")
+    replace_text(side.glyphs_field, "n")
     side.lsb_field.setText("5")
     side.allow_bases.setChecked(True)
     assert side.tune()
@@ -1134,7 +1212,7 @@ def test_allow_bases_when_tabs_built_then_on_writing_tabs_only(ss, monkeypatch):
     commits = []
     _refusing_commit(monkeypatch, commits)
     ref = tab(ss, 1)
-    ref.glyphs_field.setText("n")
+    replace_text(ref.glyphs_field, "n")
     ref.reference_field.setText("H")
     ref.offset_field.setText("0")
     assert ref.copy()
@@ -1144,7 +1222,7 @@ def test_allow_bases_when_tabs_built_then_on_writing_tabs_only(ss, monkeypatch):
         True,
     )
     italic = tab(ss, 2)
-    italic.glyphs_field.setText("n")
+    replace_text(italic.glyphs_field, "n")
     italic.angle_field.setText("0")
     italic.lsb_field.setText("3")
     assert italic.apply()
@@ -1178,7 +1256,7 @@ def test_offset_editors_when_bounds_orientation_inverts_then_slider_follows(ss):
     strings.invert_appearance.setChecked(True)
     strings.invert_keys.setChecked(True)
     assert slider.invertedAppearance() and slider.invertedControls()
-    strings.glyphs_field.setText("H")
+    replace_text(strings.glyphs_field, "H")
     assert strings.preview_offset() == [("H", "60", "40", "600")]
     assert ss.commits == [] and ss.pkg.log == []  # editors only preview
 
@@ -1202,7 +1280,7 @@ def test_shell_status_when_status_text_is_property_or_method_then_string(studio_
 
 def test_wp03_bottom_actions_stage_then_apply_without_preview_writes(ss):
     side = tab(ss, 0)
-    side.glyphs_field.setText("H O")
+    replace_text(side.glyphs_field, "H O")
     side.lsb_field.setText("5")
     ss.shell.preview_button.click()
     assert ss.commits == [] and ss.pkg.log == []
@@ -1216,7 +1294,7 @@ def test_wp03_bottom_actions_stage_then_apply_without_preview_writes(ss):
 
 def test_wp03_spacing_draft_change_and_refresh_refuse_old_plan(ss):
     side = tab(ss, 0)
-    side.glyphs_field.setText("H")
+    replace_text(side.glyphs_field, "H")
     side.lsb_field.setText("5")
     ss.shell.preview_button.click()
     ss.shell.refresh_button.click()
@@ -1234,7 +1312,7 @@ def test_wp03_spacing_draft_change_and_refresh_refuse_old_plan(ss):
 
 def test_wp03_spacing_native_change_refuses_and_read_only_tab_omits_apply(ss):
     side = tab(ss, 0)
-    side.glyphs_field.setText("H")
+    replace_text(side.glyphs_field, "H")
     side.lsb_field.setText("5")
     ss.shell.preview_button.click()
     ss.pkg.glyphs["H"].findLayer("Regular").advanceWidth = 601
@@ -1278,7 +1356,7 @@ def test_wp03_named_buttons_stage_existing_actions(ss, index, label, setup):
 
 def test_wp03_spacing_target_switch_refuses_before_any_write(ss):
     side = tab(ss, 0)
-    side.glyphs_field.setText("H")
+    replace_text(side.glyphs_field, "H")
     side.lsb_field.setText("5")
     ss.shell.preview_button.click()
     other = package()
@@ -1290,7 +1368,7 @@ def test_wp03_spacing_target_switch_refuses_before_any_write(ss):
 
 def test_wp03_preview_failure_discards_old_plan_and_revert_keeps_controls(ss):
     side = tab(ss, 0)
-    side.glyphs_field.setText("H")
+    replace_text(side.glyphs_field, "H")
     side.lsb_field.setText("5")
     ss.shell.preview_button.click()
     side.lsb_field.setText("bad")
@@ -1310,7 +1388,7 @@ def test_wp03_preview_failure_discards_old_plan_and_revert_keeps_controls(ss):
 
 def test_wp03_equal_metric_replacement_is_stale(ss):
     side = tab(ss, 0)
-    side.glyphs_field.setText("H")
+    replace_text(side.glyphs_field, "H")
     side.lsb_field.setText("5")
     ss.shell.preview_button.click()
     ss.pkg.glyphs["H"]._layers["Regular"] = Layer(
@@ -1443,7 +1521,7 @@ def test_wp03_editable_metrics_child_button_keeps_capture_and_refuses_lost_targe
 def test_wp03_centre_kept_width_disables_value_and_invalid_plan_refuses_apply(ss):
     side = tab(ss, 0)
     assert not side.width_field.isEnabled()
-    side.glyphs_field.setText("H")
+    replace_text(side.glyphs_field, "H")
     side.width_mode.setCurrentIndex(1)
     assert side.width_field.isEnabled()
     side.width_field.setText("-5")
@@ -1541,7 +1619,7 @@ def test_wp03_auto_base_preview_refuses_before_apply_until_opt_in(ss, monkeypatc
     from fontlabapp.core.history import glyphs as history
 
     side = tab(ss, 0)
-    side.glyphs_field.setText("H")
+    replace_text(side.glyphs_field, "H")
     side.lsb_field.setText("5")
     facts = history.AutoFacts(frozenset({"Hacute"}), {"H": frozenset({"Hacute"})})
     monkeypatch.setattr(history, "scan_auto_facts", lambda package: facts)
@@ -1560,7 +1638,7 @@ def test_wp03_auto_base_preview_refuses_before_apply_until_opt_in(ss, monkeypatc
 def test_wp03_spacing_profile_refresh_and_close_owns_connections(ss):
     ss.shell.tabs.setCurrentIndex(3)
     panel = tab(ss, 3)
-    panel.glyphs_field.setText("H")
+    replace_text(panel.glyphs_field, "H")
     ss.studio.masters = []
     panel.master_box.clear()
     assert panel.master_box.count() == 0
@@ -1726,7 +1804,7 @@ def test_history_refresh_when_accepted_then_fresh_metrics_preserved_controls_and
     ss = history_ss
     side = tab(ss, 0)
     side.master_box.setCurrentIndex(1)
-    side.glyphs_field.setText("H")
+    replace_text(side.glyphs_field, "H")
     side.lsb_field.setText("5")
     assert side.staged.preview(side.tune)
     side.lsb_field.setText("unfinished-")
@@ -1752,7 +1830,7 @@ def test_history_refresh_when_manual_with_accepted_plan_then_rereads_without_dir
     ss,
 ):
     side = tab(ss, 0)
-    side.glyphs_field.setText("H")
+    replace_text(side.glyphs_field, "H")
     side.lsb_field.setText("5")
     assert side.staged.preview(side.tune)
     object.__setattr__(ss.pkg.glyphs["H"]._layers["Regular"], "advanceWidth", 650)
@@ -1767,7 +1845,7 @@ def test_history_refresh_when_comparison_then_recomputes_captured_request_and_cl
 ):
     ss = history_ss
     ref = tab(ss, 1)
-    ref.glyphs_field.setText("H O")
+    replace_text(ref.glyphs_field, "H O")
     ref.measure.setCurrentIndex(_model().MEASURES.index("Left"))
     ref.compare()
     ref.compare_glyph.setText("typed-but-not-previewed")
@@ -1829,7 +1907,7 @@ def test_history_refresh_when_target_unavailable_then_invalidates_and_manual_ret
 ):
     ss = history_ss
     side = tab(ss, 0)
-    side.glyphs_field.setText("H")
+    replace_text(side.glyphs_field, "H")
     side.lsb_field.setText("5")
     side.staged.preview(side.tune)
     old_getter = ss.shell._package
@@ -1894,7 +1972,7 @@ def test_history_refresh_when_connection_refused_then_manual_path_truthful(
     assert "Refresh" in ss.shell.about.text()
     assert "incomplete" in ss.shell.about.text()
     side = tab(ss, 0)
-    side.glyphs_field.setText("H")
+    replace_text(side.glyphs_field, "H")
     side.lsb_field.setText("5")
     side.staged.preview(side.tune)
     ss.shell.refresh_button.click()
@@ -1906,7 +1984,7 @@ def test_history_refresh_when_offset_rows_then_uses_captured_offset_without_comm
 ):
     ss = history_ss
     panel = tab(ss, 3)
-    panel.glyphs_field.setText("H")
+    replace_text(panel.glyphs_field, "H")
     panel.offset_box.setValue(5)
     panel.preview_offset()
     panel.offset_box.lineEdit().setText("17")
@@ -1935,7 +2013,7 @@ def test_history_refresh_when_preview_target_read_fails_then_clears_previous_acc
     ss,
 ):
     side = tab(ss, 0)
-    side.glyphs_field.setText("H")
+    replace_text(side.glyphs_field, "H")
     side.lsb_field.setText("5")
     ss.shell.preview_button.click()
     assert side.staged.ready()
@@ -1972,7 +2050,7 @@ def test_take_selection_when_same_glyph_then_drop_preview_and_disable_apply(ss, 
     ss.shell.tabs.setCurrentIndex(index)
     panel = tab(ss, index)
     ss.studio._selection = lambda: ["H"]
-    panel.glyphs_field.setText("H")
+    replace_text(panel.glyphs_field, "H")
     if index == 1:
         panel.reference_field.setText("O")
         panel.offset_field.setText("5")
@@ -1998,7 +2076,7 @@ def test_take_selection_when_same_glyph_then_drop_preview_and_disable_apply(ss, 
 def test_compare_when_replacing_preview_then_disable_apply_even_on_error(ss, reference):
     ss.shell.tabs.setCurrentIndex(1)
     panel = tab(ss, 1)
-    panel.glyphs_field.setText("H")
+    replace_text(panel.glyphs_field, "H")
     panel.reference_field.setText("O")
     panel.compare_glyph.setText(reference)
     ss.shell.preview_button.click()
@@ -2011,7 +2089,7 @@ def test_compare_when_replacing_preview_then_disable_apply_even_on_error(ss, ref
 
 def test_apply_when_filter_hides_spacing_targets_then_requires_all_rows(ss):
     side = tab(ss, 0)
-    side.glyphs_field.setText("H O")
+    replace_text(side.glyphs_field, "H O")
     side.lsb_field.setText("5")
     ss.shell.preview_button.click()
     side.table.filter_box.setText("H")
@@ -2026,7 +2104,7 @@ def test_apply_when_filter_hides_spacing_targets_then_requires_all_rows(ss):
 
 def test_show_current_when_called_after_preview_then_invalidate_rows(ss):
     side = tab(ss, 0)
-    side.glyphs_field.setText("H")
+    replace_text(side.glyphs_field, "H")
     side.lsb_field.setText("5")
     ss.shell.preview_button.click()
     assert side.staged.ready()
@@ -2037,7 +2115,7 @@ def test_show_current_when_called_after_preview_then_invalidate_rows(ss):
 
 def test_apply_when_rechecking_preview_then_write_only_the_checked_plan(ss):
     side = tab(ss, 0)
-    side.glyphs_field.setText("H")
+    replace_text(side.glyphs_field, "H")
     side.lsb_field.setText("5")
     layer = ss.pkg.findName("H").findLayer("Regular")
     reads = []
@@ -2058,7 +2136,7 @@ def test_apply_when_rechecking_preview_then_write_only_the_checked_plan(ss):
 
 def test_apply_when_layer_replaced_during_recheck_then_refuse_before_history(ss):
     side = tab(ss, 0)
-    side.glyphs_field.setText("H")
+    replace_text(side.glyphs_field, "H")
     side.lsb_field.setText("5")
     ss.shell.preview_button.click()
 
@@ -2071,3 +2149,92 @@ def test_apply_when_layer_replaced_during_recheck_then_refuse_before_history(ss)
     ss.studio._users = users
     ss.shell.apply_button.click()
     assert ss.commits == [] and "changed since preview" in ss.shell.status.text()
+
+
+@pytest.mark.parametrize("at_open", [True, False], ids=["open", "button"])
+def test_large_selection_when_prefix_exists_then_write_only_selected_suffix(
+    ss, at_open
+):
+    from PySide6.QtWidgets import QPushButton
+
+    names = [f"uni{i:04X}" for i in range(4095)] + ["uniFFFF.alt"]
+    # The default line edit would cut the last name just before the dot.
+    assert " ".join(names)[:32767].split()[-1] == "uniFFFF"
+    for name in names[:-1]:
+        ss.pkg.add(name, {})
+    for name in ("uniFFFF", "uniFFFF.alt"):
+        ss.pkg.add(name, {"Regular": (40, 560, 600)})
+    ss.studio._selection = lambda: names
+    side = tab(ss, 0)
+    if at_open:
+        app = importlib.import_module("fontlabapp.studios.spacing_studio.app")
+        app._open_selection(ss.studio)
+        for index in range(4):
+            assert tab(ss, index).names() == names
+    else:
+        next(
+            b
+            for b in side.widget.findChildren(QPushButton)
+            if b.text() == "Use font selection"
+        ).click()
+    side.lsb_field.setText("5")
+    ss.shell.preview_button.click()
+    ss.shell.apply_button.click()
+    assert ss.commits[-1][2] == ["uniFFFF.alt"]
+    assert ss.pkg.findName("uniFFFF").findLayer("Regular").advanceWidth == 600
+
+
+def test_selection_when_field_truncated_then_disable_hint_removal_and_preview(ss):
+    from PySide6.QtWidgets import QPushButton
+
+    side = tab(ss, 0)
+    ss.pkg.add("H.alt", {"Regular": (40, 560, 600)})
+    ss.studio._selection = lambda: ["H.alt"]
+    side.take_selection()
+    remove = next(
+        b
+        for b in side.widget.findChildren(QPushButton)
+        if b.text() == "Remove PostScript hints"
+    )
+    side.glyphs_field.setMaxLength(1)
+    assert not remove.isEnabled()
+    assert side.remove_hints() == 0
+    assert not side.equalize()
+    side.lsb_field.setText("5")
+    ss.shell.preview_button.click()
+    assert not ss.shell.apply_button.isEnabled()
+    assert "does not match" in ss.shell.status.text()
+    side.take_selection()
+    assert remove.isEnabled() and side.names() == ["H.alt"]
+    replace_text(side.glyphs_field, "H")
+    assert side.tune() and ss.commits[-1][2] == ["H"]
+
+
+def test_reference_copy_when_filtered_targets_change_without_edit_then_refuse(ss):
+    ref = tab(ss, 1)
+    ss.pkg.add("O.alt", {"Regular": (40, 560, 600)})
+    ss.studio._selection = lambda: ["H", "O.alt"]
+    ref.take_selection()
+    ref.reference_field.setText("H")
+    assert ref.staged.preview(ref.copy)
+    assert ref.names() == ["O.alt"]
+    # Simulate the host shortening the field without a user edit.
+    ref.glyphs_field.setText("O")
+    assert not ref.staged.preview(ref.copy)
+    assert ref.compare() == []
+    assert "does not match" in ss.shell.status.text()
+    assert not ref.staged.ready() and ss.commits == []
+
+
+def test_apply_when_same_text_but_invalid_target_limit_then_refuse(ss):
+    side = tab(ss, 0)
+    ss.studio._selection = lambda: ["H"]
+    side.take_selection()
+    side.lsb_field.setText("5")
+    ss.shell.preview_button.click()
+    assert side.staged.ready()
+    side.glyphs_field.setMaxLength(1)
+    assert side.glyphs_field.text() == "H"
+    assert not side.staged.ready()
+    ss.shell.apply_button.click()
+    assert ss.commits == []

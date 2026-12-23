@@ -124,11 +124,17 @@ def render(owner: Any, gui: Any) -> None:
     for index, (layer, finding) in enumerate(
         sorted(found, key=lambda row: row[1].kind != "duplicate name")
     ):
-        active = not layer.auto and (finding.kind != "coincident" or coincident)
+        active = (
+            not layer.auto
+            and not layer.protected
+            and (finding.kind != "coincident" or coincident)
+        )
         names = {pin.identity: pin.name for pin in layer.pins}
         fix = (
             "auto layer, kept"
             if layer.auto
+            else f"{layer.protected}, kept"
+            if layer.protected
             else "remove " + ", ".join(names[key] for key in finding.extras)
             if active
             else "kept"

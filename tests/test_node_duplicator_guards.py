@@ -19,7 +19,7 @@ def test_execute_when_updates_pending_then_discloses_once_without_refusal_or_cle
     native.flGlyph.updatedFgGlyphs = lambda: reads.append(True) or [919, 920]
     result = execute(mode, native=native, qt=qt, provider=provider, report=False)
     assert result["pending_updates"] == (919, 920)
-    assert "8537" in result["pending_note"]
+    assert "modification dates of" in result["pending_note"]
     assert len(reads) == 1, (
         "Read the native queue once, without clearing or draining it"
     )

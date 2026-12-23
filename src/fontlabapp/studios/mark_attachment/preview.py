@@ -17,7 +17,7 @@ from PythonQt import QtGui
 from fontlabapp.core.scripting import anchors_view_types
 from fontlabapp.qt.help import set_help
 
-from .._kerning import Tool
+from .._kerning import ERRORS, Tool
 from .._kerning_ui import Panel, combo, get, label, row
 from . import _shared
 
@@ -67,13 +67,30 @@ class MarkPreviewPanel(Panel):
         self.bases: list[str] = []
         self.marks: list[str] = []
         self.offsets: dict[str, Any] = {}
+        self.source: Any = None
+        self.source_geometry: list[str] = []
+        self.source_package_id: Any = None
+        self.source_master = ""
+        self.stale_reason = ""
         self.ready = True
 
     def keep(self, slot: Any) -> Any:
-        return lambda *args: self.ready and self.run(slot)
+        def guarded(*args: Any) -> Any:
+            if not self.ready:
+                return None
+            try:
+                self.check_source()
+                return slot()
+            except ERRORS as error:
+                self.tool.say(f"{self.tool.app}: {error}")
+                return None
+
+        return guarded
 
     def clear(self) -> None:
         self.bases, self.marks, self.offsets = [], [], {}
+        self.source, self.source_geometry = None, []
+        self.source_package_id, self.source_master, self.stale_reason = None, "", ""
         for box in (self.base, self.mark, self.family):
             box.blockSignals(True)
             box.clear()
@@ -104,20 +121,53 @@ class MarkPreviewPanel(Panel):
             tool.package, api.font_glyph_names(), tool.current
         )
         selected = tool.selected_names()
-        for box, items, previous in (
-            (self.base, self.bases, old[0]),
-            (self.mark, self.marks, old[1]),
+        for box, items, previous, selected_default in (
+            (self.base, self.bases, old[0], True),
+            (self.mark, self.marks, old[1], False),
         ):
             chosen = (
                 previous
                 if previous in items
                 else next((name for name in selected if name in items), "")
+                if selected_default
+                else ""
             )
             self.choices(box, items, chosen)
         self.pair_changed()
 
+    def source_values(self, geometry: list[str]) -> Any:
+        """Raw anchors in the selector domain and outlines in the displayed pair."""
+        names = list(dict.fromkeys([*self.bases, *self.marks]))
+        return _shared.backends().inspect.source_values(
+            self.tool.package, names, self.tool.masters, geometry
+        )
+
+    def check_source(self) -> None:
+        """Refuse a selector action when its previous drawing became stale."""
+        if self.stale_reason:
+            raise ValueError(self.stale_reason)
+        if self.source is None:
+            return
+        try:
+            package = self.tool.shell.package()
+            if package is None or bool(getattr(package, "isNull", False)):
+                raise ValueError("The original font is closed; reopen this tool.")
+            if package.id != self.source_package_id:
+                raise ValueError("The original font changed. Press Refresh.")
+            if str(package.master) != self.source_master:
+                raise ValueError("The active master changed. Press Refresh.")
+            if self.source_values(self.source_geometry) != self.source:
+                raise ValueError("Anchor or outline source changed. Press Refresh.")
+        except ERRORS as error:
+            self.view.set_panels([])
+            self.offsets = {}
+            self.stale_reason = str(error)
+            self.status.setText(self.stale_reason)
+            raise
+
     def pair_changed(self) -> None:
         """The anchor names both glyphs share; keep the previous one when present."""
+        self.check_source()
         api, tool = _shared.backends().inspect, self.tool
         base = api.attachment_layer_of(
             tool.package, get(self.base.currentText), tool.current
@@ -133,6 +183,7 @@ class MarkPreviewPanel(Panel):
 
     def draw(self) -> None:
         """The original ``refresh``: one panel per master with a base layer; read only."""
+        self.check_source()
         api, tool = _shared.backends().inspect, self.tool
         layer_of, attachment, glyph_path, anchor_points = (
             api.attachment_layer_of, api.attachment, api.glyph_path, api.anchor_points)  # fmt: skip
@@ -144,10 +195,12 @@ class MarkPreviewPanel(Panel):
             if family
             else "Choose a base and a mark with matching anchors, such as top and _top."
         )
-        (panels, self.offsets) = ([], {})
+        (panels, self.offsets, missing_layers) = ([], {}, [])
         for master in tool.masters:
             base = layer_of(tool.package, base_name, master)
             mark = layer_of(tool.package, mark_name, master)
+            if base is None or mark is None:
+                missing_layers.append(master)
             if base is None:
                 continue
             offset = (
@@ -170,13 +223,25 @@ class MarkPreviewPanel(Panel):
                 (master, glyph_path(base), mark_path, point, base.advanceWidth, note)
             )
         self.view.set_panels(panels)
-        missing = [m for (m, o) in self.offsets.items() if o is None]
-        note = (
-            f"Missing anchors on {', '.join(missing)}"
-            if missing
-            else "Mark offset = base anchor − mark anchor"
+        missing = [
+            master
+            for master, offset in self.offsets.items()
+            if offset is None and master not in missing_layers
+        ]
+        notes = []
+        if missing_layers:
+            notes.append(f"Missing glyph layers on {', '.join(missing_layers)}")
+        if family and missing:
+            notes.append(f"Missing anchors on {', '.join(missing)}")
+        if family and not notes:
+            notes.append("Mark offset = base anchor − mark anchor")
+        self.status.setText(" · ".join(notes))
+        self.source_geometry = list(
+            dict.fromkeys(name for name in (base_name, mark_name) if name)
         )
-        self.status.setText(note if family else "")
+        self.source = self.source_values(self.source_geometry)
+        self.source_package_id = tool.package.id
+        self.source_master = tool.current
         if tool.preview is not None and base_name:
             tool.preview.set_text(
                 f"/{base_name}/{mark_name}" if mark_name else f"/{base_name}"

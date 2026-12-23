@@ -57,6 +57,27 @@ def custom_text(editor: Any, check: Callable) -> str:
     return text
 
 
+def comparison_report(
+    result: Any, aliases: tuple, check: Callable = lambda: None
+) -> str:
+    """Render the complete comparison diagnostics, including refused text."""
+    report = {
+        "preview": result.preview,
+        "dropped": [],
+        "empty_words": result.empty_words,
+        "aliases": aliases,
+        "alias_policy": "First font-order encoded alias; Unicode assignments are alternatives",
+        "native_input": "PythonQt UTF16/NUL/IME getter and delimiter rendering qualification pending",
+    }
+    for omission in result.dropped:
+        check()
+        report["dropped"].append(asdict(omission))
+    check()
+    rendered = json.dumps(report, ensure_ascii=True, indent=2)
+    check()
+    return rendered
+
+
 def panel_type(core: Any, gui: Any) -> type:
     """Bind lazily; tests inject real isolated Qt and an owned settings store."""
 
@@ -350,20 +371,7 @@ def panel_type(core: Any, gui: Any) -> type:
         def show_preview(self, result: Any, aliases: tuple, check: Callable) -> None:
             """Render all sanitation findings safely, even when no glyph survives."""
             self.comparison_result = result
-            report = {
-                "preview": result.preview,
-                "dropped": [],
-                "empty_words": result.empty_words,
-                "aliases": aliases,
-                "alias_policy": "First font-order encoded alias; Unicode assignments are alternatives",
-                "native_input": "PythonQt UTF16/NUL/IME getter and delimiter rendering qualification pending",
-            }
-            for omission in result.dropped:
-                check()
-                report["dropped"].append(asdict(omission))
-            check()
-            rendered = json.dumps(report, ensure_ascii=True, indent=2)
-            check()
+            rendered = comparison_report(result, aliases, check)
             self.preview.setPlainText(rendered)
             check()
 

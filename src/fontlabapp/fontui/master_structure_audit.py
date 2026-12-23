@@ -55,3 +55,68 @@ def show(*, only: str | None = None, parent: Any = None) -> Any:
     return show_snapshots(
         "Master Structure Audit", routes(), ABOUT, parent=parent, only=only
     )
+
+
+def selected_slots(deadline: float) -> Any:
+    """Keep editor occurrences intact. The Font window has no per-slot layers."""
+    import fontlab
+    from fontlabapp.masters.layers.selection import capture
+
+    if fontlab.flWorkspace.instance().activeFontPanel is None:
+        return capture(deadline)
+    return None
+
+
+def named_slots(package: Any, names: list[str]) -> Any:
+    """Bind the Doctor's typed glyph names to the same readers as editor slots."""
+    from fontlabapp.masters.layers.selection import LayerOccurrence, LayerSelection
+
+    rows = []
+    for index, name in enumerate(names):
+        glyph = package.findName(name)
+        if glyph is None or glyph.isNull or glyph.name != name:
+            raise ValueError(f"Missing glyph {name}.")
+        layer = glyph.findLayer(package.master)
+        if layer is None or layer.isNull:
+            raise ValueError(f"{name} is missing a valid master layer.")
+        rows.append(LayerOccurrence(package, glyph, layer, 0, index))
+    return LayerSelection((package.id, package.master), tuple(rows))
+
+
+def report_for(kind: str, slots: Any, deadline: float) -> str:
+    """Fence the same native topology as the standalone reports, including hidden nodes."""
+    from fontlabapp.contours.point_counts import model as points, native as point_reader
+    from fontlabapp.masters.layers.compatibility import (
+        model as why,
+        native as layer_reader,
+    )
+    from fontlabapp.masters.node_report import model as nodes, native as node_reader
+    from fontlabapp.masters.point_counts import (
+        model as masters,
+        native as master_reader,
+    )
+
+    if kind == "node":
+        reader, render = node_reader, nodes.render
+    elif kind == "why":
+        reader, render = layer_reader, why.render
+    elif kind == "points":
+        reader, render = point_reader, points.render
+    elif kind == "master points":
+        reader, render = master_reader, masters.render
+    else:
+        raise ValueError(f"Unknown report: {kind}")
+    first = slots()
+    if not first.occurrences and kind != "master points":
+        raise ValueError("Choose glyphs first.")
+    rows = reader._read(first, deadline)
+    again = slots()
+    if first != again or rows != reader._read(again, deadline) or first != slots():
+        raise ValueError("Selection or layer structure changed. Refresh the report.")
+    if kind == "node":
+        return render(tuple({row[0]: row[-1] for row in rows}.values()))
+    if kind == "master points":
+        return render(
+            tuple(state[2] for _, states in rows for state in states if state[1])
+        )
+    return render(tuple(row[-1] for row in rows))

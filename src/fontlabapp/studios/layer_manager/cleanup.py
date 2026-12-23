@@ -7,7 +7,7 @@ backups, alternates, others) of the selected glyphs; nothing is ticked at
 first; the "Tick" buttons tick every free row of a kind, or none; "Tick
 row" toggles the chosen row (the shared GlyphTable has no tick boxes, so
 the "Ticked" column shows the ticks; disclosed). Shown, locked and
-refused layers are listed as kept and cannot be ticked. "Delete Ticked"
+refused layers are listed as kept and cannot be ticked. "Delete ticked"
 plans again and refuses ticks that no longer match ("The layers changed.
 Check the table and tick again."). Mode "Empty layers" (Empty Layers):
 list the extra layers that hold no data, then delete them. The planning
@@ -114,28 +114,33 @@ def survey(
         active = glyph.updateActiveLayer(False)
         shown = int(active.id) if active is not None and not active.isNull else None
         for layer in glyph.layers:
-            view = mask_api.embedded(layer)
-            if view is not None and not str(layer.name).startswith(TEMP_PREFIX):
-                note = ""
-                if reason:
-                    note = f"{reason} (kept)"
-                elif layer.isLocked:
-                    note = "locked layer (kept)"
-                entries.append(
-                    Entry(
-                        glyph, view, f"mask.{layer.name}", "mask", _contours(view), note
-                    )
-                )
-            what = kind(layer, masters)
-            if what is None:
-                continue
             note = ""
             if reason:
                 note = f"{reason} (kept)"
             elif layer.isLocked:
                 note = "locked layer (kept)"
-            elif int(layer.id) == shown:
+            elif layer.autoLayer:
+                note = "automatic layer (kept)"
+            view = mask_api.embedded(layer)
+            if view is not None and not str(layer.name).startswith(TEMP_PREFIX):
+                label = f"mask.{layer.name}"
+                if mask_api.separate(layer) is not None:
+                    label += " (embedded)"
+                entries.append(Entry(glyph, view, label, "mask", _contours(view), note))
+            what = kind(layer, masters)
+            if what is None:
+                continue
+            if not note and int(layer.id) == shown:
                 note = "shown layer (kept)"
+            if not note and what == "mask":
+                protected = mask_api.shared_reason(
+                    (owner.name, owner.isLocked, owner.autoLayer)
+                    for owner in glyph.layers
+                    if (mask := mask_api.separate(owner)) is not None
+                    and int(mask.id) == int(layer.id)
+                )
+                if protected:
+                    note = f"{protected} (kept)"
             entries.append(
                 Entry(glyph, layer, str(layer.name), what, _contours(layer), note)
             )
@@ -245,9 +250,9 @@ def delete_layers(
 
 
 class TickPanel(PlanTab):
-    """Layer Cleanup: the kind Tick buttons, Tick row, the kept rows and Delete Ticked."""
+    """Layer Cleanup: the kind Tick buttons, Tick row, the kept rows and Delete ticked."""
 
-    ACTION = "Delete Ticked"
+    ACTION = "Delete ticked"
     APPLY_HELP = (
         "Deletes the ticked extra layers from the selected glyphs as one Undo step. "
         "Locked and other kept layers are left unchanged."
@@ -257,7 +262,6 @@ class TickPanel(PlanTab):
 
     def build_controls(self, form: Any) -> None:
         self.ticks: set[tuple[int, int]] = set()
-        self.chosen: tuple[str, str] | None = None
         line = hline(form)
         tick_label = text_widget(self.widget, "Tick")
         line.addWidget(tick_label)
@@ -281,7 +285,7 @@ class TickPanel(PlanTab):
             line,
             "None",
             self.contain(lambda: self.tick_kind(None)),
-            "Clears every layer tick. Nothing is deleted until Delete Ticked.",
+            "Clears every layer tick. Nothing is deleted until Delete ticked.",
         )
         self.row_button = button(
             self.widget,
@@ -325,15 +329,22 @@ class TickPanel(PlanTab):
     def summary(self, items: list[Entry]) -> str:
         return f"{plural(len(items), 'extra layer')} · {len(self.ticked())} ticked for deletion"
 
+    def clear(self) -> None:
+        self.ticks.clear()
+        super().clear()
+
     def redraw(self) -> None:
+        self.ticks.clear()
         super().redraw()
-        live = {self.ident(e) for e in self.items if not e.note}
-        self.ticks &= live
 
     def show_ticks(self) -> None:
+        index = self.grid.view.currentIndex()
+        source = self.grid.proxy.mapToSource(index).row() if index.isValid() else -1
         self.grid.set_rows(self.rows(self.items))
-        if self.chosen:
-            self.grid.select(*self.chosen)
+        if source >= 0:
+            self.grid.view.setCurrentIndex(
+                self.grid.proxy.mapFromSource(self.grid.model.index(source, 0))
+            )
         self.apply_button.setEnabled(self.ready_items(self.items))
         self.status.setText(self.summary(self.items))
 
@@ -346,25 +357,21 @@ class TickPanel(PlanTab):
 
     def tick_row(self) -> None:
         """Toggle the chosen row; a kept row cannot be ticked."""
-        found = [e for e in self.items if self.chosen == (str(e.glyph.name), e.name)]
-        if not found or found[0].note:
+        index = self.grid.view.currentIndex()
+        if not index.isValid():
             return
-        self.ticks ^= {self.ident(found[0])}
-        self.show_ticks()
-
-    def row_chosen(self, name: str, layer: Any) -> None:
-        self.chosen = (name, layer) if name else None
-        super().row_chosen(name, layer)
+        entry = self.items[self.grid.proxy.mapToSource(index).row()]
+        if not entry.note:
+            self.ticks ^= {self.ident(entry)}
+            self.show_ticks()
 
     def checked(self) -> list[Entry]:
         """Match the ticks against a fresh plan; refuse when the layers changed."""
-        wanted = set(self.ticks)
         fresh = self.plan()
-        found = [e for e in fresh if self.ident(e) in wanted]
-        if len(found) != len(wanted) or any(e.note for e in found):
+        if self.key(fresh) != self.shown:
             self.redraw()
             raise ValueError(self.STALE_TICKS)
-        return found
+        return [e for e in fresh if self.ident(e) in self.ticks and not e.note]
 
     def write(self, items: list[Entry]) -> str | None:
         package = self.bound()

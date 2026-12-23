@@ -59,9 +59,14 @@ def panel(monkeypatch):
     QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
 
 
-def test_coordinate_report_runs_the_required_proof_on_launch_and_repeat(panel):
+def test_scope_before_first_scan_and_on_repeat_keeps_exact_coordinates(panel):
     w, _, state, _ = panel
-    assert state.calls == ["all"] and w.output.isReadOnly()
+    assert state.calls == [] and w.output.isReadOnly()
+    assert w.refresh_button.text() == "Run"
+    w.current_only.setChecked(True)
+    w.refresh_button.click()
+    assert state.calls == ["current"]
+    assert w._layers() == ((23, "Bold"), (("A.alt", "Bold"), ("g", "Sketch")))
     assert missing_help(w) == []
     assert "another Glyph tab" in w.refresh_button.statusTip()
     assert w.output.toPlainText().splitlines() == [
@@ -70,7 +75,11 @@ def test_coordinate_report_runs_the_required_proof_on_launch_and_repeat(panel):
     ]
     assert w.refresh_button.text() == "Run Again"
     w.refresh_button.click()
-    assert state.calls == ["all", "all"]
+    assert state.calls == ["current", "current"]
+    w.current_only.setChecked(False)
+    assert w.report is None and not w.output.toPlainText()
+    w.refresh_button.click()
+    assert state.calls == ["current", "current", "all"]
 
 
 def test_failed_tab_keeps_coordinates_but_failed_read_clears_stale_report(panel):
@@ -124,6 +133,7 @@ def test_double_click_opens_only_the_chosen_layer_and_keeps_source(panel, monkey
     monkeypatch.setattr(
         named, "open_layer_rows", lambda rows, **kw: calls.append((rows, kw))
     )
+    dialog.refresh_button.click()
     dialog.show()
     APP.processEvents()
     output = dialog.output

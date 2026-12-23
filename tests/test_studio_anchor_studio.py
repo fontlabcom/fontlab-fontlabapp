@@ -118,6 +118,7 @@ class Layer:
         *,
         hinted=False,
         auto=False,
+        locked=False,
         rounding=False,
         drift=0.0,
     ):
@@ -129,7 +130,9 @@ class Layer:
         d(self, "master", master)
         d(self, "box", box)
         d(self, "advanceWidth", 600)
+        d(self, "isNull", False)
         d(self, "autoLayer", auto)
+        d(self, "isLocked", locked)
         d(self, "hasHints", hinted)
         d(self, "rounding", rounding)
         d(self, "drift", drift)
@@ -185,13 +188,14 @@ class Glyph:
 
 
 class Package:
-    def __init__(self, masters=("Regular", "Bold"), current="Regular"):
+    def __init__(self, masters=("Regular", "Bold"), current="Regular", package_id=1):
         self.log, self.masters, self.master, self.glyphs = (
             [],
             list(masters),
             current,
             {},
         )
+        self.id = package_id
         self.italicAngle_value = -12.0
 
     def add(self, name, layers, **kwargs):
@@ -305,7 +309,11 @@ def test_model_helpers_when_called_then_round_halves_up_and_name_subjects():
         "1.5, 2",
     )
     assert m.subject(["A", "A"]) == "A" and m.subject(["A", "B", "A"]) == "2 glyphs"
-    assert m.parse_names("top, bottom;top  _top") == ["top", "bottom", "_top"]
+    assert m.parse_names("top, bottom;top; mark above") == [
+        "top",
+        "bottom",
+        "mark above",
+    ]
     assert m.snap(15, 10) == 20 and m.snap(-15, 10) == -10
     assert (
         m.metric_value(None, None) == 0
@@ -361,6 +369,14 @@ def test_centre_changes_when_advance_ink_or_italic_then_x_moves_and_y_stays():
         m.centre_changes(m.Facts(facts.pins, None, 600), ["top"], "ink", 0.5, 0) == []
     )
     assert m.centre_changes(facts, ["missing"], "advance", 0.5, 0) == []
+
+
+def test_set_changes_when_duplicate_is_unchanged_then_only_required_edits_refuse():
+    m = _model()
+    unchanged = m.Facts((m.Pin("top", 300, 700), m.Pin("top", 300, 700)), None, 600)
+    assert m.centre_changes(unchanged, ["top"], "advance", 0.5, 0) == []
+    changed = m.Facts((m.Pin("top", 300, 700), m.Pin("top", 301, 700)), None, 600)
+    assert m.centre_changes(changed, ["top"], "advance", 0.5, 0)[0].problem
 
 
 def test_snap_and_round_changes_when_fields_bad_then_value_errors():
@@ -427,6 +443,11 @@ def test_rename_changes_when_empty_clash_or_merge_then_problem():
     )
     merged = m.rename_changes(facts, m.renamer(r"^top.*", "cap", True))
     assert all(c.problem == "several anchors would become cap" for c in merged)
+    chain = m.rename_changes(
+        m.Facts((m.Pin("a", 0, 0), m.Pin("b", 0, 0)), None, 0),
+        lambda name: {"a": "b", "b": "c"}[name],
+    )
+    assert chain[0].problem == "b is already used on this layer"
     with pytest.raises(ValueError, match="Pattern error"):
         m.renamer("(", "x", True)
     with pytest.raises(ValueError, match="Pattern error"):
@@ -488,6 +509,12 @@ def test_verify_when_stored_differs_then_each_problem_named():
     assert m.verify("A", before, [("remove", 0)], before) == [
         "A: top count is 1, expected 0"
     ]
+    assert m.verify(
+        "A",
+        before,
+        [("set", "top", (120, 700))],
+        (m.Pin("top", 120.1, 700), before[1]),
+    ) == ["A: top x 120.1, expected 120"]
 
 
 def test_overlays_when_stacked_then_rings_grow_and_extremes_read():
@@ -530,10 +557,19 @@ def test_apply_place_when_link_restores_layer_then_anchor_shift_succeeds():
     s = studio()
     layer = s.shell.pkg.layer("O")
     layer.metricsLeft = "=H"
+    s.shell.pkg.layer("A").autoLayer = True
+    s.shell.pkg.add("B", {"Regular": (INK, [])}, locked=True)
+    tips = []
+    s.shell.status.setToolTip = tips.append
     planner = s.bounds_planner([("top", "top", 20), ("bottom", "bottom", 0)])
-    assert s.apply("place anchors", planner, ["O"])
+    assert s.apply("place anchors", planner, ["O", "A", "B"])
     assert layer.where() == {"top": (340, 720), "bottom": (340, 0)}
-    assert "O keeps its linked sidebearings (=H)." in s.shell.statuses[-1]
+    status = s.shell.statuses[-1]
+    assert "Changed 2 anchors on 1 layer." in status
+    assert "Skipped automatic layer: A (Regular)." in status
+    assert "B (Regular): locked layer, skipped" in status
+    assert "O keeps its linked sidebearings (=H)." in status
+    assert tips[-1] == "O"
 
 
 def test_apply_when_all_masters_and_several_glyphs_then_one_step_over_every_layer():
@@ -599,6 +635,108 @@ def test_apply_when_some_layers_hinted_then_others_written_and_skips_reported():
     )
 
 
+def test_apply_when_font_changes_then_refused_before_other_font_is_read_or_written():
+    first = package()
+    second = Package(package_id=2)
+    second.add("O", {"Regular": (INK, []), "Bold": (INK, [])})
+    s = studio(first)
+    s.shell.pkg = second
+    assert not s.apply("place anchors", s.bounds_planner([("top", "top", 0)]), ["O"])
+    assert (
+        s.shell.statuses[-1] == "Anchor Studio: The font changed. Reopen Anchor Studio."
+    )
+    assert first.log == second.log == []
+
+
+def test_apply_when_master_list_changes_then_refused_before_write():
+    pkg = package()
+    s = studio(pkg)
+    pkg.masters.remove("Regular")
+    assert not s.apply("place anchors", s.bounds_planner([("top", "top", 0)]), ["O"])
+    assert s.shell.statuses[-1] == "Anchor Studio: The masters changed. Press Refresh."
+    assert pkg.log == []
+
+
+def test_apply_when_active_master_changes_then_refused_before_write():
+    pkg = package()
+    s = studio(pkg)
+    pkg.master = "Bold"
+    assert not s.apply("place anchors", s.bounds_planner([("top", "top", 0)]), ["O"])
+    assert (
+        s.shell.statuses[-1]
+        == "Anchor Studio: The active master changed. Press Refresh."
+    )
+    assert pkg.log == []
+
+
+def test_apply_when_explicit_master_and_active_master_changes_then_refused():
+    pkg = package()
+    s = studio(pkg, rings=lambda layer, deadline: [])
+    pkg.master = "Bold"
+    assert not s.apply(
+        "align top optically", s.optical_planner(), ["A"], masters=["Regular"]
+    )
+    assert (
+        s.shell.statuses[-1]
+        == "Anchor Studio: The active master changed. Press Refresh."
+    )
+    assert pkg.log == []
+
+
+def test_apply_when_auto_layer_skipped_then_reports_actual_edits_and_skip():
+    pkg = package()
+    pkg.add("Auto", {"Regular": (INK, [])}, auto=True)
+    s = studio(pkg)
+    assert s.apply(
+        "place anchors",
+        s.bounds_planner([("top", "top", 0), ("bottom", "bottom", 0)]),
+        ["O", "Auto"],
+    )
+    assert s.shell.statuses[-1].endswith(
+        "Changed 2 anchors on 1 layer. Skipped automatic layer: Auto (Regular)."
+    )
+
+    assert not s.apply(
+        "place anchors",
+        s.bounds_planner([("top", "top", 0)]),
+        ["Auto"],
+    )
+    assert s.shell.statuses[-1] == (
+        "Anchor Studio: no change. Skipped automatic layer: Auto (Regular)."
+    )
+
+    pkg.add("AutoSame", {"Regular": (INK, [("top", 300, 700)])}, auto=True)
+    assert not s.apply(
+        "place anchors",
+        s.bounds_planner([("top", "top", 0)]),
+        ["AutoSame"],
+    )
+    assert s.shell.statuses[-1] == "Anchor Studio: no change."
+
+
+def test_apply_when_locked_layer_then_skips_it_and_names_the_skip():
+    pkg = package()
+    pkg.add("Locked", {"Regular": (INK, [])}, locked=True)
+    s = studio(pkg)
+    assert s.apply(
+        "place anchors", s.bounds_planner([("top", "top", 0)]), ["O", "Locked"]
+    )
+    assert pkg.layer("Locked").anchors == []
+    assert "Locked (Regular): locked layer, skipped" in s.shell.statuses[-1]
+
+
+def test_remove_hints_when_layer_locked_then_keeps_hints_and_names_skip():
+    pkg = package()
+    pkg.add("Locked", {"Regular": (INK, [])}, hinted=True, locked=True)
+    s = studio(pkg)
+    assert s.remove_hints(["Locked"]) == 0
+    assert pkg.layer("Locked").hasHints is True and pkg.log == []
+    assert s.shell.statuses[-1] == (
+        "Anchor Studio: no PostScript hints removed. "
+        "Skipped: Locked (Regular): locked layer, skipped"
+    )
+
+
 def test_apply_when_fontlab_rounds_sub_unit_move_then_partly_applied_not_success():
     pkg = Package()
     pkg.add("R", {"Regular": (INK, [("top", 100, 700)])}, rounding=True)
@@ -616,7 +754,7 @@ def test_apply_when_fontlab_rounds_sub_unit_move_then_partly_applied_not_success
     assert (
         s.apply(
             "round anchors",
-            lambda *a: [_model().setter(a[1].pins, "top", 110.4, 700)],
+            lambda *a: [_model().setter(a[1].pins, "top", 110, 700)],
             ["R"],
         )
         is True
@@ -713,7 +851,7 @@ def test_apply_rename_delete_extraneous_and_duplicates_then_layers_change():
 
 def test_optical_when_rings_injected_then_top_moved_on_preview_master_only():
     square = [[(100, 0), (300, 0), (300, 200), (100, 200)]]
-    s = studio(rings=lambda layer: square)
+    s = studio(rings=lambda layer, deadline: square)
     assert s.apply(
         "align top optically", s.optical_planner(), ["A"], masters=[s.master]
     )
@@ -721,7 +859,7 @@ def test_optical_when_rings_injected_then_top_moved_on_preview_master_only():
         ("Anchor Studio: align top optically A", ["A"], [("A", "Regular")])
     ]
     assert s.shell.pkg.layer("A").where()["top"] == (200, 700)
-    broken = studio(rings=lambda layer: [])
+    broken = studio(rings=lambda layer, deadline: [])
     rows = broken.plan(broken.optical_planner(), ["A"])
     assert rows[0].changes[0].new == "No finite closed ink was found.; layer skipped"
 
@@ -736,11 +874,23 @@ def test_layer_rings_when_outline_shape_then_closed_polygon():
     )
     rings = _session().layer_rings(SimpleNamespace(shapes=[shape]))
     assert len(rings) == 1 and sorted(rings[0]) == [(0, 0), (0, 20), (10, 0), (10, 20)]
+    with pytest.raises(TimeoutError, match="time budget"):
+        _session().layer_rings(SimpleNamespace(shapes=[shape]), 0)
+
+
+def test_optical_when_flattening_exceeds_deadline_then_layer_is_skipped(monkeypatch):
+    session = _session()
+    ticks = iter((10.0, 12.0))
+    monkeypatch.setattr(session, "monotonic", lambda: next(ticks))
+    s = studio(
+        rings=lambda layer, deadline: (_ for _ in ()).throw(TimeoutError("late"))
+    )
+    assert s.optical(s.shell.pkg.layer("A")) == "late"
 
 
 # Session: read-only paths ------------------------------------------------------
 def test_read_only_paths_when_run_then_no_history_and_no_layer_writes():
-    s = studio(rings=lambda layer: [[(0, 0), (10, 0), (10, 10)]])
+    s = studio(rings=lambda layer, deadline: [[(0, 0), (10, 0), (10, 10)]])
     pkg = s.shell.pkg
     rows = s.plan(
         s.bounds_planner([("top", "top", 0)]), ["A", "O", "space"], all_masters=True
@@ -976,6 +1126,100 @@ def test_place_tab_when_preview_then_apply_writes_one_step(ss):
     assert ss.shell.status.text() == f"{APP_LABEL}: Tick at least one anchor."
 
 
+def test_apply_when_preview_source_changes_then_requires_another_preview(ss):
+    from PySide6.QtCore import QPointF
+
+    t = tab(ss, 2)
+    replace_text(t.glyphs_field, "D")
+    click(t, "List anchor names")
+    item = next(
+        t.census_list.item(i)
+        for i in range(t.census_list.count())
+        if t.census_list.item(i).data(ss.tabs.QtCore.Qt.UserRole) == "ogonek"
+    )
+    item.setCheckState(ss.tabs.QtCore.Qt.Checked)
+    click(t, "Preview deletion")
+    layer = ss.pkg.layer("D")
+    layer.anchors.append(NativePin("ogonek", QPointF(99, 99), layer))
+    click(t, "Delete anchors")
+    assert ss.commits == []
+    assert [pin.name for pin in layer.anchors].count("ogonek") == 2
+    assert ss.shell.status.text() == (
+        "The font or controls changed since Preview. Preview again."
+    )
+
+
+def test_delete_preview_when_scope_changes_then_live_rename_does_not_replace_it(ss):
+    t = tab(ss, 2)
+    ss.studio._font_names = lambda: ["A", "acutecomb"]
+    replace_text(t.glyphs_field, "A")
+    item = next(
+        t.census_list.item(i)
+        for i in range(t.census_list.count())
+        if t.census_list.item(i).data(ss.tabs.QtCore.Qt.UserRole) == "top"
+    )
+    item.setCheckState(ss.tabs.QtCore.Qt.Checked)
+    click(t, "Preview deletion")
+    t.scope.setCurrentIndex(1)
+    click(t, "Delete anchors")
+    assert ss.commits == []
+    assert "top" in ss.pkg.layer("A").where()
+    assert "top" in ss.pkg.layer("acutecomb").where()
+    assert ss.shell.status.text() == (
+        "The font or controls changed since Preview. Preview again."
+    )
+
+
+def test_delete_preview_when_glyph_field_changes_then_requires_preview(ss):
+    t = tab(ss, 2)
+    replace_text(t.glyphs_field, "A")
+    item = next(
+        t.census_list.item(i)
+        for i in range(t.census_list.count())
+        if t.census_list.item(i).data(ss.tabs.QtCore.Qt.UserRole) == "top"
+    )
+    item.setCheckState(ss.tabs.QtCore.Qt.Checked)
+    click(t, "Preview deletion")
+    replace_text(t.glyphs_field, "acutecomb")
+    click(t, "Delete anchors")
+    assert ss.commits == []
+    assert "top" in ss.pkg.layer("A").where()
+    assert "top" in ss.pkg.layer("acutecomb").where()
+    assert ss.shell.status.text() == (
+        "The font or controls changed since Preview. Preview again."
+    )
+
+
+def test_apply_when_table_filter_is_set_then_requires_clear_filter(ss):
+    t = tab(ss, 0)
+    replace_text(t.glyphs_field, "O")
+    click(t, "Preview placement")
+    t.table.filter_box.setText("hidden")
+    click(t, "Place anchors")
+    assert ss.commits == [] and ss.pkg.layer("O").anchors == []
+    assert ss.shell.status.text() == "Clear the table filter before applying changes."
+
+
+def test_remove_hints_when_table_filter_is_set_then_requires_clear_filter(ss):
+    t = tab(ss, 0)
+    replace_text(t.glyphs_field, "A")
+    t.table.filter_box.setText("hidden")
+    click(t, "Remove PostScript hints")
+    assert ss.commits == []
+    assert ss.shell.status.text() == "Clear the table filter before removing hints."
+
+
+def test_apply_when_checked_optical_plan_is_stable_then_does_not_plan_third_time(ss):
+    t = tab(ss, 1)
+    replace_text(t.glyphs_field, "A")
+    estimates = iter(("timeout", "timeout", 123))
+    ss.studio.optical = lambda layer: next(estimates)
+    click(t, "Preview optical centre")
+    click(t, "Align top optically")
+    assert ss.commits == []
+    assert ss.pkg.layer("A").where()["top"] == (300, 700)
+
+
 def test_apply_when_inactive_tab_has_unknown_glyph_then_keep_write_status(ss):
     other = tab(ss, 1)
     replace_text(other.glyphs_field, "NOT_IN_FONT")
@@ -983,7 +1227,9 @@ def test_apply_when_inactive_tab_has_unknown_glyph_then_keep_write_status(ss):
     replace_text(place.glyphs_field, "O")
     click(place, "Place anchors")
     assert ss.commits == [("Anchor Studio: place anchors O", [("O", "Regular")], ["O"])]
-    assert ss.shell.status.text() == "Anchor Studio: place anchors O."
+    assert ss.shell.status.text() == (
+        "Anchor Studio: place anchors O. Changed 2 anchors on 1 layer."
+    )
     assert other.write_note.text() == "Glyph NOT_IN_FONT is not in the font."
     assert not other.table.rows
     click(other, "Use font selection")
@@ -1023,10 +1269,15 @@ def test_tabs_use_selection_when_empty_then_hint(ss):
 
 def test_align_tab_when_each_tool_applied_then_labelled_steps(ss):
     t = tab(ss, 1)
+    assert t.angle.value() == -12.0
     replace_text(t.glyphs_field, "A")
     t.all_masters.setChecked(True)
     click(t, "Centre anchors")
-    assert ss.commits[-1] == ("Anchor Studio: centre anchors A", [("A", "Bold")], ["A"])
+    assert ss.commits[-1] == (
+        "Anchor Studio: centre anchors A",
+        [("A", "Regular"), ("A", "Bold")],
+        ["A"],
+    )
     ss.studio._metrics = Metrics
     click(t, "Preview snapping")
     click(t, "Snap anchors")
@@ -1035,17 +1286,24 @@ def test_align_tab_when_each_tool_applied_then_labelled_steps(ss):
         [("A", "Regular"), ("A", "Bold")],
         ["A"],
     )
-    assert ss.pkg.layer("A", "Bold").where()["top"] == (300, 500)
+    assert ss.pkg.layer("A", "Bold").where()["top"] == (449, 500)
     t.step.setValue(7)
     click(t, "Round anchors")
-    assert ss.pkg.layer("A").where()["top"] == (301, 483)
+    assert ss.pkg.layer("A").where()["top"] == (448, 483)
     t.do_x.setChecked(False)
     t.do_y.setChecked(False)
     click(t, "Preview rounding")
     assert ss.shell.status.text() == f"{APP_LABEL}: Tick x, y or both."
     click(t, "Use font angle")
-    assert t.angle.value() == -12
-    ss.studio._rings = lambda layer: [[(100, 0), (300, 0), (300, 200), (100, 200)]]
+    assert t.angle.value() == -12.0
+    ss.pkg.italicAngle_value = -12.5
+    click(t, "Use font angle")
+    assert t.angle.value() == -12.5
+    assert "One angle is used" in t.angle_warning.text()
+    assert "Regular 480" in t.snap_values.text() and "Bold 500" in t.snap_values.text()
+    ss.studio._rings = lambda layer, deadline: [
+        [(100, 0), (300, 0), (300, 200), (100, 200)]
+    ]
     click(t, "Align top optically")
     assert ss.commits[-1] == (
         "Anchor Studio: align top optically A",
@@ -1068,7 +1326,7 @@ def test_rename_tab_when_whole_font_then_every_glyph_and_census_ticks(ss):
         [("D", "Regular")],
         ["D"],
     )
-    assert t.census_list.isHidden()
+    assert not t.census_list.isHidden()
     click(t, "List anchor names")
     assert not t.census_list.isHidden()
     assert t.census_list.count() == 3
@@ -1082,21 +1340,67 @@ def test_rename_tab_when_whole_font_then_every_glyph_and_census_ticks(ss):
     )
     item.setCheckState(ss.tabs.QtCore.Qt.Checked)
     assert t.ticked() == ["topcopy"]
+    click(t, "List anchor names")
+    assert t.ticked() == ["topcopy"]
     click(t, "Delete anchors")
     assert "topcopy" not in ss.pkg.layer("D").where()
+    assert "topcopy" not in {
+        t.census_list.item(i).data(ss.tabs.QtCore.Qt.UserRole)
+        for i in range(t.census_list.count())
+    }
 
 
-def test_cleanup_tab_when_duplicates_and_extraneous_then_written(ss):
+def test_rename_tab_when_scope_changes_then_recounts_and_keeps_valid_ticks(ss):
+    t = tab(ss, 2)
+    replace_text(t.glyphs_field, "D")
+    item = next(
+        t.census_list.item(i)
+        for i in range(t.census_list.count())
+        if t.census_list.item(i).data(ss.tabs.QtCore.Qt.UserRole) == "ogonek"
+    )
+    item.setCheckState(ss.tabs.QtCore.Qt.Checked)
+    t.all_masters.setChecked(True)
+    assert t.ticked() == ["ogonek"]
+
+
+def test_rename_tab_when_whole_font_and_glyph_field_empty_then_refreshes_live(ss):
+    t = tab(ss, 2)
+    ss.studio._font_names = lambda: ["acutecomb"]
+    t.glyphs_field.clear()
+    t.scope.setCurrentIndex(1)
+    t.find.setText("top")
+    t.replace.setText("bottom")
+    assert any(
+        record[2][-1] == "bottom is already used on this layer" for record in t.records
+    )
+
+
+def test_rename_tab_when_find_changes_then_conflicts_refresh_live(ss):
+    t = tab(ss, 2)
+    replace_text(t.glyphs_field, "acutecomb")
+    t.find.setText("top")
+    t.replace.setText("bottom")
+    assert any(
+        record[2][-1] == "bottom is already used on this layer" for record in t.records
+    )
+
+
+def test_cleanup_tab_opens_complete_duplicate_finder_and_keeps_mark_cleanup(
+    ss, monkeypatch
+):
+    opened = []
+    monkeypatch.setattr(
+        "fontlabapp.anchors.duplicates.model.show",
+        lambda: opened.append("duplicates"),
+    )
     t = tab(ss, 3)
     replace_text(t.glyphs_field, "D acutecomb")
-    click(t, "Preview duplicates")
-    assert ss.commits == []
-    click(t, "Remove duplicates")
-    assert ss.commits[-1] == (
-        "Anchor Studio: remove duplicate anchors D",
-        [("D", "Regular")],
-        ["D"],
-    )
+    click(t, "Open duplicate finder")
+    assert opened == ["duplicates"] and ss.commits == []
+    from PySide6.QtWidgets import QPushButton
+
+    labels = {button.text() for button in t.widget.findChildren(QPushButton)}
+    assert "Preview duplicates" not in labels and "Remove duplicates" not in labels
     click(t, "Preview mark clean-up")
     click(t, "Clean up marks")
     assert ss.commits[-1][0] == "Anchor Studio: remove extraneous anchors acutecomb"
@@ -1122,19 +1426,40 @@ def test_hint_button_when_hinted_then_removed_in_own_steps(ss):
     )
 
 
-def test_overlays_tab_when_shown_then_reads_only(ss):
+def test_overlays_tab_when_shown_then_reads_only(ss, monkeypatch):
+    opened = []
+    monkeypatch.setattr(
+        "fontlabapp.core.scripting.canvas_anchor_rings_dialog_type",
+        lambda: "rings panel",
+    )
+    monkeypatch.setattr(
+        "fontlabapp.core.scripting.show_script_dialog",
+        lambda kind, key: opened.append((kind, key)),
+    )
     t = tab(ss, 4)
     assert (
         not t.all_masters.isVisible()
         and t.every_master() is False
         and t.bases_allowed() is False
     )
-    ss.studio._rings = lambda layer: [[(0, 0), (10, 0), (10, 10)]]
-    replace_text(t.glyphs_field, "D A")
+    ss.studio._rings = lambda layer, deadline: [[(0, 0), (10, 0), (10, 10)]]
+    replace_text(t.glyphs_field, "D O A")
     assert t.table.widget.isHidden()
     click(t, "Show cloud")
     assert not t.table.widget.isHidden()
     assert t.summary.text() == "4 top anchors on 2 masters: x 290…310, y 700…700"
+    assert [t.anchor.itemText(i) for i in range(t.anchor.count())][:3] == [
+        "top",
+        "ogonek",
+        "top.1",
+    ]
+    assert [
+        (master, len(paths), len(points))
+        for master, paths, points in t.cloud_view.panels
+    ] == [
+        ("Regular", 3, 3),
+        ("Bold", 2, 1),
+    ]
     assert [r[1] for r in t.records] == ["Regular", "Regular", "Regular", "Bold"]
     assert ("highlight", {"anchors": ["top"]}) in ss.preview.calls
     regular = next(c[1] for c in reversed(ss.preview.calls) if c[0] == "set_overlay")
@@ -1150,12 +1475,34 @@ def test_overlays_tab_when_shown_then_reads_only(ss):
         "highlight",
         {"anchors": ["ogonek", "top", "top.1"]},
     )
+    click(t, "Open live rings")
+    assert opened == [("rings panel", "canvas_duplicate_anchor_rings")]
     click(t, "Clear overlay")
-    assert ss.preview.calls[-2] == ("set_overlay", None) and t.summary.text() == ""
+    assert (
+        ss.preview.calls[-2] == ("set_overlay", None)
+        and t.summary.text() == ""
+        and not t.cloud_view.panels
+    )
     replace_text(t.glyphs_field, "")
     click(t, "Show cloud")
     assert ss.shell.status.text() == f"{APP_LABEL}: {_session().NO_GLYPHS}"
     assert ss.commits == [] and ss.pkg.log == []
+
+
+def test_cloud_when_source_changes_then_refresh_clears_stale_result(ss):
+    t = tab(ss, 4)
+    replace_text(t.glyphs_field, "A")
+    click(t, "Show cloud")
+    assert t.cloud_view.panels
+    pin = ss.pkg.layer("A").anchors[0]
+    object.__setattr__(pin, "name", "moved")
+    with pytest.raises(ValueError, match="changed"):
+        t.cloud_guard()
+    ss.shell.set_status("Partly applied: keep this write warning.")
+    t.refresh()
+    assert not t.cloud_view.panels
+    assert t.summary.text() == "Anchor cloud changed. Show cloud again."
+    assert ss.shell.status.text() == "Partly applied: keep this write warning."
 
 
 def test_anchor_table_when_listed_and_chosen_then_sortable_rows_and_no_history(ss):
@@ -1177,27 +1524,6 @@ def test_anchor_table_when_listed_and_chosen_then_sortable_rows_and_no_history(s
     assert ("load", "A", "Bold") in ss.preview.calls
     t.anchor_chosen("")
     assert ss.commits == [] and ss.pkg.log == []
-
-
-def test_cleanup_duplicates_when_default_then_every_master_in_one_step(ss):
-    ss.pkg.add("Q", {"Regular": (INK, [("top", 300, 700), ("top", 310, 700)]),
-                     "Bold": (INK, [("top", 290, 700), ("top", 280, 700)])})  # fmt: skip
-    t = tab(ss, 3)
-    assert not t.all_masters.isChecked()
-    replace_text(t.glyphs_field, "Q")
-    click(t, "Preview duplicates")
-    assert {r[1] for r in t.records} == {"Regular", "Bold"} and ss.commits == []
-    click(t, "Remove duplicates")
-    assert ss.commits == [
-        (
-            "Anchor Studio: remove duplicate anchors Q",
-            [("Q", "Regular"), ("Q", "Bold")],
-            ["Q"],
-        )
-    ]
-    assert ss.pkg.layer("Q").where() == {"top": (300, 700)} and ss.pkg.layer(
-        "Q", "Bold"
-    ).where() == {"top": (290, 700)}
 
 
 def test_records_when_no_change_then_note_row():

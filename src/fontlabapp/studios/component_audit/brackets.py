@@ -19,7 +19,15 @@ from PythonQt import QtGui
 
 from fontlabapp.qt.help import set_help
 
-from ._shared import AuditPanel, backends
+from .._kerning_ui import button
+from ._shared import (
+    INCOMPLETE,
+    MASTERS_CHANGED,
+    NOT_CURRENT,
+    AuditPanel,
+    backends,
+    hline,
+)
 
 DESCRIPTION = "Layers with [ and ] in their names and composites that use those glyphs."
 
@@ -35,7 +43,32 @@ class BracketsPanel(AuditPanel):
             "Lists glyphs with bracket layers in this font and composites that depend on them. "
             "Select text to copy it. Use Refresh after editing the font.",
         )
+        actions = hline(self.layout)
+        self.proof_button = button(
+            self.widget,
+            actions,
+            "Open proof",
+            self.open_proof,
+            help="Opens the bracket-layer glyphs and all component dependants in a new Glyph tab.",
+        )
         self.report: Any = None
+
+    def open_proof(self) -> None:
+        def run() -> None:
+            self.check_context()
+            backends().brackets.open_tab()
+            self.say("Bracket-layer proof opened")
+
+        self.run(run)
+
+    def check_context(self, *, require_report: bool = True) -> None:
+        if self.package is None or (require_report and self.report is None):
+            raise ValueError(INCOMPLETE)
+        active = self.tool.shell.package()
+        if active is None or active.id != self.package.id:
+            raise ValueError(NOT_CURRENT)
+        if (tuple(str(m) for m in active.masters), str(active.master)) != self.domain:
+            raise ValueError(MASTERS_CHANGED)
 
     def clear_view(self) -> None:
         self.report = None
@@ -47,11 +80,18 @@ class BracketsPanel(AuditPanel):
             self.subtitle.setText("Open a font first.")
             self.note("")
             return
+        self.package = self.tool.package
+        self.domain = (
+            tuple(str(m) for m in self.package.masters),
+            str(self.package.master),
+        )
+        self.check_context(require_report=False)
         self.subtitle.setText(DESCRIPTION)
         found = backends()
         report = found.bracket_report()
-        self.output.setPlainText(found.brackets.render(report))
         self.report = report
+        self.check_context()
+        self.output.setPlainText(found.brackets.render(report))
         self.note(
             f"Checked {report.glyph_count} glyphs. Affected {report.total}. Refresh after changes."
         )

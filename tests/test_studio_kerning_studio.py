@@ -1315,7 +1315,7 @@ def test_history_when_cell_editor_is_active_then_keeps_uncommitted_text(
         == ("A", "W")
     )
     item = editor.table.item(row, 1)
-    shell.tabs.setCurrentWidget(editor.widget)
+    shell.tabs.setCurrentIndex(3)  # Pair Editor opens on Edit pairs
     editor.table.setCurrentItem(item)
     editor.table.editItem(item)
     line = editor.table.findChild(QtGui.QLineEdit)
@@ -1389,7 +1389,7 @@ def test_history_when_secondary_view_fails_then_keeps_refusal_visible(
 def pair_cell_editor(shell, editor, qt, pair, master, text):
     from PythonQt import QtGui
 
-    shell.tabs.setCurrentWidget(editor.widget)
+    shell.tabs.setCurrentIndex(3)  # Pair Editor opens on Edit pairs
     row = next(
         n
         for n in range(editor.table.rowCount())
@@ -1429,7 +1429,7 @@ def test_history_preview_when_native_rows_change_then_rebases_cells_and_pair_ide
     for master in pkg.masters:
         pkg.values(master).pop(("@A", "@V"))
     history_actions["actionUndo"].triggered.emit()
-    shell.tabs.setCurrentWidget(editor.widget)
+    shell.tabs.setCurrentIndex(3)  # Pair Editor opens on Edit pairs
     shell._run_action("preview")
     assert editor.rows[("A", "W")]["Regular"] == -15
     assert editor.rows[("A", "O")]["Regular"] == -7
@@ -1520,7 +1520,7 @@ def test_manual_preview_when_staged_and_no_history_callback_then_accepts_fresh_b
     old_snapshot = editor.snapshot
     pkg.values("Regular")[("A", "W")] = -15
     assert not editor.history_stale
-    shell.tabs.setCurrentWidget(editor.widget)
+    shell.tabs.setCurrentIndex(3)  # Pair Editor opens on Edit pairs
     shell._run_action("refresh")
     assert editor.staged == staged and "Apply or revert" in shell.status.text()
     shell._run_action("preview")
@@ -1590,7 +1590,7 @@ def test_preview_without_hooks_when_target_refused_then_invalidates_ready_before
         for v in shell.kerning_tool.views
         if type(v.__self__).__name__ == "PairEditorPanel"
     )
-    shell.tabs.setCurrentWidget(editor.widget)
+    shell.tabs.setCurrentIndex(3)  # Pair Editor opens on Edit pairs
     editor.set_cell("A", "W", "Regular", "-91")
     staged, errors = dict(editor.staged), dict(editor.errors)
     assert editor.ready() and shell.apply_button.isEnabled()
@@ -1627,7 +1627,7 @@ def test_history_when_pair_read_fails_after_partial_draft_then_apply_stays_disab
         for v in shell.kerning_tool.views
         if type(v.__self__).__name__ == "PairEditorPanel"
     )
-    shell.tabs.setCurrentWidget(editor.widget)
+    shell.tabs.setCurrentIndex(3)  # Pair Editor opens on Edit pairs
 
     def fail(*args):
         editor.staged[(("A", "W"), "Regular")] = -91

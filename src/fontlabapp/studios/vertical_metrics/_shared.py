@@ -72,23 +72,34 @@ class EditPanel(Panel):
     """Keep edits on the tab until the designer applies or reverts them."""
 
     def actions(
-        self, revert_help: str = "", preview: Callable[[], Any] | None = None
+        self, revert_help: str, preview: Callable[[], Any] | None = None
     ) -> None:
         self.can_apply = False
         line = QtGui.QHBoxLayout()
         self.layout.addLayout(line)
         self.status = text_label(self.widget, line)
-        if revert_help:
-            line.setStretch(0, 1)
-            button(self.widget, line, "Revert", keep(self, self.refresh), revert_help)
+        line.setStretch(0, 1)
+        button(self.widget, line, "Revert", keep(self, self.revert), revert_help)
         self.tool.shell.set_actions(
             self.widget,
             refresh=self.refresh,
             preview=preview,
-            apply=lambda: self.run(self.apply),
+            apply=lambda: self.run(self.apply_checked),
             ready=lambda: self.can_apply,
-            dirty=self.dirty if revert_help else None,
+            dirty=self.dirty,
         )
+
+    def revert(self) -> None:
+        self.refresh()
+
+    def apply_checked(self) -> None:
+        """A successful write reloads every tab, so protect the other drafts first."""
+        shell = self.tool.shell
+        for widget, actions in shell._actions.items():
+            if widget is not self.widget and actions["dirty"] and actions["dirty"]():
+                title = shell.tabs.tabText(shell.tabs.indexOf(widget))
+                raise ValueError(f"Finish or revert the edits in {title} before applying here.")
+        self.apply()
 
     def dirty(self) -> bool:
         return self.can_apply
@@ -115,7 +126,6 @@ class MasterTable:
         self.view = QtGui.QTableWidget(0, len(columns), owner)
         self.view.setHorizontalHeaderLabels(columns)
         self.view.setAccessibleName(columns[0])
-        self.view.horizontalHeader().setStretchLastSection(True)
         self.view.horizontalHeader().setSectionResizeMode(QtGui.QHeaderView.Interactive)
         self.view.setSortingEnabled(True)
         self.view.sortItems(0, QtCore.Qt.AscendingOrder)

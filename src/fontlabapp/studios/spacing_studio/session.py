@@ -5,7 +5,7 @@
 What: ``Studio`` keeps the glyph list, the preview master and the last plan.
 ``plan`` reads each named glyph's explicit layer on the chosen masters
 (``flGlyph.findLayer``; never a glyph-level pen or ``fgGlyph``), skips
-missing, auto, metrics-linked and hinted layers with a note, and orders
+missing, locked, auto, metrics-linked and hinted layers with a note, and orders
 bases before composites, dropping a composite whose base moves
 (``model.order_plans``). ``apply`` writes every pending layer through
 ``AppShell.history`` as one ``"Spacing Studio: <action> <subject>"`` Undo
@@ -255,6 +255,8 @@ class Studio:
     def _check(layer: Any, owns_auto: bool, before: Metrics | None) -> str:
         if layer is None:
             return model.MISSING_NOTE
+        if layer.isLocked:
+            return "locked layer (skipped)"
         if layer.autoLayer:
             return model.AUTO_LAYER_NOTE
         if owns_auto:
@@ -318,14 +320,26 @@ class Studio:
                     )  # type: ignore[union-attr]
             return problems
 
-        done = self.shell.history(label, glyphs, mutate, layers=layers, read_back=read_back,
-                                  allow_bases=allow_bases) is not None  # fmt: skip
-        if done and skipped:
+        committed = self.shell.history(
+            label,
+            glyphs,
+            mutate,
+            layers=layers,
+            read_back=read_back,
+            allow_bases=allow_bases,
+        )
+        if committed is not None and committed.mismatches:
+            self.say(
+                "Read-back differs from preview: "
+                + "; ".join(committed.mismatches)
+                + f". {self.shell_status()}"
+            )
+        if committed is not None and skipped:
             self.say(
                 f"{self.shell_status()} Skipped: " + " ".join(dict.fromkeys(skipped))
             )
         self._refresh()
-        return done
+        return committed is not None
 
     def shell_status(self) -> str:
         status = getattr(self.shell, "status", None)
@@ -346,7 +360,9 @@ class Studio:
                 glyph = self.native_glyph(name)
                 for master in targets:
                     layer = self.layer(name, master)
-                    if layer is None or not fontui.layer_is_hinted(layer).ps_hints:
+                    if layer is None or layer.isLocked:
+                        continue
+                    if not fontui.layer_is_hinted(layer).ps_hints:
                         continue
                     state = fontui.remove_hints(
                         layer,
@@ -398,9 +414,12 @@ class Studio:
         """Sync Sidebearings: each layer follows its glyph's layer in ``reference_master``."""
 
         def plan(name: str, before: Metrics, layer: Any, master: str) -> Plan | str:
-            ref = self.metrics(name, reference_master)
-            if ref is None:
+            source = self.layer(name, reference_master)
+            if source is None:
                 return "no layer in the reference master"
+            ref = model.measure(edges(source), source.advanceWidth)
+            if ref is None:
+                return "reference has no outline"
             return model.synced(before, ref, proportional)
 
         return plan

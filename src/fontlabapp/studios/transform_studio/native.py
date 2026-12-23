@@ -91,7 +91,7 @@ def snapshot(layer: Any) -> Layer:
         float(layer.advanceWidth),
         bool(layer.isLocked),
         body,
-        links.formulas(layer),
+        links.formulas(layer, keep_slots=True),
     )
 
 

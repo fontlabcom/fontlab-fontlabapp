@@ -52,7 +52,8 @@ class Package:
     masters = ("Regular",)
 
     def __init__(self, i, glyphs):
-        self.fgId = i
+        self.id = i + 1000
+        self.fgPackage = NS(id=i)
         self.glyphs = glyphs
 
     def findName(self, n):
@@ -175,3 +176,27 @@ def test_original_one_font_glyph_set_scan_is_successful_without_master_reads(
     n.AllFonts = lambda: fonts[1:2]
     s = api.capture()
     assert len(s.fonts) == 1 and [g.name for g in s.fonts[0].glyphs] == ["A", "B"]
+
+
+def test_composites_refuse_duplicate_package_ids(monkeypatch):
+    _, packages, _ = setup(monkeypatch)
+    packages[1].id = packages[2].id
+    with pytest.raises(ValueError, match="registration"):
+        api.capture(composites=True)
+
+
+def test_composites_refuse_missing_backing_before_getter(monkeypatch):
+    fonts, packages, _ = setup(monkeypatch)
+    fonts.pop()
+
+    class Unbacked:
+        id = 12
+        isNull = False
+
+        @property
+        def fgPackage(self):
+            raise AssertionError("Retrieving the backing can allocate it")
+
+    packages[3] = Unbacked()
+    with pytest.raises(ValueError, match="registration"):
+        api.capture(composites=True)

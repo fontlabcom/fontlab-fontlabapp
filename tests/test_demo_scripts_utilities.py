@@ -445,7 +445,7 @@ def test_core_utilities_when_main_then_reports_all_sections_read_only(
     assert "unavailable" not in text
     assert (
         "Pending glyph updates: 2" in text
-        and "FontLab had queued updates for 2 glyphs" in text
+        and "FontLab may also update the modification dates of 2 other glyphs." in text
     )
     assert (
         "snake('Glyph && Metrics...') = 'glyph_and_metrics'" in text

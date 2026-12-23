@@ -55,11 +55,14 @@ def glyph(name="space", identifier=1):
 
 @pytest.fixture
 def source(monkeypatch):
+    carriers = {}
+
     class Package:
         isNull = False
 
         def __init__(self, identifier, label):
-            self.id, self.fgId = identifier, identifier + 1000
+            self.id = identifier
+            carriers[self] = NS(id=identifier + 1000)
             self.masters = ["Regular", "Bold"]
             self.path = label + ".vfj"
             self.items = [glyph()]
@@ -70,7 +73,8 @@ def source(monkeypatch):
 
         @property
         def fgPackage(self):
-            return NS(glyphs=[NS(name=g.name) for g in self.items])
+            carriers[self].glyphs = [NS(name=g.name) for g in self.items]
+            return carriers[self]
 
         def findName(self, name):
             return next((g for g in self.items if g.name == name), None)
@@ -82,7 +86,8 @@ def source(monkeypatch):
         assert item in packages, "Promote registered packages only"
         return item
 
-    monkeypatch.setattr(api, "_native", lambda name: NS(flPackage=promote))
+    native = NS(flPackage=promote, AllFonts=lambda: [carriers[p] for p in packages])
+    monkeypatch.setattr(api, "_native", lambda name: native)
     return workspace, packages
 
 
@@ -240,7 +245,9 @@ def test_component_layer_change_is_reported_and_invalidates_snapshot(source):
         api.validate(workspace, before)
 
 
-def test_unbacked_registered_font_refuses_before_allocating_fontgate_getter(source):
+def test_unbacked_registered_font_refuses_before_allocating_fontgate_getter(
+    source, monkeypatch
+):
     workspace, packages = source
 
     class Unbacked(type(packages[0])):
@@ -248,9 +255,10 @@ def test_unbacked_registered_font_refuses_before_allocating_fontgate_getter(sour
         def fgPackage(self):
             raise AssertionError("Do not allocate FontGate backing during a read")
 
-    package = Unbacked(90, "unbacked")
-    package.fgId = 0
-    packages.append(package)
+    native = api._native("fontlab")
+    opened = native.AllFonts()
+    monkeypatch.setattr(native, "AllFonts", lambda: opened)
+    packages.append(Unbacked(90, "unbacked"))
     with pytest.raises(ValueError, match="FontGate backing"):
         api.capture(workspace, 1010, "Regular")
 
@@ -360,7 +368,7 @@ def test_duplicate_master_ids_null_packages_and_invalid_explicit_master_refuse(s
     with pytest.raises(ValueError, match="duplicate master"):
         api.font_choices(workspace)
     packages[0].masters = ["Regular"]
-    packages[1].fgId = packages[0].fgId
+    packages[1].fgPackage.id = packages[0].fgPackage.id
     with pytest.raises(ValueError, match="duplicate FontGate"):
         api.font_choices(workspace)
     packages[0].isNull = True
@@ -380,3 +388,10 @@ def test_unreadable_layer_and_membership_identity_are_not_partial_success(source
     packages[0].items[0].id = 777
     with pytest.raises(ValueError, match="stale"):
         api.validate(workspace, snapshot)
+
+
+def test_duplicate_package_ids_refuse_distinct_carriers(source):
+    workspace, packages = source
+    packages[1].id = packages[0].id
+    with pytest.raises(ValueError, match="duplicate package"):
+        api.font_choices(workspace)

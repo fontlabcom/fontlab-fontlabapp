@@ -30,11 +30,17 @@ ENVS = {
     "scriptmix": os.environ.get("FONTLAB_SCRIPTMIX", ""),
     "examples": os.environ.get("FONTLAB_EXAMPLES", ""),
 }
-#: Ported definitions that differ on purpose: FontLab 9.2 can keep a mask inside
-#: its layer (Issue 280, T06; behaviour in test_embedded_masks.py).
-CHANGED_FOR_EMBEDDED_MASKS = {
-    "Copy Layers From Font": {"layer_data", "usable", "survey"},
-    "Empty Layers": {"doomed_layers"},
+#: Ported definitions that differ on purpose: embedded masks and package identity.
+CHANGED_PORTS = {
+    "Copy Layers From Font": {
+        "layer_data",
+        "usable",
+        "survey",
+        "registered_fonts",
+        "resolve",
+    },
+    "Deliver Glyphs": {"delivery_plan"},
+    "Empty Layers": {"doomed_layers", "plan"},
     "Layer Cleanup": {"survey", "undo_layers"},
     "Restore Backup Layer": {"_plan"},
     "Use Layer As Master": {"_mask_of"},
@@ -206,7 +212,7 @@ class Glyph:
         self.pkg, self.name, self.id = pkg, name, next(_IDS)
         self.layers = []
         self.isNull = False
-        self.unicodes = []
+        self.unicode = 0
 
     active = None
     metricsLeft = metricsRight = metricsWidth = ""
@@ -240,7 +246,6 @@ class Glyph:
 class Package:
     def __init__(self, masters=("Regular", "Bold")):
         self.id = next(_IDS)
-        self.fgId = self.id + 1000
         self.isNull = False
         self.info = NS(unitsPerEm=1000)
         self.masters = list(masters)
@@ -265,7 +270,8 @@ class Package:
     @property
     def fgPackage(self):  # noqa: N802 - native API
         return [
-            NS(name=g.name, unicodes=list(g.unicodes)) for g in self.glyphs.values()
+            NS(name=g.name, unicodes=[g.unicode] if g.unicode else [])
+            for g in self.glyphs.values()
         ]
 
     def layer(self, name, layer):
@@ -315,7 +321,7 @@ class Workspace:
         return list(self.fonts)
 
     def findPackageId(self, fg_id):  # noqa: N802 - native API
-        return next((p for p in self.fonts if p.fgId == fg_id), None)
+        return next((p for p in self.fonts if p.id + 1000 == fg_id), None)
 
 
 ORPHAN = NS(name="", pkg=NS(log=[]))
@@ -334,7 +340,10 @@ class NativeFontLab:
         return item
 
     def AllFonts(self):  # noqa: N802 - native API
-        return [NS(id=p.fgId, path=f"Font{p.fgId}.vfc") for p in self.flWorkspace.fonts]
+        return [
+            NS(id=p.id + 1000, path=f"Font{p.id + 1000}.vfc")
+            for p in self.flWorkspace.fonts
+        ]
 
     @staticmethod
     def flLayer():  # noqa: N802 - native API
@@ -410,14 +419,14 @@ def opened(studio_qt, monkeypatch):  # noqa: F811
         active.package = pkg
         chosen = list(selection)
         layer_selection = NS(
-            capture=lambda deadline, *, names_only: NS(glyph_names=tuple(chosen))
+            document_context=lambda deadline: (active.package.id, active.package.master, "font"),
+            capture=Forbidden(),
         )
-        glyph_catalog = NS(
-            capture=lambda: NS(rows=[(n,) for n in active.package.glyphs])
-        )
+        glyph_catalog = NS(capture=Forbidden())
         native.flWorkspace.fonts = [pkg]
         window_checks = []
-        scripting = NS(current_package=lambda: active.package,
+        from fontlabapp.core.scripting import font_id
+        scripting = NS(current_package=lambda: active.package, font_id=font_id,
                        names_font_window_selection=lambda expected_fg_id, deadline: list(chosen))  # fmt: skip
         guards = NS(**{n: getattr(edit_guards, n) for n in ("append_note", "disclose", "pending_note")},
                     require_selection_window=window_checks.append, pending_updates=lambda native=None: (),
@@ -574,7 +583,7 @@ def test_originals_when_ported_then_pure_functions_match_the_script_ast(title):
     assert path.endswith(".py") and len(digest) == 64 and names
     expected, found = definitions(source), ported(title)
     assert set(names) <= set(expected), title
-    changed = CHANGED_FOR_EMBEDDED_MASKS.get(title, set())
+    changed = CHANGED_PORTS.get(title, set())
     for name in names:
         same = ast.dump(strip_fly(found[name])) == ast.dump(strip_fly(expected[name]))
         assert same is (name not in changed), f"{title}: {name}"
@@ -793,25 +802,38 @@ def test_copy_when_clone_loses_contours_or_update_fails_then_runtime_errors(
 
 # ---------------------------------------------------------------- Twins
 @pytest.mark.parametrize("panel", ["Twins", "Deliver"])
-def test_name_only_selections_keep_skipped_glyphs_once_in_order(opened, panel) -> None:
+@pytest.mark.parametrize("visible", [True, False])
+def test_selection_skips_and_reports_undisplayed_slots(opened, panel, visible) -> None:
+    pkg = package()
+
     def capture(deadline: float, *, names_only: bool) -> NS:
         assert names_only
         return NS(
-            occurrences=[NS(glyph_name="A")],
+            context=(pkg.id, pkg.master, "editor"),
+            occurrences=[NS(glyph_name="A")] * 2 if visible else [],
             skipped=("C", "C"),
-            glyph_names=("C", "A", "C"),
+            glyph_names=("C", "A", "A", "C") if visible else ("C", "C"),
         )
 
-    app = opened(extra={"selection": NS(capture=capture)})
+    selection = NS(capture=capture, document_context=lambda deadline: (pkg.id, pkg.master, "editor"))
+    app = opened(pkg, extra={"selection": selection})
+    expected = ["A"] if visible else []
     if panel == "Twins":
-        assert copy_mode(app, "Twins").names == ["C", "A"]
+        tab = copy_mode(app, "Twins")
+        assert tab.names == expected
     else:
-        assert deliver_mode(app, "Deliver glyphs").source_names == ["C", "A"]
+        tab = deliver_mode(app, "Deliver glyphs")
+        assert tab.source_names == expected
+    notice = text(tab.subtitle) + text(tab.status)
+    assert "C" in notice and "no layer" in notice.lower()
+    if not visible:
+        assert not tab.apply_button.isEnabled()
 
 
 def test_twins_when_opened_then_copy_and_kept_rows_without_writing(opened):
     app = opened(history_type=lambda shell: Forbidden())
     panel = copy_mode(app, "Twins")
+    assert "Only rows marked for copying" in panel.apply_button.toolTip()
     assert rows(panel) == [
         ("A", "Bold", ("Regular", "Bold", "copy")),
         ("C", "Bold", ("Regular", "Bold", "copy")),
@@ -851,6 +873,55 @@ def test_twins_when_copied_then_one_step_retains_removed_components(
     assert len(pkg.layer("D", "Regular").shapes) == 1
 
 
+def _restore_link(layer):
+    if layer.metricsLeft:
+        for shape in layer.shapes:
+            m = shape.transform
+            shape.transform = qt().QtGui.QTransform(
+                m.m11(), m.m12(), m.m21(), m.m22(), m.m31() + 15, m.m32()
+            )
+        for pin in layer.anchors:
+            point = pin.point
+            pin.point = qt().QtCore.QPointF(point.x() + 15, point.y())
+        layer.advanceWidth += 15
+    return True
+
+
+def test_twins_when_target_link_reapplies_then_keep_metrics_and_report_shift(opened):
+    app = opened(selection=["A"])
+    target = app.pkg.layer("A", "Bold")
+    target.metricsLeft = "=H"
+    target.update = lambda: _restore_link(target)
+    panel = copy_mode(app, "Twins")
+    panel.switches[3].setChecked(False)
+    panel.switches[0].setChecked(False)
+    panel.switches[1].setChecked(False)
+    assert "sidebearings" not in text(panel.status)
+    panel.switches[0].setChecked(True)
+    assert "Linked sidebearings stay as they are: A." in text(panel.status)
+    panel.press()
+    assert target.anchors[0].point.x() == 315
+    assert target.advanceWidth == 665
+    assert "A keeps its linked sidebearings (=H)." in text(panel.status)
+    assert panel.status.toolTip() == "A"
+
+
+def test_twins_when_linked_anchor_drifts_vertically_then_show_undo(opened):
+    app = opened(selection=["A"])
+    app.pkg.layer("A", "Regular").metricsLeft = "=H"
+    target = app.pkg.layer("A", "Bold")
+
+    def drift():
+        _restore_link(target)
+        target.anchors[0].point = qt().QtCore.QPointF(315, 701)
+        return True
+
+    target.update = drift
+    panel = copy_mode(app, "Twins")
+    panel.press()
+    assert "Edit > Undo" in text(panel.status)
+
+
 def test_twins_when_options_change_then_original_refusals(opened):
     app = opened(selection=[])
     panel = copy_mode(app, "Twins")
@@ -864,7 +935,7 @@ def test_twins_when_options_change_then_original_refusals(opened):
     assert text(panel.subtitle) == "Choose two different masters."
     app.active.package = package()
     panel.press()
-    assert text(panel.status) == "The font changed; press Refresh."
+    assert "font changed" in text(panel.status)
     app.active.package = Package(masters=("Regular",))
     panel.reselect_button.click()
     assert text(panel.subtitle) == "Open a font with at least two masters."
@@ -968,6 +1039,11 @@ def test_backups_when_restored_with_delete_then_retains_and_removes_backup(
         == "1 glyph will get “Regular backup v1” back · cells read now → after"
     )
     panel.delete_after.setChecked(True)
+    assert "embedded or separate" in text(panel.status)
+    assert "shown or locked" in text(panel.status)
+    panel.delete_after.setChecked(False)
+    assert "embedded or separate" not in text(panel.status)
+    panel.delete_after.setChecked(True)
     panel.press()
     (call,) = app.history.calls
     assert call.label == "Layer Manager: restore backup A" and call.layers == [
@@ -994,7 +1070,7 @@ def test_backups_when_restore_backup_shown_then_kept_and_counted(opened):
     assert backup in glyph.layers
     assert (
         text(panel.status)
-        == "Restored 1 master layer in 1 glyph · kept 1 shown backup(s)"
+        == "Restored 1 master layer in 1 glyph · kept 1 shown or protected backup(s)"
     )
 
 
@@ -1069,6 +1145,7 @@ def test_backups_when_master_locked_or_rename_kept_then_refused_and_names_restor
 def test_intermediate_when_added_then_location_layers_in_one_step_not_master(opened):
     app = opened()
     panel = app.panels["Intermediate"]
+    assert text(panel.apply_button) == "Add layers"
     assert (
         list(panel.axis_controls) == ["wt"] and panel.axis_controls["wt"].value() == 500
     )
@@ -1150,6 +1227,8 @@ def test_cleanup_when_ticked_by_kind_then_one_step_deletes_and_retains(
     )
     app = opened(extra_package(), selection=["A"])
     panel = cleanup(app, "Delete ticked")
+    assert text(panel.apply_button) == "Delete ticked"
+    assert "Delete ticked" in panel.none_button.statusTip()
     assert rows(panel) == [
         ("A", "mask.Regular", ("mask.Regular", "mask", 1, "")),
         ("A", "Regular backup v1", ("Regular backup v1", "backup", 0, "")),
@@ -1203,6 +1282,7 @@ def test_cleanup_when_layers_change_after_ticking_then_original_refusal(opened):
 def test_empty_when_listed_then_deletes_in_one_step_and_skips_shown(opened):
     app = opened(extra_package(), selection=["A", "B"])
     panel = cleanup(app, "Empty layers")
+    assert text(panel.apply_button) == "Delete empty layers"
     glyph = app.pkg.glyphs["A"]
     glyph.layers.append(Layer(glyph, "blank", master=False))
     panel.reselect()
@@ -1240,7 +1320,7 @@ def snapshot(pkg):
     """Everything a cross-font write could touch in ``pkg``."""
     return [
         (g.name, la.name, [s.id for s in la.shapes], la.advanceWidth,
-         [(p.name, p.point.x(), p.point.y()) for p in la.anchors], tuple(g.unicodes))
+         [(p.name, p.point.x(), p.point.y()) for p in la.anchors], g.unicode)
         for g in pkg.glyphs.values() for la in g.layers
     ]  # fmt: skip
 
@@ -1254,7 +1334,7 @@ def creation_fake(calls):
             glyph = target.add(
                 spec.name, {m: dict(shapes=[], width=w) for m, w in spec.layers}
             )
-            glyph.unicodes = list(spec.unicodes)
+            glyph.unicode = next(iter(spec.unicodes), 0)
         return NS(mismatches=[], glyphs=[s.name for s in specs])
 
     return NS(REBUILD_LABEL=creation.REBUILD_LABEL, UNDO_TEXT=creation.UNDO_TEXT, NewGlyph=creation.NewGlyph,
@@ -1265,7 +1345,7 @@ def creation_fake(calls):
 def deliver_app(opened, selection=("A", "C")):
     made = []
     app = opened(selection=selection, extra={"creation": creation_fake(made)})
-    app.pkg.glyphs["A"].unicodes = [0x41]
+    app.pkg.glyphs["A"].unicode = 0x41
     destination = Package()
     app.native.flWorkspace.fonts.append(destination)
     return app, destination, made
@@ -1276,6 +1356,7 @@ def test_deliver_when_previewed_and_delivered_then_only_destination_written_in_o
 ):
     app, destination, made = deliver_app(opened)
     panel = deliver_mode(app, "Deliver glyphs")
+    assert panel.source_button.toolTip() == "Uses the selected glyphs as the source."
     assert (
         text(panel.subtitle)
         == "2 source glyphs · activate a destination Font window, then Preview"
@@ -1311,8 +1392,35 @@ def test_deliver_when_previewed_and_delivered_then_only_destination_written_in_o
     delivered = destination.glyphs["A"]
     assert [len(la.shapes) for la in delivered.layers] == [2, 1]
     assert [la.advanceWidth for la in delivered.layers] == [600, 650]
-    assert delivered.unicodes == [0x41]
+    assert delivered.unicode == 0x41
     assert text(panel.status) == "Delivered 1 glyphs in 2 layers; 1 added."
+
+
+@pytest.mark.parametrize("lose_unicode", [False, True])
+def test_deliver_when_link_copied_then_allow_shift_but_verify_unicode(
+    opened, monkeypatch, lose_unicode
+):
+    app, destination, _ = deliver_app(opened, selection=("A",))
+    for layer in app.pkg.glyphs["A"].layers:
+        layer.metricsLeft = "=H"
+
+    def update(layer):
+        if lose_unicode:
+            layer.glyph.unicode = 0
+        return _restore_link(layer)
+
+    monkeypatch.setattr(Layer, "update", update)
+    panel = deliver_mode(app, "Deliver glyphs")
+    app.active.package = destination
+    panel.preview()
+    assert "Linked sidebearings stay as they are: A." in text(panel.status)
+    panel.press()
+    if lose_unicode:
+        assert "Unicode" in text(panel.status) and "Edit > Undo" in text(panel.status)
+    else:
+        assert destination.layer("A", "Regular").advanceWidth == 615
+        assert "A keeps its linked sidebearings (=H)." in text(panel.status)
+        assert panel.status.toolTip() == "A"
 
 
 def test_deliver_when_same_font_stale_or_reloaded_then_original_refusals(opened):
@@ -1358,7 +1466,7 @@ def test_from_font_when_copied_then_one_destination_step_with_window_guard(opene
     assert (
         text(panel.status) == "2 destination glyphs selected. Edit the mapping names."
     )
-    assert get_text(panel.source_picker) == f"Font{source.fgId}.vfc [{source.fgId}]"
+    assert get_text(panel.source_picker) == f"Font{source.id + 1000}.vfc [{source.id + 1000}]"
     before = snapshot(source)
     panel.guarded(panel.preview_copy)()
     assert rows(panel) == [("A", "Regular", ("Regular", "Regular", "Copy")),
@@ -1792,3 +1900,189 @@ def test_refusal_text_when_status_text_is_property_then_string_is_used(studio_qt
     blank = NS(shell=NS(status=NS(text="")))
     assert refusal_text(prop) == refusal_text(call) == "Refused: Glyph window"
     assert refusal_text(blank) == "The write was refused."
+
+
+def test_reselect_when_another_font_has_identical_masters_then_stays_bound(opened):
+    app = opened(extra_package(), selection=["A"])
+    panels = [
+        copy_mode(app, "Between masters"),
+        backups(app, "Back up"),
+        backups(app, "Restore"),
+        cleanup(app, "Delete ticked"),
+        cleanup(app, "Empty layers"),
+        app.panels["Intermediate"],
+        copy_mode(app, "Twins"),
+    ]
+    panels[3].kind_buttons["mask"].click()
+    assert panels[3].ticks
+    app.active.package = extra_package()
+    app.selection[:] = ["B"]
+    for panel in panels:
+        for _ in range(2):
+            panel.reselect_button.click()
+            assert "font changed" in text(panel.subtitle), panel
+            assert not rows(panel) and not panel.apply_button.isEnabled()
+    assert not panels[3].ticks
+    app.tool.reload()
+    for panel in panels:
+        assert not rows(panel) and not panel.apply_button.isEnabled()
+    app.active.package = app.pkg
+    for panel in panels:
+        panel.reselect_button.click()
+        assert panel.names == ["B"]
+    assert app.history.calls == []
+
+
+def test_twins_when_whole_font_changes_then_new_rows_must_be_reviewed(opened):
+    app = opened(selection=["A"])
+    panel = copy_mode(app, "Twins")
+    panel.all_glyphs.setChecked(True)
+    app.pkg.add("D", {"Regular": dict(shapes=outline()), "Bold": dict(shapes=[])})
+    panel.press()
+    assert app.history.calls == []
+    assert text(panel.status) == shared_stale()
+    assert "D" in [row[0] for row in rows(panel)]
+
+
+def test_intermediate_keeps_pending_note_in_both_status_lines(opened):
+    app = opened(selection=["A"])
+    app.backends.guards.pending_updates = lambda: (1, 2)
+    panel = app.panels["Intermediate"]
+    panel.press()
+    assert "modification dates of 2 other glyphs" in text(panel.status)
+    assert text(panel.status) == app.tool.status
+
+
+@pytest.mark.parametrize("embedded", [True, False])
+def test_cleanup_mask_row_targets_its_own_storage_after_sort(opened, embedded):
+    from _embedded_masks import embed
+
+    pkg = extra_package()
+    glyph = embed(pkg.glyphs["A"], "none")
+    body = glyph.findLayer("Regular")
+    body.embedded = outline()
+    app = opened(pkg, selection=["A"])
+    panel = cleanup(app, "Delete ticked")
+    panel.grid.proxy.sort(1)
+    labels = [r[2][0] for r in rows(panel) if r[2][1] == "mask"]
+    assert labels == ["mask.Regular (embedded)", "mask.Regular"]
+    assert panel.grid.select("A", labels[0 if embedded else 1])
+    panel.row_button.click()
+    panel.press()
+    assert bool(body.embedded) is not embedded
+    assert (glyph.findLayer("mask.Regular") is not None) is embedded
+
+
+def test_cleanup_when_layer_kind_changes_then_reject_and_clear_ticks(opened):
+    app = opened(extra_package(), selection=["A"])
+    panel = cleanup(app, "Delete ticked")
+    panel.kind_buttons["other"].click()
+    app.pkg.layer("A", "sketch").isMaskLayer = True
+    panel.press()
+    assert app.history.calls == []
+    assert text(panel.status) == panel.STALE_TICKS
+    assert not panel.ticks
+    panel.kind_buttons["mask"].click()
+    panel.reselect_button.click()
+    assert not panel.ticks and not panel.apply_button.isEnabled()
+
+
+def test_filter_cannot_hide_layers_from_write_preview(opened):
+    app = opened(extra_package())
+    panel = cleanup(app, "Delete ticked")
+    panel.kind_buttons["mask"].click()
+    panel.grid.filter_box.setText("sketch")
+    panel.press()
+    assert app.history.calls == []
+    assert "filter" in text(panel.status).lower()
+
+
+def test_cleanup_keeps_automatic_layer_and_mask_of_locked_owner(opened):
+    pkg = extra_package()
+    pkg.layer("A", "sketch").autoLayer = True
+    pkg.layer("A", "Regular").isLocked = True
+    app = opened(pkg, selection=["A"])
+    panel = cleanup(app, "Delete ticked")
+    for kind in ("mask", "other"):
+        panel.kind_buttons[kind].click()
+        assert not panel.ticks
+    assert not panel.apply_button.isEnabled()
+
+
+@pytest.mark.parametrize("reason", ["automatic", "shown", "replaced"])
+def test_restore_keeps_backup_with_protected_or_replaced_mask(opened, reason):
+    pkg = package()
+    glyph = pkg.glyphs["A"]
+    backup = Layer(glyph, "Regular backup v1", outline(1), master=False)
+    mask = Layer(glyph, "mask.Regular backup v1", master=False, mask=True)
+    if reason == "automatic":
+        mask.autoLayer = True
+    elif reason == "shown":
+        glyph.active = mask
+    glyph.layers += [backup, mask]
+    app = opened(pkg, selection=["A"])
+    panel = backups(app, "Restore")
+    panel.delete_after.setChecked(True)
+    if reason == "replaced":
+        mask.id = next(_IDS)
+    panel.press()
+    assert backup in glyph.layers and mask in glyph.layers
+    if reason == "replaced":
+        assert not app.history.calls and text(panel.status) == shared_stale()
+    else:
+        assert "kept" in text(panel.status)
+
+
+def test_empty_keeps_layer_with_automatic_mask(opened):
+    pkg = extra_package()
+    glyph = pkg.glyphs["A"]
+    mask = Layer(glyph, "mask.sketch", master=False, mask=True)
+    mask.autoLayer = True
+    glyph.layers.append(mask)
+    app = opened(pkg, selection=["A"])
+    panel = cleanup(app, "Empty layers")
+    assert not panel.apply_button.isEnabled()
+
+
+def test_deliver_when_filter_hides_glyphs_then_no_creation_or_history(opened):
+    app, destination, made = deliver_app(opened)
+    panel = deliver_mode(app, "Deliver glyphs")
+    app.active.package = destination
+    panel.preview()
+    panel.grid.filter_box.setText("kept")
+    panel.press()
+    assert not made and not app.history.calls
+    assert "filter" in text(panel.status).lower()
+
+
+def test_from_font_when_filter_hides_targets_then_no_history(opened):
+    app, source, panel = from_font_app(opened)
+    panel.guarded(panel.preview_copy)()
+    panel.confirm_box.setChecked(True)
+    panel.grid.filter_box.setText("nothing")
+    panel.guarded(panel.copy_rows)()
+    assert not app.history.calls and "filter" in text(panel.status).lower()
+
+
+def test_font_selection_checks_package_after_capture(opened):
+    app = opened()
+    panel = copy_mode(app, "Twins")
+
+    def selection(**kwargs):
+        app.active.package = package()
+        return ["A"]
+
+    app.backends.scripting.names_font_window_selection = selection
+    panel.reselect()
+    assert not panel.names and not rows(panel)
+    assert "font changed" in text(panel.subtitle)
+
+
+def test_deliver_unregistered_source_cannot_feed_the_preview(opened):
+    app, destination, _ = deliver_app(opened)
+    panel = deliver_mode(app, "Deliver glyphs")
+    app.active.package = destination
+    app.native.AllFonts = lambda: [NS(id=destination.id + 1000, path="Target.vfc")]
+    panel.preview()
+    assert not panel.apply_button.isEnabled() and not rows(panel)
+    assert "closed" in text(panel.status)

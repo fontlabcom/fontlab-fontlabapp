@@ -21,7 +21,6 @@ def setup(monkeypatch):
     body = native_layer(10, "Regular", background=mask)
     aux = native_layer(12, "Regular.copy")
     package, font, glyph = native_font([mask, body, aux])
-    package.fgId = 90
     package.master = "Regular"
     glyph.lastModified = "before"
 
@@ -193,6 +192,16 @@ def test_bound_capture_refuses_switched_font_and_expired_deadline(monkeypatch):
         backend.capture()
     with pytest.raises(TimeoutError):
         backend.capture(deadline=monotonic() - 1)
+
+
+def test_capture_binds_package_and_current_font_ids_without_package_fgid(monkeypatch):
+    backend, package, *_ = setup(monkeypatch)
+    assert backend.capture().context == (9, 90, "Regular")
+    monkeypatch.setattr(
+        api, "_context", lambda deadline: ((9, 91, "Regular"), package, object())
+    )
+    with pytest.raises(ValueError, match="original font"):
+        backend.capture()
 
 
 def test_no_current_font_is_recoverable_only_before_binding(monkeypatch):

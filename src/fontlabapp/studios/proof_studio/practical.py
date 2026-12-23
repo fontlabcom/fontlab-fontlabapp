@@ -71,30 +71,10 @@ def _builder(title: str, generator: Generator | None = None) -> Any:
 
 def show_context(parent: Any = None, **kwargs: Any) -> Any:
     """Open Context Proof using the existing read-only TMetrics shell and native writers."""
-    from fontlabapp.core.scripting import current_package
-
     from .app import show
-    from .session import selected_names
 
-    package = kwargs.get("package") or current_package
-    captured = package()
-    expected_id = None if captured is None else captured.id
-
-    def guard(callback: Any) -> Any:
-        def run(*args: Any, **options: Any) -> Any:
-            current = package()
-            current_id = None if current is None else current.id
-            if current_id != expected_id:
-                raise ValueError(
-                    "The active font changed. Close and reopen Context Proof for that font."
-                )
-            return callback(*args, **options)
-
-        return run
-
-    kwargs["selection"] = guard(kwargs.get("selection") or selected_names)
     routes = tuple(
-        TabSpec(title, _builder(title, replace(g, open=guard(g.open))))
+        TabSpec(title, _builder(title, g))
         for title, g in zip(("Between", "Surround"), _patterns(), strict=True)
     )
     return show(parent, title="Context Proof", tab_specs=routes, **kwargs)

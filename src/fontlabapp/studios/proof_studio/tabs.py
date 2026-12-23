@@ -18,12 +18,12 @@ from typing import Any
 
 from PythonQt import QtCore, QtGui
 
-from fontlabapp.core.scripting import proof_view_types
+from fontlabapp.core.scripting import proof_view_types, proof_studio_backends
 from fontlabapp.qt.help import escape_help, set_help
 
 from .._kerning_ui import button as _button, row as _row
 from .generators import Context, Field, Generator, Outcome, Proof, for_tab
-from .session import Studio
+from .session import Studio, clear_canvas
 
 OPEN = "Open in Glyph tab"
 SEED_ERROR = "Enter a whole number or leave Seed empty for a new sample."
@@ -87,7 +87,10 @@ class GeneratorTab:
         self.extras: dict[str, dict[str, Any]] = {}
         self.notes: dict[str, Any] = {}
         self.canvases: dict[str, Any] = {}
-        self.closed = False
+        self.patterns: dict[str, tuple[int, Proof, str]] = {}
+        self.closed = self.busy = False
+        self.filter_proof = Proof(("",))
+        self.copy_json = None
         self.widget = QtGui.QWidget(parent)
         layout = QtGui.QVBoxLayout(self.widget)
         row = QtGui.QHBoxLayout()
@@ -139,6 +142,13 @@ class GeneratorTab:
             self.copy,
             help="Copies the entire displayed part of the proof, including line breaks and glyph names.",
         )
+        self.open_preview = _button(
+            self.widget,
+            buttons,
+            "Open preview",
+            lambda: self.open(preview=True),
+            help="Opens the displayed sample exactly as shown, including seeded samples.",
+        )
         self.open_button = _button(self.widget, buttons, OPEN, self.open)
         self.text = QtGui.QPlainTextEdit(self.widget)
         caption.setBuddy(self.text)
@@ -173,6 +183,7 @@ class GeneratorTab:
         if not any(f.kind == "master" for g in self.generators for f in g.fields):
             return (), ""
         try:
+            self.studio.checked_package()
             facts = self.studio.facts()
         except Exception as error:  # noqa: BLE001 - an empty Master list, the reason in the status
             self.studio.shell.set_status(f"Masters were not read: {error}")
@@ -204,14 +215,40 @@ class GeneratorTab:
         if generator.actions:
             row = QtGui.QHBoxLayout()
             layout.addLayout(row)
+            if generator.key == "text-filter":
+                self.new_tab = QtGui.QCheckBox("Open in a new tab", page)
+                set_help(
+                    self.new_tab,
+                    "Open in a new tab",
+                    "Opens the filtered text in the original font when you click Simplify.",
+                )
+                row.addWidget(self.new_tab)
+                self.simplify_button = _button(
+                    page,
+                    row,
+                    "Simplify",
+                    self.simplify,
+                    help="Applies the character set and saves the result. A bad expression leaves the previous result intact.",
+                )
             for action in generator.actions:
-                _button(
+                button = _button(
                     page,
                     row,
                     action.label,
                     lambda a=action, g=generator: self.run(g, a),
                     help=action.help,
                 )
+                if generator.key == "master-text" and action.label == "Open preset":
+                    self.open_preset = button
+            if generator.key == "saved-sample":
+                self.copy_json = _button(
+                    page,
+                    row,
+                    "Copy JSON",
+                    lambda: self.clipboard(self.coverage_json),
+                    help="Copies the checked sample, glyph count and covered and missing Unicode values as JSON.",
+                )
+                inputs["sample"].textChanged.connect(lambda *args: self._report(""))
         if generator.settings is not None:
             self.settings[generator.key] = self.settings_factory(*generator.settings)
             outcome = self.studio.load(generator, self.settings[generator.key])
@@ -220,19 +257,38 @@ class GeneratorTab:
                 if outcome.status:
                     note.setText(outcome.status)
                     note.show()
+            if generator.key == "master-text":
+                if (
+                    outcome is None
+                    or self.values(generator)["custom"] != outcome.values["custom"]
+                ):
+                    self.extras[generator.key]["custom_held"] = True
+                inputs["custom"].textChanged.connect(self._custom_changed)
         for spec in generator.fields:
             self._connect(spec, inputs[spec.key])
         return page
+
+    def _custom_changed(self, *args: Any) -> None:
+        self.extras["master-text"]["custom_held"] = False
 
     def _canvas(self, generator: Generator, page: Any, layout: Any) -> Any:
         """The absorbed panel's own stacked proof view, scrollable; None when it cannot be built."""
         try:
             view = getattr(proof_view_types(), generator.canvas)()
         except Exception as error:  # noqa: BLE001 - keep the tab; the reason goes to the status
-            self.studio.shell.set_status(
-                f"{generator.title}: stacked view unavailable: {error}"
-            )
+            message = f"{generator.title}: stacked view unavailable: {error}"
+            self.notes[generator.key].setText(message)
+            self.notes[generator.key].show()
+            self.studio.shell.set_status(message)
             return None
+
+        def drawing_failed(error: str) -> None:
+            clear_canvas(view)
+            self.status = f"{generator.title}: Drawing failed: {error}"
+            self.studio.shell.set_status(self.status)
+
+        view.before_draw = self.studio.checked_package
+        view.on_error = drawing_failed
         view.setAccessibleName(f"{generator.title} proof")
         scroll = QtGui.QScrollArea(page)
         scroll.setWidgetResizable(True)
@@ -283,7 +339,7 @@ class GeneratorTab:
             "combo": "currentIndexChanged",
             "master": "currentIndexChanged",
         }.get(spec.kind, "textChanged")
-        getattr(control, signal).connect(lambda *args: self.edited())
+        getattr(control, signal).connect(lambda *args: self.regenerate())
 
     # State ---------------------------------------------------------------------
     def generator(self) -> Generator | None:
@@ -304,7 +360,16 @@ class GeneratorTab:
         values = dict(self.extras[generator.key])
         for spec in generator.fields:
             control = self.inputs[generator.key][spec.key]
-            if spec.kind == "text":
+            if spec.key == "custom":
+                try:
+                    values[spec.key] = (
+                        proof_studio_backends().master_text.ui.custom_text(
+                            control, lambda: None
+                        )
+                    )
+                except (ValueError, RuntimeError) as error:
+                    values.update(custom="", custom_held=True, custom_error=str(error))
+            elif spec.kind == "text":
                 values[spec.key] = control.toPlainText()
             elif spec.kind == "int":
                 values[spec.key] = int(_get(control, "value"))
@@ -331,14 +396,25 @@ class GeneratorTab:
         if generator is None or key is None:
             return None
         settings = self.settings.get(generator.key)
+        values = self.values(generator)
+        if generator.key == "master-text":
+            values["opening"] = self.studio.master_opening
         return Context(
             key,
-            self.values(generator),
+            values,
             settings,
             self.proof,
             max(_index(self.part), 0),
             cancelled=lambda: self.closed,
+            show_report=self._report,
         )
+
+    def _report(self, text: str, *, coverage_json: str = "") -> None:
+        if self.copy_json is not None:
+            self.coverage_json = coverage_json
+            self.copy_json.setEnabled(bool(coverage_json))
+        self.report.setPlainText(text)
+        self.report.setVisible(bool(text))
 
     def _apply(self, generator: Generator, outcome: Outcome) -> None:
         """Set the outcome's combo items and values without triggering edits."""
@@ -356,6 +432,9 @@ class GeneratorTab:
                     control.addItem(item)
             control.blockSignals(False)
         for key, value in outcome.values.items():
+            if key == "output" and generator.key == "text-filter":
+                self.filter_proof = Proof((value,))
+                continue
             if key not in inputs:
                 self.extras[generator.key][key] = value
                 continue
@@ -374,8 +453,10 @@ class GeneratorTab:
                 control.setText(str(value))
             control.blockSignals(False)
         if outcome.report is not None:
-            self.report.setPlainText(outcome.display or outcome.report)
-            self.report.setVisible(bool(outcome.report))
+            self._report(
+                outcome.display or outcome.report,
+                coverage_json=outcome.report if generator.key == "saved-sample" else "",
+            )
 
     # Actions -------------------------------------------------------------------
     def _fill_choices(self) -> None:
@@ -384,6 +465,9 @@ class GeneratorTab:
         self.choice.clear()
         for label, _key in generator.choices if generator else ():
             self.choice.addItem(label)
+        saved = self.patterns.get(generator.key) if generator else None
+        if saved:
+            self.choice.setCurrentIndex(saved[0])
         self.choice.blockSignals(False)
         many = generator is not None and len(generator.choices) > 1
         self.choice.setVisible(many)
@@ -414,12 +498,15 @@ class GeneratorTab:
             label=self.part_caption,
         )
         opening = "Opens the displayed text in a new Glyph tab in the current font."
-        if generator and generator.open_help:
+        if generator and generator.seeded:
+            opening = "Draws a fresh sample and opens it in the original font. Use Open preview for the displayed sample."
+        elif generator and generator.open_help:
             opening = generator.open_help
         elif generator and not generator.opens:
             opening = "Use Copy to take this proof to a Glyph tab."
         set_help(self.open_button, OPEN, opening)
         seeded = generator is not None and generator.seeded
+        self.open_preview.setVisible(seeded)
         self.seed.setVisible(seeded)
         self.seed_caption.setVisible(seeded)
         self.open_button.setEnabled(generator is not None and generator.opens)
@@ -429,9 +516,15 @@ class GeneratorTab:
             self.pages.setVisible(
                 bool(generator.fields or generator.actions or generator.canvas)
             )
-        self.report.setPlainText("")
-        self.report.hide()
-        self.regenerate()
+        self._report("")
+        if generator and generator.key == "text-filter":
+            self._restore_filter()
+        elif saved:
+            _, self.proof, self.status = saved
+            self.studio.shell.set_status(self.status)
+            self._display_parts()
+        else:
+            self.regenerate()
 
     def regenerate(self) -> Proof | None:
         """Make the proof for the current generator, choice, seed and fields, then preview part 1."""
@@ -446,6 +539,41 @@ class GeneratorTab:
                 self.proof = self.studio.generate(
                     generator, key, seed=seed, values=self.values(generator)
                 )
+        if generator and generator.save is not None:
+            self.studio.save(
+                generator,
+                self.settings[generator.key],
+                self.values(generator),
+                self.proof or self.filter_proof,
+            )
+        if generator and generator.key == "text-filter":
+            self.open_button.setEnabled(bool(self.proof and self.proof.parts[0]))
+            if self.proof is None:
+                self.status = _get(self.studio.shell.status, "text")
+                return None
+            self.filter_proof = self.proof
+        if generator and generator.key == "master-text":
+            self._report(self.proof.report if self.proof else "")
+            self.open_button.setEnabled(bool(self.proof and self.proof.parts))
+            self.open_preset.setEnabled(
+                _index(self.inputs[generator.key]["preset"]) > 0
+            )
+        self._display_parts()
+        if generator and key and generator.key in self.canvases:
+            self.studio.paint(generator, key, self.canvases[generator.key], self.proof)
+        self.status = _get(self.studio.shell.status, "text")
+        if generator and generator.uses_selection:
+            if self.proof:
+                self.patterns[generator.key] = (
+                    _index(self.choice),
+                    self.proof,
+                    self.status,
+                )
+            else:
+                self.patterns.pop(generator.key, None)
+        return self.proof
+
+    def _display_parts(self) -> None:
         parts = len(self.proof.parts) if self.proof else 0
         labels = self.proof.labels if self.proof and self.proof.labels else ()
         self.part.blockSignals(True)
@@ -461,59 +589,116 @@ class GeneratorTab:
         self.part_caption.setVisible(parts > 1)
         self.part.blockSignals(False)
         self.show_part()
-        if generator and key and generator.key in self.canvases:
-            self.studio.paint(generator, key, self.canvases[generator.key], self.proof)
-        self.status = _get(self.studio.shell.status, "text")
-        return self.proof
 
     def close(self) -> None:
         """The window is closing: cancel a running Master text comparison Open."""
         self.closed = True
+        for view in self.canvases.values():
+            if view is not None:
+                view.before_draw = view.on_error = None
+                clear_canvas(view)
 
-    def edited(self) -> Proof | None:
-        """A field edit: regenerate, then save to the generator's settings when it saves on edit."""
-        previous = self.proof
-        proof = self.regenerate()
+    def _restore_filter(self) -> None:
         generator = self.generator()
-        if generator is not None and generator.save is not None:
-            # The original saves every edit, even while its output cannot be made
-            # (a malformed character class): the last output is kept.
-            kept = proof if proof is not None else previous or Proof(())
-            self.studio.save(
-                generator, self.settings[generator.key], self.values(generator), kept
-            )
-        return proof
+        valid = self.studio.generate(
+            generator, "text-filter", values={"characters": self.values()["characters"]}
+        )
+        self.proof = self.filter_proof if valid else None
+        self.open_button.setEnabled(bool(self.proof and self.proof.parts[0]))
+        if valid:
+            self.studio.shell.set_status("Click Simplify to apply the character set.")
+        self._display_parts()
+        self.status = _get(self.studio.shell.status, "text")
+
+    def simplify(self) -> None:
+        if self.regenerate() is not None and self.new_tab.isChecked():
+            self.open()
 
     def show_part(self) -> str:
         """Preview the chosen part and show its exact text."""
+        generator = self.generator()
+        if self.proof and generator and (generator.uses_selection or generator.canvas):
+            try:
+                self.studio.checked_package()
+            except (ValueError, RuntimeError) as error:
+                self.proof = None
+                self.patterns.clear()
+                clear_canvas(self.canvases.get(generator.key))
+                self.status = str(error)
+                self.studio.shell.set_status(self.status)
+        proof = self.proof
+        if generator and generator.key == "text-filter" and proof is None:
+            proof = self.filter_proof
         part = max(_index(self.part), 0)
         self.text.setPlainText(
-            self.proof.parts[part]
-            if self.proof and part < len(self.proof.parts)
-            else ""
+            proof.parts[part] if proof and part < len(proof.parts) else ""
         )
-        return self.studio.show(self.proof, part)
+        try:
+            return self.studio.show(proof, part)
+        except Exception as error:  # noqa: BLE001 - contain TMetrics errors in Qt slots
+            if generator and generator.canvas:
+                self.proof = None
+                clear_canvas(self.canvases.get(generator.key))
+            self.status = f"Preview unavailable: {error}"
+            self.studio.shell.set_status(self.status)
+            return ""
 
     def copy(self) -> str | None:
+        generator = self.generator()
+        if generator and generator.key == "word-finder":
+            previous = self.proof
+            fresh = self.regenerate()
+            if fresh is None or not fresh.parts[0]:
+                return None
+            if fresh != previous:
+                self.studio.shell.set_status(
+                    "Words changed. Review the result and copy again."
+                )
+                return None
+            text = fresh.parts[0]
+            self.clipboard(text)
+            self.studio.shell.set_status(f"Copied {len(text.split())} words")
+            return text
         return self.studio.copy(self.proof, max(_index(self.part), 0), self.clipboard)
 
-    def open(self) -> bool:
+    def open(self, *, preview: bool = False) -> bool:
+        if self.closed or self.busy:
+            return False
         generator, context = self.generator(), self.context()
         if generator is None or context is None:
             return False
-        if generator.open_current is not None:
+        if generator.seeded and not preview and self.proof is None:
+            return False
+        if generator.key == "text-filter" and not context.text():
+            return False
+        self.busy = True
+        try:
+            if generator.seeded and not preview:
+                return self.studio.open(generator, context.choice)
             return self.studio.open(generator, context.choice, context)
-        return self.studio.open(generator, context.choice)
+        finally:
+            self.busy = False
 
     def run(self, generator: Generator, action: Any) -> Outcome | None:
         """Run a generator button, apply what it returns and regenerate."""
+        if self.closed or self.busy:
+            return None
         context = self.context()
         if context is None:
             return None
-        outcome = self.studio.run(generator, action, context)
-        if outcome is not None:
+        self.busy = True
+        try:
+            outcome = self.studio.run(generator, action, context)
+        finally:
+            self.busy = False
+        if outcome is None and not self.closed and generator.key == "saved-sample":
+            self._report("")
+        if outcome is not None and not self.closed:
             self._apply(generator, outcome)
-            self.regenerate()
+            if generator.key == "text-filter":
+                self._restore_filter()
+            elif generator.key != "master-text" or outcome.items:
+                self.regenerate()
             if outcome.status:
                 self.studio.shell.set_status(outcome.status)
         return outcome

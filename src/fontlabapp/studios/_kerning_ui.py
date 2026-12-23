@@ -239,6 +239,7 @@ def apply_help(shell: Any) -> None:
         "Apply kerning": "Sets the previewed kerning for the selected pair in its master. Class changes affect all members.",
         "Delete in all masters": "Removes the previewed pairs across all masters, including filtered rows. Keeps more specific exceptions.",
         "Apply matched gap": "Changes kerning for the first selected pair in the shown master. Zero removes the entry shown under Pair to edit. Inherited kerning may still apply.",
+        "Apply Symmetry": "Matches the listed pairs in both directions. Zero deletes both. Class changes affect every member.",
         "Apply pairs": "Writes every edited cell to its master. Clearing a cell removes the pair there.",
     }.get(title, "Applies the previewed changes to the font.")
     set_help(
@@ -546,6 +547,7 @@ class PlanPanel(Panel):
                 self.before_plan()
                 self.snapshot = fontui.kerning_snapshot(tool.package, typed=self.TYPED)
                 self.edits, self.rows, text = self.plan(self.snapshot)
+                text += self.snapshot.ignored_note(self.edits)
             except ERRORS as error:
                 self.snapshot, self.edits, self.rows = None, {}, []
                 text = f"{tool.app}: {error}"
@@ -577,7 +579,9 @@ class PlanPanel(Panel):
             )
             self.tool.reload()
             self.tool.say(
-                self.result(edits) if done else f"{self.tool.app}: nothing changed."
+                self.result(edits) + snapshot.ignored_note(edits)
+                if done
+                else f"{self.tool.app}: nothing changed."
             )
             return done
 

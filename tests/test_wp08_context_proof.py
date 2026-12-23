@@ -37,16 +37,22 @@ def test_context_routes_preserve_all_modes_and_empty_repeated_input():
 
 
 def test_context_shell_has_named_tabs_read_only_preview_and_bottom_actions(studio_qt):
+    from fontlabapp.studios.proof_studio.generators import Options
+    from fontlabapp.studios.proof_studio.generators.between import GENERATOR as between
+    from fontlabapp.studios.proof_studio.generators.surround import (
+        GENERATOR as surround,
+    )
     from fontlabapp.studios.proof_studio.practical import show_context
     from fontlabapp.qt.properties import value
     from PythonQt import QtGui
 
     calls = []
+    options = Options(names=("A", "A"))
     preview = QtGui.QWidget()
     preview.set_text = lambda text: calls.append(text)
     shell = show_context(
         font=lambda: object(),
-        selection=lambda: ("A", "A"),
+        selection=lambda: options.names,
         preview=lambda shell, studio: preview,
         package=lambda: None,
     )
@@ -61,17 +67,19 @@ def test_context_shell_has_named_tabs_read_only_preview_and_bottom_actions(studi
     ]
     assert missing_help(shell.widget) == []
     assert "Pedro Arilla" in value(shell.about, "text")
-    for index in range(2):
+    for index, original in enumerate((between, surround)):
         shell.tabs.setCurrentIndex(index)
         assert shell.refresh_button.isEnabled()
         assert shell.preview_button.isHidden()
         assert shell.apply_button.isHidden()
         tab = shell.children[index].tab
-        assert tab.choice.count() == 4
-        for mode in range(tab.choice.count()):
+        assert tab.choice.count() == len(original.choices) == 4
+        for mode, (label, key) in enumerate(original.choices):
             tab.choice.setCurrentIndex(mode)
+            assert tab.choice.currentText() == label
+            calls.clear()
             shell.refresh_button.click()
-            assert calls[-1]
+            assert calls == [original.make(key, options).preview(0)]
             assert missing_help(shell.widget) == []
     shell.tabs.setCurrentIndex(2)
     assert missing_help(shell.widget) == []

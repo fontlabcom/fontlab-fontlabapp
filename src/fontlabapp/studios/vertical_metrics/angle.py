@@ -22,7 +22,7 @@ from fontlabapp.core.scripting import vertical_metrics_views
 
 from fontlabapp.qt.help import escape_help, set_help
 
-from .._kerning import Tool
+from .._kerning import ERRORS, Tool
 from .._kerning_ui import get, spin
 from . import _shared
 
@@ -35,7 +35,6 @@ class AnglePanel(_shared.EditPanel):
         self.view = QtGui.QTableWidget(0, 2, self.widget)
         self.view.setHorizontalHeaderLabels(["Master", "Italic angle"])
         self.view.setAccessibleName("Italic angles")
-        self.view.horizontalHeader().setStretchLastSection(True)
         self.layout.addWidget(self.view, 1)
         self.gauge: Any = None
         set_help(
@@ -50,6 +49,7 @@ class AnglePanel(_shared.EditPanel):
 
         self.snapshot: Any = None
         self.spins: dict[str, Any] = {}
+        self.displayed: dict[str, float] = {}
 
     def make_gauge(self) -> None:
         if self.gauge is None:
@@ -67,11 +67,14 @@ class AnglePanel(_shared.EditPanel):
             )
 
     def clear(self) -> None:
-        self.snapshot, self.spins = None, {}
+        self.snapshot, self.spins, self.displayed = None, {}, {}
         self.view.setRowCount(0)
         if self.gauge is not None:
+            self.gauge.before_draw = None
+            self.gauge.masters = []
             self.gauge.set_angles([])
         self.can_apply = False
+        self.status.setText("")
 
     def refresh(self) -> None:
         self.clear()
@@ -81,8 +84,8 @@ class AnglePanel(_shared.EditPanel):
             self.status.setText("")
             return
         self.make_gauge()
-        snapshot = _shared.backends().angles.capture(tool.package)
         found = _shared.backends().angles
+        snapshot = found.capture(tool.shell.package())
         self.view.setRowCount(len(snapshot.angles))
         for number, (master, angle) in enumerate(snapshot.angles):
             current = "  (current)" if master == snapshot.current_master else ""
@@ -100,16 +103,38 @@ class AnglePanel(_shared.EditPanel):
             )
             self.view.setCellWidget(number, 1, box)
             self.spins[master] = box
+            self.displayed[master] = get(box.value)
         self.view.resizeRowsToContents()
         self.snapshot = snapshot
+        self.gauge.before_draw = self.check_source
+        self.gauge.report = self.status.setText
         self.gauge.masters = [master for master, _ in snapshot.angles]
         self.subtitle.setText(
             f"{_shared.plural(len(snapshot.angles), 'master')} · negative angles lean right"
         )
         self.show_plan()
 
+    def check_source(self) -> None:
+        """The native gauge calls this immediately before each paint."""
+        try:
+            package = self.tool.shell.package()
+            if _shared.backends().angles.capture(package) != self.snapshot:
+                raise ValueError("Source angles or masters changed. Refresh this tab.")
+        except Exception as error:
+            self.failed(error)
+            self.update_footer()
+            raise
+
     def edited(self) -> dict[str, float]:
-        return {master: float(get(box.value)) for master, box in self.spins.items()}
+        if self.snapshot is None:
+            return {}
+        # The spin box rounds to tenths. Keep the raw angle until its display changes.
+        values = dict(self.snapshot.angles)
+        for master, box in self.spins.items():
+            value = float(get(box.value))
+            if value != self.displayed[master]:
+                values[master] = value
+        return values
 
     def pending(self) -> list[str]:
         if self.snapshot is None:
@@ -133,9 +158,13 @@ class AnglePanel(_shared.EditPanel):
         if self.snapshot is None or not pending:
             raise ValueError("Nothing to change.")
         title = _shared.label("set italic angle", pending)
-        changed = _shared.backends().angles.apply(
-            self.snapshot, self.edited(), undo_name=title
-        )
+        try:
+            changed = _shared.backends().angles.apply(
+                self.snapshot, self.edited(), undo_name=title
+            )
+        except ERRORS:
+            self.clear()
+            raise
         self.tool.reload()
         self.tool.say(
             f"{title}. Set the italic angle of {_shared.plural(len(changed), 'master')}"

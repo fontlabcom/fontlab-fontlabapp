@@ -5,6 +5,7 @@
 import itertools
 from typing import Any
 
+from fontlabapp.qt.properties import value as qt_value
 from fontlabapp.proof.inspect.views import ProofView, QtCore, QtGui
 from fontlabapp.masters.inspect.model import label_tops, nice_ticks, spread
 
@@ -12,7 +13,7 @@ from fontlabapp.masters.inspect.model import label_tops, nice_ticks, spread
 def series_colors(widget: Any, count: Any) -> Any:
     """Count distinguishable colours derived from the palette accent (hue steps of the golden angle)."""
     base = QtGui.QColor(
-        widget.palette.color(QtGui.QPalette.Active, QtGui.QPalette.Link)
+        qt_value(widget, "palette").color(QtGui.QPalette.Active, QtGui.QPalette.Link)
     )
     hue = max(base.hsvHue(), 0)
     colors = []
@@ -57,8 +58,8 @@ class LineChart(Chart):
     def draw(self, painter: Any) -> None:
         """Draw the original chart labels, axes and complete data series."""
         painter.setRenderHint(QtGui.QPainter.Antialiasing)
-        palette = self.palette
-        painter.fillRect(self.rect, palette.color(QtGui.QPalette.Base))
+        palette = qt_value(self, "palette")
+        painter.fillRect(qt_value(self, "rect"), palette.color(QtGui.QPalette.Base))
         values = [v for (_, row) in self.series for v in row if v is not None]
         if not values or not self.masters:
             return
@@ -69,7 +70,12 @@ class LineChart(Chart):
         faint.setAlpha(40)
         ticks = nice_ticks(min(values), max(values))
         (low, high) = (ticks[0], ticks[-1] if ticks[-1] > ticks[0] else ticks[0] + 1)
-        (left, right, top, bottom) = (56, self.width - 110, 18, self.height - 34)
+        (left, right, top, bottom) = (
+            56,
+            qt_value(self, "width") - 110,
+            18,
+            qt_value(self, "height") - 34,
+        )
         step = (right - left) / max(len(self.masters) - 1, 1)
 
         def x_of(i: Any) -> Any:
@@ -177,8 +183,8 @@ class BarChart(Chart):
     def draw(self, painter: Any) -> None:
         """Draw the original chart labels, axes and complete data series."""
         painter.setRenderHint(QtGui.QPainter.Antialiasing)
-        palette = self.palette
-        painter.fillRect(self.rect, palette.color(QtGui.QPalette.Base))
+        palette = qt_value(self, "palette")
+        painter.fillRect(qt_value(self, "rect"), palette.color(QtGui.QPalette.Base))
         values = [v for (_, row) in self.groups for v in row]
         if not values:
             return
@@ -189,7 +195,12 @@ class BarChart(Chart):
         faint.setAlpha(40)
         ticks = nice_ticks(0, max(values))
         high = ticks[-1] or 1
-        (left, right, top, bottom) = (56, self.width - 12, 34, self.height - 30)
+        (left, right, top, bottom) = (
+            56,
+            qt_value(self, "width") - 12,
+            34,
+            qt_value(self, "height") - 30,
+        )
         small = QtGui.QFont(painter.font())
         small.setPointSizeF(small.pointSizeF() * 0.85)
         painter.setFont(small)

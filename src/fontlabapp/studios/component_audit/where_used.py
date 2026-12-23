@@ -31,7 +31,7 @@ class WhereUsedPanel(AuditPanel):
             self.widget,
             "",
             "Base glyph name",
-            self.contain(self.show_result),
+            self.action(self.show_result),
             title="Base glyph",
             help="Type a glyph name or choose a suggestion to find composites that use it in any master.",
         )
@@ -113,9 +113,13 @@ class WhereUsedPanel(AuditPanel):
     def row_chosen(self, name: str, master: Any) -> None:
         if not name:
             return
-        if self.tool.preview is not None:
-            self.tool.preview.load(name, master or None)
-        self.action(lambda: self.pick(name))()
+
+        def choose() -> None:
+            if self.tool.preview is not None:
+                self.tool.preview.load(name, master or None)
+            self.pick(name)
+
+        self.action(choose)()
 
     # actions (selection only) -------------------------------------------------
     def pick(self, name: str) -> None:

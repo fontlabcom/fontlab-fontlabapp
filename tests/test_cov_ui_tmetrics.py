@@ -200,7 +200,7 @@ def test_refresh_when_uharfbuzz_missing_then_fallback_in_status(tm_mod, monkeypa
     monkeypatch.setattr(shaping, "_load_harfbuzz", lambda: None)
     shaping.clear_cache()
     window = make(tm_mod)
-    assert window.diagnostic.text.startswith("unshaped: uharfbuzz not available"), (
+    assert window.diagnostic.text.startswith("OpenType features are not shown: the uharfbuzz package is missing."), (
         "fallback diagnostic shown"
     )
 

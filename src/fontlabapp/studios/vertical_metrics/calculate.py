@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Calculate tab: Calculate Vertical Metrics (Font Info) and Vertical Metrics Reporter (Reports).
 
-Calculate: Refresh measures the bounds of every nonempty glyph in every
-master (``scan_bounds``, the original 2.5 s interactive deadline) and the
+Opening Calculate or pressing Refresh measures the bounds of every nonempty
+glyph in every master (``scan_bounds``, the original 2.5 s interactive deadline) and the
 dry run lists, per master in scope, the font-info fields that would enclose
 every glyph, rounded outward (``enclosing_metrics``): padding 0–2000 and line
 gap 0–32767 (both default 0); the hhea and Win groups are ticked, the OS/2
@@ -12,7 +12,7 @@ and off, as in the original. "Apply Changes" writes exactly the listed plan
 through the original writer ``core.scripting.write_font_info`` (it refuses a
 value that changed since the preview) as one
 ``Vertical Metrics: calculate metrics of <masters>`` Undo step. Bounds are
-captured on Refresh; press Refresh after outline edits.
+captured on Refresh and checked again before Apply.
 
 The glyph list keeps the original ``glyph_records`` read (legacy
 ``FL.fl.font`` order and ``fgGlyph.unicodes``); moving it to the shared
@@ -46,7 +46,12 @@ GROUP_HELP = (
 )
 
 
-def glyph_records(package: Any) -> Any:
+def check_deadline(deadline: float) -> None:
+    if time.monotonic() > deadline:
+        raise ValueError("Font too large for an interactive scan; no changes made.")
+
+
+def glyph_records(package: Any, deadline: float = math.inf) -> Any:
     """Read all Unicode assignments, including secondary encodings, in font order."""
     FL = ap.FL
 
@@ -55,10 +60,12 @@ def glyph_records(package: Any) -> Any:
         msg = "Activate the original font and reopen this tool."
         raise ValueError(msg)
     legacy = FL.fl.font
-    return [
-        (legacy[i].name, list(package.findName(legacy[i].name).fgGlyph.unicodes))
-        for i in range(len(legacy))
-    ]
+    records = []
+    for i in range(len(legacy)):
+        check_deadline(deadline)
+        name = legacy[i].name
+        records.append((name, list(package.findName(name).fgGlyph.unicodes)))
+    return records
 
 
 METRIC_FIELDS = [
@@ -112,17 +119,13 @@ def enclosing_metrics(low: float, high: float, padding: int, gap: int) -> list[f
 
 def scan_bounds(package: Any) -> dict[str, tuple[float, float, int]]:
     """Measure all nonempty glyph bounds with an interactive deadline."""
-    records = glyph_records(package)
-    result = {}
     deadline = time.monotonic() + 2.5
+    records = glyph_records(package, deadline)
+    result = {}
     for master in package.masters:
         lows, highs = [], []
         for name, _ in records:
-            if time.monotonic() > deadline:
-                msg = "Font too large for an interactive scan; no changes made."
-                raise ValueError(
-                    msg,
-                )
+            check_deadline(deadline)
             layer = package.findName(name).findLayer(master)
             if layer is None or layer.isNull:
                 continue
@@ -168,9 +171,6 @@ class CalculatePanel(_shared.EditPanel):
 
     def __init__(self, tool: Tool) -> None:
         super().__init__(tool)
-        self.subtitle.setText(
-            "Fit the metrics to all nonempty glyphs. Refresh after editing outlines."
-        )
         settings = QtGui.QHBoxLayout()
         self.layout.addLayout(settings)
         self.scope = combo(
@@ -219,7 +219,10 @@ class CalculatePanel(_shared.EditPanel):
             "Compares the current and proposed values in font units. Apply sets the ticked "
             "groups for the chosen masters in one Undo step.",
         )
-        self.actions(preview=self.show_plan)
+        self.actions(
+            "Discards the calculated values. Refresh to measure the glyphs again.",
+            self.show_plan,
+        )
         compare = QtGui.QHBoxLayout()
         self.layout.addLayout(compare)
         button(
@@ -246,18 +249,44 @@ class CalculatePanel(_shared.EditPanel):
         self.layout.addWidget(self.report, 1)
         self.bounds: dict[str, tuple[float, float, int]] = {}
         self.plan: list[tuple] = []
+        self.deferred = True
+        tool.shell.connect(tool.shell.tabs.currentChanged, self.tab_changed)
+
+    def reload_view(self) -> None:
+        self.deferred = get(self.tool.shell.tabs.currentWidget) is not self.widget
+        if self.deferred:
+            self.clear()
+        else:
+            super().reload_view()
+
+    def tab_changed(self, index: int) -> None:
+        if self.tool.shell.tabs.widget(index) is self.widget:
+            if self.deferred:
+                self.reload_view()
+            else:
+                self.compare()
+
+    def revert(self) -> None:
+        self.clear()
+        self.status.setText("Refresh to measure the glyphs again.")
 
     def clear(self) -> None:
         self.bounds, self.plan = {}, []
         self.show_rows()
 
     def refresh(self) -> None:
-        self.bounds, self.plan = {}, []
-        tool = self.tool
-        if tool.package is not None:
-            self.scope.setItemText(0, f"Current master ({tool.current})")
-            self.scope.setItemText(1, f"All masters ({len(tool.masters)})")
-            self.bounds = scan_bounds(tool.package)
+        self.subtitle.setText(
+            "Fit the metrics to all nonempty glyphs. Refresh after editing outlines."
+        )
+        self.clear()
+        self.compare()
+        if self.tool.package is not None:
+            package = self.tool.shell.package()
+            self.current = package.master
+            self.master_names = list(package.masters)
+            self.scope.setItemText(0, f"Current master ({self.current})")
+            self.scope.setItemText(1, f"All masters ({len(self.master_names)})")
+            self.bounds = scan_bounds(package)
         self.show_plan()
 
     def fields(self) -> list[str]:
@@ -269,19 +298,19 @@ class CalculatePanel(_shared.EditPanel):
         ]
 
     def masters(self) -> list[str]:
-        return (
-            list(self.tool.masters)
-            if get(self.scope.currentIndex)
-            else [self.tool.current]
-        )
+        return self.master_names if get(self.scope.currentIndex) else [self.current]
 
     def show_plan(self) -> None:
         """Build the explicit per-master plan from the controls (the original ``changes``)."""
         self.plan = []
-        if self.tool.package is not None and self.bounds:
-            self.plan = metric_plan(self.tool.package, self.bounds, self.masters(),
-                                    get(self.padding.value), get(self.gap.value), self.fields())  # fmt: skip
-        self.show_rows()
+        try:
+            if self.tool.package is not None and self.bounds:
+                self.plan = metric_plan(
+                    self.tool.package, self.bounds, self.masters(),
+                    get(self.padding.value), get(self.gap.value), self.fields(),
+                )
+        finally:
+            self.show_rows()
 
     def show_rows(self) -> None:
         self.grid.set_rows(
@@ -303,10 +332,22 @@ class CalculatePanel(_shared.EditPanel):
         plan = list(self.plan)
         if self.tool.package is None or not any(old != new for _, _, old, new in plan):
             raise ValueError("Nothing to change.")
-        if self.tool.package.master != self.tool.current:
-            self.plan = []
-            self.show_rows()
-            raise ValueError("Master changed; refresh before applying metrics.")
+        package = self.tool.package
+        try:
+            if (
+                package.master != self.current
+                or list(package.masters) != self.master_names
+            ):
+                raise ValueError(
+                    "Master changed. Please refresh before applying metrics."
+                )
+            if scan_bounds(package) != self.bounds:
+                raise ValueError(
+                    "Glyph bounds changed. Please refresh before applying metrics."
+                )
+        except ERRORS:
+            self.clear()
+            raise
         title = _shared.label("calculate metrics", [c[0] for c in plan if c[2] != c[3]])
         result = write_font_info(self.tool.package, plan, undo_name=title)
         refresh_error = ""
@@ -321,10 +362,14 @@ class CalculatePanel(_shared.EditPanel):
 
     def compare(self) -> None:
         """The Vertical Metrics Reporter: one read of every open font and master."""
-        reporter = _shared.backends().reporter
         self.report.setPlainText("")
-        report = reporter.native.capture()
-        self.report.setPlainText(reporter.model.render(report))
+        try:
+            reporter = _shared.backends().reporter
+            report = reporter.native.capture()
+            self.report.setPlainText(reporter.model.render(report))
+        except ERRORS as error:
+            self.report_status.setText(str(error))
+            return
         self.report_status.setText(f"{report.fonts} fonts, {len(report.rows)} masters")
 
 

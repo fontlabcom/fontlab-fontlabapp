@@ -212,6 +212,8 @@ def collect(glyphs: Iterable[Any], masters: Iterable[str], planner: Planner) -> 
                 note = Change(plural(len(changes), "anchor"), "", "auto layer, skipped")
                 plan.rows.append((label, note))
                 continue
+            if layer.isLocked and any(change.edit is not None for change in changes):
+                changes = [Change("blocked", "", "", problem="locked layer")]
             plan.rows.extend((label, change) for change in changes)
             blocked = [c.problem for c in changes if c.problem]
             plan.problems.extend(f"{label}: {text}" for text in blocked)
@@ -355,9 +357,15 @@ def unstored(
     return missed
 
 
-def write_checks(work: Work, prepared: list) -> tuple[Callable, Callable, dict]:
+def write_checks(
+    work: Work,
+    prepared: list,
+    *,
+    read_pins: Callable = anchor_points,
+    check: Callable = unstored,
+) -> tuple[Callable, Callable, dict]:
     """Compare pins in their pre-notification frame, including on linked layers."""
-    before = [anchor_points(layer) for _, layer, _ in work]
+    before = [read_pins(layer) for _, layer, _ in work]
     expected = []
     linked = {}
 
@@ -379,7 +387,7 @@ def write_checks(work: Work, prepared: list) -> tuple[Callable, Callable, dict]:
                 dx or snapshot.advance != getattr(layer, "advanceWidth", 0)
             ):
                 linked[glyph.name] = snapshot.formulas
-            missed.extend(unstored([item], [old], dx=dx))
+            missed.extend(check([item], [old], dx=dx))
         return missed
 
     return mutate, read_back, linked

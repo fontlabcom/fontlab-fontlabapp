@@ -54,6 +54,7 @@ class Layer:
     def __init__(self, log, glyph, master, width, anchors, *, auto=False):
         self.log, self.glyph, self.master, self.name = log, glyph, master, master
         self.advanceWidth, self.autoLayer, self.isNull = width, auto, False
+        self.isLocked = False
         self.anchors = [Pin(n, x, y) for n, (x, y) in anchors.items()]
         self.shapes = []
         self.drop = set()  # names FontLab "does not keep" (read-back mismatch)
@@ -71,6 +72,12 @@ class Layer:
 
     def points(self):
         return {p.name: (p.point.x(), p.point.y()) for p in self.anchors}
+
+    def update(self):
+        if getattr(self, "metricsLeft", ""):
+            for pin in self.anchors:
+                pin.point = Point(pin.point.x() + 10, pin.point.y())
+            self.advanceWidth += 10
 
 
 class Glyph:
@@ -137,6 +144,8 @@ class Recorder:
             self.shell.set_status(self.refuse)
             return None
         mutate()
+        for layer in layers:
+            layer.update()
         return SimpleNamespace(
             mismatches=read_back() if read_back else [], pending_note=""
         )
@@ -268,6 +277,10 @@ def test_window_when_opened_then_selection_help_and_one_footer_per_tab(opened):
     ]
     panel.grid.filter_box.setText("bottom")
     shell.apply_button.click()
+    assert "top" not in app.pkg.layer("m", "Regular").points()
+    panel.grid.filter_box.clear()
+    assert panel.apply_button.isEnabled(), app.tool.status
+    assert panel.apply()
     assert app.pkg.layer("m", "Regular").points()["top"] == (400, 700)
 
 
@@ -356,6 +369,7 @@ def test_from_glyph_when_add_mode_then_original_rounded_read_and_one_labelled_un
     assert rows(panel) == [
         ("m", "Regular", ("top", "–", "400, 700")),
         ("m", "Regular", ("bottom", "–", "400, 0")),
+        ("h", "Regular", ("top", "250, 700", "250, 700")),
         ("h", "Regular", ("bottom", "–", "250, 0")),
     ]
     assert (
@@ -407,6 +421,8 @@ def test_from_glyph_when_no_or_unknown_source_then_original_status_and_no_apply(
     assert "No glyph named “zz”" in panel.subtitle.text() and rows(panel) == []
     app.selection.clear()
     type_source(app, "n")
+    assert panel.subtitle.text() == "Anchors go to 2 glyphs: m, h"
+    app.tool.reload()
     assert (
         panel.subtitle.text()
         == "Select the glyphs to receive anchors, then press Refresh."
@@ -425,6 +441,156 @@ def test_apply_when_anchors_changed_after_dry_run_then_refused_press_refresh(ope
     app.pkg.layer("m", "Regular").anchors.append(Pin("extra", 1, 1))
     assert not panel.apply()
     assert app.history.calls == [] and "press Refresh" in app.tool.status
+
+
+def test_apply_when_target_layer_locked_then_refused(opened):
+    app = opened(selection=("m",))
+    app.pkg.layer("m", "Regular").isLocked = True
+    panel = type_source(app, "n")
+    assert "locked" in panel.count.text().lower() and not panel.apply()
+    assert app.history.calls == []
+
+
+@pytest.mark.parametrize("changed", ["font", "master"])
+def test_apply_when_opening_font_or_master_changed_then_refused(opened, changed):
+    app = opened(selection=("m",))
+    panel = type_source(app, "n")
+    if changed == "font":
+        app.shell.package = lambda: Package(identity=99)
+    else:
+        app.pkg.master = "Bold"
+    assert not panel.apply()
+    assert app.history.calls == [] and "press Refresh" in app.tool.status
+
+
+def test_from_glyph_when_options_change_then_original_selection_stays_until_refresh(opened):
+    app = opened(selection=("m",))
+    panel = type_source(app, "n")
+    app.selection.append("h")
+    panel.mode.setCurrentIndex(1)
+    assert {row[0] for row in rows(panel)} == {"m"}
+    app.tool.reload()
+    assert {row[0] for row in rows(panel)} == {"m", "h"}
+
+
+def test_from_glyph_when_target_metadata_changed_then_refused_including_unchanged(opened):
+    pkg = package()
+    pkg.add("same", {"Regular": (500, {"top": (250, 700), "bottom": (250, 0)})})
+    app = opened(pkg, selection=("m", "same"))
+    panel = type_source(app, "n")
+    assert {row[0] for row in rows(panel)} == {"m", "same"}
+    assert not any(work[0].name == "same" for work in panel.dry.work)
+    app.pkg.layer("same", "Regular").anchors[0].appearance = 7
+    assert not panel.apply() and app.history.calls == []
+
+
+def test_from_glyph_when_target_names_repeat_then_last_pin_changes_or_removes(opened):
+    app = opened(selection=("m",))
+    layer = app.pkg.layer("m", "Regular")
+    layer.anchors.extend([Pin("top", 100, 100), Pin("top", 200, 200)])
+    layer.anchors.extend([Pin("extra", 1, 1), Pin("extra", 2, 2)])
+    panel = type_source(app, "n")
+    panel.mode.setCurrentIndex(1)
+    assert panel.apply()
+    assert [pin.point.x() for pin in layer.anchors if pin.name == "top"] == [100, 400]
+    assert [pin.point.x() for pin in layer.anchors if pin.name == "extra"] == [1]
+
+
+def test_from_glyph_when_linked_then_last_pin_moves_and_removes_in_shifted_layer(opened):
+    app = opened(selection=("m",))
+    layer = app.pkg.layer("m", "Regular")
+    layer.metricsLeft = "=H"
+    layer.anchors.extend([Pin("top", 100, 100), Pin("top", 200, 200)])
+    layer.anchors.extend([Pin("extra", 1, 1), Pin("extra", 2, 2)])
+    panel = type_source(app, "n")
+    panel.mode.setCurrentIndex(1)
+    assert panel.apply()
+    assert [pin.point.x() for pin in layer.anchors if pin.name == "top"] == [110, 410]
+    assert [pin.point.x() for pin in layer.anchors if pin.name == "extra"] == [11]
+    assert "m keeps its linked sidebearings (=H)." in app.tool.status
+    assert app.shell.status.toolTip() == "m"
+
+
+def test_mirror_when_linked_then_check_changed_and_untouched_pins(opened):
+    app = opened(selection=("n",))
+    layer = app.pkg.layer("n", "Bold")
+    layer.metricsLeft = "=H"
+    assert app.panels["Between masters"].apply()
+    assert layer.points() == {"top": (310, 700), "bottom": (310, 0)}
+    assert "n keeps its linked sidebearings (=H)." in app.tool.status
+
+
+def test_from_glyph_when_opened_then_completion_matches_substrings(opened):
+    from PySide6 import QtCore
+
+    app = opened()
+    panel = app.panels["From glyph"]
+    assert panel.completion_model.stringList() == ["n", "m", "h"]
+    assert panel.completer.filterMode() == QtCore.Qt.MatchContains
+
+
+def test_from_glyph_when_myanmar_preset_then_both_families_copy_raw_points(opened):
+    pkg = Package()
+    pkg.add("wa", {"Regular": (500, {"top": (10.25, 20.75)}), "Bold": (600, {"top": (11.5, 21.5)})})  # fmt: skip
+    pkg.add("ka", {"Regular": (500, {"bottom": (30.125, 40.875)}), "Bold": (600, {"bottom": (31.25, 41.25)})})  # fmt: skip
+    pkg.add("kha", {"Regular": (500, {}), "Bold": (600, {})})
+    pkg.add("ga", {"Regular": (500, {}), "Bold": (600, {})})
+
+    def setup(transfer):
+        transfer.catalog_rows = lambda: [
+            ("wa", "U+101D", ""),
+            ("ka", "U+1000", ""),
+            ("kha", "U+1001", ""),
+            ("ga", "U+1003", ""),
+        ]
+
+    app = opened(pkg, selection=(), setup=setup)
+    panel = app.panels["From glyph"]
+    panel.myanmar.setChecked(True)
+    assert {row[0] for row in rows(panel)} == {"kha", "ga"}
+    assert panel.apply()
+    assert app.history.calls == [
+        (
+            "Anchor Transfer: copy Myanmar anchors 2 glyphs",
+            ["kha", "ga"],
+            [("kha", "Regular"), ("kha", "Bold"), ("ga", "Regular"), ("ga", "Bold")],
+            False,
+        )
+    ]
+    assert pkg.layer("kha", "Regular").points()["top"] == (10.25, 20.75)
+    assert pkg.layer("ga", "Bold").points()["bottom"] == (31.25, 41.25)
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [
+        [("wa", "U+101D", ""), ("ka", "U+1000", ""), ("same", "U+1001 U+1003", "")],
+        [("wa", "U+101D U+1001", ""), ("ka", "U+1000", "")],
+    ],
+)
+def test_myanmar_routes_when_families_or_source_overlap_then_refused(rows):
+    from fontlabapp.studios.anchor_transfer import transfer
+
+    with pytest.raises(ValueError, match="both bowl families|source glyph"):
+        transfer.route_names(rows)
+
+
+def test_from_glyph_when_more_than_400_rows_then_every_written_row_is_shown(opened):
+    pkg = Package(masters=("Regular",))
+    anchors = {f"a{index}": (index + 1, index + 2) for index in range(401)}
+    pkg.add("source", {"Regular": (500, anchors)})
+    pkg.add("target", {"Regular": (500, {})})
+    app = opened(pkg, selection=("target",))
+    panel = type_source(app, "source")
+    assert len(rows(panel)) == panel.dry.anchors == 401
+
+
+def test_from_glyph_when_filter_hides_rows_then_apply_refused(opened):
+    app = opened(selection=("m",))
+    panel = type_source(app, "n")
+    panel.grid.filter_box.setText("top")
+    assert not panel.apply_button.isEnabled() and not panel.apply()
+    assert app.history.calls == [] and "Clear Filter" in app.tool.status
 
 
 def test_apply_when_read_back_mismatch_then_partly_applied_with_rounding_note(opened):
@@ -609,6 +775,18 @@ def test_csv_when_loaded_then_current_master_half_up_and_one_undo(opened, tmp_pa
     assert app.pkg.layer("m", "Regular").points()["top"] == (11, 20)
 
 
+def test_csv_when_unchanged_glyph_disappears_then_refused(opened, tmp_path):
+    path = tmp_path / "anchors.csv"
+    path.write_text("name,top_x,top_y\nm,10,20\nh,250,700.4\n")
+    app = opened()
+    panel = app.panels["CSV import"]
+    panel.csv_path.setText(str(path))
+    app.tool.reload()
+    del app.pkg.glyphs["h"]
+    assert not panel.apply()
+    assert app.history.calls == [] and "Missing glyphs: h" in app.tool.status
+
+
 def test_csv_when_missing_glyph_or_bad_file_then_original_errors(opened, tmp_path):
     path = tmp_path / "anchors.csv"
     path.write_text("glyph,top_x,top_y\nq,1,2\n")
@@ -678,13 +856,21 @@ def fonts_setup(monkeypatch, snapshot, result=None, error=None):
         transfer._capture = lambda args: snapshot["value"]
 
         class Backend:
-            def copy(self, *args, title=None):
+            def copy(self, *args, title=None, expected=None):
+                assert expected == snapshot["value"]
                 copies.append((args, title))
                 if error is not None:
                     raise error
                 return result
 
         monkeypatch.setattr(transfer.crossfont.native, "Backend", Backend)
+        monkeypatch.setattr(
+            transfer.crossfont.native,
+            "preview_layer",
+            lambda src, dst, options, deadline: transfer.crossfont.model.copy_layer(
+                src.pins, dst.pins, src.width, dst.width, options
+            ),
+        )
 
     def snap(automatic=False, skipped=()):
         return SimpleNamespace(
@@ -739,7 +925,7 @@ def test_fonts_when_two_fonts_then_dry_run_and_one_destination_undo(
     assert "Copied 1 anchors across 1 layers." in app.tool.status
 
 
-def test_fonts_when_same_font_or_changed_or_automatic_then_refused(opened, monkeypatch):
+def test_fonts_when_changed_or_automatic_then_refused(opened, monkeypatch):
     snapshot = {}
     setup, snap, copies = fonts_setup(monkeypatch, snapshot, {})
     snapshot["value"] = snap()
@@ -747,12 +933,6 @@ def test_fonts_when_same_font_or_changed_or_automatic_then_refused(opened, monke
     panel = app.panels["Between fonts"]
     snapshot["value"] = snap(skipped=("Missing layer: x",))
     assert not panel.apply() and "press Refresh" in app.tool.status and copies == []
-    panel.destination_font.setCurrentIndex(0)
-    assert (
-        "Choose two different fonts" in panel.subtitle.text()
-        and not panel.apply_button.isEnabled()
-    )
-    panel.destination_font.setCurrentIndex(1)
     snapshot["value"] = snap(automatic=True)
     app.tool.reload()
     assert (
@@ -793,13 +973,49 @@ def test_fonts_when_options_changed_then_passed_unchanged(opened, monkeypatch):
     )
 
 
-def test_fonts_when_one_or_no_font_then_says_so(opened, monkeypatch):
-    app = opened()
+def test_fonts_when_only_one_font_then_copy_between_masters(opened, monkeypatch):
+    snapshot = {}
+    result = {"anchors": 1, "layers": 1, "skipped": (), "zero_advance": ()}
+    setup, snap, copies = fonts_setup(monkeypatch, snapshot, result)
+    snapshot["value"] = snap()
+    app = opened(setup=setup)
     panel = app.panels["Between fonts"]
-    assert panel.subtitle.text() == "Open two fonts to copy anchors between them."
-    app.transfer.font_rows = lambda: (font(7, "A.vfc"),)
+    app.transfer.font_rows = lambda: (font(7, "A.vfc", ("Regular", "Bold")),)
     app.tool.reload()
-    assert panel.subtitle.text() == "Open a second font to copy anchors into."
+    panel.source_layer.setCurrentIndex(1)
+    panel.destination_layer.setCurrentIndex(2)
+    assert panel.apply_button.isEnabled() and panel.apply()
+    assert copies[0][0][:4] == (7, 7, "Regular", "Bold")
+
+
+def test_fonts_when_relative_zero_width_then_show_absolute_fallback(opened, monkeypatch):
+    from dataclasses import replace
+
+    snapshot = {}
+    setup, snap, _ = fonts_setup(monkeypatch, snapshot)
+    value = snapshot["value"] = snap()
+    name, left, right, src, dst = value.layers[0]
+    value.layers = ((name, left, right, replace(src, width=0), dst),)
+    panel = opened(setup=setup).panels["Between fonts"]
+    panel.location.setCurrentIndex(1)
+    assert "Zero source advance: n/top" in panel.details.toPlainText()
+
+
+def test_fonts_when_no_edits_then_all_skip_details_selectable(opened, monkeypatch):
+    snapshot = {}
+    setup, snap, copies = fonts_setup(monkeypatch, snapshot)
+    skipped = tuple(f"Missing layer: {name}" for name in "ABCDE")
+    snapshot["value"] = snap(skipped=skipped)
+    snapshot["value"].layers = ()
+    app = opened(setup=setup)
+    panel = app.panels["Between fonts"]
+    assert not panel.apply_button.isEnabled() and not copies
+    assert panel.details.isReadOnly() and not panel.details.isHidden()
+    assert panel.details.toPlainText().splitlines() == list(skipped)
+    app.transfer.font_rows = lambda: ()
+    app.tool.reload()
+    assert panel.details.isHidden() and not panel.details.toPlainText()
+    assert "Open a font" in panel.subtitle.text()
 
 
 def test_no_font_when_opened_then_every_tab_says_so(opened):

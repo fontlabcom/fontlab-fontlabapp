@@ -280,7 +280,10 @@ def test_apply_work_when_updates_queued_then_writes_and_discloses(native, capsys
         [(owner, layer, [(node, 1.0, 0.0)])], "Move", NO_FACTS, NodeMover()
     )
     assert node.x == 1.0 and native.pending == [41]
-    assert result["pending_updates"] == (41,) and "8537" in result["pending_note"]
+    assert (
+        result["pending_updates"] == (41,)
+        and "modification dates of" in result["pending_note"]
+    )
     import fontlabapp.core.edit_guards as guards
 
     guards.disclose(result)

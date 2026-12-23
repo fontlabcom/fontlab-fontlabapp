@@ -171,6 +171,11 @@ def test_select_when_native_refuses_then_reason_shown(mods, monkeypatch):
     shell = ui.show()
     shell.snapshot_tabs[0].select()
     assert shell.status.text() == "stale font"
+    monkeypatch.setattr(native, "select", lambda r: ["a"])
+    shell.snapshot_tabs[0].select()
+    shell.tabs.setCurrentIndex(1)
+    shell.tabs.setCurrentIndex(0)
+    assert shell.status.text() == model.summary(report)
 
 
 def test_show_when_no_open_contours_then_select_disabled(mods, monkeypatch):
@@ -238,6 +243,8 @@ def test_table_when_shown_then_rows_red_gaps_click_and_double_click_select(
     assert calls[-1] == ["c"] and shell.status.text() == "Selected 1 glyph."
     tab.table.cellDoubleClicked.emit(1, 0)
     assert calls[-1] == ["b"]
+    tab.refresh()
+    assert tab.chosen_rows() == []
 
 
 def test_native_select_when_names_given_then_only_named_glyphs_are_selected(
@@ -287,3 +294,28 @@ def test_show_when_opened_then_text_pane_hidden_but_populated(mods, monkeypatch)
     tab = ui.show().snapshot_tabs[0]
     assert tab.output.isHidden() and not tab.table.isHidden()
     assert "a\tM1\t#2\t2\t5.0" in tab.output.toPlainText()
+
+
+def test_display_failure_clears_rows_and_disables_selection(mods, monkeypatch):
+    model, native, ui = mods
+    report = model.OpenContoursReport(7, 2, model.scan(FONT, fake_package()))
+    monkeypatch.setattr(native, "capture", lambda: report)
+    shell = ui.show()
+    tab = shell.snapshot_tabs[0]
+    cells = tab.cells
+    reports = []
+    messages = []
+    monkeypatch.setattr(shell, "set_status", messages.append)
+
+    def broken(row):
+        reports.append(tab.report)
+        if row[0] == "b":
+            raise RuntimeError("Display failed")
+        return cells(row)
+
+    monkeypatch.setattr(tab, "cells", broken)
+    shell.refresh_button.click()
+    assert tab.report is None and not tab.select_button.isEnabled()
+    assert tab.table.rowCount() == 0 and not tab.output.toPlainText()
+    assert messages == ["Display failed"] and tab.message == messages[0]
+    assert reports == [None, None]

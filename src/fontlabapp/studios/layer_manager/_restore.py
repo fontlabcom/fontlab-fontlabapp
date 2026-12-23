@@ -270,9 +270,8 @@ def restore(
     kept = 0
     for job in todo if delete else ():
         active = job.glyph.updateActiveLayer(False)
-        shown = _valid(active) and int(active.id) == int(job.backup.id)
-        locked = job.backup.isLocked or (job.mask is not None and job.mask.isLocked)
-        if shown or locked:
+        shown = _valid(active) and ident(active) in (ident(job.backup), ident(job.mask))
+        if shown or mask_api.write_refusal(job.backup, job.mask):
             kept += 1
             continue
         doomed.append((job.glyph, job.backup, str(job.backup.name)))
@@ -364,6 +363,7 @@ class RestorePanel(PlanTab):
             form,
             "Delete backup and mask after restore",
             False,
+            self.contain(self.redraw),
             help="Deletes the restored backup and its mask unless either layer is shown or locked. The master keeps the restored content.",
         )
 
@@ -413,7 +413,7 @@ class RestorePanel(PlanTab):
 
     def key(self, items: list[Job]) -> Any:
         return tuple(self.rows(items)), tuple(
-            (ident(j.backup), ident(j.target), j.moves) for j in items
+            (ident(j.backup), ident(j.target), ident(j.mask), j.moves) for j in items
         )
 
     def ready_items(self, items: list[Job]) -> bool:
@@ -421,8 +421,15 @@ class RestorePanel(PlanTab):
 
     def summary(self, items: list[Job]) -> str:
         todo = [j for j in items if not j.note]
-        return (f"{plural(len(todo), 'glyph')} will get “{get(self.backup.currentText)}” back · cells read now → after"
-                if todo else "Nothing to restore")  # fmt: skip
+        if not todo:
+            return "Nothing to restore"
+        text = f"{plural(len(todo), 'glyph')} will get “{get(self.backup.currentText)}” back · cells read now → after"
+        if get(self.delete_after.isChecked):
+            text += (
+                "\nDeleting a backup also deletes its mask, embedded or separate. "
+                "Backups are kept if shown or locked, or if the backup or mask is protected."
+            )
+        return text
 
     def write(self, items: list[Job]) -> str | None:
         todo = [j for j in items if not j.note]
@@ -435,7 +442,7 @@ class RestorePanel(PlanTab):
         if result["deleted"]:
             text += f" · deleted {plural(result['deleted'], 'layer')}"
         if result["kept"]:
-            text += f" · kept {result['kept']} shown backup(s)"
+            text += f" · kept {result['kept']} shown or protected backup(s)"
         if result["mismatches"]:
             text += " · did not match the preview: " + "; ".join(
                 user_text(message) for message in result["mismatches"][:5]

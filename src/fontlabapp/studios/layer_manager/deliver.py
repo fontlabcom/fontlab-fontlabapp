@@ -19,21 +19,25 @@ Mode "Copy layers from font": ``_from_font``.
 """
 
 import math
-from time import monotonic
 from typing import Any
 
 import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
 
+from fontlabapp.core import linked_metrics as links
+
 from .._kerning import Tool
 from .._kerning_ui import Panel, button, check, label as text_label
-from ._from_font import FromFontPanel
+from ._from_font import FromFontPanel, registered_fonts
 from ._modes import ModesPanel
 from ._shared import (
     Modules,
+    _copy_changes_x,
     apply_editor,
+    displayed_selection,
     hline,
     label as undo_label,
     refusal_text,
+    require_visible,
     user_text,
 )
 
@@ -43,9 +47,7 @@ glyph_copies = Modules("copies")
 glyph_creation = Modules("creation")
 outlines = Modules("outlines")
 scripting = Modules("scripting")
-selection = Modules("selection")
 contour_copy = Modules("contour_copy")
-fl = Modules("fontlab")
 
 
 TITLE, KEY = "Deliver Glyphs", "masters_deliver_glyphs"
@@ -133,7 +135,7 @@ def delivery_plan(
 ) -> list[dict[str, Any]]:
     """List each selected glyph as deliverable or kept; make no font changes."""
 
-    if int(source.fgId) == int(target.fgId):
+    if int(source.id) == int(target.id):
         raise ValueError("Activate a different destination font.")
     if float(source.info.unitsPerEm) != float(target.info.unitsPerEm):
         raise ValueError(
@@ -241,7 +243,7 @@ def deliver(
     """
 
     current = scripting.current_package()
-    if current is None or int(current.fgId) != int(target.fgId):
+    if current is None or int(current.id) != int(target.id):
         raise ValueError("Activate the destination Font window first.")
     # This guard explicitly takes an object id, not a fontpr/workspace font id.
     guards.require_selection_window(int(current.id))
@@ -339,7 +341,6 @@ def deliver(
 
             def check(self, prepared: list[Any]) -> list[str]:
                 errors = []
-                codes = glyph_codes(target)
                 for layer, steps in prepared:
                     for job, removed, shapes, _, metrics in steps:
                         ids = {shape.id for shape in layer.shapes}
@@ -347,14 +348,11 @@ def deliver(
                             shape.id in ids for shape in removed
                         ):
                             errors.append(f"{job['name']}: shapes")
-                        if (
-                            any(
-                                getattr(layer, key) != value
-                                for key, value in metrics.items()
-                            )
-                            or codes.get(job["name"]) != job["unicodes"]
+                        if any(
+                            getattr(layer, key) != value
+                            for key, value in metrics.items()
                         ):
-                            errors.append(f"{job['name']}: metrics or Unicode")
+                            errors.append(f"{job['name']}: metrics")
                         points = next(
                             p
                             for master, _, _, _, p in job["layers"]
@@ -362,9 +360,20 @@ def deliver(
                         )
                         if anchors.anchor_points(layer) != points:
                             errors.append(f"{job['name']}: anchors")
-                return errors + glyph_creation.auto_changes(target, auto_before)
+                return errors
 
-        result = apply_editor(tool, title, work, Delivery(), allow_bases=consent)
+        def verify_delivery() -> list[str]:
+            # Glyph-level invariants must still hold after linked layers settle.
+            codes = glyph_codes(target)
+            return [
+                f"{job['name']}: Unicode"
+                for job in ready
+                if codes.get(job["name"]) != job["unicodes"]
+            ] + glyph_creation.auto_changes(target, auto_before)
+
+        result = apply_editor(
+            tool, title, work, Delivery(), allow_bases=consent, verify=verify_delivery
+        )
         if result is None:
             raise RuntimeError(refusal_text(tool))
         return {
@@ -373,6 +382,7 @@ def deliver(
             "created": len(made.glyphs),
             "glyphs": len(ready),
             "layers": result["layers"],
+            "linked": result["linked"],
             "unicode_changes": [j["name"] for j in ready if j["unicode_changes"]],
         }
     except (ValueError, RuntimeError, TimeoutError) as error:
@@ -449,7 +459,7 @@ class DeliverGlyphsPanel(Panel):
             line,
             "Use selection as source",
             self.contain(self.capture),
-            "Captures the glyphs selected in the current Font window as the source. Then activate a different destination font.",
+            "Uses the selected glyphs as the source. Then activate a different destination font.",
         )
         self.preview_button = button(
             self.widget,
@@ -477,14 +487,16 @@ class DeliverGlyphsPanel(Panel):
             package = self.tool.shell.package()
             if package is None:
                 raise ValueError("Select glyphs in the source font first.")
-            capture = selection.capture(monotonic() + 2.0, names_only=True)
-            self.source_names = list(dict.fromkeys(capture.glyph_names))
+            self.source_names, skipped = displayed_selection(package)
             if not self.source_names:
-                raise ValueError("Select glyphs in the source font, then press Use selection as source.")
-            self.source_id, self.fallback = int(package.fgId), str(package.master)
-            self.subtitle.setText(
-                f"{len(self.source_names)} source glyphs · activate a destination Font window, then Preview"
-            )
+                raise ValueError(
+                    skipped
+                    or "Select glyphs in the source font, then press Use selection as source."
+                )
+            self.source_id, self.fallback = int(package.id), str(package.master)
+            self.status.setText("")
+            text = f"{len(self.source_names)} source glyphs · activate a destination Font window, then Preview"
+            self.subtitle.setText(f"{text} · {skipped}" if skipped else text)
         except (ValueError, RuntimeError, TimeoutError) as error:
             self.subtitle.setText("")
             self.status.setText(user_text(error))
@@ -504,9 +516,10 @@ class DeliverGlyphsPanel(Panel):
         """Require both fonts to remain open and a distinct current target."""
         if self.source_id is None:
             raise ValueError("Select glyphs in the source font, then press Use selection as source.")
-        source = fl.flWorkspace.instance().findPackageId(self.source_id)
+        packages = {int(p.id): p for _, p in registered_fonts().values()}
+        source = packages.get(self.source_id)
         target = scripting.current_package()
-        if source is None or source.isNull or target is None:
+        if source is None or target is None or int(target.id) not in packages:
             raise ValueError("The source or destination font is closed.")
         return target, delivery_plan(source, target, self.source_names, self.fallback,
                                      bool(self.replace_box.isChecked()))  # fmt: skip
@@ -520,7 +533,7 @@ class DeliverGlyphsPanel(Panel):
             f"{name}: {glyph_creation.rebuild_note(owners)}"
             for name, owners in candidates.items()
         ]
-        return (int(target.fgId), tuple(rows), tuple(warnings)), rows, warnings
+        return (int(target.id), tuple(rows), tuple(warnings)), rows, warnings
 
     def preview(self) -> None:
         """Display every master mapping, plus any automatic rebuild warning."""
@@ -548,6 +561,21 @@ class DeliverGlyphsPanel(Panel):
             else []
         )
         count = sum(not job["note"] for job in jobs)
+        note = links.preview(
+            job["name"]
+            for job in jobs
+            if not job["note"]
+            for master, _, _, layer, _ in job["layers"]
+            if links.formulas(layer)
+            and _copy_changes_x(
+                layer,
+                target.findName(job["name"]).findLayer(master)
+                if job["existing"]
+                else None,
+            )
+        )
+        if note:
+            more.append(note)
         self.status.setText("\n".join([
             f"{count} glyph{'s' if count != 1 else ''} to deliver · {len(jobs) - count} kept",
             *warnings[:8], *more]))  # fmt: skip
@@ -558,6 +586,7 @@ class DeliverGlyphsPanel(Panel):
         """Check target and mapping against preview, then write current font."""
         try:
             target, jobs = self.fresh_plan()
+            require_visible(self.grid)
             token, _, _ = self.token(target, jobs)
             if self.preview_token != token:
                 raise ValueError("The delivery changed; click Preview again.")
@@ -567,6 +596,11 @@ class DeliverGlyphsPanel(Panel):
             self.preview()
             text = f"Delivered {result['glyphs']} glyphs in {result['layers']} layers; {result['created']} added." + (
                 " · " + result["pending_note"] if result.get("pending_note") else "")  # fmt: skip
+            linked = result.get("linked", {})
+            links.tooltip(self.status, linked)
+            links.tooltip(self.tool.shell.status, linked)
+            if linked:
+                text += "\n" + links.result(linked)
             self.status.setText(text)
             self.tool.say(text)
         except (ValueError, RuntimeError, TimeoutError) as error:

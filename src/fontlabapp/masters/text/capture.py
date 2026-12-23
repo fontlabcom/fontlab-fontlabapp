@@ -6,7 +6,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 from time import monotonic
-from fontlabapp.anchors.crossfont.capture import fonts
+from fontlabapp import _native
+from fontlabapp.anchors.crossfont.capture import Font
+from fontlabapp.anchors.duplicates.capture import require_main_thread
 from fontlabapp.core.scripting import current_package
 from fontlabapp.masters.text.model import font_maps
 
@@ -28,10 +30,49 @@ class Opening:
 
 def sources(deadline: float, check: Callable) -> tuple:
     """Expose bounded registered carriers without native FontGate mirror reads."""
+    check = _budget(deadline, check)
     check()
-    result = fonts(deadline, checkpoint=check)
+    require_main_thread()
+    native = _native("fontlab")
+    packages = tuple(
+        native.flPackage(item) for item in native.flWorkspace.instance().packages()
+    )
+    opened = {int(font.id): font for font in native.AllFonts()}
+    # fgPackage can allocate backing for an unregistered package.
+    if len(packages) != len(opened):
+        raise ValueError("An open font is no longer registered.")
+    result = []
+    ids = set()
+    for package in packages:
+        check()
+        if (
+            package is None
+            or package.isNull
+            or int(package.id) <= 0
+            or package.id in ids
+        ):
+            raise ValueError("An open font is no longer registered.")
+        ids.add(package.id)
+        font = opened.pop(int(package.fgPackage.id), None)
+        if font is None or int(font.id) <= 0:
+            raise ValueError("An open font is no longer registered.")
+        names = []
+        for glyph in font.glyphs:
+            check()
+            names.append(str(glyph.name))
+        result.append(
+            Font(
+                int(package.id),
+                int(font.id),
+                "",
+                tuple(package.masters),
+                tuple(names),
+                package,
+                font,
+            )
+        )
     check()
-    return result
+    return tuple(result)
 
 
 def _capture(source: Any, check: Callable) -> Opening:
@@ -53,7 +94,7 @@ def _capture(source: Any, check: Callable) -> Opening:
         glyphs.append((name, tuple(codes), int(glyph.id)))
     result = Opening(
         int(package.id),
-        int(package.fgId),
+        source.fg_id,
         str(package.master),
         tuple(masters),
         tuple(glyphs),

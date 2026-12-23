@@ -21,7 +21,7 @@ import fontlabapp.fontui as fontui
 from fontlabapp.qt.help import set_help
 
 from .._kerning_ui import button as _button
-from .._kerning_ui import check, combo, line_edit, number_field, row, spin
+from .._kerning_ui import GlyphTargets, check, combo, line_edit, number_field, row, spin
 from . import APP, model
 from .session import NO_FONT, Row, Studio
 
@@ -90,10 +90,6 @@ def _number(field: Any, label: str) -> float | None:
         raise ValueError(f"{label} must be a number.") from None
 
 
-def _names(text: str) -> list[str]:
-    return [name for name in text.replace("/", " ").replace(",", " ").split() if name]
-
-
 def _change(before: Any, after: Any) -> str:
     return (
         f"{before:g}" if after is None or after == before else f"{before:g} → {after:g}"
@@ -112,6 +108,7 @@ class Tab:
         self.glyphs_field = _field(
             self.widget, glyphs, "Glyphs", "A B /Aacute", GLYPHS_HELP
         )
+        self.targets = GlyphTargets(self.glyphs_field, studio.say)
         _button(
             self.widget,
             glyphs,
@@ -153,7 +150,7 @@ class Tab:
 
     # Shared state ----------------------------------------------------------
     def names(self) -> list[str]:
-        return _names(_text(self.glyphs_field))
+        return self.targets.names()
 
     def every_master(self) -> bool:
         return bool(_get(self.all_masters.isChecked))
@@ -163,7 +160,8 @@ class Tab:
 
     def use_selection(self) -> list[str]:
         names = self.studio.use_selection()
-        self.glyphs_field.setText(" ".join(names))
+        if not self.targets.load(names):
+            return []
         if not names:
             self.studio.say(f"{APP}: {'Select glyphs in the Font window first.'}")
         return names
@@ -378,7 +376,7 @@ class SidebearingsTab(Tab):
             ),
             1,
         )
-        _button(
+        remove = _button(
             self.widget,
             hints,
             "Remove PostScript hints",
@@ -386,6 +384,7 @@ class SidebearingsTab(Tab):
             "Deletes the PostScript hints of the listed glyphs at once, without a "
             "preview, so that their outlines can move. Each layer is one Undo step.",
         )
+        self.targets.writes.append(remove)
         self.layout.addLayout(hints)
 
     def tune_mode(self) -> None:
@@ -424,9 +423,11 @@ class SidebearingsTab(Tab):
 
     def equalize(self) -> bool:
         rule = model.EQUALIZE_RULES[_get(self.rule.currentIndex)][1]
-        return self.run(
-            "equalize sidebearings",
-            lambda n, before, layer, m: model.equalize(before, rule),
+        return self.guard(
+            lambda: self.run(
+                "equalize sidebearings",
+                lambda n, before, layer, m: model.equalize(before, rule),
+            )
         )
 
     def centre_mode(self) -> None:
@@ -456,7 +457,10 @@ class SidebearingsTab(Tab):
         return self.guard(go)
 
     def remove_hints(self) -> int:
-        names = self.names()
+        try:
+            names = self.names()
+        except ValueError:
+            return 0
         removed = self.studio.remove_hints(names, all_masters=self.every_master())
         if removed:
             self.studio.say(
@@ -612,7 +616,8 @@ class ReferenceTab(Tab):
             names = [name for name in self.names() if name != reference]
             if not names:
                 raise ValueError("Choose glyphs other than the reference.")
-            self.glyphs_field.setText(" ".join(names))
+            if not self.targets.load(names):
+                return False
             return self.run(
                 f"copy metrics from {reference} to",
                 self.studio.reference_planner(reference, mode, int(offset)),
@@ -666,8 +671,8 @@ class ReferenceTab(Tab):
         glyph = _text(self.compare_glyph)
         reference = (glyph, _text(self.compare_layer)) if glyph else None
         self.show_rows([])
-        request = (which, reference, mode, self.names())
         try:
+            request = (which, reference, mode, self.names())
             rows = self.studio.comparison(*request, all_masters=True)
         except (ValueError, KeyError) as error:
             self.studio.say(f"{APP}: {error}")

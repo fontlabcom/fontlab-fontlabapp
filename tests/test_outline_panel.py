@@ -477,7 +477,7 @@ def test_panel_when_updates_queued_then_writes_discloses_and_queue_kept(env):
     assert fld.history_events()
     assert (
         panel.last_result["pending_updates"] == (41,)
-        and "8537" in panel.status.text
+        and "modification dates of" in panel.status.text
         and panel.last_result["pending_note"] in panel.status.text
     )
     assert state.native.pending == [41]

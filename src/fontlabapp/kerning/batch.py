@@ -10,8 +10,9 @@ entire batch. No glyph or auto-layer notifications are issued.
 """
 
 import math
-from collections.abc import Mapping
-from dataclasses import dataclass
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field
+from itertools import chain
 from typing import Any
 
 from fontlabapp import _native
@@ -31,6 +32,36 @@ class KerningSnapshot:
     pairs: dict[str, Pairs]
     groups: dict[str, dict[str, tuple[tuple[str, ...], str]]]
     typed: bool = False
+    unresolved: dict[str, Pairs] = field(default_factory=dict)
+
+    def ignored_note(self, masters: Iterable[str]) -> str:
+        """Name ignored native pairs only in the scope of this action."""
+        names = [
+            f"{master}: {_side_text(left)} {_side_text(right)}"
+            for master in masters
+            for left, right in self.unresolved.get(master, {})
+        ]
+        return (
+            " Ignored pairs with missing classes (" + ", ".join(names) + ")."
+            if names
+            else ""
+        )
+
+
+def _split_pairs(values: Pairs, groups: Mapping) -> tuple[Pairs, Pairs]:
+    """Keep dangling native identities for stale checks and readback, outside edit plans."""
+    resolved, unresolved = {}, {}
+    for pair, value in values.items():
+        for side, encoded in enumerate(pair):
+            name, mode = native_side(encoded)
+            if mode == "groupMode" and (
+                name not in groups or side not in MODES.get(groups[name][1], ())
+            ):
+                unresolved[pair] = value
+                break
+        else:
+            resolved[pair] = value
+    return resolved, unresolved
 
 
 def snapshot_kerning(package: Any, *, typed: bool = False) -> KerningSnapshot:
@@ -38,9 +69,9 @@ def snapshot_kerning(package: Any, *, typed: bool = False) -> KerningSnapshot:
     if package is None or current_package(package.id) is None:
         raise ValueError("The original font is no longer current; reopen this tool.")
     masters = tuple(package.masters)
-    pairs, groups = {}, {}
+    pairs, groups, unresolved = {}, {}, {}
     for master in masters:
-        pairs[master] = (
+        values = (
             kerning_pairs(package, master, typed=True)
             if typed
             else kerning_pairs(package, master)
@@ -49,11 +80,14 @@ def snapshot_kerning(package: Any, *, typed: bool = False) -> KerningSnapshot:
             name: (tuple(members), mode)
             for name, (members, mode) in package.kerning(master).groups.items()
         }
+        pairs[master], missing = _split_pairs(values, groups[master])
+        if missing:
+            unresolved[master] = missing
     if current_package(package.id) is None or tuple(package.masters) != masters:
         raise ValueError(
             "Font or masters changed during scan; Refresh before applying."
         )
-    return KerningSnapshot(package.id, masters, pairs, groups, typed)
+    return KerningSnapshot(package.id, masters, pairs, groups, typed, unresolved)
 
 
 def ensure_snapshot(package: Any, expected: KerningSnapshot) -> KerningSnapshot:
@@ -173,9 +207,18 @@ def _stage(package: Any, edits: Edits, before: KerningSnapshot) -> tuple[dict, d
                 desired[master][pair] = _whole(master, pair, value)
     changed = {m: values for m, values in desired.items() if values != before.pairs[m]}
     if changed:
-        for master, values in before.pairs.items():
+        for master, values in chain(before.pairs.items(), before.unresolved.items()):
             for pair, value in values.items():
                 _whole(master, pair, value)
+        for master in changed.keys() & before.unresolved.keys():
+            if any(
+                value == 0 and before.pairs[master].get(pair) != 0
+                for pair, value in changed[master].items()
+            ):
+                raise ValueError(
+                    f"Setting zero would scale unresolved pairs on {master}."
+                    + before.ignored_note([master])
+                )
         # Only masters this batch changes are range-checked (Scriptmix TODO:80);
         # an untouched master's existing extreme value does not block other edits.
         _validate_persistence_range(changed, package.upm)
@@ -278,6 +321,7 @@ def write_kerning(
         wanted.update(desired)
         if (
             after.pairs != wanted
+            or after.unresolved != before.unresolved
             or after.groups != before.groups
             or after.masters != before.masters
             or package.master != active

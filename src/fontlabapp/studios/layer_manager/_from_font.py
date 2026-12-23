@@ -25,7 +25,16 @@ from fontlabapp.qt.help import set_help
 
 from .._kerning import Tool
 from .._kerning_ui import Panel, button, combo, get, line_edit, row as form_row
-from ._shared import Modules, Qt, commit, label as undo_label, refusal_text, user_text
+from ._shared import (
+    Modules,
+    Qt,
+    commit,
+    font_selection,
+    label as undo_label,
+    refusal_text,
+    require_visible,
+    user_text,
+)
 
 anchors = Modules("anchors")
 copies = Modules("contour_copy")
@@ -73,14 +82,12 @@ def collision(
 def registered_fonts() -> dict[int, tuple[str, Any]]:
     """Read registered packages without activating or completing any source font."""
 
-    packages = {
-        int(p.fgId): p
-        for p in (fl.flPackage(item) for item in fl.flWorkspace.instance().packages())
-    }
+    workspace = fl.flWorkspace.instance()
     return {
-        int(f.id): (str(f.path) or f"Font {f.id}", packages[int(f.id)])
+        int(f.id): (str(f.path) or f"Font {f.id}", package)
         for f in fl.AllFonts()
-        if int(f.id) in packages
+        if (package := workspace.findPackageId(int(f.id))) is not None
+        and not package.isNull
     }
 
 
@@ -93,7 +100,7 @@ def resolve(source_id: int, destination_id: int) -> tuple[Any, Any]:
         or source_id not in fonts
         or destination_id not in fonts
         or current is None
-        or int(current.fgId) != destination_id
+        or current.id != fonts[destination_id][1].id
     ):
         raise ValueError(
             "Keep both fonts open and the destination current; choose another source."
@@ -642,13 +649,16 @@ class FromFontPanel(Panel):
         if package is None:
             raise ValueError("Open a destination font first.")
         guards.require_selection_window(int(package.id))
-        destination_id = int(package.fgId)
-        names = scripting.names_font_window_selection(
-            expected_fg_id=destination_id, deadline=monotonic() + 3
+        fonts = registered_fonts()
+        destination_id = next(
+            (key for key, (_, item) in fonts.items() if item.id == package.id), None
         )
+        if destination_id is None:
+            raise ValueError("Open a registered destination font first.")
+        names = font_selection(package, monotonic() + 3)
         source_fonts = [
             (identity, label)
-            for identity, (label, _) in registered_fonts().items()
+            for identity, (label, _) in fonts.items()
             if identity != destination_id
         ]
         master = str(package.master)
@@ -708,6 +718,7 @@ class FromFontPanel(Panel):
     def copy_rows(self) -> None:
         if self.plan_data is None:
             raise ValueError("Preview first.")
+        require_visible(self.grid)
         try:
             names = [r["name"] for r in self.plan_data["rows"] if not r["note"]]
             result = apply_plan(self.tool, self.plan_data, bool(self.confirm_box.isChecked()),

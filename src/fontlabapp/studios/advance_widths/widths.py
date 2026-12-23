@@ -215,7 +215,13 @@ def survey(
     glyphs: list[Any], masters: list[str], planner: Any, facts: Any
 ) -> list[Any]:
     """``metrics.panel.model.survey``: one ``Entry`` per glyph and master, with skip notes."""
-    return metrics_panel.survey(glyphs, masters, planner, facts=facts)
+
+    def unlocked(layer: Any, master: str) -> Any:
+        if layer.isLocked:
+            return "locked layer (skipped)"
+        return planner(layer, master)
+
+    return metrics_panel.survey(glyphs, masters, unlocked, facts=facts)
 
 
 def pending(entries: list[Any]) -> list[Any]:
@@ -269,7 +275,7 @@ def live_fingerprint(package: Any, entries: list[Any]) -> tuple | None:
             if glyph is None or glyph.isNull
             else metrics_panel.master_layers(glyph, [entry.master]).get(entry.master)
         )
-        if layer is None or metrics_panel.has_metrics_link(layer):
+        if layer is None or layer.isLocked or metrics_panel.has_metrics_link(layer):
             return None
         if layer is not entry.layer:
             native_id = getattr(layer, "id", None)

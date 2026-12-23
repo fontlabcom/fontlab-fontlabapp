@@ -11,21 +11,24 @@ _IDENTITY = (1, 0, 0, 1, 0, 0)
 _MATRIX_TOLERANCE = 1e-6
 
 
-def formulas(layer: Any) -> tuple[str, ...]:
-    """Nonempty metric expressions, in left, right, width order."""
-    return tuple(
-        value
-        for field in LINK_FIELDS
-        if (value := str(getattr(layer, field, "") or "").strip())
-    )
+def formulas(layer: Any, *, keep_slots: bool = False) -> tuple[str, ...]:
+    """Keep left, right and width distinct for verification, omit empty slots for display."""
+    values = tuple(str(getattr(layer, field, "") or "").strip() for field in LINK_FIELDS)
+    if keep_slots and any(values):
+        return values
+    return tuple(filter(None, values))
 
 
 class _Geometry(NamedTuple):
-    formulas: tuple[str, ...]
+    fields: tuple[str, ...]
     structure: tuple
     points: tuple
     components: tuple
     advance: float
+
+    @property
+    def formulas(self) -> tuple[str, ...]:
+        return tuple(filter(None, self.fields))
 
 
 def _matrix(item: Any) -> tuple:
@@ -61,10 +64,10 @@ def planned(
     anchors: Iterable[Any] | None = None,
 ) -> _Geometry | None:
     """Use planned local node positions and component placements when available."""
-    expressions = getattr(layer, "formulas", None)
-    if expressions is None:
-        expressions = formulas(layer)
-    if not expressions:
+    fields = getattr(layer, "formulas", None)
+    if fields is None:
+        fields = formulas(layer, keep_slots=True)
+    if not fields:
         return None
     positions = {id(n): (x, y, smooth) for n, x, y, smooth in moves}
     matrices = {id(shape): matrix for shape, matrix in placed}
@@ -123,9 +126,7 @@ def planned(
         structure.append(("anchor", name))
         points.append((x, y))
     advance = getattr(layer, "advanceWidth", getattr(layer, "advance", 0))
-    return _Geometry(
-        expressions, tuple(structure), tuple(points), tuple(components), float(advance)
-    )
+    return _Geometry(fields, tuple(structure), tuple(points), tuple(components), float(advance))
 
 
 def shift(
@@ -140,7 +141,7 @@ def shift(
     after = capture(actual)
     if (
         after is None
-        or before.formulas != after.formulas
+        or before.fields != after.fields
         or before.structure != after.structure
     ):
         raise ValueError("The linked layer structure or metrics links changed.")
@@ -175,6 +176,11 @@ def shift(
     return low + (high - low) / 2
 
 
+def for_work(work: Iterable) -> dict[str, tuple[str, ...]]:
+    """Include every linked target in the result, even if only its advance changed."""
+    return {glyph.name: f for glyph, layer, _ in work if (f := formulas(layer))}
+
+
 def preview(names: Iterable[str]) -> str:
     glyphs = ", ".join(dict.fromkeys(names))
     return f"Linked sidebearings stay as they are: {glyphs}." if glyphs else ""
@@ -185,7 +191,7 @@ def result(linked: Mapping[str, tuple[str, ...]]) -> str:
         return ""
     if len(linked) == 1:
         name, expressions = next(iter(linked.items()))
-        return f"{name} keeps its linked sidebearings ({', '.join(expressions)})."
+        return f"{name} keeps its linked sidebearings ({', '.join(filter(None, expressions))})."
     return f"{len(linked)} glyphs keep their linked sidebearings."
 
 

@@ -590,7 +590,8 @@ def test_show_when_built_then_three_tabs(ss):
 
 def test_transform_tab_when_preview_then_ghost_and_apply_labelled(ss):
     t = tab(ss, 0)
-    t.glyphs_field.setText("A")
+    replace_text(t.glyphs_field, "A")
+    assert t.targets.original is None
     t.scale_x.setValue(150)
     t.origin.setCurrentIndex(2)
     click(t, "Preview transform")
@@ -622,7 +623,8 @@ def test_transform_tab_when_hinted_then_refused_then_opt_in(ss):
 
 def test_slant_tab_when_italic_and_smart_then_labelled_steps(ss):
     t = tab(ss, 1)
-    t.glyphs_field.setText("A")
+    replace_text(t.glyphs_field, "A")
+    assert t.targets.original is None
     t.refresh()
     assert t.italic.text() == "Italic angle (-12°)" and t.italic.isEnabled()
     t.italic.click()
@@ -647,7 +649,8 @@ def test_slant_tab_when_italic_and_smart_then_labelled_steps(ss):
 
 def test_rotate_tab_when_presets_and_reflections_then_selection_moves(ss):
     t = tab(ss, 2)
-    t.glyphs_field.setText("A")
+    replace_text(t.glyphs_field, "A")
+    assert t.targets.original is None
     click(t, "Preview rotation")
     assert ss.commits == [] and overlays(ss)[-1] is not None
     click(t, "Rotate")
@@ -664,7 +667,8 @@ def test_rotate_tab_when_presets_and_reflections_then_selection_moves(ss):
 
 def test_tabs_when_master_row_selection_and_hints_then_follow(ss):
     t = tab(ss, 0)
-    t.glyphs_field.setText("A")
+    replace_text(t.glyphs_field, "A")
+    assert t.targets.original is None
     t.master_box.setCurrentIndex(1)
     assert ss.studio.master == "Bold" and ("load", "A", "Bold") in ss.preview.calls
     t.row_chosen("O", "Regular")
@@ -824,7 +828,7 @@ def test_apply_when_link_repositions_whole_layer_then_success(action):
 
 
 @pytest.mark.parametrize(
-    "fault", ["node", "vertical", "unlinked", "anchor", "component"]
+    "fault", ["node", "vertical", "unlinked", "changed_side", "anchor", "component"]
 )
 def test_apply_when_shift_not_explained_by_link_then_failure(fault):
     s = studio()
@@ -838,6 +842,8 @@ def test_apply_when_shift_not_explained_by_link_then_failure(fault):
         update()
         if fault == "unlinked":
             layer.metricsLeft = ""
+        elif fault == "changed_side":
+            layer.metricsLeft, layer.metricsRight = "", "=H"
         elif fault == "node":
             layer.nodes()[1].x += 2
         elif fault == "vertical":

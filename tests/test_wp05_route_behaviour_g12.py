@@ -1169,7 +1169,7 @@ def test_refusals_when_queued_or_auto_then_no_history(title: str, world: Any) ->
     assert world.notifications() and world.pending == [44]
     assert (
         panel.last_result["pending_updates"] == (44,)
-        and "8537" in panel.status.text
+        and "modification dates of" in panel.status.text
         and panel.last_result["pending_note"] in panel.status.text
     )
     world.events.clear()

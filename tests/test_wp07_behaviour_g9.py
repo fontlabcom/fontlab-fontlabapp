@@ -679,9 +679,8 @@ class Package:
         masters: tuple[str, ...] = ("Light", "Bold"),
         ident: int = 7,
     ) -> None:
-        self.id, self.fgId, self.masters, self.master = (
+        self.id, self.masters, self.master = (
             ident,
-            ident + 7000,
             list(masters),
             masters[0],
         )
@@ -933,7 +932,6 @@ def world(native_world: Any, monkeypatch: pytest.MonkeyPatch) -> Any:
 
     def require_window(ident: int) -> None:
         assert ident == state.package.id
-        assert ident != state.package.fgId
         state.selection_window_ids.append(ident)
 
     monkeypatch.setattr(
@@ -982,7 +980,7 @@ def seed(world: Any) -> tuple[Any, Any, Any]:
     package.mastersContainer = lambda: package._masters
     package.checkInitHistoryState = lambda index: fakes.LOG.append(("init", "package"))
     glyph.metricsLeft = glyph.metricsRight = glyph.metricsWidth = ""
-    world.fonts[package.fgId] = package
+    world.fonts[package.id] = package
     return package, glyph, shape
 
 
@@ -997,7 +995,7 @@ def test_style_write_uses_real_history_and_package_value_list(world: Any) -> Non
     ]
     expected = tool.instance_state(package.instances)
     plan = tool.link_plan(package.instances)
-    assert tool.apply_links(package.fgId, expected, plan) == 2
+    assert tool.apply_links(package.id, expected, plan) == 2
     assert [(i.sgn, i.slv) for i in package.instances] == [
         ("Family", 0),
         ("Family", 2),
@@ -1007,8 +1005,7 @@ def test_style_write_uses_real_history_and_package_value_list(world: Any) -> Non
     assert world.history == [("Style Linker", [package, package._masters])] * 2
     assert ("init", "package") in fakes.LOG
     assert (
-        tool.apply_links(package.fgId, tool.instance_state(package.instances), plan)
-        == 0
+        tool.apply_links(package.id, tool.instance_state(package.instances), plan) == 0
     )
     assert len(world.history) == 2
 
@@ -1025,20 +1022,22 @@ def test_style_write_refuses_stale_switched_and_pending(world: Any) -> None:
     values[1].sgn = "changed"
     package.instances = values
     with pytest.raises(ValueError, match="Instances changed"):
-        tool.apply_links(package.fgId, expected, plan)
+        tool.apply_links(package.id, expected, plan)
     world.updates.append(1)
     report = []
     tool.apply_links(
-        package.fgId, tool.instance_state(package.instances), plan, report=report
+        package.id, tool.instance_state(package.instances), plan, report=report
     )
-    assert world.updates == [1] and world.history and "8537" in report[0]
+    assert (
+        world.updates == [1] and world.history and "modification dates of" in report[0]
+    )
 
 
 def target_font(world: Any) -> Any:
     package = fakes.Package([], ("Light", "Black"), 100)
     package.fgPackage = []
     package.info = NS(familyName="Destination", unitsPerEm=1000)
-    world.fonts[package.fgId] = package
+    world.fonts[package.id] = package
     return package
 
 
@@ -1127,9 +1126,7 @@ def test_style_keeps_automatic_base_groups_instead_of_guessing_family(
     assert "automatic" in rows[1][-1]
     assert tool.link_plan(package.instances) == []
     package.info.familyName = "Different from instance tfn"
-    assert (
-        tool.apply_links(package.fgId, tool.instance_state(package.instances), []) == 0
-    )
+    assert tool.apply_links(package.id, tool.instance_state(package.instances), []) == 0
     assert not world.history
 
 
@@ -1147,7 +1144,7 @@ def test_style_empty_tsn_is_visible_and_per_instance_family_is_retained(
     assert "missing typographic style" in rows[2][-1]
     assert (
         tool.apply_links(
-            package.fgId,
+            package.id,
             tool.instance_state(package.instances),
             tool.link_plan(package.instances),
         )
@@ -1171,7 +1168,7 @@ def test_style_notifies_before_and_after_instance_assignment(
     monkeypatch.setattr(world.native.flItems, "notifyChangesApplied", notify)
     tool = load("Style Linker")
     tool.apply_links(
-        package.fgId,
+        package.id,
         tool.instance_state(package.instances),
         tool.link_plan(package.instances),
     )
@@ -1196,7 +1193,7 @@ def test_style_failure_retains_original_values_and_finishes_notifications(
         RuntimeError,
         match=r"instance setter failed.*Some changes may remain\. Use Edit > Undo\.",
     ):
-        tool.apply_links(package.fgId, before, proposals)
+        tool.apply_links(package.id, before, proposals)
     assert tool.instance_state(package.instances) == before
     assert (
         world.history == [("Style Linker", [package, package.mastersContainer()])] * 2

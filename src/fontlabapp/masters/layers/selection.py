@@ -17,6 +17,7 @@ from fontlabapp.qt.safe import qt_list
 from fontlabapp.core.scripting import (
     _require_selection_window,
     editable_layer,
+    font_id,
     names_font_window_selection,
     presented_layer,
 )
@@ -125,7 +126,7 @@ def _occurrence(
 def _font_rows(document: _Document, deadline: float) -> tuple[LayerOccurrence, ...]:
     package, rows = document.package, []
     names = names_font_window_selection(
-        expected_fg_id=int(package.fgId), deadline=deadline
+        expected_fg_id=font_id(package), deadline=deadline
     )
     for index, name in enumerate(names):
         _check(deadline)

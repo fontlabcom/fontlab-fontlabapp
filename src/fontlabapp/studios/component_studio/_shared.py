@@ -30,7 +30,7 @@ from .._kerning_ui import label as text_label
 
 APP = "Component Studio"
 STALE = "The glyphs changed since the preview. Press Refresh."
-MAX_ROWS = 400
+MAX_ROWS = 500
 SHOWN_NAMES = 8
 
 
@@ -79,17 +79,15 @@ def fingerprint(plan: Any) -> tuple:
     return rows, work
 
 
-def linked_targets(editor: Any, work: list) -> dict[str, tuple[str, ...]]:
+def _linked_targets(editor: Any, work: list, *, preview: bool = False) -> dict[str, tuple[str, ...]]:
     """Replacing a base can change the ink bounds even at the same offset."""
     from .replace import ReplaceEditor
 
     writer = backends().components
-    if isinstance(editor, writer.MoveEditor):
+    if preview and isinstance(editor, writer.MoveEditor):
         return writer.linked_offsets(work)
-    if isinstance(editor, ReplaceEditor):
-        return {
-            g.name: values for g, layer, _ in work if (values := links.formulas(layer))
-        }
+    if isinstance(editor, (writer.MoveEditor, ReplaceEditor)):
+        return links.for_work(work)
     return {}
 
 
@@ -108,11 +106,11 @@ def write(tool: Tool, title: str, work: list, editor: Any) -> dict | None:
     prepared = [(layer, editor.prepare(layer, edits)) for _, layer, edits in work]
     retain = [item for _, steps in prepared for item in editor.retain(steps)]
 
-    linked = linked_targets(editor, work)
+    linked = _linked_targets(editor, work)
     mutate, read_back = writer.write_checks(
         editor,
         prepared,
-        linked_geometry=bool(linked) or isinstance(editor, writer.MoveEditor),
+        linked_geometry=bool(linked),
     )
     committed = tool.shell.history(title, glyphs, mutate, layers=layers, retain=retain,
                                    read_back=read_back)  # fmt: skip
@@ -163,13 +161,13 @@ class ComponentPanel(Panel):
         set_help(
             self.grid.filter_box,
             "Filter",
-            "Find rows by glyph, master or value. Hidden rows still count when you apply changes.",
+            "Find rows by glyph, master or value. Clear the filter before applying changes.",
         )
         set_help(
             self.grid.view,
             "Component changes",
             self.TABLE_HELP + " Choose a row to preview its glyph and master. "
-            f"Changes apply to all eligible rows, even those beyond the first {MAX_ROWS} shown.",
+            f"Apply is available when every eligible row fits in the {MAX_ROWS}-row preview.",
         )
         self.count = text_label(self.widget, self.layout)
         self.apply_button = button(
@@ -177,6 +175,7 @@ class ComponentPanel(Panel):
         )
         self.footer_twins = [self.apply_button]
         self.apply_button.setEnabled(False)
+        self.grid.filter_box.textChanged.connect(self.contain(self.filter_changed))
         self.plan = backends().components.Plan()
         self.problem = ""
         self.shown: tuple = ((), ())
@@ -219,6 +218,24 @@ class ComponentPanel(Panel):
 
     def can_apply(self) -> bool:
         return bool(get(self.apply_button.isEnabled))
+
+    def preview_problem(self, row_count: int) -> str:
+        if row_count > MAX_ROWS:
+            return (
+                f"{row_count} rows exceed the {MAX_ROWS}-row preview. "
+                "Narrow the glyph selection before applying changes."
+            )
+        if str(get(self.grid.filter_box.text)).strip():
+            return "Clear the table filter before applying changes."
+        return ""
+
+    def filter_changed(self, *args: Any) -> None:
+        if not self.ready:
+            return
+        problem = self.preview_problem(len(self.plan.rows))
+        self.apply_button.setEnabled(bool(self.plan.work) and not self.problem and not problem)
+        if self.glyphs:
+            self.count.setText(self.status_text(self.plan, problem))
 
     def glyph_names(self) -> list[str]:
         """Glyphs the tab works on: the Font window selection."""
@@ -321,15 +338,16 @@ class ComponentPanel(Panel):
             plan, problem = self.make_plan(self.package, self.glyphs, self.facts)
         self.plan, self.problem, self.shown = plan, problem, fingerprint(plan)
         self.fill(plan)
-        self.apply_button.setEnabled(bool(plan.work) and not problem)
-        self.count.setText((problem or self.status_text(plan)) if self.glyphs else "")
+        preview_problem = self.preview_problem(len(plan.rows))
+        self.apply_button.setEnabled(bool(plan.work) and not problem and not preview_problem)
+        self.count.setText(self.status_text(plan, preview_problem) if self.glyphs else "")
 
-    def status_text(self, plan: Any) -> str:
-        text = self.summary(plan)
-        if len(plan.rows) > MAX_ROWS:
-            text += f" · table shows the first {MAX_ROWS}"
+    def status_text(self, plan: Any, preview_problem: str = "") -> str:
+        if self.problem:
+            return preview_problem or self.problem
+        text = preview_problem or self.summary(plan)
         if plan.work and (
-            note := links.preview(linked_targets(self.editor(), plan.work))
+            note := links.preview(_linked_targets(self.editor(), plan.work, preview=True))
         ):
             text += "\n" + note
         return text
@@ -373,6 +391,8 @@ class ComponentPanel(Panel):
         plan, problem = self.make_plan(package, glyphs, facts)
         if problem:
             raise ValueError(problem)
+        if preview_problem := self.preview_problem(len(plan.rows)):
+            raise ValueError(preview_problem)
         if fingerprint(plan) != self.shown:
             raise ValueError(STALE)
         if not plan.work:

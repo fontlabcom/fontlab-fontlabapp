@@ -79,13 +79,11 @@ def plan(
         for layer in glyph.layers:
             if not is_empty_auxiliary(layer, masters):
                 continue
-            mask = layer.getMaskLayer(False)
-            if int(layer.id) == shown:
+            mask = mask_api.separate(layer)
+            if int(layer.id) == shown or (mask is not None and int(mask.id) == shown):
                 skipped.append(f"{glyph.name}/{layer.name}: shown layer")
-            elif layer.isLocked or (
-                mask is not None and not mask.isNull and mask.isLocked
-            ):
-                skipped.append(f"{glyph.name}/{layer.name}: locked layer")
+            elif problem := mask_api.write_refusal(layer, mask):
+                skipped.append(f"{glyph.name}/{layer.name}: {problem} layer")
             else:
                 jobs.append((glyph, layer))
     return jobs, skipped
@@ -172,7 +170,7 @@ def skipped_row(text: str) -> tuple[str, None, tuple[str, str]]:
 class EmptyPanel(PlanTab):
     """The original's run as a dry-run list: empty layers to delete, skipped ones kept."""
 
-    ACTION = "Delete Empty Layers"
+    ACTION = "Delete empty layers"
     APPLY_HELP = (
         "Deletes the listed empty auxiliary layers from the selected glyphs as one Undo step. "
         "Master, shown, locked and other protected layers are kept."

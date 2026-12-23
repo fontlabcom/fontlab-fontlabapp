@@ -17,6 +17,7 @@ import io
 import pathlib
 import unicodedata
 from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
 from typing import Any
 
 from .._records import Catalogue
@@ -24,7 +25,8 @@ from .blocks import BLOCKS
 
 # Font Overview ----------------------------------------------------------------
 OVERVIEW_STATUS = (
-    "Composites: a component on any master. Empty: no contours and no components."
+    "Composites: a component on any master. "
+    "Empty: no contours and no components on the current master."
 )
 METRIC_COLUMNS = ("Master", "Ascender", "Caps", "x-height", "Descender", "Kern pairs")
 
@@ -75,8 +77,17 @@ HUES = [
 ]
 
 
+@dataclass(frozen=True)
+class AuditCatalogue(Catalogue):
+    """Label Statistics reads FontGate marks, Overview counts package marks."""
+
+    labels: tuple[tuple[str, int], ...]
+
+
 def font_labels(cat: Catalogue) -> list[tuple[str, int]]:
     """``[(glyph name, mark)]`` in font order (every glyph, as ``CurrentFont().glyphs``)."""
+    if isinstance(cat, AuditCatalogue):
+        return list(cat.labels)
     return [(r.name, r.mark) for r in cat.records]
 
 

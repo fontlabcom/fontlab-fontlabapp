@@ -8,9 +8,9 @@ planner turns those pins (plus the layer's ink box and advance) into
 ``problem`` is shown and refused. Edits are ``("set", name, (x, y))`` (add the
 anchor or move the only anchor of that name), ``("remove", index)`` and
 ``("rename", index, new)`` where ``index`` is the pin's place in the snapshot.
-``verify`` compares the stored anchors with the planned result within
-``TOLERANCE`` and names every sub-unit move that FontLab rounded to no change
-(Scriptmix TODO:78), so the studio reports it instead of claiming success.
+``verify`` compares every changed coordinate with the stored anchors and
+names sub-unit moves that FontLab rounded to no change, so the studio reports
+them instead of claiming success.
 Why: The planners reproduce the Scriptmix ``Scripts/Anchors`` tools; keeping
 them free of Qt and FontLab makes every rule unit-testable.
 Used by ``fontlabapp.studios.anchor_studio.session`` and ``.tabs``.
@@ -24,7 +24,6 @@ from time import monotonic
 from typing import Any, NamedTuple
 
 EPSILON = 1e-6
-TOLERANCE = 0.5
 STACK_DISTANCE = 1.0
 OPTICAL_BUDGET = 1.5
 MAX_COLUMNS = 512
@@ -129,9 +128,13 @@ def subject(names: Sequence[str]) -> str:
 
 
 def parse_names(text: str) -> list[str]:
-    """Anchor names typed with commas, semicolons or spaces, in order, once each."""
+    """Anchor names typed with commas or semicolons, in order, once each."""
     return list(
-        dict.fromkeys(part for part in re.split(r"[,;\s]+", text or "") if part)
+        dict.fromkeys(
+            part.strip()
+            for part in re.split(r"[,;]", text or "")
+            if part.strip()
+        )
     )
 
 
@@ -175,19 +178,26 @@ def setter(pins: Sequence[Pin], name: str, x: float, y: float) -> Change | None:
 
 def _sets(pins: Sequence[Pin], names: Sequence[str], targets: Callable[[Pin | None, str], tuple[float, float] | None],
           *, add: bool = False) -> list[Change]:  # fmt: skip
-    clash = duplicated(pins, names)
-    if clash:
-        return refusal(clash)
     changes = []
+    clashes = []
     for name in names:
-        old = next((pin for pin in pins if pin.name == name), None)
+        old_pins = [pin for pin in pins if pin.name == name]
+        old = old_pins[0] if old_pins else None
         if old is None and not add:
+            continue
+        if len(old_pins) > 1:
+            if any(
+                (spot := targets(pin, name)) is not None
+                and (abs(pin.x - spot[0]) > EPSILON or abs(pin.y - spot[1]) > EPSILON)
+                for pin in old_pins
+            ):
+                clashes.append(name)
             continue
         target = targets(old, name)
         change = None if target is None else setter(pins, name, *target)
         if change is not None:
             changes.append(change)
-    return changes
+    return refusal(clashes) if clashes else changes
 
 
 # Place -------------------------------------------------------------------
@@ -384,17 +394,13 @@ def rename_changes(facts: Facts, rename: Callable[[str], str]) -> list[Change]:
     plans = [(index, pin.name, rename(pin.name)) for index, pin in enumerate(pins)]
     moved = [(index, old, new) for index, old, new in plans if new != old]
     kept = Counter(new for _, old, new in plans)
-    staying = {
-        pin.name
-        for index, pin in enumerate(pins)
-        if all(index != i for i, _, _ in moved)
-    }
+    existing = {pin.name for pin in pins}
     changes = []
     for index, old, new in moved:
         problem = ""
         if not new:
             problem = "the new name is empty"
-        elif new in staying:
+        elif new in existing:
             problem = f"{new} is already used on this layer"
         elif kept[new] > 1:
             problem = f"several anchors would become {new}"
@@ -510,7 +516,7 @@ def expected(pins: Sequence[Pin], edits: Sequence[Edit]) -> list[Pin]:
 def verify(
     where: str, before: Sequence[Pin], edits: Sequence[Edit], stored: Sequence[Pin]
 ) -> list[str]:
-    """Problems after a write: missing/extra names, moves beyond ``TOLERANCE`` and swallowed moves.
+    """Problems after a write: missing/extra names and any unstored changed coordinate.
 
     For a "set" only a changed coordinate is checked (FontLab may round an
     untouched one). A move that FontLab rounded back to the old value is a
@@ -542,7 +548,7 @@ def verify(
                 problems.append(
                     f"{where}: {name} {axis} move {fmt(start)} → {fmt(new[index])} rounded to no change"
                 )
-            elif abs(value - new[index]) > TOLERANCE:
+            elif abs(value - new[index]) > EPSILON:
                 problems.append(
                     f"{where}: {name} {axis} {fmt(value)}, expected {fmt(new[index])}"
                 )
@@ -611,7 +617,7 @@ def extremes(points: Sequence[tuple[float, float]]) -> str:
 
 
 __all__ = [
-    "APPEARANCE", "BOUNDS_ANCHORS", "METRICS", "REFERENCES", "TOLERANCE",
+    "APPEARANCE", "BOUNDS_ANCHORS", "METRICS", "REFERENCES",
     "Change", "Facts", "Overlay", "Pin", "bounds_changes", "census", "centre_changes",
     "delete_changes", "duplicate_changes", "estimate_rings", "expected", "findings",
     "metric_value", "opposite_changes", "optical_changes", "rename_changes", "renamer",

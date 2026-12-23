@@ -2,6 +2,26 @@
 this_file: WORK.md
 ---
 
+## 2026-12-23 — Issue 280, T25m merge with issue280
+
+Resolved the eight conflicted files in the worktree and left the index untouched. Both logs follow. The API map matches the integration version byte for byte, pending regeneration.
+
+- Cross-font copying keeps the checked preview and separate linked geometry snapshots. Both last-pin and ordinary anchor transfers check the final positions in the planned coordinate system. Anchor Studio uses the merged verifier’s precision and reports counts, automatic layers, locks and links together. Advance Widths refuses locked or linked targets.
+- Component Studio and Mark Attachment keep filter warnings first. A vertical-only move can still report a linked advance change after Apply. Layer Manager’s Twins and Deliver Glyphs now use the shared read-back. Delivery also checks Unicode and automatic glyphs after the update.
+- The final focused run passed 1,336 tests with 16 skips. It included regressions for a formula moving between fields, which now fails even when the displayed expression is identical.
+- One full `./test.sh -q` run recorded 17,854 passes, 22 skips, 123 failures and 8 errors. I changed the formula helper during the run, so some tests loaded the new caller with the previous helper. A fresh process repeated every one of the 120 failures outside `../../baseline-app-failures.txt`. Of these, 119 passed. The only remaining extra failure is the integration map’s missing `fontlabapp.core.linked_metrics` entry. Three failures and all eight errors matched baseline IDs. The baseline API names check currently reports the missing `anchors.writer.write_checks` export in the map.
+- The test runner created a temporary editable environment in the designated UV cache despite selecting the existing environment. Removed that temporary environment after the run. No FontLab session or Git writes.
+
+<details>
+<summary>T25m files — 12 source files, 7 tests and 2 documentation files</summary>
+
+- `src/fontlabapp/` — `anchors/crossfont/native.py`, `anchors/writer.py`, `core/linked_metrics.py`
+- `src/fontlabapp/studios/` — `advance_widths/widths.py`, `anchor_studio/session.py`, `anchor_transfer/transfer.py`, `component_studio/_shared.py`, `layer_manager/_shared.py`, `layer_manager/deliver.py`, `layer_manager/twins.py`, `mark_attachment/_shared.py`, `transform_studio/native.py`
+- `tests/` — `test_linked_metrics.py`, `test_studio_anchor_studio.py`, `test_studio_anchor_transfer.py`, `test_studio_component_studio.py`, `test_studio_layer_manager.py`, `test_studio_mark_attachment.py`, `test_studio_transform_studio.py`
+- `WORK.md` and `src_docs/md/guides/api-map.md`
+
+</details>
+
 ## 2026-12-23 — Issue 280, T25 linked sidebearings
 
 - `src/fontlabapp/core/linked_metrics.py` reads the three metric links and checks the planned geometry in glyph coordinates. Its `shift` function allows a finite advance change and a single horizontal translation shared by nodes, anchors and components within the caller's tolerance. Structure, vertical position and the other component matrix fields remain checked. Unlinked layers keep their existing checks. Direct spacing edits retain their linked-target safeguards.
@@ -53,6 +73,128 @@ this_file: WORK.md
 - `WORK.md`
 
 </details>
+
+## 2026-12-23 — Issue 280, T23 kerning and edit notices
+
+1. TMetrics shows the missing-class count and lists the pairs in a tooltip.
+   Standalone and embedded previews keep good kerning. Older Fontport keeps
+   its previous behaviour. A separate offline check used Fontport f23f9f2’s
+   reader and writer on a fake native package. Changing and deleting A V
+   preserved all three unresolved records.
+2. Round, Scale, Clamp, Remove small and Copy masters plan changes from
+   resolved pairs. They report the skipped names. Replace keeps a valid
+   target pair if its source counterpart is unreadable. Stale checks and
+   readback include the broken records. An edit requiring a missing class
+   or a new explicit zero that would scale unresolved pairs stops before
+   history starts.
+3. The date notice now gives the count of other glyphs. The issue number
+   remains in a code comment. Updated the assertions in 26 App test files.
+
+Tests failed before each fix. On Python 3.11 the expanded kerning, preview
+and package-boundary suites passed 1,099 tests. The edit-notice suites
+passed 1,346 tests with eight baseline cases deselected for that focused run.
+Independent review, Ruff F821 and `git diff --check` passed. No FontLab
+session ran. Native Undo, Redo and saved reopen remain unverified.
+
+The single full `./test.sh -q` run had 17,549 passes, 22 skips, 4 failures
+and 8 errors. Of 20 entries in `baseline-app-failures.txt`, 11 recurred
+and 9 did not. The only additional failure was the public surface check for
+`fontlabapp.glyphs.names.model`. The test and module were byte-identical
+to merged commit `69b4296`. The isolated test reproduced the same three
+names missing from `__all__` (`Changes`, `rename_changes` and
+`require_same_changes`). This unrelated module was left unchanged.
+
+### Sibling tests that quote the old date notice
+
+These are read-only findings. The paths below start in each repository’s
+`tests/` directory. The 28 Scriptmix tests check for the issue number.
+One Glyport test checks for “queued updates”. Three other Scriptmix tests
+use their own example message containing 8537.
+
+<details>
+<summary>Scriptmix and Glyport test names</summary>
+
+**Scriptmix**
+
+- `test_issue122_G1.py::test_run_when_pending_updates_or_no_selection_then_value_error`
+- `test_issue122_G1.py::test_transform_backgrounds_when_pending_updates_then_writes_and_keeps_queue`
+- `test_issue122_G11.py::test_writer_refusals_and_partial_failure`
+- `test_issue122_G12.py::test_refusals_when_queued_or_auto_then_no_history`
+- `test_issue122_G15.py::test_refusal_creates_no_history`
+- `test_issue122_G16.py::test_refusals_write_nothing`
+- `test_issue122_G2.py::test_component_panel_with_queued_id_writes_and_shows_one_note`
+- `test_issue122_G2.py::test_pending_updates_allow_component_write`
+- `test_issue122_G2.py::test_reset_refusals_before_history`
+- `test_issue122_G4.py::test_refusals_do_not_open_history`
+- `test_issue122_G9.py::test_style_write_refuses_stale_switched_and_pending`
+- `test_issue122_S1.py::test_apply_when_native_updates_pending_then_writes_and_discloses`
+- `test_issue122_S2.py::test_apply_when_native_updates_pending_then_writes_and_discloses`
+- `test_issue122_S3.py::test_apply_suffix_when_bad_input_then_value_error_before_history`
+- `test_issue122_S3.py::test_batch_notes_panel_when_apply_then_notes_written_with_queued_id_discloses_once`
+- `test_issue122_S3.py::test_glyph_tags_panel_when_add_pressed_then_tag_written_and_reloaded_with_queued_id_discloses_once`
+- `test_issue122_S3.py::test_rename_panel_when_find_replace_then_preview_and_apply_with_queued_id_discloses_once`
+- `test_issue122_S3.py::test_suffix_panel_when_apply_then_selected_glyphs_renamed_with_queued_id_discloses_once`
+- `test_issue122_S3.py::test_unicode_panel_when_assign_then_selected_glyphs_encoded_with_queued_id_discloses_once`
+- `test_issue122_S4.py::test_build_panel_when_updates_are_queued_then_builds_and_discloses`
+- `test_issue122_S4.py::test_panel_when_glyph_updates_are_queued_then_discloses_and_never_clears_them`
+- `test_issue122_S5.py::test_panel_when_glyph_updates_are_queued_then_discloses_and_never_clears_them`
+- `test_issue122_S5.py::test_round_panel_when_updates_are_queued_then_preview_allows_write_and_discloses`
+- `test_issue122_S6.py::test_apply_when_updates_queued_then_writes_and_discloses`
+- `test_issue122_S7.py::test_generator_create_when_pending_updates_then_writes_and_keeps_queue`
+- `test_issue122_S7.py::test_placeholder_create_when_pending_updates_then_writes_and_keeps_queue`
+- `test_issue122_S8.py::test_copy_to_masks_when_pending_updates_then_writes_and_keeps_queue`
+- `test_issue122_S8.py::test_run_when_pending_updates_then_writes_and_keeps_queue`
+
+**Glyport**
+
+- `test_host_history_scope.py::test_pending_queue_is_disclosed_without_blocking_or_clearing`
+
+**Scriptmix tests with a separate fake message**
+
+- `test_cov_a_fontinfo.py::test_metrics_dialog_when_glyph_ids_queued_then_status_discloses_note`
+- `test_wp03_metrics_routes.py::test_master_table_destination_discloses_write_when_refresh_fails`
+- `test_wp03_metrics_routes.py::test_master_table_destination_keeps_alias_guard_stale_and_pending_oracles`
+
+</details>
+
+## 2026-12-23 — Issue 280, T13fixF proof and reports
+
+The parent report `T13fixF.tsv` covers eight findings. Saved sample keeps its
+readable list, offers Copy JSON and clears both on edits and failed rechecks.
+Font Audit defers Unreferenced until first visit and explains the CSV scope
+reset and Overview counts. Context Proof checks all eight Refresh results
+against the original generators. Text Filter and Dangerous Offcurves use the
+requested messages. T16c already preserved the last valid filter output and
+rechecked the Unreferenced selection. The new tests cover a second invalid
+edit and deferred scans. The merged AppShell already has both shared messages.
+
+All 395 focused checks passed. The disk filled during the first full attempt.
+After recovery the same code completed the offscreen `./test.sh -q` run with
+17,783 passes, 22 skips, 22 failures and 8 errors. Nineteen of the 20 baseline
+IDs recurred. The API map check passed. All 11 additional failures reproduced
+individually in a targeted run on unchanged `03cce5e` with the same interpreter.
+
+| Additional failures | Cause on the merged branch |
+|---|---|
+| Guide Studio (1) | The test expects “discard” after the shared Refresh wording changed. |
+| Glyph names (1) | The public surface test finds three names missing from `__all__`. |
+| Identity studios (8) | The test fixture reads `package.fgId` at `tests/test_studio_feature_live.py:400`. |
+| Connection panel (1) | The test expects “Refresh” and the refusal says “Reload”. |
+
+These failures are outside group F. No native FontLab session ran.
+
+## 2026-12-23 — Issue 280, T13fixD
+
+Vertical Metrics protects drafts across tabs and retains unedited angle precision.
+Calculate measures on first use, guards Refresh, offers Revert and clears invalid proposals.
+Interpolation Doctor labels its first 32 glyphs and checks the full list on request.
+Spacing Studio keeps exact selection targets. Layer Manager uses sentence case and clearer help.
+Spacing and Transform tests simulate user edits.
+
+Focused checks passed. The single full run reported 17,793 passed, 22 skipped, 23 failed and
+8 errors. All 20 baseline IDs matched. The other 11 failures reproduced in isolation without
+importing any changed module. They concern Guide Studio wording, glyph name exports,
+identity fixtures and the connection panel. No FontLab session ran.
 
 ## 2026-12-23 — Issue 280, T15 fix round 1
 
@@ -128,6 +270,100 @@ corresponding shared work.
 
 No FontLab session was used. Native Quick Help, Undo, Redo, rounding,
 save and reopen, and the menu transition remain unverified.
+
+## 2026-12-23 — Issue 280, T16 group b
+
+Reviewed 34 commands against Scriptmix `904edba6` and App `eded8df`.
+The accompanying `T16-b.tsv` recommends 29 removals and five retained
+scripts. No menu entries changed.
+
+- Interpolation Doctor checks visible results and repeated editor slots,
+  keeps reports separate, and draws both masters with the blend.
+- Layer Manager checks the opening font, displayed layers, masks, filtered
+  rows and the current whole-font list before editing.
+- Advance Widths compares ink areas and rechecks captured marks.
+  Spacing Studio reports read-back differences and rounds fractional
+  bearings. Both tools respect locks set after preview.
+- Vertical Metrics adds Overview, rechecks bounds and italic angles,
+  preserves manual zone edits and follows the active font for node scans.
+  The nine-master offscreen drawing test checks 45 guides and their
+  labels against the sample outlines.
+
+Python 3.11 focused runs passed 913 checks plus six isolated import
+checks. Ten optional checkout-hash checks skipped. The single Python
+3.14 `./test.sh -q` run returned 17,529 passes, 22 skips, 14 failures
+and eight errors. The supplied baseline accounts for 12 failures and
+all eight errors. Hatch build hooks were disabled for read-only peers.
+
+Restored the original Master Structure Audit import after the full run
+exposed a missing `show_snapshots` binding. The affected 229 checks
+passed on both Python versions. The API map now includes Overview and
+the added public names. Its remaining missing module,
+`proof.reports.layer_links`, also fails on an untouched export of
+`eded8df`. That entry and the existing Geometry Audit name mismatch
+belong to other tools. The full gate was not repeated. Ruff F821 and
+`git diff --check` passed. Native FontLab, Undo and saved fonts remain
+unverified.
+
+## 2026-12-23 — Issue 280, T16 group C
+
+The parent worktree report `T16-c.tsv` covers all 46 group C commands.
+Each has an App route and an offscreen REMOVE recommendation. No scripts
+were removed. Kerning Studio keeps six tabs including About. Pair Editor
+hosts the three proof tasks. History refresh preserves ticks and the active
+preview. The proof and audit tools check the source before acting, and
+Highest & Lowest Glyphs waits for the scope before scanning. Feature
+Authoring includes Explorer. Common Glyphs uses the old script’s optional
+glyphsLib dependency.
+
+The complete Python 3.14 offscreen `./test.sh -q` run on an isolated copy
+returned 17,483 passes, 22 skips, 18 failures and 8 errors. The copy used
+writable peers for editable builds. The first collection attempt lacked the
+Plugmix fixtures. The full run included all 12 failures and 8 errors in
+`baseline-app-failures.txt`. Of the six additional failures, the module
+inventory and three shared-fixture tests passed after updating the group C
+API map and isolating the proof test. Both Vertical Metrics refresh-button
+failures reproduced on unchanged `eded8df` and remain outside group C.
+The baseline public-name check still finds stale Component Audit entries.
+
+The final focused run passed 813 tests. All 69 TSV test references resolved
+against collection. Ruff F821 and diff checks passed. Native drawing,
+selection, clipboard handoff and Undo remain unverified.
+
+## 2026-12-23 — Issue 280, T16 group A
+
+Reviewed 43 Scriptmix commands at `904edba6`. The external `T16-a.tsv`
+lists 40 REMOVE recommendations and three KEEP decisions. The two
+background commands still need the Scriptmix checklist to call the App
+clear operations. Sticker scope, confirmation, skips and counts also
+belong to that checklist. No menu entries changed.
+
+Anchor Studio, Anchor Transfer and Mark Attachment now check the displayed
+targets before editing. The full duplicate finder and live rings open from
+Anchor Studio. Component Studio and Nested Finder show up to 500 rows and
+refuse filtered or over-limit writes. Component Audit rechecks reports and
+opens bracket proofs. Glyph Labels shows whole-font candidates separately
+from visible additions.
+
+The focused run passed 1,336 tests and skipped 12 older Scriptmix hash
+checks. Of eight fixtures for these rows, seven matched the requested
+revision byte for byte. All eight retained Make Lower Unicase functions
+matched by syntax tree. Independent review, Ruff F821 and diff checks
+passed. Native drawing, Undo and hidden-cell selection remain unverified.
+
+The single Python 3.11 `./test.sh -q` run finished before the disk
+interruption with 17,503 passes, 22 skips, 20 failures and 8 errors.
+The demo layers now expose the lock flag, legacy selection reads the
+package ID only when required, and Anchor Studio opens both panels
+through core scripting. Updated the API map for the affected modules.
+
+All 14 regressions passed on targeted reruns. The demo and selection
+suites passed 169 tests. The import boundary, both launchers and two
+offscreen window checks passed after resuming in the existing UV cache.
+Of the 14 remaining failures and errors, 11 match the supplied baseline.
+The other three also failed on unmodified `eded8df` — the missing
+`proof.reports.layer_links` API entry and both Vertical Metrics Refresh
+button checks. Nine baseline failures did not recur. No second full run.
 
 ## 2026-12-23 — Issue 280, T06 shared masks
 

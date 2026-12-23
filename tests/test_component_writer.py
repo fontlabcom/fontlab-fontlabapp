@@ -119,6 +119,7 @@ class Layer:
     def __init__(self, glyph, master, shapes=(), *, auto=False):
         self.name = f"{glyph}/{master}"
         self.autoLayer = auto
+        self.isLocked = False
         self.shapes = list(shapes)
         self.ignore = self.fail = False
         self.update_result = True
@@ -290,6 +291,19 @@ def test_collect_when_layers_auto_blocked_or_missing_then_only_plain_layers_in_w
     ]
 
 
+def test_collect_when_layer_locked_then_blocks_plan_and_never_adds_work():
+    glyph = Glyph("A", L=[])
+    glyph.by_master["L"].isLocked = True
+    plan = cw.collect(
+        [glyph], ["L"], lambda glyph, master, layer: [cw.Change("x", "", "new", 1)]
+    )
+    assert plan.work == [] and plan.skipped == []
+    assert plan.problems == ["A · L: locked layer"]
+    assert plan.rows == [
+        ("A · L", cw.Change("blocked", "", "", problem="locked layer"))
+    ]
+
+
 # ---------------------------------------------------------------- refusals before history
 def test_require_safe_when_updates_are_queued_then_writes_and_discloses(native, capsys):
     _, aacute, component = accented()
@@ -299,7 +313,10 @@ def test_require_safe_when_updates_are_queued_then_writes_and_discloses(native, 
     cw.require_safe(work, facts())
     result = cw.apply_work(work, "Decompose", facts(), cw.EjectEditor(unlock=True))
     assert component not in layer.shapes and native.pending == [41]
-    assert result["pending_updates"] == (41,) and "8537" in result["pending_note"]
+    assert (
+        result["pending_updates"] == (41,)
+        and "modification dates of" in result["pending_note"]
+    )
     import fontlabapp.core.edit_guards as guards
 
     guards.disclose(result)
