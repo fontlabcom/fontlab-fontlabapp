@@ -367,10 +367,10 @@ class Studio:
     ) -> int:
         """Remove PostScript hints from the chosen layers: one ``"Spacing Studio: remove hints <glyph>"`` step each.
 
-        The status names locked layers that kept their hints and, after a
-        failure, the number of layers already changed.
+        The status names locked and refused layers that kept their hints and,
+        after a failure, the number of layers already changed.
         """
-        removed, locked, problem = 0, [], ""
+        removed, locked, refused, reasons, problem = 0, [], [], [], ""
         try:
             chosen, targets = self._names(names), self.targets(all_masters)
             for name in chosen:
@@ -389,7 +389,8 @@ class Studio:
                         commit=self._commit,
                     )
                     if state.ps_hints:  # refused; the shell status has the reason
-                        problem = f"{name} ({master}): {self.shell_status()}"
+                        refused.append(f"{name} ({master})")
+                        reasons.append(self.shell_status().rstrip(".") + ".")
                     else:
                         removed += 1
         except (ValueError, KeyError, TypeError, RuntimeError) as error:
@@ -399,6 +400,9 @@ class Studio:
             text = f"{problem.rstrip('.')}. R{done}" if removed else problem
         else:
             text = f"r{done}" if removed else "no PostScript hints removed."
+        if refused:
+            text = f"{text.rstrip('.')}. Refused {plural(len(refused), 'layer')}: {', '.join(refused)}. "
+            text += " ".join(dict.fromkeys(reasons))
         if locked:
             text += f" Skipped locked layers: {', '.join(locked)}."
         self._refresh()

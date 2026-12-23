@@ -2282,8 +2282,9 @@ def test_remove_hints_when_failing_midway_then_reports_layers_already_changed(
     assert refreshed
 
 
-def test_remove_hints_when_one_write_refused_then_reports_reason_and_count(monkeypatch):
-    _pkg, s = _hinted(monkeypatch, "Hh", "Oo", masters=("Regular",))
+def test_remove_hints_when_writes_refused_then_lists_every_layer(monkeypatch):
+    pkg, s = _hinted(monkeypatch, "Hh", "Oo")
+    pkg.glyphs["Hh"].findLayer("Bold").isLocked = True
     history = s.shell.history
 
     def refuse(label, *args, **kwargs):
@@ -2293,10 +2294,11 @@ def test_remove_hints_when_one_write_refused_then_reports_reason_and_count(monke
         return history(label, *args, **kwargs)
 
     s.shell.history = refuse
-    assert s.remove_hints(["Hh", "Oo"]) == 1
+    assert s.remove_hints(["Oo", "Hh"], all_masters=True) == 1
     assert s.shell.statuses[-1] == (
-        "Spacing Studio: Oo (Regular): Close the Glyph window first. "
-        "Removed PostScript hints from 1 layer."
+        "Spacing Studio: removed PostScript hints from 1 layer. "
+        "Refused 2 layers: Oo (Regular), Oo (Bold). Close the Glyph window first. "
+        "Skipped locked layers: Hh (Bold)."
     )
 
 
