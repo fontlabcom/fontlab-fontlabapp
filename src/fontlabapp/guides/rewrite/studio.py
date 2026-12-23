@@ -3,12 +3,14 @@
 """Guide job lists for the existing writers. Rebuild jobs before writing."""
 
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from math import degrees
 from time import monotonic
 from typing import Any
 
+from fontlabapp.core import edit_guards
 import fontlabapp.guides.inspect.model as guides
+from fontlabapp.guides.inspect.sources import shape_source
 import fontlabapp.guides.rewrite.model as rewrite
 from fontlabapp.masters.background.mask import is_view
 from fontlabapp.masters.layers.writer import plural
@@ -34,6 +36,7 @@ class Plan:
     grid_content: tuple | None = None
     grid_source: tuple | None = None
     font_names: tuple = ()
+    snapshot: "_Snapshot | None" = None
 
 
 def _copy(
@@ -90,40 +93,185 @@ def _edit(plan: Plan, glyph: Any, targets: list, cells: tuple | None) -> None:
                 plan.jobs.append((glyph, layer, wanted[master]))
 
 
-def _clear(plan: Plan, glyph: Any, targets: list, direction: str, text: str) -> None:
-    for master, layer in targets:
-        keep, remove = [], []
-        for guide in guides.glyph_guides(layer):
-            record = guides.guide_record(guide)
-            if rewrite.matches(record, direction, text):
-                remove.append(record)
-            else:
-                keep.append(guide)
-        label = f"{glyph.name} · {master}"
-        if remove and layer.autoLayer:
-            plan.rows.append((label, "Automatic layer, skipped"))
-        elif remove:
-            plan.jobs.append((glyph, layer, keep))
-            plan.rows.extend((label, rewrite.direction_of(r), *r) for r in remove)
+@dataclass(frozen=True)
+class _Snapshot:
+    """Plain target data for Create and Clear. Only explicit previews and writes scan the font."""
+
+    origin: tuple
+    names: tuple
+    targets: tuple
+    dependencies: tuple
+    levels: dict
+    grid_source: tuple | None = None
+    drawing: tuple | None = None
+    font_names: tuple | None = None
 
 
-def _add(plan: Plan, glyph: Any, targets: list, by_master: dict) -> None:
-    for master, layer in targets:
-        label = f"{glyph.name} · {master}"
-        if layer.autoLayer or layer.isLocked:
-            reason = "Automatic" if layer.autoLayer else "Locked"
-            plan.rows.append((label, "", f"{reason} layer, skipped"))
-            continue
-        wanted = by_master[master]
-        existing = {guides.guide_record(g) for g in guides.glyph_guides(layer)}
-        add = [r for r in wanted if r not in existing]
-        for record in wanted:
-            x, y, angle, name = record
-            plan.rows.append(
-                (label, name, "Keep" if record in existing else "Add", x, y, angle)
+def _capture(package: Any, action: str, live: dict) -> _Snapshot:
+    glyphs = guides.selected_glyphs(package)
+    names = tuple(g.name for g in glyphs)
+    masters = tuple(package.masters)
+    current = package.master
+    targets = []
+    for glyph in glyphs:
+        for master, layer in guides.master_layers(glyph, masters):
+            if is_view(layer):
+                raise ValueError("Choose a foreground layer to edit glyph guides.")
+            native = guides.glyph_guides(layer)
+            live[glyph.name, master] = glyph, layer, native
+            records = tuple(guides.guide_record(g) for g in native)
+            raw = tuple(
+                (g.centerPoint.x(), g.centerPoint.y(), g.angle, str(g.name))
+                for g in native
             )
-        if add:
-            plan.jobs.append((glyph, layer, add))
+            identity = (int(glyph.id), int(layer.id), raw)
+            targets.append(
+                (glyph.name, master, identity, layer.autoLayer, layer.isLocked, records)
+            )
+    levels = {}
+    if action != CLEAR:
+        levels = {m: guides.metric_values(package, m) for m in masters}
+    return _Snapshot(
+        (package.id, current, masters),
+        names,
+        tuple(targets),
+        guides.dependency_values(package),
+        levels,
+    )
+
+
+def _with_grid(package: Any, source: _Snapshot) -> _Snapshot:
+    first = source.names[:1]
+    current = package.master
+    levels = source.levels[current]
+    grid_source = (
+        package.id,
+        current,
+        first,
+        levels,
+        shape_source(package, first, [current], geometry=True),
+    )
+    layer = package.findName(first[0]).findLayer(current) if first else None
+    drawing = (None, 0, (-250, 750))
+    if layer is not None and not layer.isNull:
+        frame = (levels["Descender"], levels["Ascender"])
+        drawing = (guides.layer_path(layer), layer.advanceWidth, frame)
+    return replace(source, grid_source=grid_source, drawing=drawing)
+
+
+def _records(
+    plan: Plan, source: _Snapshot, action: str, masters: tuple, options: tuple
+) -> dict:
+    if action == GRID:
+        records = guides.grid(*options)
+        path, width, frame = source.drawing
+        plan.grid_source = source.grid_source
+        plan.grid_content = (path, width, records, frame)
+        return dict.fromkeys(masters, records)
+    if action == NAMED:
+        plan.font_names = source.font_names
+        vertical, pos, name = options
+        record = (pos, 0, 90, name) if vertical else (0, pos, 0, name)
+        if not name:
+            plan.empty = "Enter a guide name."
+        return dict.fromkeys(masters, [record] if name else [])
+    labels, offset = options
+    if not labels:
+        plan.empty = "Choose at least one metric."
+    return {
+        master: [
+            (0, round(value + offset, 2), 0, label)
+            for label, value in source.levels[master].items()
+            if label in labels
+        ]
+        for master in masters
+    }
+
+
+def _preview(source: _Snapshot, action: str, masters: tuple, options: tuple) -> Plan:
+    targets = tuple(t for t in source.targets if t[1] in masters)
+    plan = Plan(
+        (source.origin, source.names, targets, action, masters, options),
+        snapshot=source,
+    )
+    if not source.names:
+        plan.message = "Select glyphs in the Font window, then refresh."
+    wanted = {} if action == CLEAR else _records(plan, source, action, masters, options)
+    for name, master, _, auto, locked, records in targets:
+        label = f"{name} · {master}"
+        if action == CLEAR:
+            remove = [r for r in records if rewrite.matches(r, *options)]
+            if not remove:
+                continue
+            if auto:
+                plan.rows.append((label, "Automatic layer, skipped"))
+                continue
+            plan.rows.extend((label, rewrite.direction_of(r), *r) for r in remove)
+            plan.jobs.append((name, master, remove))
+        elif auto or locked:
+            reason = "Automatic" if auto else "Locked"
+            plan.rows.append((label, "", f"{reason} layer, skipped"))
+        else:
+            existing = set(records)
+            add = [r for r in wanted[master] if r not in existing]
+            for record in wanted[master]:
+                x, y, angle, title = record
+                plan.rows.append(
+                    (label, title, "Keep" if record in existing else "Add", x, y, angle)
+                )
+            if add:
+                plan.jobs.append((name, master, add))
+    # Recompute safety against all dependencies, compare only the reviewed work.
+    plan.facts += (plan.grid_source, plan.jobs)
+    _block_unsafe(plan, source.dependencies, {name for name, _, _ in plan.jobs})
+    return plan
+
+
+def _block_unsafe(plan: Plan, dependencies: tuple, names: set) -> None:
+    blocked = guides.affected_auto_layers(dependencies, names)
+    if blocked:
+        plan.blocked = (
+            "Cannot safely undo changes to automatic dependants — " + ", ".join(blocked)
+        )
+
+
+def _write(package: Any, action: str, plan: Plan, live: dict) -> None:
+    jobs = []
+    expected = {}
+    for name, master, records in plan.jobs:
+        glyph, layer, old = live[name, master]
+        if action == CLEAR:
+            removed = set(records)
+            records = [g for g in old if guides.guide_record(g) not in removed]
+        else:
+            expected[name, master] = Counter(map(guides.guide_record, old)) + Counter(
+                records
+            )
+        jobs.append((glyph, layer, records))
+    if action == CLEAR:
+        result = rewrite.clear(package, jobs, action)
+        plan.message = f"Removed {plural(result['removed'], 'guide')}."
+        if result["left"]:
+            plan.message += f" {result['left']} could not be removed."
+        return
+    note = edit_guards.pending_note(edit_guards.pending_updates())
+    result = guides.add_guides(package, jobs, action)
+    missed = []
+    for (name, master), wanted in expected.items():
+        try:
+            layer = package.findName(name).findLayer(master)
+            actual = Counter(map(guides.guide_record, guides.glyph_guides(layer)))
+        except (AttributeError, RuntimeError, TypeError, ValueError):
+            actual = None
+        if actual != wanted:
+            missed.append(f"{name} · {master}")
+    if missed:
+        raise ValueError(
+            "Guides did not match the preview on "
+            + ", ".join(missed)
+            + ". Some changes may remain. Use Edit > Undo and preview again."
+        )
+    plan.message = f"Added {plural(result['guides'], 'guide')} on {plural(result['layers'], 'layer')}. {note}".strip()
 
 
 def _perpendicular(package: Any, expected: tuple | None) -> Plan:
@@ -174,24 +322,36 @@ def run(
     masters: tuple,
     options: tuple,
     expected: tuple | None = None,
+    snapshot: _Snapshot | None = None,
 ) -> Plan:
     """Preview or rebuild and write only the accepted preview with its original Undo label."""
     if package is None:
         raise ValueError("Open a font first.")
     if action == PERP:
         return _perpendicular(package, expected)
+    if action in (GRID, METRIC, NAMED, CLEAR):
+        live = {}
+        if snapshot is None or expected is not None:
+            snapshot = _capture(package, action, live)
+        if snapshot.origin != (package.id, package.master, tuple(package.masters)):
+            raise ValueError("The font changed. Refresh the preview.")
+        if action == GRID and snapshot.drawing is None:
+            snapshot = _with_grid(package, snapshot)
+        if action == NAMED and snapshot.font_names is None:
+            snapshot = replace(
+                snapshot, font_names=tuple(guides.font_guide_names(package))
+            )
+        plan = _preview(snapshot, action, masters, options)
+        if expected is not None:
+            _check(plan, expected)
+            _write(package, action, plan, live)
+        return plan
     glyphs = guides.selected_glyphs(package)
-    if not glyphs and action not in (NAMED, GRID):
+    if not glyphs:
         raise ValueError("Select glyphs in the Font window, then refresh.")
     names = [glyph.name for glyph in glyphs]
     all_masters = list(package.masters)
-    source = guides.source_values(
-        package,
-        names,
-        all_masters,
-        geometry=action == GRID,
-        font_guides=action == NAMED,
-    )
+    source = guides.source_values(package, names, all_masters)
     widths = (
         tuple(
             layer.advanceWidth
@@ -207,95 +367,24 @@ def run(
             package.master,
             tuple(all_masters),
             names,
-            source,
+            source[1:],  # Dependency safety is recomputed below for the actual jobs.
             widths,
             action,
             masters,
             options,
         )
     )
-    planner = {
-        COPY: _copy,
-        CLEAR: _clear,
-        EDIT: _edit,
-        GRID: _add,
-        NAMED: _add,
-        METRIC: _add,
-    }[action]
+    planner = {COPY: _copy, EDIT: _edit}[action]
     if action == COPY:
         plan.empty = "This master has no guides."
-    elif action == GRID:
-        records = guides.grid(*options)
-        options = (dict.fromkeys(masters, records),)
-        if expected is None:
-            levels = dict(dict(source[2])[package.master])
-            plan.grid_source = (
-                package.id,
-                package.master,
-                names,
-                levels,
-                source[3][:1],
-            )
-            layer = glyphs[0].findLayer(package.master) if glyphs else None
-            if layer is None or layer.isNull:
-                plan.grid_content = (None, 0, records, (-250, 750))
-            else:
-                frame = (levels["Descender"], levels["Ascender"])
-                plan.grid_content = (
-                    guides.layer_path(layer),
-                    layer.advanceWidth,
-                    records,
-                    frame,
-                )
-    elif action == NAMED:
-        plan.font_names = source[4]
-        vertical, pos, name = options
-        record = (pos, 0, 90, name) if vertical else (0, pos, 0, name)
-        options = (dict.fromkeys(masters, [record] if name else []),)
-        if not name:
-            plan.empty = "Enter a guide name."
-    elif action == METRIC:
-        labels, offset = options
-        options = (
-            {
-                master: [
-                    (0, round(value + offset, 2), 0, label)
-                    for label, value in levels
-                    if label in labels
-                ]
-                for master, levels in source[2]
-            },
-        )
-        if not labels:
-            plan.empty = "Choose at least one metric."
-    if not glyphs:
-        plan.message = "Select glyphs in the Font window, then refresh."
     for glyph in glyphs[:1] if action == EDIT else glyphs:
         targets = guides.master_layers(glyph, masters)
         if any(is_view(layer) for _, layer in targets):
             raise ValueError("Choose a foreground layer to edit glyph guides.")
         planner(plan, glyph, targets, *options)
-    if planner is _add:
-        # A lock change must never expand or shrink the previewed write set.
-        plan.facts += (tuple((g.name, layer.name) for g, layer, _ in plan.jobs),)
-    blocked = guides.affected_auto_layers(source[0], {g.name for g, _, _ in plan.jobs})
-    if blocked:
-        plan.blocked = (
-            "Cannot safely undo changes to automatic dependants — " + ", ".join(blocked)
-        )
+    _block_unsafe(plan, source[0], {g.name for g, _, _ in plan.jobs})
     if expected is not None:
         _check(plan, expected)
-        writer = (
-            guides.add_guides
-            if planner is _add
-            else (rewrite.clear if action == CLEAR else rewrite.replace_guides)
-        )
-        result = writer(package, plan.jobs, action)
+        result = rewrite.replace_guides(package, plan.jobs, action)
         plan.message = f"Updated guides on {plural(result['layers'], 'layer')}."
-        if action == CLEAR:
-            plan.message = f"Removed {plural(result['removed'], 'guide')}."
-            if result["left"]:
-                plan.message += f" {result['left']} could not be removed."
-        elif planner is _add:
-            plan.message = f"Added {plural(result['guides'], 'guide')} on {plural(result['layers'], 'layer')}."
     return plan

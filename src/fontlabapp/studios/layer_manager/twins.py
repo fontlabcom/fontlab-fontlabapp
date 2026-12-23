@@ -29,7 +29,7 @@ from ._from_font import registered_fonts
 from ._shared import (
     FactPlanTab,
     Modules,
-    _copy_changes_x,
+    _copy_state,
     append_note,
     apply_editor,
     displayed_selection,
@@ -321,6 +321,8 @@ class TwinsPanel(FactPlanTab):
     """From, To, All glyphs and the four content switches, the copy/kept table, Refresh and Copy."""
 
     ACTION = "Copy"
+    # A stale status would hide the new linked-sidebearing warning.
+    DISARM_ON_STALE = True
     RESELECT = "Refresh"
     RESELECT_HELP = (
         "Rereads the selected glyphs, or every glyph when All glyphs is on, and rebuilds the list. "
@@ -425,9 +427,31 @@ class TwinsPanel(FactPlanTab):
         elif not names and self.skipped:
             raise ValueError(self.skipped + " Select glyphs or choose All glyphs.")
         self.kept_rows = []
-        return copy_work(package, names, str(get(self.from_master.currentText)), str(get(self.to_master.currentText)),
-                         Content(*(bool(get(s.isChecked)) for s in self.switches)),
-                         self.facts, self.kept_rows)  # fmt: skip
+        options = Content(*(bool(get(s.isChecked)) for s in self.switches))
+        items = copy_work(
+            package,
+            names,
+            str(get(self.from_master.currentText)),
+            str(get(self.to_master.currentText)),
+            options,
+            self.facts,
+            self.kept_rows,
+        )
+        self.copies = tuple(
+            (
+                ident(glyph),
+                options,
+                _copy_state(
+                    source,
+                    target,
+                    metrics=options.metrics,
+                    contours=options.contours,
+                    components=options.components,
+                ),
+            )
+            for glyph, target, [(source, _)] in items
+        )
+        return items
 
     def rows(self, items: list[Any]) -> list[tuple]:
         done = [(str(g.name), str(layer.name), (str(edits[0][0].name), str(layer.name), "copy"))
@@ -437,16 +461,14 @@ class TwinsPanel(FactPlanTab):
         ]
 
     def key(self, items: list[Any]) -> Any:
-        return self.facts, tuple(self.rows(items)), tuple(ident(layer) for _, layer, _ in items)
+        return self.facts, tuple(self.rows(items)), self.copies
 
     def summary(self, items: list[Any]) -> str:
         text = f"{len(items)} layers to copy · {len(self.kept_rows)} kept. Check master compatibility afterwards."
         note = links.preview(
             glyph.name
-            for glyph, target, [(source, options)] in items
-            if (options.contours or options.components)
-            and links.formulas(source if options.metrics else target)
-            and _copy_changes_x(source, target)
+            for (glyph, _, _), (_, _, state) in zip(items, self.copies, strict=True)
+            if state.warn
         )
         return text + ("\n" + note if note else "")
 

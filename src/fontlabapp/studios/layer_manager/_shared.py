@@ -18,7 +18,7 @@ list on screen (``STALE``), then writes. Used by
 
 from collections.abc import Callable, Iterable, Sequence
 from time import monotonic
-from typing import Any
+from typing import Any, NamedTuple
 
 from PythonQt import QtCore, QtGui
 
@@ -123,13 +123,49 @@ def refusal_text(tool: Tool) -> str:
     return str(get(tool.shell.status.text)) or "The write was refused."
 
 
-def _copy_changes_x(source: Any, target: Any) -> bool:
-    """Compare horizontal bounds of the source and destination layers."""
-    before = getattr(target, "boundingBox", None)
-    after = getattr(source, "boundingBox", None)
-    if before is None or after is None:
-        return bool(source.shapes or getattr(target, "shapes", ()))
-    return (before.x(), before.width()) != (after.x(), after.width())
+class _CopyState(NamedTuple):
+    """Native identities, formula slots and horizontal extents behind the warning."""
+
+    source_id: int
+    target_id: int | None
+    source_links: tuple[str, ...]
+    target_links: tuple[str, ...]
+    bounds: tuple
+    warn: bool
+
+
+def _x_bounds(layer: Any) -> tuple | None:
+    box = getattr(layer, "boundingBox", None)
+    return None if box is None else (box.x(), box.width())
+
+
+def _copy_state(
+    source: Any,
+    target: Any,
+    *,
+    metrics: bool = True,
+    contours: bool = True,
+    components: bool = True,
+) -> _CopyState:
+    incoming = links.formulas(source, keep_slots=True) if metrics else ()
+    current = links.formulas(target, keep_slots=True)
+    bounds = ()
+    warn = False
+    effective = incoming if metrics else current
+    if effective and (contours or components):
+        bounds = (_x_bounds(source), _x_bounds(target))
+        if contours != components:
+            # Equal whole-layer boxes cannot predict the bounds of a mixed copy.
+            warn = any(
+                bool(shape.isComponent) == components
+                for layer in (source, target)
+                for shape in layer.shapes
+            )
+        elif None in bounds:
+            warn = bool(source.shapes or getattr(target, "shapes", ()))
+        else:
+            warn = bounds[0] != bounds[1]
+    return _CopyState(ident(source), ident(target), incoming, current, bounds, warn)
 
 
 def apply_editor(
@@ -263,6 +299,7 @@ class PlanTab(Panel):
 
     ACTION = "Apply"
     HEADERS: tuple[str, ...] = ("Glyph",)
+    DISARM_ON_STALE = False
     RESELECT = "Use selection"
     RESELECT_HELP = (
         "Reads the glyphs selected in the Font window and rebuilds this list. "
@@ -421,6 +458,9 @@ class PlanTab(Panel):
         items = self.plan()
         if self.shown is None or self.key(items) != self.shown:
             self.redraw()
+            if self.DISARM_ON_STALE:
+                self.shown = None
+                self.apply_button.setEnabled(False)
             raise ValueError(STALE)
         return items
 

@@ -926,6 +926,7 @@ def test_twins_when_linked_anchor_drifts_vertically_then_show_undo(opened):
 
     target.update = drift
     panel = copy_mode(app, "Twins")
+    panel.reselect()
     panel.press()
     assert "Edit > Undo" in text(panel.status)
 
@@ -969,12 +970,19 @@ def backups(app, mode):
     return tab.current()
 
 
-def test_suffix_burst_reuses_facts_and_checks_again_before_backup(opened, monkeypatch):
+@pytest.mark.parametrize("displayed", [False, True])
+def test_suffix_burst_reuses_facts_and_checks_again_before_backup(
+    opened, monkeypatch, displayed
+):
     import fontlabapp.core.history.glyphs as history
     from PySide6.QtTest import QTest
 
-    app = opened(selection=["A"])
-    panel = backups(app, "Back up")
+    if displayed:
+        pkg = package()
+        app, panel = displayed_backups(opened, pkg, [pkg.layer("A", "Regular")])
+    else:
+        app = opened(selection=["A"])
+        panel = backups(app, "Back up")
     scans, plans = [], []
     plan = panel.plan
 
@@ -1102,14 +1110,65 @@ def test_backup_when_displayed_slot_changes_then_require_new_selection(opened):
     assert pkg.layer("A", "Bold backup v1").cloned_from is slots[0]
 
 
-def test_backup_when_unassociated_layer_then_refuse_wrong_master(opened):
+@pytest.mark.parametrize("at_preview", [False, True])
+def test_backup_when_displayed_embedded_mask_then_never_copy_owner(opened, at_preview):
+    from _embedded_masks import embed
+
     pkg = package()
-    layer = Layer(pkg.glyphs["A"], "sketch", master=False)
-    pkg.glyphs["A"].layers.append(layer)
-    app, panel = displayed_backups(opened, pkg, [layer])
-    assert not panel.apply_button.isEnabled()
-    assert "master" in text(panel.subtitle).lower()
+    embed(pkg.glyphs["A"])
+    body = pkg.layer("A", "Regular")
+    body.embedded = [Shape()]
+    view = body.getMaskLayer(False)
+    slots = [view if at_preview else body]
+    app, panel = displayed_backups(opened, pkg, slots)
+    if at_preview:
+        assert not panel.apply_button.isEnabled()
+        assert "mask" in text(panel.subtitle).lower()
+    else:
+        assert panel.apply_button.isEnabled()
+        slots[0] = view
+        panel.press()
     assert not app.history.calls
+    slots[0] = body
+    panel.reselect()
+    panel.press()
+    made = pkg.layer("A", "Regular backup v1")
+    assert made.cloned_from is body and len(made.embedded) == 1
+
+
+@pytest.mark.parametrize("name", ["sketch", ":wt=550"])
+def test_backup_when_unassociated_layer_then_unique_non_master_copy(opened, name):
+    pkg = package()
+    glyph = pkg.glyphs["A"]
+    layer = Layer(glyph, name, outline(1), master=False)
+    glyph.layers.append(layer)
+    app, panel = displayed_backups(opened, pkg, [layer])
+    assert panel.apply_button.isEnabled()
+    first = rows(panel)[0][2][1]
+    assert name in first and not first.startswith(":") and first.endswith(" backup v1")
+    assert app.backends.masters.backup_master(first, pkg.masters) is None
+    taken = Layer(glyph, first.upper(), master=False)
+    glyph.layers.append(taken)
+    panel.press()
+    assert not app.history.calls
+    panel.reselect()
+    panel.press()
+    made = pkg.layer("A", first + " (2)")
+    assert made.cloned_from is layer and not made.isMasterLayer and not made.autoLayer
+    assert taken in glyph.layers and len(app.history.calls) == 1
+
+
+def test_backup_when_unassociated_destination_matches_master_then_use_safe_name(opened):
+    pkg = package()
+    pkg.masters.append("(SKETCH) backup v1")
+    glyph = pkg.glyphs["A"]
+    layer = Layer(glyph, "sketch", master=False)
+    glyph.layers.append(layer)
+    app, panel = displayed_backups(opened, pkg, [layer])
+    backup = rows(panel)[0][2][1]
+    assert backup.casefold() not in {m.casefold() for m in pkg.masters}
+    panel.press()
+    assert pkg.layer("A", backup).cloned_from is layer and len(app.history.calls) == 1
 
 
 def test_backups_when_backed_up_then_new_layers_not_master_not_auto_one_step(opened):

@@ -53,7 +53,8 @@ def check_deadline(deadline: float) -> None:
 def glyph_records(package: Any, deadline: float = math.inf) -> list[tuple[str, list[int]]]:
     """Keep the original encoding API for callers that need secondary codes."""
     check_deadline(deadline)
-    records = _records.glyph_records(package)
+    check = None if deadline == math.inf else lambda: check_deadline(deadline)
+    records = _records.glyph_records(package, check=check)
     check_deadline(deadline)
     return records
 

@@ -3,7 +3,8 @@
 """Backups tab, Back up mode: the Scriptmix "Duplicate Current Layer" (Scripts/Masters/).
 
 Clone displayed layers or master layers of the selected glyphs into "<master> backup <suffix>"
-layers. The backup naming is the App's shared rule
+layers. Unassociated layers use "(<layer>)" in place of the master.
+The backup naming is the App's shared rule
 (``masters.inspect.model.backup_master``/``backup_layer_name``, custom
 suffixes, legacy ``@`` and overlapping names, exact-case prefixes,
 casefolded master names refused), reused, not copied. The table lists
@@ -74,6 +75,16 @@ def _source_master(layer: Any, masters: Sequence[str]) -> str | None:
     return masters_api.associated_master(name, masters) or backup_master(name, masters)
 
 
+def _plain_base(layer: Any, masters: Sequence[str]) -> str:
+    """Keep location names out of interpolation and unrelated masters' restore lists."""
+    name = str(layer.name).replace("@", "_").replace("#", "_").replace("|temp|", "")
+    base = f"({name})"
+    reserved = {m.partition(" ")[0].casefold() for m in masters}
+    while base.partition(" ")[0].casefold() in reserved:
+        base = f"({base})"
+    return base
+
+
 def plan_rows(
     package: Any,
     names: Sequence[str],
@@ -86,6 +97,8 @@ def plan_rows(
     sources: dict[int, dict[int, str]] = {}
     if displayed is not None:
         for slot in displayed.occurrences:
+            if slot.geometry_view:
+                raise ValueError(f"'{slot.layer_name}' is a mask. Choose a body layer.")
             sources.setdefault(slot.glyph_id, {})[slot.layer_id] = slot.layer_name
     rows = []
     for name in names:
@@ -115,8 +128,10 @@ def plan_rows(
                 )
             master = _source_master(layer, package.masters)
             if master is None:
-                raise ValueError(f"No master matches the displayed layer '{layer.name}'.")
-            new = backup_name(master, taken, suffix, list(package.masters))
+                base = _plain_base(layer, package.masters)
+                new = backup_name(base, taken, suffix, [base])
+            else:
+                new = backup_name(master, taken, suffix, list(package.masters))
             taken.add(new)
             note = reason or ("special layer, kept" if special else "")
             rows.append((glyph, layer, new, note))
@@ -140,14 +155,15 @@ def duplicate(
         return {"pending_updates": (), "pending_note": "", "layers": 0, "created": []}
     masters = tuple(str(master) for master in package.masters)
     for _, layer, name in jobs:
-        base = _source_master(layer, masters)
-        if base is None or not name.startswith(base + " backup "):
-            raise ValueError(f"Backup '{name}' must use <master> backup <suffix>.")
+        master = _source_master(layer, masters)
+        base = master or _plain_base(layer, masters)
+        if not name.startswith(base + " backup "):
+            raise ValueError(f"Backup '{name}' must use {base} backup <suffix>.")
         if (
             "@" in name
             or "#" in name
             or "|temp|" in name
-            or backup_master(name, masters) != base
+            or backup_master(name, masters) != master
         ):
             raise ValueError(
                 f"Backup '{name}' does not resolve to its own master; choose another suffix."
@@ -235,7 +251,8 @@ class DuplicatePanel(FactPlanTab):
             form,
             "Suffix",
             line_edit(self.widget, masters_api.default_suffix(datetime.now().astimezone())),
-            "Added to each master name to form the backup layer name. Existing backup layers are kept.",
+            "Added after the master name or, for unassociated layers, the layer name in parentheses. "
+            "Existing backup layers are kept.",
         )
         self.timer = debounce_text(
             self.tool.shell, (self.suffix,), self.contain(self._editing), self.contain(self.redraw)

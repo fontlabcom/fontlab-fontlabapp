@@ -2,6 +2,20 @@
 this_file: WORK.md
 ---
 
+## 2026-12-23 — Issue 280, T33f
+
+Guide Studio checks stored additions after notification, reuses preview data
+and limits Create to 500 displayed rows while checking the full plan. Layer
+Manager checks reviewed metric links, distinguishes mask views and backs up
+unassociated body layers. Vertical Metrics checks deadlines within both glyph
+readers. The displayed-layer suffix test confirms T28c already addressed R14
+finding 17. See `../T33f.md` for the individual reproductions and tests.
+
+Focused tests passed 705 with one optional source check that passed separately.
+One offscreen full run using the existing editable UV environment passed 18,171
+and skipped 22. All 11 failures and 8 errors matched the baseline. No FontLab
+session was used.
+
 ## 2026-12-23 — Issue 280, T28a component and anchor tools
 
 Component Studio and Component Audit > Nested show the first 500 rows

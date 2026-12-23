@@ -22,6 +22,27 @@ from fontlabapp.studios._kerning_ui import (
 )
 
 
+class _SelectionCheck(QtGui.QWidget):
+    """Check selection when returning from the Font window, outside paint and edit callbacks."""
+
+    def __init__(self, tab: Any) -> None:
+        super().__init__(tab.widget)
+        self.tab = tab
+        self.hide()
+        tab.shell.widget.installEventFilter(self)
+
+    def eventFilter(self, watched: Any, event: Any) -> bool:
+        tab = self.tab
+        if (
+            get(event.type) == QtCore.QEvent.WindowActivate
+            and not tab.closed
+            and tab.snapshot is not None
+            and get(tab.shell.tabs.currentWidget) == tab.widget
+        ):
+            tab.check_selection()
+        return False
+
+
 class Tab(Owned):
     columns = ("Glyph · master", "Action", "X", "Y", "Angle °", "Name")
     dirty = False
@@ -29,7 +50,8 @@ class Tab(Owned):
     scope = None
     editing = False
     text_timer = None
-    text_origin = None
+    snapshot = None
+    row_limit = None
 
     def __init__(self, shell: Any) -> None:
         super().__init__(shell.tabs)
@@ -71,7 +93,7 @@ class Tab(Owned):
             combo(self.widget, ["Current master", "All masters"]),
             SCOPE_HELP,
         )
-        self.connect(self.scope.currentIndexChanged, self.preview)
+        self.connect(self.scope.currentIndexChanged, self.replan)
 
     def show_hint(self, text: str) -> None:
         self.empty.setText(text)
@@ -101,18 +123,15 @@ class Tab(Owned):
         package = self.shell.package()
         if package is None:
             raise ValueError("Open a font first.")
-        if self.text_timer is not None:
-            origin = (package.id, package.master)
-            if self.text_origin is not None and self.text_origin != origin:
-                raise ValueError("The font changed. Refresh the preview.")
-            self.text_origin = origin
         masters = tuple(package.masters)
         if self.scope is not None:
             self.scope.setItemText(0, f"Current master ({package.master})")
             self.scope.setItemText(1, f"All masters ({len(masters)})")
             if not get(self.scope.currentIndex):
                 masters = (package.master,)
-        return model.run(package, *self.settings(package, masters), expected)
+        return model.run(
+            package, *self.settings(package, masters), expected, self.snapshot
+        )
 
     def watch_text(self, field: Any) -> None:
         def invalidate() -> None:
@@ -121,20 +140,46 @@ class Tab(Owned):
 
         def refresh() -> None:
             if get(self.shell.tabs.currentWidget) == self.widget:
-                self.preview(typing=True)
+                self.replan()
 
         self.text_timer = debounce_text(self, (field,), invalidate, refresh)
+        self.selection_check = _SelectionCheck(self)
 
-    def preview(self, *args: Any, typing: bool = False) -> None:
+    def check_selection(self) -> None:
+        try:
+            package = self.shell.package()
+            if package is not None and self.snapshot.origin == (
+                package.id,
+                package.master,
+                tuple(package.masters),
+            ):
+                if self.snapshot.names == tuple(
+                    g.name for g in model.guides.selected_glyphs(package)
+                ):
+                    return
+            message = "The selection or font changed. Preview again."
+        except Exception as error:  # noqa: BLE001 - contain native reads in the event filter
+            message = str(error)
+        self.text_timer.stop()
+        self.snapshot = self.accepted = None
+        self.table.setRowCount(0)
+        self.show_hint(message)
+        self.shell.set_status(message)
+
+    def replan(self, *args: Any) -> None:
+        self.preview(reuse=True)
+
+    def preview(self, *args: Any, reuse: bool = False) -> None:
         if self.text_timer is not None:
             self.text_timer.stop()
-            if not typing:
-                self.text_origin = None
+        if not reuse:
+            self.snapshot = None
         self.accepted = None
         try:
             plan = self.run()
+            self.snapshot = plan.snapshot
             if not self.dirty:
-                self.fill(plan.rows)
+                self.fill(plan.rows[: self.row_limit])
                 self.show_hint("" if plan.rows else plan.empty)
             if plan.jobs and not plan.blocked:
                 self.accepted = plan.facts
@@ -145,7 +190,14 @@ class Tab(Owned):
                 else "Nothing to change."
             )
             message = plan.blocked or f"{plan.message} {change}".strip()
+            self.scope_note = ""
+            if self.row_limit and len(plan.rows) > self.row_limit:
+                eligible = sum(len(records) for _, _, records in plan.jobs)
+                self.scope_note = f" Showing {self.row_limit} of {len(plan.rows)} rows. {eligible} eligible for Apply, including hidden rows."
+                message += self.scope_note
         except Exception as error:  # noqa: BLE001 - contain native reads in Qt signals
+            self.snapshot = None
+            self.scope_note = ""
             if not self.dirty:
                 self.table.setRowCount(0)
                 self.show_hint("")
@@ -159,11 +211,12 @@ class Tab(Owned):
     def apply(self) -> None:
         expected, self.accepted = self.accepted, None
         if expected is not None:
+            self.snapshot = None
             self.shell.set_status("Updating guides…")
             result = self.run(expected)
             self.dirty = False
             self.preview()
-            self.shell.set_status(result.message)
+            self.shell.set_status(result.message + self.scope_note)
 
 
 class Copy(Tab):
@@ -267,7 +320,7 @@ class Clear(Tab):
             QtGui.QLineEdit(self.widget),
             "Matches any part of the guide name, ignoring case. Leave blank for all names.",
         )
-        self.connect(self.direction.currentIndexChanged, self.preview)
+        self.connect(self.direction.currentIndexChanged, self.replan)
         self.watch_text(self.name)
 
     def settings(self, package: Any, masters: tuple) -> tuple:
@@ -280,7 +333,8 @@ class Clear(Tab):
 
 class Create(Tab):
     action = "Add guides"
-    help = "Adds the guides shown to selected glyphs. Matching guides stay in place."
+    help = "Adds guides to selected glyphs or the current glyph if none are selected. Matching guides stay in place."
+    row_limit = 500
     columns = ("Glyph · master", "Guide name", "Action", "X", "Y", "Angle °")
     grid_source = None
 
@@ -313,7 +367,7 @@ class Create(Tab):
         self._metric_controls()
         self.named_page.hide()
         self.metric_page.hide()
-        self.connect(self.kind.currentIndexChanged, self.preview)
+        self.connect(self.kind.currentIndexChanged, self.replan)
 
     def _grid_controls(self) -> None:
         from fontlabapp.guides.inspect.views import GridPreview
@@ -345,9 +399,9 @@ class Create(Tab):
             )
             field.setMaximumWidth(80)
             self.numbers.append(field)
-            self.connect(field.valueChanged, self.preview)
+            self.connect(field.valueChanged, self.replan)
         line.addStretch(1)
-        self.connect(self.lines.currentIndexChanged, self.preview)
+        self.connect(self.lines.currentIndexChanged, self.replan)
         view = self.grid_preview = GridPreview(self.grid_page)
         view.setFixedHeight(150)
         set_help(
@@ -394,8 +448,8 @@ class Create(Tab):
             "Guide position in font units from the glyph origin.",
         )
         self.watch_text(self.guide_name)
-        self.connect(self.direction.currentIndexChanged, self.preview)
-        self.connect(self.position.valueChanged, self.preview)
+        self.connect(self.direction.currentIndexChanged, self.replan)
+        self.connect(self.position.valueChanged, self.replan)
 
     def _metric_controls(self) -> None:
         page, layout = self._page()
@@ -412,7 +466,7 @@ class Create(Tab):
                 help=f"Add a horizontal guide at {label} plus the offset for each target master.",
             )
             self.metric_checks[label] = box
-            self.connect(box.toggled, self.preview)
+            self.connect(box.toggled, self.replan)
         self.offset = row(
             page,
             layout,
@@ -420,7 +474,7 @@ class Create(Tab):
             spin(page, -2000, 2000, 0),
             "Move the selected lines up or down by this many font units.",
         )
-        self.connect(self.offset.valueChanged, self.preview)
+        self.connect(self.offset.valueChanged, self.replan)
 
     def _check_grid(self) -> None:
         from fontlabapp.guides.inspect.sources import shape_source
@@ -430,15 +484,20 @@ class Create(Tab):
         package = self.shell.package()
         if package is None:
             raise ValueError("Open a font first.")
-        names = [g.name for g in model.guides.selected_glyphs(package)]
+        names = self.grid_source[2]
         if self.grid_source != (
             package.id,
             package.master,
             names,
             model.guides.metric_values(package, package.master),
-            shape_source(package, names[:1], list(package.masters), geometry=True),
+            shape_source(package, names, [package.master], geometry=True),
         ):
             raise ValueError("The grid source changed. Preview again.")
+
+    def check_selection(self) -> None:
+        super().check_selection()
+        if self.snapshot is None:
+            self._clear_preview()
 
     def _clear_preview(self) -> None:
         self.font_guides.clear()
@@ -448,6 +507,7 @@ class Create(Tab):
 
     def _paint_failed(self, error: str) -> None:
         self.accepted = None
+        self.snapshot = None
         self._clear_preview()
         self.table.setRowCount(0)
         self.shell.set_status(error)
