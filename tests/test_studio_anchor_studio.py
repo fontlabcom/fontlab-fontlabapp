@@ -1170,6 +1170,7 @@ def test_delete_when_scope_changes_then_requires_fresh_ticks(ss, change, preview
     t = tab(ss, 2)
     ss.studio._font_names = lambda: ["A", "acutecomb"]
     replace_text(t.glyphs_field, "A")
+    click(t, "List anchor names")
     t.census_list.item(0).setCheckState(ss.tabs.QtCore.Qt.Checked)
     assert t.ticked() == ["top"]
     if preview:
@@ -1524,6 +1525,61 @@ def test_rename_list_waits_for_the_pause_then_plans_once(ss, monkeypatch):
     assert len(scans) == 1
     assert "Cannot read automatic glyphs" in ss.shell.status.text()
     assert not t.rename_button.isEnabled()
+
+
+def _census_calls(ss, monkeypatch):
+    calls, census = [], ss.studio.census
+    monkeypatch.setattr(
+        ss.studio, "census", lambda *a, **k: calls.append(list(a[0])) or census(*a, **k)
+    )
+    return calls
+
+
+def test_census_when_glyphs_typed_then_cleared_at_once_and_counted_after_pause(
+    ss, monkeypatch
+):
+    t = tab(ss, 2)
+    replace_text(t.glyphs_field, "A")
+    click(t, "List anchor names")
+    assert t.census_list.count()
+    calls = _census_calls(ss, monkeypatch)
+    for text in ("O", "A ", "A O"):
+        replace_text(t.glyphs_field, text)
+        assert not t.census_list.count() and t.census_scope is None
+    assert not calls
+    assert t.census_timer.isActive() and t.census_timer.interval() == 250
+    t.census_timer.stop()
+    t.census_timer.timeout.emit()
+    assert calls == [["A", "O"]] and t.census_list.count()
+    replace_text(t.glyphs_field, "")
+    t.census_timer.stop()
+    t.census_timer.timeout.emit()
+    assert len(calls) == 1 and not t.census_list.count()
+
+
+@pytest.mark.parametrize(
+    "title",
+    ["List anchor names", "Preview deletion", "Preview renaming", "Rename anchors", "Remove PostScript hints"],
+)
+def test_action_when_glyphs_still_pending_then_counts_first(ss, monkeypatch, title):
+    t = tab(ss, 2)
+    calls = _census_calls(ss, monkeypatch)
+    replace_text(t.glyphs_field, "A")
+    if title == "Rename anchors":
+        t.rename_button.setEnabled(True)
+    click(t, title)
+    assert calls[0] == ["A"] and not t.census_timer.isActive()
+    assert t.census_scope is not None and t.census_list.count()
+    assert "anchor name" not in ss.shell.status.text() or title == "List anchor names"
+    assert title != "List anchor names" or len(calls) == 1
+
+
+def test_use_selection_when_loaded_then_rows_and_status_stay(ss):
+    t = tab(ss, 2)
+    ss.studio._selection = lambda: ["A"]
+    click(t, "Use font selection")
+    assert not t.census_timer.isActive() and t.census_list.count()
+    assert ss.shell.status.text().endswith("Selected 1 glyph.")
 
 
 def test_rename_tab_when_find_changes_then_conflicts_refresh_live(ss):

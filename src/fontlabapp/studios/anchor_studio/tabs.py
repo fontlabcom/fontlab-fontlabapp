@@ -749,6 +749,10 @@ class RenameTab(Tab):
         self.timer.setSingleShot(True)
         self.timer.setInterval(250)
         self.studio.shell.connect(self.timer.timeout, self.live_rename)
+        self.census_timer = QtCore.QTimer(owner)
+        self.census_timer.setSingleShot(True)
+        self.census_timer.setInterval(250)
+        self.studio.shell.connect(self.census_timer.timeout, self._count_names)
         for signal in (self.find.textChanged, self.replace.textChanged):
             signal.connect(lambda *args: self.live_rename(typing=True))
         for signal in (self.regex.toggled, self.allow_bases.toggled):
@@ -760,7 +764,28 @@ class RenameTab(Tab):
     def _glyphs_changed(self) -> None:
         if _get(self.scope.currentIndex) == 0:
             super()._glyphs_changed()
-            self.recount()
+            self._clear_census()
+            self.census_timer.start()
+
+    def _settle(self) -> None:
+        """Count the anchors of a glyph list typed in the last moment, before an action."""
+        if self.census_timer.isActive():
+            self._count_names()
+
+    def guard(self, action: Callable[[], Any]) -> Any:
+        self._settle()
+        return super().guard(action)
+
+    def remove_hints(self) -> int:
+        self._settle()
+        return super().remove_hints()
+
+    def use_selection(self) -> list[str]:
+        names = super().use_selection()
+        status = self.studio.status
+        self._settle()
+        self.studio.say(status)
+        return names
 
     def _scope_changed(self) -> None:
         renaming = self.accepted_action == "rename anchors" or self.timer.isActive()
@@ -854,6 +879,10 @@ class RenameTab(Tab):
     def recount(self) -> None:
         """Rebuild the list without carrying ticks into a different scope."""
         self._clear_census()
+        self._count_names()
+
+    def _count_names(self) -> None:
+        self.census_timer.stop()
         if self.targets.valid and (_get(self.scope.currentIndex) == 1 or self.names()):
             self.list_names()
 
@@ -903,6 +932,7 @@ class RenameTab(Tab):
             )
             return counts
 
+        self.census_timer.stop()
         return self.guard(go)
 
     def ticked(self) -> list[str]:
