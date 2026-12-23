@@ -54,6 +54,25 @@ def cloud(glyphs: Any, master: Any, name: Any) -> list[tuple[str, int, int]]:
     return points
 
 
+def cloud_panels(glyphs: Any, masters: Any, name: Any) -> list[tuple]:
+    """All master panels, retaining outlines whose layer lacks ``name``."""
+    panels = []
+    for master in masters:
+        layers = [
+            layer
+            for glyph in glyphs
+            if (layer := cloud_layer_of(glyph, master)) is not None
+        ]
+        panels.append(
+            (
+                master,
+                [glyph_path(layer) for layer in layers],
+                cloud(glyphs, master, name),
+            )
+        )
+    return panels
+
+
 def anchor_sets(
     package: Any, names: Any, masters: Any
 ) -> list[tuple[str, dict[str, list[str] | None]]]:

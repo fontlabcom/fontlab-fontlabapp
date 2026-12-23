@@ -24,8 +24,6 @@ from .._kerning import Tool
 from .._kerning_ui import Panel, button, check, get, label
 from . import transfer
 
-#: Rows shown in a table; the count line says when a plan has more.
-MAX_ROWS = 400
 SHOWN_NAMES = 8
 COLUMNS = ["Glyph", "Master", "Anchor", "Current", "New"]
 SCALE_HELP = (
@@ -55,10 +53,23 @@ class TransferPanel(Panel):
         set_help(
             self.grid.filter_box,
             "Filter",
-            "Shows only rows containing the text you type. Filtering does not limit which anchors change.",
+            "Shows only rows containing the text you type. Clear the filter before applying changes.",
         )
         self.count = label(self.widget, self.layout)
         self.apply_button = button(self.widget, self.layout, self.ACTION, self.apply)
+        filtered = self.contain(self.sync)
+        self.grid.filter_box.textChanged.connect(lambda *args: filtered())
+
+    def filter_active(self) -> bool:
+        """Whether the table currently hides rows from the checked plan."""
+        return bool(str(get(self.grid.filter_box.text)).strip())
+
+    def require_unfiltered(self) -> None:
+        """Never write a complete plan behind a filtered table."""
+        if self.filter_active():
+            raise ValueError(
+                "Clear Filter before Apply so every changed row is visible."
+            )
 
 
 class AnchorPanel(TransferPanel):
@@ -78,7 +89,7 @@ class AnchorPanel(TransferPanel):
             COLUMNS,
             "Compare current and new anchor coordinates in font units. "
             "Select a row to see the glyph in that master. "
-            f"The table lists up to {MAX_ROWS} rows, but changes apply to the entire set.",
+            "Every row that Apply will change is shown in the table.",
         )
         self.allow = check(
             self.widget,
@@ -118,6 +129,10 @@ class AnchorPanel(TransferPanel):
         return f"{transfer.anchor_writer.plural(self.dry.anchors, 'anchor change')} on " \
                f"{transfer.anchor_writer.plural(len(self.dry.work), 'layer')}"  # fmt: skip
 
+    def undo_action(self) -> str:
+        """The current plan's action in the native Undo label."""
+        return self.UNDO
+
     # state -------------------------------------------------------------------
     def clear(self) -> None:
         self.dry, self.glyphs = transfer.Dry(), []
@@ -138,9 +153,11 @@ class AnchorPanel(TransferPanel):
         masters = self.masters()
         planner = self.planner(glyphs, masters)
         self.glyphs = glyphs
-        return transfer.dry_run(
+        dry = transfer.dry_run(
             glyphs, masters, planner, transfer.auto_facts(tool.package)
         )
+        dry.shown = (dry.shown, tuple(glyph.name for glyph in glyphs), tuple(masters))
+        return dry
 
     def intro(self) -> str:
         count = len(self.glyphs)
@@ -161,7 +178,7 @@ class AnchorPanel(TransferPanel):
         if dry.bases != self.override_for:
             self.allow.setChecked(False)
             self.override_for = dry.bases
-        self.grid.set_rows(dry.rows[:MAX_ROWS])
+        self.grid.set_rows(dry.rows)
         self.sync()
 
     def sync(self) -> None:
@@ -169,7 +186,12 @@ class AnchorPanel(TransferPanel):
         dry = self.dry
         blocked = bool(dry.bases) and not get(self.allow.isChecked)
         self.allow.setVisible(bool(dry.bases))
-        self.apply_button.setEnabled(bool(dry.work) and not dry.problem and not blocked)
+        self.apply_button.setEnabled(
+            bool(dry.work)
+            and not dry.problem
+            and not blocked
+            and not self.filter_active()
+        )
         if not dry.rows and not dry.problem:
             if self.glyphs:
                 self.count.setText("Nothing to change")
@@ -177,14 +199,14 @@ class AnchorPanel(TransferPanel):
         text = self.summary() if dry.work else "Nothing to change"
         if dry.skipped:
             text += f" · {transfer.anchor_writer.plural(len(dry.skipped), 'auto layer')} skipped"
-        if len(dry.rows) > MAX_ROWS:
-            text += f" · table shows the first {MAX_ROWS}"
         if dry.problem:
             text = f"Refused. {dry.problem}"
         elif blocked:
             text = f'Refused. {dry.note}. Tick "{transfer.ALLOW_AUTO_LABEL}" to go on.'
         elif dry.note:
             text += f" · {dry.note}"
+        if self.filter_active():
+            text = "Clear Filter before Apply. " + text
         self.count.setText(text)
 
     def row_chosen(self, name: str, master: Any) -> None:
@@ -196,8 +218,9 @@ class AnchorPanel(TransferPanel):
         allow = bool(get(self.allow.isChecked)) and self.override_for == dry.bases
 
         def write() -> bool:
+            self.require_unfiltered()
             done = transfer.apply(
-                self.tool, self.UNDO, dry, self.plan, allow_bases=allow
+                self.tool, self.undo_action(), dry, self.plan, allow_bases=allow
             )
             # A refusal is in the shell status line; keep it (or the result) after the re-read.
             status = self.tool.status if done else get(self.tool.shell.status.text)
@@ -208,4 +231,4 @@ class AnchorPanel(TransferPanel):
         return bool(self.run(write))
 
 
-__all__ = ["COLUMNS", "MAX_ROWS", "AnchorPanel", "show_glyph"]
+__all__ = ["COLUMNS", "AnchorPanel", "show_glyph"]

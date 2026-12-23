@@ -219,6 +219,41 @@ The final focused run passed 813 tests. All 69 TSV test references resolved
 against collection. Ruff F821 and diff checks passed. Native drawing,
 selection, clipboard handoff and Undo remain unverified.
 
+## 2026-12-23 — Issue 280, T16 group A
+
+Reviewed 43 Scriptmix commands at `904edba6`. The external `T16-a.tsv`
+lists 40 REMOVE recommendations and three KEEP decisions. The two
+background commands still need the Scriptmix checklist to call the App
+clear operations. Sticker scope, confirmation, skips and counts also
+belong to that checklist. No menu entries changed.
+
+Anchor Studio, Anchor Transfer and Mark Attachment now check the displayed
+targets before editing. The full duplicate finder and live rings open from
+Anchor Studio. Component Studio and Nested Finder show up to 500 rows and
+refuse filtered or over-limit writes. Component Audit rechecks reports and
+opens bracket proofs. Glyph Labels shows whole-font candidates separately
+from visible additions.
+
+The focused run passed 1,336 tests and skipped 12 older Scriptmix hash
+checks. Of eight fixtures for these rows, seven matched the requested
+revision byte for byte. All eight retained Make Lower Unicase functions
+matched by syntax tree. Independent review, Ruff F821 and diff checks
+passed. Native drawing, Undo and hidden-cell selection remain unverified.
+
+The single Python 3.11 `./test.sh -q` run finished before the disk
+interruption with 17,503 passes, 22 skips, 20 failures and 8 errors.
+The demo layers now expose the lock flag, legacy selection reads the
+package ID only when required, and Anchor Studio opens both panels
+through core scripting. Updated the API map for the affected modules.
+
+All 14 regressions passed on targeted reruns. The demo and selection
+suites passed 169 tests. The import boundary, both launchers and two
+offscreen window checks passed after resuming in the existing UV cache.
+Of the 14 remaining failures and errors, 11 match the supplied baseline.
+The other three also failed on unmodified `eded8df` — the missing
+`proof.reports.layer_links` API entry and both Vertical Metrics Refresh
+button checks. Nine baseline failures did not recur. No second full run.
+
 ## 2026-12-23 — Issue 280, T06 shared masks
 
 Scale, Shift and Replace check all owners of a separate mask, including

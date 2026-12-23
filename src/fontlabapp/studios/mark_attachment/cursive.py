@@ -359,6 +359,7 @@ class CursivePanel(_shared.PlanPanel):
             return None
         save_document(path, document)
         self.sample_path.setText(path)
+        print(f"Saved cursive sample: {path}")
         self.tool.say(f"Saved cursive sample: {path}")
         return document
 

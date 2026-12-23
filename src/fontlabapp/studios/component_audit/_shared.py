@@ -33,6 +33,7 @@ NOT_CURRENT = "The original font is no longer current; reopen this tool."
 MASTERS_CHANGED = "Masters changed since preview; reopen this tool."
 ORDER_CHANGED = "Font glyph order changed; reopen this tool."
 SOURCE_CHANGED = "Component source changed; rescan or reopen this tool."
+SOURCE_DURING = "Component source changed during scan; rescan or reopen this tool."
 
 
 def backends() -> Any:
@@ -108,6 +109,20 @@ class AuditPanel(Panel):
         self.package, self.source, self.result = None, None, None
         self.clear_view()
 
+    def check_domain(self, api: Any) -> Any:
+        """Return the bound current font after exact font, master and order checks."""
+        active = self.tool.shell.package()
+        if (active.id if active is not None else None) != (
+            self.package.id if self.package is not None else None
+        ):
+            raise ValueError(NOT_CURRENT)
+        domain = (tuple(str(m) for m in active.masters), str(active.master))
+        if domain != self.domain:
+            raise ValueError(MASTERS_CHANGED)
+        if list(api.font_glyph_names()) != self.names:
+            raise ValueError(ORDER_CHANGED)
+        return active
+
     def refresh(self) -> None:
         """Read the font once (masters, glyph order, source values) and compute the result."""
         self.clear()
@@ -123,8 +138,18 @@ class AuditPanel(Panel):
         self.domain = (tuple(self.masters), self.current_master)
         self.names = list(api.font_glyph_names())
         self.package = package
-        self.source = api.source_values(package, self.names, self.masters)
-        self.result = self.scan(api)
+        self.check_domain(api)
+        before = api.source_values(package, self.names, self.masters)
+        result = self.scan(api)
+        after = api.source_values(package, self.names, self.masters)
+        self.check_domain(api)
+        if after != before:
+            raise ValueError(SOURCE_DURING)
+        self.result = result
+        if self.scan(api) != result:
+            raise ValueError(self.CHANGED)
+        self.check_domain(api)
+        self.source = after
         self.show_result()
 
     def ensure(self) -> None:
@@ -133,18 +158,12 @@ class AuditPanel(Panel):
             if self.package is None:
                 raise ValueError(INCOMPLETE)
             api = backends().inspect
-            active = self.tool.shell.package()
-            if (active.id if active is not None else None) != self.package.id:
-                raise ValueError(NOT_CURRENT)
-            domain = (tuple(str(m) for m in active.masters), str(active.master))
-            if domain != self.domain:
-                raise ValueError(MASTERS_CHANGED)
-            if list(api.font_glyph_names()) != self.names:
-                raise ValueError(ORDER_CHANGED)
+            self.check_domain(api)
             if api.source_values(self.package, self.names, self.masters) != self.source:
                 raise ValueError(SOURCE_CHANGED)
             if self.scan(api) != self.result:
                 raise ValueError(self.CHANGED)
+            self.check_domain(api)
         except Exception:
             self.clear()
             raise
@@ -172,6 +191,6 @@ class AuditPanel(Panel):
 
 
 __all__ = [
-    "APP", "INCOMPLETE", "MASTERS_CHANGED", "NOT_CURRENT", "ORDER_CHANGED", "SOURCE_CHANGED",
+    "APP", "INCOMPLETE", "MASTERS_CHANGED", "NOT_CURRENT", "ORDER_CHANGED", "SOURCE_CHANGED", "SOURCE_DURING",
     "AuditPanel", "backends", "clear_button", "hline", "label", "plural", "subject",
 ]  # fmt: skip

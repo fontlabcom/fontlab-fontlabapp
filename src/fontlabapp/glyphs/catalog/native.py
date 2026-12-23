@@ -28,11 +28,12 @@ def _context(deadline: float) -> tuple:
     if package is None or package.isNull:
         raise ValueError("Open a font, then refresh the glyph table.")
     font = native.CurrentFont()
-    if font is None or int(font.id) != int(package.fgId):
+    # Some bindings expose a separate FontGate ID for the carrier.
+    if font is None or int(font.id) != int(getattr(package, "fgId", package.id)):
         raise ValueError("The current font identity is unreadable or changed.")
     if not isinstance(package.master, str):
         raise TypeError("The source master name is unreadable.")
-    return (int(package.id), int(package.fgId), package.master), package, font
+    return (int(package.id), int(font.id), package.master), package, font
 
 
 def _stamp(glyph: Any) -> tuple[bool, str, int | None]:

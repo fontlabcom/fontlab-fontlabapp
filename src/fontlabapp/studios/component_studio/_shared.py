@@ -30,7 +30,7 @@ from .._kerning_ui import label as text_label
 
 APP = "Component Studio"
 STALE = "The glyphs changed since the preview. Press Refresh."
-MAX_ROWS = 400
+MAX_ROWS = 500
 SHOWN_NAMES = 8
 
 
@@ -147,13 +147,13 @@ class ComponentPanel(Panel):
         set_help(
             self.grid.filter_box,
             "Filter",
-            "Find rows by glyph, master or value. Hidden rows still count when you apply changes.",
+            "Find rows by glyph, master or value. Clear the filter before applying changes.",
         )
         set_help(
             self.grid.view,
             "Component changes",
             self.TABLE_HELP + " Choose a row to preview its glyph and master. "
-            f"Changes apply to all eligible rows, even those beyond the first {MAX_ROWS} shown.",
+            f"Apply is available when every eligible row fits in the {MAX_ROWS}-row preview.",
         )
         self.count = text_label(self.widget, self.layout)
         self.apply_button = button(
@@ -161,6 +161,7 @@ class ComponentPanel(Panel):
         )
         self.footer_twins = [self.apply_button]
         self.apply_button.setEnabled(False)
+        self.grid.filter_box.textChanged.connect(self.contain(self.filter_changed))
         self.plan = backends().components.Plan()
         self.problem = ""
         self.shown: tuple = ((), ())
@@ -203,6 +204,24 @@ class ComponentPanel(Panel):
 
     def can_apply(self) -> bool:
         return bool(get(self.apply_button.isEnabled))
+
+    def preview_problem(self, row_count: int) -> str:
+        if row_count > MAX_ROWS:
+            return (
+                f"{row_count} rows exceed the {MAX_ROWS}-row preview. "
+                "Narrow the glyph selection before applying changes."
+            )
+        if str(get(self.grid.filter_box.text)).strip():
+            return "Clear the table filter before applying changes."
+        return ""
+
+    def filter_changed(self, *args: Any) -> None:
+        if not self.ready:
+            return
+        problem = self.preview_problem(len(self.plan.rows))
+        self.apply_button.setEnabled(bool(self.plan.work) and not self.problem and not problem)
+        if self.glyphs:
+            self.count.setText(problem or self.problem or self.status_text(self.plan))
 
     def glyph_names(self) -> list[str]:
         """Glyphs the tab works on: the Font window selection."""
@@ -305,13 +324,14 @@ class ComponentPanel(Panel):
             plan, problem = self.make_plan(self.package, self.glyphs, self.facts)
         self.plan, self.problem, self.shown = plan, problem, fingerprint(plan)
         self.fill(plan)
-        self.apply_button.setEnabled(bool(plan.work) and not problem)
-        self.count.setText((problem or self.status_text(plan)) if self.glyphs else "")
+        preview_problem = self.preview_problem(len(plan.rows))
+        self.apply_button.setEnabled(bool(plan.work) and not problem and not preview_problem)
+        self.count.setText(
+            (problem or preview_problem or self.status_text(plan)) if self.glyphs else ""
+        )
 
     def status_text(self, plan: Any) -> str:
         text = self.summary(plan)
-        if len(plan.rows) > MAX_ROWS:
-            text += f" · table shows the first {MAX_ROWS}"
         return text
 
     def cells(self, change: Any) -> tuple[str, ...]:
@@ -353,6 +373,8 @@ class ComponentPanel(Panel):
         plan, problem = self.make_plan(package, glyphs, facts)
         if problem:
             raise ValueError(problem)
+        if preview_problem := self.preview_problem(len(plan.rows)):
+            raise ValueError(preview_problem)
         if fingerprint(plan) != self.shown:
             raise ValueError(STALE)
         if not plan.work:

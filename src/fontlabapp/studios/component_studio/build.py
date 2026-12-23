@@ -185,16 +185,34 @@ def check_lines(
     return results
 
 
+def protect_locked(package: Any, results: list[Result]) -> list[Result]:
+    """Turn checked existing locked targets into blocking rows."""
+    protected = []
+    for result in results:
+        glyph = package.findName(result.target)
+        layer = (
+            component_writer.layer_of(glyph, result.master)
+            if glyph is not None and result.master
+            else None
+        )
+        protected.append(
+            Result(result.target, result.master, result.recipe, False, "locked layer")
+            if layer is not None and layer.isLocked
+            else result
+        )
+    return protected
+
+
 # ---------------------------------------------------------------- dump (read-only)
-def dump_text() -> tuple[str, str]:
-    """(recipes, summary) of the selected layers; the Dump Component Recipes report. Reads only."""
+def dump_text() -> tuple[str, str, int]:
+    """Recipes, summary and selected-layer count; reads only."""
     report = recipes_model.capture()
     count = sum(bool(layer.components) for layer in report.layers)
     summary = (
         f"Recipes: {count} · Layers: {len(report.layers)} · Current master: {report.master}."
         " Refresh after changes."
     )
-    return recipes_model.recipes(report.layers), summary
+    return recipes_model.recipes(report.layers), summary, len(report.layers)
 
 
 # ---------------------------------------------------------------- tab
@@ -314,12 +332,15 @@ class BuildPanel(_shared.ComponentPanel):
         self.facts = history.auto_facts(())
         if self.package is not None:
             self.facts = history.scan_auto_facts(self.package)
-            self.results = check_lines(
+            self.results = protect_locked(
                 self.package,
-                self.lines(),
-                self.chosen_masters(),
-                self.replacing(),
-                self.facts,
+                check_lines(
+                    self.package,
+                    self.lines(),
+                    self.chosen_masters(),
+                    self.replacing(),
+                    self.facts,
+                ),
             )
             self.checked = True
         self.show_results()
@@ -334,6 +355,10 @@ class BuildPanel(_shared.ComponentPanel):
         self.show_results()
         self.count.setText("Recipes changed: press Check")
 
+    def filter_changed(self, *args: Any) -> None:
+        if self.ready:
+            self.show_results()
+
     def show_results(self) -> None:
         self.subtitle.setText(self.intro())
         rows = [
@@ -346,20 +371,28 @@ class BuildPanel(_shared.ComponentPanel):
         ]  # fmt: skip
         self.fill(component_writer.Plan(rows=rows))
         good = sum(1 for r in self.results if r.ok)
-        ready = self.checked and bool(self.results) and good == len(self.results)
+        preview_problem = self.preview_problem(len(rows))
+        ready = (
+            self.checked
+            and bool(self.results)
+            and good == len(self.results)
+            and not preview_problem
+        )
         self.apply_button.setEnabled(ready)
         if not self.checked:
             self.count.setText("Press Check" if self.package else "")
         else:
             missing = "" if ready else " · fix the listed errors"
-            self.count.setText(f"{good} of {len(self.results)} layers ready{missing}")
+            self.count.setText(
+                preview_problem or f"{good} of {len(self.results)} layers ready{missing}"
+            )
 
     # Dump (read-only) --------------------------------------------------------
     def dump(self) -> None:
         """Show the selected layers' recipes; nothing is written and no history opens."""
         self.dumped.setPlainText("")
         try:
-            text, summary = dump_text()
+            text, summary, layers = dump_text()
         except ERRORS as error:
             message = str(error)
             if message == "Select glyph layers before dumping component recipes.":
@@ -369,7 +402,7 @@ class BuildPanel(_shared.ComponentPanel):
         self.dumped.setPlainText(text)
         self.dump_status.setText(
             summary
-            if text
+            if layers
             else "Select glyphs with components, then press Show selection."
         )
 
@@ -404,16 +437,33 @@ class BuildPanel(_shared.ComponentPanel):
             package = scripting.current_package(self.package_id)
             if package is None:
                 raise ValueError("The font changed; press Check.")
+            if not self.checked:
+                raise ValueError("Press Check before building recipes.")
+            if preview_problem := self.preview_problem(len(self.results)):
+                raise ValueError(preview_problem)
             ids = edit_guards.pending_updates()
             facts = history.scan_auto_facts(package)
-            results = check_lines(
-                package, self.lines(), self.chosen_masters(), self.replacing(), facts
+            results = protect_locked(
+                package,
+                check_lines(
+                    package,
+                    self.lines(),
+                    self.chosen_masters(),
+                    self.replacing(),
+                    facts,
+                ),
             )
             failed = [r for r in results if not r.ok]
             if failed:
                 self.results = results
                 self.show_results()
                 raise ValueError(f"{failed[0].target}: {failed[0].message}")
+            if results != self.results:
+                self.results, self.checked = results, False
+                self.show_results()
+                raise ValueError("Recipes or target layers changed since Check; press Check.")
+            if preview_problem := self.preview_problem(len(results)):
+                raise ValueError(preview_problem)
             added = self.add_layers(package, results)
             if added is None:
                 return False
@@ -456,5 +506,5 @@ class BuildPanel(_shared.ComponentPanel):
 
 __all__ = [
     "ATTACH", "EXAMPLE", "GLYPH_NAME", "LAYER_MISSING", "UNSAFE_TEXT", "BuildPanel", "Line", "Result",
-    "build", "check_lines", "data_tool", "dump_text", "parse",
+    "build", "check_lines", "data_tool", "dump_text", "parse", "protect_locked",
 ]  # fmt: skip

@@ -27,7 +27,6 @@ from .._kerning_ui import label as text_label
 APP = "Mark Attachment"
 STALE = "The glyphs changed since the preview. Press Refresh."
 ROUNDING_NOTE = "Check Preferences > Rounding."
-MAX_ROWS = 400
 SHOWN_NAMES = 8
 COLUMNS = ["Glyph", "Master", "Item", "Current", "New"]
 
@@ -237,8 +236,9 @@ class PlanPanel(Panel):
         set_help(
             self.grid.filter_box,
             "Filter",
-            "Shows only rows containing the text you type. Hidden changes still apply.",
+            "Shows only rows containing the text you type. Clear Filter before Apply.",
         )
+        self.grid.connect(self.grid.filter_box.textChanged, lambda *args: self.sync())
         self.count = text_label(self.widget, self.layout)
         buttons = QtGui.QHBoxLayout()
         self.layout.addLayout(buttons)
@@ -249,6 +249,9 @@ class PlanPanel(Panel):
         self.apply_button = self.footer_twins[1]
         self.dry = Dry()
         self.glyphs: list[Any] = []
+        self.source_names: list[str] = []
+        self.source_master = ""
+        self.source_package_id: Any = None
         self.built = True
 
     # hooks -------------------------------------------------------------------
@@ -284,7 +287,18 @@ class PlanPanel(Panel):
         if tool.package is None:
             self.subtitle.setText(NO_FONT)
             return None
-        glyphs = find_glyphs(tool.package, tool.selected_names())
+        package = tool.shell.package()
+        if package is None or bool(getattr(package, "isNull", False)):
+            raise ValueError("The original font is closed; reopen this tool.")
+        if self.source_package_id is not None and package.id != self.source_package_id:
+            raise ValueError("The original font changed. Press Refresh.")
+        if self.source_master and str(package.master) != self.source_master:
+            raise ValueError("The active master changed. Press Refresh.")
+        if not self.source_master:
+            self.source_names = tool.selected_names()
+            self.source_master = tool.current
+            self.source_package_id = package.id
+        glyphs = find_glyphs(tool.package, self.source_names)
         if not glyphs:
             self.subtitle.setText(
                 "Select glyphs in the Font window, then press Refresh."
@@ -313,11 +327,22 @@ class PlanPanel(Panel):
         if dry is None:
             return
         self.dry = dry
-        self.grid.set_rows(dry.rows[:MAX_ROWS])
+        self.grid.set_rows(dry.rows)
         self.sync()
 
+    def reload_view(self) -> None:
+        """Only explicit Refresh adopts another selection or active master."""
+        self.source_names = []
+        self.source_master = ""
+        self.source_package_id = None
+        super().reload_view()
+
+    def filtered(self) -> bool:
+        """Whether the table currently hides any planned rows."""
+        return bool(get(self.grid.filter_box.text).strip())
+
     def ready(self) -> bool:
-        return bool(self.dry.work) and not self.dry.problem
+        return bool(self.dry.work) and not self.dry.problem and not self.filtered()
 
     def sync(self, *args: Any) -> None:
         """Enable Apply only for a non-empty plan that is not refused; say why in the count line."""
@@ -327,10 +352,10 @@ class PlanPanel(Panel):
         text = self.summary() if dry.work else "Nothing to change"
         if dry.skipped:
             text += f" · {plural(len(dry.skipped), 'auto layer')} skipped"
-        if len(dry.rows) > MAX_ROWS:
-            text += f" · table shows the first {MAX_ROWS}"
         if dry.problem:
             text = f"Refused. {dry.problem}"
+        if self.filtered() and dry.work:
+            text = "Clear Filter before Apply; hidden changes would be written."
         self.count.setText(text)
 
     def row_chosen(self, name: str, master: Any) -> None:
@@ -346,6 +371,8 @@ class PlanPanel(Panel):
         dry = self.dry
 
         def write() -> bool:
+            if self.filtered():
+                raise ValueError("Clear Filter before Apply.")
             done = apply(self.tool, self.UNDO, dry, self.plan, self.editor())
             status = self.tool.status if done else get(self.tool.shell.status.text)
             self.tool.reload()
@@ -356,6 +383,6 @@ class PlanPanel(Panel):
 
 
 __all__ = [
-    "APP", "COLUMNS", "MAX_ROWS", "STALE", "AnchorEdit", "Dry", "Modules", "MoveEdit",
+    "APP", "COLUMNS", "STALE", "AnchorEdit", "Dry", "Modules", "MoveEdit",
     "PlanPanel", "apply", "backends", "dry_run", "find_glyphs", "label", "plural", "subject",
 ]  # fmt: skip

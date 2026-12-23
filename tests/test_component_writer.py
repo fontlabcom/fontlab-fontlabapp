@@ -119,6 +119,7 @@ class Layer:
     def __init__(self, glyph, master, shapes=(), *, auto=False):
         self.name = f"{glyph}/{master}"
         self.autoLayer = auto
+        self.isLocked = False
         self.shapes = list(shapes)
         self.ignore = self.fail = False
         self.update_result = True
@@ -287,6 +288,19 @@ def test_collect_when_layers_auto_blocked_or_missing_then_only_plain_layers_in_w
         "A · Lauto",
         "B · L",
         "B · L",
+    ]
+
+
+def test_collect_when_layer_locked_then_blocks_plan_and_never_adds_work():
+    glyph = Glyph("A", L=[])
+    glyph.by_master["L"].isLocked = True
+    plan = cw.collect(
+        [glyph], ["L"], lambda glyph, master, layer: [cw.Change("x", "", "new", 1)]
+    )
+    assert plan.work == [] and plan.skipped == []
+    assert plan.problems == ["A · L: locked layer"]
+    assert plan.rows == [
+        ("A · L", cw.Change("blocked", "", "", problem="locked layer"))
     ]
 
 

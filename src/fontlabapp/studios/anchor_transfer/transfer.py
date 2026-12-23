@@ -39,9 +39,6 @@ STALE = "Anchors changed since the preview. Please press Refresh."
 #: Every partly-applied message ends with this hint (as Anchor Studio).
 ROUNDING_NOTE = "Check Preferences > Rounding."
 ALLOW_AUTO_LABEL = "Edit bases of automatic glyphs"
-SAME_FONT = (
-    "Choose two different fonts: the source font cannot also be the destination."
-)
 
 # Copy Anchors From Glyph
 MODES = [
@@ -51,6 +48,7 @@ MODES = [
 SCALE_LABEL = "Scale x to width"
 # Mirror Across Masters
 ONLY_MISSING = "Missing anchors only"
+MYANMAR = "Myanmar Unicode families"
 ONE_MASTER = "This font has one master. Copying needs at least two."
 NO_TARGETS = "Tick the masters to copy into."
 # Add Anchors From File
@@ -61,6 +59,38 @@ CSV_TITLE = "Open Anchor CSV"
 ALL_MASTERS = crossfont.model.ALL_MASTERS
 
 Matrix = tuple[float, float, float, float, float, float]
+
+SINGLE = (
+    0x1001,
+    0x1002,
+    0x1004,
+    0x1005,
+    0x100E,
+    0x1012,
+    0x1013,
+    0x1015,
+    0x1016,
+    0x1017,
+    0x1019,
+    0x1027,
+    0x100B,
+    0x100C,
+    0x100D,
+)
+DOUBLE = (
+    0x1003,
+    0x1006,
+    0x100A,
+    0x1010,
+    0x1011,
+    0x1018,
+    0x101A,
+    0x101C,
+    0x101E,
+    0x101F,
+    0x1021,
+    0x1022,
+)
 
 
 # ---------------------------------------------------------------- copied unchanged from Scriptmix
@@ -342,9 +372,11 @@ def copy_changes(source: Any, target: Any, scale: bool, replace: bool) -> list[A
     """
     rows = []
     for name, old, new in _backends.copy.plan(source, target, scale, replace):
-        if old == new:
-            continue
-        edit = ("remove", name, None) if new is None else ("set", name, new)
+        edit = None
+        if old != new:
+            edit = (
+                ("remove_last", name, None) if new is None else ("set_last", name, new)
+            )
         rows.append(
             anchor_writer.Change(
                 name,
@@ -354,6 +386,44 @@ def copy_changes(source: Any, target: Any, scale: bool, replace: bool) -> list[A
             )
         )
     return rows
+
+
+def prepare_changes(layer: Any, edits: list) -> list:
+    """Prepare Copy From Glyph's last-pin edits, or the shared writer edits."""
+    if not any(operation.endswith("_last") for operation, _, _ in edits):
+        return anchor_writer.prepare(layer, edits)
+    steps = []
+    for operation, name, value in edits:
+        same = [pin for pin in layer.anchors if pin.name == name]
+        if operation == "set_last":
+            prepared = anchor_writer.prepare(layer, [("set", name, value)])
+            steps.extend([("move", same[-1], prepared[0][2])] if same else prepared)
+        elif operation == "remove_last" and same:
+            steps.append(("remove", same[-1], None))
+        else:
+            steps.extend(anchor_writer.prepare(layer, [(operation, name, value)]))
+    return steps
+
+
+def copy_unstored(work: list, before: list[tuple]) -> list[str]:
+    """Read back Copy From Glyph's last-pin moves and single removals."""
+    missed = []
+    for (glyph, layer, edits), old_pins in zip(work, before, strict=True):
+        for operation, name, value in edits:
+            pins = [pin for pin in layer.anchors if pin.name == name]
+            if operation == "set_last":
+                ok = bool(pins) and all(
+                    abs(a - b) < anchor_writer.EPSILON
+                    for a, b in zip(
+                        anchor_writer.raw_point(pins[-1]), value, strict=True
+                    )
+                )
+            else:
+                old_count = sum(pin.name == name for pin in old_pins)
+                ok = len(pins) == old_count - 1
+            if not ok:
+                missed.append(f"{glyph.name}/{name}")
+    return missed
 
 
 def copy_planner(source: Any, scale: bool, replace: bool) -> Callable[..., list[Any]]:
@@ -413,6 +483,79 @@ def derive_planner(
 def catalog_names() -> list[str]:
     """Every glyph of the current font, as Derive Anchors From Components read it."""
     return [row[0] for row in _backends.catalog.capture().rows]
+
+
+def catalog_rows() -> list[tuple[str, str, str]]:
+    """The glyph catalogue rows used for Unicode routing."""
+    return list(_backends.catalog.capture().rows)
+
+
+def route_names(rows: list[tuple[str, str, str]]) -> dict[str, str]:
+    """Resolve the two Myanmar bowl families from catalogue Unicode values."""
+    encoded: dict[int, str] = {}
+    wanted = set(SINGLE + DOUBLE + (0x101D, 0x1000))
+    for name, codes, _ in rows:
+        for token in codes.split():
+            code = int(token.removeprefix("U+"), 16)
+            if code not in wanted:
+                continue
+            if code in encoded and encoded[code] != name:
+                raise ValueError(f"Several glyphs encode U+{code:04X}.")
+            encoded[code] = name
+    if not all(code in encoded for code in (0x101D, 0x1000)):
+        raise ValueError("Both Myanmar source glyphs U+101D and U+1000 are required.")
+    sources = {encoded[0x101D], encoded[0x1000]}
+    routes = {}
+    for codes, source in ((SINGLE, encoded[0x101D]), (DOUBLE, encoded[0x1000])):
+        for code in codes:
+            if code not in encoded:
+                continue
+            name = encoded[code]
+            if name in sources:
+                raise ValueError(f"{name} is also a Myanmar source glyph.")
+            if name in routes and routes[name] != source:
+                raise ValueError(f"{name} belongs to both bowl families.")
+            routes[name] = source
+    return routes
+
+
+def myanmar_planner(package: Any, routes: dict[str, str]) -> Callable[..., list[Any]]:
+    """Copy both Myanmar bowl families with stored fractional coordinates."""
+    sources: dict[tuple[str, str], tuple[dict, str]] = {}
+
+    def source_points(name: str, master: str) -> tuple[dict, str]:
+        glyph = package.findName(name)
+        layer = anchor_writer.layer_of(glyph, master) if glyph else None
+        if layer is None or layer.autoLayer:
+            return {}, "plain source layer required, skipped"
+        repeated = anchor_writer.duplicated(layer, [pin.name for pin in layer.anchors])
+        if repeated:
+            return (
+                {},
+                f"several source anchors named {anchor_writer.shown(repeated)}, skipped",
+            )
+        return {pin.name: anchor_writer.raw_point(pin) for pin in layer.anchors}, ""
+
+    def changes(glyph: Any, master: str, layer: Any) -> list[Any]:
+        key = (routes[glyph.name], master)
+        if key not in sources:
+            sources[key] = source_points(*key)
+        points, problem = sources[key]
+        if problem:
+            return [anchor_writer.Change("source", "", f"{key[0]}: {problem}")]
+        current = anchor_writer.anchor_points(layer)
+        return [
+            anchor_writer.Change(
+                name,
+                str(current.get(name, "missing")),
+                str(point),
+                ("set", name, point),
+            )
+            for name, point in points.items()
+            if current.get(name) != point
+        ]
+
+    return changes
 
 
 def csv_planner(
@@ -475,10 +618,43 @@ def subject(names: Iterable[str]) -> str:
 def fingerprint(work: list) -> tuple:
     """(glyph, layer, edits, target anchors, advance) of every planned layer."""
     return tuple(
-        (glyph.name, str(layer.name), tuple(edits), tuple(sorted(anchor_writer.anchor_points(layer).items())),
+        (glyph.name, str(layer.name), tuple(edits), anchor_snapshot(layer),
          float(layer.advanceWidth))
         for glyph, layer, edits in work
     )  # fmt: skip
+
+
+def anchor_snapshot(layer: Any) -> tuple:
+    """Raw coordinates and writable pin metadata used by a preview."""
+    return tuple(
+        (
+            pin.name,
+            *anchor_writer.raw_point(pin),
+            pin.appearance,
+            pin.anchor,
+            getattr(pin, "expressionX", None),
+            getattr(pin, "expressionY", None),
+        )
+        for pin in layer.anchors
+    )
+
+
+def glyph_snapshot(glyph: Any, masters: Iterable[str]) -> tuple:
+    """Freeze every requested source layer, including pin metadata."""
+    rows = []
+    for master in masters:
+        layer = anchor_writer.layer_of(glyph, master)
+        rows.append(
+            (master, None)
+            if layer is None
+            else (
+                master,
+                bool(layer.autoLayer),
+                float(layer.advanceWidth),
+                anchor_snapshot(layer),
+            )
+        )
+    return tuple(rows)
 
 
 def rebuild_note(facts: Any, names: Iterable[str]) -> str:
@@ -508,6 +684,17 @@ def dry_run(
     owners = history.refusals(facts, names, "geometry", allow_bases=True)
     bases = {n for n in history.refusals(facts, names, "geometry") if n not in owners}
     problem = plan.problems[0] if plan.problems else ""
+    if not problem:
+        for _, layer, edits in plan.work:
+            existing = {pin.name for pin in layer.anchors}
+            if any(
+                operation == "set_last"
+                and name in existing
+                and anchor_writer.on_origin(value)
+                for operation, name, value in edits
+            ):
+                problem = anchor_writer.ORIGIN_ERROR
+                break
     if not problem and owners:
         reasons = [f"{name}: {why}" for name, why in owners.items()]
         problem = f"FontLab cannot undo edits to these glyphs: {anchor_writer.shown(reasons)}. Choose other glyphs."
@@ -551,6 +738,13 @@ def apply(
         raise ValueError(dry.problem)
     if dry.bases and not allow_bases:
         raise ValueError(f'{dry.note}. Tick "{ALLOW_AUTO_LABEL}" to go on.')
+    package = tool.shell.package()
+    if (
+        package is None
+        or package.id != tool.package.id
+        or str(package.master) != tool.current
+    ):
+        raise ValueError(STALE)
     live = replan() if tool.package is not None else None
     if (
         live is None
@@ -563,17 +757,26 @@ def apply(
     label = f"{APP}: {action} {subject(glyph.name for glyph, _, _ in work)}"
     glyphs = list({glyph.name: glyph for glyph, _, _ in work}.values())
     layers = [layer for _, layer, _ in work]
-    prepared = [
-        (layer, anchor_writer.prepare(layer, edits)) for _, layer, edits in work
-    ]
-    before = [anchor_writer.anchor_points(layer) for layer in layers]
+    last_pin_copy = any(
+        operation.endswith("_last") for _, _, edits in work for operation, _, _ in edits
+    )
+    prepared = [(layer, prepare_changes(layer, edits)) for _, layer, edits in work]
+    before = (
+        [tuple(layer.anchors) for layer in layers]
+        if last_pin_copy
+        else [anchor_writer.anchor_points(layer) for layer in layers]
+    )
 
     def mutate() -> None:
         for layer, steps in prepared:
             anchor_writer.write(layer, steps)
 
     def read_back() -> list[str]:
-        return anchor_writer.unstored(work, before)
+        return (
+            copy_unstored(work, before)
+            if last_pin_copy
+            else anchor_writer.unstored(work, before)
+        )
 
     committed = tool.shell.history(label, glyphs, mutate, layers=layers, read_back=read_back,
                                    allow_bases=allow_bases)  # fmt: skip
@@ -606,7 +809,8 @@ class FontsPlan:
     rows: list
     names: list
     anchors: int
-    problem: str = ""
+    problem: str
+    details: list[str]
 
 
 def font_rows() -> tuple:
@@ -647,24 +851,28 @@ def fonts_preview(
     only_selected: bool,
     options: Any,
 ) -> FontsPlan:
-    """Capture both fonts and list every edit ``copy_layer`` plans (no native name normalisation)."""
-    if source == destination:
-        raise ValueError(SAME_FONT)
+    """List the exact destination names after native collision handling."""
     args = (source, destination, source_layer, destination_layer, only_selected)
     snapshot = _capture(args)
     rows, names, anchors, problem = [], [], 0, ""
+    details = list(snapshot.skipped)
+    deadline = monotonic() + 3
     for name, left, right, src, dst in snapshot.layers:
         if src is None or dst is None:
             continue
-        result = crossfont.model.copy_layer(
-            src.pins, dst.pins, src.width, dst.width, options
-        )
+        result = crossfont.native.preview_layer(src, dst, options, deadline)
         if not result.edits:
             continue
+        if dst.locked and not problem:
+            problem = f"{name}/{right}: the destination layer is locked."
         if dst.automatic and not problem:
             problem = (
                 "Automatic destination layers cannot safely receive copied anchors."
             )
+        details.extend(
+            f"Zero source advance: {name}/{anchor}; used absolute x."
+            for anchor in result.zero_advance
+        )
         names.append(name)
         for edit in result.edits:
             anchors += edit.action == "add"
@@ -673,7 +881,14 @@ def fonts_preview(
                 (name, right, (f"{left} → {right}", edit.action, edit.pin.name, point))
             )
     return FontsPlan(
-        args, options, snapshot, rows, list(dict.fromkeys(names)), anchors, problem
+        args,
+        options,
+        snapshot,
+        rows,
+        list(dict.fromkeys(names)),
+        anchors,
+        problem,
+        details,
     )
 
 
@@ -692,7 +907,9 @@ def fonts_apply(tool: Any, plan: FontsPlan, source_label: str) -> bool:
         raise ValueError(STALE)
     label = f"{APP}: copy anchors from {source_label} to {subject(plan.names)}"
     try:
-        result = crossfont.native.Backend().copy(*plan.args, plan.options, title=label)
+        result = crossfont.native.Backend().copy(
+            *plan.args, plan.options, title=label, expected=plan.snapshot
+        )
     except crossfont.transaction.PartialWriteError as error:
         tool.say(f"Partly applied: {label}. {error}")
         return True
@@ -715,11 +932,11 @@ __all__ = [
     "CSV_INFO",
     "CSV_TITLE",
     "MODES",
+    "MYANMAR",
     "NO_TARGETS",
     "ONE_MASTER",
     "ONLY_MISSING",
     "ROUNDING_NOTE",
-    "SAME_FONT",
     "SCALE_LABEL",
     "STALE",
     "Dry",
@@ -729,6 +946,7 @@ __all__ = [
     "attachment_in_base",
     "auto_facts",
     "catalog_names",
+    "catalog_rows",
     "coefficients",
     "copy_changes",
     "copy_planner",
@@ -745,14 +963,17 @@ __all__ = [
     "font_rows",
     "fonts_apply",
     "fonts_preview",
+    "glyph_snapshot",
     "import_changes",
     "layer_evidence",
     "load_table",
     "mirror_changes",
     "mirror_planner",
     "mirror_targets",
+    "myanmar_planner",
     "parse_table",
     "point_text",
     "rebuild_note",
+    "route_names",
     "subject",
 ]

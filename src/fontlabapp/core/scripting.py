@@ -927,6 +927,13 @@ def anchors_api() -> Any:
     return import_module("fontlabapp.anchors.inspect.model")
 
 
+def anchor_duplicates_api() -> Any:
+    """Load the checked duplicate finder only when the studio opens it."""
+    from importlib import import_module
+
+    return import_module("fontlabapp.anchors.duplicates.model")
+
+
 def anchors_dialog_type() -> type[Any]:
     """Load the anchor extension of the owned Proof/Names panel shell lazily."""
     from fontlabapp.anchors.inspect.ui import AnchorsDialog

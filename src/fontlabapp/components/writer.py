@@ -138,6 +138,11 @@ def collect(glyphs: Iterable[Any], masters: Iterable[str], planner: Planner) -> 
             if not changes:
                 continue
             label = f"{glyph.name} · {master}"
+            if layer.isLocked:
+                note = Change("blocked", "", "", problem="locked layer")
+                plan.rows.append((label, note))
+                plan.problems.append(f"{label}: locked layer")
+                continue
             if layer.autoLayer:
                 plan.skipped.append(f"{glyph.name}/{master}")
                 note = Change(plural(len(changes), "row"), "", "auto layer, skipped")

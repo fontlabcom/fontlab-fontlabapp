@@ -29,7 +29,9 @@ from .session import NO_FONT, Row, Studio
 
 ANCHOR_COLUMNS = ("Glyph", "Master", "Anchor", "x", "y")
 PLAN_COLUMNS = ("Glyph", "Master", "Anchor", "Before", "After", "Note")
-LISTED_GLYPHS = 300  # limit the opening tables like Spacing Studio, never the glyph fields
+LISTED_GLYPHS = (
+    300  # limit the opening tables like Spacing Studio, never the glyph fields
+)
 SCOPES = ("Glyph list", "Whole font")
 OFFSET_RANGE = (-1000, 1000)
 ANGLE_RANGE = (-45, 45)
@@ -51,6 +53,10 @@ def _text(field: Any) -> str:
 
 def _value(spin: Any) -> int:
     return int(_get(spin.value))
+
+
+def _number(spin: Any) -> float:
+    return float(_get(spin.value))
 
 
 def _on(box: Any) -> bool:
@@ -93,6 +99,9 @@ class Tab:
         self.widget = QtGui.QWidget()
         self.layout = QtGui.QVBoxLayout(self.widget)
         self.records: list[tuple[str, str | None, tuple[Any, ...]]] = []
+        self.accepted: tuple[Row, ...] | None = None
+        self.accepted_action: str | None = None
+        self.must_preview = False
         owner = self.widget
         glyphs = QtGui.QHBoxLayout()
         self.glyphs_field = row(
@@ -122,7 +131,9 @@ class Tab:
             "Shows this master in the preview on every tab. "
             "Clean-up always uses every master and optical alignment uses only this one.",
         )
-        self.master_box.currentIndexChanged.connect(lambda *args: self._master_changed())
+        self.master_box.currentIndexChanged.connect(
+            lambda *args: self._master_changed()
+        )
         hints = QtGui.QHBoxLayout()
         self.all_masters = check(
             owner,
@@ -223,14 +234,22 @@ class Tab:
         """A missing glyph on another tab must not overwrite the result of an edit."""
         try:
             self.show_current(
-                self.studio.anchor_rows(names[:LISTED_GLYPHS], all_masters=not self.WRITES)
+                self.studio.anchor_rows(
+                    names[:LISTED_GLYPHS], all_masters=not self.WRITES
+                )
             )
         except ERRORS as error:
             self.show_current([])
             self.write_note.setText(str(error))
 
-    def show_current(self, anchors: Sequence[tuple[str, str, str, float, float]]) -> None:
+    def show_current(
+        self, anchors: Sequence[tuple[str, str, str, float, float]]
+    ) -> None:
         """Show the current positions only until a preview replaces them."""
+        if self.accepted is not None:
+            self.must_preview = True
+        self.accepted = None
+        self.accepted_action = None
         self.records = []
         self.table.set_rows(
             [
@@ -277,12 +296,23 @@ class Tab:
         """The glyphs an action reads or writes (tabs with a scope widen it)."""
         return self.names()
 
-    def preview(self, planner: model.Planner, *, masters: Sequence[str] | None = None) -> list[Row]:
+    def preview(
+        self,
+        planner: model.Planner,
+        *,
+        masters: Sequence[str] | None = None,
+        action: str | None = None,
+    ) -> list[Row]:
         """Plan ``planner`` without writing; the table shows every change and skip."""
         names = self.chosen()
         self.studio.set_glyphs(names)
-        rows = self.studio.plan(planner, names, all_masters=self.every_master(), masters=masters)
+        rows = self.studio.plan(
+            planner, names, all_masters=self.every_master(), masters=masters
+        )
         self.show_rows(rows)
+        self.accepted = tuple(rows)
+        self.accepted_action = action
+        self.must_preview = False
         changes = sum(len(row.edits) for row in rows)
         self.studio.say(
             f"Preview only. Checked {_count(len(rows), 'layer')} and found {_count(changes, 'anchor change')}."
@@ -299,10 +329,42 @@ class Tab:
         masters: Sequence[str] | None = None,
     ) -> bool:
         """Write ``planner`` to the chosen glyphs as one labelled step; show the plan."""
+        if _text(self.table.filter_box):
+            self.studio.say("Clear the table filter before applying changes.")
+            return False
+        if self.must_preview:
+            self.studio.say(
+                "The font or controls changed since Preview. Preview again."
+            )
+            return False
+        if self.accepted is not None and self.accepted_action != action:
+            self.studio.say("Preview this action before applying changes.")
+            return False
         chosen = self.chosen()
         self.studio.set_glyphs(chosen)
+        checked = None
+        if self.accepted is not None:
+            current = self.studio.plan(
+                planner,
+                chosen,
+                all_masters=self.every_master(),
+                masters=masters,
+            )
+            if tuple(current) != self.accepted:
+                self.accepted = None
+                self.accepted_action = None
+                self.must_preview = True
+                self.show_rows(current)
+                self.studio.say(
+                    "The font or controls changed since Preview. Preview again."
+                )
+                return False
+            checked = current
         done = self.studio.apply(action, planner, chosen, all_masters=self.every_master(), masters=masters,
-                                 allow_bases=self.bases_allowed())  # fmt: skip
+                                 allow_bases=self.bases_allowed(), checked=checked)  # fmt: skip
+        self.accepted = None
+        self.accepted_action = None
+        self.must_preview = False
         self.show_rows(self.studio.rows)
         if chosen:
             self.studio.show_glyph(chosen[0])
@@ -318,12 +380,12 @@ class Tab:
 
     def remove_hints(self) -> int:
         """The hint opt-in: remove PostScript hints from the chosen layers, one Undo step per layer."""
+        if _text(self.table.filter_box):
+            self.studio.say("Clear the table filter before removing hints.")
+            return 0
         names = self.names()
         self.studio.set_glyphs(names)
-        removed = self.studio.remove_hints(names, all_masters=self.every_master())
-        if removed:
-            self.studio.say(f"Removed PostScript hints from {_count(removed, 'layer')}.")
-        return removed
+        return self.studio.remove_hints(names, all_masters=self.every_master())
 
     def pair(
         self,
@@ -342,7 +404,9 @@ class Tab:
             self.widget,
             layout,
             f"Preview {subject}",
-            lambda: self.guard(lambda: self.preview(planner(), masters=masters())),
+            lambda: self.guard(
+                lambda: self.preview(planner(), masters=masters(), action=action)
+            ),
             preview_help + " The font stays unchanged.",
         )
         write = button(
@@ -414,7 +478,7 @@ class AlignTab(Tab):
             centre,
             "Centre",
             line_edit(owner, CENTRE_DEFAULT, "top, bottom"),
-            "Names of existing anchors to move horizontally, separated by spaces or commas.",
+            "Names of existing anchors to move horizontally, separated by commas or semicolons. Spaces inside names are kept.",
         )
         self.reference = row(
             owner,
@@ -438,11 +502,19 @@ class AlignTab(Tab):
         )
         self.layout.addLayout(centre)
         slant = QtGui.QHBoxLayout()
+        angle = QtGui.QDoubleSpinBox(owner)
+        angle.setRange(*ANGLE_RANGE)
+        angle.setDecimals(1)
+        angle.setSuffix("°")
+        try:
+            angle.setValue(self.studio.italic_angle())
+        except ValueError:
+            pass
         self.angle = row(
             owner,
             slant,
             "Italic angle",
-            spin(owner, *ANGLE_RANGE, 0, suffix="°"),
+            angle,
             "Slant the reference line by this many degrees. Negative values lean right.",
         )
         button(
@@ -450,7 +522,7 @@ class AlignTab(Tab):
             slant,
             "Use font angle",
             self.use_italic_angle,
-            "Fills in the font’s italic angle rounded to whole degrees.",
+            "Fills in the font’s italic angle to one decimal place.",
         )
         self.pair(
             slant,
@@ -460,6 +532,15 @@ class AlignTab(Tab):
             "Shows where the named anchors would move horizontally on the listed glyphs.",
             "Moves the named anchors sideways on the listed glyphs in the chosen masters.",
         )
+        self.angle_warning = QtGui.QLabel("", owner)
+        self.angle_warning.setWordWrap(True)
+        set_help(
+            self.angle_warning,
+            "Italic angle scope",
+            "Warns when one italic angle is being used for several masters.",
+        )
+        slant.addWidget(self.angle_warning, 1)
+        self.all_masters.toggled.connect(lambda *args: self._angle_note())
         self.layout.addLayout(slant)
         snap = QtGui.QHBoxLayout()
         self.snap_names = row(
@@ -467,7 +548,7 @@ class AlignTab(Tab):
             snap,
             "Snap",
             line_edit(owner, CLOUD_DEFAULT, "top"),
-            "Names of existing anchors to move vertically, separated by spaces or commas.",
+            "Names of existing anchors to move vertically, separated by commas or semicolons. Spaces inside names are kept.",
         )
         self.metric = row(
             owner,
@@ -486,6 +567,14 @@ class AlignTab(Tab):
         )
         self.layout.addLayout(snap)
         snap_actions = QtGui.QHBoxLayout()
+        self.snap_values = QtGui.QLabel("", owner)
+        self.snap_values.setWordWrap(True)
+        set_help(
+            self.snap_values,
+            "Metric heights",
+            "Shows the target metric height for each chosen master.",
+        )
+        snap_actions.addWidget(self.snap_values, 1)
         self.pair(
             snap_actions,
             "snapping",
@@ -501,7 +590,7 @@ class AlignTab(Tab):
             grid,
             "Round",
             line_edit(owner, placeholder="all anchors"),
-            "Type anchor names separated by spaces or commas. Leave blank to round every anchor.",
+            "Type anchor names separated by commas or semicolons. Spaces inside names are kept. Leave blank to round every anchor.",
         )
         self.step = row(
             owner,
@@ -543,19 +632,39 @@ class AlignTab(Tab):
     def use_italic_angle(self) -> float:
         angle = self.guard(self.studio.italic_angle)
         if angle is not False:
-            self.angle.setValue(int(round(angle)))
+            self.angle.setValue(float(angle))
         return angle
 
+    def _angle_note(self) -> None:
+        self.angle_warning.setText(
+            "One angle is used for every chosen master; other masters may have another angle."
+            if self.every_master() and len(self.studio.masters) > 1
+            else ""
+        )
+
     def centre_planner(self) -> model.Planner:
+        self._angle_note()
         reference = model.REFERENCES[_get(self.reference.currentIndex)][1]
         fraction = _value(self.fraction) / 100
         return self.studio.centre_planner(model.parse_names(_text(self.centre_names)), reference, fraction,
-                                          float(_value(self.angle)))  # fmt: skip
+                                          _number(self.angle))  # fmt: skip
 
     def snap_planner(self) -> model.Planner:
         attribute = model.METRICS[_get(self.metric.currentIndex)][1]
+        offset = float(_value(self.snap_offset))
+        heights = {
+            master: self.studio.metric(master, attribute) + offset
+            for master in self.studio.targets(self.every_master())
+        }
+        label = model.METRICS[_get(self.metric.currentIndex)][0]
+        self.snap_values.setText(
+            f"{label}: "
+            + ", ".join(
+                f"{master} {model.fmt(value)}" for master, value in heights.items()
+            )
+        )
         return self.studio.snap_planner(model.parse_names(_text(self.snap_names)), attribute,
-                                        float(_value(self.snap_offset)))  # fmt: skip
+                                        offset)  # fmt: skip
 
     def round_planner(self) -> model.Planner:
         return self.studio.round_planner(_value(self.step), _on(self.do_x), _on(self.do_y),
@@ -613,7 +722,7 @@ class RenameTab(Tab):
             delete,
             "List anchor names",
             self.list_names,
-            "Counts layers with each anchor name in the chosen glyphs and masters. Clears all ticks.",
+            "Counts layers with each anchor name in the chosen glyphs and masters. Existing valid ticks stay selected.",
         )
         self.pair(
             delete,
@@ -633,9 +742,43 @@ class RenameTab(Tab):
         )
         self.census_list.hide()
         self.layout.addWidget(self.census_list, 1)
+        for signal in (
+            self.find.textChanged,
+            self.replace.textChanged,
+            self.regex.toggled,
+        ):
+            signal.connect(lambda *args: self.live_rename())
+        for signal in (
+            self.glyphs_field.textChanged,
+            self.scope.currentIndexChanged,
+            self.all_masters.toggled,
+            self.master_box.currentIndexChanged,
+        ):
+            signal.connect(lambda *args: self.recount())
+        self.scope.currentIndexChanged.connect(lambda *args: self.live_rename())
+
+    def live_rename(self) -> None:
+        """Keep rename conflicts visible while the fields change."""
+        if self.accepted_action == "delete anchors":
+            return
+        if _get(self.scope.currentIndex) == 1 or self.names():
+            self.guard(
+                lambda: self.preview(
+                    self.rename_planner(), action="rename anchors"
+                )
+            )
+
+    def recount(self) -> None:
+        """Rebuild deletion names when its glyph or master scope changes."""
+        if _get(self.scope.currentIndex) == 1 or self.names():
+            self.list_names()
 
     def chosen(self) -> list[str]:
-        return self.studio.font_glyphs() if _get(self.scope.currentIndex) == 1 else self.names()
+        return (
+            self.studio.font_glyphs()
+            if _get(self.scope.currentIndex) == 1
+            else self.names()
+        )
 
     def rename_planner(self) -> model.Planner:
         return self.studio.rename_planner(
@@ -646,6 +789,7 @@ class RenameTab(Tab):
         """Read-only census: every anchor name with editable and auto layer counts."""
 
         def go() -> dict[str, list[int]]:
+            checked = set(self.ticked())
             counts = self.studio.census(self.chosen(), all_masters=self.every_master())
             self.census_list.clear()
             self.census_list.setVisible(bool(counts))
@@ -658,6 +802,8 @@ class RenameTab(Tab):
                 item.setData(QtCore.Qt.UserRole, name)
                 item.setFlags(item.flags() | QtCore.Qt.ItemIsUserCheckable)
                 item.setCheckState(QtCore.Qt.Unchecked)
+                if name in checked:
+                    item.setCheckState(QtCore.Qt.Checked)
                 self.census_list.addItem(item)
             self.studio.say(
                 f"Found {_count(len(counts), 'anchor name')}. Tick names to delete."
@@ -679,9 +825,23 @@ class RenameTab(Tab):
     def delete_planner(self) -> model.Planner:
         return self.studio.delete_planner(self.ticked())
 
+    def run(
+        self,
+        action: str,
+        planner: model.Planner,
+        *,
+        masters: Sequence[str] | None = None,
+    ) -> bool:
+        done = super().run(action, planner, masters=masters)
+        if done and action == "delete anchors":
+            status = self.studio.status
+            self.list_names()
+            self.studio.say(status)
+        return done
+
 
 class CleanupTab(Tab):
-    """Duplicates Finder and Remove Extraneous Mark Anchors."""
+    """Complete Duplicates Finder and Remove Extraneous Mark Anchors."""
 
     CLEANUP = True
 
@@ -692,32 +852,22 @@ class CleanupTab(Tab):
             settings,
             "Scope",
             combo(self.widget, SCOPES),
-            "Both clean-up actions use every master of the listed glyphs or the whole font.",
+            "Mark clean-up uses every master of the listed glyphs or the whole font.",
         )
-        self.coincident = check(
+        button(
             self.widget,
             settings,
-            "Also remove overlapping anchors",
-            False,
-            help="For different names at the same rounded position, keep only the first. "
-            "This applies to anchors outside duplicate name groups.",
+            "Open duplicate finder",
+            self.open_duplicates,
+            "Opens the complete duplicate finder with its own whole-font or opening-selection scope, "
+            "automatic-layer findings, protected-layer skips and checked one-step fix.",
         )
         self.layout.addLayout(settings)
-        duplicates = QtGui.QHBoxLayout()
-        self.pair(
-            duplicates,
-            "duplicates",
-            lambda: self.studio.duplicates_planner(_on(self.coincident)),
-            "remove duplicate anchors",
-            "Lists repeated names, numbered copies such as top.1 when top exists, and overlaps in every master.",
-            "Keeps the first anchor in each duplicate group in every master of the chosen glyphs.",
-            caption="Remove duplicates",
-            masters=lambda: list(self.studio.masters) or None,
-        )
-        self.layout.addLayout(duplicates)
         extra = QtGui.QHBoxLayout()
         self.layout.addWidget(
-            QtGui.QLabel("Marks with _top lose bottom. Marks with _bottom lose top.", self.widget)
+            QtGui.QLabel(
+                "Marks with _top lose bottom. Marks with _bottom lose top.", self.widget
+            )
         )
         self.pair(
             extra,
@@ -731,8 +881,18 @@ class CleanupTab(Tab):
         )
         self.layout.addLayout(extra)
 
+    def open_duplicates(self) -> Any:
+        """Open the single checked duplicate-removal implementation."""
+        from fontlabapp.core.scripting import anchor_duplicates_api
+
+        return anchor_duplicates_api().show()
+
     def chosen(self) -> list[str]:
-        return self.studio.font_glyphs() if _get(self.scope.currentIndex) == 1 else self.names()
+        return (
+            self.studio.font_glyphs()
+            if _get(self.scope.currentIndex) == 1
+            else self.names()
+        )
 
 
 class OverlaysTab(Tab):
@@ -748,14 +908,15 @@ class OverlaysTab(Tab):
     def controls(self) -> None:
         self.clouds: dict[str, Any] = {}
         self.cloud_anchor = ""
+        self.cloud_source: tuple | None = None
         owner = self.widget
         cloud = QtGui.QHBoxLayout()
         self.anchor = row(
             owner,
             cloud,
             "Anchor",
-            line_edit(owner, CLOUD_DEFAULT, "top"),
-            "Name to compare across the listed glyphs. A blank field uses top.",
+            combo(owner, [CLOUD_DEFAULT]),
+            "Choose an anchor ranked by its frequency across the listed glyphs and every master.",
         )
         button(
             owner,
@@ -773,6 +934,20 @@ class OverlaysTab(Tab):
             "Lists all anchors of the listed glyphs in every master, with coordinates in font units.",
         )
         self.layout.addLayout(cloud)
+        from fontlabapp.core.scripting import anchors_api, anchors_view_types
+
+        self.cloud_api = anchors_api()
+        self.cloud_view = anchors_view_types().CloudView(owner)
+        self.cloud_view.setMinimumHeight(0)
+        self.cloud_view.before_draw = self.cloud_guard
+        self.cloud_view.on_error = self.cloud_failed
+        set_help(
+            self.cloud_view,
+            "Anchor cloud",
+            "Shows all selected outlines and the chosen anchor together in one panel per master. "
+            "Ranges use rounded font-unit positions.",
+        )
+        self.layout.addWidget(self.cloud_view, 1)
         rings = QtGui.QHBoxLayout()
         self.size = row(
             owner,
@@ -789,6 +964,13 @@ class OverlaysTab(Tab):
             self.show_rings,
             "Lists stacked anchors in the preview master and draws rings on the first glyph. "
             "Anchors stack when both coordinates differ by less than one font unit.",
+        )
+        button(
+            owner,
+            rings,
+            "Open live rings",
+            self.open_live_rings,
+            "Opens the live Glyph-window overlay across every occurrence and tool, with automatic refresh and counts.",
         )
         button(
             owner,
@@ -818,16 +1000,78 @@ class OverlaysTab(Tab):
 
     def refresh(self) -> None:
         super().refresh()
+        if self.cloud_source is not None:
+            names, expected = self.cloud_source
+            try:
+                if self._cloud_source(names) != expected:
+                    raise ValueError("changed")
+            except ERRORS:
+                self._discard_cloud()
+                self.summary.setText("Anchor cloud changed. Show cloud again.")
+                return
         if self.clouds:
             self._overlay(self.clouds.get(self.studio.master), [self.cloud_anchor])
+
+    def _glyphs_changed(self) -> None:
+        super()._glyphs_changed()
+        self._discard_cloud()
+
+    def _cloud_source(self, names: Sequence[str]) -> tuple:
+        return self.cloud_api.source_values(
+            self.studio.package(), list(names), list(self.studio.masters), list(names)
+        )
+
+    def cloud_guard(self) -> None:
+        """Refuse to paint cached cloud geometry after its source changes."""
+        if self.cloud_source is None:
+            return
+        names, expected = self.cloud_source
+        if self._cloud_source(names) != expected:
+            raise ValueError("Anchor cloud changed. Show cloud again.")
+
+    def cloud_failed(self, _error: str) -> None:
+        """Clear a failed cloud without replacing another tab's write status."""
+        self._discard_cloud()
+        self.summary.setText("Anchor cloud changed. Show cloud again.")
+
+    def _discard_cloud(self) -> None:
+        self.clouds, self.cloud_source = {}, None
+        self.cloud_view.set_panels([])
+        self.records = []
+        self.table.set_rows([])
+        self.table.widget.hide()
+        self._overlay(None, ())
+        self.summary.setText("")
 
     def show_cloud(self) -> list[tuple[str, str, float, float]]:
         def go() -> list[tuple[str, str, float, float]]:
             names = self.names()
+            self._discard_cloud()
             self.studio.set_glyphs(names)
-            anchor = _text(self.anchor) or CLOUD_DEFAULT
-            overlays, points = self.studio.cloud(anchor, names)
+            glyphs = [self.studio.native_glyph(name) for name in names]
+            choices = self.cloud_api.anchor_names(glyphs, self.studio.masters)
+            chosen = str(_get(self.anchor.currentText))
+            self.anchor.blockSignals(True)
+            self.anchor.clear()
+            self.anchor.addItems(choices)
+            preferred = chosen if chosen in choices else CLOUD_DEFAULT
+            if preferred in choices:
+                self.anchor.setCurrentIndex(choices.index(preferred))
+            self.anchor.blockSignals(False)
+            anchor = str(_get(self.anchor.currentText)) or CLOUD_DEFAULT
+            before = self._cloud_source(names)
+            overlays, _ = self.studio.cloud(anchor, names)
+            panels = self.cloud_api.cloud_panels(glyphs, self.studio.masters, anchor)
+            if self._cloud_source(names) != before:
+                raise ValueError("Anchor cloud changed during scan. Show cloud again.")
+            points = [
+                (glyph, master, x, y)
+                for master, _, master_points in panels
+                for glyph, x, y in master_points
+            ]
             self.clouds, self.cloud_anchor = overlays, anchor
+            self.cloud_source = (tuple(names), before)
+            self.cloud_view.set_panels(panels)
             if names:
                 self.studio.show_glyph(names[0])
             self._overlay(overlays.get(self.studio.master), [anchor])
@@ -852,10 +1096,13 @@ class OverlaysTab(Tab):
             size = model.HANDLE_SIZES[_get(self.size.currentIndex)]
             shown = names[0] if names else ""
             overlay, found = self.studio.rings(shown, size, names)
-            self.clouds = {}
+            self.clouds, self.cloud_source = {}, None
+            self.cloud_view.set_panels([])
             if shown:
                 self.studio.show_glyph(shown)
-            self._overlay(overlay, sorted({pin.name for glyph, _, pin in found if glyph == shown}))
+            self._overlay(
+                overlay, sorted({pin.name for glyph, _, pin in found if glyph == shown})
+            )
             self.records = [(glyph, master, (master, pin.name, model.point_text(pin.x, pin.y), "stacked"))
                             for glyph, master, pin in found]  # fmt: skip
             self.table.set_rows(self.records)
@@ -866,6 +1113,17 @@ class OverlaysTab(Tab):
             return found
 
         return self.guard(go)
+
+    def open_live_rings(self) -> Any:
+        """Open the complete live Glyph-window overlay."""
+        from fontlabapp.core.scripting import (
+            canvas_anchor_rings_dialog_type,
+            show_script_dialog,
+        )
+
+        return show_script_dialog(
+            canvas_anchor_rings_dialog_type(), "canvas_duplicate_anchor_rings"
+        )
 
     def list_anchors(self) -> list[tuple[str, str, str, float, float]]:
         """Fill the sortable anchor table: one row per anchor per master."""
@@ -884,7 +1142,10 @@ class OverlaysTab(Tab):
 
     def show_current(self, rows: Sequence[tuple[str, str, str, float, float]]) -> None:
         self.anchor_table.set_rows(
-            [(glyph, master, (master, name, x, y)) for glyph, master, name, x, y in rows]
+            [
+                (glyph, master, (master, name, x, y))
+                for glyph, master, name, x, y in rows
+            ]
         )
 
     def anchor_chosen(self, name: str, layer: Any = None) -> None:
@@ -901,7 +1162,8 @@ class OverlaysTab(Tab):
             preview.highlight(anchors=[anchor])
 
     def clear(self) -> None:
-        self.clouds = {}
+        self.clouds, self.cloud_source = {}, None
+        self.cloud_view.set_panels([])
         self._overlay(None, ())
         self.summary.setText("")
 

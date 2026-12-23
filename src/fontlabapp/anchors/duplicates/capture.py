@@ -14,6 +14,7 @@ from typing import Any
 from fontlabapp import _native
 from fontlabapp.anchors.duplicates.model import Layer, Pin, findings
 from fontlabapp.core.scripting import _carrier_id
+from fontlabapp.fontui import layer_is_hinted
 
 
 def check(deadline: float) -> None:
@@ -27,7 +28,9 @@ def context(package: Any, deadline: float) -> tuple:
     check(deadline)
     fl = _native("FL").fl
     font = fl.font
-    if font is None or _carrier_id(font, int(package.fgId)) != int(package.fgId):
+    package_id = int(package.id)
+    carrier_id = int(getattr(package, "fgId", package_id))
+    if font is None or _carrier_id(font, carrier_id) != carrier_id:
         raise ValueError("Font-window carrier differs from the current package.")
     names, selected = [], []
     for index in range(len(font)):
@@ -38,7 +41,7 @@ def context(package: Any, deadline: float) -> tuple:
             selected.append(name)
     check(deadline)
     return (
-        (int(package.id), int(package.fgId), str(package.master)),
+        (package_id, carrier_id, str(package.master)),
         tuple(names),
         tuple(selected),
         tuple(str(m) for m in package.masters),
@@ -107,6 +110,11 @@ def read(package: Any, names: tuple, masters: tuple, deadline: float) -> tuple:
                     int(layer.id),
                     bool(layer.autoLayer),
                     pins,
+                    "locked layer"
+                    if bool(layer.isLocked)
+                    else "hinted layer"
+                    if layer_is_hinted(layer)
+                    else "",
                 )
             )
     return tuple(layers), tuple(dependencies)

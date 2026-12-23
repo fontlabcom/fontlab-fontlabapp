@@ -25,7 +25,8 @@ class MissingBasesPanel(AuditPanel):
 
     def build_controls(self) -> None:
         self.grid = self.table(
-            ["Composite", "Master", "Missing base", "Problem"], self.row_chosen
+            ["Missing base / composite", "Master", "Missing base", "Problem"],
+            self.row_chosen,
         )
         set_help(
             self.grid.view,
@@ -44,7 +45,7 @@ class MissingBasesPanel(AuditPanel):
         self.select_button.setEnabled(False)
 
     def scan(self, api: Any) -> Any:
-        return api.missing(self.package, api.font_glyph_names(), self.masters)
+        return api.missing(self.package, self.names, self.masters)
 
     def affected(self) -> Any:
         groups = self.result or {}
@@ -64,9 +65,12 @@ class MissingBasesPanel(AuditPanel):
             )
         self.grid.set_rows(
             [
-                (glyph, master, (master, base, reason))
+                row
                 for base, rows in sorted(groups.items())
-                for glyph, master, reason in rows
+                for row in [
+                    (base, None, ("", plural(len(rows), "component"), "")),
+                    *((glyph, master, (master, base, reason)) for glyph, master, reason in rows),
+                ]
             ]
         )
         self.select_button.setEnabled(bool(groups))
@@ -77,8 +81,8 @@ class MissingBasesPanel(AuditPanel):
         )
 
     def row_chosen(self, name: str, master: Any) -> None:
-        if self.tool.preview is not None and name:
-            self.tool.preview.load(name, master or None)
+        if self.tool.preview is not None and name and master is not None:
+            self.action(lambda: self.tool.preview.load(name, master))()
 
     def select_affected(self) -> None:
         self.tool.select(self.affected())

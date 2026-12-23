@@ -17,9 +17,9 @@ class Glyph(NS):
 
 @pytest.fixture
 def native(monkeypatch):
-    package = NS(id=7, fgId=70, master="Regular", isNull=False)
+    package = NS(id=7, master="Regular", isNull=False)
     font = NS(
-        id=70,
+        id=7,
         glyphs=[
             NS(id=1, name="A", unicodes=[65]),
             NS(id=2, name="unencoded", unicodes=[]),

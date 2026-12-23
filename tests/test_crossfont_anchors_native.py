@@ -62,6 +62,7 @@ class Layer(Item):
         super().__init__(id, name)
         self.anchors = pins[:]
         self.autoLayer = False
+        self.isLocked = False
         self.advanceWidth = 200
         self.isNull = False
         self.shapes = []
@@ -93,21 +94,20 @@ def host(monkeypatch):
     target_layer = Layer(12, "Other", [Pin("keep")])
     a, b = Glyph(21, "a", source_layer), Glyph(22, "a", target_layer)
     fa, fb = (
-        NS(id=31, path="/one/same.vfj", glyphs=[NS(name="a")]),
-        NS(id=32, path="/two/same.vfj", glyphs=[NS(name="a")]),
+        NS(id=41, path="/one/same.vfj", glyphs=[NS(name="a")]),
+        NS(id=42, path="/two/same.vfj", glyphs=[NS(name="a")]),
     )
     pa = NS(
         id=41,
-        fgId=31,
         masters=("Regular",),
         findName=lambda name: a if name == "a" else None,
     )
     pb = NS(
         id=42,
-        fgId=32,
         masters=("Other",),
         findName=lambda name: b if name == "a" else None,
     )
+    a.package, b.package = pa, pb
     workspace = NS(packages=lambda: [pa, pb], currentPackage=pa)
     events = []
 
@@ -231,7 +231,8 @@ def test_selected_repair_checks_chosen_source_before_reading_legacy_selection(
         lambda **kw: calls.append(("read", kw["expected_fg_id"])) or ["a"],
     )
     api.Backend().copy(42, 41, "Other", "Regular", True, Options())
-    assert calls and all(c[1] == 42 if c[0] == "window" else c[1] == 32 for c in calls)
+    assert calls[:2] == [("window", 42), ("read", 42)]
+    assert all(identity == 42 for _, identity in calls)
     assert h.events[0][1] == [h.source, h.a]
 
 
@@ -252,6 +253,7 @@ def test_selected_wrong_source_active_window_refuses_before_history(monkeypatch)
     [
         "pending",
         "auto",
+        "locked",
         "dependent",
         "clone_alias",
         "clone_metadata",
@@ -263,6 +265,8 @@ def test_precise_preflight_refusals_never_start_history(monkeypatch, kind):
     h = host(monkeypatch)
     if kind == "pending":
         h.native.flGlyph.updatedFgGlyphs = lambda: [99]
+    elif kind == "locked":
+        h.target.isLocked = True
     elif kind == "auto":
         h.target.autoLayer = True
     elif kind == "dependent":
@@ -463,3 +467,36 @@ def test_clone_source_mutation_is_detected_before_history(monkeypatch):
     with pytest.raises(ValueError, match="before history"):
         api.Backend().copy(41, 42, "Regular", "Other", False, Options())
     assert not h.events and not h.a.events and not h.b.events
+
+
+def test_same_font_copy_between_masters_writes_only_destination(monkeypatch):
+    h = host(monkeypatch)
+    h.pa.masters = ("Regular", "Other")
+    h.a.layers.append(h.target)
+    result = api.Backend().copy(41, 41, "Regular", "Other", False, Options())
+    assert result["anchors"] == 1
+    assert [p.name for p in h.target.anchors] == ["keep", "top"]
+    assert not h.source.events and h.events[0][1] == [h.target, h.a]
+
+
+def test_preview_change_before_backend_capture_refuses_history(monkeypatch):
+    h = host(monkeypatch)
+    args = (41, 42, "Regular", "Other", False)
+    shown = cap.read(*args, float("inf"))
+    h.source.anchors[0].name = "changed"
+    with pytest.raises(ValueError, match="preview"):
+        api.Backend().copy(*args, Options(), expected=shown)
+    assert not h.events and not h.target.events
+
+
+def test_crossfont_destination_outside_active_canvas_refused_before_history(
+    monkeypatch,
+):
+    h = host(monkeypatch)
+    h.native.flWorkspace.instance().getActiveCanvas = lambda: NS(
+        isNull=False, textBlocks=[]
+    )
+    with pytest.raises(ValueError, match="Font window"):
+        api.Backend().copy(41, 42, "Regular", "Other", False, Options())
+    assert not h.events and not h.target.events
+    assert [p.name for p in h.target.anchors] == ["keep"]

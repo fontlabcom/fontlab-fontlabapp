@@ -66,7 +66,7 @@ def explanation_lines() -> list[str]:
 
     def glyph_of(name: str, *shapes: SimpleNamespace) -> SimpleNamespace:
         layer = SimpleNamespace(
-            isNull=False, autoLayer=False, name="Regular", shapes=list(shapes)
+            isNull=False, autoLayer=False, isLocked=False, name="Regular", shapes=list(shapes)
         )
         return SimpleNamespace(name=name, findLayer=lambda master: layer)
 

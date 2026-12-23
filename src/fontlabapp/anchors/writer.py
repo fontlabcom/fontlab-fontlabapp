@@ -211,6 +211,8 @@ def collect(glyphs: Iterable[Any], masters: Iterable[str], planner: Planner) -> 
                 note = Change(plural(len(changes), "anchor"), "", "auto layer, skipped")
                 plan.rows.append((label, note))
                 continue
+            if layer.isLocked and any(change.edit is not None for change in changes):
+                changes = [Change("blocked", "", "", problem="locked layer")]
             plan.rows.extend((label, change) for change in changes)
             blocked = [c.problem for c in changes if c.problem]
             plan.problems.extend(f"{label}: {text}" for text in blocked)

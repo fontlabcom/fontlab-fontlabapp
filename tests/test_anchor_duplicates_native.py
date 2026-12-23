@@ -28,7 +28,17 @@ def owned(monkeypatch):
         )
         for i, n in [(1, "top"), (2, "top.1"), (3, "_a"), (4, "_b")]
     ]
-    layer = NS(id=20, autoLayer=False, anchors=pins[:], isNull=False, name="Regular")
+    layer = NS(
+        id=20,
+        autoLayer=False,
+        isLocked=False,
+        hasHints=False,
+        hasTTData=False,
+        hasTTH=False,
+        anchors=pins[:],
+        isNull=False,
+        name="Regular",
+    )
     glyph = NS(
         id=10,
         name="A",
@@ -210,6 +220,21 @@ def test_noop_initial_empty_and_automatic_layers_never_open_history(owned):
     assert not o.events
 
 
+def test_locked_or_hinted_layer_is_reported_but_never_removed(owned):
+    o = owned
+    o.layer.isLocked = True
+    locked = o.backend.capture()
+    assert locked.layers[0].protected == "locked layer"
+    assert o.backend.apply(locked, True, False) == {"anchors": 0, "layers": 0}
+
+    o.layer.isLocked = False
+    o.layer.hasHints = True
+    hinted = o.backend.capture()
+    assert hinted.layers[0].protected == "hinted layer"
+    assert o.backend.apply(hinted, True, False) == {"anchors": 0, "layers": 0}
+    assert not o.events and o.layer.anchors == o.pins
+
+
 def test_deadline_and_changed_between_capture_passes_abort_complete_result(
     owned, monkeypatch
 ):
@@ -262,6 +287,33 @@ def test_actual_font_carrier_selection_order_null_and_missing_layers(
     o.package.findName = lambda name: None
     with pytest.raises(ValueError, match="Glyph source"):
         c.read(o.package, ("A",), ("Regular",), c.monotonic() + 2)
+
+
+def test_context_accepts_real_id_only_package(owned, monkeypatch):
+    import fontlabapp.anchors.duplicates.capture as c
+
+    package = NS(id=7, master="Regular", masters=["Regular"])
+
+    class Font:
+        id = 7
+
+        def __len__(self):
+            return 1
+
+        def __getitem__(self, index):
+            return NS(name="A")
+
+    monkeypatch.setattr(
+        c,
+        "_native",
+        lambda name: NS(fl=NS(font=Font(), Selected=lambda index: True)),
+    )
+    assert c.context(package, c.monotonic() + 2) == (
+        (7, 7, "Regular"),
+        ("A",),
+        ("A",),
+        ("Regular",),
+    )
 
 
 def test_empty_font_binding_and_wrong_thread_never_create_history(owned, monkeypatch):
