@@ -4,6 +4,8 @@ this_file: CHANGELOG.md
 
 ## Unreleased
 
+- macOS `HotkeyManager.run()` no longer blocks by default: it installs the event tap on the running main loop and returns. Inside FontLab the nested `CFRunLoopRun()` returned at once and its cleanup removed the tap, so no hotkey ever fired. `run(block=True)` keeps the old standalone behaviour; `stop()` no longer stops a run loop it did not start.
+
 ### New
 - Press F1 over any control of a tool window to read what it does (`statusTip`). `fontlabapp.ui` offers `set_help`, `missing_help` and `polish`.
 - Guide Studio and Background Tools replace eight single Scriptmix scripts.

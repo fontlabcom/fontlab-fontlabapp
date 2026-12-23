@@ -50,8 +50,17 @@ def test_mac_hotkey_stop_is_safe_before_run_and_repeatable(monkeypatch):
     manager = module.HotkeyManager()
     manager.stop()
     assert calls == ["connected"]
+    # Default: install the tap on the running loop and return; never stop that loop.
     manager.run()
+    assert calls == ["connected"]
+    assert manager._tap is tap
     manager.stop()
+    manager.stop()
+    assert calls == ["connected", "invalidate", "remove-source"]
+    del calls[1:]
+
+    # Standalone: block in CFRunLoopRun, then tear down the loop it started.
+    manager.run(block=True)
     manager.stop()
     assert calls == ["connected", "stop", "invalidate", "remove-source"]
 

@@ -99,9 +99,18 @@ class HotkeyManager(manager.HotkeyManager):
         self._tap = None
         self.loop_ref = None
         self.loop_source = None
+        self._blocking = False
         super(HotkeyManager, self).__init__()
 
-    def run(self) -> Any:
+    def run(self, block: bool = False) -> Any:
+        """Install the event tap on the current run loop.
+
+        Inside FontLab the main run loop is already running, so the default
+        returns at once and the tap stays active until stop(). A nested
+        CFRunLoopRun() there returns immediately, which used to tear the tap
+        down before any key arrived. Pass block=True only in a standalone
+        process that has no running loop of its own.
+        """
         if self._tap is not None:
             raise RuntimeError("Hotkey event tap is already running")
         self._tap = Quartz.CGEventTapCreate(
@@ -128,6 +137,9 @@ class HotkeyManager(manager.HotkeyManager):
         self.loop_ref = Quartz.CFRunLoopGetCurrent()
 
         Quartz.CGEventTapEnable(self._tap, True)
+        if not block:
+            return
+        self._blocking = True
         try:
             Quartz.CFRunLoopRun()  # Only returns after stop() is called.
         finally:
@@ -136,7 +148,10 @@ class HotkeyManager(manager.HotkeyManager):
     def stop(self) -> Any:
         if self.loop_ref is None:
             return
-        Quartz.CFRunLoopStop(self.loop_ref)
+        if self._blocking:
+            # Never stop a run loop we did not start (FontLab's main loop).
+            self._blocking = False
+            Quartz.CFRunLoopStop(self.loop_ref)
         Quartz.CFMachPortInvalidate(self._tap)
         Quartz.CFRunLoopRemoveSource(
             self.loop_ref, self.loop_source, Quartz.kCFRunLoopCommonModes
