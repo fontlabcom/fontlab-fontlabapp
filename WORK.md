@@ -2,6 +2,28 @@
 this_file: WORK.md
 ---
 
+## 2026-12-23 — Issue 280, T27f Font Audit display failures
+
+The three Scriptmix commands can leave the menu on the offscreen evidence
+in the parent report `T27f.tsv`. Empty Glyphs maps to Empty, Label Statistics
+to Overview and Unicode Coverage to Coverage. No scripts were removed.
+
+The new tests reproduced leftover rows for period, Unmarked and Basic Latin.
+The shared glyph table now publishes rows only after a complete display.
+Font Audit clears related results together, blocks selection or export and
+allows a fresh scan. Tests cover a font switch, both label tables, failed
+progress bars after filtering, CSV, Unreferenced and a successful retry.
+Open Contours already clears its direct table on a failed display.
+
+All 276 focused checks passed, including six pinned Scriptmix comparisons
+run separately with the local checkout. Independent review, Ruff F821,
+formatting and diff checks passed. The first launcher attempt stopped before
+collection when Hatch tried to rewrite the read-only Pens version file.
+It already matched 7cab22d. With `HATCH_BUILD_NO_HOOKS=1`, one complete
+`./test.sh -q` run returned 17,913 passes, 22 skips, 11 failures and 8 errors.
+All 19 failure and error IDs matched the supplied baseline. The baseline
+API map failure did not recur. Native FontLab behaviour remains unverified.
+
 ## 2026-12-23 — Issue 280, T23 kerning and edit notices
 
 1. TMetrics shows the missing-class count and lists the pairs in a tooltip.

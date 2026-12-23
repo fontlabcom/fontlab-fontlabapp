@@ -1,6 +1,7 @@
 # this_file: tests/test_fontui_table.py
 """GlyphTable on real offscreen Qt: sorting, resizing, filtering and the selection signal."""
 
+import pytest
 from _studio_qt import isolated_studio_modules, studio_qt  # noqa: F401 - fixture
 
 ROWS = [("B", "Regular", (20,)), ("A", "Regular", (100,)), ("C", "Bold", (3,))]
@@ -60,6 +61,26 @@ def test_table_when_rows_replaced_then_old_rows_go(studio_qt):  # noqa: F811
     table.set_rows([("X", None, (1,))])
     assert names(table) == ["X"]
     assert table.rows[0].layer is None
+
+
+def test_table_when_append_fails_then_drop_partial_model_and_selection(
+    studio_qt, monkeypatch
+):
+    table = make(studio_qt)
+    assert table.select("C")
+    append = table.model.appendRow
+
+    def broken(items):
+        append(items)
+        raise RuntimeError("partial row")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(table.model, "appendRow", broken)
+        with pytest.raises(RuntimeError, match="partial row"):
+            table.set_rows(ROWS)
+    assert not table.rows and not names(table) and table.current_row() is None
+    table.set_rows(ROWS)
+    assert table.select("C")
 
 
 def test_table_when_closed_then_slots_released_and_no_emit(studio_qt):  # noqa: F811

@@ -1143,6 +1143,88 @@ def test_csv_when_scope_or_font_changes_then_no_stale_export(fa, tmp_path):
     assert not copies and not path.exists()
 
 
+@pytest.mark.parametrize(
+    "title,table_name,first",
+    [
+        ("Empty", "view", "period"),
+        ("Overview", "marks_table", "Unmarked"),
+        ("Overview", "suffix_table", "(no suffix)"),
+        ("Overview", "metrics", "Regular"),
+        ("Coverage", "view", "Basic Latin"),
+        ("Unreferenced", "view", "b.ss01"),
+        ("Glyph table", "view", "A"),
+    ],
+)
+def test_report_when_display_fails_after_one_row_then_clear_and_refuse(
+    fa, monkeypatch, title, table_name, first
+):
+    tab = _tab(fa, title)
+    assert tab.package_id == 7
+    period = ("period", [46], {"Regular": L(200, 0), "Bold": L(200, 0)}, 0, "")
+    other = World([period, *SPECS])
+    fa.world.current = Package(other.package._glyphs.values(), pid=8)
+    fa.world.font = other.font
+    table = getattr(tab, table_name)
+    display = table.set_rows
+    drawn = []
+
+    def fail_partial(rows):
+        display(rows[:1])
+        if rows:
+            drawn.append(table.model.item(0, 0).text())
+            raise RuntimeError("partial table")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(table, "set_rows", fail_partial)
+        fa.studio.refresh()
+    assert drawn == [first]
+    assert tab.package_id is None and not table.rows and not table.model.rowCount()
+    assert "partial table" in tab.subtitle.text()
+    if title == "Overview":
+        assert not tab.marks and not tab.suffixes and not tab.cards
+        for view in (tab.metrics, tab.marks_table, tab.suffix_table):
+            assert not view.rows and not view.model.rowCount()
+        with pytest.raises(ValueError, match="Refresh"):
+            tab.select_group(tab.marks, 0)
+    elif title == "Glyph table":
+        assert not tab.rows and not tab.header
+        assert not tab.copy_button.isEnabled() and not tab.export_button.isEnabled()
+        with pytest.raises(ValueError, match="Refresh"):
+            tab.copy()
+    else:
+        assert not tab.rows and not tab.select_button.isEnabled()
+        if title == "Coverage":
+            assert not tab.codes and not tab.outside and tab.current == -1
+        with pytest.raises(ValueError, match="Refresh"):
+            if title == "Empty":
+                tab.select_rows([0])
+            elif title == "Coverage":
+                tab.select_block(0)
+            else:
+                tab.apply()
+    assert not fa.world.selections
+    fa.studio.refresh()
+    assert tab.package_id == 8 and table.model.rowCount()
+
+
+def test_coverage_when_progress_bar_fails_after_filter_then_clear(fa, monkeypatch):
+    tab = _tab(fa, "Coverage")
+    tab.view.filter_box.setText("Basic Latin")
+    tab.refresh()
+    assert tab.view.select("Basic Latin")
+    install = tab.view.view.setIndexWidget
+
+    def broken(index, bar):
+        install(index, bar)
+        raise RuntimeError("progress failed")
+
+    monkeypatch.setattr(tab.view.view, "setIndexWidget", broken)
+    tab.view.filter_box.clear()
+    assert "progress failed" in tab.subtitle.text()
+    assert tab.package_id is None and not tab.select_button.isEnabled()
+    assert not tab.codes and not tab.rows and not tab.view.model.rowCount()
+
+
 def test_csv_when_display_fails_then_clear_and_disable(fa, monkeypatch):
     tab = _tab(fa, "Glyph table")
     tab.path.setText("test.csv")
