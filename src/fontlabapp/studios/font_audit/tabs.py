@@ -68,8 +68,23 @@ class Tab:
         )
         return table
 
-    def refresh(self) -> None:  # pragma: no cover - overridden
-        pass
+    def refresh(self) -> None:
+        self._clear()
+        self._render(self._display)
+
+    def _render(self, draw: Callable[[], None]) -> None:
+        """A failure in any table or decoration invalidates the whole report."""
+        try:
+            draw()
+        except Exception as error:
+            self._clear()
+            self.subtitle.setText(str(error))
+            self.studio.say(f"{APP}: {error}")
+
+    def _clear(self) -> None:
+        self.package_id, self.rows = None, []
+        self.select_button.setEnabled(False)
+        self.view.clear_rows()
 
     def rescan(self) -> None:
         """Re-read native records for a changed report filter."""
@@ -157,18 +172,20 @@ class OverviewTab(Tab):
         self.suffixes: list = []
         self.package_id: Any = None
 
-    def refresh(self) -> None:
-        cat = self.studio.catalogue
+    def _clear(self) -> None:
         self.package_id = None
         self.marks, self.suffixes = [], []
+        self.cards = {}
+        self.cards_label.clear()
+        self.note.clear()
+        self.label_title.clear()
+        for table in (self.metrics, self.marks_table, self.suffix_table):
+            table.clear_rows()
+
+    def _display(self) -> None:
+        cat = self.studio.catalogue
         if cat is None:
-            self.cards = {}
             self.subtitle.setText(NO_FONT)
-            self.cards_label.clear()
-            self.note.clear()
-            self.label_title.clear()
-            for table in (self.metrics, self.marks_table, self.suffix_table):
-                table.set_rows([])
             return
         self.cards = model.overview_cards(cat)
         self.subtitle.setText(model.subtitle(cat))
@@ -304,45 +321,41 @@ class GlyphTableTab(Tab):
         self.studio.capture()
         self.refresh(_get(self.scope.currentIndex))
 
-    def refresh(self, scope: int | None = None) -> None:
-        """Publish the new CSV snapshot only after the table displays it."""
-        self.header, self.rows = [], []
+    def _clear(self) -> None:
+        self.header, self.rows, self.package_id = [], [], None
         self.copy_button.setEnabled(False)
         self.export_button.setEnabled(False)
-        self.package_id = None
+        self.view.clear_rows()
+
+    def refresh(self, scope: int | None = None) -> None:
+        self._clear()
+        self._render(lambda: self._display(scope))
+
+    def _display(self, scope: int | None) -> None:
+        """Publish the new CSV snapshot only after the table displays it."""
         cat = self.studio.catalogue
+        self.selection = self.studio.selection() if cat is not None else []
+        self.scope.blockSignals(True)
         try:
-            self.selection = self.studio.selection() if cat is not None else []
-            self.scope.blockSignals(True)
-            try:
-                self.scope.clear()
-                self.scope.addItem("All glyphs")
-                self.scope.addItem(f"Selected glyphs ({len(self.selection)})")
-                self.scope.setCurrentIndex(
-                    int(len(self.selection) > 1) if scope is None else scope
-                )
-            finally:
-                self.scope.blockSignals(False)
-            if cat is None:
-                self.subtitle.setText(NO_FONT)
-                self._replace_table(["glyph"])
-                self.view.set_rows([])
-                return
-            header, rows = model.table(cat, self.names())
-            self._replace_table(header)
-            self.view.set_rows([_row(row[0], None, tuple(row[1:])) for row in rows])
-            self.subtitle.setText(model.table_subtitle(cat, rows))
-            self.header, self.rows = header, rows
-            self.package_id = cat.package_id
-            self.update_buttons()
-        except Exception as error:
-            self.header, self.rows, self.package_id = [], [], None
-            self.copy_button.setEnabled(False)
-            self.export_button.setEnabled(False)
-            self.view.model.setRowCount(0)
-            self.view.rows = []
-            self.subtitle.setText(str(error))
-            self.studio.say(f"{APP}: {error}")
+            self.scope.clear()
+            self.scope.addItem("All glyphs")
+            self.scope.addItem(f"Selected glyphs ({len(self.selection)})")
+            self.scope.setCurrentIndex(
+                int(len(self.selection) > 1) if scope is None else scope
+            )
+        finally:
+            self.scope.blockSignals(False)
+        if cat is None:
+            self.subtitle.setText(NO_FONT)
+            self._replace_table(["glyph"])
+            return
+        header, rows = model.table(cat, self.names())
+        self._replace_table(header)
+        self.view.set_rows([_row(row[0], None, tuple(row[1:])) for row in rows])
+        self.subtitle.setText(model.table_subtitle(cat, rows))
+        self.header, self.rows = header, rows
+        self.package_id = cat.package_id
+        self.update_buttons()
 
     def names(self) -> list[str]:
         cat = self.studio.catalogue
@@ -476,7 +489,7 @@ class UnicodeTab(Tab):
                 lambda: self.select_block(self.view.proxy.mapToSource(index).row())
             )
         )
-        self.view.filter_box.textChanged.connect(lambda *_: self.progress())
+        self.view.filter_box.textChanged.connect(lambda *_: self._render(self.progress))
         self.case = CaseTab(studio)
         buttons.addStretch(1)
         buttons.addWidget(self.case.widget)
@@ -486,16 +499,12 @@ class UnicodeTab(Tab):
         self.current = -1
         self.package_id: Any = None
 
-    def refresh(self) -> None:
+    def _clear(self) -> None:
+        self.codes, self.outside, self.current = {}, [], -1
+        super()._clear()
+
+    def _display(self) -> None:
         cat = self.studio.catalogue
-        self.package_id, self.codes, self.rows, self.outside, self.current = (
-            None,
-            {},
-            [],
-            [],
-            -1,
-        )
-        self.view.set_rows([])
         if cat is None:
             self.subtitle.setText(NO_FONT)
             return
@@ -520,6 +529,7 @@ class UnicodeTab(Tab):
         )
         self.progress()
         self.studio.say(model.coverage_status(self.rows, self.outside))
+        self.select_button.setEnabled(bool(self.rows))
         self.package_id = cat.package_id
 
     def progress(self) -> None:
@@ -610,13 +620,10 @@ class EmptyTab(Tab):
             label=self.subtitle,
         )
 
-    def refresh(self) -> None:
+    def _display(self) -> None:
         cat = self.studio.catalogue
-        self.package_id, self.rows = None, []
-        self.select_button.setEnabled(False)
         if cat is None:
             self.subtitle.setText(NO_FONT)
-            self.view.set_rows([])
             return
         self.masters = cat.masters
         self.rows = model.scan_empty(cat, bool(_get(self.skip.isChecked)))
@@ -771,10 +778,12 @@ class UnreferencedTab(Tab):
         self.studio.check(package.id)
         return result
 
+    def _clear(self) -> None:
+        self.source = None
+        super()._clear()
+
     def refresh(self) -> None:
-        self.rows, self.package_id, self.source = [], None, None
-        self.select_button.setEnabled(False)
-        self.view.set_rows([])
+        self._clear()
         self.subtitle.clear()
         self.load_if_current()
 
@@ -784,23 +793,20 @@ class UnreferencedTab(Tab):
         index = tabs.indexOf(self.widget)
         if self.package_id is not None or index < 0 or index != _get(tabs.currentIndex):
             return
+        self._render(self._display)
+
+    def _display(self) -> None:
         if self.studio.catalogue is None:
             self.subtitle.setText("Open a font, then run this script again.")
             return
-        try:
-            package = self.studio.package()
-            self.source = self.snapshot(package)
-            rows = [
-                tuple(row)
-                for row in self.studio.backends().unreferenced.unreferenced(package)
-            ]
-            if self.snapshot(package) != self.source:
-                raise ValueError("Unreferenced glyphs changed; refresh this tab.")
-            self.rows = rows
-        except ERRORS as error:
-            self.subtitle.setText(str(error))
-            self.studio.say(f"{APP}: {error}")
-            return
+        package = self.studio.package()
+        self.source = self.snapshot(package)
+        self.rows = [
+            tuple(row)
+            for row in self.studio.backends().unreferenced.unreferenced(package)
+        ]
+        if self.snapshot(package) != self.source:
+            raise ValueError("Unreferenced glyphs changed; refresh this tab.")
         self.view.set_rows([_row(name, None, (hint,)) for name, hint in self.rows])
         self.select_button.setEnabled(bool(self.rows))
         count = len(self.rows)

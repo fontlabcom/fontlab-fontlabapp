@@ -119,11 +119,27 @@ class GlyphTable(Owned):
             self.view.selectionModel().currentRowChanged, self._current_changed
         )
 
-    def set_rows(self, rows: Sequence[GlyphRow]) -> None:
-        """Replace every row; sorting and the filter stay as the user set them."""
-        self.rows = [GlyphRow(*row) for row in rows]
+    def clear_rows(self) -> None:
+        """Discard the result without resetting the headers, sort or filter."""
+        self.rows = []
         self.model.setRowCount(0)
-        for row in self.rows:
+
+    def set_rows(self, rows: Sequence[GlyphRow]) -> None:
+        """Publish the new rows only after the entire model is ready."""
+        self.clear_rows()
+        try:
+            result = [GlyphRow(*row) for row in rows]
+            self._append_rows(result)
+            if result and not self._fitted:
+                fit_columns(self.view)
+                self._fitted = True  # later widths are the user's
+        except Exception:
+            self.clear_rows()
+            raise
+        self.rows = result
+
+    def _append_rows(self, rows: Sequence[GlyphRow]) -> None:
+        for row in rows:
             names = [
                 row.glyph_name,
                 *(
@@ -136,12 +152,9 @@ class GlyphTable(Owned):
                 [_item(name, measurement=False) for name in names]
                 + [_item(value) for value in row.values]
             )
-        if self.rows and not self._fitted:
-            self._fitted = True  # later widths are the user's
-            fit_columns(self.view)
 
     def _current_changed(self, current: Any, *args: Any) -> None:
-        if self.closed or current is None or not current.isValid():
+        if self.closed or not self.rows or current is None or not current.isValid():
             return
         row = self.rows[self.proxy.mapToSource(current).row()]
         self.row_selected.emit(row.glyph_name, row.layer)
@@ -149,7 +162,7 @@ class GlyphTable(Owned):
     def current_row(self) -> GlyphRow | None:
         """The row under the table's current index (sorting and filtering applied), or None."""
         index = None if self.closed else self.view.currentIndex()
-        if index is None or not index.isValid():
+        if not self.rows or index is None or not index.isValid():
             return None
         return self.rows[self.proxy.mapToSource(index).row()]
 
