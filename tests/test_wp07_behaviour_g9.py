@@ -1,13 +1,11 @@
-# this_file: tests/test_issue122_G9.py
+# this_file: tests/test_wp07_behaviour_g9.py
 # SPDX-License-Identifier: Apache-2.0
 """Behaviour checks for three Resistenza rewrites; no native acceptance claim."""
 
 from _wp07_routes import behavior_path
 from _wp05_scriptmix_shim import (
     app_module_name,
-    app_names_used,
     app_namespace,
-    check_real_app_names,
 )
 import ast
 import copy
@@ -1196,7 +1194,7 @@ def test_style_failure_retains_original_values_and_finishes_notifications(
     monkeypatch.setattr(type(package.instances[1]), "setSLV", fail)
     with pytest.raises(
         RuntimeError,
-        match="instance setter failed.*Native changes may remain; use Edit > Undo",
+        match=r"instance setter failed.*Some changes may remain\. Use Edit > Undo\.",
     ):
         tool.apply_links(package.fgId, before, proposals)
     assert tool.instance_state(package.instances) == before

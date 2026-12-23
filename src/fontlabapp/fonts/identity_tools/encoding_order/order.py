@@ -31,6 +31,8 @@ from pathlib import Path
 from typing import Any
 import fontlabapp as ap
 from fontlabapp import _native
+from fontlabapp.qt.properties import value
+from fontlabapp.qt.help import set_help
 from fontlabapp.core.scripting import (
     close_script_dialog,
     current_package,
@@ -464,7 +466,7 @@ class Dialog(FontInfoDialog):
             self,
             parent,
             title=TITLE,
-            subtitle="Sort by Unicode, name or Unicode script; export one glyph name per line for the whole font.",
+            subtitle="Export glyph names in a new order without changing the font.",
             key=KEY,
         )
 
@@ -482,13 +484,26 @@ class Dialog(FontInfoDialog):
     def setup(self) -> None:
         """Build all original controls and connect owned signals."""
         self.chooser = None
-        self.records = glyph_records(self.package) if self.package else []
         self.mode = QtGui.QComboBox()
         self.mode.addItems(["Unicode", "Name", "Script"])
         self.form.addWidget(QtGui.QLabel("Sort by"), 0, 0)
         self.form.addWidget(self.mode, 0, 1)
+        self.form.setColumnStretch(1, 1)
+        set_help(
+            self.mode,
+            "Sort by",
+            "Sets the export order for all glyphs, with .notdef first. Unicode and Script use the lowest code point assigned to each glyph.",
+        )
+        self.table.setMinimumHeight(0)
+        self.table.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAsNeeded)
+        set_help(
+            self.table,
+            "Glyph order",
+            "Compare the current index with each glyph’s position in the export. Sorting a column changes only the view. Select a row to preview that glyph.",
+        )
         self.apply_button.setText("Export order…")
         self._connect(self.mode.currentIndexChanged, lambda *a: self.refresh())
+        self.records = glyph_records(self.package) if self.package else []
 
     def refresh(self) -> None:
         """Validate and display a complete preview before enabling Apply."""
@@ -498,7 +513,8 @@ class Dialog(FontInfoDialog):
             return
         self.ensure_font()
         self.records = glyph_records(self.package)
-        ordered = sorted_order(self.records, self.mode.currentText)
+        mode = value(self.mode, "currentText")
+        ordered = sorted_order(self.records, mode)
         positions = {name: index for index, (name, _) in enumerate(self.records)}
         self.rows(
             ["Glyph", "Old index", "New index", "Script"],
@@ -509,11 +525,11 @@ class Dialog(FontInfoDialog):
         )
         self.last_result = {
             "order": [name for name, _ in ordered],
-            "text": run(self.records, self.mode.currentText),
+            "text": run(self.records, mode),
         }
         self.apply_button.setEnabled(bool(ordered))
         self.status.setText(
-            "Export only: no verified bound API safely reorders glyphs. Script uses the primary encoding and a Unicode 18.0 data snapshot. .notdef stays first.",
+            f"{len(ordered)} glyphs. The export keeps .notdef first.",
         )
         self._preview_valid = True
 

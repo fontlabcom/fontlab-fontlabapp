@@ -1,4 +1,4 @@
-# this_file: tests/test_cov_a_fontinfo.py
+# this_file: tests/test_wp07_behaviour_fontinfo_cov.py
 # SPDX-License-Identifier: Apache-2.0
 # ruff: noqa: F811
 # The imported host fixture is resolved by pytest, not by these parameter names.
@@ -13,7 +13,6 @@ from typing import Any, ClassVar
 
 import pytest
 from _cov_a_support import ROOT, Host, host as host_fixture  # noqa: F401
-from _cov_b_support import SpinBox
 from _wp07_routes import behavior_path
 
 FONT_INFO = "Font Info/"
@@ -201,7 +200,10 @@ def test_bump_dialog_when_apply_then_plan_written_and_next_bump_previewed(host):
     assert dialog.table.row_texts(1) == ["Minor version", "6", "7"], (
         "Preview moves on to the next bump"
     )
-    assert dialog.status.text == "Version applied; preview now shows the next bump.", (
+    assert (
+        dialog.status.text
+        == "Updated the version. The table now shows the next version."
+    ), (
         "bump dialog when apply then plan written and next bump previewed: unexpected result"
     )
 
@@ -343,10 +345,7 @@ def test_names_dialog_when_opened_then_fields_prefilled_and_nothing_changed(host
     assert dialog.table.rowCount == 0 and not dialog.apply_button.isEnabled(), (
         "names dialog when opened then fields prefilled and nothing changed: expected dialog.table.rowCount == 0 and (not dialog.apply_button.isEnabled())"
     )
-    assert (
-        dialog.status.text
-        == "0 fields changed · style name applies to the current master only"
-    ), (
+    assert dialog.status.text == "Edit a field to see it in the list.", (
         "names dialog when opened then fields prefilled and nothing changed: unexpected result"
     )
 

@@ -1,6 +1,6 @@
 # this_file: src/fontlabapp/features/identity_tools/feature_authoring/suffix_substitution.py
 # SPDX-License-Identifier: Apache-2.0
-"""Preview a font-wide suffix substitution. Append to source only; compile and test in the Features panel.
+"""Pair glyphs by suffix, then compile the new rules in the Features panel.
 
 What it does:
     Run with a font active. All original controls use the shared fly panel lifecycle.
@@ -27,6 +27,9 @@ Benefit:
 
 import re
 from typing import Any
+
+from fontlabapp.features.identity_tools import prepare
+from fontlabapp.qt.help import set_help
 import fontlabapp as ap
 from fontlabapp.features.identity_tools.table import fill
 from fontlabapp.core.scripting import features_dialog_type, show_script_dialog
@@ -47,7 +50,7 @@ FeaturesDialog = features_dialog_type()
 
 TITLE = "Suffix Substitution Builder"
 KEY = "features_build_substitution"
-SUBTITLE = "Preview a font-wide suffix substitution. Append to source only; compile and test in the Features panel."
+SUBTITLE = "Pair glyphs by suffix, then compile the new rules in the Features panel."
 ACTION = "Append to feature"
 
 
@@ -106,7 +109,7 @@ def run(
     }
     existing = dict(blocks["features"])
     if existing.get(tag, "") != old:
-        raise ValueError("Feature preview does not match its source snapshot.")
+        raise ValueError("Feature code changed. Preview the substitutions again.")
     for index, (stored_tag, code) in enumerate(blocks["features"]):
         if stored_tag == tag:
             blocks["features"][index] = (tag, new)
@@ -128,12 +131,16 @@ class Dialog(FeaturesDialog):
 
     def setup(self) -> None:
         """Build the original controls inside the shared owned panel."""
-        root = self.prepare()
-        self.apply_button.setText(ACTION)
+        root = prepare(
+            self,
+            ACTION,
+            "Adds these substitutions to the font’s feature code in one Undo step. Compile in the Features panel to test them.",
+        )
         form = QtGui.QGridLayout()
         self.suffix = QtGui.QLineEdit("sc")
         self.tag = QtGui.QLineEdit("smcp")
         self.tag.setMaxLength(4)
+        self.tag.setMaximumWidth(72)
         form.addWidget(QtGui.QLabel("Suffix"), 0, 0)
         form.addWidget(self.suffix, 0, 1)
         form.addWidget(QtGui.QLabel("Feature tag"), 0, 2)
@@ -149,6 +156,31 @@ class Dialog(FeaturesDialog):
         root.addWidget(self.code, 1)
         self.copy_button = QtGui.QPushButton("Copy preview")
         root.addWidget(self.copy_button)
+        set_help(
+            self.suffix,
+            "Suffix",
+            "Finds matching alternates throughout the font. Enter sc or .sc to pair a with a.sc, for example.",
+        )
+        set_help(
+            self.tag,
+            "Feature tag",
+            "Names the OpenType feature to create or extend. Use four letters or digits, such as smcp.",
+        )
+        set_help(
+            self.table,
+            "Substitutions",
+            "Each rule replaces the base glyph with its alternate. Both glyphs must exist and have names usable in feature code.",
+        )
+        set_help(
+            self.code,
+            "Feature code",
+            "Shows the feature with the new rules. If the rules cannot be added safely, you can still copy the proposed code for review.",
+        )
+        set_help(
+            self.copy_button,
+            "Copy preview",
+            "Copies all the code shown here without changing the font.",
+        )
         self._connect(
             self.copy_button.clicked, lambda *a: self.copy_text(self.code.toPlainText())
         )
@@ -189,7 +221,7 @@ class Dialog(FeaturesDialog):
         self.code.setPlainText(self.new_code)
         self.apply_button.setEnabled(True)
         self.status.setText(
-            f"{len(self.pairs)} pairs · font-wide, all masters · existing code preserved"
+            f"Pairs: {len(self.pairs)} · All masters · Existing code preserved"
         )
         self._preview_valid = True
 

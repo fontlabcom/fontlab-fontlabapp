@@ -32,6 +32,8 @@ from datetime import date
 from typing import Any
 import fontlabapp as ap
 from fontlabapp import _native
+from fontlabapp.qt.properties import value
+from fontlabapp.qt.help import set_help
 from fontlabapp.core.scripting import (
     font_info_dialog_type,
     show_script_dialog,
@@ -125,18 +127,36 @@ class Dialog(FontInfoDialog):
             self,
             parent,
             title=TITLE,
-            subtitle="Bump the numeric version and version name; optionally append a dated font note.",
+            subtitle="Update the version number and version name together.",
             key=KEY,
         )
 
     def setup(self) -> None:
         """Build all original controls and connect owned signals."""
         self.mode = QtGui.QComboBox()
-        self.mode.addItems(["Minor (+0.001, carry at 999)", "Major (+1, reset minor)"])
-        self.date_note = QtGui.QCheckBox("Append a dated line to every master's note")
+        self.mode.addItems(["Minor (+0.001)", "Major (+1)"])
+        self.date_note = QtGui.QCheckBox("Add to all master notes")
         self.date_note.setChecked(True)
         self.form.addWidget(self.mode, 0, 0)
         self.form.addWidget(self.date_note, 0, 1)
+        self.form.setColumnStretch(1, 1)
+        set_help(
+            self.mode,
+            "Version increment",
+            "Minor adds 0.001 to the font version, so 1.999 becomes 2.000. Major adds one to the major number and resets the minor number to zero.",
+        )
+        set_help(
+            self.date_note,
+            "Add to all master notes",
+            "Appends today’s date and the new version to every master’s note. Existing text stays in place.",
+        )
+        self.table.setMinimumHeight(0)
+        self.table.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAsNeeded)
+        set_help(
+            self.table,
+            "Version changes",
+            "Compares the current and proposed font versions. Each master has its own row if you include notes.",
+        )
         self._connect(self.mode.currentIndexChanged, lambda *a: self.refresh())
         self._connect(self.date_note.toggled, lambda *a: self.refresh())
 
@@ -144,7 +164,7 @@ class Dialog(FontInfoDialog):
         """Build explicit per-master changes from the selected controls."""
         return version_plan(
             self.package,
-            "major" if self.mode.currentIndex else "minor",
+            "major" if value(self.mode, "currentIndex") else "minor",
             self.date_note.isChecked(),
             date.today().isoformat(),  # noqa: DTZ011 - user-local calendar note
         )
@@ -173,7 +193,9 @@ class Dialog(FontInfoDialog):
         self.ensure_preview()
         self.last_result = write_changes(self.package, self._plan)
         self.refresh()
-        self.status.setText("Version applied; preview now shows the next bump.")
+        self.status.setText(
+            "Updated the version. The table now shows the next version."
+        )
 
 
 def panel_type() -> type:

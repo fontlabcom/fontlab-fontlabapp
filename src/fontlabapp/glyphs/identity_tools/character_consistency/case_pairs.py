@@ -33,6 +33,7 @@ Benefit:
 from typing import Any
 
 import PythonQt as qt
+from fontlabapp.qt.help import set_help
 from fontlabapp.core.scripting import (
     names_dialog_type,
     names_font_glyphs,
@@ -109,26 +110,33 @@ class CasePairs(names_dialog_type()):
     def __init__(self, parent: Any = None) -> None:
         """Build original controls; refresh once and retain only owned resources."""
         super().__init__(parent, TITLE, KEY)
-        self.setMinimumWidth(480)
-        self.resize(500, 440)
         self.pairs = []
         root = self.root
 
         self.table = self.make_table(["Glyph", "Counterpart", "How"])
         self.table.setFocusPolicy(QtCore.Qt.NoFocus)
         self.table.setSelectionMode(QtGui.QAbstractItemView.NoSelection)
-        header = self.table.horizontalHeader()
-        header.setSectionResizeMode(QtGui.QHeaderView.Stretch)
-        header.setSectionResizeMode(0, QtGui.QHeaderView.ResizeToContents)
+        self.table.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAsNeeded)
+        self.table.horizontalHeader().setStretchLastSection(True)
+        set_help(
+            self.table,
+            "Case pairs",
+            "Shows the other case of each selected glyph’s first code point. Unencoded alternates try the same suffix on the matching base. Multi-letter results are skipped.",
+        )
         root.addWidget(self.table, 1)
-        self.keep = QtGui.QCheckBox("Keep the original glyphs selected too")
+        self.keep = QtGui.QCheckBox("Keep originals")
         root.addWidget(self.keep)
+        set_help(
+            self.keep,
+            "Keep originals",
+            "Selects both the original glyphs and their case partners. Otherwise only the partners stay selected.",
+        )
 
         footer = QtGui.QHBoxLayout()
         self.status = QtGui.QLabel()
         self.status.setStyleSheet(f"color: {muted(self)};")
         footer.addWidget(self.status, 1)
-        self.reload_button = QtGui.QPushButton("Reload selection")
+        self.reload_button = QtGui.QPushButton("Refresh")
         self.close_button = QtGui.QPushButton("Close")
         self.select_button = QtGui.QPushButton("Select counterparts")
         self.select_button.setDefault(True)
@@ -158,7 +166,7 @@ class CasePairs(names_dialog_type()):
                 self.subtitle.setText("Open a font first.")
             elif not self.selection:
                 self.subtitle.setText(
-                    "Select glyphs in the Font window, then click Reload selection.",
+                    "Select glyphs in the Font window, then click Refresh.",
                 )
             else:
                 self.subtitle.setText(
@@ -180,9 +188,6 @@ class CasePairs(names_dialog_type()):
                 f"{len(found)} counterpart{'s' if len(found) != 1 else ''}"
             )
         finally:
-            self.table.horizontalHeader().setSectionResizeMode(
-                QtGui.QHeaderView.Interactive
-            )
             self.table.setSortingEnabled(True)
 
     def select_counterparts(self) -> None:

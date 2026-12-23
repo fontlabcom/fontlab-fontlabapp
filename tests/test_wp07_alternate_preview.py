@@ -11,6 +11,8 @@ from types import ModuleType, SimpleNamespace as NS
 
 import pytest
 
+import fontlabapp
+
 SOURCE = (
     Path(__file__).parents[1]
     / "src/fontlabapp/features/identity_tools/feature_explorer/alternate_preview.py"
@@ -43,6 +45,9 @@ class Widget:
     def viewport(self):
         return NS(width=600)
 
+    def setFrameShape(self, shape):
+        self.frame_shape = shape
+
     def setWidgetResizable(self, value):
         pass
 
@@ -74,6 +79,9 @@ class Edit(Widget):
 
 
 class Combo(Widget):
+    def setItemText(self, index, text):
+        self.items[index] = text
+
     def __init__(self):
         super().__init__()
         self.currentIndex = 0
@@ -126,6 +134,7 @@ class FakePart:
 
 class Dialog:
     def __init__(self, parent=None, *, title="", subtitle="", key=""):
+        self.table = self.close_button = Widget()
         self.package = None
         self.apply_button = NS(setText=lambda t: None, setEnabled=lambda v: None)
         self.status = NS(text="", setText=lambda t: setattr(self.status, "text", t))
@@ -162,6 +171,7 @@ def module(monkeypatch):
         QComboBox=Combo,
         QLabel=Widget,
         QScrollArea=Widget,
+        QFrame=NS(NoFrame=0),
     )
     qt = NS(QtCore=NS(Qt=NS(WindingFill=1, ElideRight=2)), QtGui=qt_gui)
     state = NS(glyph=None, font_glyphs=[])
@@ -170,8 +180,13 @@ def module(monkeypatch):
         CurrentFont=lambda: NS(glyphs=[NS(name=n) for n in state.font_glyphs]),
     )
     app = ModuleType("fontlabapp")
+    app.__path__ = fontlabapp.__path__
     app._native = lambda name: native if name == "fontlab" else qt
     scripting = ModuleType("fontlabapp.core.scripting")
+    scripting.names_selected_names = lambda: (
+        state.selection or ([state.glyph.name] if state.glyph else [])
+    )
+    state.selection = []
     scripting.features_dialog_type = lambda: Dialog
     scripting.show_script_dialog = lambda cls, key: shown.append((cls, key)) or "shown"
     for name, mod in (
@@ -282,7 +297,8 @@ def test_paint_event_when_ok_then_draws_and_ends(module):
 
 
 def test_dialog_when_package_present_then_setup_refresh_reload_apply(module):
-    module.state.glyph = NS(name="a.alt")
+    module.state.glyph = NS(name="b")
+    module.state.selection = ["a.alt", "b"]
     module.state.font_glyphs = ["b", "a", "a.alt"]
     dialog = module.Dialog()
     dialog.package = NS(master="Bold", masters=["Bold", "Light"])
@@ -293,10 +309,17 @@ def test_dialog_when_package_present_then_setup_refresh_reload_apply(module):
     dialog.refresh()
     assert dialog.preview_names == ["a", "a.alt"]
     assert dialog.chosen_masters == ["Bold"]
-    assert dialog.status.text.startswith("2 glyphs × 1 masters")
+    assert dialog.status.text.startswith("Glyphs: 2 · Masters: 1")
     assert dialog.proof_text() == "/a/a.alt"
+    assert dialog.canvas.minimum == 200
+    dialog.canvas.width = lambda: 160
+    dialog.canvas.resizeEvent(None)
+    assert dialog.canvas.minimum == 400
     dialog.scope.currentIndex = 1
+    dialog.package.master = "Light"
     dialog.reload()
+    assert dialog.scope.items[0] == "Current master (Light)"
+    assert dialog.last_result == {"names": ["a", "a.alt"], "masters": ["Bold", "Light"]}
     assert dialog.names == ["a", "a.alt", "b"]
     assert dialog.chosen_masters == ["Bold", "Light"]
     dialog.apply()
@@ -307,6 +330,15 @@ def test_dialog_when_package_present_then_setup_refresh_reload_apply(module):
     dialog.base.setText("   ")
     dialog.refresh()
     assert dialog.preview_names == []
+
+
+@pytest.mark.parametrize("name,base", [("a.alt", "a"), (".notdef", ".notdef")])
+def test_dialog_when_only_current_glyph_then_uses_its_base_name(module, name, base):
+    module.state.glyph = NS(name=name)
+    dialog = module.Dialog()
+    dialog.package = NS(master="Bold", masters=["Bold"])
+    dialog.setup()
+    assert dialog.base.text == base
 
 
 def test_dialog_when_no_package_then_empty_scope_and_no_masters(module):

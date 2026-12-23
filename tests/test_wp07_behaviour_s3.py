@@ -1,4 +1,4 @@
-# this_file: tests/test_issue122_S3.py
+# this_file: tests/test_wp07_behaviour_s3.py
 # SPDX-License-Identifier: Apache-2.0
 """The seven Names editors, against an in-memory FontLab and the real App helpers.
 
@@ -630,7 +630,7 @@ def test_apply_tags_when_native_ignores_write_then_error_but_history_closed(
 ):
     m = mods["Glyph Tags"]
     world.glyphs["a"].sticky.add("tags")
-    with pytest.raises(RuntimeError, match="differ from the plan|Edit > Undo"):
+    with pytest.raises(RuntimeError, match="differ from the preview|Edit > Undo"):
         m.apply_tags(world.native, world.qtcore, 7, ["a"], add=["x"])
     assert (
         world.log[-1] == ("stamp", "a")
@@ -675,7 +675,7 @@ def test_glyph_tags_panel_when_selection_has_auto_then_refused_and_reported(
         "ecircumflex": "has auto layers"
     }
     assert (
-        "1 refused (ecircumflex: has auto layers)"
+        "1 skipped (ecircumflex: has auto layers)"
         in dialog.status.setText.call_args[0][0]
     )
 

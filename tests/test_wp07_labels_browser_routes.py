@@ -60,8 +60,8 @@ def test_retained_route_has_original_callable_contract_and_app_imports(
             assert not any(alias.name.startswith("fly") for alias in node.names)
 
 
-@pytest.mark.parametrize("studio,expected", [("glyph_labels", 6), ("glyph_browser", 4)])
-def test_studio_assembles_all_retained_tabs_with_readonly_glyph_preview(
+@pytest.mark.parametrize("studio,expected", [("glyph_labels", 5), ("glyph_browser", 4)])
+def test_studio_assembles_all_retained_tasks_and_only_browser_has_preview(
     monkeypatch, studio, expected
 ):
     import importlib
@@ -91,7 +91,7 @@ def test_studio_assembles_all_retained_tabs_with_readonly_glyph_preview(
     (_title, routes), options = calls[0]
     assert len(routes) == expected
     assert options == {
-        "preview": "tglyph",
+        **({"preview": "tglyph"} if studio == "glyph_browser" else {}),
         "parent": "parent",
         "font": "font",
         "package": "package",
@@ -99,6 +99,12 @@ def test_studio_assembles_all_retained_tabs_with_readonly_glyph_preview(
     }
     assert all(route.build("owner") for route in routes)
     assert len({route.title for route in routes}) == expected
+    if studio == "glyph_labels":
+        assert routes[-1].build("owner")[0][1] == "Panel"
+        module.show(tab="Select Different Mark Colours")
+        (_, merged), options = calls[1]
+        assert options["tab"] == "Select by Mark"
+        assert merged[-1].build("owner")[0][1] == "different"
 
 
 def test_different_colours_preview_apply_and_stale_refusals(studio_qt, monkeypatch):  # noqa: F811
@@ -109,8 +115,30 @@ def test_different_colours_preview_apply_and_stale_refusals(studio_qt, monkeypat
     from fontlabapp.glyphs.selection.mark_colors import GlyphMark
 
     name = "fontlabapp.glyphs.identity_tools.glyph_labels.different_colours"
-    monkeypatch.delitem(sys.modules, name, raising=False)
-    module = importlib.import_module(name)
+    from PySide6 import QtWidgets
+
+    class SelectByMark(QtWidgets.QDialog):
+        def __init__(self, parent):
+            super().__init__(parent)
+            self.root = QtWidgets.QVBoxLayout(self)
+            self.table = QtWidgets.QTableWidget(self)
+            self.subtitle = QtWidgets.QLabel(self)
+            self.add = QtWidgets.QCheckBox(self)
+            self.status = QtWidgets.QLabel(self)
+
+        def _connect(self, signal, slot):
+            signal.connect(slot)
+
+    monkeypatch.setitem(
+        sys.modules,
+        name.rsplit(".", 1)[0] + ".select_by_mark",
+        NS(SelectByMark=SelectByMark),
+    )
+    spec = importlib.util.spec_from_file_location(
+        name, ROOT / "glyph_labels/different_colours.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
     package = NS(id=7)
     before = (GlyphMark(0, "A", 10, True), GlyphMark(1, "B", 20, False))
     state = NS(package=package, rows=before, added=("B",))
@@ -122,19 +150,26 @@ def test_different_colours_preview_apply_and_stale_refusals(studio_qt, monkeypat
     monkeypatch.setattr(module, "_capture", lambda fl: state.rows)
     monkeypatch.setattr(module, "_native", lambda name: NS(fl="FL"))
     monkeypatch.setattr(module, "select_different_mark_colours", lambda: state.added)
-    panel = module.Panel()
+    panel = module.different(None)
     studio_qt.owned.append(panel)
-    assert "Candidates: B" in panel.status.text()
+    assert panel.candidates.toPlainText().endswith("\nB")
+    assert panel.table.isHidden()
+    panel.mode.setCurrentIndex(0)
+    assert panel.candidates.isHidden() and not panel.table.isHidden()
+    panel.mode.setCurrentIndex(1)
+    panel.preview()
     assert panel.apply() == ("B",)
-    assert panel.status.text() == "Added: B"
+    assert panel.candidates.toPlainText() == "Added: B"
     state.added = ()
     state.rows = ()
+    panel.mode.setCurrentIndex(0)
+    panel.mode.setCurrentIndex(1)
     with pytest.raises(ValueError, match="changed"):
         panel.apply()
     panel.refresh()
-    assert "Candidates: None" in panel.status.text()
+    assert "Select glyphs" in panel.candidates.toPlainText()
     assert panel.apply() == ()
-    assert panel.status.text() == "Added: None"
+    assert panel.candidates.toPlainText() == "Added: None"
     state.package = None
     with pytest.raises(ValueError, match="changed"):
         panel.apply()
@@ -185,6 +220,7 @@ def test_label_controls_stage_tag_and_mark_actions_before_apply(
             _connections=[],
             calls=calls,
             root=NS(insertWidget=lambda *args: None),
+            tag_row=NS(insertWidget=lambda *args: None),
             tag=NS(returnPressed=Signal()),
             status=NS(setText=calls.append),
             add_button=NS(clicked=Signal()),
@@ -214,7 +250,9 @@ def test_label_controls_stage_tag_and_mark_actions_before_apply(
     prefix = "fontlabapp.glyphs.identity_tools.glyph_labels"
     for module in ("glyph_tags", "mark_color_palette"):
         monkeypatch.setitem(
-            sys.modules, prefix + "." + module, NS(_dialog_type=lambda: build)
+            sys.modules,
+            prefix + "." + module,
+            NS(_dialog_type=lambda: build, PRESETS=[("None", 0), ("Green", 113)]),
         )
     controls = importlib.import_module(prefix + ".controls")
     tags = controls.tags(None)

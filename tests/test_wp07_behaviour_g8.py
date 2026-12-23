@@ -1,4 +1,4 @@
-# this_file: tests/test_issue122_G8.py
+# this_file: tests/test_wp07_behaviour_g8.py
 # SPDX-License-Identifier: Apache-2.0
 """Check insertion, FontLab encoding output and installed App names without a host."""
 
@@ -240,6 +240,7 @@ def test_panel_preview_save_error_and_close(
             self.events = []
             self.text_value = ""
             self.text_writes = 0
+            self.statusTip = ""
             self.clicked = NS(connect=lambda slot: setattr(self, "button_slot", slot))
             self.fileSelected = NS(
                 connect=lambda slot: setattr(self, "file_slot", slot)
@@ -275,6 +276,15 @@ def test_panel_preview_save_error_and_close(
         def toPlainText(self) -> str:
             return self.text_value
 
+        def inherits(self, name: str) -> bool:
+            return name == "QWidget"
+
+        def parentWidget(self) -> Any:
+            return self.owner if isinstance(self.owner, Widget) else None
+
+        def setStatusTip(self, text: str) -> None:
+            self.statusTip = text
+
         def __getattr__(self, name: str) -> Any:
             assert name in {
                 "setWindowTitle",
@@ -283,6 +293,7 @@ def test_panel_preview_save_error_and_close(
                 "addWidget",
                 "addLayout",
                 "setPlaceholderText",
+                "setToolTip",
                 "setReadOnly",
                 "setAcceptMode",
                 "setNameFilter",
@@ -321,6 +332,7 @@ def test_panel_preview_save_error_and_close(
         monkeypatch, tuple((n, "", "") for n in names), (NS(glyph_name="g1"),)
     )
     panel = module.main()
+    assert panel.pasted_names.statusTip and panel.order_preview.statusTip
     panel.pasted_names.setPlainText("g249 unknown g2")
     order = panel.preview_order()
     assert order[:4] == ("g0", "g249", "g2", "g1"), "Preview must insert exact names"
@@ -376,8 +388,8 @@ def test_panel_preview_save_error_and_close(
     writes_before = panel.status.text_writes
     panel.preview_order()
     assert panel.status.text_writes == writes_before + 1, "Set the complete status once"
-    assert "kept 'é'" in panel.order_preview.toPlainText(), (
-        "Show each non-ASCII kept row"
+    assert "Skipped 'é'" in panel.order_preview.toPlainText(), (
+        "Show each skipped non-ASCII row"
     )
     panel.source_names = names
 

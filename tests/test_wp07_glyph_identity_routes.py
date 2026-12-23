@@ -63,7 +63,7 @@ def test_rename_rejects_invalid_regex():
         (
             "glyph_identity",
             "Glyph Identity",
-            "tglyph",
+            None,
             ["batch_rename", "suffix_tool", "unicode_from_names"],
         ),
         (

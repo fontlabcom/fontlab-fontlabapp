@@ -30,9 +30,11 @@ Benefit:
 """
 
 import unicodedata
+from html import escape
 from typing import Any
 
 import PythonQt as qt
+from fontlabapp.qt.help import set_help
 from fontlabapp.core.scripting import (
     names_dialog_type,
     names_muted,
@@ -105,8 +107,6 @@ class CharsetCompare(names_dialog_type()):
     def __init__(self, parent: Any = None) -> None:
         """Build original controls; refresh once and retain only owned resources."""
         super().__init__(parent, TITLE, KEY)
-        self.setMinimumWidth(620)
-        self.resize(680, 560)
         self.available = font_chars()
         self.missing, self.extra = [], []
         root = self.root
@@ -124,7 +124,6 @@ class CharsetCompare(names_dialog_type()):
         root.addWidget(self.text)
 
         lists = QtGui.QHBoxLayout()
-        lists.setSpacing(12)
         self.missing_label, self.missing_list = self._column(lists)
         self.extra_label, self.extra_list = self._column(lists)
         root.addLayout(lists, 1)
@@ -141,6 +140,38 @@ class CharsetCompare(names_dialog_type()):
         footer.addWidget(self.close_button)
         root.addLayout(footer)
 
+        set_help(
+            self.preset,
+            "Preset",
+            "Replaces the text below with a sample alphabet or character set. You can edit the sample before copying missing characters.",
+        )
+        set_help(
+            self.text,
+            "Text",
+            "Paste text to check its characters against the whole font. Spaces, line breaks and repeated characters are ignored.",
+        )
+        set_help(
+            self.missing_list,
+            "Missing from the font",
+            "Characters from the text without an encoded glyph in this font, in Unicode order.",
+            label=self.missing_label,
+        )
+        set_help(
+            self.extra_list,
+            "Only in the font",
+            "Characters the font encodes but the text does not use. Each row gives the first glyph for that code point.",
+            label=self.extra_label,
+        )
+        set_help(
+            self.copy_button,
+            "Copy missing",
+            "Copies the missing characters to the clipboard in Unicode order, without names or separators.",
+        )
+        set_help(
+            self.select_button,
+            "Select extra glyphs",
+            "Replaces the Font window selection with the glyphs listed under Only in the font. Enter text first.",
+        )
         self._connect(
             self.preset.currentIndexChanged,
             lambda *a: self.use_preset(self.preset.currentIndex),
@@ -184,21 +215,24 @@ class CharsetCompare(names_dialog_type()):
             self.subtitle.setText("Open a font with encoded glyphs first.")
         else:
             self.subtitle.setText(
-                f"The font encodes {len(self.available)} characters; the text uses {count}.",
+                f"The font encodes {len(self.available)} characters. The text uses {count}.",
             )
         self.missing_label.setText(f"Missing from the font ({len(self.missing)})")
-        self.extra_label.setText(f"In the font, not in the text ({len(self.extra)})")
-        alert = QtGui.QColor("#d33")
+        self.extra_label.setText(f"Only in the font ({len(self.extra)})")
+        alert = self.palette.color(QtGui.QPalette.Link)
         self.missing_list.clear()
         for char in self.missing:
-            item = QtGui.QListWidgetItem(describe(char))
+            description = describe(char)
+            item = QtGui.QListWidgetItem(description)
             item.setForeground(QtGui.QBrush(alert))
+            item.setToolTip(f"<qt>{escape(description)}</qt>")
             self.missing_list.addItem(item)
         self.extra_list.clear()
         for char in self.extra:
-            self.extra_list.addItem(
-                QtGui.QListWidgetItem(f"{describe(char)}   · {self.available[char]}"),
-            )
+            description = f"{describe(char)}   · {self.available[char]}"
+            item = QtGui.QListWidgetItem(description)
+            item.setToolTip(f"<qt>{escape(description)}</qt>")
+            self.extra_list.addItem(item)
         self.copy_button.setEnabled(bool(self.missing))
         self.select_button.setEnabled(bool(self.extra) and bool(text.strip()))
         covered = count - len(self.missing)

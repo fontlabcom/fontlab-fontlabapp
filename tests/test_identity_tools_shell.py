@@ -406,13 +406,20 @@ def test_dialog_dismissal_closes_whole_shell(setup, dismiss):
 def test_explicit_discard_refresh_and_readonly_filters(setup):
     app = setup.make(preview=None)
     owner = app.route_panels[0]
+    assert app.discard_button.isHidden()
     owner.panel.field.setText("changed")
     app._run_action("refresh")
     assert setup.state.calls == []
-    owner.discard_button.click()
+    assert app.discard_button.isVisible()
+    owner.sync_preview = lambda: app.set_status("Preview failed")
+    app.discard_button.click()
+    assert app.status.text() == "Preview failed"
+    assert app.discard_button.isHidden()
     assert setup.state.calls == ["reload"] and owner.accepted is None
+    owner.panel.field.setText("new")
+    app._run_action("refresh")
     setup.state.package = None
-    owner.discard_button.click()
+    app.discard_button.click()
     assert "no longer active" in app.status.text()
 
 

@@ -41,6 +41,8 @@ FontLab samples. The edit is recorded as one Undo step.
 from typing import Any
 
 import fontlabapp.glyphs.names.model as names_edit
+from fontlabapp.qt.help import set_help
+from fontlabapp.qt.properties import value as qt_value
 
 TITLE = "Batch Glyph Notes"
 KEY = "utility_batch_glyph_notes"
@@ -107,7 +109,7 @@ def apply_notes(
             entry.glyph.note = new
             if str(entry.glyph.note or "") != new:
                 raise RuntimeError(
-                    f"Native note of {entry.name} differs from the plan."
+                    f"The note saved for {entry.name} differs from the preview."
                 )
 
     _done = names_edit.commit(
@@ -141,25 +143,44 @@ def _dialog_type() -> type:
 
         def __init__(self, parent: Any = None) -> None:
             super().__init__(parent, TITLE, KEY)
-            self.setMinimumWidth(620)
             self.facts: names_edit.Facts | None = None
             self.names: list[str] = []
             self.plan: list[tuple[str, str, str, str]] = []
             form = QtGui.QFormLayout()
             self.mode = QtGui.QComboBox()
-            self.mode.addItems(["Set (replace existing notes)", "Append on a new line"])
+            self.mode.addItems(["Replace", "Append"])
             self.note_input = QtGui.QPlainTextEdit()
             self.note_input.setMaximumHeight(95)
-            form.addRow("Operation", self.mode)
-            form.addRow("Note", self.note_input)
+            action_label = QtGui.QLabel("Action")
+            note_label = QtGui.QLabel("Note")
+            form.addRow(action_label, self.mode)
+            form.addRow(note_label, self.note_input)
             self.root.addLayout(form)
-            self.table = self.make_table(["Glyph", "Existing note", "Resulting note"])
+            self.table = self.make_table(["Glyph", "Old note", "New note"])
             self.table.setSelectionMode(QtGui.QAbstractItemView.NoSelection)
             self.table.setFocusPolicy(QtCore.Qt.NoFocus)
             header = self.table.horizontalHeader()
             header.setSectionResizeMode(QtGui.QHeaderView.Interactive)
             header.setSectionResizeMode(0, QtGui.QHeaderView.ResizeToContents)
-            self.table.setMinimumHeight(250)
+            header.setSectionResizeMode(1, QtGui.QHeaderView.Stretch)
+            header.setSectionResizeMode(2, QtGui.QHeaderView.Stretch)
+            set_help(
+                self.mode,
+                "Action",
+                "Replace overwrites the notes on the listed glyphs. Append adds the text on a new line after each existing note.",
+                label=action_label,
+            )
+            set_help(
+                self.note_input,
+                "Note",
+                "All masters of a glyph share its note. Leave this blank with Replace to clear the notes.",
+                label=note_label,
+            )
+            set_help(
+                self.table,
+                "Notes",
+                "Compare each selected glyph’s note with its replacement. The last column also explains why a glyph will be skipped.",
+            )
             self.root.addWidget(self.table, 1)
             footer = QtGui.QHBoxLayout()
             self.status = QtGui.QLabel()
@@ -210,18 +231,17 @@ def _dialog_type() -> type:
                 self.facts,
                 self.names,
                 self.note_input.toPlainText(),
-                self.mode.currentIndex == 1,
+                qt_value(self.mode, "currentIndex") == 1,
             )
             self.subtitle.setText(
-                "Selected glyphs. A glyph note is shared by all masters. "
-                "Set with an empty note clears the notes."
+                "Leave the note empty with Replace to clear the listed notes."
                 if self.names
-                else "Select glyphs in the Font window, then press Reload selection."
+                else "Select glyphs in the Font window, then refresh."
             )
             self.table.setSortingEnabled(False)
             self.table.setRowCount(len(self.plan))
             for row, (name, old, new, status) in enumerate(self.plan):
-                shown = new if status in {"change", "same"} else f"refused: {status}"
+                shown = new if status in {"change", "same"} else f"Skipped: {status}"
                 for column, value in enumerate((name, old, shown)):
                     self.table.setItem(
                         row,
@@ -232,7 +252,7 @@ def _dialog_type() -> type:
             changing = sum(1 for r in self.plan if r[3] == "change")
             refused = sum(1 for r in self.plan if r[3] not in {"change", "same"})
             self.apply_button.setEnabled(changing > 0)
-            note = f" · {refused} refused" if refused else ""
+            note = f" · {refused} skipped" if refused else ""
             self.status.setText(
                 f"{changing} of {len(self.plan)} glyph note"
                 f"{'' if len(self.plan) == 1 else 's'} "
@@ -250,7 +270,7 @@ def _dialog_type() -> type:
                 self.facts.package_id if self.facts else -1,
                 self.names,
                 self.note_input.toPlainText(),
-                self.mode.currentIndex == 1,
+                qt_value(self.mode, "currentIndex") == 1,
                 disclosure=disclosure,
             )
             self.last_result = {"glyphs": len(changed), "changed": changed}

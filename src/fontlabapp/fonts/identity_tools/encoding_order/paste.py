@@ -28,6 +28,8 @@ from pathlib import Path
 from time import monotonic
 from typing import Any
 
+from fontlabapp.qt.help import set_help
+
 
 def insert_names(
     names: tuple[str, ...], text: str, before: str
@@ -123,21 +125,30 @@ def panel_type() -> type:
             self.insertion_name = ""
             self.package_id = None
             self.setWindowTitle("Paste Glyph Order Encoding")
-            self.setMinimumWidth(620)
             column = gui.QVBoxLayout(self)
             hint = gui.QLabel(
-                "Paste names to move before the selected glyph. Save a new .enc anywhere, "
-                "then use File > Import > Encoding and the encoding chooser’s Refresh button. "
-                "Stored glyph indices stay unchanged."
+                "Paste glyph names to move before the first selected glyph."
             )
             hint.setWordWrap(True)
             column.addWidget(hint)
             self.pasted_names = gui.QPlainTextEdit()
             self.pasted_names.setPlaceholderText("Space-separated glyph names")
             column.addWidget(self.pasted_names)
+            set_help(
+                self.pasted_names,
+                "Glyph names",
+                "Enter names separated by spaces or line breaks. The encoding moves each recognised name once, in pasted order, before the first glyph selected in the Font window.",
+                label=hint,
+            )
             self.order_preview = gui.QPlainTextEdit()
             self.order_preview.setReadOnly(True)
+            self.order_preview.setPlaceholderText("Preview to see the new order.")
             column.addWidget(self.order_preview)
+            set_help(
+                self.order_preview,
+                "Encoding preview",
+                "Shows the first 200 names in the new order and lists unsupported names separately. The file includes every supported name in the font.",
+            )
             self.status = gui.QLabel("")
             self.status.setWordWrap(True)
             column.addWidget(self.status)
@@ -197,20 +208,20 @@ def panel_type() -> type:
                 "\n".join(
                     [
                         *supported[:200],
-                        *(
-                            f"kept {name!r}: unsupported encoding token"
-                            for name in kept
-                        ),
+                        *(f"Skipped {name!r} (unsupported name)" for name in kept),
                     ]
                 )
             )
-            message = f"{len(names)} glyphs; first {min(200, len(names))} shown. " + (
-                "Unknown names kept out: " + " ".join(missing)
-                if missing
-                else "All pasted names found."
+            message = (
+                f"Showing {min(200, len(supported))} of {len(supported)} names. "
+                + (
+                    "Unknown names skipped: " + " ".join(missing)
+                    if missing
+                    else "All pasted names found."
+                )
             )
             if kept:
-                message += f" Kept {len(kept)} names out of the file."
+                message += f" Skipped {len(kept)} unsupported names."
             self.status.setText(message)
             return names
 
@@ -243,9 +254,7 @@ def panel_type() -> type:
             kept = save_encoding(Path(path), names)
             self.status.setText(
                 f"Saved {len(names) - len(kept)} glyphs to {Path(path).name}. "
-                + " ".join(
-                    f"kept {name!r}: unsupported encoding token" for name in kept
-                )
+                + " ".join(f"Skipped {name!r} (unsupported name)" for name in kept)
             )
 
         def closeEvent(self, event: Any) -> None:

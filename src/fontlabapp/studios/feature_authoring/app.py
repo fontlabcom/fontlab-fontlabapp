@@ -22,6 +22,26 @@ ROUTES = [
         "Write feature",
     ),
 ]
+TAB_NAMES = {
+    "suffix_substitution": "Substitutions",
+    "classes_browser": "Classes",
+    "feature_code_viewer": "Code",
+    "random_alternates": "Random alternates",
+}
+REFRESH_HELP = {
+    "suffix_substitution": "Reads the font’s glyphs and feature code again and updates the proposed substitutions.",
+    "classes_browser": "Reads feature classes from the current font again and reapplies your filter.",
+    "feature_code_viewer": "Reads the font’s prefix and feature code again, keeping your chosen tag if it still exists.",
+    "random_alternates": "Regenerates rules from the current font and settings. Clears permission to replace existing feature code.",
+}
+PREVIEW_HELP = {
+    "suffix_substitution": "Checks the pairs and the existing feature code before you append substitutions.",
+    "random_alternates": "Generates contextual alternates for the current font and compares the new code with the existing feature.",
+}
+APPLY_HELP = {
+    "suffix_substitution": "Adds the listed substitutions to the font’s feature code in one Undo step. Compile it in the Features panel.",
+    "random_alternates": "Writes the generated feature for the whole font in one Undo step. Replacing different code requires your tick. Compile it in the Features panel.",
+}
 SIGNALS = {
     "suffix_substitution": (("suffix", "textChanged"), ("tag", "textChanged")),
     "classes_browser": (("table", "itemSelectionChanged"), ("search", "textChanged")),
@@ -56,24 +76,22 @@ def show(*, tab: str | None = None, parent: Any = None, **kwargs: Any) -> Any:
             lambda parent, module=module, factory=factory: build(
                 module, factory, parent
             ),
-            refresh="reload"
-            if module
-            in (
-                "classes_browser",
-                "feature_code_viewer",
-                "alternate_preview",
-                "ligature_finder",
-                "suffix_report",
-            )
-            else "refresh",
-            preview="preview_changes" if module == "random_alternates" else "refresh",
+            short_title=TAB_NAMES[module],
+            refresh="refresh" if action else "reload",
+            refresh_help=REFRESH_HELP[module],
+            preview="preview_changes"
+            if module == "random_alternates"
+            else "refresh"
+            if action
+            else None,
+            preview_help=PREVIEW_HELP.get(module, ""),
+            buttons=("preview_button",) if module == "random_alternates" else (),
+            apply_help=APPLY_HELP.get(module, ""),
             apply=action,
             apply_label=label or "Apply Changes",
             preview_signals=SIGNALS[module],
             preview_text=lambda panel: panel.proof_text(),
-            glyph_column=0
-            if module in ("suffix_substitution", "ligature_finder")
-            else None,
+            glyph_column=0 if module == "suffix_substitution" else None,
         )
         for title, module, factory, action, label in ROUTES
     ]

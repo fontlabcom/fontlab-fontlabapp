@@ -1,4 +1,4 @@
-# this_file: tests/test_issue122_G14.py
+# this_file: tests/test_wp07_behaviour_g14.py
 # SPDX-License-Identifier: Apache-2.0
 """Independent behaviour, refusals and installed public helper checks."""
 
@@ -574,9 +574,7 @@ def test_save_failure_names_undo_recovery(monkeypatch: Any) -> None:
         raise RuntimeError("write failed")
 
     patch_api(monkeypatch, feature_blocks, "write_feature_blocks", broken)
-    with pytest.raises(
-        RuntimeError, match="Native changes may remain; use Edit > Undo"
-    ):
+    with pytest.raises(RuntimeError, match="Some changes may remain. Use Edit > Undo"):
         load(1).save_pair(object(), {"prefix": "", "features": []}, {}, set())
 
 
@@ -696,6 +694,18 @@ class Widget:
         if not self.blocked:
             self.toggled.emit()
 
+    def setMinimumHeight(self, value: int) -> None:
+        self.minimum_height = value
+
+    def setVisible(self, visible: bool) -> None:
+        self.visible = visible
+
+    def setMaximumHeight(self, value: int) -> None:
+        self.maximum_height = value
+
+    def setPlaceholderText(self, text: str) -> None:
+        self.placeholder = text
+
     def setMinimumWidth(self, value: Any) -> Any:
         self.minimum_width = value
 
@@ -738,6 +748,7 @@ def connection_panel(monkeypatch: Any) -> Any:
             self.package, self.package_id = package, 11
             self.font_data = NS(glyphs=[NS(name=name) for name in glyphs])
             self.apply_button, self.status = Widget(), Widget()
+            self.close_button, self.table = Widget(), Widget()
             self.setup()
             self.refresh()
 
@@ -760,6 +771,7 @@ def connection_panel(monkeypatch: Any) -> Any:
         **dict.fromkeys(
             (
                 "QComboBox",
+                "QGridLayout",
                 "QHBoxLayout",
                 "QLabel",
                 "QPlainTextEdit",
@@ -773,6 +785,7 @@ def connection_panel(monkeypatch: Any) -> Any:
     monkeypatch.setitem(fly.__dict__, "qt", NS(QtGui=gui))
     monkeypatch.setitem(sys.modules, "PythonQt", NS(QtGui=gui))
     patch_api(monkeypatch, scripting, "features_dialog_type", lambda: Base)
+    patch_api(monkeypatch, scripting, "names_selected_names", lambda: [])
     patch_api(
         monkeypatch, scripting, "anchors_view_types", lambda: NS(AttachmentView=Widget)
     )
@@ -842,6 +855,8 @@ def test_panel_incomplete_layers_still_keeps_source_preview(
     glyphs[panel.left_pick.currentText].layers.clear()
     panel.preview_pair()
     assert panel.pair_view.panels == []
+    assert not panel.pair_view.visible
+    assert "both glyph layers" in panel.status.text
     assert panel.source_view.text
 
 
@@ -850,7 +865,7 @@ def test_panel_deleted_glyph_refuses_with_reload_guidance(
 ) -> None:
     panel, _, state, glyphs = connection_panel
     del glyphs[panel.left_pick.currentText]
-    with pytest.raises(ValueError, match="Reload"):
+    with pytest.raises(ValueError, match="Refresh"):
         panel.preview_pair()
     assert not panel._preview_valid and not state.writes
 

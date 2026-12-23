@@ -1,7 +1,6 @@
-# this_file: tests/test_issue122_G18.py
+# this_file: tests/test_wp07_behaviour_g18.py
 """Exercise independent tools with strict host fakes; no native acceptance claim."""
 
-import ast
 import importlib
 import importlib.util
 import sys
@@ -12,7 +11,6 @@ from typing import Any
 
 import pytest
 from _wp07_routes import behavior_path
-from _wp05_scriptmix_shim import app_names_used, check_real_app_names
 
 ROOT = Path(__file__).resolve().parents[1]
 PATHS = [
@@ -267,7 +265,13 @@ def test_feature_panel_preview_invalidation_and_copy(
             pass
 
         def setPlaceholderText(self, text: str) -> None:
-            pass
+            self.placeholder = text
+
+        def setMaximumHeight(self, height: int) -> None:
+            self.maximum_height = height
+
+        def setMaximumWidth(self, width: int) -> None:
+            self.maximum_width = width
 
         def addWidget(self, *args: Any) -> None:
             pass
@@ -279,6 +283,8 @@ def test_feature_panel_preview_invalidation_and_copy(
         def __init__(self, *args: Any, **kwargs: Any) -> None:
             super().__init__()
             self.apply_button = Widget()
+            self.close_button, self.table = Widget(), Widget()
+            self.names = ["a", "a.ss01", "b", "b.ss02"]
             self.status = Widget()
             self.package = host.package
             self.setup()
@@ -314,6 +320,10 @@ def test_feature_panel_preview_invalidation_and_copy(
         ),
     )
     sys.modules["fly.ap.core.scripting"].features_dialog_type = lambda: PanelBase
+    sys.modules["fly.ap.core.scripting"].names_selected_names = lambda: [
+        "b.ss02",
+        "a.ss01",
+    ]
     rows = (("a", "U+0061", ""), ("a.ss01", "", ""))
     table = NS(rows=rows)
     stub(monkeypatch, "fly.ap.glyphs.catalog.model", capture=lambda: table)
@@ -333,6 +343,7 @@ def test_feature_panel_preview_invalidation_and_copy(
         write_feature_blocks=write_blocks,
     )
     panel = load(2).panel_type()()
+    assert panel.source_edit.text == "b b.ss02\na a.ss01"
     panel.source_edit.text = "a a.ss01"
     panel.option_edits["Classes"].text = "2"
     panel.refresh()

@@ -34,6 +34,9 @@ import re
 import unicodedata
 from typing import Any
 
+from fontlabapp.features.identity_tools import prepare
+from fontlabapp.qt.help import set_help
+
 TITLE = "Generate Random Alternates Feature"
 KEY = "features_random_alternates"
 
@@ -84,7 +87,7 @@ def generate(
             )
         alternatives[tokens[0]] = tokens[1:]
     if not alternatives:
-        raise ValueError("Enter at least one base and alternate row.")
+        raise ValueError("Enter a base and at least one alternate, such as a a.ss01.")
     members = list(dict.fromkeys(context))
     if classes > len(members) or any(
         name not in known or not feature_code.safe_name(name) for name in members
@@ -184,7 +187,7 @@ def write_feature(
         )
     except RuntimeError as error:
         raise RuntimeError(
-            f"{error} Native changes may remain; use Edit > Undo."
+            f"{error} Some changes may remain. Use Edit > Undo."
         ) from error
 
 
@@ -208,35 +211,84 @@ def panel_type() -> type:
                 parent,
                 title=TITLE,
                 key=KEY,
-                subtitle="Compare existing and generated code. Tick Replace existing feature to replace a differing block.",
+                subtitle="Enter one base glyph and its alternates per line, separated by spaces.",
             )
 
         def setup(self) -> None:
             """Build the source editor, compact numeric controls and output."""
-            body = self.prepare()
+            body = prepare(
+                self,
+                "Write feature",
+                "Writes the generated feature for the whole font in one Undo step. Compile it in the Features panel.",
+            )
             self.source_edit = gui.QPlainTextEdit()
+            self.source_edit.setMaximumHeight(80)
+            set_help(
+                self.source_edit,
+                "Base glyphs and alternates",
+                "Enter each base once, followed by its alternate glyph names, separated by spaces. Use a new line for each base.",
+            )
             self.source_edit.setPlaceholderText("a a.ss01 a.ss02\nb b.ss01 b.ss02")
             body.addWidget(self.source_edit)
             grid = gui.QGridLayout()
             self.option_edits = {}
+            body.addLayout(grid)
             defaults = [
-                ("Feature", "calt"),
-                ("Lines", "20"),
-                ("Sequence", "3"),
-                ("Lookups", "4"),
-                ("Classes", "5"),
-                ("Seed", "0"),
-                ("Categories", "Letter Punctuation"),
+                (
+                    "Feature",
+                    "calt",
+                    "Use a four-character tag for the feature to generate. The font’s other features stay unchanged.",
+                ),
+                (
+                    "Lines",
+                    "20",
+                    "Number of substitution rules to generate in each lookup.",
+                ),
+                (
+                    "Sequence",
+                    "3",
+                    "Length of each rule in glyphs, including the base that changes. A length of one leaves no surrounding context.",
+                ),
+                (
+                    "Lookups",
+                    "4",
+                    "Number of lookups in the feature. Each gets the same number of rules.",
+                ),
+                (
+                    "Classes",
+                    "5",
+                    "Divides the chosen context glyphs among this many classes. Each class needs at least one glyph.",
+                ),
+                (
+                    "Seed",
+                    "0",
+                    "Use the same whole number, glyphs and settings to repeat a set of rules. The rules stay fixed when you type.",
+                ),
+                (
+                    "Categories",
+                    "Letter Punctuation",
+                    "Choose context glyphs by Unicode category. Separate Letter, Punctuation, Number, Mark, Symbol, Separator or Other with spaces, or enter All. Unencoded alternates use the base glyph’s category.",
+                ),
             ]
-            for index, (label, value) in enumerate(defaults):
+            for index, (label, value, help_text) in enumerate(defaults):
                 field = gui.QLineEdit(value)
                 self.option_edits[label] = field
-                grid.addWidget(gui.QLabel(label), index // 2, (index % 2) * 2)
-                grid.addWidget(field, index // 2, (index % 2) * 2 + 1)
+                caption = gui.QLabel(label)
+                row, column = divmod(index, 3)
+                grid.addWidget(caption, row, column * 2)
+                if label != "Categories":
+                    field.setMaximumWidth(76)
+                grid.addWidget(
+                    field, row, column * 2 + 1, 1, 5 if label == "Categories" else 1
+                )
+                set_help(field, label, help_text, label=caption)
                 self._connect(field.textChanged, lambda *a: self.invalidate_preview())
-            body.addLayout(grid)
-            preview_button = gui.QPushButton("Preview")
-            body.addWidget(preview_button)
+            self.preview_button = gui.QPushButton("Preview")
+            set_help(
+                self.preview_button,
+                "Preview",
+                "Generates contextual alternates and compares them with the existing feature code.",
+            )
             previews = gui.QHBoxLayout()
             old_column, new_column = gui.QVBoxLayout(), gui.QVBoxLayout()
             self.existing_label = gui.QLabel("Existing feature")
@@ -244,7 +296,8 @@ def panel_type() -> type:
             self.existing_edit = gui.QPlainTextEdit()
             self.existing_edit.setReadOnly(True)
             old_column.addWidget(self.existing_edit, 1)
-            new_column.addWidget(gui.QLabel("Generated feature"))
+            generated_label = gui.QLabel("Generated feature")
+            new_column.addWidget(generated_label)
             self.output_edit = gui.QPlainTextEdit()
             self.output_edit.setReadOnly(True)
             new_column.addWidget(self.output_edit, 1)
@@ -253,16 +306,52 @@ def panel_type() -> type:
             body.addLayout(previews, 1)
             self.replace_check = gui.QCheckBox("Replace existing feature")
             self.replace_check.setChecked(False)
-            body.addWidget(self.replace_check)
-            self.apply_button.setText("Write feature")
+            set_help(
+                self.existing_edit,
+                "Existing feature",
+                "Shows the code currently stored under this tag for comparison.",
+                label=self.existing_label,
+            )
+            set_help(
+                self.output_edit,
+                "Generated feature",
+                "Review the complete feature that Write feature would store. The code has not been compiled.",
+                label=generated_label,
+            )
+            set_help(
+                self.replace_check,
+                "Replace existing feature",
+                "Allows Write feature to replace all the code under this tag. Preview again after ticking it. Changing the settings or refreshing clears the tick.",
+            )
             self.copy_button = gui.QPushButton("Copy feature")
             self.copy_button.setEnabled(False)
-            body.addWidget(self.copy_button)
+            set_help(
+                self.copy_button,
+                "Copy feature",
+                "Copies the complete generated feature without changing the font.",
+            )
+            actions = gui.QHBoxLayout()
+            actions.addWidget(self.replace_check)
+            actions.addWidget(self.preview_button)
+            actions.addWidget(self.copy_button)
+            body.addLayout(actions)
             self._connect(self.copy_button.clicked, lambda *a: self.copy_preview())
-            self._connect(preview_button.clicked, lambda *a: self.preview_changes())
+            self._connect(
+                self.preview_button.clicked, lambda *a: self.preview_changes()
+            )
             self._connect(
                 self.source_edit.textChanged, lambda *a: self.invalidate_preview()
             )
+            if self.package is not None:
+                rows: dict[str, list[str]] = {}
+                known = set(self.names)
+                for name in scripting.names_selected_names():
+                    base, dot, _ = name.partition(".")
+                    if dot and base in known and name in known:
+                        rows.setdefault(base, [base]).append(name)
+                self.source_edit.setPlainText(
+                    "\n".join(" ".join(row) for row in rows.values())
+                )
 
         def invalidate_preview(self) -> None:
             """Prevent copying output made from earlier controls."""
@@ -315,8 +404,9 @@ def panel_type() -> type:
                 self.existing_code is not None
                 and self.existing_code != self.preview_code
             ):
+                lines = len(self.existing_code.splitlines())
                 self.status.setText(
-                    f"Feature {self.preview_tag} exists ({len(self.existing_code.splitlines())} lines). "
+                    f"Feature {self.preview_tag} exists ({lines} line{'s' if lines != 1 else ''}). "
                     "Write will replace it only after you tick Replace existing feature."
                 )
             else:

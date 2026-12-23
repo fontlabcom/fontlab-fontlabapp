@@ -1,4 +1,4 @@
-# this_file: tests/test_features.py
+# this_file: tests/test_wp07_behaviour_features.py
 """Independent checks for the six complete feature tools and safe writes."""
 
 from pathlib import Path
@@ -416,12 +416,14 @@ def test_viewer_uses_exact_ordered_feature_snapshot(load):
             return lambda *args: None
 
     viewer.QtGui.QComboBox = viewer.QtGui.QLineEdit = viewer.QtGui.QTextEdit = Control
+    viewer.QtGui.QHBoxLayout = Control
     dialog = object.__new__(viewer.Dialog)
+    dialog.table = dialog.close_button = Control()
     dialog.package = state.package
 
     def prepare():
         dialog.font_data = NS(features=BrokenNativeLayout())
-        return NS(addWidget=lambda *args: None)
+        return Control()
 
     dialog.prepare = prepare
     dialog.apply_button = Control()

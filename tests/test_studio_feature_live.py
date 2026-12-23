@@ -1,5 +1,5 @@
 # this_file: tests/test_studio_feature_live.py
-"""Real connected Qt controls in the three feature studios; native font is a double."""
+"""Real connected Qt controls in the identity and feature studios; native font is a double."""
 
 import importlib
 import sys
@@ -75,11 +75,12 @@ def feature_studio(studio_qt, monkeypatch):  # noqa: F811
         CurrentGlyph=lambda: NS(name="a"),
     )
     monkeypatch.setitem(sys.modules, "fontlab", native)
+    monkeypatch.setattr(scripting, "names_selected_names", lambda: ["a"])
     monkeypatch.setattr(scripting, "current_package", lambda *args: package)
     monkeypatch.setattr(
-        scripting, "close_script_dialog", lambda panel, event, key: event.accept()
+        scripting, "close_script_dialog", lambda panel, event, key, **kw: event.accept()
     )
-    monkeypatch.setattr(completion, "install", lambda *args: None)
+    monkeypatch.setattr(completion, "install", lambda *args: NS(on_destroyed=[]))
     monkeypatch.setattr(
         scripting, "anchors_view_types", lambda: NS(AttachmentView=Attachment)
     )
@@ -91,7 +92,7 @@ def feature_studio(studio_qt, monkeypatch):  # noqa: F811
     monkeypatch.setattr(
         catalog,
         "capture",
-        lambda: NS(rows=tuple((name, "U+0061", "") for name in names)),
+        lambda **kwargs: NS(rows=tuple((name, "U+0061", "") for name in names)),
     )
     monkeypatch.setattr(fontui, "app_shell", studio_qt.modules.appshell.AppShell)
 
@@ -109,10 +110,17 @@ def feature_studio(studio_qt, monkeypatch):  # noqa: F811
     monkeypatch.setattr(fontui, "metrics_preview", Proof)
     monkeypatch.setattr(fontui, "glyph_view", Proof)
     for name in list(sys.modules):
-        if name in (
-            "fontlabapp.fonts.info.ui",
-            "fontlabapp.features.editor.ui",
-        ) or name.startswith("fontlabapp.features.identity_tools."):
+        if (
+            name
+            in (
+                "fontlabapp.fonts.info.ui",
+                "fontlabapp.features.editor.ui",
+                "fontlabapp.glyphs.names.ui",
+                "fontlabapp.contours.selection.panel.ui",
+                "fontlabapp.glyphs.unicode.duplicates.ui",
+            )
+            or ".identity_tools." in name
+        ):
             monkeypatch.delitem(sys.modules, name, raising=False)
 
     def make(studio):
@@ -121,7 +129,7 @@ def feature_studio(studio_qt, monkeypatch):  # noqa: F811
         studio_qt.owned.append(shell)
         return shell
 
-    make.names, make.source = names, source
+    make.names, make.source, make.package = names, source, package
     return make
 
 
@@ -136,6 +144,8 @@ def test_authoring_actual_controls_change_proof_and_keep_source_read_only(
     assert shell.preview.texts[-1] == ""
     shell.tabs.setCurrentIndex(1)
     assert shell.preview.texts[-1] == "/a/b"
+    header = classes.table.horizontalHeader()
+    assert header.sectionSize(0) >= header.sectionSizeHint(0)
     classes.search.setText("missing")
     assert shell.preview.texts[-1] == ""
     shell.tabs.setCurrentIndex(2)
@@ -159,6 +169,8 @@ def test_explorer_actual_base_suffix_and_table_controls_update_proof(feature_stu
     assert shell.preview.texts[-1] == ""
     shell.tabs.setCurrentIndex(2)
     assert "/a/a.sc" in shell.preview.texts[-1]
+    header = suffix.table.horizontalHeader()
+    assert header.sectionSize(0) >= header.sectionSizeHint(0)
     suffix.table.setCurrentCell(-1, -1)
     assert shell.preview.texts[-1] == ""
 
@@ -198,3 +210,151 @@ def test_refresh_reads_new_font_names_and_exact_feature_source(feature_studio):
     assert "a.alt" in alternate.preview_names
     assert any(row[0] == "f_f" for row in ligature.rows)
     assert any(row[0] == "alt" for row in suffix.rows)
+
+
+@pytest.mark.parametrize(
+    "studio",
+    [
+        "glyph_identity",
+        "glyph_labels",
+        "character_consistency",
+        "font_identity",
+        "encoding_order",
+        "feature_authoring",
+        "feature_explorer",
+        "nastaliq_connections",
+    ],
+)
+def test_identity_studio_when_opened_then_every_tab_has_help(
+    feature_studio, studio, monkeypatch
+):
+    import fontlabapp
+    import fontlabapp.masters.layers.selection as selection
+    from fontlabapp.core import scripting
+    from fontlabapp.core.history import glyphs
+    from fontlabapp.glyphs.unicode.duplicates import native, model
+    from fontlabapp.qt.help import missing_help
+
+    package = feature_studio.package
+    package.isNull = False
+    package.setMaster = lambda name: setattr(package, "master", name)
+    package.instances = []
+    package.versionMajor, package.versionMinor = 1, 2
+    package.info = NS(
+        familyName="Sample",
+        styleName="Regular",
+        openTypeNameDesigner="Designer",
+        copyright="",
+        note="",
+        openTypeNameVersion="Version 1.002",
+        versionMajor=1,
+        versionMinor=2,
+        unitsPerEm=1000,
+    )
+    feature_studio.names.append("A")
+    records = [
+        NS(
+            name=name,
+            id=i,
+            fgGlyphId=i,
+            isNull=False,
+            mark=10,
+            tags=["test"],
+            note="Review " + name,
+            unicodes=[ord(name)] if len(name) == 1 else [],
+            layers=[NS(shapes=[], autoLayer=False)],
+        )
+        for i, name in enumerate(feature_studio.names)
+    ]
+    package.findFgId = records.__getitem__
+    module = sys.modules["fontlab"]
+    font = module.CurrentFont()
+    font.glyphs = records
+    module.CurrentFont = lambda: font
+    module.flWorkspace = NS(instance=lambda: NS(currentPackage=package))
+    monkeypatch.setitem(vars(fontlabapp), "fontlab", module)
+    fl = NS(font=records, Selected=lambda index: records[index].name in ("b", "a"))
+    monkeypatch.setitem(sys.modules, "FL", NS(fl=fl))
+    monkeypatch.setitem(vars(fontlabapp), "FL", sys.modules["FL"])
+    if studio == "encoding_order":
+        package.findName = lambda name: NS(
+            fgGlyph=next(g for g in records if g.name == name)
+        )
+    monkeypatch.setattr(scripting, "names_selected_names", lambda: ["b", "a"])
+    monkeypatch.setattr(scripting, "names_font_window_selection", lambda: ["b", "a"])
+    monkeypatch.setattr(
+        scripting, "names_font_glyphs", lambda: [(g.name, g.unicodes) for g in records]
+    )
+    monkeypatch.setattr(selection, "capture", lambda **kw: NS(glyph_names=["b", "a"]))
+    monkeypatch.setattr(glyphs, "scan_auto_facts", lambda pkg: glyphs.auto_facts(()))
+    monkeypatch.setattr(
+        native.Backend, "capture", lambda self: model.Snapshot((), (), ())
+    )
+
+    shell = feature_studio(studio)
+    panels = [owner.panel for owner in shell.route_panels]
+    if studio == "glyph_identity":
+        assert all(panel.names == ["b", "a"] for panel in panels[:3])
+    if studio == "glyph_labels":
+        assert panels[1].editor.toPlainText() == "Review b"
+        labels = {
+            label.text(): label.statusTip()
+            for label in panels[0].findChildren(QtWidgets.QLabel)
+        }
+        assert labels["Action"] == panels[0].mode.statusTip()
+        assert labels["Note"] == panels[0].note_input.statusTip()
+        shell.tabs.setCurrentIndex(4)
+        shell._run_action("preview")
+        assert shell.route_panels[4].ready()
+        panels[4].mode.setCurrentIndex(1)
+        assert not shell.route_panels[4].ready()
+        assert panels[4].candidates.toPlainText()
+        assert missing_help(shell.widget) == []
+        panels[4].mode.setCurrentIndex(0)
+    if studio == "character_consistency":
+        assert shell.preview.texts[-1] == "/b/a/A"
+    if studio == "font_identity":
+        assert panels[0].fields["familyName"].text == "Sample"
+        assert panels[1]._preview_valid, panels[1].status.text()
+        assert panels[2].names == ["b", "a"]
+    if studio == "encoding_order":
+        assert panels[0].table.rowCount() == len(records), panels[0].status.text()
+        assert shell.preview.texts[-1] == "/b/a"
+        assert panels[1].insertion_name == "b"
+        assert panels[2].table.rowCount() > 0, panels[2].status.text()
+    if studio == "feature_explorer":
+        assert panels[0].base.text == "b"
+    assert shell.tabs.count() <= 6
+    assert shell.tabs.tabText(shell.tabs.count() - 1) == "About"
+    for index in range(shell.tabs.count()):
+        shell.tabs.setCurrentIndex(index)
+        assert missing_help(shell.widget) == [], shell.tabs.tabText(index)
+        if index < len(shell.route_panels):
+            route = shell.route_panels[index].route
+            for action in ("refresh", "preview", "apply"):
+                if getattr(route, action):
+                    help_text = getattr(route, action + "_help")
+                    assert (
+                        help_text
+                        and help_text in getattr(shell, action + "_button").statusTip()
+                    )
+
+
+def test_feature_studios_when_selection_read_fails_then_show_error_without_guessing(
+    feature_studio, monkeypatch
+):
+    from fontlabapp.core import scripting
+
+    def refuse():
+        raise RuntimeError("Cannot read selection")
+
+    monkeypatch.setattr(scripting, "names_selected_names", refuse)
+    alternate = feature_studio("feature_explorer").route_panels[0].panel
+    random = feature_studio("feature_authoring").route_panels[-1].panel
+    assert alternate.base.text == random.source_edit.toPlainText() == ""
+    assert alternate.status.text() == random.status.text() == "Cannot read selection"
+    alternate.base.setText("b")
+    assert alternate.preview_names == ["b", "b.sc"]
+    random.replace_check.setChecked(True)
+    random.source_edit.setPlainText("a a.sc")
+    assert not random.replace_check.isChecked()

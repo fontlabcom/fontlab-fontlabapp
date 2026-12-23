@@ -1,29 +1,75 @@
 # this_file: src/fontlabapp/glyphs/identity_tools/glyph_labels/different_colours.py
 # SPDX-License-Identifier: Apache-2.0
-"""Preview additive mark-colour selection using the existing native transport."""
+"""Choose marks or add displayed glyphs with other colours in one studio tab."""
+
+from typing import Any
 
 from PythonQt import QtGui
 
 from fontlabapp import _native
 from fontlabapp.core.scripting import current_package
-from fontlabapp.fontui.lifecycle import Owned
 from fontlabapp.glyphs.selection._mark_colors_native import _capture
 from fontlabapp.glyphs.selection.mark_colors import plan, select_different_mark_colours
+from fontlabapp.qt.help import set_help
+from fontlabapp.qt.properties import value
+
+from .select_by_mark import SelectByMark
 
 
-class Panel(Owned):
-    """Keep a captured selection; refuse changed marks before the native action."""
+def different(parent: Any) -> "Panel":
+    """Open the original Select Different Mark Colours command."""
+    return Panel(parent, other=True)
 
-    def __init__(self, parent=None):
+
+class Panel(SelectByMark):
+    """The mode is part of the shell's preview, as are the chosen rows."""
+
+    def __init__(self, parent: Any = None, *, other: bool = False) -> None:
         super().__init__(parent)
-        self.status = QtGui.QLabel(self.widget)
-        self.status.setWordWrap(True)
-        self.layout.addWidget(self.status)
+        self.mode = QtGui.QComboBox()
+        self.mode.addItems(["Choose marks", "Other colours"])
+        self.mode.setCurrentIndex(int(other))
+        self.root.insertWidget(0, self.mode)
+        set_help(
+            self.mode,
+            "Select by mark",
+            "Choose marks from the whole font, or extend the selection with colours "
+            "it does not contain. Unmarked glyphs count as a separate colour.",
+        )
+        self.candidates = QtGui.QPlainTextEdit()
+        self.candidates.setReadOnly(True)
+        self.root.addWidget(self.candidates, 1)
+        set_help(
+            self.candidates,
+            "Other colours",
+            "These glyphs have marks missing from the Font window selection. "
+            "Only glyphs visible in that window will be added.",
+        )
         self.before = ()
         self.package_id = None
-        self.refresh()
+        self._connect(self.mode.currentIndexChanged, self.switch)
+        self.switch()
 
-    def refresh(self):
+    def other(self) -> bool:
+        return value(self.mode, "currentIndex") == 1
+
+    def switch(self, *args: Any) -> None:
+        other = self.other()
+        for widget in (self.table, self.subtitle, self.add, self.status):
+            widget.setVisible(not other)
+        self.candidates.setVisible(other)
+        # Revisiting a preview must not silently replace its selection.
+        if other and self.package_id is None:
+            if current_package() is None:
+                self.candidates.setPlainText(
+                    "Open a font and activate its Font window."
+                )
+            else:
+                self.refresh()
+
+    def refresh(self) -> None:
+        if not self.other():
+            return self.reload()
         package = current_package()
         if package is None:
             raise ValueError("Open a font and activate its Font window.")
@@ -31,13 +77,26 @@ class Panel(Owned):
         self.before = _capture(_native("FL").fl)
         indices = set(plan(self.before))
         names = [glyph.name for glyph in self.before if glyph.index in indices]
-        self.status.setText(
-            "Keep the initial selection and add displayed glyphs with other colours. "
-            "Filtered-out glyphs stay untouched.\nCandidates: "
-            + (", ".join(names) or "None")
+        if not any(glyph.selected for glyph in self.before):
+            self.candidates.setPlainText(
+                "Select glyphs in the Font window, then refresh."
+            )
+            return
+        self.candidates.setPlainText(
+            "Only visible glyphs will be added.\n" + ", ".join(names)
+            if names
+            else "No glyphs have other mark colours."
         )
 
-    def apply(self):
+    def preview(self) -> None:
+        if self.other():
+            self.refresh()
+        else:
+            self.ensure_snapshot()
+
+    def apply(self) -> tuple[str, ...] | None:
+        if not self.other():
+            return self.select_rows()
         if (
             current_package(self.package_id) is None
             or _capture(_native("FL").fl) != self.before
@@ -47,5 +106,5 @@ class Panel(Owned):
             )
         names = select_different_mark_colours()
         self.refresh()
-        self.status.setText("Added: " + (", ".join(names) or "None"))
+        self.candidates.setPlainText("Added: " + (", ".join(names) or "None"))
         return names

@@ -39,6 +39,8 @@ import colorsys
 from typing import Any
 
 import fontlabapp.glyphs.names.model as names_edit
+from fontlabapp.qt.help import set_help
+from fontlabapp.qt.properties import value as qt_value
 
 TITLE = "Mark Color Palette"
 KEY = "names_mark_color_palette"
@@ -140,7 +142,7 @@ def apply_mark(
             entry.glyph.mark = mark
             if int(entry.glyph.mark or 0) != mark:
                 raise RuntimeError(
-                    f"Native mark of {entry.name} differs from the plan."
+                    f"The mark saved for {entry.name} differs from the chosen colour."
                 )
 
     _done = names_edit.commit(
@@ -208,19 +210,15 @@ def _dialog_type() -> type:
 
         def __init__(self, parent: Any = None) -> None:
             super().__init__(parent, TITLE, KEY)
-            self.resize(560, 420)
-            self.setMinimumWidth(500)
             self.facts: names_edit.Facts | None = None
             self.names: list[str] = []
             self.targets: list[str] = []
             self.refused: dict[str, str] = {}
             grid = QtGui.QGridLayout()
-            grid.setSpacing(8)
             self.swatches: dict[int, Any] = {}
-            idle = self.palette.color(QtGui.QPalette.Mid).name()
+            idle = qt_value(self, "palette").color(QtGui.QPalette.Mid).name()
             for index, (label, mark) in enumerate(PRESETS):
                 button = QtGui.QPushButton(label)
-                button.setMinimumHeight(48)
                 button.setStyleSheet(swatch_style(mark, idle))
                 button.setToolTip(f"Mark value {mark}")
                 grid.addWidget(button, index // 5, index % 5)
@@ -228,7 +226,7 @@ def _dialog_type() -> type:
                 self._connect(button.clicked, lambda *a, m=mark: self.apply(m))
             self.root.addLayout(grid)
             caption = QtGui.QLabel("Selection")
-            bold = caption.font
+            bold = qt_value(caption, "font")
             bold.setBold(True)
             caption.setFont(bold)
             self.root.addWidget(caption)
@@ -239,9 +237,14 @@ def _dialog_type() -> type:
             self.list.setResizeMode(QtGui.QListView.Adjust)
             self.list.setSpacing(4)
             self.list.setSelectionMode(QtGui.QAbstractItemView.NoSelection)
-            self.list.setMinimumHeight(90)
             self.list.setIconSize(QtCore.QSize(14, 14))
             self.root.addWidget(self.list, 1)
+            set_help(
+                self.list,
+                "Selection",
+                "Each dot shows the current mark of an editable glyph in the selection. An empty circle means the glyph has no mark.",
+                label=caption,
+            )
             footer = QtGui.QHBoxLayout()
             self.status = QtGui.QLabel()
             self.status.setWordWrap(True)
@@ -291,13 +294,11 @@ def _dialog_type() -> type:
             if facts is None:
                 self.subtitle.setText("Open a font first.")
             elif not self.names:
-                self.subtitle.setText(
-                    "Select glyphs in the Font window, then press Reload selection."
-                )
+                self.subtitle.setText("Select glyphs in the Font window, then refresh.")
             else:
                 self.subtitle.setText(
-                    f"Click a swatch to mark {count} glyph{'s' if count != 1 else ''}. "
-                    "Numbers: glyphs in the font · in the selection."
+                    f"Choose a mark for {count} glyph{'s' if count != 1 else ''}. "
+                    "Counts show the whole font, then the editable selection."
                 )
             self.list.clear()
             for name in self.targets:
@@ -306,7 +307,7 @@ def _dialog_type() -> type:
             text = message or f"{len(facts.entries) if facts else 0} glyphs in font"
             if self.refused and not message:
                 first = next(iter(self.refused.items()))
-                text += f" · {len(self.refused)} refused ({first[0]}: {first[1]})"
+                text += f" · {len(self.refused)} skipped ({first[0]}: {first[1]})"
             self.status.setText(text)
 
         def apply(self, mark: int) -> None:

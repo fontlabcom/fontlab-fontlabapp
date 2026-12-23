@@ -11,7 +11,7 @@ reopening the tool restores them. Each save is recorded as one Undo step.
 Existing rlig statements and all other feature blocks stay in place. Earlier
 unmanaged reverse rules are listed as a warning because they can run first.
 Saved pairs with missing glyphs appear as named kept rows and produce no rules;
-their records stay in the font until Drop stale pairs on Save is ticked.
+their records stay in the font until Remove unusable pairs on save is ticked.
 Why: FontLab's Features panel edits source text. This panel adds Qalmi pair
 selection, aligned outlines and grouped reverse contextual substitutions.
 Use: Open a Qalmi-named font. Choose a pair and alternate, inspect the preview,
@@ -27,6 +27,9 @@ Repository: https://github.com/simoncozens/GlyphsScripts . No source code copied
 import json
 import re
 from typing import Any
+
+from fontlabapp.features.identity_tools import prepare
+from fontlabapp.qt.help import set_help
 
 TITLE = "Nastaliq Connection Editor"
 KEY = "features_nastaliq_connections"
@@ -244,7 +247,7 @@ def save_pair(
         )
     except RuntimeError as error:
         raise RuntimeError(
-            f"{error} Native changes may remain; use Edit > Undo."
+            f"{error} Some changes may remain. Use Edit > Undo."
         ) from error
 
 
@@ -269,53 +272,116 @@ def panel_type() -> type:
                 parent,
                 title=TITLE,
                 key=KEY,
-                subtitle="Choose a connection. Save writes rlig source; compile it in the Features panel.",
+                subtitle="Choose two joining forms and check their entry and exit anchors.",
             )
 
         def setup(self) -> None:
             """Build selectors once; retain the shared Close and failure lifecycle."""
-            body = self.prepare()
-            self.setMinimumWidth(680)
-            self.apply_button.setText("Save connection")
+            body = prepare(
+                self,
+                "Save connection",
+                "Updates the font’s rlig code in one Undo step. Compile it in the Features panel.",
+            )
             self.left_pick, self.family_pick = gui.QComboBox(), gui.QComboBox()
             self.variant_pick, self.master_pick = gui.QComboBox(), gui.QComboBox()
-            for label, control in (
-                ("Left glyph", self.left_pick),
-                ("Right family", self.family_pick),
-                ("Right alternate", self.variant_pick),
-                ("Preview master", self.master_pick),
+            grid = gui.QGridLayout()
+            for index, (label, control, help_text) in enumerate(
+                (
+                    (
+                        "Left glyph",
+                        self.left_pick,
+                        "Chooses a Qalmi medial or final form. Changing it recalls the saved alternate for the new pair.",
+                    ),
+                    (
+                        "Right family",
+                        self.family_pick,
+                        "Chooses the medial or initial forms that can join the left glyph. Only families with a default form numbered 1 appear.",
+                    ),
+                    (
+                        "Right alternate",
+                        self.variant_pick,
+                        "Chooses the form that replaces the default beside this left glyph. Saving the default removes the substitution for this pair.",
+                    ),
+                    (
+                        "Master",
+                        self.master_pick,
+                        "Shows the connection in this master. Saving changes the feature for all masters.",
+                    ),
+                )
             ):
-                row = gui.QHBoxLayout()
-                row.addWidget(gui.QLabel(label))
-                row.addWidget(control, 1)
-                body.addLayout(row)
-            self.pair_view = drawing_type()
-            body.addWidget(self.pair_view, 1)
-            self.source_view = gui.QPlainTextEdit()
-            self.source_view.setReadOnly(True)
-            body.addWidget(self.source_view, 1)
-            self.kept_view = gui.QPlainTextEdit()
-            self.kept_view.setReadOnly(True)
-            body.addWidget(gui.QLabel("Saved pairs kept without rules"))
-            body.addWidget(self.kept_view)
-            self.drop_stale = gui.QCheckBox("Drop stale pairs on Save")
-            body.addWidget(self.drop_stale)
-            self.warning_label = gui.QLabel("")
-            self.warning_label.setWordWrap(True)
-            body.addWidget(self.warning_label)
-            self._connect(self.drop_stale.toggled, lambda *a: self.preview_pair())
+                row, col = divmod(index, 2)
+                caption = gui.QLabel(label)
+                grid.addWidget(caption, row, col * 2)
+                grid.addWidget(control, row, col * 2 + 1)
+                set_help(control, label, help_text, label=caption)
+            body.addLayout(grid)
             buttons = gui.QHBoxLayout()
-            for label, callback in (
-                ("Previous", lambda: self.step_variant(-1)),
-                ("Next", lambda: self.step_variant(1)),
-                ("Reload", self.refresh),
+            for label, callback, help_text in (
+                (
+                    "Previous",
+                    lambda: self.step_variant(-1),
+                    "Shows the previous alternate of the right family. Stops at the first form.",
+                ),
+                (
+                    "Next",
+                    lambda: self.step_variant(1),
+                    "Shows the next alternate of the right family. Stops at the last form.",
+                ),
+                (
+                    "Reload",
+                    self.refresh,
+                    "Reads saved connections from the font and drops unsaved choices.",
+                ),
             ):
                 button = gui.QPushButton(label)
                 if label == "Reload":
                     self.reload_button = button
+                set_help(button, label, help_text)
                 buttons.addWidget(button)
                 self._connect(button.clicked, lambda *a, cb=callback: cb())
             body.addLayout(buttons)
+            self.pair_view = drawing_type()
+            # Allow the drawing to shrink while keeping room for its two captions.
+            self.pair_view.setMinimumHeight(96)
+            self.pair_view.setVisible(False)
+            body.addWidget(self.pair_view, 1)
+            set_help(
+                self.pair_view,
+                "Connection",
+                "Aligns the right glyph’s exit anchor with the left glyph’s entry anchor for comparison. The offset is in font units.",
+            )
+            self.source_view = gui.QPlainTextEdit()
+            self.source_view.setReadOnly(True)
+            body.addWidget(self.source_view, 1)
+            set_help(
+                self.source_view,
+                "Required ligatures",
+                "Shows the complete rlig code that saving would write, including the other saved pairs.",
+            )
+            self.kept_view = gui.QPlainTextEdit()
+            self.kept_view.setReadOnly(True)
+            self.kept_view.setMaximumHeight(55)
+            self.kept_view.setPlaceholderText("No pairs listed.")
+            kept_label = gui.QLabel("Pairs without rules")
+            body.addWidget(kept_label)
+            body.addWidget(self.kept_view)
+            set_help(
+                self.kept_view,
+                "Pairs without rules",
+                "Lists saved pairs with missing glyphs or invalid names. They stay in the font without substitutions unless you remove them.",
+                label=kept_label,
+            )
+            self.drop_stale = gui.QCheckBox("Remove unusable pairs on save")
+            body.addWidget(self.drop_stale)
+            set_help(
+                self.drop_stale,
+                "Remove unusable pairs on save",
+                "Deletes all listed unusable pairs from the font when you save this connection. Leave unticked to keep them for later repair.",
+            )
+            self.warning_label = gui.QLabel("")
+            self.warning_label.setWordWrap(True)
+            body.addWidget(self.warning_label)
+            self._connect(self.drop_stale.toggled, lambda *a: self.preview_pair())
             self._connect(
                 self.family_pick.currentIndexChanged, lambda *a: self.fill_variants()
             )
@@ -343,12 +409,25 @@ def panel_type() -> type:
             self.saved = saved_choices(
                 dict(self.source_snapshot["features"]).get("rlig", "")
             )
-            for combo, values in (
-                (self.left_pick, left),
-                (self.family_pick, families),
-                (self.master_pick, list(self.package.masters)),
+            selected = (
+                scripting.names_selected_names() if not self.left_pick.count else []
+            )
+            initial_left = next((name for name in selected if name in left), "")
+            right_names = set(selected) - {initial_left}
+            initial_family = next(
+                (
+                    family
+                    for family in families
+                    if right_names.intersection(self.alternatives[family])
+                ),
+                "",
+            )
+            for combo, values, start in (
+                (self.left_pick, left, initial_left),
+                (self.family_pick, families, initial_family),
+                (self.master_pick, list(self.package.masters), self.package.master),
             ):
-                previous = str(combo.currentText)
+                previous = str(combo.currentText) or start
                 combo.blockSignals(True)
                 combo.clear()
                 combo.addItems(values)
@@ -424,7 +503,7 @@ def panel_type() -> type:
                 shown_left, shown_family, shown_target, self.known_names
             )
             if reason:
-                raise ValueError(f"Shown pair refused: {reason}. Press Reload.")
+                raise ValueError(f"Shown pair refused: {reason}. Use Refresh.")
             _, stale = partition_choices(self.saved, self.known_names)
             self.kept_view.setPlainText(
                 "\n".join(
@@ -453,7 +532,7 @@ def panel_type() -> type:
                 or left_glyph.isNull
                 or right_glyph.isNull
             ):
-                raise ValueError("Connection glyphs changed; press Reload.")
+                raise ValueError("Connection glyphs changed; use Refresh.")
             left = left_glyph.findLayer(master)
             right = right_glyph.findLayer(master)
             panels = []
@@ -476,7 +555,7 @@ def panel_type() -> type:
                     else None
                 )
                 note = (
-                    f"entry − exit: {offset}"
+                    f"Offset: {offset} font units"
                     if offset
                     else "Missing entry or exit anchor"
                 )
@@ -484,12 +563,13 @@ def panel_type() -> type:
                     (master, api.glyph_path(left), moved, a, left.advanceWidth, note)
                 )
             self.pair_view.set_panels(panels)
+            self.pair_view.setVisible(bool(panels))
             self._preview_valid = True
             self.apply_button.setEnabled(updated != self.source_snapshot)
-            self.status.setText(
-                (f"{len(stale)} saved pairs kept without rules. " if stale else "")
-                + "Save connection persists this pair. Stale records stay unless Drop stale pairs on Save is ticked."
-            )
+            note = f"Saved pairs without rules: {len(stale)}" if stale else ""
+            if not panels:
+                note = "Choose a master with both glyph layers. " + note
+            self.status.setText(note.strip())
 
         def proof_target(self) -> tuple[str, str]:
             """Show the chosen alternate on the explicitly selected preview master."""
