@@ -1,6 +1,6 @@
 # this_file: src/fontlabapp/studios/proof_studio/__init__.py
 # SPDX-License-Identifier: Apache-2.0
-"""Proof Studio (Phase D A7): generator registry and seven proof tabs.
+"""Proof Studio (Phase D A7): generator registry and five proof tabs.
 
 Launch inside FontLab with::
 
@@ -13,30 +13,16 @@ H/HHOHH/I/Nnonn, Hoefler Lowercase, Hoefler Uppercase, KernKing and KernSym
 (part 1), and the seven Random scripts, Real English/Spanish Text, Text
 Filter, Word Finder, Waterfall, Text By Master, Master Text Comparison and
 the Examples Saved Proof Sample (part 2).
-Generators live one per module in ``generators``; "Open in FontLab Glyph tab"
+Generators live one per module in ``generators``; "Open in Glyph tab"
 opens the same new tabs, in the same order and number, as each script.
 Read-only: no font edits, no history.
 """
 
 from typing import Any
 
-from fontlabapp.studios import TabSpec, register, tabs
+from fontlabapp.studios import TabSpec, register, tabs as registry_tabs
 
 APP = "Proof Studio"
-
-
-def _builder(title: str) -> Any:
-    def build(shell: Any) -> Any:
-        from .app import studio_for
-        from .tabs import GeneratorTab
-
-        tab = GeneratorTab(studio_for(shell), title)
-        tab.widget.destroyed.connect(
-            lambda *args: tab.close()
-        )  # close cancels a running Open
-        return tab.widget
-
-    return build
 
 
 def register_tabs() -> tuple[str, ...]:
@@ -46,9 +32,12 @@ def register_tabs() -> tuple[str, ...]:
     generator module, and importing the package must load no implementation.
     """
     from .generators import tab_titles
+    from .practical import _builder
 
     titles = tab_titles()
-    registered = {spec.title for spec in tabs(APP)}  # survives a reload of this package
+    registered = {
+        spec.title for spec in registry_tabs(APP)
+    }  # survives a reload of this package
     for title in titles:
         if (
             title not in registered

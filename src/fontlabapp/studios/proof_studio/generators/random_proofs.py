@@ -49,7 +49,7 @@ def open_tab(mode: str) -> None:
 GENERATOR = Generator(
     key="random",
     title="Random proof",
-    tab="Random",
+    tab="Text",
     tab_order=30,
     order=10,
     choices=(
@@ -71,6 +71,7 @@ GENERATOR = Generator(
         "uppercase-words": "Random Uppercase Words",
     },
     make=make,
+    choice_help="Makes a sample of numbers, letter strings or words in the chosen case.",
     open=open_tab,
     seeded=True,
     open_current=open_current,

@@ -39,6 +39,7 @@ def _read(selected: selection.LayerSelection, deadline: float) -> tuple:
             if not layer.isValid:
                 raise ValueError("Invalid master layer; no partial report.")
             count, shapes = reader._layer(layer, deadline)
+            count = LayerCount(count.name, count.counts, occurrence.glyph_name)
             states.append((int(layer.id), True, count, shapes))
         rows.append((occurrence.glyph_id, tuple(states)))
     reader._check(deadline)

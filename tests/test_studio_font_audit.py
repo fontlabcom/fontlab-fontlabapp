@@ -418,7 +418,7 @@ def test_unicode_when_compared_then_original_blocks(world, cat, show_all):
     assert model.coverage_status(rows, []) == f"{len(rows)} blocks listed"
     assert model.percent(1, 3) == "33%" and model.percent(0, 0) == "–"
     assert model.coverage_subtitle(codes, rows).endswith(
-        "complete. Click a block to preview it; use Select block glyphs in Font window to select its glyphs."
+        "complete. Choose a block to preview its glyphs."
     )
     assert model.coverage_subtitle({}, []) == "Open a font with encoded glyphs first."
     assert model.block_names(codes, 0x0, 0x7F) == ["A", "a", "space"]
@@ -528,7 +528,9 @@ def test_session_check_when_stale_then_original_messages(world):
     studio = _studio(world)
     with pytest.raises(ValueError, match="Refresh the report before selecting glyphs."):
         studio.check(None)
-    with pytest.raises(ValueError, match="stale font: Refresh the report."):
+    with pytest.raises(
+        ValueError, match="Activate the original font and refresh the report."
+    ):
         studio.check(3)
     studio.check(7)
     assert session.REFRESH_FIRST.startswith("Refresh")
@@ -650,6 +652,60 @@ def _tab(fa, title, **kwargs):
     return tab
 
 
+def test_show_when_opened_then_selection_and_help_on_every_tab(fa):
+    from fontlabapp.qt.help import missing_help
+
+    assert fa.preview.calls == [("set_text", "/A/a")]
+    for index in range(fa.shell.tabs.count()):
+        fa.shell.tabs.setCurrentIndex(index)
+        assert missing_help(fa.shell.widget) == []
+
+
+def test_menu_when_opened_then_selection_and_unreferenced_results(
+    studio_qt, world, monkeypatch
+):  # noqa: F811
+    from PySide6.QtWidgets import QTableView, QWidget
+    from fontlabapp.features.categories import model
+    from fontlabapp.qt.help import missing_help
+    from fontlabapp.studios.font_audit import practical
+
+    monkeypatch.setattr(
+        model, "capture", lambda classify: model.CategorySnapshot(7, ())
+    )
+    world.selected = {"A", "a"}
+    preview = QWidget()
+    shown = []
+    preview.set_text = shown.append
+    backends = Backends(world)
+    shell = practical.show(
+        classify="policy",
+        package=lambda: world.current,
+        font=lambda: "font",
+        preview=lambda shell, studio: preview,
+        backends=lambda: backends,
+    )
+    studio_qt.owned.append(shell)
+    assert shown == ["/A/a"]
+    assert "Selected: 2" in shell.status.text()
+    shell.tabs.setCurrentIndex(1)
+    world.selected = {"A"}
+    shell.refresh_button.click()
+    assert shown[-1] == "/A" and "Selected: 1" in shell.status.text()
+    world.selected.clear()
+    shell.refresh_button.click()
+    assert shown[-1] == "" and "Selected: 0" in shell.status.text()
+    for index in range(shell.tabs.count()):
+        shell.tabs.setCurrentIndex(index)
+        assert missing_help(shell.widget) == []
+    shell.tabs.setCurrentIndex(4)
+    table = shell.tabs.currentWidget().findChild(QTableView)
+    assert table.model().rowCount() == len(backends.rows) == 2
+    table.setCurrentIndex(table.model().index(0, 0))
+    assert shown[-1] == "/" + table.currentIndex().data()
+    shell.refresh_button.click()
+    assert missing_help(shell.widget) == []
+
+
 def test_show_when_opened_then_six_tabs_in_order(fa):
     titles = [
         fa.shell.tabs.tabText(i).replace("&&", "&")
@@ -658,9 +714,8 @@ def test_show_when_opened_then_six_tabs_in_order(fa):
     assert titles == [
         "Overview",
         "Glyph table",
-        "Unicode",
+        "Coverage",
         "Empty",
-        "Case & small caps",
         "Unreferenced",
         "About",
     ]
@@ -668,7 +723,7 @@ def test_show_when_opened_then_six_tabs_in_order(fa):
     from fontlabapp.studios import font_audit
 
     assert font_audit.register_tabs() == tuple(titles[:-1])
-    assert len(font_audit.registry.tabs(font_audit.APP)) == 6  # idempotent
+    assert len(font_audit.registry.tabs(font_audit.APP)) == 5  # idempotent
 
 
 def test_overview_tab_when_refreshed_then_cards_metrics_and_labels(fa):
@@ -690,14 +745,19 @@ def test_overview_tab_when_refreshed_then_cards_metrics_and_labels(fa):
     assert tab.select_group(tab.marks, 99) is None
     fa.world.current = Package([], pid=8)
     tab.suffix_chosen(".sc")
-    assert fa.studio.shell.statuses[-1] == "Font Audit: stale font: Refresh the report."
+    assert (
+        fa.studio.shell.statuses[-1]
+        == "Font Audit: Activate the original font and refresh the report."
+    )
 
 
-def test_overview_tab_when_no_font_then_dashes(fa):
+def test_overview_tab_when_no_font_then_one_hint(fa):
     fa.world.current = None
     tab = _tab(fa, "Overview")
-    assert tab.cards_label.text() == "–" and tab.subtitle.text() == "Open a font first."
-    assert tab.note.text() == "No font open." and tab.marks_table.rows == []
+    assert tab.cards_label.text() == "" and tab.subtitle.text() == "Open a font first."
+    assert (
+        tab.note.text() == tab.label_title.text() == "" and tab.marks_table.rows == []
+    )
     tab.mark_chosen("Unmarked")
     assert "Refresh the report before selecting glyphs." in fa.studio.shell.statuses[-1]
 
@@ -774,7 +834,7 @@ def test_glyph_table_tab_when_no_font_then_inert(fa):
 
 
 def test_unicode_tab_when_block_chosen_then_preview_and_select(fa):
-    tab = _tab(fa, "Unicode")
+    tab = _tab(fa, "Coverage")
     names = [r[0] for r in tab.view.rows]
     assert names[0] == "Basic Latin" and tab.view.rows[0][2][0] == "0000–007F"
     tab.row_chosen("Basic Latin")
@@ -789,7 +849,7 @@ def test_unicode_tab_when_block_chosen_then_preview_and_select(fa):
 
 def test_unicode_tab_when_no_font_then_refused(fa):
     fa.world.current = None
-    tab = _tab(fa, "Unicode")
+    tab = _tab(fa, "Coverage")
     assert tab.subtitle.text() == "Open a font first."
     tab.run(tab.select_block)
     assert fa.studio.shell.statuses[-1].endswith(
@@ -805,7 +865,7 @@ def test_empty_tab_when_scanned_then_masters_and_select(fa):
     assert dict((r[0], r[2]) for r in tab.view.rows)["a.sc"] == ("✓", "empty")
     assert tab.select_button.isEnabled()
     assert fa.studio.shell.statuses[-1] == (
-        "Click a row to preview it; use Select in Font window to select it (all rows when none is chosen)."
+        "Choose a glyph to preview it. With no row chosen, Select in Font window selects all results."
     )
     assert tab.select_rows() == names  # no row chosen: every row
     tab.row_chosen("a.sc")
@@ -835,7 +895,7 @@ def test_empty_tab_when_no_font_then_refused(fa):
 
 
 def test_case_tab_when_buttons_then_original_backends(fa):
-    tab = _tab(fa, "Case & small caps")
+    tab = _tab(fa, "Coverage").case
     assert tab.case_coverage() == "case window"
     assert tab.smallcaps() == "report window"
     assert fa.backends.calls == [

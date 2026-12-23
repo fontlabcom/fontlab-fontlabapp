@@ -10,6 +10,7 @@ from types import SimpleNamespace as NS
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import pytest
 from fontlabapp.masters.layers.compatibility.model import GlyphLayers, Layer
+from fontlabapp.qt.help import missing_help
 from PySide6 import QtCore, QtGui, QtWidgets
 from shiboken6 import isValid
 
@@ -61,6 +62,16 @@ def panel(request, monkeypatch):
     if isValid(widget):
         widget.close()
     QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
+
+
+def test_report_help_and_empty_svg_guidance(panel):
+    widget, _, kind = panel
+    assert missing_help(widget) == []
+    assert widget.output.statusTip() == widget.subtitle.statusTip()
+    if kind == "svg":
+        assert widget.windowTitle() == "SVG Path Commands"
+        assert "first selected layer" in widget.output.statusTip()
+        assert "Select" in widget.status.text()
 
 
 def test_owned_panel_when_refresh_failure_close_then_full_lifecycle(panel):

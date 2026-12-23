@@ -11,6 +11,7 @@ import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import fontlabapp.contours.near_miss.model as report
+from fontlabapp.qt.help import missing_help
 from PySide6 import QtCore, QtGui, QtWidgets
 from shiboken6 import isValid
 
@@ -55,12 +56,19 @@ def panel(monkeypatch):
     QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
 
 
+def test_near_miss_help_explains_layer_choice(panel):
+    widget, _, _ = panel
+    assert missing_help(widget) == []
+    assert widget.output.statusTip() == widget.subtitle.statusTip()
+    assert "Font window" in widget.output.statusTip()
+
+
 @pytest.mark.parametrize("terminal", ["close", "escape", "button", "reject"])
 def test_actual_owned_panel_refresh_failure_recovery_and_close(panel, terminal):
     widget, state, _module = panel
     assert widget.isVisible() and not widget.isModal() and widget.output.isReadOnly()
     assert "No near misses" in widget.output.toPlainText()
-    assert "Strict near-angle" in widget.subtitle.text()
+    assert "2°" in widget.subtitle.text()
     assert "Native acceptance pending" not in widget.subtitle.text()
     widget.refresh_button.click()
     assert state.calls == 2

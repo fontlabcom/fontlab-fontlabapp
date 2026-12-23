@@ -16,6 +16,7 @@ import fontlabapp.masters.point_counts.model as model
 import fontlabapp.masters.point_counts.native as api
 from fontlabapp.core import scripting
 from fontlabapp.contours.point_counts.model import Counts, LayerCount
+from fontlabapp.qt.help import missing_help
 
 
 class Gui:
@@ -49,12 +50,18 @@ def widget(monkeypatch):
     C.QCoreApplication.sendPostedEvents(None, C.QEvent.DeferredDelete)
 
 
-def test_original_normal_fixed_window_and_readonly_full_text(widget):
+def test_master_point_counts_help_explains_the_selection(widget):
+    dialog, _ = widget
+    assert missing_help(dialog) == []
+    assert "master layer" in dialog.output.statusTip()
+
+
+def test_resizable_window_and_readonly_full_text(widget):
     dialog, app = widget
     app.processEvents()
-    assert dialog.windowTitle() == "Point Counter" and not dialog.isModal()
+    assert dialog.windowTitle() == "Master Point Counts" and not dialog.isModal()
     assert (dialog.width(), dialog.height()) == (400, 300)
-    assert dialog.minimumSize() == dialog.maximumSize()
+    assert dialog.minimumSize() != dialog.maximumSize()
     assert dialog.windowFlags() & C.Qt.WindowType_Mask == C.Qt.Window
     assert dialog.windowFlags() & C.Qt.WindowStaysOnTopHint, (
         "Menu launcher preserves report chrome and adds TypeRig priority"
@@ -106,6 +113,7 @@ def test_empty_report_still_opens_readonly_window(monkeypatch, widget):
     monkeypatch.setattr(api, "capture", lambda: ())
     new = model.show()
     assert new.output.toPlainText() == ""
+    assert "Select glyphs" in new.output.placeholderText()
     new.close()
 
 

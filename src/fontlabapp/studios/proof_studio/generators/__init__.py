@@ -111,6 +111,7 @@ class Field:
     maximum: int = 0
     items: tuple[str, ...] = ()
     placeholder: str = ""
+    help: str = ""
 
 
 @dataclass(frozen=True)
@@ -143,6 +144,7 @@ class Outcome:
     values: dict[str, Any] = field(default_factory=dict)
     items: dict[str, tuple[str, ...]] = field(default_factory=dict)
     report: str | None = None
+    display: str | None = None
 
 
 @dataclass(frozen=True)
@@ -151,6 +153,7 @@ class Action:
 
     label: str
     run: Callable[[Context], Outcome]
+    help: str = ""
 
 
 @dataclass(frozen=True)
@@ -195,6 +198,8 @@ class Generator:
     save: Callable[[Any, dict[str, Any], Proof], None] | None = None
     actions: tuple[Action, ...] = ()
     canvas: str = ""
+    choice_help: str = ""
+    open_help: str = ""
 
     @property
     def opens(self) -> bool:

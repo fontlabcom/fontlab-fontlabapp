@@ -7,6 +7,7 @@ import sys
 from types import SimpleNamespace
 
 import pytest
+from fontlabapp.qt.help import missing_help
 
 
 def test_format_report_unicode_plain_text_strict_and_detached():
@@ -100,6 +101,7 @@ def test_report_window_readonly_plain_nonmodal_and_replacement_close(report_ui):
     _mod, _parent, _core = report_ui
     data = {"text": "<b>مرحبا</b>", "rows": [1]}
     first = show_report(data, key="owned-test")
+    assert missing_help(first) == []
     assert first.editor.isReadOnly() and not first.isModal()
     assert "<b>مرحبا</b>" in first.editor.toPlainText()
     data["rows"].append(2)
@@ -197,3 +199,84 @@ def test_report_direct_destruction_releases_and_saved_callbacks_are_inert(report
     # The first callback was the Close button. No callback may enter a deleted wrapper.
     for callback in callbacks:
         callback()
+
+
+@pytest.mark.parametrize(
+    "key,report,expected",
+    [
+        (
+            "report_smallcap_consistency",
+            {
+                "missing_uppercase_smallcaps": ["A"],
+                "kerning_mismatches": [
+                    {"glyph": "a.sc", "capital": "A", "side": "left"}
+                ],
+            },
+            [
+                "A  ·  No small cap for capital",
+                "a.sc  ·  Different left kerning class compared with A",
+            ],
+        ),
+        (
+            "case_coverage_details",
+            {
+                "fonts": [
+                    {
+                        "label": "Test",
+                        "master": "Bold",
+                        "report": {
+                            "rows": [
+                                {
+                                    "glyph": "a",
+                                    "status": "missing",
+                                    "direction": "uppercase",
+                                },
+                                {
+                                    "glyph": "b",
+                                    "status": "matched",
+                                    "counterpart": "B",
+                                    "metadata_unknown": True,
+                                },
+                                {
+                                    "glyph": "one",
+                                    "status": "uncased",
+                                    "metadata_unknown": True,
+                                },
+                                {
+                                    "glyph": "mu",
+                                    "status": "excluded_math",
+                                    "direction": "uppercase",
+                                },
+                                {
+                                    "glyph": "C",
+                                    "status": "export_mismatch",
+                                    "counterpart": "c",
+                                },
+                            ]
+                        },
+                    }
+                ]
+            },
+            [
+                "Test — Bold",
+                "a  ·  missing uppercase",
+                "b  ·  matched B  ·  unknown category",
+                "one  ·  uncased  ·  unknown category",
+                "mu  ·  skipped math symbol",
+                "C  ·  c is excluded from export",
+            ],
+        ),
+    ],
+)
+def test_font_audit_details_show_glyphs_and_retain_complete_json(
+    report_ui, key, report, expected
+):
+    from fontlabapp.proof.reports.model import show_report, format_report
+
+    window = show_report(report, key=key)
+    assert missing_help(window) == []
+    assert window.editor.toPlainText().splitlines() == expected
+    window.full.click()
+    assert window.editor.toPlainText() == format_report(report)
+    window.full.click()
+    assert window.editor.toPlainText().splitlines() == expected

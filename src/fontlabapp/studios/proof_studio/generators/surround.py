@@ -14,7 +14,7 @@ from ._context import make, open_tab
 GENERATOR = Generator(
     key="surround",
     title="Glyphs surrounded by",
-    tab="Pattern strings",
+    tab="Patterns",
     tab_order=10,
     order=20,
     choices=(("H", "H"), ("HHOHH", "HHOHH"), ("I", "I"), ("nnonn", "nnonn")),
@@ -25,6 +25,8 @@ GENERATOR = Generator(
         "nnonn": "Glyphs Surrounded by Nnonn",
     },
     make=make,
+    choice_help="Places these glyphs before, between and after the selected glyphs. Repeated selections stay in order.",
+    open_help="Opens a new Glyph tab for the current selection and master. If the selection changed, press Refresh first to see the new proof.",
     open=open_tab,
     uses_selection=True,
 )

@@ -9,6 +9,9 @@ import fontlabapp.contours.dangerous_offcurves.native as api
 from fontlabapp import _native
 from fontlabapp.core.completion import install
 from fontlabapp.core.scripting import close_script_dialog
+from fontlabapp.proof.reports.layer_links import link_layers
+from fontlabapp.qt.compact import compact_layout
+from fontlabapp.qt.help import set_help
 
 
 def dialog_type(qt: Any = None) -> type:
@@ -21,7 +24,8 @@ def dialog_type(qt: Any = None) -> type:
 
         def __init__(self, parent: Any = None) -> None:
             """Read the complete snapshot before allocating native child controls."""
-            text = model.render(api.run())
+            report = api.run()
+            text = model.render(report)
             gui.QDialog.__init__(self, parent)
             self._connections = []
             self._closed = self._closing = False
@@ -37,16 +41,40 @@ def dialog_type(qt: Any = None) -> type:
                 )
                 self.setModal(False)
                 self.resize(620, 480)
-                root = gui.QVBoxLayout(self)
-                root.setContentsMargins(10, 10, 10, 10)
+                root = compact_layout(gui.QVBoxLayout(self))
                 self.output = gui.QPlainTextEdit(self)
                 self.output.setReadOnly(True)
                 self.output.setPlainText(text)
                 root.addWidget(self.output)
+                self.status = gui.QLabel(self)
+                self.status.setTextFormat(core.Qt.PlainText)
+                self.status.setWordWrap(True)
+                self.status.hide()
+                root.addWidget(self.status)
+                self._links = link_layers(
+                    self.output,
+                    core,
+                    lambda: (report.source, report.hits),
+                    self.show_error,
+                )
+                set_help(
+                    self.output,
+                    "Dangerous Offcurves",
+                    f"Lists glyphs with handles less than {report.threshold} font units from their "
+                    "curve horizontally or vertically. The scan covers all foreground "
+                    "layers in the whole font and opens the affected layers in a Glyph tab. "
+                    "Double-click a row to open its layer.",
+                )
+                self.output.setFocus()
             except BaseException:
                 self._completion_lifetime.stop()
                 self.deleteLater()
                 raise
+
+        def show_error(self, message: str) -> None:
+            """Keep the original results visible if a layer can no longer be opened."""
+            self.status.setText(message)
+            self.status.show()
 
         def reject(self) -> None:
             """Escape uses owned Close; native Close rejection can finish reentrantly."""

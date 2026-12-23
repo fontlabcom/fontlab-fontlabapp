@@ -11,6 +11,7 @@ from _studio_qt import studio_qt  # noqa: F401
 NAMES = (
     "fontlabapp.fontui.snapshot_audit",
     "fontlabapp.fontui.geometry_audit",
+    "fontlabapp.fontui.font_revision_comparison",
     "fontlabapp.fontui.master_structure_audit",
 )
 
@@ -128,11 +129,11 @@ def test_show_when_construction_fails_then_cleanup_failure_noted_and_owner_retai
         (
             "geometry_audit",
             [
-                "Close But No Cigar",
-                "Dangerous Offcurves",
-                "Dump to Svg Path Commands",
-                "Point Counter (Master Layers)",
-                "Point Counter",
+                "Near misses",
+                "SVG paths",
+                "Master points",
+                "All points",
+                "Handles",
             ],
         ),
         (
@@ -149,7 +150,7 @@ def test_routes_when_built_then_original_titles_and_callables(audit, mod, titles
     assert all(
         callable(r[2]) and callable(r[3]) and callable(r[4]) and r[1] for r in table
     )
-    assert table[0][4]([1, 2]).startswith(("2 ", "Snapshot"))
+    assert table[0][4]([1, 2]).startswith(("2 ", "Checked 2 "))
 
 
 @pytest.mark.parametrize("mod", ["geometry_audit", "master_structure_audit"])
@@ -162,6 +163,8 @@ def test_show_when_called_then_passes_title_routes_and_only(audit, monkeypatch, 
     )
     assert owner.show(only="X") == "shell"
     (title, table, about), kwargs = calls[0]
+    if mod == "geometry_audit":
+        assert kwargs.pop("tab_type") is owner.GeometryTab
     assert title in ("Geometry Audit", "Master Structure Audit") and kwargs == dict(
         parent=None, only="X"
     )
@@ -187,30 +190,30 @@ def _pairs():
     )
 
     return {
-        "Close But No Cigar": (
+        "Near misses": (
             near_native.capture,
             near_model.render,
-            "2 selected glyph occurrences. No font changes.",
+            "Checked 2 selected glyphs, including repeats.",
         ),
-        "Dangerous Offcurves": (
+        "Handles": (
             None,
             off_model.render,
-            "Dangerous Offcurves refreshed.",
+            "Checked handles throughout the font.",
         ),
-        "Dump to Svg Path Commands": (
+        "SVG paths": (
             svg_native.capture,
             svg_model.render,
-            "2 own paths. No font or file changes.",
+            "Contours: 2.",
         ),
-        "Point Counter (Master Layers)": (
+        "Master points": (
             master_native.capture,
             master_model.render,
-            "Snapshot: 2 master layers. Refresh after changes.",
+            "Master layers: 2.",
         ),
-        "Point Counter": (
+        "All points": (
             counts.capture,
             counts.render,
-            "Snapshot: 2 selected occurrences. Refresh after changes.",
+            "Glyphs counted: 2. Repeated glyphs count separately.",
         ),
         "Master Node Compatibility Report": (
             node_native.capture,
@@ -233,10 +236,13 @@ def test_routes_when_built_then_each_tab_binds_its_own_capture_render_pair_and_s
     owner = importlib.import_module(f"fontlabapp.fontui.{mod}")
     for title, _description, capture, render, status in owner.routes():
         want_capture, want_render, want_status = pairs[title]
-        assert render is want_render, title
-        if (
-            want_capture is not None
-        ):  # Dangerous Offcurves wraps native.run() in a lambda
+        if title == "All points":
+            assert render.func is want_render and render.keywords == {
+                "glyph_first": True
+            }
+        else:
+            assert render is want_render, title
+        if want_capture is not None:  # Handles wraps native.run() in a lambda
             assert capture is want_capture, title
         assert status([1, 2]) == want_status, title
 
@@ -248,5 +254,63 @@ def test_routes_when_dangerous_offcurves_captured_then_native_run_is_called(
 
     owner = importlib.import_module("fontlabapp.fontui.geometry_audit")
     monkeypatch.setattr(native, "run", lambda: "ran")
-    capture = dict((r[0], r[2]) for r in owner.routes())["Dangerous Offcurves"]
+    capture = dict((r[0], r[2]) for r in owner.routes())["Handles"]
     assert capture() == "ran"
+
+
+def test_geometry_tabs_help_selection_and_opening_one_handle_layer(audit, monkeypatch):
+    from PySide6.QtTest import QTest
+    from fontlabapp.qt.help import missing_help
+    from fontlabapp.proof.tabs import named
+    from fontlabapp.contours.dangerous_offcurves import model, native
+    from fontlabapp.contours.near_miss import native as near
+    from fontlabapp.contours.svg_path import native as svg
+    from fontlabapp.contours.point_counts import native as counts
+    from fontlabapp.masters.point_counts import native as masters
+
+    _, env = audit
+    owner = importlib.import_module("fontlabapp.fontui.geometry_audit")
+    report = model.Report(((1, 2),), (("A.alt", "Bold"),), 0.05, (42, "Light"))
+    calls = []
+
+    def scan():
+        calls.append("opened proof")
+        return report
+
+    monkeypatch.setattr(native, "run", scan)
+    monkeypatch.setattr(
+        named, "open_layer_rows", lambda rows, **kw: calls.append((rows, kw))
+    )
+    monkeypatch.setattr(near, "capture", lambda: calls.append("near") or ())
+    monkeypatch.setattr(svg, "capture", lambda: calls.append("svg") or ())
+    layer = counts.LayerCount("Bold", counts.Counts(1, 1, 2, 1), "A.alt")
+    monkeypatch.setattr(masters, "capture", lambda: calls.append("master") or (layer,))
+    monkeypatch.setattr(
+        counts,
+        "capture",
+        lambda: calls.append("all") or (counts.GlyphCount("A.alt", (layer,)),),
+    )
+    shell = owner.show()
+    assert calls == ["near", "svg", "master", "all", "opened proof"]
+    calls.clear()
+    assert shell.tabs.count() == 6
+    assert "Select glyphs" in shell.status.text()
+    for i in range(shell.tabs.count()):
+        shell.tabs.setCurrentIndex(i)
+        assert missing_help(shell.widget) == []
+        if i < 5:
+            tab = shell.snapshot_tabs[i]
+            assert tab.output.statusTip() == tab.description.statusTip()
+            assert shell.status.text() == tab.message
+    for tab in shell.snapshot_tabs[2:4]:
+        assert tab.output.toPlainText().startswith("A.alt")
+    shell.tabs.setCurrentIndex(4)
+    env.app.processEvents()
+    output = shell.snapshot_tabs[4].output
+    QTest.mouseDClick(
+        output.viewport(), env.QtCore.Qt.LeftButton, pos=output.cursorRect().center()
+    )
+    assert calls == [(((("A.alt", "Bold"),),), {"expected_id": 42, "master": "Light"})]
+    assert "whole font" in shell.refresh_button.statusTip()
+    old = owner.show(only="Point Counter (Master Layers)")
+    assert old.tabs.tabText(0) == "Master points" and old.tabs.count() == 2

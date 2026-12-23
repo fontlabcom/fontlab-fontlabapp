@@ -2,13 +2,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """Proof Studio tab panel: generator, choice, part and seed pickers, fields, preview, copy and open.
 
-What: one ``GeneratorTab`` per registry tab (Pattern strings, Kerning proofs,
-Real text, Random, Word finder, Waterfall, By master). Each generator gets a
+What: one ``GeneratorTab`` per registry tab (Patterns, Text, Word finder, Waterfall, By master). Each generator gets a
 page of its own fields and action buttons; changing the generator, choice,
 part, seed or a field regenerates the proof and previews it in TMetrics
 (contract §1.8). The read-only text box shows the exact text that Copy puts
-on the clipboard; a report box shows action reports (coverage JSON).
-"Open in FontLab Glyph tab" runs the absorbed script's backend. A generator
+on the clipboard; a report box shows action reports (coverage by glyph).
+"Open in Glyph tab" runs the absorbed script's backend. A generator
 with a settings namespace loads from it at build and saves after user
 edits (or on its explicit Save action). Nothing here writes to the font.
 Used by ``fontlabapp.studios.proof_studio`` (tab builders).
@@ -20,19 +19,21 @@ from typing import Any
 from PythonQt import QtCore, QtGui
 
 from fontlabapp.core.scripting import proof_view_types
+from fontlabapp.qt.help import escape_help, set_help
 
-from .._kerning_ui import button as _button
+from .._kerning_ui import button as _button, row as _row
 from .generators import Context, Field, Generator, Outcome, Proof, for_tab
 from .session import Studio
 
-OPEN = "Open in FontLab Glyph tab"
-SEED_ERROR = "Seed must be a whole number (or empty for an unseeded draw)."
+OPEN = "Open in Glyph tab"
+SEED_ERROR = "Enter a whole number or leave Seed empty for a new sample."
 
 
 def _combo(owner: Any, layout: Any, label: str) -> tuple[Any, Any]:
     caption = QtGui.QLabel(label, owner)
     layout.addWidget(caption)
     combo = QtGui.QComboBox(owner)
+    caption.setBuddy(combo)
     combo.setAccessibleName(label)
     layout.addWidget(combo)
     return caption, combo
@@ -91,36 +92,75 @@ class GeneratorTab:
         layout = QtGui.QVBoxLayout(self.widget)
         row = QtGui.QHBoxLayout()
         layout.addLayout(row)
-        _caption, self.picker = _combo(self.widget, row, "Generator")
+        layout.setContentsMargins(0, 0, 0, 0)
+        caption, self.picker = _combo(self.widget, row, "Proof")
+        set_help(
+            self.picker,
+            "Proof",
+            "Choose the kind of proof to see its settings and text.",
+            label=caption,
+        )
+        if len(self.generators) < 2:
+            caption.hide()
+            self.picker.hide()
         self.choice_caption, self.choice = _combo(self.widget, row, "Source")
         self.part_caption, self.part = _combo(self.widget, row, "Tab")
         self.seed_caption = QtGui.QLabel("Seed", self.widget)
         row.addWidget(self.seed_caption)
         self.seed = QtGui.QLineEdit(self.widget)
         self.seed.setAccessibleName("Seed")
-        self.seed.setPlaceholderText("unseeded")
+        self.seed.setPlaceholderText("random")
+        self.seed.setMaximumWidth(76)
+        self.seed_caption.setBuddy(self.seed)
+        set_help(
+            self.seed,
+            "Seed",
+            "Enter a whole number to repeat a random sample. Leave blank for a new sample each time you refresh.",
+            label=self.seed_caption,
+        )
         row.addWidget(self.seed)
         for generator in self.generators:
             self.picker.addItem(generator.title)
         self.pages = QtGui.QStackedWidget(self.widget)
         layout.addWidget(self.pages)
+        self.pages.setSizePolicy(QtGui.QSizePolicy.Preferred, QtGui.QSizePolicy.Maximum)
         masters = self._masters()
         for generator in self.generators:
             self.pages.addWidget(self._page(generator, masters))
-        self.text = QtGui.QPlainTextEdit(self.widget)
-        self.text.setReadOnly(True)
-        self.text.setAccessibleName("Proof text")
-        layout.addWidget(self.text)
-        self.report = QtGui.QPlainTextEdit(self.widget)
-        self.report.setReadOnly(True)
-        self.report.setAccessibleName("Report")
-        self.report.hide()
-        layout.addWidget(self.report)
         buttons = QtGui.QHBoxLayout()
         layout.addLayout(buttons)
-        _button(self.widget, buttons, "Preview", self.regenerate)
-        _button(self.widget, buttons, "Copy", self.copy)
+        caption = QtGui.QLabel("Proof text", self.widget)
+        buttons.addWidget(caption)
+        buttons.addStretch(1)
+        _button(
+            self.widget,
+            buttons,
+            "Copy",
+            self.copy,
+            help="Copies the entire displayed part of the proof, including line breaks and glyph names.",
+        )
         self.open_button = _button(self.widget, buttons, OPEN, self.open)
+        self.text = QtGui.QPlainTextEdit(self.widget)
+        caption.setBuddy(self.text)
+        self.text.setReadOnly(True)
+        self.text.setAccessibleName("Proof text")
+        set_help(
+            self.text,
+            "Proof text",
+            "Shows the text that Copy puts on the clipboard, including line breaks. Select a passage here to copy just that part with the keyboard.",
+            label=caption,
+        )
+        layout.addWidget(self.text, 1)
+        self.report = QtGui.QPlainTextEdit(self.widget)
+        self.report.setReadOnly(True)
+        self.report.setAccessibleName("Coverage")
+        set_help(
+            self.report,
+            "Coverage",
+            "Lists glyph names and Unicode values for the last sample checked. Missing characters have no glyph in this font.",
+        )
+        self.report.hide()
+        layout.addWidget(self.report)
         self._fill_choices()
         self.picker.currentIndexChanged.connect(lambda *args: self._fill_choices())
         self.choice.currentIndexChanged.connect(lambda *args: self.regenerate())
@@ -144,19 +184,20 @@ class GeneratorTab:
         layout = QtGui.QVBoxLayout(page)
         layout.setContentsMargins(0, 0, 0, 0)
         note = QtGui.QLabel("", page)
+        note.setTextFormat(QtCore.Qt.PlainText)
         note.setWordWrap(True)
         note.hide()
         layout.addWidget(note)
         self.notes[generator.key] = note
-        form = QtGui.QFormLayout()
-        layout.addLayout(form)
+        field_row = None
         inputs = self.inputs[generator.key] = {}
         self.extras[generator.key] = {}
         for spec in generator.fields:
             control = self._control(spec, page, masters)
-            caption = QtGui.QLabel(spec.label, page)
-            caption.setBuddy(control)
-            form.addRow(caption, control)
+            if spec.key not in ("max_len", "size", "master") or field_row is None:
+                field_row = QtGui.QHBoxLayout()
+                layout.addLayout(field_row)
+            _row(page, field_row, spec.label, control, help=spec.help)
             inputs[spec.key] = control
         if generator.canvas:
             self.canvases[generator.key] = self._canvas(generator, page, layout)
@@ -169,6 +210,7 @@ class GeneratorTab:
                     row,
                     action.label,
                     lambda a=action, g=generator: self.run(g, a),
+                    help=action.help,
                 )
         if generator.settings is not None:
             self.settings[generator.key] = self.settings_factory(*generator.settings)
@@ -194,7 +236,12 @@ class GeneratorTab:
         view.setAccessibleName(f"{generator.title} proof")
         scroll = QtGui.QScrollArea(page)
         scroll.setWidgetResizable(True)
-        scroll.setMinimumHeight(220)
+        scroll.setFrameShape(QtGui.QFrame.NoFrame)
+        set_help(
+            view,
+            f"{generator.title} proof",
+            "Compares the same text without kerning. A red box marks a missing glyph.",
+        )
         scroll.setWidget(view)
         layout.addWidget(scroll, 1)
         return view
@@ -205,10 +252,11 @@ class GeneratorTab:
         if spec.kind == "text":
             control = QtGui.QPlainTextEdit(page)
             control.setPlainText(str(spec.default))
-            control.setMaximumHeight(110)
+            control.setMaximumHeight(70)
         elif spec.kind == "int":
             control = QtGui.QSpinBox(page)
             control.setRange(spec.minimum, spec.maximum)
+            control.setMaximumWidth(76)
             control.setValue(int(spec.default))
         elif spec.kind in ("combo", "master"):
             control = QtGui.QComboBox(page)
@@ -300,8 +348,12 @@ class GeneratorTab:
             control = inputs[key]
             control.blockSignals(True)
             control.clear()
-            for item in items:
-                control.addItem(item)
+            for index, item in enumerate(items):
+                if key == "preset" and len(item) > 30:
+                    control.addItem(f"{index}. {item[:24]}…")
+                    control.setItemData(index, escape_help(item), QtCore.Qt.ToolTipRole)
+                else:
+                    control.addItem(item)
             control.blockSignals(False)
         for key, value in outcome.values.items():
             if key not in inputs:
@@ -322,7 +374,7 @@ class GeneratorTab:
                 control.setText(str(value))
             control.blockSignals(False)
         if outcome.report is not None:
-            self.report.setPlainText(outcome.report)
+            self.report.setPlainText(outcome.display or outcome.report)
             self.report.setVisible(bool(outcome.report))
 
     # Actions -------------------------------------------------------------------
@@ -336,14 +388,47 @@ class GeneratorTab:
         many = generator is not None and len(generator.choices) > 1
         self.choice.setVisible(many)
         self.choice_caption.setVisible(many)
-        self.choice_caption.setText(generator.choice_label if generator else "Source")
-        self.part_caption.setText(generator.part_label if generator else "Tab")
+        choice = generator.choice_label if generator else "Source"
+        part = generator.part_label if generator else "Tab"
+        self.choice_caption.setText(choice)
+        self.choice.setAccessibleName(choice)
+        self.part_caption.setText(part)
+        self.part.setAccessibleName(part)
+        set_help(
+            self.choice,
+            choice,
+            generator.choice_help
+            if generator and generator.choice_help
+            else "Chooses the source of the proof text.",
+            label=self.choice_caption,
+        )
+        set_help(
+            self.part,
+            part,
+            {
+                "Size": "Shows this size in the top preview, in pixels. The waterfall below keeps all sizes.",
+                "Master": "Shows this master in the top preview. The comparison still includes all masters.",
+            }.get(
+                part, "Shows one part of a multi-part proof. Copy takes only this part."
+            ),
+            label=self.part_caption,
+        )
+        opening = "Opens the displayed text in a new Glyph tab in the current font."
+        if generator and generator.open_help:
+            opening = generator.open_help
+        elif generator and not generator.opens:
+            opening = "Use Copy to take this proof to a Glyph tab."
+        set_help(self.open_button, OPEN, opening)
         seeded = generator is not None and generator.seeded
         self.seed.setVisible(seeded)
         self.seed_caption.setVisible(seeded)
         self.open_button.setEnabled(generator is not None and generator.opens)
+        self.open_button.setVisible(generator is not None and generator.opens)
         if generator is not None:
             self.pages.setCurrentIndex(self.generators.index(generator))
+            self.pages.setVisible(
+                bool(generator.fields or generator.actions or generator.canvas)
+            )
         self.report.setPlainText("")
         self.report.hide()
         self.regenerate()
@@ -372,10 +457,13 @@ class GeneratorTab:
                 else f"Tab {number + 1} of {parts}"
             )
         self.part.setEnabled(parts > 1)
+        self.part.setVisible(parts > 1)
+        self.part_caption.setVisible(parts > 1)
         self.part.blockSignals(False)
         self.show_part()
         if generator and key and generator.key in self.canvases:
             self.studio.paint(generator, key, self.canvases[generator.key], self.proof)
+        self.status = _get(self.studio.shell.status, "text")
         return self.proof
 
     def close(self) -> None:

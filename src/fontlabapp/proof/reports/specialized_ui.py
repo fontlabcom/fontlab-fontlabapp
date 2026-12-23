@@ -25,7 +25,9 @@ class MasterNodeReportDialog(SnapshotTextDialog):
             parent,
             "Master Node Compatibility Report",
             self.KEY,
-            "Selected glyphs, every master against the first: paths, nodes, lines, curves, handles, total points and first differing node. Repairs equal-count type mismatches and missing trailing paths. Structural checks only.",
+            "Compares the selected glyphs in each master with the first master. "
+            "Lists contours, nodes, handles and the first difference in node type. "
+            "Leaves the outlines unchanged.",
             master_node_report_native.capture,
             master_node_report.render,
             lambda rows: f"{len(rows)} unique selected glyphs. No font changes.",
@@ -40,10 +42,18 @@ class SvgPathCommandsDialog(SnapshotTextDialog):
     def __init__(self, parent: Any = None) -> None:
         super().__init__(
             parent,
-            "Dump to SVG Path Commands",
+            "SVG Path Commands",
             self.KEY,
-            "First selected layer, own paths only. M/L/C commands; Z and a blank line after every contour, including open and empty contours, as in the original. Components are omitted. Own affine shape transforms are applied. Quadratic/unsupported segments and projective transforms refuse the whole report. This is not a complete SVG document.",
+            "Shows SVG path commands for lines and cubic curves in the first selected "
+            "layer, in font units. Components are omitted and Z closes every contour, "
+            "even open or empty ones. Quadratic curves prevent the entire report.",
             svg_path_commands_native.capture,
             svg_path_commands.render,
-            lambda rows: f"{len(rows)} own paths. No font or file changes.",
+            lambda rows: (
+                f"Contours: {len(rows)}. No file saved."
+                if rows
+                else "Select a layer with contours and press Refresh."
+            ),
+            refresh_help="Rebuilds the commands from the first selected layer, including "
+            "element transformations. Copy the text to use it in an SVG path.",
         )

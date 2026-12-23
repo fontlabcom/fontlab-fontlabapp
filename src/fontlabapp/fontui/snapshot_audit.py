@@ -13,7 +13,10 @@ from collections.abc import Callable
 from threading import current_thread, main_thread
 from typing import Any
 
-from PythonQt import QtGui
+from PythonQt import QtCore, QtGui
+
+from fontlabapp.qt.help import set_help
+from fontlabapp.qt.properties import value
 
 from .appshell import AppShell
 from .lifecycle import Owned
@@ -23,6 +26,8 @@ _HANDLES: list[Any] = []
 
 class SnapshotAuditTab(Owned):
     """One report tab: selectable read-only text and an atomic Refresh."""
+
+    refresh_help = "Reads the fonts again and replaces only the report on this tab."
 
     def __init__(
         self,
@@ -37,10 +42,12 @@ class SnapshotAuditTab(Owned):
         self.shell, self.title = shell, title
         self._capture, self._render, self._status = capture, render, status
         self.report = None
+        self.message = ""
         self.description = QtGui.QLabel(description)
         self.description.setWordWrap(True)
         self.output = QtGui.QPlainTextEdit()
         self.output.setReadOnly(True)
+        set_help(self.output, title, description, label=self.description)
         self.layout.addWidget(self.description)
         self.layout.addWidget(self.output, 1)
         shell.set_actions(self, refresh=self.refresh)
@@ -53,10 +60,12 @@ class SnapshotAuditTab(Owned):
             report = self._capture()
             text, status = self._render(report), self._status(report)
         except Exception as error:  # noqa: BLE001 - native capture failures are shown, not raised
-            self.shell.set_status(str(error))
+            self.message = str(error)
+            self.shell.set_status(self.message)
             return
         self.output.setPlainText(text)
         self.report = report
+        self.message = status
         self.shell.set_status(status)
 
 
@@ -74,6 +83,14 @@ class _Spec:
 
 class SnapshotShell(AppShell):
     """The shell; a completed close releases the module handle."""
+
+    def show_status(self, index: int) -> None:
+        """Show the active report's own result, including any selection hint."""
+        self.set_status(
+            self.snapshot_tabs[index].message
+            if 0 <= index < len(self.snapshot_tabs)
+            else ""
+        )
 
     def close(self) -> None:
         super().close()
@@ -105,8 +122,17 @@ def show_snapshots(
         for route in chosen:
             shell.add_tab(_Spec(*route, tab_type=tab_type))
         shell.set_about(about)
+        shell.status.setTextFormat(QtCore.Qt.PlainText)
         for tab in shell.snapshot_tabs:
             tab.refresh()
+        shell.connect(shell.tabs.currentChanged, shell.show_status)
+        shell.show_status(value(shell.tabs, "currentIndex"))
+        set_help(
+            shell.close_button,
+            "Close",
+            "Closes the reports and leaves your fonts open.",
+        )
+        set_help(shell.refresh_button, "Refresh", tab_type.refresh_help)
         shell.show()
     except BaseException as error:
         try:

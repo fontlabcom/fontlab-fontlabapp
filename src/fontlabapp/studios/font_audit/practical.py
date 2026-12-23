@@ -1,6 +1,6 @@
 # this_file: src/fontlabapp/studios/font_audit/practical.py
 # SPDX-License-Identifier: Apache-2.0 AND MIT
-"""WP08 source-named report routes over the existing Font Audit owners.
+"""Font Audit with the Script menu’s category and case reports.
 
 Category classification remains caller supplied: App never imports Glyport.
 The XML is a selectable fragment, not a font edit or a file export.
@@ -9,31 +9,62 @@ The XML is a selectable fragment, not a font edit or a file export.
 from typing import Any
 
 from fontlabapp.studios import TabSpec
+from . import TAB_TITLES
 from .app import show as show_audit
 
-ROUTES = (
-    ("Case Coverage", "Case & small caps"),
-    ("Categories to XML Lib Key", None),
-    ("Empty Glyphs", "Empty"),
-    ("Font Overview", "Overview"),
-    ("Glyph Table CSV", "Glyph table"),
-    ("Label Statistics", "Overview"),
-    ("Smallcap Consistency", "Case & small caps"),
-    ("Unicode Coverage", "Unicode"),
+ROUTES = tuple(
+    ("Glyphs" if title == "Glyph table" else title, title) for title in TAB_TITLES
 )
 
 
+def glyph_reports(shell: Any, classify: Any) -> Any:
+    """Switch between CSV and XML, keeping each report's own refresh and scope."""
+    from PythonQt import QtGui
+    from fontlabapp.fontui import category_report
+    from .._kerning_ui import combo, get, row
+    from .tabs import GlyphTableTab
+
+    widget = QtGui.QWidget()
+    layout = QtGui.QVBoxLayout(widget)
+    picker = row(
+        widget,
+        layout,
+        "Report",
+        combo(widget, ("Glyph table CSV", "Category XML")),
+        help="List glyph measurements for the selection or the whole font, or copy UFO categories for all glyphs.",
+    )
+    pages = QtGui.QStackedWidget(widget)
+    layout.addWidget(pages)
+    csv = GlyphTableTab(shell.font_audit)
+    csv.layout.setContentsMargins(0, 0, 0, 0)
+    pages.addWidget(csv.widget)
+    xml = category_report(shell, classify)
+    pages.addWidget(shell.embed(xml))
+    picker.currentIndexChanged.connect(
+        lambda *_: pages.setCurrentIndex(get(picker.currentIndex))
+    )
+    shell.set_actions(
+        widget,
+        refresh=lambda: (
+            xml.refresh()
+            if get(picker.currentIndex) == 1
+            else shell.font_audit.refresh()
+        ),
+    )
+    return widget
+
+
 def report_tab(shell: Any, route: str) -> Any:
-    """Keep each existing report implementation and its selectable source route."""
+    """Guard both case reports against a change of active document."""
     from .app import studio_for
     from .tabs import TAB_CLASSES
 
     studio = studio_for(shell)
     tab = TAB_CLASSES[route](studio)
-    if route == "Case & small caps":
-        tab.case_coverage = guarded(studio, tab.case_coverage)
-        tab.smallcaps = guarded(studio, tab.smallcaps)
-    shell.set_actions(tab.widget, refresh=studio.reload)
+    if route == "Coverage":
+        tab.case.case_coverage = guarded(studio, tab.case.case_coverage)
+        tab.case.smallcaps = guarded(studio, tab.case.smallcaps)
+    shell.set_actions(tab.widget, refresh=studio.refresh)
     return tab.widget
 
 
@@ -63,9 +94,9 @@ def captured_package(getter: Any) -> Any:
 
 
 def show(*, classify: Any = None, **kwargs: Any) -> Any:
-    """Open the eight mapped reports; preserve original compound report controls."""
+    """Open all nine reports for the font active at launch."""
     from fontlabapp.core.scripting import current_package
-    from fontlabapp.fontui import current_font, category_report
+    from fontlabapp.fontui import current_font
 
     kwargs["package"] = captured_package(kwargs.get("package") or current_package)
     font = (kwargs.get("font") or current_font)()
@@ -74,20 +105,10 @@ def show(*, classify: Any = None, **kwargs: Any) -> Any:
     specs = tuple(
         TabSpec(
             title,
-            (lambda shell: category_report(shell, classify))
-            if route is None
+            (lambda shell: glyph_reports(shell, classify))
+            if route == "Glyph table"
             else (lambda shell, selected=route: report_tab(shell, selected)),
         )
         for title, route in ROUTES
     )
-    shell = show_audit(task_specs=specs, **kwargs)
-    shell.set_about(
-        "Font Audit: whole-font reports with a separate read-only proof.\n"
-        "Source: https://github.com/fontlabcom/fontlab-fontlabapp\n"
-        "Menus: https://github.com/fontlabcom/fontlab-python-scriptmix\n"
-        "FontLab App contributors (Apache-2.0). Casefolding workflow: mekkablue "
-        "(Apache-2.0). Category XML workflow: Simon Cozens (MIT). See NOTICE.\n"
-        "Choose a report tab. Refresh reads the captured font; activate it again "
-        "or reopen Font Audit after changing documents."
-    )
-    return shell
+    return show_audit(task_specs=specs, **kwargs)

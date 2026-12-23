@@ -12,6 +12,7 @@ import pytest
 from PySide6 import QtCore, QtGui, QtWidgets
 from shiboken6 import isValid
 
+from fontlabapp.qt.help import missing_help
 from fontlabapp.proof.extrema.model import ProofError
 from fontlabapp.masters.layers.extrema.model import Extremes, LayerExtent
 
@@ -39,6 +40,7 @@ def panel(monkeypatch):
     result = Extremes(
         LayerExtent("A.alt", "Bold", -10.25, 700.5),
         LayerExtent("g", "Sketch", -250.125, 500.0),
+        source=(23, "Bold"),
     )
 
     def run(mode):
@@ -60,8 +62,12 @@ def panel(monkeypatch):
 def test_coordinate_report_runs_the_required_proof_on_launch_and_repeat(panel):
     w, _, state, _ = panel
     assert state.calls == ["all"] and w.output.isReadOnly()
-    assert w.output.toPlainText().startswith("highest: 700.5\nlowest: -250.125")
-    assert "A.alt [Bold]" in w.output.toPlainText()
+    assert missing_help(w) == []
+    assert "another Glyph tab" in w.refresh_button.statusTip()
+    assert w.output.toPlainText().splitlines() == [
+        "A.alt [Bold] — Highest: 700.5",
+        "g [Sketch] — Lowest: -250.125",
+    ]
     assert w.refresh_button.text() == "Run Again"
     w.refresh_button.click()
     assert state.calls == ["all", "all"]
@@ -107,3 +113,26 @@ def test_all_terminal_routes_release_captures_and_owned_registry(panel, route):
     count = len(state.calls)
     w.refresh()
     assert len(state.calls) == count
+
+
+def test_double_click_opens_only_the_chosen_layer_and_keeps_source(panel, monkeypatch):
+    from PySide6.QtTest import QTest
+    from fontlabapp.proof.tabs import named
+
+    dialog, _, state, _ = panel
+    calls = []
+    monkeypatch.setattr(
+        named, "open_layer_rows", lambda rows, **kw: calls.append((rows, kw))
+    )
+    dialog.show()
+    APP.processEvents()
+    output = dialog.output
+    cursor = output.textCursor()
+    cursor.movePosition(QtGui.QTextCursor.NextBlock)
+    point = output.cursorRect(cursor).center()
+    QTest.mouseDClick(output.viewport(), QtCore.Qt.LeftButton, pos=point)
+    assert calls == [(((("g", "Sketch"),),), {"expected_id": 23, "master": "Bold"})]
+    state.fail = "read"
+    dialog.refresh()
+    QTest.mouseDClick(output.viewport(), QtCore.Qt.LeftButton, pos=point)
+    assert len(calls) == 1

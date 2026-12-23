@@ -1,6 +1,6 @@
 # this_file: src/fontlabapp/studios/font_audit/tabs.py
 # SPDX-License-Identifier: Apache-2.0
-"""The six Font Audit tabs: Overview, Glyph table, Unicode, Empty, Case & small caps, Unreferenced.
+"""Font Audit tabs: Overview, Glyph table, Coverage, Empty and Unreferenced.
 
 What: plain Qt widgets over the shared ``Studio``. Lists use the shared
 sortable ``GlyphTable``; choosing a row shows its glyphs in the read-only
@@ -19,40 +19,15 @@ from PythonQt import QtGui
 
 import fontlabapp.fontui as fontui
 
-from .._kerning_ui import button as _button
+from fontlabapp.qt.help import set_help
+
+from .._kerning_ui import button as _button, check as _check, label as _label
+from .._kerning_ui import combo, get as _get, line_edit, row
 from . import model
 from .session import APP, ERRORS, Studio
 
 NO_FONT = "Open a font first."
 SELECT = "Select in Font window"
-
-
-def _check(
-    owner: Any,
-    layout: Any,
-    text: str,
-    checked: bool,
-    slot: Callable[[], Any] | None = None,
-) -> Any:
-    box = QtGui.QCheckBox(text, owner)
-    box.setAccessibleName(text)
-    box.setChecked(checked)
-    if slot is not None:
-        box.toggled.connect(lambda *args: slot())
-    layout.addWidget(box)
-    return box
-
-
-def _label(owner: Any, layout: Any, text: str = "") -> Any:
-    label = QtGui.QLabel(text, owner)
-    label.setWordWrap(True)
-    layout.addWidget(label)
-    return label
-
-
-def _get(value: Any) -> Any:
-    """PythonQt exposes some getters as properties, PySide6 as methods."""
-    return value() if callable(value) else value
 
 
 def _row(name: str, layer: Any, values: tuple) -> tuple:
@@ -75,11 +50,13 @@ class Tab:
         studio.views.append(self.refresh)
 
     def table(
-        self, columns: list[str], slot: Callable[..., Any], stretch: int = 1
+        self, columns: list[str], slot: Callable[..., Any], layout: Any = None
     ) -> Any:
         table = fontui.glyph_table(columns, self.widget)
         table.row_selected.connect(slot)
-        self.layout.addWidget(self.studio.shell.embed(table), stretch)
+        (layout if layout is not None else self.layout).addWidget(
+            self.studio.shell.embed(table), 1
+        )
         return table
 
     def refresh(self) -> None:  # pragma: no cover - overridden
@@ -103,12 +80,54 @@ class OverviewTab(Tab):
         self.metrics = self.table(list(model.METRIC_COLUMNS), lambda *args: None)
         self.note = _label(self.widget, self.layout)
         self.label_title = _label(self.widget, self.layout)
-        self.add = _check(self.widget, self.layout, "Add to selection", False)
-        self.marks_table = self.table(["Mark colour", "Glyphs"], self.mark_chosen)
-        self.suffix_table = self.table(["Name suffix", "Glyphs"], self.suffix_chosen)
-        buttons = QtGui.QHBoxLayout()
-        self.layout.addLayout(buttons)
-        _button(self.widget, buttons, "Refresh", studio.reload)
+        set_help(
+            self.subtitle,
+            "Font",
+            "The family, units per em and current master used for this report.",
+        )
+        set_help(
+            self.note,
+            "Glyph counts",
+            "The empty count here excludes composites. The Empty tab checks contours only.",
+        )
+        set_help(
+            self.label_title,
+            "Glyph groups",
+            "Choose a mark colour or name suffix below to select that group in the Font window.",
+        )
+        set_help(
+            self.metrics.view,
+            "Master metrics",
+            "Compare vertical metrics in font units and kerning pair counts across all masters.",
+            label=self.cards_label,
+        )
+        self.add = _check(
+            self.widget,
+            self.layout,
+            "Add to selection",
+            False,
+            help="Keep the current Font window selection when choosing a mark colour or name suffix. "
+            "Otherwise the chosen group replaces it.",
+        )
+        groups = QtGui.QHBoxLayout()
+        self.layout.addLayout(groups, 1)
+        self.marks_table = self.table(
+            ["Mark colour", "Glyphs"], self.mark_chosen, groups
+        )
+        self.suffix_table = self.table(
+            ["Name suffix", "Glyphs"], self.suffix_chosen, groups
+        )
+        set_help(
+            self.marks_table.view,
+            "Mark colour",
+            "Choose a colour to preview and select every glyph with that mark in the Font window.",
+        )
+        set_help(
+            self.suffix_table.view,
+            "Name suffix",
+            "Choose a suffix to preview and select all matching glyphs in the Font window. "
+            "The suffix starts at the first dot after the first character.",
+        )
         self.cards: dict[str, Any] = {}
         self.marks: list = []
         self.suffixes: list = []
@@ -121,9 +140,9 @@ class OverviewTab(Tab):
         if cat is None:
             self.cards = {}
             self.subtitle.setText(NO_FONT)
-            self.cards_label.setText("–")
-            self.note.setText("No font open.")
-            self.label_title.setText(NO_FONT)
+            self.cards_label.clear()
+            self.note.clear()
+            self.label_title.clear()
             for table in (self.metrics, self.marks_table, self.suffix_table):
                 table.set_rows([])
             return
@@ -199,27 +218,47 @@ class GlyphTableTab(Tab):
         self.last_result: dict | None = None
         form = QtGui.QHBoxLayout()
         self.layout.addLayout(form)
-        form.addWidget(QtGui.QLabel("Glyphs", self.widget))
-        self.scope = QtGui.QComboBox(self.widget)
-        self.scope.setAccessibleName("Glyphs")
-        form.addWidget(self.scope)
-        form.addWidget(QtGui.QLabel("File", self.widget))
-        self.path = QtGui.QLineEdit(self.widget)
-        self.path.setAccessibleName("File")
-        self.path.setPlaceholderText(model.CSV_DEFAULT)
-        form.addWidget(self.path, 1)
-        _button(self.widget, form, "Choose…", self.choose)
+        self.scope = row(
+            self.widget,
+            form,
+            "Glyphs",
+            combo(self.widget, ()),
+            help="Choose the whole font or the last selection read from the Font window. "
+            "Refresh starts with all glyphs if fewer than two are selected.",
+        )
+        self.path = row(
+            self.widget,
+            form,
+            "File",
+            line_edit(self.widget, placeholder=model.CSV_DEFAULT),
+            help="Enter the CSV file path. Export replaces any existing file at this path.",
+        )
+        _button(
+            self.widget,
+            form,
+            "Choose…",
+            self.choose,
+            help="Choose a destination for the CSV file. Export CSV writes the file.",
+        )
         self.chooser: Any = None
         self.view: Any = None
-        self.view = self.table(["glyph"], self.row_chosen)
+        self._replace_table(["glyph"])
         buttons = QtGui.QHBoxLayout()
         self.layout.addLayout(buttons)
-        _button(self.widget, buttons, "Refresh", studio.reload)
         self.copy_button = _button(
-            self.widget, buttons, "Copy CSV", lambda: self.run(self.copy)
+            self.widget,
+            buttons,
+            "Copy CSV",
+            lambda: self.run(self.copy),
+            help="Copies every row in the chosen scope in font order, including rows hidden by the filter.",
         )
         self.export_button = _button(
-            self.widget, buttons, "Export CSV", lambda: self.run(self.export)
+            self.widget,
+            buttons,
+            "Export CSV",
+            lambda: self.run(self.export),
+            help="Writes every row in the chosen scope as UTF-8 CSV in font order, including filtered rows. "
+            "An existing file is replaced and FontLab cannot undo this.",
         )
         self.scope.currentIndexChanged.connect(lambda *args: self.fill())
         self.path.textChanged.connect(lambda *args: self.update_buttons())
@@ -268,9 +307,16 @@ class GlyphTableTab(Tab):
             return
         old = self.view
         self.view = fontui.glyph_table(list(columns), self.widget)
+        set_help(
+            self.view.view,
+            "Glyph table",
+            "Compare advance widths in font units across masters, plus contours and components on the current master. "
+            "Choose a glyph to preview it.",
+            label=self.subtitle,
+        )
         self.view.row_selected.connect(self.row_chosen)
         self.layout.insertWidget(
-            self.layout.indexOf(old.widget) if old is not None else 1,
+            self.layout.indexOf(old.widget) if old is not None else 2,
             self.studio.shell.embed(self.view),
             1,
         )
@@ -326,20 +372,36 @@ class UnicodeTab(Tab):
     def __init__(self, studio: Studio) -> None:
         super().__init__(studio)
         self.show_all = _check(
-            self.widget, self.layout, "Show untouched blocks", False, self.refresh
+            self.widget,
+            self.layout,
+            "Show empty blocks",
+            False,
+            self.refresh,
+            help="Include Unicode blocks with no characters encoded in this font.",
         )
         self.view = self.table(
-            ["Block", "Range", "Coverage", "Glyphs"], self.row_chosen
+            ["Block", "Range", "Coverage", "Characters"], self.row_chosen
+        )
+        set_help(
+            self.view.view,
+            "Unicode blocks",
+            "Compare the font’s code points with the assigned characters in each block. "
+            "Choose a row to preview its glyphs.",
+            label=self.subtitle,
         )
         buttons = QtGui.QHBoxLayout()
         self.layout.addLayout(buttons)
-        _button(self.widget, buttons, "Refresh", studio.reload)
         self.select_button = _button(
             self.widget,
             buttons,
-            "Select block glyphs in Font window",
+            "Select block",
             lambda: self.run(self.select_block),
+            help="Replaces the Font window selection with glyphs in the chosen block. "
+            "For a shared code point, only the first glyph is used.",
         )
+        self.case = CaseTab(studio)
+        buttons.addStretch(1)
+        buttons.addWidget(self.case.widget)
         self.codes: dict[int, str] = {}
         self.rows: list[tuple] = []
         self.outside: list[int] = []
@@ -410,20 +472,39 @@ class EmptyTab(Tab):
     def __init__(self, studio: Studio) -> None:
         super().__init__(studio)
         self.skip = _check(
-            self.widget, self.layout, model.HIDE_SPACES, True, self.refresh
+            self.widget,
+            self.layout,
+            model.HIDE_SPACES,
+            True,
+            self.refresh,
+            help="Omit spaces, control characters and glyphs often left empty on purpose, including .notdef.",
         )
         self.view: Any = None
         self.view = self.table(["Glyph"], self.row_chosen)
+        self.help_table()
         buttons = QtGui.QHBoxLayout()
         self.layout.addLayout(buttons)
-        _button(self.widget, buttons, "Rescan", studio.reload)
         self.select_button = _button(
-            self.widget, buttons, SELECT, lambda: self.run(self.select_rows)
+            self.widget,
+            buttons,
+            SELECT,
+            lambda: self.run(self.select_rows),
+            help="Replaces the Font window selection with the chosen glyph. "
+            "With no row chosen, it selects all results, including filtered rows.",
         )
         self.rows: list[tuple[str, list[str]]] = []
         self.masters: tuple[str, ...] = ()
         self.current: str | None = None
         self.package_id: Any = None
+
+    def help_table(self) -> None:
+        set_help(
+            self.view.view,
+            "Empty glyphs",
+            "Choose a glyph to preview it. A master counts as empty if its layer is missing "
+            "or has no contours, even if it has components.",
+            label=self.subtitle,
+        )
 
     def refresh(self) -> None:
         cat = self.studio.catalogue
@@ -439,6 +520,7 @@ class EmptyTab(Tab):
         if list(self.view.columns) != columns:
             old = self.view
             self.view = fontui.glyph_table(columns, self.widget)
+            self.help_table()
             self.view.row_selected.connect(self.row_chosen)
             self.layout.insertWidget(
                 self.layout.indexOf(old.widget), self.studio.shell.embed(self.view), 1
@@ -457,7 +539,7 @@ class EmptyTab(Tab):
         )
         self.subtitle.setText(model.empty_subtitle(self.rows, self.masters))
         self.studio.say(
-            f"Click a row to preview it; use {SELECT} to select it (all rows when none is chosen)."
+            f"Choose a glyph to preview it. With no row chosen, {SELECT} selects all results."
             if self.rows
             else ""
         )
@@ -487,25 +569,26 @@ class CaseTab(Tab):
 
     def __init__(self, studio: Studio) -> None:
         super().__init__(studio)
-        self.subtitle.setText(
-            "Case Coverage finds missing uppercase and lowercase counterparts and export-policy conflicts. "
-            "Smallcap Consistency checks small caps against capitals, lowercase and kerning groups."
-        )
+        self.layout.setContentsMargins(0, 0, 0, 0)
+        self.subtitle.hide()
         buttons = QtGui.QHBoxLayout()
         self.layout.addLayout(buttons)
         _button(
             self.widget,
             buttons,
-            "Open Case Coverage",
+            "Check case",
             lambda: self.run(self.case_coverage),
+            help="Opens Case Coverage for the whole font. Find missing capitals or lowercase partners "
+            "and check whether both will export.",
         )
         _button(
             self.widget,
             buttons,
-            "Show Smallcap Consistency report",
+            "Check small caps",
             lambda: self.run(self.smallcaps),
+            help="Compares small caps across the font with capitals, lowercase glyphs and kerning groups. "
+            "Opens a separate report.",
         )
-        self.layout.addStretch(1)
         self.window: Any = None
 
     def refresh(self) -> None:
@@ -544,11 +627,22 @@ class UnreferencedTab(Tab):
     def __init__(self, studio: Studio) -> None:
         super().__init__(studio)
         self.view = self.table(["Glyph", "Hint"], self.row_chosen)
+        set_help(
+            self.view.view,
+            "Unreferenced glyphs",
+            "Choose an unencoded glyph to preview it. Review these glyphs before deleting any, "
+            "as some may be alternates for future features.",
+            label=self.subtitle,
+        )
         buttons = QtGui.QHBoxLayout()
         self.layout.addLayout(buttons)
-        _button(self.widget, buttons, "Refresh", studio.reload)
         self.select_button = _button(
-            self.widget, buttons, SELECT, lambda: self.run(self.apply)
+            self.widget,
+            buttons,
+            SELECT,
+            lambda: self.run(self.apply),
+            help="Checks the font again and replaces the Font window selection with all unreferenced glyphs, "
+            "including filtered rows. No glyphs are deleted.",
         )
         self.rows: list[tuple[str, str]] = []
         self.package_id: Any = None
@@ -568,18 +662,19 @@ class UnreferencedTab(Tab):
                 for row in self.studio.backends().unreferenced.unreferenced(package)
             ]
         except ERRORS as error:
-            self.subtitle.setText(self.SUBTITLE)
+            self.subtitle.setText(str(error))
             self.studio.say(f"{APP}: {error}")
             return
-        self.subtitle.setText(self.SUBTITLE)
         self.view.set_rows([_row(name, None, (hint,)) for name, hint in self.rows])
         self.select_button.setEnabled(bool(self.rows))
         count = len(self.rows)
-        self.studio.say(
+        summary = (
             f"{count} unreferenced glyph{model.plural(count)}"
             if count
             else "Every glyph is encoded or referenced"
         )
+        self.subtitle.setText(self.SUBTITLE if count else summary)
+        self.studio.say(summary)
         self.package_id = package.id
 
     def row_chosen(self, name: str, *args: Any) -> None:
@@ -608,9 +703,8 @@ class UnreferencedTab(Tab):
 TAB_CLASSES = {
     "Overview": OverviewTab,
     "Glyph table": GlyphTableTab,
-    "Unicode": UnicodeTab,
+    "Coverage": UnicodeTab,
     "Empty": EmptyTab,
-    "Case & small caps": CaseTab,
     "Unreferenced": UnreferencedTab,
 }
 

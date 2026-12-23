@@ -130,13 +130,20 @@ class Studio:
             self._status(f"{generator.scripts[choice]}: {proof.note}")
             return proof
         if generator.uses_selection:
-            source = f"{len(names)} selected glyph(s)"
+            if not names:
+                self._status(
+                    "Select glyphs in the Font or Glyph window, then press Refresh."
+                )
+                return proof
+            source = f"{len(names)} selected glyph{'s' if len(names) != 1 else ''}"
         elif generator.seeded:
-            source = "an unseeded draw" if seed is None else f"seed {seed}"
+            source = "a new random sample" if seed is None else f"seed {seed}"
         else:
-            source = "bundled text"
+            source = (
+                "the sample" if generator.key == "saved-sample" else "built-in text"
+            )
         self._status(
-            f"{generator.scripts[choice]}: {len(proof.parts)} tab(s) from {source}."
+            f"{generator.scripts[choice]}: {len(proof.parts)} part{'s' if len(proof.parts) != 1 else ''} from {source}."
         )
         return proof
 
@@ -220,7 +227,7 @@ class Studio:
         except ERRORS as error:
             self._status(f"{name} did not open: {error}")
             return False
-        self._status(message or f"{name}: opened in new FontLab Glyph tab(s).")
+        self._status(message or f"{name}: opened in the Glyph window.")
         return True
 
     def run(

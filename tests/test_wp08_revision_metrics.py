@@ -19,8 +19,8 @@ def test_revision_routes_when_built_then_each_tab_binds_its_own_owner_pair_and_s
     owner = importlib.import_module("fontlabapp.fontui.font_revision_comparison")
     table = owner.routes()
     assert [r[0] for r in table] == [
-        "Report Composite Differences",
-        "Report Glyph Set Differences",
+        "Components",
+        "Glyph sets",
     ]
     calls = []
     monkeypatch.setattr(native, "capture", lambda **kw: calls.append(kw) or "snap")
@@ -35,12 +35,12 @@ def test_revision_routes_when_built_then_each_tab_binds_its_own_owner_pair_and_s
     monkeypatch.setattr(
         model,
         "composite_text",
-        lambda snap, *, deadline=None: seen.append(deadline) or "t",
+        lambda snap, *, deadline=None, readable: seen.append(deadline) or "t",
     )
     monkeypatch.setattr(
         model,
         "glyph_sets_text",
-        lambda snap, *, deadline=None: seen.append(deadline) or "t",
+        lambda snap, *, deadline=None, readable: seen.append(deadline) or "t",
     )
     table = owner.routes()
     table[0][2]()
@@ -158,7 +158,7 @@ def test_route_when_captured_then_deadline_is_clock_plus_3_5_for_capture_and_ren
     monkeypatch.setattr(
         model,
         "composite_text",
-        lambda snap, *, deadline=None: got.append(deadline) or "t",
+        lambda snap, *, deadline=None, readable: got.append(deadline) or "t",
     )
     route = owner.routes()[0]
     route[2]()
@@ -168,7 +168,7 @@ def test_route_when_captured_then_deadline_is_clock_plus_3_5_for_capture_and_ren
 
 def test_font_audit_about_when_read_then_credits_mekkablue_and_cozens():
     text = Path(
-        importlib.import_module("fontlabapp.studios.font_audit.practical").__file__
+        importlib.import_module("fontlabapp.studios.font_audit.app").__file__
     ).read_text()
     for needle in (
         "mekkablue",
@@ -176,3 +176,34 @@ def test_font_audit_about_when_read_then_credits_mekkablue_and_cozens():
         "FontLab App contributors (Apache-2.0)",
     ):
         assert needle in text, needle
+
+
+@pytest.mark.usefixtures("audit")
+def test_revision_window_help_and_glyph_first_lists_on_open(monkeypatch):
+    from fontlabapp.proof.crossfont import native
+    from fontlabapp.proof.crossfont.model import Font, Glyph, Snapshot
+    from fontlabapp.qt.help import missing_help
+
+    owner = importlib.import_module("fontlabapp.fontui.font_revision_comparison")
+    a = Font(7, None, "Light", (Glyph("B", ("X",)), Glyph("A"), Glyph("A.sc")))
+    b = Font(8, "Bold.vfj", "Bold", (Glyph("B", ("Y",)), Glyph("C")))
+    monkeypatch.setattr(native, "capture", lambda **kw: Snapshot(7, (a, b)))
+    shell = owner.show()
+    for i in range(shell.tabs.count()):
+        shell.tabs.setCurrentIndex(i)
+        assert missing_help(shell.widget) == []
+    components, sets = shell.snapshot_tabs
+    assert components.output.toPlainText().splitlines() == [
+        "B  ·  X → Y",
+        "A  ·  Missing in other font",
+    ]
+    assert sets.output.toPlainText().splitlines()[:4] == [
+        "Bold.vfj",
+        "C  ·  Extra",
+        "A  ·  Missing",
+        "A.sc  ·  Missing",
+    ]
+    monkeypatch.setattr(native, "capture", lambda **kw: Snapshot(7, (a,)))
+    old = owner.show(only="Report Glyph Set Differences")
+    assert old.tabs.count() == 2 and old.tabs.tabText(0) == "Glyph sets"
+    assert "Open another font" in old.snapshot_tabs[0].output.toPlainText()

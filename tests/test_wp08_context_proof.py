@@ -52,16 +52,29 @@ def test_context_shell_has_named_tabs_read_only_preview_and_bottom_actions(studi
     )
     studio_qt.owned.append(shell)
     assert shell.title == "Context Proof"
-    assert value(shell.tabs, "count") == 9
-    assert shell.tabs.tabText(0) == "Glyphs Between Lining Figures"
+    from fontlabapp.qt.help import missing_help
+
+    assert [shell.tabs.tabText(i) for i in range(value(shell.tabs, "count"))] == [
+        "Between",
+        "Surround",
+        "About",
+    ]
+    assert missing_help(shell.widget) == []
     assert "Pedro Arilla" in value(shell.about, "text")
-    for index in range(8):
+    for index in range(2):
         shell.tabs.setCurrentIndex(index)
         assert shell.refresh_button.isEnabled()
-        assert shell.preview_button.isEnabled()
+        assert shell.preview_button.isHidden()
         assert shell.apply_button.isHidden()
-        shell.preview_button.click()
-        assert calls[-1]
+        tab = shell.children[index].tab
+        assert tab.choice.count() == 4
+        for mode in range(tab.choice.count()):
+            tab.choice.setCurrentIndex(mode)
+            shell.refresh_button.click()
+            assert calls[-1]
+            assert missing_help(shell.widget) == []
+    shell.tabs.setCurrentIndex(2)
+    assert missing_help(shell.widget) == []
     shell.close()
 
 
@@ -124,7 +137,7 @@ def test_font_switch_refuses_selection_and_native_open(studio_qt, monkeypatch):
     studio_qt.owned.append(shell)
     count = len(selected)
     active[0] = SimpleNamespace(id=2)
-    shell.preview_button.click()
+    shell.refresh_button.click()
     assert len(selected) == count
     assert "active font changed" in value(shell.status, "text")
     assert shell.children[0].tab.open() is False
@@ -182,7 +195,7 @@ def test_failed_tab_construction_closes_partial_owner(studio_qt, monkeypatch):
     monkeypatch.setattr(Owned, "close", recorded_close)
     monkeypatch.setattr(tabs, "GeneratorTab", fail)
     with pytest.raises(RuntimeError, match="construction failed"):
-        _builder(context_generators()[0])(shell)
+        _builder("Between", context_generators()[0])(shell)
     assert len(closed) == 1
     assert closed[0]._close_complete
     assert children[0].parent() is closed[0].widget

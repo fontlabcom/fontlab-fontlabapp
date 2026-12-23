@@ -14,12 +14,13 @@ KEY = "master-point-counter"
 
 
 def render(rows: tuple[LayerCount, ...]) -> str:
-    """Keep original row text, order, duplicates, blank separators and final newline."""
+    """Lead with the glyph when available, preserving layer order and repeats."""
     blocks = []
     for row in rows:
         count = row.counts
+        label = f"{row.glyph} — {row.name}" if row.glyph else f"Layer: {row.name}"
         blocks.append(
-            f"Layer: {row.name}\nTotal: {count.points} Points - "
+            f"{label}\nTotal: {count.points} Points - "
             f"{count.handles} Handles, {count.lines + count.curves} Nodes, "
             f"{count.paths} Paths\n"
         )

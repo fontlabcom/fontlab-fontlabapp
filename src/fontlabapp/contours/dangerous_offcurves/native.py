@@ -7,7 +7,7 @@ transport. Never clone/decompose, read flGlyph.fgGlyph, or edit a font. Native
 getter/cache and exact layer transport preservation still require qualification.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import isfinite
 from threading import current_thread, main_thread
 from time import monotonic
@@ -184,4 +184,4 @@ def run(*, deadline: float | None = None) -> model.Report:
         tabs.open_layer_tab(
             rows, expected_id=context[0], master=context[2], deadline=limit
         )
-    return result
+    return replace(result, source=(context[0], context[2]))

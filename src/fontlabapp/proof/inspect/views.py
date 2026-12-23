@@ -56,16 +56,33 @@ class Grid(ProofView):
         self.masters = []
         self.frame = (-250, 750)
         self.cell = 120
+        self.left = self.LABEL * 5
+        self.columns = []
         self.painted = 0
 
     def set_content(self, cells: Any, masters: Any, frame: Any, cell: Any) -> None:
         """Publish a complete cached proof and update its scrollable dimensions."""
         self.cells, self.masters, self.frame, self.cell = (cells, masters, frame, cell)
         self.painted = 0
-        width = self.LABEL * 5 + len(masters) * (cell + 8)
+        # Leave room for full names without scaling the outlines to match.
+        metrics = (
+            QtGui.QFontMetrics(self.font) if hasattr(QtGui, "QFontMetrics") else None
+        )
+        self.left = self.LABEL * 5
+        if metrics is not None:
+            longest = max((metrics.width(name) for name, _ in cells), default=0)
+            self.left = max(self.left, longest + 12)
+        width = self.left
+        self.columns = []
+        for master in masters:
+            space = (
+                max(cell, metrics.width(master) + 4) if metrics is not None else cell
+            )
+            self.columns.append((width, space))
+            width += space + 8
         height = self.LABEL + len(cells) * (cell + self.LABEL + 8) + 8
         self.setMinimumSize(width, height)
-        self.resize(max(width, self.width), height)
+        self.resize(width, height)
         self.update()
 
     def draw(self, painter: Any) -> None:
@@ -78,12 +95,12 @@ class Grid(ProofView):
         soft.setAlpha(140)
         _descender, ascender = self.frame
         scale = grid_scale(self.cells, self.frame, self.cell)
-        left = self.LABEL * 5
+        left = self.left
         painter.setPen(soft)
         for column, master in enumerate(self.masters):
-            x = left + column * (self.cell + 8)
+            x, space = self.columns[column]
             painter.drawText(
-                QtCore.QRectF(x, 0, self.cell, self.LABEL),
+                QtCore.QRectF(x, 0, space, self.LABEL),
                 int(QtCore.Qt.AlignCenter),
                 master,
             )
@@ -97,7 +114,8 @@ class Grid(ProofView):
                 name,
             )
             for column, (master, path, advance) in enumerate(layers):
-                x = left + column * (self.cell + 8)
+                start, space = self.columns[column]
+                x = start + (space - self.cell) / 2
                 painter.setPen(QtGui.QPen(QtGui.QBrush(faint), 1.0))
                 painter.setBrush(QtGui.QBrush())
                 painter.drawRoundedRect(

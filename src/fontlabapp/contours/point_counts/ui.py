@@ -19,10 +19,14 @@ class PointCountsDialog(SnapshotTextDialog):
             parent,
             "Point Counter",
             self.KEY,
-            "Count own contour nodes in every foreground layer of each selected glyph occurrence. Quadratic on-curves count as curves. Components are not decomposed.",
+            "Counts nodes and handles in every foreground layer of the selected glyphs, "
+            "excluding components. A question mark flags a total that matches neither "
+            "of the two previous layers. The second layer is compared with the first.",
             lambda: api.capture(),
-            lambda report: api.render(report),
+            lambda report: api.render(report, glyph_first=True),
             lambda report: (
-                f"Snapshot: {len(report)} selected occurrences. Refresh after changes."
+                f"Glyphs counted: {len(report)}. Repeated glyphs count separately."
             ),
+            refresh_help="Recounts points for the current selection after you edit a "
+            "contour or select different glyphs.",
         )

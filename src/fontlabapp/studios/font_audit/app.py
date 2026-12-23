@@ -6,6 +6,7 @@ from collections.abc import Callable
 from typing import Any
 
 import fontlabapp.fontui as fontui
+from fontlabapp.qt.help import set_help
 from fontlabapp.studios import tabs
 
 from . import APP, register_tabs
@@ -52,10 +53,31 @@ def show(
         state.preview = (preview or _metrics_preview)(shell, state)
         if state.preview is not None:
             shell.set_preview(state.preview)
+        else:
+            shell.preview_box.hide()
         register_tabs()
         for spec in tabs(APP) if task_specs is None else task_specs:
             shell.add_tab(spec)
-        state.reload()
+        shell.set_about(
+            "FontLab App contributors (Apache-2.0)\n"
+            "Case coverage by mekkablue (Apache-2.0)\n"
+            "Category XML by Simon Cozens (MIT)\n"
+            "Source: https://github.com/fontlabcom/fontlab-fontlabapp\n"
+            "Menus: https://github.com/fontlabcom/fontlab-python-scriptmix\n"
+            "See NOTICE for the licences."
+        )
+        set_help(
+            shell.refresh_button,
+            "Refresh",
+            "Reads the font and selection again for the current report. "
+            "For CSV, more than one selected glyph sets the scope to the selection.",
+        )
+        set_help(
+            shell.close_button,
+            "Close",
+            "Closes Font Audit. The Font window keeps your selection.",
+        )
+        state.refresh()
         shell.show()
     except BaseException:
         shell.close()

@@ -27,10 +27,11 @@ from .. import _records
 from . import model
 
 APP = "Font Audit"
+SHOWN_GLYPHS = 60
 #: Failures shown in the status line instead of raised.
 ERRORS = (ValueError, TimeoutError, RuntimeError, ImportError, OSError)
 REFRESH_FIRST = "Refresh the report before selecting glyphs."
-STALE = "stale font: Refresh the report."
+STALE = "Activate the original font and refresh the report."
 
 
 def selected_names() -> list[str]:
@@ -112,6 +113,19 @@ class Studio:
         for view in list(self.views):
             view()
         return self.catalogue
+
+    def refresh(self) -> None:
+        """Restore the current selection after the background reports finish."""
+        catalogue = self.reload()
+        names = self.selection() if catalogue is not None else []
+        if self.preview is not None:
+            self.preview.set_text(model.preview_text(names[:SHOWN_GLYPHS]))
+        if catalogue is not None:
+            self.say(
+                f"Showing the first {SHOWN_GLYPHS} of {len(names)} selected glyphs."
+                if len(names) > SHOWN_GLYPHS and self.preview is not None
+                else f"{len(catalogue.records)} glyphs in the font. Selected: {len(names)}."
+            )
 
     def show_glyphs(self, names: Any) -> None:
         """Show ``names`` in the TMetrics preview; never writes."""

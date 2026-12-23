@@ -2,7 +2,7 @@
 from types import SimpleNamespace as NS
 from unittest.mock import Mock
 import pytest
-from test_spacing_worksheet import GUI, QtCore, drain, valid
+from test_spacing_worksheet import GUI, QtCore, drain
 from test_case_coverage_settings import Memory
 from fontlabapp.glyphs.case_coverage.model import Options
 from fontlabapp.glyphs.case_coverage.capture import Snapshot, FontReport
@@ -98,7 +98,13 @@ def test_corrupt_settings_and_failed_construction_disconnect_owned_slots():
     drain()
 
 
-def test_ambiguous_targets_offer_all_views_and_use_explicit_selection():
+def test_ambiguous_targets_offer_all_views_and_use_explicit_selection(monkeypatch):
+    from fontlabapp.qt.help import missing_help
+    import fontlabapp
+
+    monkeypatch.setattr(
+        fontlabapp, "_native", lambda name: NS(QtCore=QtCore, QtGui=GUI)
+    )
     from fontlabapp.glyphs.case_coverage.targets import Target, TargetChoiceRequired
 
     a = Target(2, 10, 100, "Owned other font — view 10")
@@ -118,6 +124,8 @@ def test_ambiguous_targets_offer_all_views_and_use_explicit_selection():
     p.execute()
     assert "Choose" in p.status.text() and p.target_choices() == {}
     assert p.target_controls[0][2].count() == 3
+    assert missing_help(p) == []
+    assert "Replaces" in p.controls["reuseTab"].statusTip()
     p.offer_targets({2: (a, b)})
     p.target_controls[0][2].setCurrentIndex(2)
     p.execute()

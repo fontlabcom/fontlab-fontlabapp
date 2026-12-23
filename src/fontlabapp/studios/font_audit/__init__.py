@@ -6,10 +6,9 @@ Launch inside FontLab with::
 
     from fly.ap.studios.font_audit import show; show()
 
-One ``AppShell`` window, TMetrics on top, six tabs: Overview (Font Overview
-and Label Statistics), Glyph table (Glyph Table CSV), Unicode (Unicode
-Coverage), Empty (Empty Glyphs), Case & small caps (Case Coverage and
-Smallcap Consistency) and Unreferenced (Select Unreferenced Glyphs).
+One ``AppShell`` window, TMetrics on top, five reports: Overview (Font Overview
+and Label Statistics), Glyph table (Glyph Table CSV), Coverage (Unicode, case and
+small caps), Empty (Empty Glyphs) and Unreferenced (Select Unreferenced Glyphs).
 Every tab reads one shared ``studios._records`` catalogue. Read-only: no
 font edits, no history; side effects are Font-window selection, CSV export
 and the clipboard, as in the Scriptmix scripts.
@@ -24,9 +23,8 @@ APP = "Font Audit"
 TAB_TITLES = (
     "Overview",
     "Glyph table",
-    "Unicode",
+    "Coverage",
     "Empty",
-    "Case & small caps",
     "Unreferenced",
 )
 
@@ -36,7 +34,10 @@ def _builder(title: str) -> Any:
         from .app import studio_for
         from .tabs import TAB_CLASSES
 
-        return TAB_CLASSES[title](studio_for(shell)).widget
+        studio = studio_for(shell)
+        widget = TAB_CLASSES[title](studio).widget
+        shell.set_actions(widget, refresh=studio.refresh)
+        return widget
 
     return build
 

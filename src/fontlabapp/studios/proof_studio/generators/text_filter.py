@@ -77,7 +77,7 @@ def open_current(_choice: str, context: Context) -> None:
 GENERATOR = Generator(
     key="text-filter",
     title="Text filter",
-    tab="Real text",
+    tab="Text",
     tab_order=40,
     order=20,
     choices=(("Keep characters in the class", "text-filter"),),
@@ -86,16 +86,28 @@ GENERATOR = Generator(
     open=None,
     open_current=open_current,
     fields=(
-        Field("input", "Input", "text"),
+        Field(
+            "input",
+            "Input",
+            "text",
+            help="Paste text to filter. Each edit saves the input and the latest valid result for next time.",
+        ),
         Field(
             "characters",
-            "Character set (regular-expression class)",
+            "Keep",
             "text",
             default=_backend().text_filter.DEFAULT_CHARACTERS,
+            help="Keeps these characters in their original order, including repeats. Enter a-z for a range or add a space to keep spaces. Edits are saved automatically.",
         ),
     ),
     settings=SETTINGS,
     load=load,
     save=save,
-    actions=(Action("Reset", reset),),
+    actions=(
+        Action(
+            "Reset",
+            reset,
+            "Restores the default character set and clears the saved result. Your input stays in place.",
+        ),
+    ),
 )

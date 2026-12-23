@@ -9,16 +9,46 @@ always did. Live Glyph Info, Nodes Near Zones and Open Contours stay Scriptmix
 dialogs (no App model) and are not routed here.
 """
 
+from functools import partial
 from typing import Any
 
-from .snapshot_audit import show_snapshots
+from PythonQt import QtCore
+
+from fontlabapp.proof.reports.layer_links import link_layers
+from .snapshot_audit import SnapshotAuditTab, show_snapshots
+
+_TITLES = {
+    "Close But No Cigar": "Near misses",
+    "Dangerous Offcurves": "Handles",
+    "Dump to Svg Path Commands": "SVG paths",
+    "Point Counter (Master Layers)": "Master points",
+    "Point Counter": "All points",
+}
 
 ABOUT = (
-    "Geometry Audit: contour reports for the selected glyphs, read-only.\n"
     "Source: https://github.com/fontlabcom/fontlab-fontlabapp\n"
     "Menus: https://github.com/fontlabcom/fontlab-python-scriptmix\n"
     "Credits: Simon Cozens (MIT) Close But No Cigar and Dump to SVG; Alex Slobzheninov (Apache-2.0) Dangerous Offcurves and Point Counter; independent implementation inspired by Reza Bohloul's Point Counter (no licence declared; no code copied) for Point Counter (Master Layers); FontLab App contributors (Apache-2.0)."
 )
+
+
+class GeometryTab(SnapshotAuditTab):
+    """The handle scan already opens a proof. A row reopens just that layer."""
+
+    refresh_help = (
+        "Rechecks the current selection for this report. Handles scans the whole font "
+        "and opens affected layers in a new Glyph tab."
+    )
+
+    def __init__(self, shell: Any, title: str, *parts: Any) -> None:
+        super().__init__(shell, title, *parts)
+        if title == "Handles":
+            self._links = link_layers(
+                self.output, QtCore, self._layers, shell.set_status
+            )
+
+    def _layers(self) -> tuple:
+        return (self.report.source, self.report.hits) if self.report else (None, ())
 
 
 def routes() -> tuple:
@@ -37,45 +67,66 @@ def routes() -> tuple:
 
     return (
         (
-            "Close But No Cigar",
-            "All selected glyph occurrences, strict near-angle, stem-length and node-position checks.",
+            "Near misses",
+            "Checks the displayed layer of each selected glyph, or its first layer in the Font window. "
+            "Flags angles off by less than 2°, stems by less than 5% and nodes by less than 2 font units.",
             near_native.capture,
             near_model.render,
-            lambda rows: f"{len(rows)} selected glyph occurrences. No font changes.",
+            lambda rows: f"Checked {len(rows)} selected glyphs, including repeats.",
         ),
         (
-            "Dangerous Offcurves",
-            "Full-font scan; opens an exact-layer proof tab for the findings.",
-            lambda: offcurves_native.run(),
-            offcurves_model.render,
-            lambda report: "Dangerous Offcurves refreshed.",
-        ),
-        (
-            "Dump to Svg Path Commands",
-            "First selected layer, own paths only. Not a complete SVG document.",
+            "SVG paths",
+            "Copy SVG path commands for the first selected layer. "
+            "Components are omitted and Z closes every contour, even open ones.",
             svg_native.capture,
             svg_model.render,
-            lambda rows: f"{len(rows)} own paths. No font or file changes.",
+            lambda rows: (
+                f"Contours: {len(rows)}."
+                if rows
+                else "Select a layer with contours and refresh."
+            ),
         ),
         (
-            "Point Counter (Master Layers)",
-            "Point counts of every master layer for the selected glyphs.",
+            "Master points",
+            "Counts nodes, handles and contours in every master layer of the selected glyphs. "
+            "Skips components and auxiliary layers.",
             master_native.capture,
             master_model.render,
-            lambda rows: f"Snapshot: {len(rows)} master layers. Refresh after changes.",
+            lambda rows: (
+                f"Master layers: {len(rows)}."
+                if rows
+                else "Select glyphs with master layers and refresh."
+            ),
         ),
         (
-            "Point Counter",
-            "Own contour nodes in every foreground layer of each selected glyph occurrence.",
+            "All points",
+            "Counts points on all foreground layers of the selected glyphs, excluding components. "
+            "A question mark flags a total different from the previous one or two layers.",
             counts.capture,
-            counts.render,
+            partial(counts.render, glyph_first=True),
             lambda rows: (
-                f"Snapshot: {len(rows)} selected occurrences. Refresh after changes."
+                f"Glyphs counted: {len(rows)}. Repeated glyphs count separately."
             ),
+        ),
+        # Opening the proof can change the active selection. Read the selected layers first.
+        (
+            "Handles",
+            "Checks all foreground layers in the whole font for handles less than 0.05 font units from a curve. "
+            "Opens the affected layers in a Glyph tab. Double-click a row to open just that layer.",
+            lambda: offcurves_native.run(),
+            offcurves_model.render,
+            lambda report: "Checked handles throughout the font.",
         ),
     )
 
 
 def show(*, only: str | None = None, parent: Any = None) -> Any:
     """Open Geometry Audit, or only the named report's tab."""
-    return show_snapshots("Geometry Audit", routes(), ABOUT, parent=parent, only=only)
+    return show_snapshots(
+        "Geometry Audit",
+        routes(),
+        ABOUT,
+        parent=parent,
+        only=_TITLES.get(only, only),
+        tab_type=GeometryTab,
+    )

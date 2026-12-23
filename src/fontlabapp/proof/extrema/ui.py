@@ -6,7 +6,18 @@ from typing import Any
 
 from fontlabapp.proof.reports.snapshot_ui import SnapshotTextDialog
 from fontlabapp.proof.extrema.model import ProofError, run
-from fontlabapp.masters.layers.extrema.model import render
+from fontlabapp.glyphs.names.ui import QtCore
+from fontlabapp.proof.reports.layer_links import link_layers
+from fontlabapp.qt.help import set_help
+
+
+def _rows(result: tuple) -> str:
+    """One line per winning layer, including tied or repeated glyphs."""
+    high, low = result[0].highest, result[0].lowest
+    return (
+        f"{high.glyph} [{high.layer}] — Highest: {high.top}\n"
+        f"{low.glyph} [{low.layer}] — Lowest: {low.bottom}\n"
+    )
 
 
 def _result() -> tuple:
@@ -27,10 +38,25 @@ class ExtremaDialog(SnapshotTextDialog):
             parent,
             "Highest & Lowest Glyphs",
             self.KEY,
-            "Scan every foreground master and auxiliary layer. Show both exact winners in a new Glyph tab.",
+            "Shows the highest and lowest y coordinates in font units across all "
+            "master and auxiliary layers of the font. Double-click a row to open its layer.",
             _result,
-            lambda result: render(result[0]),
-            lambda result: result[1] or "Two exact layers opened in a new tab.",
+            _rows,
+            lambda result: result[1] or "Opened both layers in a new Glyph tab.",
         )
         self.refresh_button.setText("Run Again")
-        self.resize(620, 300)
+        set_help(
+            self.refresh_button,
+            "Run Again",
+            "Checks the whole font again and opens both layers in another Glyph tab.",
+        )
+        self._links = link_layers(
+            self.output, QtCore, self._layers, self.status.setText
+        )
+        self.resize(460, 190)
+
+    def _layers(self) -> tuple:
+        if self.report is None:
+            return None, ()
+        result = self.report[0]
+        return result.source, result.layers

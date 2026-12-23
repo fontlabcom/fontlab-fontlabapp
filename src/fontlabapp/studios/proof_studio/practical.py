@@ -10,19 +10,24 @@ from fontlabapp.studios import TabSpec
 from .generators import Generator
 
 
-def context_generators() -> tuple[Generator, ...]:
-    """Each original context command is a separately named tab, with its exact mode."""
+def _patterns() -> tuple[Generator, Generator]:
+    """The two families of context proofs."""
     from .generators.between import GENERATOR as between
     from .generators.surround import GENERATOR as surround
 
+    return between, surround
+
+
+def context_generators() -> tuple[Generator, ...]:
+    """Each original context command with its exact mode and script title."""
     return tuple(
         replace(generator, title=generator.scripts[key], choices=((label, key),))
-        for generator in (between, surround)
+        for generator in _patterns()
         for label, key in generator.choices
     )
 
 
-def _builder(generator: Generator) -> Any:
+def _builder(title: str, generator: Generator | None = None) -> Any:
     def build(shell: Any) -> Any:
         import fontlabapp.fontui as fontui
 
@@ -40,22 +45,21 @@ def _builder(generator: Generator) -> Any:
         try:
             owner.tab = GeneratorTab(
                 studio_for(shell),
-                generator.title,
-                generators=(generator,),
+                title,
+                generators=(generator,) if generator else None,
                 parent=owner.widget,
             )
         except BaseException:
             owner.close()
             raise
         owner.layout.addWidget(owner.tab.widget)
-        shell.set_actions(
-            owner, refresh=owner.tab.regenerate, preview=owner.tab.regenerate
-        )
+        shell.set_actions(owner, refresh=owner.tab.regenerate)
 
         def selected(index: int) -> None:
             if shell.tabs.widget(index) is owner.widget:
                 try:
                     owner.tab.show_part()
+                    shell.set_status(owner.tab.status)
                 except Exception as error:  # noqa: BLE001 - contain preview failures at the Qt boundary
                     shell.set_status(f"Preview unavailable: {error}")
 
@@ -89,24 +93,8 @@ def show_context(parent: Any = None, **kwargs: Any) -> Any:
         return run
 
     kwargs["selection"] = guard(kwargs.get("selection") or selected_names)
-    routes = tuple(replace(g, open=guard(g.open)) for g in context_generators())
-    shell = show(
-        parent,
-        title="Context Proof",
-        tab_specs=tuple(
-            TabSpec(generator.title, _builder(generator)) for generator in routes
-        ),
-        **kwargs,
+    routes = tuple(
+        TabSpec(title, _builder(title, replace(g, open=guard(g.open))))
+        for title, g in zip(("Between", "Surround"), _patterns(), strict=True)
     )
-    shell.tabs.setUsesScrollButtons(True)
-    shell.set_about(
-        "Context Proof\nSelect glyphs, including repeated Glyph-window occurrences, "
-        "then choose a context tab. Preview and Copy keep the exact proof text; "
-        "Open creates a new FontLab Glyph tab using the current master.\n"
-        "Source: https://github.com/fontlabcom/fontlab-fontlabapp\n"
-        "Credits: Pedro Arilla, Apache-2.0; FontLab App contributors. "
-        "See Scriptmix NOTICE and additional-tools.json for original provenance."
-    )
-    shell.tabs.setCurrentIndex(0)
-    shell._run_action("preview")
-    return shell
+    return show(parent, title="Context Proof", tab_specs=routes, **kwargs)

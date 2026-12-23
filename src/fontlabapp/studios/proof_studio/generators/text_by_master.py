@@ -52,7 +52,20 @@ GENERATOR = Generator(
     part_label="Master",
     canvas="MasterRows",
     fields=(
-        Field("text", "Text", default=DEFAULT_TEXT),
-        Field("size", "Size (px)", "int", DEFAULT_SIZE, 12, 160),
+        Field(
+            "text",
+            "Text",
+            default=DEFAULT_TEXT,
+            help="Shows this text without kerning. Type /name for an unencoded glyph and end the name with a space or another slash.",
+        ),
+        Field(
+            "size",
+            "Size (px)",
+            "int",
+            DEFAULT_SIZE,
+            12,
+            160,
+            help="Sets the text size in pixels for every master, from 12 to 160.",
+        ),
     ),
 )

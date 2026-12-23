@@ -1,11 +1,8 @@
 # this_file: tests/test_issue205_proof_painting.py
 """Complete proof and master painter output, including missing data and failures."""
 
-from types import SimpleNamespace as NS
-
 import pytest
 from issue205_painting import (
-    QtCore,
     QtGui,
     painting as painting,
     render,
@@ -30,6 +27,21 @@ def test_proof_grid_when_missing_slots_then_labels_advances_and_real_paths_match
     assert view.minimumHeight() == 172
     view.set_content([], [], (-200, 800), 120)
     assert render(view).labels == [] and view.painted == 0
+
+
+def test_grid_when_labels_exceed_zoom_then_text_fits_and_scale_is_unchanged(painting):
+    view = painting.own(painting.modules["proof"].Grid())
+    master = "Extra Condensed Black Italic"
+    glyph = "adieresis.sc.ss01.alt"
+    view.set_content(
+        [(glyph, [(master, painting.path, 500)])], [master], (-200, 800), 48
+    )
+    metrics = view.fontMetrics()
+    assert view.minimumWidth() >= metrics.horizontalAdvance(
+        master
+    ) + metrics.horizontalAdvance(glyph)
+    assert view.cell == 48
+    assert render(view).labels == [master, glyph, "500"]
 
 
 def test_proof_rows_and_waterfall_when_populated_then_all_sizes_and_missing_boxes_draw(

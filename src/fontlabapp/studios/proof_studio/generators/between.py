@@ -15,7 +15,7 @@ from ._context import make, open_tab
 GENERATOR = Generator(
     key="between",
     title="Glyphs between",
-    tab="Pattern strings",
+    tab="Patterns",
     tab_order=10,
     order=10,
     choices=(
@@ -31,6 +31,8 @@ GENERATOR = Generator(
         "uppercase": "Glyphs Between Uppercase",
     },
     make=make,
+    choice_help="Alternates each selected glyph with every letter or figure in this set. Repeated selections stay in order.",
+    open_help="Opens a new Glyph tab for the current selection and master. If the selection changed, press Refresh first to see the new proof.",
     open=open_tab,
     uses_selection=True,
 )
