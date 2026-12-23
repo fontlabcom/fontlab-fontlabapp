@@ -25,8 +25,8 @@ import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package 
 from .._kerning_ui import check, combo, get, row
 from ._from_font import registered_fonts
 from ._shared import (
+    FactPlanTab,
     Modules,
-    PlanTab,
     append_note,
     apply_editor,
     displayed_selection,
@@ -314,7 +314,7 @@ def editor_type() -> type:
     return CopyContent
 
 
-class TwinsPanel(PlanTab):
+class TwinsPanel(FactPlanTab):
     """From, To, All glyphs and the four content switches, the copy/kept table, Refresh and Copy."""
 
     ACTION = "Copy"
@@ -410,20 +410,21 @@ class TwinsPanel(PlanTab):
 
     def plan(self) -> list[Any]:
         package = self.bound()
+        if self.facts is None:
+            if not any(item.id == package.id for _, item in registered_fonts().values()):
+                raise ValueError("Open a registered font before copying layers.")
+            self.all_names = [str(glyph.name) for glyph in package.fgPackage.glyphs]
+            self.bound()
+            self.facts = history.scan_auto_facts(package)
         names = self.names
         if get(self.all_glyphs.isChecked):
-            if not any(
-                item.id == package.id for _, item in registered_fonts().values()
-            ):
-                raise ValueError("Open a registered font before copying all glyphs.")
-            names = [str(glyph.name) for glyph in package.fgPackage]
-            self.bound()
+            names = self.all_names
         elif not names and self.skipped:
             raise ValueError(self.skipped + " Select glyphs or choose All glyphs.")
         self.kept_rows = []
         return copy_work(package, names, str(get(self.from_master.currentText)), str(get(self.to_master.currentText)),
                          Content(*(bool(get(s.isChecked)) for s in self.switches)),
-                         history.scan_auto_facts(package), self.kept_rows)  # fmt: skip
+                         self.facts, self.kept_rows)  # fmt: skip
 
     def rows(self, items: list[Any]) -> list[tuple]:
         done = [(str(g.name), str(layer.name), (str(edits[0][0].name), str(layer.name), "copy"))
@@ -433,7 +434,7 @@ class TwinsPanel(PlanTab):
         ]
 
     def key(self, items: list[Any]) -> Any:
-        return tuple(self.rows(items)), tuple(ident(layer) for _, layer, _ in items)
+        return self.facts, tuple(self.rows(items)), tuple(ident(layer) for _, layer, _ in items)
 
     def summary(self, items: list[Any]) -> str:
         return f"{len(items)} layers to copy · {len(self.kept_rows)} kept. Check master compatibility afterwards."
