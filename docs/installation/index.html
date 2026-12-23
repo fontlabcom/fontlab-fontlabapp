@@ -66,7 +66,7 @@
       
     
     
-      <link rel="stylesheet" href="../stylesheets/local.css?v=ca82e07c27">
+      <link rel="stylesheet" href="../stylesheets/local.css?v=d00f12f749">
     
     <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
@@ -711,8 +711,16 @@
 
 <h1 id="installation-and-host-use">Installation and host use</h1>
 <h2 id="install">Install</h2>
-<p>Use Python 3.11 arm64. The test extra supplies pytest, Markdown/PyMdown, ufoLib2, fontParts, fontTools and PySide6-Essentials. PySide6 is an offline test binding; it does not replace FontLab's PythonQt.</p>
-<p>The full suite also needs <strong>fontlab-fly installed with its target packages</strong>. Adding Fly's source directory to PYTHONPATH alone is insufficient. The commands under Testing install the local App, Fontport and Glyport checkouts with their dependencies into a prepared virtual environment, and Fly with <code>--no-deps</code>: Fly's own target packages (Echopy, PythonQtSide) are not published on a package index. Sibling checkouts must exist at <code>../fontlab-fly</code>, <code>../fontlab-fontport</code> and <code>../fontlab-glyport</code>.</p>
+<p>To install into FontLab 9, open <code>install.vfpy</code> from a checkout in FontLab
+(double-click it or drop it onto FontLab), then restart FontLab. The file is a
+stub that uses <a href="https://github.com/fontlabcom/fontlab-python-instamix">fontlab-instamix</a>
+1.0.21 or later. It can bootstrap Instamix from a compatible local wheel or from
+PyPI. Instamix installs the package into FontLab's own <code>site-packages</code> and records
+the install under the extension ID <code>com.fontlab.fontlabapp</code>.</p>
+<p>The package requires Python 3.11 or later. Use arm64 Python 3.11 for the host
+checks. The test extra includes pytest, Markdown, PyMdown, ufoLib2, fontParts and
+PySide6-Essentials. PySide6 serves the offline tests. FontLab uses PythonQt.</p>
+<p>For <code>./test.sh -q</code>, keep sibling checkouts of fontlab-python-pens, fontlab-fontport, fontlab-glyport, fontlab-fly and fontlab-python-plugmix. The script adds Fly’s source to <code>PYTHONPATH</code>. For tests that need installed packages, follow the <a href="../development-and-limits/#testing">testing guide</a>.</p>
 <p>Editable installation into FontLab is owner-managed. Do not install or uninstall packages in FontLab's Python site-packages from a development or test session. Use a reviewed installed artifact and verify its import origin for native tests. This branch is development source; a historical tag or candidate floor does not prove that its current API is available from a package index.</p>
 <p>Optional extras:</p>
 <table>
@@ -737,11 +745,15 @@
 </tr>
 <tr>
 <td><code>fontui</code></td>
-<td>fontTools for outline and browser helpers</td>
+<td>Kept for existing install lines; fontTools is now a core dependency</td>
 </tr>
 <tr>
 <td><code>fontport</code></td>
-<td><code>fontlab-fontport</code> and its fontParts/UFO stack, which the six FontParts editors and feature helpers in <code>fontlabapp.fontui</code> need</td>
+<td><code>fontlab-fontport&gt;=1.2.2</code> and its FontParts/UFO stack for editors and feature helpers in <code>fontlabapp.fontui</code></td>
+</tr>
+<tr>
+<td><code>fontui-shaping</code></td>
+<td>Kept for existing install lines; fontTools and uharfbuzz are now core dependencies. TMetrics shapes with them; if the import fails on an odd platform it maps characters one to one and says the text is unshaped</td>
 </tr>
 </tbody>
 </table>
@@ -750,8 +762,7 @@
 <p>User scripts, examples and the optional startup block require FontLab Fly 1.3.0
 or later in the same interpreter. Libraries retain canonical provider imports
 without a mandatory Fly dependency.</p>
-<p>The source installer copies Scripts and writes App's owned startup block, but
-does not install or check Fly. Install
+<p>The source installer does not install or check Fly. Install
 <a href="https://github.com/fontlabcom/fontlab-fly#install">Fly and its matching providers</a>
 separately in the same interpreter before running these consumers or relying on
 plugin startup. A missing Fly import makes the startup block print
