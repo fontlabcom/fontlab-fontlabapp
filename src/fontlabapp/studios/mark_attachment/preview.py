@@ -69,7 +69,6 @@ class MarkPreviewPanel(Panel):
         self.marks: list[str] = []
         self.offsets: dict[str, Any] = {}
         self.source: Any = None
-        self.source_geometry: list[str] = []
         self.source_choices = ("", "", "")
         self.source_package_id: Any = None
         self.source_master = ""
@@ -81,9 +80,10 @@ class MarkPreviewPanel(Panel):
             if not self.ready:
                 return None
             try:
-                self.check_source()
                 return slot()
             except ERRORS as error:
+                if not self.stale_reason:
+                    self.invalidate(error)
                 self.tool.say(f"{self.tool.app}: {error}")
                 return None
 
@@ -91,7 +91,7 @@ class MarkPreviewPanel(Panel):
 
     def clear(self) -> None:
         self.bases, self.marks, self.offsets = [], [], {}
-        self.source, self.source_geometry = None, []
+        self.source = None
         self.source_choices = ("", "", "")
         self.source_package_id, self.source_master, self.stale_reason = None, "", ""
         for box in (self.base, self.mark, self.family):
@@ -138,14 +138,25 @@ class MarkPreviewPanel(Panel):
             self.choices(box, items, chosen)
         self.pair_changed()
 
-    def source_values(self, geometry: list[str]) -> Any:
-        """Raw anchors in the selector domain and outlines in the displayed pair."""
+    def source_values(self, package: Any, choices: tuple[str, str, str]) -> tuple:
+        """Check the drawn pair and raw attachment points. Refresh owns the catalogue."""
         api = _shared.backends().inspect
-        # A glyph can enter either selector by gaining its first anchor.
-        names = list(api.font_glyph_names())
-        return tuple(names), api.source_values(
-            self.tool.package, names, self.tool.masters, geometry
-        )
+        base, mark, family = choices
+        names = list(dict.fromkeys(name for name in (base, mark) if name))
+        anchors, outlines = api.source_values(package, names, self.tool.masters, names)
+        if not family:
+            return outlines, ()
+        targets = {(base, family), (mark, "_" + family)}
+        points = []
+        for name, layers in anchors:
+            for master, layer in layers:
+                if layer is None:
+                    continue
+                _, pins = layer
+                points.extend(
+                    (name, master, pin) for pin in pins if (name, pin[0]) in targets
+                )
+        return outlines, tuple(points)
 
     def selected_pair(self) -> tuple[str, str, str]:
         return (
@@ -177,16 +188,20 @@ class MarkPreviewPanel(Panel):
                 raise ValueError("The masters changed. Press Refresh.")
             if painting and self.selected_pair() != self.source_choices:
                 raise ValueError("The displayed pair changed. Press Refresh.")
-            if self.source_values(self.source_geometry) != self.source:
+            if self.source_values(package, self.source_choices) != self.source:
                 raise ValueError("Anchor or outline source changed. Press Refresh.")
         except ERRORS as error:
-            self.view.set_panels([])
-            self.offsets = {}
-            self.source, self.source_geometry = None, []
-            self.source_choices = ("", "", "")
-            self.stale_reason = str(error)
-            self.status.setText(self.stale_reason)
+            self.invalidate(error)
             raise
+
+    def invalidate(self, error: Exception) -> None:
+        """Discard the old drawing if either the displayed or incoming pair fails."""
+        self.view.set_panels([])
+        self.offsets = {}
+        self.source = None
+        self.source_choices = ("", "", "")
+        self.stale_reason = str(error)
+        self.status.setText(self.stale_reason)
 
     def pair_changed(self) -> None:
         """The anchor names both glyphs share; keep the previous one when present."""
@@ -212,8 +227,7 @@ class MarkPreviewPanel(Panel):
             api.attachment_layer_of, api.attachment, api.glyph_path, api.anchor_points)  # fmt: skip
         choices = self.selected_pair()
         base_name, mark_name, family = choices
-        geometry = list(dict.fromkeys(name for name in (base_name, mark_name) if name))
-        before = self.source_values(geometry)
+        before = self.source_values(tool.package, choices)
         self.subtitle.setText(
             f"{mark_name} on {base_name} with {family} / _{family} · {_shared.plural(len(self.bases), 'base')}, "
             f"{_shared.plural(len(self.marks), 'mark')}"
@@ -247,7 +261,7 @@ class MarkPreviewPanel(Panel):
             panels.append(
                 (master, glyph_path(base), mark_path, point, base.advanceWidth, note)
             )
-        self.source_geometry, self.source_choices = geometry, choices
+        self.source_choices = choices
         self.source = before
         self.source_package_id = tool.package.id
         self.source_master = tool.current
