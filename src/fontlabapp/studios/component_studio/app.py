@@ -58,6 +58,7 @@ def _add_tabs(shell: Any, tool: Tool) -> None:
     from PythonQt import QtGui
 
     from .._kerning_ui import combo, get, row
+    from ._shared import SHOWN_NAMES
 
     position = QtGui.QWidget()
     layout = QtGui.QVBoxLayout(position)
@@ -84,11 +85,19 @@ def _add_tabs(shell: Any, tool: Tool) -> None:
 
     pages = {view.__self__.widget: view.__self__ for view in tool.views}
     build = pages[recipes]
+    offsets = pages[stack.widget(0)]
 
-    def refresh() -> None:
+    def refresh(*, opening: bool = False) -> None:
         tool.reload()
-        if tool.package is not None:
-            build.dump()
+        if tool.package is None:
+            return
+        # Reuse the tabs’ selection instead of scanning the font again on open.
+        if opening and any(len(panel.glyphs) > SHOWN_NAMES for panel in pages.values()):
+            build.dump_status.setText(
+                "Press Show selection to list all selected layers."
+            )
+            return
+        build.dump()
 
     for panel in pages.values():
         panel.apply_button.hide()
@@ -104,6 +113,9 @@ def _add_tabs(shell: Any, tool: Tool) -> None:
                 "Choose a task tab to change components.",
             )
             return
+        if panel is offsets and offsets.defer_large:
+            offsets.defer_large = False
+            offsets.contain(offsets.replan)()
         shell.set_actions(
             page,
             refresh=refresh,
@@ -122,7 +134,7 @@ def _add_tabs(shell: Any, tool: Tool) -> None:
     shell.connect(shell.tabs.currentChanged, activate)
     shell.connect(mode.currentIndexChanged, activate)
     activate()
-    refresh()
+    refresh(opening=True)
 
 
 def glyph_preview(shell: Any, tool: Tool) -> Any:

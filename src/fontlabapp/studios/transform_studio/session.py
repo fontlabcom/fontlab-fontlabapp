@@ -24,7 +24,7 @@ from typing import Any, NamedTuple
 
 import fontlabapp.fontui as fontui
 from fontlabapp.core import linked_metrics as links
-from fontlabapp.core import sharing
+from fontlabapp.core import scripting, sharing
 from fontlabapp.studios._kerning_ui import get
 
 from . import APP, geometry, native
@@ -48,6 +48,7 @@ class Row(NamedTuple):
     snap: geometry.Layer | None
     changes: tuple[Change, ...]
     note: str
+    attached: tuple[tuple[int, int], ...] = ()  # (shape index, native id)
 
     @property
     def steps(self) -> tuple:
@@ -56,8 +57,35 @@ class Row(NamedTuple):
         )
 
     @property
+    def has_selection(self) -> bool:
+        """A free component or node can be selected even when it needs no move."""
+        return self.snap is not None and any(
+            shape.selected
+            if shape.component
+            else any(n.selected for c in shape.contours for n in c.nodes)
+            for shape in self.snap.shapes
+        )
+
+    @property
     def blocked(self) -> bool:
         return any(change.problem for change in self.changes)
+
+
+def _movable_selection(
+    package: Any, glyph: Any, layer: Any, snap: geometry.Layer
+) -> tuple[geometry.Layer, tuple[tuple[int, int], ...]]:
+    """Exclude attached components before computing the selection bounds."""
+    attached = scripting.attached_component_ids(package, glyph, layer)
+    if not attached:
+        return snap, ()
+    native_shapes = layer.shapes
+    shapes = list(snap.shapes)
+    omitted = []
+    for i, shape in enumerate(shapes):
+        if shape.component and shape.selected and native_shapes[i].id in attached:
+            shapes[i] = shape._replace(selected=False)
+            omitted.append((i, native_shapes[i].id))
+    return snap._replace(shapes=tuple(shapes)), tuple(omitted)
 
 
 def no_change(rows: Sequence[Row]) -> str:
@@ -196,13 +224,13 @@ class Studio:
     # Planning (read-only) ----------------------------------------------------
     @sharing.sharing_operation()  # one component-user count per planning pass
     def plan(self, planner: Planner, names: Sequence[str] | None = None, *, all_masters: bool = False,
-             masters: Sequence[str] | None = None, allow_hinted: bool = False) -> list[Row]:  # fmt: skip
+             masters: Sequence[str] | None = None, allow_hinted: bool = False, selected_components: bool = False) -> list[Row]:  # fmt: skip
         """Plan ``planner(name, master, snapshot)`` for each glyph layer; skipped layers carry a note."""
         chosen = self._names(names)
         targets = list(masters) if masters is not None else self.targets(all_masters)
         rows = []
         for name in chosen:
-            self.native_glyph(name)
+            glyph = self.native_glyph(name)
             for master in targets:
                 layer = self.layer(name, master)
                 if layer is None:
@@ -212,17 +240,30 @@ class Studio:
                     rows.append(Row(name, master, None, (), AUTO_NOTE))
                     continue
                 snap = native.snapshot(layer)
+                attached = ()
+                if selected_components and any(
+                    s.component and s.selected for s in snap.shapes
+                ):
+                    snap, attached = _movable_selection(
+                        self.package(), glyph, layer, snap
+                    )
                 result = planner(name, master, snap)
                 if isinstance(result, str):
-                    rows.append(Row(name, master, snap, (), result))
+                    rows.append(Row(name, master, snap, (), result, attached))
                     continue
                 note = ""
                 if any(change.edit for change in result) and not allow_hinted:
                     hinted = fontui.layer_is_hinted(layer)
                     note = hinted.text() + HINT_NOTE if hinted else ""
-                rows.append(Row(name, master, snap, tuple(result), note))
+                rows.append(Row(name, master, snap, tuple(result), note, attached))
         self.rows = rows
         return rows
+
+    def attachments(self) -> tuple:
+        """Selected components omitted from the latest plan, by layer and shape."""
+        return tuple(
+            (row.glyph, row.master, row.attached) for row in self.rows if row.attached
+        )
 
     def ghost(self, rows: Sequence[Row]) -> geometry.Overlay | None:
         """Draw the planned outline of the previewed glyph on the preview master; None when there is none."""
@@ -244,7 +285,8 @@ class Studio:
 
     # Writes ----------------------------------------------------------------
     def apply(self, action: str, planner: Planner, names: Sequence[str] | None = None, *, all_masters: bool = False,
-              masters: Sequence[str] | None = None, allow_bases: bool = False, allow_hinted: bool = False) -> bool:  # fmt: skip
+              masters: Sequence[str] | None = None, allow_bases: bool = False, allow_hinted: bool = False,
+              selected_components: bool = False, preview_attachments: tuple | None = None) -> bool:  # fmt: skip
         """Plan, then write every changed layer as one ``"<App>: <action> <subject>"`` step."""
         app = self.APP
         try:
@@ -254,9 +296,16 @@ class Studio:
                 all_masters=all_masters,
                 masters=masters,
                 allow_hinted=allow_hinted,
+                selected_components=selected_components,
             )
         except ERRORS as error:
             self.say(f"{app}: {error}")
+            return False
+        if (
+            preview_attachments is not None
+            and self.attachments() != preview_attachments
+        ):
+            self.say("Component attachments changed. Preview again before applying.")
             return False
         blocked = [row for row in rows if row.blocked]
         if blocked:

@@ -20,6 +20,8 @@ from typing import Any
 
 from PythonQt import QtCore, QtGui
 
+from fontlabapp.core.scripting import ALL_ATTACHED, ATTACHED_HELP, ATTACHED_NOTE
+
 from .._kerning_ui import check, combo, get, row
 from . import _shared
 
@@ -79,13 +81,15 @@ def offset_changes(
 class OffsetsPanel(_shared.ComponentPanel):
     """Source master, target checklist, scale option; one row per component."""
 
+    defer_large = True
     ACTION, DONE, UNDO = "Copy", "Moved", "copy component offsets"
     TABLE_HELP = (
         "Compare current and proposed horizontal and vertical offsets in font units."
     )
     APPLY_HELP = (
         "Copies component offsets in font units to the ticked masters of the selected glyphs "
-        "in one Undo step. Layers with different components or a different order stay unchanged."
+        "in one Undo step. Layers with different components or a different order stay unchanged. "
+        + ATTACHED_HELP
     )
     HEADERS: tuple[str, ...] = ("Glyph · master", "Component", "Offset", "New")
 
@@ -177,6 +181,13 @@ class OffsetsPanel(_shared.ComponentPanel):
         source = self.source()
         return [m for m in self.tool.masters if m != source and m in self.ticked]
 
+    def replan(self) -> None:
+        """Wait for Position before requesting VFJ records for a large selection."""
+        if self.defer_large and len(self.glyphs) > _shared.SHOWN_NAMES:
+            return
+        self.defer_large = False
+        super().replan()
+
     def planner(self) -> Any:
         source, scale = self.source(), bool(get(self.scale_box.isChecked))
         if not self.chosen_masters():
@@ -184,9 +195,18 @@ class OffsetsPanel(_shared.ComponentPanel):
 
         def plan(glyph: Any, master: str, layer: Any) -> list[Any]:
             origin = component_writer.layer_of(glyph, source)
-            return offset_changes(origin, layer, scale) if origin is not None else []
+            if origin is None:
+                return []
+            return component_writer.MoveEditor.planned(
+                self.package, glyph, layer, offset_changes(origin, layer, scale)
+            )
 
         return plan
+
+    def summary(self, plan: Any) -> str:
+        if not plan.work and any(row.new == ATTACHED_NOTE for _, row in plan.rows):
+            return ALL_ATTACHED
+        return super().summary(plan)
 
     def editor(self) -> Any:
         return component_writer.MoveEditor()

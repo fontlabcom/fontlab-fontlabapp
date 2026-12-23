@@ -121,7 +121,9 @@ def selection_matrix(value: float, centre: XY) -> affine.Affine:
     )
 
 
-def selection_changes(layer: Any, value: float) -> list[outline_writer.Change]:
+def selection_changes(
+    layer: Any, value: float, *, attached: set[int] | frozenset[int] = frozenset()
+) -> list[outline_writer.Change]:
     """Plan selected nodes and component transforms in glyph coordinates."""
     entries, coordinates, components = [], [], []
     for shape, _, nodes in selected_contours(layer):
@@ -133,7 +135,7 @@ def selection_changes(layer: Any, value: float) -> list[outline_writer.Change]:
                 coordinates.append(point)
                 entries.append((node, point, backward))
     for shape in layer.shapes:
-        if not shape.isComponent or not shape.selected:
+        if not shape.isComponent or not shape.selected or shape.id in attached:
             continue
         if layer.isLocked or shape.contentLocked:
             raise ValueError("Unlock the selected layer and component first.")
@@ -202,6 +204,7 @@ class SelectionPanel(outline_panel.panel_type()):
     """Non-modal preview and one action over selected glyph master layers."""
 
     TITLE, KEY, ACTION, DONE, UNIT = TITLE, KEY, ACTION, DONE, "contour"
+    MOVES_COMPONENTS = True
     HEADERS: tuple[str, ...] = ("Glyph · layer", "Selection", "Now", "After")
 
     def on_reload(self) -> None:
@@ -284,7 +287,9 @@ class SelectionPanel(outline_panel.panel_type()):
         """Read the angle once; plan each selected master layer separately."""
         value = float(self.degrees.value)
         return self.selected_planner(
-            lambda glyph, master, layer: selection_changes(layer, value)
+            lambda glyph, master, layer: self.selection_plan(
+                glyph, layer, selection_changes, value
+            )
         )
 
 

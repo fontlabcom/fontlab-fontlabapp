@@ -46,6 +46,7 @@ def _safe(plan: Callable[[str, str, Any], Any]) -> Planner:
 class AlignTab(Tab):
     """Scriptmix Align And Distribute."""
 
+    COMPONENTS = True
     BASES = False  # the original hid and cleared the bases opt-in
 
     def controls(self) -> None:
@@ -80,15 +81,22 @@ class AlignTab(Tab):
             "Target x or y in font units. This also works for a single item.",
         )
         self.operation.currentIndexChanged.connect(lambda *args: self.sync())
+        self.geometry.currentIndexChanged.connect(lambda *args: self.reset_selection())
         self.reference.currentIndexChanged.connect(lambda *args: self.sync())
         self.sync()
         self.pair(self.line(), "alignment", self.planner, "align")
+
+    def selected_components(self) -> bool:
+        mode = model.OPERATIONS[_index(self.operation)][1]
+        return _index(self.geometry) == 0 and not mode.startswith("distribute_")
 
     def sync(self) -> None:
         """Distribution ignores the reference; the coordinate field is live only for "Coordinate"."""
         distribute = model.OPERATIONS[_index(self.operation)][1].startswith(
             "distribute_"
         )
+        if distribute:
+            self.reset_selection()
         self.reference.setEnabled(not distribute)
         self.coordinate.setEnabled(not distribute and _index(self.reference) == 1)
 

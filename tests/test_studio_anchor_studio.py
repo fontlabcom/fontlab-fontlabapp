@@ -1149,45 +1149,61 @@ def test_apply_when_preview_source_changes_then_requires_another_preview(ss):
     )
 
 
-def test_delete_preview_when_scope_changes_then_live_rename_does_not_replace_it(ss):
+@pytest.mark.parametrize("preview", [False, True])
+@pytest.mark.parametrize(
+    "change",
+    [
+        "scope",
+        "all_masters",
+        "master",
+        "other_tab",
+        "selection",
+        "typed",
+        "empty",
+        "refresh",
+    ],
+)
+def test_delete_when_scope_changes_then_requires_fresh_ticks(ss, change, preview):
     t = tab(ss, 2)
     ss.studio._font_names = lambda: ["A", "acutecomb"]
     replace_text(t.glyphs_field, "A")
-    item = next(
-        t.census_list.item(i)
-        for i in range(t.census_list.count())
-        if t.census_list.item(i).data(ss.tabs.QtCore.Qt.UserRole) == "top"
-    )
-    item.setCheckState(ss.tabs.QtCore.Qt.Checked)
-    click(t, "Preview deletion")
-    t.scope.setCurrentIndex(1)
+    t.census_list.item(0).setCheckState(ss.tabs.QtCore.Qt.Checked)
+    assert t.ticked() == ["top"]
+    if preview:
+        replace_text(t.find, "top")
+        replace_text(t.replace, "top.alt")
+        click(t, "Preview deletion")
+        assert t.records
+    if change == "scope":
+        t.scope.setCurrentIndex(1)
+    elif change == "all_masters":
+        t.all_masters.setChecked(True)
+    elif change in ("master", "other_tab"):
+        tab(ss, 2 if change == "master" else 0).master_box.setCurrentIndex(1)
+    elif change == "selection":
+        ss.studio._selection = lambda: ["acutecomb"]
+        click(t, "Use font selection")
+    elif change == "refresh":
+        ss.pkg.masters = ["Bold"]
+        ss.pkg.master = "Bold"
+        ss.studio.reload()
+    else:
+        replace_text(t.glyphs_field, "" if change == "empty" else "acutecomb")
+    assert not t.ticked() and not t.records and t.accepted is None
     click(t, "Delete anchors")
-    assert ss.commits == []
-    assert "top" in ss.pkg.layer("A").where()
-    assert "top" in ss.pkg.layer("acutecomb").where()
-    assert ss.shell.status.text() == (
-        "The font or controls changed since Preview. Preview again."
-    )
+    assert ss.commits == [] and ss.pkg.log == []
+    assert ss.shell.status.text() == f"{APP_LABEL}: Tick the names to delete."
 
 
-def test_delete_preview_when_glyph_field_changes_then_requires_preview(ss):
+def test_delete_when_whole_font_gains_another_glyph_then_requires_fresh_ticks(ss):
     t = tab(ss, 2)
-    replace_text(t.glyphs_field, "A")
-    item = next(
-        t.census_list.item(i)
-        for i in range(t.census_list.count())
-        if t.census_list.item(i).data(ss.tabs.QtCore.Qt.UserRole) == "top"
-    )
-    item.setCheckState(ss.tabs.QtCore.Qt.Checked)
-    click(t, "Preview deletion")
-    replace_text(t.glyphs_field, "acutecomb")
+    ss.studio._font_names = lambda: ["A"]
+    t.scope.setCurrentIndex(1)
+    t.census_list.item(0).setCheckState(ss.tabs.QtCore.Qt.Checked)
+    ss.studio._font_names = lambda: ["A", "acutecomb"]
     click(t, "Delete anchors")
-    assert ss.commits == []
-    assert "top" in ss.pkg.layer("A").where()
-    assert "top" in ss.pkg.layer("acutecomb").where()
-    assert ss.shell.status.text() == (
-        "The font or controls changed since Preview. Preview again."
-    )
+    assert ss.commits == [] and ss.pkg.log == []
+    assert not t.ticked()
 
 
 def test_apply_when_table_filter_is_set_then_requires_clear_filter(ss):
@@ -1348,19 +1364,6 @@ def test_rename_tab_when_whole_font_then_every_glyph_and_census_ticks(ss):
         t.census_list.item(i).data(ss.tabs.QtCore.Qt.UserRole)
         for i in range(t.census_list.count())
     }
-
-
-def test_rename_tab_when_scope_changes_then_recounts_and_keeps_valid_ticks(ss):
-    t = tab(ss, 2)
-    replace_text(t.glyphs_field, "D")
-    item = next(
-        t.census_list.item(i)
-        for i in range(t.census_list.count())
-        if t.census_list.item(i).data(ss.tabs.QtCore.Qt.UserRole) == "ogonek"
-    )
-    item.setCheckState(ss.tabs.QtCore.Qt.Checked)
-    t.all_masters.setChecked(True)
-    assert t.ticked() == ["ogonek"]
 
 
 def test_rename_tab_when_whole_font_and_glyph_field_empty_then_refreshes_live(ss):

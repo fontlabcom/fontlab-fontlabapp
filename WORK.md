@@ -2,6 +2,80 @@
 this_file: WORK.md
 ---
 
+## 2026-12-23 — Issue 280, T26m merge with issue280
+
+Attached components stay out of individual moves. The remaining edits
+retain linked sidebearing previews, result notes, tooltips and read-back.
+A mixed Position test verifies a common shift without a direct write to
+the attached mark. The older component panel clears the previous linked
+glyph tooltip when the new preview contains only attached components.
+
+- Resolved `components/panel/ui.py`, `fontui/outline_editing.py`,
+  `studios/component_studio/_shared.py` and both `session.py` and `tabs.py`
+  in `studios/outline_doctor` and `studios/transform_studio` under `src/fontlabapp`.
+- Kept both sets of tests in `tests/test_wp05_route_behaviour_g16.py`.
+  Added coverage in `tests/test_component_panel.py` and
+  `tests/test_studio_component_studio.py`. Both logs follow. The API map
+  matches the integration version at `604eac2` pending regeneration.
+- 896 focused tests passed. One `./test.sh -q` run had 18,019 passes,
+  22 skips, 3 failures and 8 errors. All 11 IDs matched the supplied
+  baseline. The API map check reports the four T26 attachment names in
+  `core.scripting`. The other failures are lifecycle and shim generation.
+  All eight errors are in `test_ui_b09.py`.
+- Independent review and whitespace checks passed. No FontLab session or
+  Git writes. Removed the test runner’s temporary editable environment
+  from the designated UV cache.
+
+## 2026-12-23 — Issue 280, T26 and review 13 group C
+
+- **Component moves.** Position, Align by anchor and the older component
+  panels use the target layer’s VFJ elements once per planning pass.
+  A matching element index and base identify each attached component,
+  including repeated bases. Unreadable records retain the normal write
+  and read-back check. The tests simulate an offset snapping back on update.
+- **Selection and rounding.** Align & Nudge, Rotate & reflect, Round
+  Coordinates and their older panels leave attached components out of
+  writes and selection bounds. The row and F1 help direct the designer to
+  the anchor. An all-attached plan disables Apply. A changed attachment
+  invalidates the preview. Locked layers and locked free components keep
+  their existing protections. Whole-layer transforms, including slant,
+  still move the base and anchors together. Node-only nudges need no change.
+- **Anchor deletion.** Changing glyphs, scope or masters clears the preview
+  and ticks. Tests cover switching masters from another tab and gaining a
+  glyph while Whole font is selected.
+- **Opening Component Studio.** Above the existing eight-name display
+  limit, Show selection or Refresh loads recipes and the first visit to
+  Position loads offsets. The 501-glyph test verifies no initial VFJ reads.
+- **CSV import.** Typing or clearing a path immediately discards the old
+  rows and permission to edit automatic bases. Import stays off until a
+  fresh preview loads.
+- **Already covered.** Shared GlyphTargets preserves long selections.
+  Anchor Studio already warns that Undo cannot restore rebuilt anchors
+  and locks. The shared refresh and preview messages were already updated.
+  Review 13 lists no other group C wording or test changes. The Position
+  checklist flags and numeric cell alignment were checked separately
+  offscreen. PySide reports the existing integer alignment deprecation.
+- **Kerning.** The missing-class note now adds “Undo in FontLab deletes
+  such pairs.” The regression checks both affected and unaffected masters.
+
+**Verification.** Regression tests failed before each fix. The combined
+focused run passed 1,037 of 1,039 cases. After restoring the order of the
+Outline Doctor preview fields, all 32 cases in that suite passed, including
+the two failures. Independent review, Ruff F821 and `git diff --check`
+passed. No FontLab session ran.
+
+The single `./test.sh -q` run had 17,926 passes, 22 skips, 4 failures and
+8 errors. Ten of the 20 baseline entries recurred (lifecycle, shim generation
+and eight UI B09 errors). Two further failures also reproduced using the
+merged sources at `33eb10a`, loaded directly from Git in memory.
+
+- `tests/test_font_id.py:35` expects “current”. The existing refusal says
+  “The active font changed.”
+- `tests/test_studio_layer_manager.py:1870` expects “queued updates”.
+  The existing message warns about the modification dates of two other glyphs.
+
+Both wording assertions are outside this task and remain unchanged.
+
 ## 2026-12-23 — Issue 280, T25m merge with issue280
 
 Resolved the eight conflicted files in the worktree and left the index untouched. Both logs follow. The API map matches the integration version byte for byte, pending regeneration.

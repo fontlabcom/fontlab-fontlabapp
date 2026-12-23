@@ -9,6 +9,7 @@ from typing import Any
 from PythonQt import QtCore, QtGui
 
 import fontlabapp.fontui as fontui
+from fontlabapp.core.scripting import ATTACHED_HELP
 from fontlabapp.qt.help import set_help
 from fontlabapp.qt.properties import value
 from fontlabapp.qt.widgets import _cleanup_failure
@@ -90,11 +91,10 @@ class OutlineTask(Owned):
             button.hide()
             button.setEnabled(False)
         table = self.panel.table
-        set_help(
-            table,
-            "Changes",
-            "Select a row to see its glyph and layer. Preview the changes before applying them.",
-        )
+        hint = "Select a row to see its glyph and layer. Preview the changes before applying them."
+        if getattr(self.panel, "MOVES_COMPONENTS", False):
+            hint += " " + ATTACHED_HELP
+        set_help(table, "Changes", hint)
         table.setSelectionMode(QtGui.QAbstractItemView.SingleSelection)
         table.setSelectionBehavior(QtGui.QAbstractItemView.SelectRows)
         table.horizontalHeader().setSectionResizeMode(QtGui.QHeaderView.Interactive)

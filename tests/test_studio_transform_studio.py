@@ -647,6 +647,112 @@ def test_slant_tab_when_italic_and_smart_then_labelled_steps(ss):
     assert not t.italic.isEnabled()
 
 
+def test_rotation_when_all_attached_then_no_selection_writes_but_whole_layer_moves(
+    ss, monkeypatch
+):
+    from fontlabapp.core import scripting
+
+    layer = ss.pkg.layer("A")
+    shape = NShape(component=True, selected=True, box=(0, 0, 10, 10), log=ss.pkg.log)
+    shape.id = 21
+    layer.shapes[:] = [shape]
+    reads = []
+
+    def attached(package, glyph, target):
+        reads.append((package, glyph.name, target))
+        return {21}
+
+    monkeypatch.setattr(scripting, "attached_component_ids", attached)
+    t = tab(ss, 2)
+    click(t, "Preview rotation")
+    assert reads == [(ss.pkg, "A", layer)]
+    assert t.records[0][2][-1] == "Attached by anchors: move the anchor instead."
+    assert (
+        ss.shell.status.text()
+        == "All components are attached by anchors. Move the anchors instead."
+    )
+    for write in t.targets.writes:
+        if write is not t.remove_hints_button:
+            assert not write.isEnabled()
+            assert "attached by anchors" in write.statusTip()
+    assert t.remove_hints_button.isEnabled()
+    click(t, "45° CW")
+    assert not ss.commits and shape.transform is None
+    whole = tab(ss, 0)
+    whole.master_box.setCurrentIndex(1)
+    assert t.master_box.currentText() == "Bold" and t.targets.writes[0].isEnabled()
+    whole.master_box.setCurrentIndex(0)
+    whole.move_x.setValue(20)
+    click(whole, "Transform")
+    assert len(reads) == 1 and shape.transform.dx() == 20
+    click(t, "Preview rotation")
+    assert not t.targets.writes[0].isEnabled()
+    replace_text(t.glyphs_field, "O")
+    assert all(button.isEnabled() for button in t.targets.writes)
+
+
+def test_all_attached_stays_disabled_when_browsing_another_preview_master(
+    ss, monkeypatch
+):
+    from fontlabapp.core import scripting
+
+    for index, master in enumerate(ss.pkg.masters):
+        shape = NShape(
+            component=True, selected=True, box=(0, 0, 10, 10), log=ss.pkg.log
+        )
+        shape.id = index
+        ss.pkg.layer("A", master).shapes[:] = [shape]
+    monkeypatch.setattr(scripting, "attached_component_ids", lambda *args: {0, 1})
+    t = tab(ss, 2)
+    t.all_masters.setChecked(True)
+    click(t, "Preview rotation")
+    assert not t.targets.writes[0].isEnabled()
+    t.row_chosen("A", "Bold")
+    assert not t.targets.writes[0].isEnabled()
+
+
+def test_reflection_when_mixed_then_attached_shape_excluded_from_pivot_and_write(
+    ss, monkeypatch
+):
+    from fontlabapp.core import scripting
+
+    shape = NShape(component=True, selected=True, box=(400, 0, 10, 10), log=ss.pkg.log)
+    shape.id = 21
+    ss.pkg.layer("A").shapes.append(shape)
+    monkeypatch.setattr(scripting, "attached_component_ids", lambda *args: {21})
+    t = tab(ss, 2)
+    click(t, "Reflect horizontal")
+    assert shape.transform is None
+    assert len(ss.commits) == 1
+    assert ss.pkg.layer("A").shapes[0].contours[0].nodes()[0].x == 100
+    assert any(
+        r[2][-1] == "Attached by anchors: move the anchor instead." for r in t.records
+    )
+
+
+def test_reflection_when_mark_detaches_after_preview_then_require_new_preview(
+    ss, monkeypatch
+):
+    from fontlabapp.core import scripting
+
+    layer = ss.pkg.layer("A")
+    shape = NShape(component=True, selected=True, box=(400, 0, 10, 10), log=ss.pkg.log)
+    shape.id = 21
+    layer.shapes.append(shape)
+    attached = {21}
+    monkeypatch.setattr(scripting, "attached_component_ids", lambda *args: attached)
+    t = tab(ss, 2)
+    click(t, "Preview horizontal reflection")
+    attached.clear()
+    click(t, "Reflect horizontal")
+    assert not ss.commits and shape.transform is None
+    assert "preview" in ss.shell.status.text().lower()
+    click(t, "Preview horizontal reflection")
+    click(t, "Reflect horizontal")
+    assert len(ss.commits) == 1 and shape.transform is not None
+    assert layer.shapes[0].contours[0].nodes()[0].x == 410
+
+
 def test_rotate_tab_when_presets_and_reflections_then_selection_moves(ss):
     t = tab(ss, 2)
     replace_text(t.glyphs_field, "A")

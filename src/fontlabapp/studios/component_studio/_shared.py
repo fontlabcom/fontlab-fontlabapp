@@ -232,7 +232,7 @@ class ComponentPanel(Panel):
     def filter_changed(self, *args: Any) -> None:
         if not self.ready:
             return
-        problem = self.preview_problem(len(self.plan.rows))
+        problem = self.preview_problem(len(self.plan.rows)) if self.plan.work else ""
         self.apply_button.setEnabled(bool(self.plan.work) and not self.problem and not problem)
         if self.glyphs:
             self.count.setText(self.status_text(self.plan, problem))
@@ -338,8 +338,10 @@ class ComponentPanel(Panel):
             plan, problem = self.make_plan(self.package, self.glyphs, self.facts)
         self.plan, self.problem, self.shown = plan, problem, fingerprint(plan)
         self.fill(plan)
-        preview_problem = self.preview_problem(len(plan.rows))
-        self.apply_button.setEnabled(bool(plan.work) and not problem and not preview_problem)
+        preview_problem = self.preview_problem(len(plan.rows)) if plan.work else ""
+        self.apply_button.setEnabled(
+            bool(plan.work) and not problem and not preview_problem
+        )
         self.count.setText(self.status_text(plan, preview_problem) if self.glyphs else "")
 
     def status_text(self, plan: Any, preview_problem: str = "") -> str:

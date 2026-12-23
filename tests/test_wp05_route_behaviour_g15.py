@@ -1632,3 +1632,53 @@ def test_explicit_fly_app_paths_have_no_private_names() -> None:
                 and parts[0] == "ap"
             ):
                 assert all(not part.startswith("_") for part in parts), (path, parts)
+
+
+def test_align_skips_attached_and_rechecks_before_history(
+    world: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seed(world)
+    layer = world.layer("A")
+    mark = Shape(world, base="acute", dx=200, dy=50)
+    free = Shape(world, base="acute", dx=50)
+    layer._shapes = [mark, free]
+    for shape in layer.shapes:
+        shape.selected, shape.contentLocked = True, False
+        shape.boundingBox = Rect(0, 0, 40, 20)
+    module = load()
+    attached = {mark.id}
+    monkeypatch.setattr(
+        module["scripting"], "attached_component_ids", lambda *args: attached
+    )
+    panel = module["main"]()
+    panel.reference_box.setCurrentIndex(1)
+    panel.target_value.setValue(150)
+    assert any(
+        "Attached by anchors: move the anchor instead." in r
+        for r in panel.table.row_texts()
+    )
+    attached.clear()
+    press(panel)
+    assert not world.history()
+    assert "Preview again" in panel.status.text
+    attached.update((mark.id, free.id))
+    press(panel)
+    assert not world.history()
+    assert not panel.apply_button.enabled
+    assert (
+        panel.status.text
+        == "All components are attached by anchors. Move the anchors instead."
+    )
+    attached.remove(free.id)
+    panel.refresh()
+    press(panel)
+    assert mark.transform.values[-2:] == (200, 50)
+    assert free.transform.values[-2:] == (150, 0)
+    one_step(world, "Align And Distribute", ["A/Light"], ["A"])
+    free.selected = False
+    panel.refresh()
+    assert not panel.apply_button.enabled
+    assert (
+        panel.status.text
+        == "All components are attached by anchors. Move the anchors instead."
+    )
