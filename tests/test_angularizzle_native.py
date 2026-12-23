@@ -103,7 +103,7 @@ class Contour:
 
 class Shape:
     def __init__(self, contours=(), component=False):
-        self.id, self.contours = identity(), list(contours)
+        self.id, self._contours = identity(), list(contours)
         self.isComponent = component
         self.isComposite = component
         self.shapeData = NS(
@@ -119,6 +119,15 @@ class Shape:
         self.opacity, self.excluded, self.contentLocked = 1.0, False, False
         self.pen, self.brush = "pen", "brush"
         self.fail_clone = False
+
+    @property
+    def contours(self):
+        if self.isComponent:
+            for contour in self._contours:
+                contour.id = identity()
+                for node in contour.nodes():
+                    node.id = identity()
+        return self._contours
 
     def clone(self):
         if self.fail_clone:
@@ -238,7 +247,9 @@ def host():
         flWorkspace=NS(instance=lambda: workspace),
         flPackage=lambda p: p,
         CurrentFont=lambda: font,
-        flNode=Node,
+        flNode=lambda point, nodeType: Node(
+            Point(round(point.x()), round(point.y())), nodeType=nodeType
+        ),
         flContour=Contour,
         flShape=Shape,
         flItems=lambda: NS(notifyChangesApplied=lambda *args: events.append(args)),
@@ -311,6 +322,95 @@ def test_capture_process_repeat_cancel_preserves_components_raw_and_metadata(hos
     assert host.layer.note == "layer note" and host.layer.lib == {"nested": [1, True]}
     assert host.layer.shapes[1] is component and host.layer.mark == 280
     assert len([e for e in host.events if e != "update"]) == 3
+
+
+def test_rounded_preview_uses_stored_nodes_and_resamples_the_opening_outline(host):
+    shape = host.layer.shapes[0]
+    shape.transform = Transform(-10, 20, 2.5)
+    shape.contours[0].nodes()[0].position = Point(0.5, -0.5)
+    session = Session(host.backend)
+    opening = session.source.layers[0]
+    for step, count in (("90", 24), ("150", 16)):
+        assert session.process(step, True)
+        stored = host.layer.shapes[0].contours[0].nodes()
+        preview = session.current[opening.key].paths[0].segments
+        assert len(preview) == len(stored) == count
+        assert [s.points[0] for s in preview] == [
+            (n.position.x() * 2.5 - 10, n.position.y() * 2.5 + 20) for n in stored
+        ]
+    assert session.cancel()
+    assert session.current[opening.key].paths == opening.paths
+    point = host.layer.shapes[0].contours[0].nodes()[0].position
+    assert (point.x(), point.y()) == (0.5, -0.5)
+
+
+def test_cancel_restores_raw_nodes_even_when_last_preview_matches_opening_paths(host):
+    host.layer.shapes[0].contours[0].nodes()[0].nodeState = 0x3009
+    session = Session(host.backend)
+    assert session.process("50", True) and session.process("250", True)
+    assert session.cancel()
+    assert host.layer.shapes[0].contours[0].nodes()[0].nodeState == 0x3009
+
+
+def test_component_only_preview_changes_mark_despite_regenerated_ids(host):
+    component = Shape([square()], component=True)
+    host.layer.shapes = [component]
+    session = Session(host.backend)
+    assert session.process("80", True)
+    assert not session.current[session.source.layers[0].key].paths
+    assert host.layer.mark == 280 and host.layer.shapes == [component]
+    assert session.cancel()
+
+
+@pytest.mark.parametrize("linked", [False, True])
+def test_component_coordinates_still_verified_after_publication(host, linked):
+    component = Shape([square()], component=True)
+    host.layer.shapes = [component]
+    if linked:
+        host.layer.metricsLeft = "=H"
+    session = Session(host.backend)
+
+    def corrupt():
+        component.contours[0].nodes()[0].position = Point(0.125, 0)
+
+    host.native.UpdateAll = corrupt
+    with pytest.raises(NativeAdapterError, match="verification"):
+        session.process("80", True)
+
+
+@pytest.mark.parametrize("damage", ["position", "closed"])
+def test_staging_rejects_excess_local_rounding_or_topology_changes(host, damage):
+    host.layer.shapes[0].transform = Transform(scale=0.25)
+    session = Session(host.backend)
+
+    def corrupt(nodes, closed):
+        if damage == "position":
+            nodes[0].position = Point(0.501, 0)
+        return Contour(nodes, closed=closed and damage != "closed")
+
+    host.native.flContour = corrupt
+    with pytest.raises(ValueError, match="staged geometry"):
+        session.process("20", True)
+    assert not host.layer.events
+
+
+@pytest.mark.parametrize("damage", ["node id", "contour id", "position"])
+def test_post_write_requires_exact_staged_outline(host, damage):
+    session = Session(host.backend)
+
+    def corrupt():
+        contour = host.layer.shapes[0].contours[0]
+        node = contour.nodes()[0]
+        if damage == "node id":
+            node.id = identity()
+        elif damage == "contour id":
+            contour.id = identity()
+        else:
+            node.position = Point(0.125, 0)
+
+    host.native.UpdateAll = corrupt
+    with pytest.raises(NativeAdapterError, match="verification"):
+        session.process("80", True)
 
 
 def test_native_capture_has_separate_selected_input_and_first_master_target(host):
@@ -763,7 +863,7 @@ def test_bad_native_construction_cannot_reach_history(host, failure):
 
         def clone():
             value = original()
-            value.contours = []
+            value.contours.clear()
             return value
 
         host.layer.shapes[0].clone = clone
@@ -1001,6 +1101,8 @@ def test_linked_apply_repeat_and_cancel_preserve_fences(host):
     opening = positions()
     assert opening == (268, 290, 868)
     assert session.process("100", True)
+    preview = session.current[session.source.layers[0].key]
+    assert preview.paths[0].segments[0].points[0] == (268, 0)
     first = positions()
     assert session.process("50", True)
     second = positions()

@@ -10,6 +10,7 @@ from math import isfinite
 from typing import Any
 
 from fontlabapp.contours.angularizzle.model import Path, Segment, _check_deadline
+from fontlabapp.core.outline import _within_node_rounding
 
 MATRIX = ("m11", "m12", "m13", "m21", "m22", "m23", "m31", "m32", "m33")
 
@@ -45,6 +46,8 @@ def frozen(value: Any, deadline: float) -> Any:
 
 def shape_record(shape: Any, deadline: float) -> tuple:
     data = shape.shapeData
+    # FontLab rebuilds a component's derived contours even on a mark change.
+    derived = bool(shape.isComponent)
     contours = []
     for contour in shape.contours:
         _check_deadline(deadline)
@@ -53,7 +56,7 @@ def shape_record(shape: Any, deadline: float) -> tuple:
             _check_deadline(deadline)
             nodes.append(
                 (
-                    int(node.id),
+                    None if derived else int(node.id),
                     number(node.position.x()),
                     number(node.position.y()),
                     int(node.nodeState),
@@ -61,21 +64,20 @@ def shape_record(shape: Any, deadline: float) -> tuple:
                 )
             )
         contours.append(
-            (int(contour.id), bool(contour.closed), bool(contour.isTT), tuple(nodes))
+            (
+                None if derived else int(contour.id),
+                bool(contour.closed),
+                bool(contour.isTT),
+                tuple(nodes),
+            )
         )
-    component = (
-        (str(data.componentGlyph), str(data.componentLayer))
-        if shape.isComponent
-        else ()
-    )
+    component = (str(data.componentGlyph), str(data.componentLayer)) if derived else ()
     return (
         int(shape.id),
         int(data.id),
-        bool(shape.isComponent),
+        derived,
         bool(shape.isComposite),
-        matrix(
-            shape.transform, editable=not shape.isComponent and bool(shape.contours)
-        ),
+        matrix(shape.transform, editable=not derived and bool(contours)),
         bool(shape.active),
         bool(shape.selected),
         number(shape.opacity),
@@ -95,9 +97,14 @@ def fixed_fields(record: tuple) -> tuple:
     shapes = []
     for shape in record[-1]:
         transform = shape[4]
-        contours = tuple(
-            (*contour[:3], tuple((n[0], n[3], n[4]) for n in contour[3]))
-            for contour in shape[-1]
+        # linked_metrics checks component placement but skips derived contours.
+        contours = (
+            shape[-1]
+            if shape[2]
+            else tuple(
+                (*contour[:3], tuple((n[0], n[3], n[4]) for n in contour[3]))
+                for contour in shape[-1]
+            )
         )
         # The link may change m31 (x translation) and advanceWidth.
         shapes.append(
@@ -105,6 +112,33 @@ def fixed_fields(record: tuple) -> tuple:
         )
     pins = tuple((identity, name, y) for identity, name, _, y in record[-2])
     return (*record[:4], *record[5:-2], pins, tuple(shapes))
+
+
+def _rounded_paths_match(
+    planned: tuple[Path, ...],
+    staged: tuple[Path, ...],
+    owners: tuple[int, ...],
+    shapes: list,
+    deadline: float,
+) -> bool:
+    """Map glyph-space differences back through each owner's linear transform."""
+    if len(planned) != len(staged):
+        return False
+    for want, got, owner in zip(planned, staged, owners, strict=True):
+        _check_deadline(deadline)
+        if want.closed != got.closed or len(want.segments) != len(got.segments):
+            return False
+        inverse = shapes[owner].transform.inverted()
+        a, b, c, d = inverse.m11(), inverse.m12(), inverse.m21(), inverse.m22()
+        for left, right in zip(want.segments, got.segments, strict=True):
+            _check_deadline(deadline)
+            if left.move != right.move or len(left.points) != len(right.points):
+                return False
+            for (x, y), (u, v) in zip(left.points, right.points, strict=True):
+                dx, dy = u - x, v - y
+                if not _within_node_rounding(a * dx + c * dy, b * dx + d * dy):
+                    return False
+    return True
 
 
 def read_layer(

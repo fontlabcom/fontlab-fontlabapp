@@ -247,6 +247,26 @@ def test_angular_preview_never_writes_and_process_restore_are_explicit(opened):
         panel.close()
 
 
+def test_angular_table_replaces_preview_counts_on_process_and_restore(opened):
+    from test_angularizzle_session import OwnedBackend, layer
+
+    app = opened()
+    app.tool.preview = None
+    module = importlib.import_module("fontlabapp.studios.shape_generators.angular")
+    backend = OwnedBackend((layer(),))
+    backend.source = replace(backend.source, inputs=(replace(layer(), paths=()),))
+    panel = module.AngularPanel(app.tool, backend=backend, preferences={})
+    try:
+        panel.preview_plan()
+        panel.apply()
+        panel.discard()
+        assert str(panel.grid.model.index(0, 3).data()) == "0"
+        panel.cancel()
+        assert str(panel.grid.model.index(0, 3).data()) == "1"
+    finally:
+        panel.close()
+
+
 def test_angular_settings_and_partial_owner_cleanup(opened, monkeypatch):
     from test_angularizzle_session import OwnedBackend, layer
 

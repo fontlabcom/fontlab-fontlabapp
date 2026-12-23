@@ -6,6 +6,7 @@ from typing import Any
 
 from fontlabapp.contours.angularizzle._native_records import clone_shape, frozen, matrix
 from fontlabapp.contours.raise_ascender.model import Point, Step, check, number
+from fontlabapp.core.outline import _within_node_rounding
 
 
 def read(
@@ -149,20 +150,24 @@ def prepare(layer: Any, step: Step, shapes: tuple, qt: Any, deadline: float) -> 
             inverse, invertible = inverse
             if not invertible:
                 raise ValueError("A staged transform became singular.")
-        expected = iter(after)
+        expected = iter(zip(before, after, strict=True))
         for contour in clone.contours:
             check(deadline)
             for node in contour.nodes():
                 check(deadline)
-                point = next(expected)
+                previous, point = next(expected)
+                if previous == point:
+                    continue
                 local = inverse.map(qt.QtCore.QPointF(point.x, point.y))
                 flags, name = node.nodeState, node.name
                 node.position = (number(local.x()), number(local.y()))
                 node.nodeState, node.name = flags, name
-                actual = clone.transform.map(node.position)
-                if (actual.x(), actual.y()) != (point.x, point.y):
+                actual = node.position
+                if not _within_node_rounding(
+                    actual.x() - local.x(), actual.y() - local.y()
+                ):
                     raise ValueError(
-                        "Native coordinate setter cannot represent the exact requested point."
+                        "Native coordinate setter moved a node beyond rounding tolerance."
                     )
         updated[index] = clone
         jobs.append((index, shape, clone))

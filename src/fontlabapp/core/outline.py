@@ -20,6 +20,12 @@ from fontlabapp import _native
 from fontlabapp.core import scripting
 
 
+def _within_node_rounding(dx: float, dy: float) -> bool:
+    """FontLab rounds each shape-local coordinate independently on storage."""
+    limit = 0.5 + 1e-9
+    return abs(dx) <= limit and abs(dy) <= limit
+
+
 def merged_copy(shape: Any, *, fontgate: Any = None) -> Any:
     """A detached ``fgShape`` copy of ``shape`` with overlaps removed (no write)."""
     module = fontgate if fontgate is not None else _native("fontgate")

@@ -112,7 +112,7 @@ class AngularPanel(services.lifecycle.Owned):
             self.grid.row_selected,
             lambda name, layer: self.run(lambda: self.chosen(name, layer)),
         )
-        self.opening_rows()
+        self._show_counts()
         if self.targets and tool.preview is not None:
             name, layer = next(iter(self.targets.values()))
             self.chosen(name, layer)
@@ -170,12 +170,18 @@ class AngularPanel(services.lifecycle.Owned):
     def discard(self) -> None:
         self.accepted = None
         self.baseline = self.values()
-        self.opening_rows()
+        self._show_counts()
 
-    def opening_rows(self) -> None:
+    def _show_counts(self, preview: tuple | None = None) -> None:
+        rows = self.session.current.values() if preview is None else preview
+        after = {row.key: len(row.paths) for row in rows}
+        show_after = preview is not None or self.session.processed
         self.grid.set_rows(
             [
-                (*self.targets.get(row.key, (row.key, None)), (len(row.paths), ""))
+                (
+                    *self.targets.get(row.key, (row.key, None)),
+                    (len(row.paths), after[row.key] if show_after else ""),
+                )
                 for row in self.session.source.layers
             ]
         )
@@ -191,16 +197,7 @@ class AngularPanel(services.lifecycle.Owned):
         trial = services.angular_session.Session(backend)
         trial.current = dict(self.session.current)
         trial.process(*self.values())
-        original = {row.key: row for row in self.session.source.layers}
-        self.grid.set_rows(
-            [
-                (
-                    *self.targets.get(row.key, (row.key, None)),
-                    (len(original[row.key].paths), len(row.paths)),
-                )
-                for row in backend.after
-            ]
-        )
+        self._show_counts(backend.after)
         self.accepted = self.values()
         bound = getattr(self.session.backend, "_bound", {})
         note = links.preview(
@@ -229,6 +226,7 @@ class AngularPanel(services.lifecycle.Owned):
             raise ValueError("Preview before Process.")
         self.accepted = None
         self.session.process(*self.values())
+        self._show_counts()
         prefs = services.angular_settings
         self.preferences[prefs.PLANE], self.preferences[prefs.CHECK] = self.values()
         if self.settings is not None:
@@ -253,6 +251,7 @@ class AngularPanel(services.lifecycle.Owned):
     def cancel(self) -> None:
         self.tool.shell.package()
         self.session.cancel()
+        self._show_counts()
         self.accepted = None
         if self.tool.preview is not None:
             self.tool.preview.refresh()

@@ -68,7 +68,10 @@ def prepare(
     deadline: float,
 ) -> tuple:
     """Keep each output on its original owner, refusing ambiguous cross-layer groups."""
-    if before.paths == after.paths and not (bound.opening and bound.backed_up):
+    # Equal coordinates can still hide replaced node names and raw flags.
+    if before.paths == after.paths and not (
+        bound.backed_up and (restore or bound.opening)
+    ):
         return ()
     own = bound.originals or [
         (i, s)

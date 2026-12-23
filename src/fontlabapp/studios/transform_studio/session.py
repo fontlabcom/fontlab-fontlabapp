@@ -349,12 +349,25 @@ class Studio:
             self.say(f"{app}: {error}")
             return False
 
+        rounding_errors = []
+
         def mutate() -> None:
-            for row, layer in zip(pending, layers):
-                native.write(layer, row.steps)
+            for index, (row, layer) in enumerate(zip(pending, layers)):
+                steps = row.steps
+                native.write(layer, steps)
+                if any(s[0] == "node" or (s[0] == "shape" and s[3]) for s in steps):
+                    stored = geometry._stored_plan(
+                        expected[index], native.snapshot(layer), steps
+                    )
+                    if stored is None:
+                        rounding_errors.append(
+                            f"{row.glyph} ({row.master}): a node exceeds rounding tolerance"
+                        )
+                    else:
+                        expected[index] = stored
 
         def read_back() -> list[str]:
-            problems = []
+            problems = list(rounding_errors)
             for row, layer, want in zip(pending, layers, expected):
                 problems += geometry.verify(
                     f"{row.glyph} ({row.master})",
