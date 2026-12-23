@@ -148,16 +148,17 @@ def owned():
 
 @pytest.mark.parametrize("mode", ["scale", "shift", "replace"])
 @pytest.mark.parametrize("layer", ["Regular", "mask.Regular"])
-def test_run_when_separate_mask_or_foreground_locked_then_no_write(monkeypatch, mode, layer):
+def test_run_when_separate_mask_or_foreground_locked_then_named_refusal(monkeypatch, mode, layer):
     from fontlabapp.masters.background.model import run
 
     h = owned()
     for node in h.selection.occurrences[0].layer.shapes[0].contours[0].nodes():
         node.selected = True
         node.nodeState |= 0x20
-    h.glyphs[1 if mode == "replace" else 0].findLayer(layer).isLocked = True
+    h.font.glyphs = h.font.glyphs[:1]
+    h.glyphs[0].findLayer(layer).isLocked = True
     monkeypatch.setattr("fontlabapp.masters.background.native.Backend", lambda: h.backend)
-    with pytest.raises(ValueError, match="locked"):
+    with pytest.raises(ValueError, match=r"a \(Regular\).*locked"):
         run(mode, 50)
     assert not h.events
 
@@ -309,7 +310,6 @@ def test_replacement_creates_missing_mask_and_restores_foreground_visibility_act
         "missing-master",
         "mask-selected",
         "foreign-mask",
-        "automatic-mask",
         "ps-hints",
         "tt-hints",
         "tt-program",
@@ -336,8 +336,6 @@ def test_full_domain_guard_failures_never_publish_a_partial_subset(problem):
         h.selection.occurrences[0].layer.isMaskLayer = True
     elif problem == "foreign-mask":
         mask.glyph = NS(id=999)
-    elif problem == "automatic-mask":
-        mask.autoLayer = True
     elif problem == "ps-hints":
         mask.guidelines = [NS(id=13, isHint=True)]
     elif problem == "tt-hints":
@@ -538,3 +536,91 @@ def test_component_original_builder_is_retained_before_detachment():
     h.backend.apply(h.backend.capture("shift"), Transform("shift", 3))
     items = next(e[1][1] for e in h.events if e[0] == "notify")
     assert items[:3] == [old, old.shapeData, builder] and items[-1] is h.glyphs[0]
+
+
+def batch():
+    h = owned()
+    for node in h.selection.occurrences[0].layer.shapes[0].contours[0].nodes():
+        node.selected = True
+        node.nodeState |= 0x20
+    b = h.glyphs[1]
+    h.selection.occurrences += (
+        NS(glyph=b, layer=b.findLayer("Regular"), block_id=1, index=1),
+    )
+    return h
+
+
+@pytest.mark.parametrize("mode", ["scale", "shift", "replace"])
+@pytest.mark.parametrize("layer", ["Regular", "mask.Regular"])
+@pytest.mark.parametrize("flag,reason", [("isLocked", "locked"), ("autoLayer", "automatic")])
+def test_mixed_targets_skip_protected_once_and_publish_one_batch(mode, layer, flag, reason):
+    h = batch()
+    a, b = h.glyphs
+    setattr(a.findLayer(layer), flag, True)
+    h.selection.occurrences += h.selection.occurrences[:1]
+    before = tuple(a.findLayer("mask.Regular").shapes)
+    source = h.backend.capture(mode)
+    assert source.skipped == (f"a (Regular) — {reason}",)
+    operation = None if mode == "replace" else Transform(mode, 50)
+    result = h.backend.apply(source, operation)
+    assert result["skipped_count"] == result["changed"] == 1
+    assert source.skipped[0] in result["skip_note"]
+    assert tuple(a.findLayer("mask.Regular").shapes) == before
+    (notified,) = [args[1] for kind, args in h.events if kind == "notify"]
+    assert b in notified and a not in notified and not a.events
+
+
+@pytest.mark.parametrize("mode", ["scale", "shift", "replace"])
+def test_all_protected_targets_no_history_and_named_reasons(mode):
+    h = batch()
+    h.glyphs[0].findLayer("Regular").isLocked = True
+    h.glyphs[1].findLayer("Regular").autoLayer = True
+    operation = None if mode == "replace" else Transform(mode, 50)
+    result = h.backend.apply(h.backend.capture(mode), operation)
+    assert result["changed"] == 0 and result["skipped_count"] == 2
+    assert result["skipped"] == ("a (Regular) — locked", "b (Regular) — automatic")
+    assert not h.events and all(not glyph.events for glyph in h.glyphs)
+
+
+def test_failed_batch_notification_restores_both_masks_and_dates():
+    from fontlabapp.masters.background.transaction import BackgroundWriteError
+
+    h = batch()
+    masks = [g.findLayer("mask.Regular") for g in h.glyphs]
+    before = [tuple(mask.shapes) for mask in masks]
+
+    def fail(*args):
+        raise RuntimeError("notification failed")
+
+    h.native.flItems = lambda: NS(notifyChangesApplied=fail)
+    with pytest.raises(BackgroundWriteError):
+        h.backend.apply(h.backend.capture("shift"), Transform("shift", 12))
+    assert [tuple(mask.shapes) for mask in masks] == before
+    assert all(g.lastModified == "old date" for g in h.glyphs)
+
+
+def test_batch_outside_canvas_undo_scope_never_starts_history(monkeypatch):
+    from fontlabapp.core import edit_guards
+
+    h = batch()
+    monkeypatch.setattr(edit_guards, "canvas_glyphs", lambda native: {(10, "a")})
+    with pytest.raises(ValueError, match="Font window"):
+        h.backend.apply(h.backend.capture("shift"), Transform("shift", 12))
+    assert not h.events and all(not g.events for g in h.glyphs)
+
+
+@pytest.mark.parametrize("locked", ["Regular", "Bold"])
+def test_shared_mask_skips_each_owner_once_even_if_only_one_locked(locked):
+    h = owned()
+    glyph = h.glyphs[0]
+    bold = h.Layer("Bold")
+    glyph.layers.append(bold)
+    bold.glyph = glyph
+    bold.getMaskLayer = glyph.findLayer("Regular").getMaskLayer
+    glyph.findLayer(locked).isLocked = True
+    h.selection.occurrences += (NS(glyph=glyph, layer=bold, block_id=1, index=1),) * 2
+    source = h.backend.capture("shift")
+    result = h.backend.apply(source, Transform("shift", 10))
+    assert result["skipped_count"] == 2 and result["changed"] == 0
+    assert "a (Regular)" in result["skip_note"] and "a (Bold)" in result["skip_note"]
+    assert not h.events

@@ -7,9 +7,27 @@ Replacement copies selected whole paths to first-layer and all-font current-
 master backgrounds. See NOTICE. Native installed/history qualification pending.
 """
 
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from math import isfinite
 from typing import Any
+
+from fontlabapp import _native
+
+
+def skip_note(skipped: Sequence[str]) -> str:
+    """Keep long lists out of the panel while retaining each reason in results."""
+    if not skipped:
+        return ""
+    shown = ", ".join(skipped[:3])
+    return f"Skipped {len(skipped)}: {shown}" + (" …" if len(skipped) > 3 else "")
+
+
+def skip_status(skipped: Sequence[str]) -> dict:
+    """Preserve the existing result for a complete operation."""
+    if not skipped:
+        return {}
+    return dict(skipped=tuple(skipped), skipped_count=len(skipped), skip_note=skip_note(skipped))
 
 
 def numeric(value: Any) -> float:
@@ -66,19 +84,31 @@ def selected_paths(paths: tuple[tuple[bool, ...], ...]) -> tuple[int, ...]:
     return tuple(i for i, nodes in enumerate(paths) if all(nodes))
 
 
-def run(mode: str, value: Any = None) -> dict:
+def run(
+    mode: str, value: Any = None, *, confirm: Callable[[Any], bool] | None = None
+) -> dict:
     """Capture, stage, recheck and apply a complete operation through native App."""
     from fontlabapp.masters.background.native import Backend
 
     operation = None if mode == "replace" else Transform(mode, numeric(value))
     backend = Backend()
-    return backend.apply(backend.capture(mode), operation)
+    source = backend.capture(mode)
+    if confirm is not None and not confirm(source):
+        return {"changed": 0, "mode": mode, **skip_status(source.skipped)}
+    return backend.apply(source, operation)
 
 
 def show(mode: str) -> Any:
     """Open complete numeric controls, or run the original immediate replacement."""
     if mode == "replace":
-        return run(mode)
+        result = run(mode)
+        if note := result.get("skip_note"):
+            message = f"Changed {result['changed']} backgrounds. {note}"
+            try:
+                _native("fontlab").MainWindow().statusBar().showMessage(message)
+            except (AttributeError, RuntimeError):
+                print(message)
+        return result
     if mode not in ("scale", "shift"):
         raise ValueError("Unknown background operation.")
     from fontlabapp.masters.background.ui import show_dialog

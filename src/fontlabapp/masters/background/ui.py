@@ -26,10 +26,11 @@ def dialog_type(mode: str) -> type:
             self.key = "background-" + mode
             self._connections = []
             self.last_result = None
+            self.preview = None
             self.setWindowTitle(
                 "Scale background" if mode == "scale" else "Shift background"
             )
-            self.setFixedSize(480, 150 if mode == "shift" else 125)
+            self.setFixedSize(480, 220 if mode == "shift" else 195)
             root = gui.QVBoxLayout(self)
             root.addWidget(
                 gui.QLabel(
@@ -55,11 +56,32 @@ def dialog_type(mode: str) -> type:
             connect_guarded(self, self.button.clicked, self.apply)
             self._completion_lifetime = install(self, self.key)
 
+        def confirm(self, source: Any) -> bool:
+            if self.preview is not None and self.preview != source.fingerprint:
+                self.preview = None
+                raise ValueError("The selection or backgrounds changed. Check them and try again.")
+            if not source.skipped:
+                return True
+            note = background_tools.skip_note(source.skipped)
+            if not source.targets:
+                self.preview = None
+                self.status.setText(f"Nothing to change. {note}")
+                return False
+            if self.preview == source.fingerprint:
+                self.preview = None
+                return True
+            self.preview = source.fingerprint
+            self.status.setText(f"{note}. Click again to {mode} the remaining backgrounds.")
+            return False
+
         def apply(self, *args: Any) -> None:
             self.last_result = background_tools.run(
-                self.mode, value(self.input, "text")
+                self.mode, value(self.input, "text"), confirm=self.confirm
             )
-            self.close()
+            if self.preview is None and self.last_result.get("skipped") and not self.last_result.get("changed"):
+                self.status.setText(f"Nothing changed. {self.last_result['skip_note']}")
+            elif self.preview is None:
+                self.close()
 
         def closeEvent(self, event: Any) -> None:
             close_script_dialog(self, event, self.key)

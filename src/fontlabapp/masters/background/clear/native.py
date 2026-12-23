@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Remove original background objects after whole-font mapping preflight.
 
-No payload reconstruction or rollback is attempted. A native failure after an
-attempted write is finalized once and diagnosed for the user's native Undo.
+Retain original layer order and embedded shapes for recovery. A failed
+write is finalized once, with any recovery failures reported alongside it.
 Native full-font history, metadata and reopen qualification remains separate.
 """
 
@@ -15,11 +15,8 @@ import fontlabapp.core.edit_guards as edit_guards
 import fontlabapp.masters.background.mask as masks
 from fontlabapp import _native
 from fontlabapp.glyphs.catalog.native import _context, _stamp
-from fontlabapp.masters.background.clear.model import (
-    Snapshot,
-    plan,
-    automatic_dependants,
-)
+from fontlabapp.masters.background.clear.model import Snapshot, eligible
+from fontlabapp.masters.background.model import skip_status
 from fontlabapp.masters.background.clear.capture import check, read
 from fontlabapp.core.scripting import current_package
 
@@ -62,7 +59,7 @@ class PartialWriteError(RuntimeError):
         self.attempted, self.removed = attempted, removed
         super().__init__(
             f"Background clearing failed after {attempted} attempts, "
-            f"{removed} confirmed removals. Use Undo to inspect/recover. "
+            f"{removed} confirmed removals. Recovery attempted. Check backgrounds and Undo history. "
             + "; ".join(errors)
         )
 
@@ -110,34 +107,21 @@ class Backend:
         deadline = monotonic() + 2
         if self.capture(deadline=deadline) != source:
             raise ValueError("Background table is stale; refresh before clearing.")
-        removals = plan(source, masters, deadline)
+        removals, skipped = eligible(source, masters, deadline)
+        report = skip_status(skipped)
         check(deadline)
         if not removals:
-            return {"backgrounds": 0, "glyphs": 0, "layers": 0, **status}
-        by_id = {row.identity: row for row in source.layers}
+            if len(skipped) == 1:
+                raise ValueError(report["skip_note"])
+            return {"backgrounds": 0, "glyphs": 0, "layers": 0, **status, **report}
         resolved = {fact[1]: fact[5] for fact in source.glyphs}
         for item in removals:
-            for identity in item.foreground_ids:
-                if by_id[identity].locked:
-                    raise ValueError(
-                        f"Layer '{by_id[identity].name}' of "
-                        f"'{item.glyph}' is locked; unlock it to clear its background."
-                    )
             if item.mask_id is None:
                 continue
-            if by_id[item.mask_id].locked:
-                raise ValueError(
-                    "A locked background has an unobservable active pointer; clearing is unsupported."
-                )
             if resolved[item.glyph_id] == item.mask_id:
                 raise ValueError(
                     "An active background cannot be removed while preserving the active layer."
                 )
-        targets = {item.glyph for item in removals}
-        if automatic_dependants(source, targets, deadline):
-            raise ValueError(
-                "Automatic layers or dependants require separate native qualification."
-            )
         native = _native("fontlab")
         package = current_package()
         glyphs, layers = {}, {}
@@ -180,7 +164,7 @@ class Backend:
         result = self._remove(
             work, foregrounds, owners, objects, notifier, stamp, deadline, expected
         )
-        return {**result, **status}
+        return {**result, **status, **report}
 
     @staticmethod
     def _remove(
@@ -200,7 +184,15 @@ class Backend:
         expected = (
             expected_survivors(work, owners, deadline) if expected is None else expected
         )
+        originals, views = {}, []
         try:
+            for identity, glyph in owners.items():
+                check(deadline)
+                originals[identity] = (list(glyph.layers), glyph.lastModified)
+            for _, mask in work:
+                check(deadline)
+                if masks.is_view(mask):
+                    views.append((mask, list(mask.shapes)))
             for glyph, mask in work:
                 check(deadline)
                 attempted += 1
@@ -228,15 +220,28 @@ class Backend:
                         glyph.lastModified = stamp
                     except BaseException as error:
                         failures.append(("Pre-notification date: ", error))
+                recovered = bool(failures)
+                if recovered:
+                    _restore(owners, originals, views, failures)
                 try:
                     notifier.notifyChangesApplied("Clear backgrounds", objects)
                 except BaseException as error:
                     failures.append(("Final notification: ", error))
-                for glyph in owners.values():
+                for identity, glyph in owners.items():
                     try:
-                        glyph.lastModified = stamp
+                        glyph.lastModified = originals[identity][1] if failures else stamp
                     except BaseException as error:
                         failures.append(("Post-notification date: ", error))
+                if failures and not recovered:
+                    _restore(owners, originals, views, failures)
+                if failures:
+                    for identity, glyph in owners.items():
+                        try:
+                            original = originals[identity][1]
+                            if glyph.lastModified != original:
+                                glyph.lastModified = original
+                        except BaseException as error:
+                            failures.append(("Date recovery: ", error))
         for _, error in failures:
             if not isinstance(error, Exception):
                 if attempted:
@@ -245,7 +250,7 @@ class Backend:
                             error.add_note(f"{phase}{type(other).__name__}: {other}")
                     error.add_note(
                         f"Background clearing interrupted after {attempted} attempts, "
-                        f"{removed} confirmed removals. Use Undo to inspect/recover."
+                        f"{removed} confirmed removals. Recovery attempted. Check backgrounds and Undo history."
                     )
                 raise error
         errors = [phase + str(error) for phase, error in failures]
@@ -260,3 +265,27 @@ class Backend:
             "glyphs": len(owners),
             "layers": len(foregrounds),
         }
+
+
+def _restore(owners: dict, originals: dict, views: list, failures: list) -> None:
+    """Restore the actual objects, including a removal that mutated before raising."""
+    for view, shapes in reversed(views):
+        try:
+            # Assigning owner.mask would overwrite a separate mask on an empty view.
+            if not view.shapes:
+                for shape in shapes:
+                    view.addShape(shape)
+            if [s.id for s in view.shapes] != [s.id for s in shapes]:
+                raise RuntimeError("Embedded mask shape identity or order changed.")
+        except BaseException as error:
+            failures.append(("Embedded mask recovery: ", error))
+    for identity, glyph in owners.items():
+        try:
+            layers = originals[identity][0]
+            before = [layer.id for layer in layers]
+            if [layer.id for layer in glyph.layers] != before:
+                glyph.setLayers(layers)
+                if [layer.id for layer in glyph.layers] != before:
+                    raise RuntimeError("Layer identity or order changed.")
+        except BaseException as error:
+            failures.append(("Separate mask recovery: ", error))

@@ -50,9 +50,9 @@ def test_attempted_batch_aggregates_all_errors_and_notifies_exactly_once(
     with pytest.raises(PartialWriteError) as caught:
         backend.apply(source, False)
     assert caught.value.attempted == caught.value.removed == 1
-    assert mask not in glyph.layers and tuple(glyph.layers) == (body, aux)
-    assert log.count(("notification",)) == 1 and state["sets"] == 2
-    assert log[-3:] == [("date", 1), ("notification",), ("date", 2)]
+    assert tuple(glyph.layers) == (mask, body, aux) and state["date"] == "before"
+    assert log.count(("notification",)) == 1 and state["sets"] >= 2
+    assert log[3:6] == [("date", 1), ("notification",), ("date", 2)]
     for required, enabled in [
         ("pre-date", pre),
         ("notification-error", notify),
@@ -74,6 +74,9 @@ def test_date_failure_on_first_glyph_does_not_skip_other_glyph_stamps_or_notific
             self.id = identity
             self.layers = [S(id=identity * 10)]
             self.count = 0
+
+        def setLayers(self, layers):
+            self.layers = layers
 
         def removeLayer(self, mask):
             self.layers.remove(mask)
@@ -178,3 +181,23 @@ def test_budget_expiry_before_first_remove_never_notifies_or_suggests_undo(monke
             {1: ()},
         )
     assert calls == ["check", "check"] and "Undo" not in str(caught.value)
+
+
+def test_clear_rolls_back_embedded_and_separate_masks_when_remove_mutates_then_raises(monkeypatch):
+    from test_embedded_masks import clear_setup
+
+    backend, glyph, body, mask, aux, log = clear_setup(monkeypatch, both=True)
+    before = tuple(body.embedded)
+    original = glyph.removeLayer
+
+    def fail(target):
+        original(target)
+        raise RuntimeError("after separate removal")
+
+    glyph.removeLayer = fail
+    with pytest.raises(PartialWriteError, match="after separate removal"):
+        backend.apply(backend.capture(), False)
+    assert tuple(body.embedded) == before
+    assert glyph.layers == [mask, body, aux] and mask.glyph is glyph
+    assert glyph.lastModified == "before"
+    assert log.count(("notify", (10, 1))) == 1

@@ -10,6 +10,7 @@ from typing import Any
 
 import fontlabapp.masters.background.mask as masks
 from fontlabapp.contours.angularizzle._native_write import swap
+from fontlabapp.core.edit_guards import require_history_scope
 from fontlabapp.masters.background.records import check
 from fontlabapp.qt.properties import value
 
@@ -78,6 +79,8 @@ def _write(job: Any, deadline: float) -> Any:
 def publish(jobs: tuple, native: Any, qt: Any, deadline: float, label: str) -> None:
     """Keep original component history objects and one final layer/glyph batch."""
     glyphs = {int(j.target.glyph.id): j.target.glyph for j in jobs}
+    require_history_scope(list(glyphs.values()), native=native)
+    dates = {key: glyph.lastModified for key, glyph in glyphs.items()}
     history = []
     for job in jobs:
         for _index, shape, _new in job.replacements:
@@ -97,6 +100,14 @@ def publish(jobs: tuple, native: Any, qt: Any, deadline: float, label: str) -> N
     stamp = qt.QtCore.QDateTime.currentDateTimeUtc()
     errors = []
     attempted = []
+
+    def restore() -> None:
+        for job in reversed(attempted):
+            try:
+                _recover(job)
+            except BaseException as recovery:
+                errors.append(recovery)
+
     try:
         window.setUpdatesEnabled(False)
         for job in jobs:
@@ -107,17 +118,15 @@ def publish(jobs: tuple, native: Any, qt: Any, deadline: float, label: str) -> N
         check(deadline)
     except BaseException as error:  # noqa: BLE001 - retain interruption and recovery errors
         errors.append(error)
-        for job in reversed(attempted):
-            try:
-                _recover(job)
-            except BaseException as recovery:  # noqa: BLE001 - retain recovery failure alongside cause
-                errors.append(recovery)
     finally:
         for glyph in glyphs.values():
             try:
                 glyph.lastModified = stamp
             except BaseException as error:  # noqa: BLE001 - retain interruption and recovery errors
                 errors.append(error)
+        recovered = bool(errors)
+        if recovered:
+            restore()
         try:
             current = layers + [
                 j.created
@@ -142,4 +151,12 @@ def publish(jobs: tuple, native: Any, qt: Any, deadline: float, label: str) -> N
             except BaseException as error:  # noqa: BLE001 - retain interruption and recovery errors
                 errors.append(error)
     if errors:
+        if not recovered:
+            restore()
+        for key, glyph in glyphs.items():
+            try:
+                if glyph.lastModified != dates[key]:
+                    glyph.lastModified = dates[key]
+            except BaseException as recovery:
+                errors.append(recovery)
         raise BackgroundWriteError(errors, bool(attempted)) from errors[0]

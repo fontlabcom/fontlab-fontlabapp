@@ -6,7 +6,18 @@ from typing import Any
 
 import fontlabapp.masters.layers.selection as layers
 from fontlabapp import _native
-from fontlabapp.core.scripting import editable_layer
+from fontlabapp.core.scripting import editable_layer, presented_layer
+
+
+def background_layer(info: Any) -> Any:
+    """Keep protected stored layers for batch filtering, never instances."""
+    layer = presented_layer(info)
+    if layer is not None and not layer.isNull:
+        if str(layer.name).casefold() == "#instance":
+            raise ValueError("The displayed layer is an instance.")
+        if getattr(layer, "isLocked", False) or getattr(layer, "autoLayer", False):
+            return layer
+    return editable_layer(info)
 
 
 def read(deadline: float) -> Any:
@@ -48,7 +59,7 @@ def read(deadline: float) -> Any:
             glyph = info.glyph
             if glyph is None or glyph.isNull:
                 raise ValueError("The first selected glyph is missing.")
-            layer = editable_layer(info)
+            layer = background_layer(info)
             return layers.LayerSelection(
                 context,
                 (layers._occurrence(package, glyph, layer, int(block.id), index),),

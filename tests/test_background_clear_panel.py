@@ -197,3 +197,24 @@ def test_setup_failure_disconnects_controls_before_owned_delete(monkeypatch):
     with pytest.raises(RuntimeError, match="setup failed"):
         module.panel_type(core, gui, False)(None, S(capture=lambda: None))
     assert seen[0].closed and not seen[0].signals.records
+
+
+def test_clear_preview_and_result_report_skipped_names(monkeypatch):
+    from dataclasses import replace
+
+    panel, state = make(monkeypatch)
+    try:
+        extra = Layer(2, "B", 20, "Bold", True, False, False, True, None, embedded=True)
+        state.facts = replace(state.facts, layers=(*state.facts.layers, extra))
+        panel.refresh()
+        assert panel.table.rowCount() == 1 and panel.apply_button.isEnabled()
+        assert "Skipped 1" in panel.status.text() and "B (Bold)" in panel.status.text()
+        panel.backend.apply = lambda *a, **kw: dict(backgrounds=1, layers=1, skip_note="Skipped 1: B (Bold) — automatic")
+        panel.apply_button.click()
+        assert "Removed 1" in panel.status.text() and "Skipped 1" in panel.status.text()
+        state.facts = replace(state.facts, layers=(extra,))
+        panel.refresh()
+        assert not panel.apply_button.isEnabled() and "B (Bold)" in panel.status.text()
+    finally:
+        panel.close()
+        APP.processEvents()
