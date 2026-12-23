@@ -26,6 +26,8 @@ from fontlabapp.components.panel.model import (
     muted,
     readable_palette,
 )
+from fontlabapp.qt.compact import panel_footer, panel_root
+from fontlabapp.qt.help import panel_help
 
 QtCore, QtGui = _native("PythonQt").QtCore, _native("PythonQt").QtGui
 
@@ -68,22 +70,10 @@ class ComponentPanel(QtGui.QDialog):
     # -- layout
     def build(self) -> None:
         """Create every widget before any font data is read."""
-        root = QtGui.QVBoxLayout(self)
-        root.setContentsMargins(20, 18, 20, 16)
-        root.setSpacing(12)
-        heading = QtGui.QLabel(self.TITLE)
-        font = heading.font
-        font.setPointSizeF(font.pointSizeF() * 1.35)
-        font.setBold(True)
-        heading.setFont(font)
-        root.addWidget(heading)
-        self.subtitle = QtGui.QLabel()
-        self.subtitle.setWordWrap(True)
-        self.subtitle.setStyleSheet(f"color: {muted(self)};")
-        root.addWidget(self.subtitle)
+        root, self.subtitle = panel_root(self, muted(self))
         self.form = QtGui.QGridLayout()
-        self.form.setHorizontalSpacing(10)
-        self.form.setVerticalSpacing(8)
+        self.form.setHorizontalSpacing(6)
+        self.form.setVerticalSpacing(4)
         self.form.setColumnStretch(1, 1)
         root.addLayout(self.form)
         self.build_controls()
@@ -101,17 +91,17 @@ class ComponentPanel(QtGui.QDialog):
         self.table.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
         self.table.setMinimumHeight(220)
         root.addWidget(self.table, 1)
-        bar = QtGui.QHBoxLayout()
         self.status = QtGui.QLabel()
         self.status.setStyleSheet(f"color: {muted(self)};")
-        bar.addWidget(self.status, 1)
         self.reload_button = QtGui.QPushButton(self.RELOAD)
         self.close_button = QtGui.QPushButton("Close")
         self.apply_button = QtGui.QPushButton(self.ACTION)
         self.apply_button.setDefault(True)
-        for button in (self.reload_button, self.close_button, self.apply_button):
-            bar.addWidget(button)
-        root.addLayout(bar)
+        footer = panel_footer(
+            self.status, (self.reload_button,), self.apply_button, self.close_button
+        )
+        root.addLayout(footer)
+        panel_help(self)
         self.watch(self.reload_button.clicked, self.reload)
         self.watch(self.close_button.clicked, self.close)
         self.watch(self.apply_button.clicked, self.apply)

@@ -37,6 +37,8 @@ from fontlabapp.core.scripting import (
     current_package,
     names_selected_names,
 )
+from fontlabapp.qt.compact import panel_footer, panel_root
+from fontlabapp.qt.help import panel_help
 
 QtCore, QtGui = _native("PythonQt").QtCore, _native("PythonQt").QtGui
 
@@ -91,22 +93,10 @@ class MetricsPanel(QtGui.QDialog):
         self.setWindowTitle(self.TITLE)
         self.setMinimumWidth(self.MIN_WIDTH)
 
-        root = QtGui.QVBoxLayout(self)
-        root.setContentsMargins(20, 18, 20, 16)
-        root.setSpacing(12)
-        heading = QtGui.QLabel(self.TITLE)
-        font = heading.font
-        font.setPointSizeF(font.pointSizeF() * 1.35)
-        font.setBold(True)
-        heading.setFont(font)
-        root.addWidget(heading)
-        self.subtitle = QtGui.QLabel()
-        self.subtitle.setWordWrap(True)
-        self.subtitle.setStyleSheet(f"color: {muted(self)};")
-        root.addWidget(self.subtitle)
+        root, self.subtitle = panel_root(self, muted(self))
         self.form = QtGui.QGridLayout()
-        self.form.setHorizontalSpacing(10)
-        self.form.setVerticalSpacing(8)
+        self.form.setHorizontalSpacing(6)
+        self.form.setVerticalSpacing(4)
         self.form.setColumnStretch(1, 1)
         root.addLayout(self.form)
         self.scope = QtGui.QComboBox()
@@ -117,27 +107,25 @@ class MetricsPanel(QtGui.QDialog):
         self.table = make_table(["Glyph · master", *self.HEADERS])
         self.allow_auto = QtGui.QCheckBox(ALLOW_AUTO_LABEL)
         self.allow_auto.setVisible(False)
-        footer = QtGui.QHBoxLayout()
         self.status = QtGui.QLabel()
         self.status.setWordWrap(True)
         self.status.setStyleSheet(f"color: {muted(self)};")
-        footer.addWidget(self.status, 1)
         self.selection_button = QtGui.QPushButton("Use selection")
         self.refresh_button = QtGui.QPushButton("Refresh")
         self.close_button = QtGui.QPushButton("Close")
         self.apply_button = QtGui.QPushButton("Apply")
         self.apply_button.setDefault(True)
-        for button in (
-            self.selection_button,
-            self.refresh_button,
-            self.close_button,
+        footer = panel_footer(
+            self.status,
+            (self.selection_button, self.refresh_button),
             self.apply_button,
-        ):
-            footer.addWidget(button)
+            self.close_button,
+        )
         self.build()
         root.addWidget(self.table, 1)
         root.addWidget(self.allow_auto)
         root.addLayout(footer)
+        panel_help(self)
         connect_guarded(
             self, self.allow_auto.toggled, lambda *a: self.override_toggled()
         )

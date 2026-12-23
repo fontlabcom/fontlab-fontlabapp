@@ -17,6 +17,8 @@ from fontlabapp.core.scripting import (
     current_package,
     select_glyphs,
 )
+from fontlabapp.qt.compact import panel_root
+from fontlabapp.qt.help import set_help
 
 QtCore, QtGui = _native("PythonQt").QtCore, _native("PythonQt").QtGui
 
@@ -53,7 +55,7 @@ def snapshot_refresh(method: Any) -> Any:
 
 
 class NamesDialog(QtGui.QDialog):
-    """Share theme, heading, owned signals, selection guards and Close cleanup."""
+    """Share theme, layout, owned signals, selection guards and Close cleanup."""
 
     def __init__(self, parent: Any, title: str, key: str) -> None:
         QtGui.QDialog.__init__(self, parent)
@@ -67,19 +69,7 @@ class NamesDialog(QtGui.QDialog):
         palette.setColor(QtGui.QPalette.Text, palette.color(QtGui.QPalette.WindowText))
         self.setPalette(palette)
         self.setMinimumWidth(480)
-        self.root = QtGui.QVBoxLayout(self)
-        self.root.setContentsMargins(20, 18, 20, 16)
-        self.root.setSpacing(12)
-        heading = QtGui.QLabel(title)
-        font = heading.font
-        font.setPointSizeF(font.pointSizeF() * 1.35)
-        font.setBold(True)
-        heading.setFont(font)
-        self.root.addWidget(heading)
-        self.subtitle = QtGui.QLabel()
-        self.subtitle.setWordWrap(True)
-        self.subtitle.setStyleSheet(f"color: {muted(self)};")
-        self.root.addWidget(self.subtitle)
+        self.root, self.subtitle = panel_root(self, muted(self))
         self._completion_lifetime = install(self, key)
 
     def changeEvent(self, event: Any) -> None:
@@ -100,6 +90,11 @@ class NamesDialog(QtGui.QDialog):
         table.setAlternatingRowColors(True)
         table.setShowGrid(False)
         table.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
+        set_help(
+            table,
+            "Results",
+            "What the tool found. Drag a header edge to make a column wider.",
+        )
         return table
 
     def _connect(self, signal: Any, slot: Any) -> None:

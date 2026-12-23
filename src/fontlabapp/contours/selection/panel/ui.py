@@ -24,6 +24,8 @@ import fontlabapp.core.edit_guards as edit_guards
 from fontlabapp import _native
 from fontlabapp.masters.layers.writer import plural
 from fontlabapp.contours.selection.panel.model import BASES_TEXT, MAX_NAMES, MAX_ROWS
+from fontlabapp.qt.compact import panel_footer, panel_root
+from fontlabapp.qt.help import panel_help
 
 QtCore, QtGui = _native("PythonQt").QtCore, _native("PythonQt").QtGui
 #: Refusals that the panel shows in the status line instead of raising.
@@ -80,20 +82,9 @@ class SelectionPanel(QtGui.QDialog):
     # -- layout
     def build(self) -> None:
         """Create every widget before any font data is read."""
-        root = QtGui.QVBoxLayout(self)
-        root.setContentsMargins(20, 18, 20, 16)
-        root.setSpacing(12)
-        heading = QtGui.QLabel(self.TITLE)
-        face = heading.font
-        face.setPointSizeF(face.pointSizeF() * 1.35)
-        face.setBold(True)
-        heading.setFont(face)
-        root.addWidget(heading)
-        self.subtitle = QtGui.QLabel("")
-        self.subtitle.setWordWrap(True)
-        root.addWidget(self.subtitle)
+        root, self.subtitle = panel_root(self)
         self.grid = QtGui.QGridLayout()
-        self.grid.setHorizontalSpacing(10)
+        self.grid.setHorizontalSpacing(6)
         self.build_controls()
         self.scope: Any = None
         if self.SCOPE:
@@ -115,17 +106,17 @@ class SelectionPanel(QtGui.QDialog):
         self.table.horizontalHeader().setSectionResizeMode(QtGui.QHeaderView.Stretch)
         self.table.setMinimumHeight(self.TABLE_HEIGHT)
         root.addWidget(self.table, 1)
-        footer = QtGui.QHBoxLayout()
         self.status = QtGui.QLabel("")
         self.status.setWordWrap(True)
-        footer.addWidget(self.status, 1)
         self.selection_button = QtGui.QPushButton("Use selection")
         self.close_button = QtGui.QPushButton("Close")
         self.apply_button = QtGui.QPushButton(self.ACTION)
         self.apply_button.setDefault(True)
-        for button in (self.selection_button, self.close_button, self.apply_button):
-            footer.addWidget(button)
+        footer = panel_footer(
+            self.status, (self.selection_button,), self.apply_button, self.close_button
+        )
         root.addLayout(footer)
+        panel_help(self)
         self.watch(self.selection_button.clicked, self.reselect)
         self.watch(self.apply_button.clicked, self.apply)
         self.watch(self.close_button.clicked, self.close)
