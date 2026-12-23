@@ -25,7 +25,6 @@ from typing import Any
 from PythonQt import QtGui
 
 import fontlabapp.core.scripting as scripting  # noqa: PLR0402 - the package __getattr__ is native
-from fontlabapp.components.creation import _stored_components
 
 from .._kerning_ui import combo, get, row
 from . import _shared
@@ -33,6 +32,7 @@ from . import _shared
 #: The original's module names, read by the verbatim functions below.
 component_writer = _shared.Modules("components")
 pr = _shared.Modules("pr")
+creation = _shared.Modules("creation")
 
 Entries = list[tuple[str, bool]]  # per element: (component base name or '', locked)
 
@@ -61,7 +61,7 @@ def explicit_locks(package: Any, name: str) -> dict[str, Entries]:
             (str((part or {}).get("glyphName", "")), isinstance(e, dict) and bool(e.get("locked", False)))
             for e, part in rows
         ]
-        for layer, rows in _stored_components(data).items()
+        for layer, rows in creation._stored_components(data).items()
     }
 
 
