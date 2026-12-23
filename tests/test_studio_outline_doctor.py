@@ -1211,7 +1211,8 @@ def test_linked_preview_when_edit_starts_with_a_native_object_then_not_compared_
     layer(pkg, "A").metricsLeft = "=H"
     rows = doctor(pkg).plan(check("round_coordinates"), {}, ["A"])
     issue = mod("model").Issue("to_curves", "", "", edit=(Contour(), 0, []))
-    rows = [row._replace(issues=(issue,)) for row in rows]
+    rows = [row._replace(issues=(issue,), snap=session.snapshot(row.layer)) for row in rows]
+    assert rows[0].snap.formulas and not rows[0].note
     assert session.linked_preview(rows) == ""
 
 
