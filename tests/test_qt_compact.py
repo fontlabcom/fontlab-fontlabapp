@@ -1,6 +1,7 @@
 # this_file: tests/test_qt_compact.py
 """Compact layout helpers, checked against real Qt widgets (PySide6)."""
 
+import gc
 from types import SimpleNamespace
 
 import pytest
@@ -96,6 +97,20 @@ def test_compact_dialog_when_main_window_exists_then_parented_and_compact():
     dialog2, _ = mod.compact_dialog(parent=own)
     assert dialog2.parent() is own
     main.deleteLater()
+
+
+def test_main_window_when_listing_windows_then_gc_disabled(monkeypatch):
+    states = []
+    main = SimpleNamespace(inherits=lambda name: name == "QMainWindow")
+    app = SimpleNamespace(
+        topLevelWidgets=lambda: states.append(gc.isenabled()) or [main]
+    )
+    fake = SimpleNamespace(QApplication=SimpleNamespace(instance=lambda: app))
+    monkeypatch.setattr(mod, "_qt", lambda: SimpleNamespace(QtGui=fake))
+    assert gc.isenabled()
+    assert mod._main_window() is main
+    assert states == [False], "native conversion must run with GC disabled"
+    assert gc.isenabled()
 
 
 def test_main_window_when_no_application_then_none(monkeypatch):
