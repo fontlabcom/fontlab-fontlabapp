@@ -224,9 +224,10 @@ def show(
     """Open three tasks with exact original policies and a read-only TGlyph."""
     provider = package or scripting.current_package
     selected = selection or scripting.names_selected_names
+    empty = fontui._no_font_window("Outline Compatibility", provider, parent)
+    if empty is not None:
+        return empty
     bound = provider()
-    if bound is None:
-        raise ValueError("Open a font first.")
     identity, masters, master = bound.id, tuple(bound.masters), str(bound.master)
 
     def captured() -> Any:

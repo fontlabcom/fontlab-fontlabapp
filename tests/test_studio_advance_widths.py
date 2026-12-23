@@ -1292,3 +1292,17 @@ def test_locked_width_targets_are_skipped_or_refused(opened, title, locked):
         layer.isLocked = True
     assert not panel.apply()
     assert not app.history.calls and not writes(pkg)
+
+
+def test_apply_when_selection_changed_while_step_pending_then_asks_again(opened):
+    app = opened(selection=("H",))
+    panel = app.panels["Round & scale"]
+    app.shell.tabs.setCurrentWidget(panel.widget)
+    app.selection[:] = ["O"]
+    panel.step.setValue(7)
+    app.shell.apply_button.click()
+    assert not app.history.calls and not writes(app.pkg)
+    assert {row[0] for row in rows(panel)} == {"O"}
+    assert "apply again" in app.shell.status.text()
+    app.shell.apply_button.click()
+    assert [call[1] for call in app.history.calls] == [["O"]]

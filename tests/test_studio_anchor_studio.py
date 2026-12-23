@@ -1084,6 +1084,18 @@ def test_open_when_selected_then_every_tab_has_help_and_current_anchors(ss):
     assert ss.commits == [] and ss.pkg.log == []
 
 
+def test_open_when_many_selected_then_pending_count_keeps_the_message(ss, monkeypatch):
+    app = importlib.import_module("fontlabapp.studios.anchor_studio.app")
+    monkeypatch.setattr(ss.tabs, "LISTED_GLYPHS", 1)
+    ss.studio._selection = lambda: ["O", "A"]
+    app._open_selection(ss.studio)
+    t = tab(ss, 2)
+    assert not t.census_timer.isActive() and t.census_list.count()
+    assert ss.shell.status.text().endswith(
+        "Showing the first 1 glyphs. Actions use all 2."
+    )
+
+
 def test_open_when_no_selection_then_hint(studio_qt, monkeypatch):  # noqa: F811
     studios = importlib.import_module("fontlabapp.studios.anchor_studio")
     monkeypatch.setattr(_session(), "_selection", lambda: [])
@@ -1170,6 +1182,7 @@ def test_delete_when_scope_changes_then_requires_fresh_ticks(ss, change, preview
     t = tab(ss, 2)
     ss.studio._font_names = lambda: ["A", "acutecomb"]
     replace_text(t.glyphs_field, "A")
+    click(t, "List anchor names")
     t.census_list.item(0).setCheckState(ss.tabs.QtCore.Qt.Checked)
     assert t.ticked() == ["top"]
     if preview:
@@ -1502,7 +1515,7 @@ def test_rename_whole_font_typing_cannot_replace_explicit_preview_or_run_after_c
     assert not t.records and not ss.commits
 
 
-def test_rename_list_shows_names_immediately_but_waits_to_scan_dependencies(ss, monkeypatch):
+def test_rename_list_waits_for_the_pause_then_plans_once(ss, monkeypatch):
     import fontlabapp.core.history.glyphs as history
 
     t = tab(ss, 2)
@@ -1517,12 +1530,68 @@ def test_rename_list_shows_names_immediately_but_waits_to_scan_dependencies(ss, 
     replace_text(t.find, "top")
     replace_text(t.replace, "up")
     replace_text(t.replace, "upper")
-    assert any(cells[3] == "upper" for _, _, cells in t.records)
-    assert not scans and not t.rename_button.isEnabled()
+    assert not t.records and not scans and not t.rename_button.isEnabled()
+    assert t.timer.isActive() and t.timer.interval() == 250
     t.timer.timeout.emit()
+    assert any(cells[3] == "upper" for _, _, cells in t.records)
     assert len(scans) == 1
     assert "Cannot read automatic glyphs" in ss.shell.status.text()
     assert not t.rename_button.isEnabled()
+
+
+def _census_calls(ss, monkeypatch):
+    calls, census = [], ss.studio.census
+    monkeypatch.setattr(
+        ss.studio, "census", lambda *a, **k: calls.append(list(a[0])) or census(*a, **k)
+    )
+    return calls
+
+
+def test_census_when_glyphs_typed_then_cleared_at_once_and_counted_after_pause(
+    ss, monkeypatch
+):
+    t = tab(ss, 2)
+    replace_text(t.glyphs_field, "A")
+    click(t, "List anchor names")
+    assert t.census_list.count()
+    calls = _census_calls(ss, monkeypatch)
+    for text in ("O", "A ", "A O"):
+        replace_text(t.glyphs_field, text)
+        assert not t.census_list.count() and t.census_scope is None
+    assert not calls
+    assert t.census_timer.isActive() and t.census_timer.interval() == 250
+    t.census_timer.stop()
+    t.census_timer.timeout.emit()
+    assert calls == [["A", "O"]] and t.census_list.count()
+    replace_text(t.glyphs_field, "")
+    t.census_timer.stop()
+    t.census_timer.timeout.emit()
+    assert len(calls) == 1 and not t.census_list.count()
+
+
+@pytest.mark.parametrize(
+    "title",
+    ["List anchor names", "Preview deletion", "Preview renaming", "Rename anchors", "Remove PostScript hints"],
+)
+def test_action_when_glyphs_still_pending_then_counts_first(ss, monkeypatch, title):
+    t = tab(ss, 2)
+    calls = _census_calls(ss, monkeypatch)
+    replace_text(t.glyphs_field, "A")
+    if title == "Rename anchors":
+        t.rename_button.setEnabled(True)
+    click(t, title)
+    assert calls[0] == ["A"] and not t.census_timer.isActive()
+    assert t.census_scope is not None and t.census_list.count()
+    assert "anchor name" not in ss.shell.status.text() or title == "List anchor names"
+    assert title != "List anchor names" or len(calls) == 1
+
+
+def test_use_selection_when_loaded_then_rows_and_status_stay(ss):
+    t = tab(ss, 2)
+    ss.studio._selection = lambda: ["A"]
+    click(t, "Use font selection")
+    assert not t.census_timer.isActive() and t.census_list.count()
+    assert ss.shell.status.text().endswith("Selected 1 glyph.")
 
 
 def test_rename_tab_when_find_changes_then_conflicts_refresh_live(ss):
@@ -1530,6 +1599,7 @@ def test_rename_tab_when_find_changes_then_conflicts_refresh_live(ss):
     replace_text(t.glyphs_field, "acutecomb")
     replace_text(t.find, "top")
     replace_text(t.replace, "bottom")
+    t.timer.timeout.emit()
     assert any(
         record[2][-1] == "bottom is already used on this layer" for record in t.records
     )
@@ -1674,7 +1744,11 @@ def test_cloud_when_display_drifted_then_refuse_cached_paint(ss, change):
         ss.pkg.layer("A").anchors[0].point.setX(300.01)
         t.anchor.setCurrentIndex(t.anchor.findText("bottom"))
         t.anchor.setCurrentIndex(t.anchor.findText("top"))
-    if change != "source":
+    if change == "width":
+        t.cloud_view.before_draw()
+        assert t.cloud_view.panels, "a repaint does not compare outlines"
+        t.refresh()
+    elif change != "source":
         with pytest.raises(ValueError, match="changed"):
             t.cloud_view.before_draw()
     assert not t.cloud_view.panels and not t.records and not t.clouds
@@ -1877,3 +1951,22 @@ def test_linked_round_when_only_anchor_reverts_then_no_success(qt_anchor):
     layer.update = lambda: layer.anchors[0].point.setX(39)
     assert not s.apply("round anchors", s.round_planner(10, True, False, ["top"]), ["A"])
     assert "Partly applied" in s.status
+
+
+def test_cloud_when_repainted_then_no_anchor_or_outline_is_read(ss, monkeypatch):
+    t = tab(ss, 4)
+    replace_text(t.glyphs_field, "A acutecomb")
+    click(t, "Show cloud")
+    reads = []
+    read = t.cloud_api.source_values
+    monkeypatch.setattr(
+        t.cloud_api, "source_values", lambda *a: reads.append(1) or read(*a)
+    )
+    t.cloud_view.before_draw()
+    assert not reads and t.cloud_view.panels
+    t.refresh()
+    assert reads == [1] and t.cloud_view.panels
+    object.__setattr__(ss.pkg, "master", "Bold")
+    with pytest.raises(ValueError, match="changed"):
+        t.cloud_view.before_draw()
+    assert not t.cloud_view.panels and reads == [1]

@@ -474,7 +474,10 @@ class DiagramPanel(Panel):
         self.grid.set_rows([(f"{name} · {master}", f"{text} {value:g}", f"{x:g}, {y:g}", f"{y:g}", f"{y - value:+g}")
                             for name, master, text, value, x, y in result],
                            keys=[f"{r[0]}\t{r[1]}" for r in result])  # fmt: skip
-        alert = QtGui.QBrush(QtGui.QColor("#d33"))
+        # The two reds of the metrics preview, for a light and a dark theme.
+        base = get(self.grid.view.palette).color(QtGui.QPalette.Base)
+        dark = base.lightness() < 128
+        alert = QtGui.QBrush(QtGui.QColor("#ff8585" if dark else "#d04040"))
         for index in range(len(result)):
             self.grid.view.item(index, 4).setForeground(alert)
         self.rows, self.package_id = result, package.id

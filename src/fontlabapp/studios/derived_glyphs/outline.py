@@ -12,7 +12,6 @@ from fontlabapp.qt.help import set_help
 from .._kerning import Tool
 from .._kerning_ui import button, get
 from . import APP
-from ._shared import StalePreview
 from .app import CREDITS, add_tasks
 from .default_figures import DefaultFiguresPanel
 from .effects import EffectsPanel
@@ -95,14 +94,12 @@ def _actions(panel: Any) -> dict:
         panel.say("Preview ready. Preview again if you change the settings.")
 
     def ready() -> bool:
-        if state["accepted"] is None or not panel.apply_button.isEnabled():
-            return False
-        try:
-            panel.checked_plan()
-        except StalePreview:
-            state["accepted"] = None
-            return False
-        return state["accepted"] == signature(panel)
+        """Runs after every click, so it reads no glyph; the panel's Apply scans the font."""
+        return (
+            state["accepted"] is not None
+            and bool(panel.apply_button.isEnabled())
+            and state["accepted"] == signature(panel)
+        )
 
     original_apply = panel.apply
 

@@ -30,6 +30,11 @@ this_file: CHANGELOG.md
 - Stickers are found and removed again. FontLab 9.2 returns the element type as text, not as a number.
 - Node Editor: a second Preview after Apply works at once. Apply names both glyphs and refuses when the selection moved to another glyph after the preview.
 - Vertical Metrics lists masters in font order.
+- Vertical Metrics keeps typed italic angles and zone edits when you switch the master or refresh. Apply waits until the first master is current again.
+- Proof Studio and Anchor Studio read typed text once after a short pause, and Proof Studio's Refresh reads the font again.
+- Derived Glyphs and Shape Generators check the font when you press Apply, not after every click.
+- Advance Widths asks for a second Apply when the selected glyphs changed. Remove hints counts and names the layers it could not change.
+- Studios open with "Open a font first." when no font is open.
 - Glyph and text previews draw with FontLab's own Qt; reports no longer crash on `QObject` and `fontMetrics`.
 - The documentation site builds again: outdated test values are updated and repeated rows in the API map are removed.
 

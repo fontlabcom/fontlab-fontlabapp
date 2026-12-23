@@ -196,8 +196,9 @@ def test_default_view_requires_read_only_and_missing_font_refuses(
             "label_prefix": "Outline Compatibility",
         }
     ]
-    with pytest.raises(ValueError, match="Open a font"):
-        module.show(package=lambda: None)
+    empty = module.show(package=lambda: None)
+    assert "Open a font" in empty.status.text()
+    empty.close()
 
 
 def test_failed_construction_retains_cleanup_owner(compatibility, monkeypatch):

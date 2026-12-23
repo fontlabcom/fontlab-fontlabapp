@@ -240,8 +240,9 @@ def test_close_retries_failed_disconnect_and_keeps_owner(ui):
 
 def test_no_font_and_failed_build_leave_no_successful_shell(ui, monkeypatch):
     monkeypatch.setattr(ui.module.scripting, "current_package", lambda *a: None)
-    with pytest.raises(ValueError, match="Open a font"):
-        ui.module.show()
+    empty = ui.module.show()
+    assert "Open a font" in empty.status.text()
+    empty.close()
     monkeypatch.setattr(ui.module.scripting, "current_package", lambda *a: ui.package)
     monkeypatch.setattr(
         ui.module.fontui,

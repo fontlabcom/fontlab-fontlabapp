@@ -347,9 +347,10 @@ class CoordinatesTab(PanelOwner):
 
 def show(parent=None):
     """Capture once, build all controls and retain any failed-close owner for retry."""
+    empty = fontui._no_font_window(TITLE, scripting.current_package, parent)
+    if empty is not None:
+        return empty
     package = scripting.current_package()
-    if package is None:
-        raise ValueError("Open a font before opening Node Editor.")
     shell = NodeShell(
         TITLE,
         "tglyph",

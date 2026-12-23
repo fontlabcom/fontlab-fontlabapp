@@ -86,8 +86,21 @@ def test_generator_accepts_only_reviewed_plan(opened, monkeypatch):
     panel.controls[0].setValue(8)
     assert not panel.ready()
     panel.preview_plan()
-    assert panel.ready()
+    scans = len(plans)
+    assert panel.ready() and len(plans) == scans, "a click must not scan the font"
+    layer = app.pkg.layer("A", "Regular")
+    width, layer.advanceWidth = layer.advanceWidth, 123
+    with pytest.raises(ValueError, match="glyphs or settings changed"):
+        panel.apply()
+    assert not writes and not panel.ready()
+    assert panel.key[2][0][3] == 123, "the list shows the glyph as it is now"
+    assert not panel.dirty(), "Refresh must work after a refused Apply"
+    layer.advanceWidth = width
+    panel.preview_plan()
+    scans = len(plans)
+    monkeypatch.setattr(panel, "discard", lambda: None)
     panel.apply()
+    assert len(plans) == scans + 1, "Apply checks the live font once"
     assert len(writes) == 1 and writes[0][0][1] == "Comb"
     assert not panel.ready()
     assert "queued" in app.tool.status

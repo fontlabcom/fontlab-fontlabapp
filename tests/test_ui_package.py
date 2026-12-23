@@ -269,6 +269,7 @@ def test_studio_factories_forward_explicit_context(monkeypatch):
 
     modules["raise_ascender"] = SimpleNamespace(RaiseAscender=Raise)
     monkeypatch.setattr(ui, "_load", modules.__getitem__)
+    monkeypatch.setattr(ui, "_no_font_window", lambda *args: None)
     assert ui.show_outline_compatibility("parent", font="font") == "owned-window"
     assert (
         ui.outline_studio("Transform Studio", "parent", package="package")
