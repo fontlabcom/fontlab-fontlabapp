@@ -547,5 +547,7 @@ def test_add_tab_when_kerning_panel_is_built_by_its_real_class_then_wrapper_six_
     panel = kui.Panel(NS(shell=shell, views=[]))
     grid = panel.table(["Pair"])
     shell.add_tab(NS(build=lambda app: panel.widget, title="K"))
-    assert (margins(panel.layout), panel.layout.spacing()) == ((6, 6, 6, 6), 4)
+    page = panel.page.layout
+    assert (margins(page), page.spacing()) == ((6, 6, 6, 6), 4)
+    assert (margins(panel.layout), panel.layout.spacing()) == ((0, 0, 0, 0), 4)
     assert margins(grid.layout) == (0, 0, 0, 0)

@@ -4,9 +4,10 @@
 
 What: small control factories (button, check box, label, combo, spin box, number
 field, form row) for every studio; ``help=`` gives a control and its label F1
-help. Then ``Panel`` (a tab bound to a ``studios._kerning.Tool``: subtitle, sortable
-``GlyphTable`` tables, status-line errors), ``CheckTable`` (a table whose
-first column is ticked, for Exceptions and Copy masters) and ``PlanPanel``,
+help. Then ``Panel`` (a ``FlyPage`` bound to a ``studios._kerning.Tool``: masters,
+sortable ``GlyphTable`` tables, status-line errors), ``CheckTable`` (a table whose
+first column is ticked, for Exceptions), ``TaskPage`` (a tab that switches
+between related panels), ``BarText`` (a result shown in the action bar) and ``PlanPanel``,
 the dry-run-then-Apply tab of Kerning Batch: Refresh takes one kerning
 snapshot and builds the plan, the table and count show exactly that plan, and
 Apply writes exactly that plan with ``expected=`` the snapshot, so any outside
@@ -22,8 +23,9 @@ from PythonQt import QtCore, QtGui
 
 import fontlabapp.fontui as fontui
 from fontlabapp.qt.help import set_help
+from fontlabapp.ui import FlyPage
 
-from ._kerning import ERRORS, Tool
+from ._kerning import ERRORS, NO_FONT, Tool
 
 AUTO_BASES_HELP = (
     "Allows changes to bases of automatic glyphs. FontLab rebuilds those glyphs "
@@ -35,6 +37,7 @@ HINTED_HELP = (
 )
 NUMBER_WIDTH = 72  # a field for one number, px
 SPIN_WIDTH = 110  # a spin box with its unit, px
+TABLE_WIDTH = 450  # room for the columns of a plan beside the list of masters, px
 SCOPE_HELP = (
     "Choose the masters this tab works on: only the current master of the font, "
     "or every master at once."
@@ -91,6 +94,21 @@ def label(owner: Any, layout: Any, text: str = "") -> Any:
     widget = QtGui.QLabel(text, owner)
     widget.setWordWrap(True)
     layout.addWidget(widget)
+    return widget
+
+
+def note(owner: Any, layout: Any, text: str = "") -> Any:
+    """A line of text that takes no room while it is empty."""
+
+    class Note(QtGui.QLabel):
+        def setText(self, text: str) -> None:  # noqa: N802 - Qt name
+            QtGui.QLabel.setText(self, text)
+            self.show() if text else self.hide()
+
+    widget = Note(owner)
+    widget.setWordWrap(True)
+    layout.addWidget(widget)
+    widget.setText(text)
     return widget
 
 
@@ -280,46 +298,164 @@ def apply_help(shell: Any) -> None:
 
 
 def follow_apply_help(shell: Any) -> None:
-    """AppShell updates the button text when a tab changes."""
-    shell.connect(shell.tabs.currentChanged, lambda *args: apply_help(shell))
+    """AppShell updates the button text when a tab changes; the tab shows its result."""
+
+    def changed(*args: Any) -> None:
+        apply_help(shell)
+        activate(shell)
+
+    shell.connect(shell.tabs.currentChanged, changed)
     apply_help(shell)
+
+
+def activate(shell: Any) -> bool:
+    """Run ``activated`` of the panel the window shows; True when it filled the preview."""
+    tool = getattr(shell, "kerning_tool", None)
+    panels = [view.__self__ for view in getattr(tool, "views", ())]
+    return any([bool(panel.activated()) for panel in panels if panel.active()])
+
+
+class TaskPage(FlyPage):
+    """One tab for related panels. A combo at the top of each panel's settings switches.
+
+    Every panel keeps its own ``FlyPage``, so its areas, settings and action bar
+    come and go with it: ``areas``, ``inputs``, ``process`` and ``extras`` are
+    those of the visible panel. ``pages`` maps the title of each task to the
+    widget of its panel, after ``set_actions`` for that widget.
+    """
+
+    def __init__(self, shell: Any, label: str, pages: dict[str, Any], help: str):
+        super().__init__(None, say=shell.set_status)
+        self.shell = shell
+        self.stack = QtGui.QStackedWidget(self.widget)
+        self.process.addWidget(self.stack, 1)
+        self.owners: list[Any] = []
+        self.selectors: list[Any] = []
+        for widget in pages.values():
+            widget.layout().setContentsMargins(0, 0, 0, 0)  # this tab has the margin
+            self.stack.addWidget(widget)
+            owner = widget._owner_ref()
+            owner.on_areas_changed = self._areas_changed  # also keeps this owner alive
+            self.embed(owner)
+            self.owners.append(owner)
+            line = QtGui.QHBoxLayout()
+            owner.process.insertLayout(0, line)
+            box = combo(widget, list(pages))
+            self.selectors.append(row(widget, line, label, box, help))
+            line.addStretch(1)
+            self.connect(box.currentIndexChanged, lambda *a, b=box: self._chosen(b))
+        self.choose(0)
+
+    def _areas_changed(self) -> None:
+        self.shell._tab_changed()
+
+    def _chosen(self, box: Any) -> None:
+        self.choose(get(box.currentIndex))
+        activate(self.shell)
+
+    def choose(self, index: int) -> None:
+        shell = self.shell
+        for box in self.selectors:
+            blocked = box.blockSignals(True)
+            box.setCurrentIndex(index)
+            box.blockSignals(blocked)
+        self.stack.setCurrentIndex(index)
+        self.areas = self.owners[index].areas
+        shell._actions[self.widget] = shell._actions[self.owners[index].widget]
+        shell._tab_changed()
+        apply_help(shell)
 
 
 def task_page(shell: Any, label: str, pages: dict[str, Any], help: str) -> Any:
     """Group related panels in one tab, keeping the visible panel's footer actions."""
-    widget = QtGui.QWidget()
-    layout = QtGui.QVBoxLayout(widget)
-    stack = QtGui.QStackedWidget(widget)
-    for page in pages.values():
-        page.layout().setContentsMargins(0, 0, 0, 0)
-        stack.addWidget(page)
-
-    def choose() -> None:
-        index = get(selector.currentIndex)
-        stack.setCurrentIndex(index)
-        shell._actions[widget] = shell._actions[stack.widget(index)]
-        shell._update_actions()
-        apply_help(shell)
-
-    selector = row(widget, layout, label, combo(widget, list(pages), choose), help)
-    layout.addWidget(stack, 1)
-    choose()
-    return widget
+    return TaskPage(shell, label, pages, help).widget
 
 
 def clipboard(text: str) -> None:
     QtGui.QApplication.clipboard().setText(text)
 
 
+class BarText:
+    """The result line of a panel, with the ``setText`` and ``text`` of a label.
+
+    The action bar shows it while the panel is the visible one. Every panel
+    plans after a reload, so a hidden one only remembers its text.
+    """
+
+    def __init__(self, panel: Any) -> None:
+        self.panel = panel
+        self._text = ""
+
+    def text(self) -> str:
+        return self._text
+
+    def setText(self, text: str) -> None:  # noqa: N802 - as a QLabel
+        self._text = text
+        self.show()
+
+    def show(self) -> None:
+        if self._text and self.panel.active():
+            self.panel.tool.say(self._text)
+
+
 class Panel:
-    """A tab widget bound to the tool; ``refresh`` runs after every reload."""
+    """A ``FlyPage`` bound to the tool; ``refresh`` runs after every reload.
+
+    ``self.layout`` is the middle area. ``self.page.inputs`` and
+    ``self.page.extras`` are the areas at its sides.
+    """
+
+    #: The masters the tab works on, when it called ``masters_input``.
+    master_input: Any = None
+    _master_state: Any = None
 
     def __init__(self, tool: Tool) -> None:
         self.tool = tool
-        self.widget = QtGui.QWidget()
-        self.layout = QtGui.QVBoxLayout(self.widget)
-        self.subtitle = label(self.widget, self.layout)
+        self.page = FlyPage(None, say=lambda text: tool.say(text))
+        self.widget, self.layout = self.page.widget, self.page.process
+        self.subtitle = note(self.widget, self.layout)
         tool.views.append(self.reload_view)
+
+    def masters_input(self, mode: str = "ticks", **options: Any) -> Any:
+        """The masters this tab works on, in the left area; see ``MasterInput``.
+
+        A reload fills the list; at first only the current master is chosen.
+        """
+        options.setdefault("on_change", self.contain(self.refresh))
+        options.setdefault("on_current", self.contain(self.tool.show_master))
+        self.master_input = self.page.add_masters(mode=mode, **options)
+        if get(self.page.inputs.count) == 1:
+            self.page.inputs.addStretch(1)  # a list alone stays at the top
+        return self.master_input
+
+    def follow_masters(self) -> None:
+        """Fill the list again only when the masters or the current one changed.
+
+        So Refresh keeps the user's choice, also when nothing is ticked. Never
+        call it from ``on_change``: it would delete the item that is sending.
+        """
+        state = (tuple(self.tool.masters), self.tool.current)
+        if state != self._master_state:
+            self.master_input.follow(self.tool.masters, self.tool.current or None)
+            self._master_state = state
+
+    def chosen_masters(self) -> list[str]:
+        """The masters to change; ValueError when none is ticked."""
+        masters = self.master_input.names()
+        if not masters:
+            raise ValueError("Tick at least one master.")
+        return masters
+
+    def active(self) -> bool:
+        """True while the window shows this panel."""
+        shell = self.tool.shell
+        actions = getattr(shell, "_actions", {})
+        mine = actions.get(self.widget)
+        return mine is not None and mine is actions.get(get(shell.tabs.currentWidget))
+
+    def activated(self) -> bool:
+        """The window now shows this panel; True when it filled the preview."""
+        return False
 
     def table(
         self,
@@ -374,6 +510,8 @@ class Panel:
 
     def reload_view(self) -> None:
         """What ``Tool.reload`` runs: ``refresh`` with read failures contained (see ``failed``)."""
+        if self.master_input is not None:
+            self.follow_masters()
         self.contain(self.refresh)()
 
     def contain(self, slot: Callable[..., Any]) -> Callable[..., Any]:
@@ -504,6 +642,7 @@ class PlanPanel(Panel):
 
     Subclasses define ``build_controls(form)``, ``plan(snapshot) -> (edits, rows, status)``
     and ``result(edits) -> str``; ``ACTION`` names the Apply button and the Undo label.
+    ``count`` is the summary in the action bar. ``warning`` is a line below the table.
     """
 
     ACTION = "Apply"
@@ -519,33 +658,17 @@ class PlanPanel(Panel):
         self.layout.addLayout(form)
         self.build_controls(form)
         self.grid = self.table(list(self.COLUMNS), self.row_chosen)
+        self.grid.view.setMinimumWidth(TABLE_WIDTH)
         set_help(self.grid.view, self.ACTION, self.HELP)
         set_help(
             self.grid.filter_box,
             "Filter",
             "Find rows by name or value. Applying changes still includes hidden pairs.",
         )
-        self.count = label(self.widget, self.layout)
-        buttons = QtGui.QHBoxLayout()
-        self.layout.addLayout(buttons)
-        #: Hidden in a window whose footer has the same two buttons.
-        self.footer_twins = [
-            button(
-                self.widget,
-                buttons,
-                "Refresh",
-                tool.reload,
-                help="Reads the font again and updates the list of changes.",
-            ),
-            button(
-                self.widget,
-                buttons,
-                self.ACTION,
-                self.apply,
-                help="Applies all changes shown for the chosen masters in one Undo step.",
-            ),
-        ]
-        self.apply_button = self.footer_twins[1]
+        self.count = BarText(self)
+        self.warning = note(self.widget, self.layout)
+        #: Master and pair of the row in the preview; it is selected again after a new plan.
+        self.shown: tuple | None = None
         self.snapshot: Any = None
         self.edits: dict = {}
         self.rows: list[tuple] = []
@@ -571,25 +694,26 @@ class PlanPanel(Panel):
 
     def refresh(self) -> None:
         tool = self.tool
-        self.snapshot, self.edits, self.rows, text = None, {}, [], ""
-        if tool.package is None:
-            self.subtitle.setText("Open a font first.")
-        else:
+        self.snapshot, self.edits, self.rows, text = None, {}, [], NO_FONT
+        warning = ""
+        if tool.package is not None:
             try:
                 self.before_plan()
                 self.snapshot = fontui.kerning_snapshot(tool.package, typed=self.TYPED)
                 self.edits, self.rows, text = self.plan(self.snapshot)
-                text += self.snapshot.ignored_note(self.edits)
+                warning = self.snapshot.ignored_note(self.edits).strip()
             except ERRORS as error:
                 self.snapshot, self.edits, self.rows = None, {}, []
                 text = f"{tool.app}: {error}"
         self.grid.set_rows(self.rows)
+        self.warning.setText(warning)
         self.count.setText(text)
-        self.apply_button.setEnabled(self.ready())
         self.update_footer()
+        if self.active():
+            self.show_row()
 
     def before_plan(self) -> None:
-        """Hook for widgets that depend on the masters (scope and source combos)."""
+        """Hook for what the plan reads apart from the font, such as the selection."""
 
     def ready(self) -> bool:
         return any(self.edits.values())
@@ -597,9 +721,43 @@ class PlanPanel(Panel):
     def changed(self) -> int:
         return sum(len(changes) for changes in self.edits.values())
 
+    def pair_of(self, row: Any) -> tuple[str, str]:
+        """The two sides of a table row; empty names for a row without a pair."""
+        left, _, right = row.glyph_name.partition("  ")
+        return left, right
+
     def row_chosen(self, name: str, master: Any) -> None:
         left, _, right = name.partition("  ")
+        self.shown = (master, (left, right))
         self.tool.show_pair(left, right, master)
+
+    def activated(self) -> bool:
+        self.count.show()
+        return self.show_row()
+
+    def show_row(self) -> bool:
+        """Preview the row the user chose, else the first one with a pair; True when there is one."""
+        if not self.tool.in_context:
+            return False
+        grid = self.grid
+        found = None
+        for number, row in enumerate(grid.rows):
+            pair = self.pair_of(row)
+            if not all(pair) or row.layer is None:
+                continue
+            same = (row.layer, pair) == self.shown
+            if found is None or same:
+                index = grid.proxy.mapFromSource(grid.model.index(number, 0))
+                found = index if index.isValid() else found
+            if same:
+                break
+        if found is None:
+            return False
+        if grid.current_row() is None:
+            grid.view.setCurrentIndex(found)  # ``row_chosen`` fills the preview
+        else:
+            self.row_chosen(*grid.current_row()[:2])
+        return True
 
     def apply(self) -> bool:
         """Write the displayed plan as one Undo step, then re-read and report."""
@@ -621,14 +779,17 @@ class PlanPanel(Panel):
         if not done:
             self.snapshot, self.edits, self.rows = None, {}, []
             self.grid.set_rows([])
-            self.apply_button.setEnabled(False)
+            self.update_footer()
         return done
 
 
 __all__ = [
+    "BarText",
     "CheckTable",
     "Panel",
     "PlanPanel",
+    "TaskPage",
+    "activate",
     "button",
     "check",
     "clipboard",
@@ -637,6 +798,7 @@ __all__ = [
     "get",
     "label",
     "line_edit",
+    "note",
     "number_field",
     "plural",
     "row",

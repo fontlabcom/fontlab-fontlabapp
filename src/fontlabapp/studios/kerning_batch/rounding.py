@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Kerning Batch Round tab: Scriptmix Round Values ("Round Kerning"), plus the value-plan panel Scale shares.
 
-What: snap every explicit pair on the current master (default) or all
-masters to a step (2–100, default 5 units); halves round away from zero.
+What: snap every explicit pair on the ticked masters (default: the current
+one) to a step (2–100, default 5 units); halves round away from zero.
 "Delete pairs that round to 0" (on by default) deletes them, including an
 existing explicit zero; off keeps 0 as an explicit pair. The plan is the
 shared ``kerning.edit.model.round_plan`` rule (``plan_values`` over the
@@ -45,7 +45,7 @@ def value_status(changes: dict) -> str:
 
 
 class ValuesPanel(PlanPanel):
-    """Round and Scale: parameter, zero policy, master scope, full old/new preview."""
+    """Round and Scale: masters, parameter, zero policy, full old/new preview."""
 
     COLUMNS = ("Pair", "Master", "Value", "New value")
     PARAMETER = "Round to"
@@ -65,6 +65,7 @@ class ValuesPanel(PlanPanel):
     )
 
     def build_controls(self, form: Any) -> None:
+        self.masters_input()
         line = QtGui.QHBoxLayout()
         form.addLayout(line)
         self.parameter = row(
@@ -74,10 +75,10 @@ class ValuesPanel(PlanPanel):
             self.make_parameter(),
             self.PARAMETER_HELP,
         )
-        self.scope = self.scope_box(line)
         self.drop_zero = check(
-            self.widget, form, self.ZERO, True, self.refresh, help=self.ZERO_HELP
+            self.widget, line, self.ZERO, True, self.refresh, help=self.ZERO_HELP
         )
+        line.addStretch(1)
 
     def make_parameter(self) -> Any:
         return spin(self.widget, 2, 100, 5, suffix=" units", slot=self.refresh)
@@ -85,25 +86,12 @@ class ValuesPanel(PlanPanel):
     def value(self) -> float:
         return get(self.parameter.value)
 
-    def explain(self) -> str:
-        return f"Round to the nearest multiple of {self.value()} units."
-
     SNAP = True
 
-    def before_plan(self) -> None:
-        self.fill_scope(self.scope)
-
     def plan(self, snapshot: Any) -> tuple[dict, list[tuple], str]:
-        tool = self.tool
-        masters = tool.scope(get(self.scope.currentIndex) == 1)
-        pairs = {master: snapshot.pairs[master] for master in masters}
-        changes = tool.backends().edit.plan_values(
+        pairs = {master: snapshot.pairs[master] for master in self.chosen_masters()}
+        changes = self.tool.backends().edit.plan_values(
             pairs, self.value(), bool(self.drop_zero.isChecked()), snap=self.SNAP
-        )
-        total = sum(len(snapshot.pairs[m]) for m in masters)
-        n = len(masters)
-        self.subtitle.setText(
-            f"{total} pairs in {n} master{'s' if n != 1 else ''}. " + self.explain()
         )
         edits, rows = value_rows(changes)
         return edits, rows, value_status(changes)

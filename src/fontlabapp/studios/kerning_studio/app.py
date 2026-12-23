@@ -234,7 +234,10 @@ def _refresh(shell: Any, studio: Studio) -> None:
                 studio.master,
             )
             for view in tool.views:
-                view.__self__.refresh()
+                panel = view.__self__
+                if panel.master_input is not None:
+                    panel.follow_masters()
+                panel.refresh()
             pairs.contain(pairs.refresh)(keep_ticks)
             text = panels["Text"]
             text.contain(lambda: text.refresh(update_preview=text.widget.isVisible()))()
@@ -245,7 +248,7 @@ def _refresh(shell: Any, studio: Studio) -> None:
                 panel = view.__self__
                 if isinstance(panel, PunctuationPanel):
                     panel.snapshot, panel.edits = None, {}
-                    panel.apply_button.setEnabled(False)
+                    panel.update_footer()
         refresh = getattr(studio.preview, "refresh", None)
         if callable(refresh):
             refresh()

@@ -232,6 +232,21 @@ def statuses(app):
     return app.tool.status
 
 
+def can_apply(app, panel):
+    """Open the panel as a user does and read the Apply button of the action bar."""
+    tabs = app.shell.tabs
+    for index in range(tabs.count()):
+        page = tabs.widget(index)._owner_ref()
+        owners = getattr(page, "owners", [page])
+        if any(owner is panel.page for owner in owners):
+            tabs.setCurrentIndex(index)
+            if len(owners) > 1:
+                page.selectors[0].setCurrentIndex(owners.index(panel.page))
+    assert panel.active()
+    assert app.shell.apply_button.text() == panel.ACTION
+    return app.shell.apply_button.isEnabled()
+
+
 # Registry and window ---------------------------------------------------------------
 def test_show_when_opened_then_six_tabs_preview_and_current_master(opened):
     for name, titles in (
@@ -283,7 +298,7 @@ def test_show_when_no_font_then_status_and_no_preview(studio_qt):  # noqa: F811
     studio_qt.owned.append(shell)
     assert shell.kerning_tool.preview is None
     assert shell.kerning_tool.package is None
-    assert not shell.kerning_tool.views[0].__self__.apply_button.isEnabled()
+    assert not shell.apply_button.isEnabled() and shell.status.text() == "Open a font first."
 
 
 def test_show_when_build_fails_then_shell_closed(monkeypatch):
@@ -415,19 +430,16 @@ def test_round_when_applied_then_exactly_the_dry_run_set_on_current_master(opene
         len(panel.grid.rows) == 4 and panel.count.text() == "4 pairs change (Regular 4)"
     )
     assert ("A  W", "Regular", ("Regular", -43, -45)) in _grid_rows(panel)
-    assert (
-        panel.subtitle.text()
-        == "5 pairs in 1 master. Round to the nearest multiple of 5 units."
-    )
+    assert panel.master_input.names() == ["Regular"] and panel.value() == 5
     shown = dict(panel.edits)
     bold_before = dict(app.pkg.values("Bold"))
-    assert panel.apply_button.isEnabled() and panel.apply()
+    assert can_apply(app, panel) and panel.apply()
     assert labels(app.pkg) == ["Kerning Batch: Round kerning on Regular"]
     after = app.pkg.values("Regular")
     assert {pair: after.get(pair) for pair in shown["Regular"]} == shown["Regular"]
     assert app.pkg.values("Bold") == bold_before
     assert statuses(app) == "Changed 4 pairs (Regular 4)"
-    assert not panel.apply_button.isEnabled()  # replanned after the write: nothing left
+    assert not app.shell.apply_button.isEnabled()  # replanned after the write: nothing left
 
 
 def test_round_when_drop_zero_off_then_explicit_zero_kept(opened):
@@ -450,13 +462,14 @@ def test_batch_when_outside_edit_after_dry_run_then_stale_refusal_and_no_write(o
         if title == "Scale":
             panel.parameter.setValue(50.0)
         if title != "Clamp":
-            panel.scope.setCurrentIndex(1)
-        assert panel.apply_button.isEnabled(), title
+            panel.master_input.tick(["Regular", "Bold"])
+        assert can_apply(app, panel), title
         app.pkg.kerns["Regular"].values[
             ("V", "o")
         ] = -12  # someone edits kerning in FontLab
         assert not panel.apply()
         assert "stale" in statuses(app) and app.pkg.history == []
+        assert not app.shell.apply_button.isEnabled(), title
         del app.pkg.kerns["Regular"].values[("V", "o")]
         app.tool.reload()
 
@@ -464,9 +477,9 @@ def test_batch_when_outside_edit_after_dry_run_then_stale_refusal_and_no_write(o
 def test_batch_when_plan_empty_then_apply_disabled(opened):
     pkg = package(regular={("A", "W"): -40}, bold={("A", "W"): -40})
     app = opened("kerning_batch", pkg)
-    assert not app.panels["Round"].apply_button.isEnabled()
+    assert not can_apply(app, app.panels["Round"])
     assert app.panels["Round"].count.text() == "Nothing to change"
-    assert not app.panels["Clamp"].apply_button.isEnabled()
+    assert not can_apply(app, app.panels["Clamp"])
     assert app.panels["Clamp"].count.text() == "Nothing to clamp"
     assert app.panels["Remove small"].count.text() == "No pairs below the threshold"
     with pytest.raises(ValueError, match="Nothing to apply"):
@@ -477,20 +490,16 @@ def test_batch_when_plan_empty_then_apply_disabled(opened):
 def test_scale_when_all_masters_then_existing_zero_kept_and_label(opened):
     app = opened("kerning_batch")
     panel = app.panels["Scale"]
-    panel.scope.setCurrentIndex(1)
+    assert panel.master_input.names() == ["Regular"]  # the current master
+    panel.master_input.all_box.setChecked(True)
     panel.parameter.setValue(50.0)
-    assert (
-        panel.scope.itemText(0) == "Current master (Regular)"
-        and panel.scope.itemText(1) == "All masters (2)"
-    )
+    assert panel.master_input.names() == ["Regular", "Bold"]
     assert ("A", "O") not in panel.edits[
         "Regular"
     ]  # explicit zero stays even with drop-zero on
     assert panel.edits["Regular"][("T", "o")] == 1
     assert panel.edits["Bold"][("@A", "@V")] == -150
-    assert panel.subtitle.text().endswith(
-        "Every value is multiplied by 50 % and rounded to whole units."
-    )
+    assert panel.count.text() == "8 pairs change (Regular 4 · Bold 4)"
     shown = panel.edits
     assert panel.apply()
     assert labels(app.pkg) == ["Kerning Batch: Scale kerning on Regular, Bold"]
@@ -571,11 +580,14 @@ def test_copy_when_targets_ticked_then_counts_confirm_and_apply_writes_plan(open
     app = opened("kerning_batch")
     panel = app.panels["Copy masters"]
     assert panel.source_master() == "Regular"
+    assert panel.targets.all_names() == ["Bold"] and panel.targets.names() == []
     assert (
-        not panel.apply_button.isEnabled()
+        not can_apply(app, panel)
         and panel.count.text() == "Tick at least one target master"
+        and statuses(app) == panel.count.text()
     )
-    panel.targets.set_ticked({0})
+    panel.targets.tick(["Bold"])
+    assert app.shell.apply_button.isEnabled()
     assert panel.chosen_targets() == ["Bold"]
     edit = app.tool.backends().edit
     snap = app.tool.backends().batch.snapshot_kerning(app.pkg)
@@ -584,18 +596,8 @@ def test_copy_when_targets_ticked_then_counts_confirm_and_apply_writes_plan(open
     )
     assert panel.edits == {"Bold": expected}
     added, changed, removed = edit.summary(snap.pairs["Bold"], expected)
-    assert [panel.targets.text(0, c) for c in range(5)] == [
-        "Bold",
-        "4",
-        str(added),
-        str(changed),
-        str(removed),
-    ]
+    assert _grid_rows(panel) == [("Bold", "Bold", (4, added, changed, removed))]
     assert panel.count.text() == f"{added + changed + removed} pair edits in 1 master"
-    assert (
-        panel.subtitle.text()
-        == "Regular has 5 pairs. Tick the masters that receive them."
-    )
     assert panel.apply()
     assert labels(app.pkg) == ["Kerning Batch: Copy kerning from Regular to Bold"]
     after = app.tool.backends().batch.snapshot_kerning(app.pkg).pairs["Bold"]
@@ -618,8 +620,11 @@ def test_copy_when_scaled_missing_mode_then_kept_pairs_and_explicit_zero(opened)
         "Add missing pairs",
         "Overwrite matching pairs",
     ]
-    panel.source.setCurrentIndex(1)
-    assert panel.source_master() == "Bold" and panel.targets.text(0, 0) == "Regular"
+    panel.source.set_current("Bold")
+    assert panel.source_master() == "Bold"
+    assert panel.targets.all_names() == ["Regular"] and panel.targets.names() == []
+    app.tool.reload()
+    assert panel.source_master() == "Bold"  # Refresh keeps the chosen source
 
 
 def test_copy_when_outside_edit_then_stale(opened):
@@ -636,16 +641,14 @@ def test_punctuation_when_selection_then_exceptions_added_classes_kept(opened):
     app.tool.selected_names = lambda: ["period", "A"]
     panel.reselect()
     g = "glyphMode"
-    assert (
-        panel.scope.itemText(0) == "Current master (Regular)"
-        and panel.scope.itemText(1) == "All masters (2)"
-    )
+    assert panel.master_input.names() == ["Regular"]
     assert panel.edits == {
         "Regular": {(("A", g), ("period", g)): -50, (("Aacute", g), ("period", g)): -50}
     }
     notes = [row.values[2] for row in panel.grid.rows]
     assert "outside Unicode punctuation, kept" in notes
-    assert panel.subtitle.text() == "2 glyphs: period, A"
+    assert panel.glyphs.names() == ["period", "A"]
+    assert panel.glyphs.caption.text() == "Glyphs (2)"
     assert panel.apply()
     assert labels(app.pkg) == ["Kerning Batch: Add exceptions for 2 glyphs on Regular"]
     assert app.pkg.values("Regular")[("A", "period")] == -50 and (
@@ -680,7 +683,7 @@ def test_punctuation_when_alternate_and_filter_off_then_base_codes_and_any_glyph
     panel.reselect()
     assert (
         "Select glyphs in the Font window" in panel.count.text()
-        and not panel.apply_button.isEnabled()
+        and not can_apply(app, panel)
     )
 
 
@@ -695,7 +698,7 @@ def test_punctuation_when_numeric_problem_anywhere_then_whole_font_kept(opened):
         panel.found[-1].note
         == "Correct the listed kerning values before changing any master."
     )
-    assert not panel.apply_button.isEnabled()
+    assert not can_apply(app, panel)
 
 
 def test_punctuation_when_many_rows_then_first_500_shown(opened, monkeypatch):
@@ -1168,7 +1171,7 @@ def test_value_tabs_when_planned_then_built_from_the_shown_snapshot(
     app.tool._backends = lambda: SimpleNamespace(**{**vars(real), "edit": live_only})
     for title in ("Round", "Scale", "Remove small"):
         panel = app.panels[title]
-        panel.scope.setCurrentIndex(1)
+        panel.master_input.tick(masters)
         panel.refresh()
         assert panel.snapshot is not None and FAILURE not in panel.count.text(), title
     rounding = app.panels["Round"]
@@ -1438,13 +1441,14 @@ def test_wp03_copy_counts_when_resorted_then_keep_target_master_identity(opened)
     app = opened("kerning_batch", pkg)
     panel = app.panels["Copy masters"]
     panel.set_targets(["A", "Z"])
-    panel.targets.view.sortItems(0, QtCore.Qt.AscendingOrder)
+    panel.grid.view.sortByColumn(0, QtCore.Qt.AscendingOrder)
     panel.update()
+    shown = panel.grid.proxy
     found = {
-        panel.targets.view.item(row, 0).text(): panel.targets.view.item(row, 1).text()
-        for row in range(panel.targets.view.rowCount())
+        shown.index(row, 0).data(): shown.index(row, 1).data()
+        for row in range(shown.rowCount())
     }
-    assert found == {"A": "1", "Z": "0"}
+    assert found == {"A": 1, "Z": 0} and list(found) == ["A", "Z"]
     actions = app.shell._actions[panel.widget]
     assert actions["ready"]()
 

@@ -20,6 +20,7 @@ from fontlabapp.studios import TabSpec, tabs
 from ._kerning import ERRORS, SHOWN_GLYPHS, Tool
 
 ATTRIBUTE = "kerning_tool"
+IN_CONTEXT = "Kerning Batch"  # the window that shows each pair between plain letters
 
 
 def tool_for(shell: Any, app: str) -> Tool:
@@ -80,8 +81,9 @@ def show(
         if tool.current and tool.preview is not None:
             tool.preview.set_layer(tool.current)
         if app in ("Kerning Browser", "Kerning Batch"):
-            from ._kerning_ui import follow_apply_help
+            from ._kerning_ui import activate, follow_apply_help
 
+            tool.in_context = app == IN_CONTEXT  # only now: one preview for the start
             follow_apply_help(shell)
             details = (
                 "Energy uses the current selection. Untick exceptions before refreshing their list."
@@ -93,7 +95,7 @@ def show(
                 "Refresh",
                 f"Reads kerning again and updates the tables. Your settings stay the same. {details}",
             )
-            if tool.current and tool.preview is not None:
+            if not activate(shell) and tool.current and tool.preview is not None:
                 try:
                     names = tool.selected_names()[:SHOWN_GLYPHS]
                     if names:
@@ -157,9 +159,12 @@ def metrics_preview(shell: Any, tool: Tool) -> Any:
     font = tool.font()
     if font is None:
         return None
-    return fontui.metrics_preview(
+    view = fontui.metrics_preview(
         font, shell.widget, controls=False, hint_check=shell.hint_check, read_only=True
     )
+    if getattr(tool, "app", "") == IN_CONTEXT:
+        view.set_style(kerning=True, mode="text")
+    return view
 
 
-__all__ = ["ATTRIBUTE", "metrics_preview", "show", "tool_for"]
+__all__ = ["ATTRIBUTE", "IN_CONTEXT", "metrics_preview", "show", "tool_for"]

@@ -14,8 +14,9 @@ Tabs never call notify or ``fgGlyph``. Qt-free.
 Used by ``fontlabapp.studios.kerning_browser`` and ``fontlabapp.studios.kerning_batch``.
 """
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from typing import Any
+from unicodedata import bidirectional, category
 
 import fontlabapp.fontui as fontui
 from fontlabapp.core.scripting import (
@@ -57,6 +58,45 @@ def counts(per_master: dict[str, int]) -> str:
     return " · ".join(f"{master} {n}" for master, n in per_master.items())
 
 
+#: Unicode category of a letter or figure -> the glyph that shows the spacing beside it.
+_NEIGHBOURS = {"Lu": "H", "Lt": "H", "Ll": "n", "Nd": "zero"}
+
+
+def _codes(font: Any, name: str) -> list[int]:
+    """Code points of ``name``, else of its base name before the first ``.``."""
+    for key in (name, name.split(".", 1)[0]):
+        found = list(getattr(font[key], "unicodes", ()) or ()) if key in font else []
+        if found:
+            return found
+    return []
+
+
+def in_context(font: Any, left: str, right: str, count: int = 2) -> str:
+    """``"/H/H/A/V/H/H"``: a pair between ``count`` plain letters, in the notation of ``TText``.
+
+    ``H``, ``n`` or ``zero`` follow the glyph they stand at; punctuation takes
+    the letter of the other side. The pair stays alone in scripts without
+    capitals and in right-to-left text, where such letters would mislead.
+    """
+    beside = []
+    for name in (left, right):
+        chars = [chr(code) for code in _codes(font, name)[:1]]
+        if any(
+            category(c) in ("Lo", "Lm", "Mn", "Mc", "Me")
+            or bidirectional(c) in ("R", "AL", "AN")
+            for c in chars
+        ):
+            return f"/{left}/{right}"
+        plain = next((_NEIGHBOURS.get(category(c), "") for c in chars), "")
+        styled = plain + name[name.index(".") :] if "." in name[1:] else plain
+        beside.append(next((n for n in (styled, plain) if n and n in font), ""))
+    before, after = beside[0] or beside[1], beside[1] or beside[0]
+    if not before and "H" in font:
+        before = after = "H"
+    names = [*[before] * count, left, right, *[after] * count]
+    return "".join(f"/{name}" for name in names if name)
+
+
 class Tool:
     """One Kerning Browser or Kerning Batch window's shared state; tabs subscribe with ``views``."""
 
@@ -79,6 +119,9 @@ class Tool:
         self.views: list[Callable[[], None]] = []
         self.preview: Any = None
         self.preview_factory: Callable[[], Any] | None = None
+        #: True: a pair is shown between plain letters and the first one at once.
+        self.in_context = False
+        self._again: Callable[[str], None] | None = None
         self.status = ""
 
     def say(self, text: str) -> None:
@@ -153,6 +196,10 @@ class Tool:
         """Preview a pair on ``master``; a ``@class`` side shows its first member."""
         if self.preview is None or not left or not right:
             return
+        if self.in_context and self._draws_lines():
+            self.show_pairs([(left, right)], [master])
+            return
+        self._again = lambda name: self.show_pair(left, right, name)
         first, second = self._member(left, master), self._member(right, master)
         if first is None or second is None:
             return
@@ -162,12 +209,60 @@ class Tool:
         if not left.startswith("@") and not right.startswith("@"):
             self.preview.highlight_pair(left, right)
 
-    def _member(self, side: str, master: str | None) -> str | None:
+    def _draws_lines(self) -> bool:
+        """True for a ``TText``; some windows and tests give another preview."""
+        return getattr(type(self.preview), "has_bar", None) is True
+
+    def show_pairs(self, pairs: Sequence[tuple], masters: Sequence[Any]) -> None:
+        """Preview ``pairs`` between plain letters, one line for each master.
+
+        A ``@class`` side shows the first member it has in the first master.
+        """
+        from fontlabapp.ui import Line
+
+        if not self._draws_lines() or self.package is None:
+            return
+        try:
+            snapshot, font = fontui.kerning_snapshot(self.package), self.font()
+        except ERRORS as error:
+            self.say(f"Cannot preview the kerning. {error}")
+            return
+        shown = []
+        for pair in pairs:
+            names = [self._member(side, masters[0], snapshot) for side in pair]
+            if all(names):
+                shown.append(names)
+        if not shown:
+            return
+        self._again = lambda name: self.show_pairs(pairs, [name])
+        gap = "/space" if "space" in font else ""
+        count = 2 if len(shown) == 1 else 1
+        text = gap.join(in_context(font, *names, count) for names in shown)
+        # The row below the preview names the master of a single line.
+        self.preview.set_style(labels=len(masters) > 1, mode="text")
+        self.preview.set_lines([Line(text, layer=master) for master in masters])
+        self.preview.highlight_pair(*shown[0])
+
+    def show_glyph(self, name: str, master: str | None = None) -> None:
+        """Preview one glyph on ``master`` or on the current one."""
+        if self.preview is None or self.package is None:
+            return
+        self._again = lambda layer: self.show_glyph(name, layer)
+        self.preview.set_text(f"/{name}")
+        self.preview.set_layer(master or self.current)
+
+    def show_master(self, master: str) -> None:
+        """Show the same pairs or glyph on ``master``: the user clicked its name."""
+        if self._again is not None:
+            self._again(master)
+
+    def _member(
+        self, side: str, master: str | None, snapshot: Any = None
+    ) -> str | None:
         if not side.startswith("@"):
             return side
-        snapshot = (
-            fontui.kerning_snapshot(self.package) if self.package is not None else None
-        )
+        if snapshot is None and self.package is not None:
+            snapshot = fontui.kerning_snapshot(self.package)
         groups = (
             snapshot.groups.get(master or self.current, {})
             if snapshot is not None
@@ -195,4 +290,4 @@ class Tool:
             ) from error
 
 
-__all__ = ["ERRORS", "NO_FONT", "Tool", "counts", "pair_text", "side_name"]
+__all__ = ["ERRORS", "NO_FONT", "Tool", "counts", "in_context", "pair_text", "side_name"]

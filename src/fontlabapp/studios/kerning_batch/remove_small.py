@@ -3,8 +3,8 @@
 """Kerning Batch Remove small tab: Scriptmix Remove Small Pairs ("Remove Small Kerning").
 
 What: list every explicit pair whose magnitude is strictly below the
-threshold (1–500, default 5 units) on the current master (default) or all
-masters, ordered by magnitude then pair names (the shared
+threshold (1–500, default 5 units) on the ticked masters (default: the
+current one), ordered by magnitude then pair names (the shared
 ``kerning.edit.model.small_pairs`` rule, ``small_values`` over the shown snapshot); an explicit zero is listed.
 Remove deletes exactly the listed pairs as one ``Kerning Batch: Remove small
 kerning on <masters>`` Undo step.
@@ -40,10 +40,12 @@ class RemoveSmallPanel(PlanPanel):
     COLUMNS = ("Pair", "Master", "Value")
     HELP = (
         "Select a row to preview the pair on its master. Remove deletes every "
-        "listed pair in one Undo step, including rows hidden by the filter."
+        "listed pair in one Undo step, including pairs set to zero and rows "
+        "hidden by the filter."
     )
 
     def build_controls(self, form: Any) -> None:
+        self.masters_input()
         line = QtGui.QHBoxLayout()
         form.addLayout(line)
         self.threshold = row(
@@ -54,25 +56,15 @@ class RemoveSmallPanel(PlanPanel):
             "Lists pairs closer to zero than this many font units in the chosen "
             "masters. For example, 5 includes −4 through 4, including zero.",
         )
-        self.scope = self.scope_box(line)
+        line.addStretch(1)
 
     def subject(self) -> str:
         return "small " + super().subject()
 
-    def before_plan(self) -> None:
-        self.fill_scope(self.scope)
-
     def plan(self, snapshot: Any) -> tuple[dict, list[tuple], str]:
-        tool = self.tool
-        masters = tool.scope(get(self.scope.currentIndex) == 1)
-        found = tool.backends().edit.small_values(
-            {m: snapshot.pairs[m] for m in masters}, get(self.threshold.value)
-        )
-        total = sum(len(snapshot.pairs[m]) for m in masters)
-        n = len(masters)
-        self.subtitle.setText(
-            f"{total} pairs in {n} master{'s' if n != 1 else ''}. "
-            "Remove deletes the listed pairs, including those set to zero."
+        found = self.tool.backends().edit.small_values(
+            {m: snapshot.pairs[m] for m in self.chosen_masters()},
+            get(self.threshold.value),
         )
         edits, rows = small_rows(found)
         status = (

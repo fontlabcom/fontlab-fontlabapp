@@ -3,8 +3,8 @@
 """Kerning Batch Punctuation tab: Scriptmix Unbundle Punctuation Kerning.
 
 What: turn inherited (class) values involving the selected glyphs into
-explicit glyph-pair exceptions on the current master (default) or all
-masters. Class definitions, class pairs and every existing explicit glyph
+explicit glyph-pair exceptions on the ticked masters (default: the current
+one). Class definitions, class pairs and every existing explicit glyph
 pair (zero included) stay. "Unicode punctuation only" (on by default)
 keeps glyphs outside the Unicode P* categories; an unencoded alternate uses
 its base-name glyph's code points (read from the Fontport font, never
@@ -13,8 +13,8 @@ class members is named and kept; invalid numeric data on any master keeps the
 whole font (the writer validates numeric history font-wide). The table lists
 every planned pair and every kept message (first 500 rows shown); Add
 Exceptions writes exactly the planned pairs as one ``Kerning Batch: Add
-exceptions for <n> glyphs on <masters>`` Undo step. "Use selection" re-reads the Font window
-selection. ``is_punctuation``, ``expand``, ``numeric_problem``,
+exceptions for <n> glyphs on <masters>`` Undo step. "Use font selection" re-reads the Font window
+selection; names can also be typed. ``is_punctuation``, ``expand``, ``numeric_problem``,
 ``master_problem`` and ``Row`` are the original bodies; only the two Fly
 imports in the last two now read the same App modules through
 ``core.scripting.kerning_tool_backends``.
@@ -29,17 +29,14 @@ from math import isfinite
 from typing import Any
 from unicodedata import category
 
-from PythonQt import QtGui
-
 from fontlabapp.core.scripting import kerning_tool_backends
 from fontlabapp.qt.help import set_help
 
 from .._kerning import ERRORS, Tool
-from .._kerning_ui import PlanPanel, button, check, get, plural
+from .._kerning_ui import PlanPanel, check, debounce_text, plural
 
 TITLE = "Unbundle Punctuation Kerning"
 MAX_ROWS = 500
-MAX_NAMES = 8
 
 
 def is_punctuation(unicodes: list[int]) -> bool:
@@ -274,23 +271,27 @@ class PunctuationPanel(PlanPanel):
     )
 
     def __init__(self, tool: Tool) -> None:
+        #: Glyphs of the last plan; None until the first one reads the font selection.
         self.names: list[str] | None = None
         self.found: list[Row] = []
         super().__init__(tool)
+        self.typing = debounce_text(
+            self.glyphs, [self.glyphs.field], self.invalidate, self.contain(self.refresh)
+        )
 
     def build_controls(self, form: Any) -> None:
-        line = QtGui.QHBoxLayout()
-        form.addLayout(line)
-        button(
-            self.widget,
-            line,
-            "Use selection",
-            self.reselect,
-            help="Reads the glyphs now selected in the Font window. "
+        self.glyphs = self.page.add_glyphs(
+            read_selection=self.read_selection,
+            on_current=lambda name: self.tool.show_glyph(name),
+        )
+        set_help(
+            self.glyphs.button,
+            "Use font selection",
+            "Reads the glyphs now selected in the Font window. "
             "Lists inherited class kerning that can become individual glyph pairs "
             "without changing the classes or existing exceptions.",
         )
-        self.scope = self.scope_box(line)
+        self.masters_input()
         self.punctuation_only = check(
             self.widget,
             form,
@@ -301,17 +302,24 @@ class PunctuationPanel(PlanPanel):
             "An unencoded alternate uses the glyph name before the first dot. "
             "Turn this off to include the whole selection.",
         )
-        set_help(
-            self.subtitle,
-            "Selected glyphs",
-            "The first eight glyph names in the selection. All selected glyphs "
-            "matching the punctuation setting are included.",
-        )
+
+    def read_selection(self) -> list[str]:
+        """The Font window selection; an empty one also empties the list, so nothing old is written."""
+        names = self.tool.selected_names()
+        if not names:
+            self.glyphs.set_names([])
+        return names
 
     def reselect(self) -> None:
         """Take the Font window selection again and plan again."""
-        self.names = None
+        self.glyphs.use_selection()
+        self.typing.stop()
         self.tool.reload()
+
+    def invalidate(self) -> None:
+        """The glyph list changes: what is in the table must not be written."""
+        self.snapshot, self.edits = None, {}
+        self.update_footer()
 
     def subject(self) -> str:
         """``"for 2 glyphs on Regular"``: the selection and the masters the plan changes."""
@@ -320,30 +328,27 @@ class PunctuationPanel(PlanPanel):
         )
 
     def before_plan(self) -> None:
-        self.fill_scope(self.scope)
         if self.names is None:
             try:
-                self.names = self.tool.selected_names()
+                self.glyphs.set_names(self.tool.selected_names())
             except ERRORS:
-                self.names = []
+                self.glyphs.set_names([])
+            self.typing.stop()
+        self.names = list(dict.fromkeys(self.glyphs.names()))
 
     def plan(self, snapshot: Any) -> tuple[dict, list[tuple], str]:
         tool, names = self.tool, self.names or []
         if not names:
-            self.subtitle.setText("")
             self.found = []
             raise ValueError(
-                "Select glyphs in the Font window and press Use selection."
+                "Select glyphs in the Font window and press Use font selection."
             )
-        shown = ", ".join(names[:MAX_NAMES]) + (" …" if len(names) > MAX_NAMES else "")
-        self.subtitle.setText(f"{plural(len(names), 'glyph')}: {shown}")
-        masters = tool.scope(get(self.scope.currentIndex) == 1)
         found = plan_rows(
             tool.package,
             tool.font(),
             snapshot,
             names,
-            masters,
+            self.chosen_masters(),
             bool(self.punctuation_only.isChecked()),
         )
         edits = row_edits(found)
@@ -360,11 +365,24 @@ class PunctuationPanel(PlanPanel):
         more = f" (table shows the first {MAX_ROWS})" if len(found) > MAX_ROWS else ""
         return edits, rows, f"{plural(ready, 'row')} ready" + more
 
+    def show_row(self) -> bool:
+        """Without a pair to add, preview the first of the glyphs."""
+        if super().show_row():
+            return True
+        if self.tool.in_context and self.names:
+            self.tool.show_glyph(self.names[0])
+            return True
+        return False
+
+    def pair_of(self, row: Any) -> tuple[str, str]:
+        return row.values[0], row.values[1]
+
     def row_chosen(self, name: str, master: Any) -> None:
         """Preview the chosen planned pair on its master; the font-wide note row has no master."""
         row = self.grid.current_row()
         if master and row is not None:
-            self.tool.show_pair(row.values[0], row.values[1], master)
+            self.shown = (master, self.pair_of(row))
+            self.tool.show_pair(*self.pair_of(row), master)
 
     def result(self, edits: dict) -> str:
         return f"Added {plural(sum(len(items) for items in edits.values()), 'exception')}. Classes kept."

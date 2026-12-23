@@ -725,11 +725,10 @@ def test_punctuation_scope_shows_studio_master_after_refresh(studio_qt, monkeypa
     shell.kerning_studio.views[0].__self__.master_box.setCurrentIndex(1)
     shell.refresh_button.click()
     panel = shell.kerning_tool.views[-1].__self__
-    panel.names = ["A"]
+    panel.glyphs.set_names(["A"])
     panel.punctuation_only.setChecked(False)
     assert pkg.master == "Regular" and list(panel.edits) == ["Bold"]
-    assert "Bold" in panel.scope.currentText()
-    assert "Glyph pairs" in panel.scope.statusTip()
+    assert panel.master_input.names() == ["Bold"] == [panel.master_input.current()]
 
 
 def test_preserved_master_missing_names_selected_master(ks):

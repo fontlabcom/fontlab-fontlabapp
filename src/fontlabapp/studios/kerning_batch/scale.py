@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Kerning Batch Scale tab: Scriptmix Scale Values ("Scale Kerning").
 
-What: multiply every explicit pair on the current master (default) or all
-masters by 0–400 % (one decimal, default 100 %) and round to whole units,
+What: multiply every explicit pair on the ticked masters (default: the
+current one) by 0–400 % (one decimal, default 100 %) and round to whole units,
 halves away from zero. "Delete pairs that become 0" (on by default) deletes
 pairs that scale to 0; an existing explicit zero is kept, as the original
 did. The plan is the shared ``kerning.edit.model.scale_plan`` rule over the snapshot.
@@ -40,9 +40,6 @@ class ScalePanel(ValuesPanel):
 
     def value(self) -> float:
         return get(self.parameter.value)
-
-    def explain(self) -> str:
-        return f"Every value is multiplied by {self.value():g} % and rounded to whole units."
 
     SNAP = False
 
