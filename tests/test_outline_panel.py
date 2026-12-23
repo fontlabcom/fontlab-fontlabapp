@@ -277,6 +277,23 @@ def shift_panel(module, structural=False, keep=True):
     return ShiftPanel
 
 
+def test_attachment_keys_when_edits_hold_native_objects_then_no_text_comparison(env):
+    """A slant moves anchors by object, Align moves nodes by object; Round names anchors."""
+    module = importlib.import_module("fontlabapp.contours.panel.ui")
+    pin, node = tow.Pin("top", 1, 2), tow.Node(3, 4)
+    module_drawing, module._drawing = module._drawing, lambda layer, owners: owners
+    try:
+        plan = ow.Plan()
+        glyph, layer = NS(name="A", id=1), NS(name="Light", id=2)
+        plan.work.append((glyph, layer, [("anchors", [(pin, 5, 6)]), (node, 7, 8),
+                                         ("anchors", [("set", "bottom", (0, 1))])]))
+        panel = NS(_edit_values=lambda edits: edits, scope=NS(currentIndex=0))
+        _, _, work = module.OutlinePanel.attachment_keys(panel, plan)
+    finally:
+        module._drawing = module_drawing
+    assert "bottom" in work[0][2]
+
+
 # ---------------------------------------------------------------- module helpers
 def test_panel_type_when_called_then_outline_panel_class_and_anchor_panel_helpers(env):
     modules, _ = env

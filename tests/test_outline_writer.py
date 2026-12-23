@@ -52,7 +52,18 @@ class Matrix:
         return self.values[5]
 
 
-class Node:
+class Strict:
+    """FontLab raises when a native object is compared with text."""
+
+    __hash__ = object.__hash__
+
+    def __eq__(self, other):
+        if isinstance(other, str):
+            raise TypeError("flObject expected")
+        return self is other
+
+
+class Node(Strict):
     def __init__(self, x, y, on=True):
         self.x, self.y, self.on = float(x), float(y), on
 
@@ -98,7 +109,7 @@ class Shape:
         LOG.append(("shape-changed", self.name))
 
 
-class Pin:
+class Pin(Strict):
     def __init__(self, name, x, y):
         self.name, self._xy = name, (float(x), float(y))
 

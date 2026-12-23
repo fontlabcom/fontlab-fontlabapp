@@ -249,8 +249,12 @@ class OutlinePanel(QtGui.QDialog):
             targets = set()
             moves = _moves(self._edit_values(edits), targets)
             for edit in edits:
-                if isinstance(edit, tuple) and edit[0] == "anchors":
-                    targets.update(move[1] for move in edit[1] if move[0] == "set")
+                # FontLab raises when a native object is compared with text.
+                if isinstance(edit, tuple) and isinstance(edit[0], str) and edit[0] == "anchors":
+                    targets.update(
+                        move[1] for move in edit[1]
+                        if isinstance(move[0], str) and move[0] == "set"
+                    )
             owners = frozenset(targets)
             work.append((
                 glyph.name, layer.name, owners, scripting._native_id(glyph),
