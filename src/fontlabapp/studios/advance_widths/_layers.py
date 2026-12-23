@@ -223,8 +223,14 @@ class LayerPanel(Panel):
     def apply(self) -> bool:
         """Write the shown plan as one Undo step, then re-read every tab."""
         if get(self._timer.isActive):
+            reviewed = {(e.glyph.name, e.master) for e in self.entries}
             self.reload_view()
             if not self.ready():
+                return False
+            if {(e.glyph.name, e.master) for e in self.entries} != reviewed:
+                self.tool.say(
+                    "The selected glyphs or masters changed. Review the new list, then apply again."
+                )
                 return False
         if self._filtered():
             return False
