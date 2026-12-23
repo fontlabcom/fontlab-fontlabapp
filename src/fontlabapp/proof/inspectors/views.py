@@ -2,12 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Complete spacing and contour-order painters on the shared safe paint boundary."""
 
-from math import ceil
 from typing import Any
 
-from fontlabapp.proof.inspect.views import ProofView, QtCore, QtGui
+from fontlabapp.proof.inspect.views import MasterView, ProofView, QtCore, QtGui
 from fontlabapp.proof.inspectors.model import muted
-from fontlabapp.qt.help import escape_help, set_help
 from fontlabapp.qt.properties import value
 
 MARGIN = 24
@@ -135,29 +133,17 @@ class Canvas(ProofView):
                 )
 
 
-class OrderView(ProofView):
+class OrderView(MasterView):
     """Complete original master columns, contour numbers, start dots and arrows."""
 
     def __init__(self, parent: Any = None) -> None:
         """Own only cached value geometry and safe paint callbacks."""
-        QtGui.QWidget.__init__(self, parent)
+        MasterView.__init__(self, parent)
         self.report, self._paint_error, self.paint_error = None, "", ""
         self.before_draw, self.on_error = None, self.report_error
         self.failure_cleanup = None
         self.setMinimumSize(560, 300)
         self.columns = []
-        self.cells = []
-        self.setMouseTracking(True)
-
-    def mouseMoveEvent(self, event: Any) -> None:
-        """Show the full name of the master under the pointer."""
-        point = event.pos()
-        for cell, name in self.cells:
-            if cell.contains(point):
-                set_help(self, "Contour order", f"Master {escape_help(name)}.")
-                return
-        self.setToolTip("")
-        self.setStatusTip("")
 
     def paintEvent(self, event: Any) -> None:
         """Contain painter creation/draw/end failures and keep original error alias."""
@@ -201,45 +187,15 @@ class OrderView(ProofView):
         painter.setFont(label_font)
         metrics = QtGui.QFontMetrics(label_font)
         heading = metrics.height() + 8
-        area = value(self, "rect")
-        count = len(paths)
-
-        # Wrap when another row gives every master a larger common scale.
-        def scale(cols: int) -> float:
-            return min(
-                (area.width() / cols - 16) / max(1, union.width()),
-                (area.height() / ceil(count / cols) - heading - 16)
-                / max(1, union.height()),
-            )
-
-        cols = (
-            count
-            if area.width() / count >= 120
-            else max(range(1, count + 1), key=scale)
-        )
-        width, height = area.width() / cols, area.height() / ceil(count / cols)
-        fit = fit_transform(union, width, height - heading, 8)
-        radius = max(2, min(4.5, min(width, height - heading) / 32))
         ink = QtGui.QColor(text_color)
         ink.setAlpha(96)
         fill = QtGui.QColor(text_color)
         fill.setAlpha(28)
-        for i, (master, info) in enumerate(self.columns):
-            row, col = divmod(i, cols)
-            left, top = col * width, row * height
-            cell = QtCore.QRectF(left, top, width, height)
-            self.cells.append((cell, master))
-            painter.setPen(text_color)
-            painter.drawText(
-                QtCore.QRectF(left + 4, top, width - 8, heading),
-                int(QtCore.Qt.AlignCenter),
-                metrics.elidedText(
-                    master, QtCore.Qt.ElideMiddle, max(0, int(width - 10))
-                ),
-            )
-            transform = QtGui.QTransform(
-                fit.m11(), 0, 0, fit.m22(), fit.dx() + left, fit.dy() + top + heading
-            )
+        cells = self.master_cells(painter, self.columns, union, text_color)
+        for i, (cell, transform) in enumerate(cells):
+            info = self.columns[i][1]
+            left, top = cell.left(), cell.top()
+            radius = max(2, min(4.5, min(cell.width(), cell.height() - heading) / 32))
             painter.setPen(ink)
             painter.setBrush(QtGui.QBrush(fill))
             painter.drawPath(transform.map(paths[i]))
@@ -271,7 +227,7 @@ class OrderView(ProofView):
                     int(QtCore.Qt.AlignCenter),
                     number,
                 )
-            if col:
+            if left:
                 painter.setPen(fill)
                 painter.drawLine(
                     QtCore.QPointF(left, top + 4),

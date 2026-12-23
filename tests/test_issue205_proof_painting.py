@@ -146,3 +146,32 @@ def test_paint_boundary_when_callbacks_or_painter_fail_then_error_is_contained_a
     chart.draw = lambda painter: calls.append("chart")
     chart.paintEvent(None)
     assert chart._paint_error == chart.paint_error
+
+
+@pytest.mark.parametrize("kind", ["LineChart", "BarChart"])
+def test_master_chart_nine_masters_fit_axis_and_legend(painting, kind):
+    from types import SimpleNamespace
+
+    view = painting.own(getattr(painting.modules["masters"], kind)())
+    view.resize(view.minimumSize())
+    view.masters = [
+        f"{width} {weight}"
+        for width in ("Condensed", "Normal", "Expanded")
+        for weight in ("Thin", "Medium", "ExtraBold")
+    ]
+    if kind == "LineChart":
+        view.series = [("A", list(range(1241, 1250)))]
+    else:
+        view.groups = [("A", [12000] * 9)]
+    result = render(view)
+    if kind == "LineChart":
+        assert result.labels[-10:-1] == [str(v) for v in range(1241, 1250)]
+    else:
+        assert len({rect.y() for rect, _ in view.cells}) > 1
+    assert [name for _, name in view.cells] == view.masters
+    for i, (rect, name) in enumerate(view.cells):
+        assert 0 <= rect.left() < rect.right() <= view.width
+        assert 0 <= rect.top() < rect.bottom() <= view.height
+        assert all(not rect.intersects(other) for other, _ in view.cells[:i])
+        view.mouseMoveEvent(SimpleNamespace(pos=rect.center))
+        assert name in view.toolTip()

@@ -2,6 +2,20 @@
 this_file: WORK.md
 ---
 
+## 2026-12-23 — Issue 280, T32 nine-master previews
+
+Mark Attachment and Anchor Cloud share Contour Order’s wrapping layout,
+common scale and full master names on hover. Width Chart fits labels to
+the axis spacing. Show ink area wraps the legend. Component Audit shows
+the master count for complete matches and names for partial matches.
+
+Offscreen focused tests passed 401 with six Scriptmix hash checks skipped.
+The single test.sh invocation stopped before pytest when the sandbox
+blocked the sibling Pens version write. Direct pytest in the existing
+Python 3.14 environment passed 18,118 and skipped 22. All 12 failures
+and eight errors matched the baseline by test ID. Ruff F821 and diff
+checks passed. Native FontLab was outside this round.
+
 ## 2026-12-23 — Issue 280, T28a component and anchor tools
 
 Component Studio and Component Audit > Nested show the first 500 rows

@@ -5,11 +5,11 @@
 from typing import Any
 
 from fontlabapp.components.inspect.views import BadgeGrid
-from fontlabapp.proof.inspect.views import ProofView, QtCore, QtGui
+from fontlabapp.proof.inspect.views import MasterView, QtCore, QtGui
 from fontlabapp.anchors.inspect.model import pen
 
 
-class AnchorView(ProofView):
+class AnchorView(MasterView):
     """Reuse the safe painter adapter, with panels instead of component cards."""
 
     minimum_height = 300
@@ -18,7 +18,7 @@ class AnchorView(ProofView):
 
     def __init__(self, parent: Any = None) -> None:
         """Own all callbacks and the original exact None success sentinel."""
-        QtGui.QWidget.__init__(self, parent)
+        MasterView.__init__(self, parent)
         self.panels = []
         self.error = self.paint_error = None
         self.before_draw = self.on_error = self.failure_cleanup = None
@@ -26,6 +26,7 @@ class AnchorView(ProofView):
 
     def set_panels(self, panels: Any) -> None:
         """Replace complete plain panel data and request one paint."""
+        self.cells = []
         self.panels = panels
         self.update()
 
@@ -33,6 +34,7 @@ class AnchorView(ProofView):
 class CloudView(AnchorView):
     """One panel per master: faint overlaid outlines, anchor dots, extremes underneath."""
 
+    help_title = "Anchor cloud"
     minimum_height = 320
 
     def paint(self, painter: Any) -> None:
@@ -44,6 +46,7 @@ class CloudView(AnchorView):
         ghost.setAlpha(28)
         faint = QtGui.QColor(text)
         faint.setAlpha(110)
+        self.cells = []
         area = QtCore.QRectF(0, 0, self.width, self.height)
         if not self.panels:
             painter.setPen(pen(faint))
@@ -57,23 +60,20 @@ class CloudView(AnchorView):
                 bounds = bounds.united(path.boundingRect())
             for _, x, y in points:
                 bounds = bounds.united(QtCore.QRectF(x - 1, y - 1, 2, 2))
-        width = area.width() / len(self.panels)
-        line = QtGui.QFontMetrics(painter.font()).height()
-        (top, bottom) = (line + 14, 2 * line + 14)
-        scale = min(
-            (width - 28) / max(bounds.width(), 1),
-            (area.height() - top - bottom) / max(bounds.height(), 1),
+        notes = []
+        for _, _, points in self.panels:
+            if points:
+                (xs, ys) = ([p[1] for p in points], [p[2] for p in points])
+                note = f"{len(points)} anchors\nx {min(xs)}…{max(xs)}   y {min(ys)}…{max(ys)}"
+            else:
+                note = "no anchors of this name"
+            notes.append(note)
+        cells = self.master_cells(
+            painter, self.panels, bounds, pen(text), notes, pen(faint)
         )
-        for index, (master, paths, points) in enumerate(self.panels):
-            left = index * width
-            painter.setPen(pen(text))
-            painter.drawText(
-                QtCore.QRectF(left, 2, width, line + 4),
-                int(QtCore.Qt.AlignHCenter),
-                master,
-            )
-            ox = left + (width - bounds.width() * scale) / 2 - bounds.x() * scale
-            oy = top + bounds.bottom() * scale
+        for i, (_, transform) in enumerate(cells):
+            _, paths, points = self.panels[i]
+            ox, oy, scale = transform.dx(), transform.dy(), transform.m11()
             painter.save()
             painter.translate(ox, oy)
             painter.scale(scale, -scale)
@@ -82,7 +82,8 @@ class CloudView(AnchorView):
             for path in paths:
                 painter.drawPath(path)
             painter.setPen(pen(faint, 0))
-            painter.drawLine(QtCore.QLineF(bounds.x(), 0, bounds.right(), 0))
+            if bounds.top() <= 0 <= bounds.bottom():
+                painter.drawLine(QtCore.QLineF(bounds.x(), 0, bounds.right(), 0))
             painter.restore()
             painter.setPen(pen(accent, 1.2))
             painter.setBrush(QtGui.QBrush(accent))
@@ -90,22 +91,12 @@ class CloudView(AnchorView):
                 painter.drawEllipse(
                     QtCore.QPointF(ox + x * scale, oy - y * scale), 3, 3
                 )
-            if points:
-                (xs, ys) = ([p[1] for p in points], [p[2] for p in points])
-                note = f"{len(points)} anchors\nx {min(xs)}…{max(xs)}   y {min(ys)}…{max(ys)}"
-            else:
-                note = "no anchors of this name"
-            painter.setPen(pen(faint))
-            painter.drawText(
-                QtCore.QRectF(left, area.height() - bottom + 6, width, bottom),
-                int(QtCore.Qt.AlignHCenter | QtCore.Qt.AlignTop),
-                note,
-            )
 
 
 class AttachmentView(AnchorView):
     """One panel per master: base outline, attached mark in the accent colour, the two anchors."""
 
+    help_title = "Mark attachment"
     minimum_height = 300
 
     def paint(self, painter: Any) -> None:
@@ -117,6 +108,7 @@ class AttachmentView(AnchorView):
         faint.setAlpha(60)
         muted = QtGui.QColor(text)
         muted.setAlpha(170)
+        self.cells = []
         area = QtCore.QRectF(0, 0, self.width, self.height)
         if not self.panels:
             painter.setPen(pen(text))
@@ -125,35 +117,21 @@ class AttachmentView(AnchorView):
             )
             return
         boxes = QtCore.QRectF()
-        for _, base, mark, _, advance, _ in self.panels:
+        for _, base, mark, point, advance, _ in self.panels:
+            if point is not None:
+                boxes = boxes.united(QtCore.QRectF(point[0] - 1, point[1] - 1, 2, 2))
             boxes = boxes.united(base.boundingRect()).united(
                 QtCore.QRectF(0, 0, advance, 1)
             )
             if mark is not None:
                 boxes = boxes.united(mark.boundingRect())
-        width = area.width() / len(self.panels)
-        line = QtGui.QFontMetrics(painter.font()).height()
-        (top, bottom) = (line + 16, line + 14)
-        scale = min(
-            (width - 32) / max(boxes.width(), 1),
-            (area.height() - top - bottom) / max(boxes.height(), 1),
+        notes = [panel[-1] for panel in self.panels]
+        cells = self.master_cells(
+            painter, self.panels, boxes, pen(text), notes, pen(muted)
         )
-        for index, (master, base, mark, point, advance, note) in enumerate(self.panels):
-            left = index * width
-            painter.setPen(pen(text))
-            painter.drawText(
-                QtCore.QRectF(left, 4, width, line + 4),
-                int(QtCore.Qt.AlignHCenter),
-                master,
-            )
-            painter.setPen(pen(muted))
-            painter.drawText(
-                QtCore.QRectF(left, area.height() - line - 4, width, line + 4),
-                int(QtCore.Qt.AlignHCenter),
-                note,
-            )
-            ox = left + (width - boxes.width() * scale) / 2 - boxes.x() * scale
-            oy = top + boxes.bottom() * scale
+        for i, (_, transform) in enumerate(cells):
+            _, base, mark, point, advance, _ = self.panels[i]
+            ox, oy, scale = transform.dx(), transform.dy(), transform.m11()
             painter.save()
             painter.translate(ox, oy)
             painter.scale(scale, -scale)
