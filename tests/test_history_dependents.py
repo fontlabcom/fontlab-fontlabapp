@@ -290,6 +290,13 @@ def test_commit_when_anchors_or_hints_change_then_no_other_glyph(font):
     assert not font.layer("lj").states
 
 
+def test_undo_note_when_a_tool_sends_its_own_notification_then_users_are_named(font):
+    facts = history.auto_facts([("lj", False, ("l", "j")), ("ntilde", False, ("n",))])
+    note = lambda name: history._undo_note([font.layer(name)], [font.glyphs[name]], facts)
+    assert note("j") == "Undo can leave components misplaced in lj."
+    assert note("n") == ""
+
+
 def test_commit_when_two_fonts_share_layer_ids_then_memory_is_separate(font):
     font.slant("lj")
     other = build(id=8)

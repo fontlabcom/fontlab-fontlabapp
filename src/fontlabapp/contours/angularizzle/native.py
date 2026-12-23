@@ -28,6 +28,7 @@ from fontlabapp.contours.angularizzle._native_write import (
 from fontlabapp.contours.angularizzle.model import _check_deadline
 from fontlabapp.contours.angularizzle.session import Capture, LayerSnapshot
 from fontlabapp.core import linked_metrics as links
+import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
 
 if TYPE_CHECKING:
     from fontlabapp.masters.layers.selection import LayerSelection
@@ -142,6 +143,7 @@ class NativeBackend:
             context_provider,
         )
         self.linked: dict[str, tuple[str, ...]] = {}
+        self.undo_note = ""
         self.poisoned = False
         self.error: str | None = None
         self.recovery: tuple = ()
@@ -444,6 +446,12 @@ class NativeBackend:
             raise
         except BaseException as error:
             raise NativeAdapterError(f"Angularizzle staging failed: {error}") from error
+        edited = [bound for bound, replacements, *_ in jobs if replacements]
+        self.undo_note = history._undo_note(
+            [bound.layer for bound in edited],
+            [bound.glyph for bound in edited],
+            history.auto_facts(self._dependencies_before),
+        )
         self.check(source, selection=not restore, deadline=deadline)
         _require_writable_jobs(jobs)
         for key, values in backups.items():

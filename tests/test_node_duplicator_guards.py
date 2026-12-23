@@ -238,6 +238,18 @@ def test_execute_when_invalid_profile_then_refuses_before_any_native_access():
         execute("invalid", native=Forbidden(), qt=Forbidden(), report=False)
 
 
+def test_execute_when_undo_leaves_users_out_then_result_names_them(monkeypatch):
+    from fontlabapp.contours.nodes.duplicator import native as api
+
+    owned, native, qt, _calls, _contour, provider, _selected = host("current")
+    glyph, layer = owned.bound[30]
+    asked = []
+    monkeypatch.setattr(api.history, "_undo_note", lambda *args: asked.append(args) or "Undo note.")
+    result = execute("current", native=native, qt=qt, provider=provider, report=False)
+    assert result["undo_note"] == "Undo note."
+    assert asked[0][:2] == ([layer], [glyph])
+
+
 @pytest.mark.parametrize("mode", ["current", "handles", "all"])
 @pytest.mark.parametrize("mask", [False, True])
 def test_execute_when_embedded_background_replaces_preview_then_no_history(mode, mask):

@@ -129,7 +129,7 @@ def dialog_type(qt: Any = None) -> type:
                 self.status.setText(
                     append_note(
                         f"Moved {plural(result['nodes'], 'node')} across {plural(result['occurrences'], 'layer selection')}. "
-                        f"{plural(result['undo_steps'], 'Undo step')}. {result.get('skipped', '')}".strip(),
+                        f"{plural(result['undo_steps'], 'Undo step')}. {result.get('skipped', '')} {result.get('undo_note', '')}".strip(),
                         self.pending_disclosure,
                     )
                     + ("\n" + links.result(linked) if linked else "")

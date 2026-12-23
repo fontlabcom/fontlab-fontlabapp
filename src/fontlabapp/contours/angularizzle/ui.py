@@ -116,7 +116,8 @@ class AngularizzleDialog(QtGui.QDialog):
             message = (
                 "Processed. Process again uses opening paths; Cancel restores them."
             )
-            self.status.setText(f"{message} {links.result(linked)}".strip())
+            note = getattr(self._backend, "undo_note", "")
+            self.status.setText(" ".join(filter(None, (message, links.result(linked), note))))
             links.tooltip(self.status, linked)
             try:
                 prefs.save(

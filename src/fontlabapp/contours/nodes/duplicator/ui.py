@@ -41,6 +41,8 @@ def show_result(result: dict) -> Any:
             linked = result.get("linked", {})
             if linked:
                 text += "\n" + links.result(linked)
+            if result.get("undo_note"):
+                text += "\n" + result["undo_note"]
             label = qt.QLabel(text)
             links.tooltip(label, linked)
             label.setWordWrap(True)

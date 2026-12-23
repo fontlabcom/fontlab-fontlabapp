@@ -1143,6 +1143,18 @@ def linked_session(host, anchor_x=22):
     return Session(host.backend)
 
 
+def test_process_when_undo_leaves_users_out_then_backend_names_them(host, monkeypatch):
+    from fontlabapp.contours.angularizzle import native as api
+
+    asked = []
+    monkeypatch.setattr(api.history, "_undo_note", lambda *args: asked.append(args) or "Undo note.")
+    assert Session(host.backend).process("100", True)
+    assert host.backend.undo_note == "Undo note."
+    layers, glyphs, facts = asked[0]
+    assert [layer.id for layer in layers] == [host.layer.id] and [g.name for g in glyphs] == [host.glyph.name]
+    assert isinstance(facts, api.history.AutoFacts)
+
+
 def test_linked_settlement_to_origin_reports_undo(host):
     session = linked_session(host, anchor_x=-506)
     assert host.layer.anchors[0].point.x() == -238

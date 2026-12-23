@@ -16,6 +16,7 @@ from typing import Any
 from fontlabapp import _native
 from fontlabapp.core import linked_metrics as links
 import fontlabapp.core.edit_guards as edit_guards
+import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
 from fontlabapp.contours.raise_ascender._capture import (
     closure,
     dependencies,
@@ -228,6 +229,13 @@ class Backend:
             dependants = self._dependants(row, before.dependencies, deadline)
             changed = sum(a != b for a, b in zip(step.before, points, strict=True))
             work.append((row.glyph, row.layer, jobs, dependants, expected, changed))
+        edited = [row for row in work if row[2]]
+        facts = history.auto_facts(
+            (name, auto, bases)
+            for _, name, layers in before.dependencies
+            for _, _, auto, bases in layers
+        )
+        undo_note = history._undo_note([row[1] for row in edited], [row[0] for row in edited], facts)
         if self.capture(all_layers, deadline) != before:
             raise ValueError("Source changed before history.")
         ids = edit_guards.pending_updates(native)
@@ -249,6 +257,7 @@ class Backend:
             **pending,
             **skipped,
             **({"linked": linked} if linked else {}),
+            **({"undo_note": undo_note} if undo_note else {}),
         }
 
     def validate(self, expected: Snapshot, all_layers: bool, deadline: float) -> None:

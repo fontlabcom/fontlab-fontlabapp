@@ -177,6 +177,7 @@ def test_empty_preview_clears_previous_plan_and_disables_apply(ui, monkeypatch, 
             {"inserted": 3, "skipped": ((1, 2, 3, 4),), "pending_note": "Queued."},
             "Inserted 3 nodes. Skipped 1. Queued.",
         ),
+        ({"inserted": 1, "undo_note": "Undo note."}, "Inserted 1 node. Undo note."),
         (
             {"layers": 1, "skipped": 2, "linked": {"a": ("=b",)}},
             "Duplicated nodes on 1 layer. Skipped 2.\na keeps its linked sidebearings (=b).",

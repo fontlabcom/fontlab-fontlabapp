@@ -162,7 +162,7 @@ class RaiseAscender(Owned):
         self.studio.shell.set_status(
             append_note(
                 f"Moved {plural(result['nodes'], 'node')} across {plural(result['occurrences'], 'layer selection')}. "
-                f"{plural(result['undo_steps'], 'Undo step')}. {result.get('skipped', '')}".strip(),
+                f"{plural(result['undo_steps'], 'Undo step')}. {result.get('skipped', '')} {result.get('undo_note', '')}".strip(),
                 disclosure,
             )
         )

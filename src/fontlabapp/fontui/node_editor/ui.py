@@ -215,6 +215,8 @@ class WriteTab(Owned):
         summary += _skip_note(result.get("skipped_layers", ()))
         if result.get("pending_note"):
             summary += " " + result["pending_note"]
+        if result.get("undo_note"):
+            summary += " " + result["undo_note"]
         if linked:
             summary += "\n" + links.result(linked)
         self.shell.set_status(summary)

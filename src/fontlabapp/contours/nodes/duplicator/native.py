@@ -11,6 +11,7 @@ from dataclasses import replace
 from time import monotonic
 from typing import Any
 
+import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
 from fontlabapp import _native
 from fontlabapp.contours.nodes.duplicator._capture import (
     capture,
@@ -74,8 +75,16 @@ def execute(
         raise ValueError(
             "Node duplication source, selection or context changed before history."
         )
-    linked = {}
+    linked, undo_note = {}, ""
     if result.operations:
+        undo_note = history._undo_note(
+            [before.bound[key][1] for key in changed],
+            [before.bound[key][0] for key in changed],
+            history.auto_facts(
+                (name, auto, tuple(base for _, base, _ in shapes if base))
+                for name, _, auto, shapes in before.dependencies
+            ),
+        )
         originals = {
             key: links._nonzero_anchors(before.bound[key][1]) for key in changed
         }
@@ -167,12 +176,15 @@ def execute(
     }
     if linked:
         outcome["linked"] = linked
+    if undo_note:
+        outcome["undo_note"] = undo_note
     if report and (
         result.no_selection_message
         or result.skipped
         or before.skipped_layers
         or queued
         or linked
+        or undo_note
     ):
         from fontlabapp.contours.nodes.duplicator.ui import show_result
 

@@ -187,5 +187,7 @@ def test_cancel_failure_stays_open_and_close_diagnoses_disconnect_failure(tool):
 def test_processed_linked_sidebearing_message(tool):
     widget, backend, _, _ = tool
     backend.linked = {"A": ("=H",)}
+    backend.undo_note = "Undo note."
     widget.process_button.click()
     assert "A keeps its linked sidebearings (=H)." in widget.status.text()
+    assert "Undo note." in widget.status.text()

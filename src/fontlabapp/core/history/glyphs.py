@@ -147,14 +147,22 @@ class Committed(NamedTuple):
 
 
 def _left_out_note(names: Sequence[str]) -> str:
-    """Name the glyphs that Undo cannot restore from a Glyph window."""
+    """Name the glyphs that an Undo step leaves out."""
     if not names:
         return ""
     more = f" (+{len(names) - 6} more)" if len(names) > 6 else ""
-    return (
-        f"Undo can leave components misplaced in {', '.join(names[:6])}{more}. "
-        "Work in the Font window to avoid this."
-    )
+    return f"Undo can leave components misplaced in {', '.join(names[:6])}{more}."
+
+
+def _undo_note(layers: Sequence[Any], glyphs: Sequence[Any], facts: AutoFacts) -> str:
+    """The note for a tool that sends its own notification instead of ``commit``.
+
+    Such a step holds only the glyphs that the tool edits, in every window.
+    """
+    from fontlabapp.core.history import _dependents
+
+    others = _dependents.dependents(layers, glyphs, facts)
+    return _left_out_note(list(dict.fromkeys(str(glyph.name) for glyph, _ in others)))
 
 
 class PartialWriteError(RuntimeError):
@@ -516,7 +524,8 @@ def commit(
         mismatches = tuple(read_back()) if read_back is not None else ()
     except Exception as error:  # re-raised: the write already happened
         raise PartialWriteError(title, [error]) from error
-    notes = (edit_guards.pending_note(ids), _left_out_note(left_out))
+    advice = "Work in the Font window to avoid this." if left_out else ""
+    notes = (edit_guards.pending_note(ids), _left_out_note(left_out), advice)
     return Committed(created, mismatches, ids, " ".join(filter(None, notes)))
 
 

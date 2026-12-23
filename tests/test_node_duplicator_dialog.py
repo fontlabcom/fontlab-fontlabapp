@@ -76,8 +76,10 @@ def test_show_result_when_multiple_links_then_show_glyphs_in_tooltip(show):
             "inserted": 2,
             "skipped": [],
             "linked": {"B": ("=H",), "E": ("=H",)},
+            "undo_note": "Undo note.",
         }
     )
     label = dialog.findChild(QtWidgets.QLabel)
     assert "2 glyphs keep their linked sidebearings." in label.text()
+    assert "Undo note." in label.text()
     assert label.toolTip() == "B, E"

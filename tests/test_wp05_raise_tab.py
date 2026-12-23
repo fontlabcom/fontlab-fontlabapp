@@ -29,7 +29,7 @@ def panel(studio_qt, monkeypatch):  # noqa: F811
 
         def execute(self, amount, all_layers, disclosure):
             self.calls.append(("execute", amount, all_layers))
-            return dict(nodes=1, occurrences=2, undo_steps=2, skipped=state.skipped)
+            return dict(nodes=1, occurrences=2, undo_steps=2, skipped=state.skipped, undo_note="Undo note.")
 
     backend = Backend()
     shell = studio_qt.modules.appshell.AppShell("Raise", "tglyph")
@@ -58,7 +58,7 @@ def test_raise_tab_when_preview_then_exact_scope_and_plan_acceptance(panel):
     shell.preview_button.click()
     shell.apply_button.click()
     assert ("execute", "20", True) in backend.calls
-    assert "2 Undo steps" in shell.status.text()
+    assert "2 Undo steps" in shell.status.text() and "Undo note." in shell.status.text()
     assert not view.ready()
 
 

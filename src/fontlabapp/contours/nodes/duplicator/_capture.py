@@ -17,7 +17,6 @@ from fontlabapp import _native
 from fontlabapp.core.edit_guards import require_foreground
 from fontlabapp.masters.layers.selection import (
     _geometry_view,
-    _geometry_view,
     _require_foreground,
     capture as selected_layers,
 )

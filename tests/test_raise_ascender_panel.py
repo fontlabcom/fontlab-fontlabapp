@@ -42,7 +42,7 @@ class Backend:
             )
         if self.fail:
             raise ValueError("partial native action: use Undo")
-        return {"nodes": 3, "occurrences": 2, "undo_steps": 1}
+        return {"nodes": 3, "occurrences": 2, "undo_steps": 1, "undo_note": "Undo note."}
 
 
 @pytest.fixture
@@ -79,7 +79,7 @@ def test_default_original_actions_keep_amount_and_window_open(panel):
     dialog.go_all.click()
     assert backend.calls == [("10", False), ("-12.5", True)]
     assert not dialog._closed and dialog.amount.text() == "-12.5"
-    assert "Moved 3 nodes" in dialog.status.text()
+    assert "Moved 3 nodes" in dialog.status.text() and "Undo note." in dialog.status.text()
     assert not dialog.go_this.geometry().intersects(dialog.amount.geometry())
 
 
