@@ -313,7 +313,7 @@ class TGlyph(Owned):
     def _fit_canvas(self) -> None:
         """Leave the guide names clear of the fitted outline and its points."""
         width, height = self._size()
-        font = _value(self.canvas, "fontMetrics")
+        font = _font_metrics(self.canvas)
         advance = getattr(font, "width", None) or font.horizontalAdvance
         widest = max(advance(name) for name, _ in self.model.metrics.lines())
         extra = max(0, widest + 2 * POINT_SIZE - FIT_MARGIN)
@@ -788,6 +788,11 @@ def paint(owner: TGlyph, canvas: Any) -> None:
             painter.end()
 
 
+def _font_metrics(widget: Any) -> Any:
+    """Return metrics of the widget's font. FontLab's PythonQt cannot return ``widget.fontMetrics()``."""
+    return QtGui.QFontMetrics(_value(widget, "font"))
+
+
 def _paint_metrics(
     painter: Any, model: TGlyphModel, canvas: Any, colors: dict[str, str]
 ) -> None:
@@ -799,7 +804,7 @@ def _paint_metrics(
     painter.fillRect(box, QtGui.QColor(colors["box"]))
     painter.setPen(_pen(colors["guide"]))
     painter.drawRect(box)
-    font = _value(canvas, "fontMetrics")
+    font = _font_metrics(canvas)
     ascent, descent = _value(font, "ascent"), _value(font, "descent")
     levels = sorted((view.to_screen(0.0, y)[1], label) for label, y in metrics.lines())
     visible = [(y, label) for y, label in levels if 0 <= y <= canvas.height]
@@ -951,7 +956,7 @@ def _paint_anchors(
     painter: Any, model: TGlyphModel, canvas: Any, colors: dict[str, str]
 ) -> None:
     view = model.view
-    font = _value(canvas, "fontMetrics")
+    font = _font_metrics(canvas)
     ascent, descent = _value(font, "ascent"), _value(font, "descent")
     advance = getattr(font, "width", None) or font.horizontalAdvance
     for anchor in model.data.anchors:

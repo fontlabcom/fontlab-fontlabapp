@@ -57,7 +57,8 @@ class FilterTableDialog(NamesDialog):
                 rows = min(8, self.model.rowCount())
                 row_height = sum(view.sizeHintForRow(row) for row in range(rows))
                 if not rows:
-                    row_height = int(value(value(view, "fontMetrics"), "height")) + 2
+                    metrics = QtGui.QFontMetrics(value(view, "font"))  # not in PythonQt: fontMetrics()
+                    row_height = int(value(metrics, "height")) + 2
                 header_hint = value(value(view, "header"), "sizeHint")
                 height += (
                     row_height

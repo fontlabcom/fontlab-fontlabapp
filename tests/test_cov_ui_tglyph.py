@@ -57,7 +57,13 @@ def tg_mod(monkeypatch):
         fq._forget_on_parent(name, monkeypatch)
     handle.qt.QtGui.QPainter = Painter
     metrics = SimpleNamespace(ascent=10, descent=3, width=lambda text: 6 * len(text))
-    monkeypatch.setattr(fq.FakeWidget, "fontMetrics", metrics, raising=False)
+    handle.qt.QtGui.QFontMetrics = lambda font: metrics
+    monkeypatch.setattr(fq.FakeWidget, "font", None, raising=False)
+
+    def unsupported(widget):
+        raise RuntimeError("PythonQt: return type 'QFontMetrics' is ignored")
+
+    monkeypatch.setattr(fq.FakeWidget, "fontMetrics", unsupported, raising=False)
     monkeypatch.setattr(fq, "SIGNALS", fq.SIGNALS | {"returnPressed"})
     monkeypatch.setattr(fq, "RECORDED_METHODS", fq.RECORDED_METHODS | EXTRA_METHODS)
     for name, flag in MODIFIERS.items():
