@@ -3,10 +3,11 @@
 """Original native width lines and grouped ink-area bars, with shared paint containment."""
 
 import itertools
+from math import ceil
 from typing import Any
 
 from fontlabapp.qt.properties import value as qt_value
-from fontlabapp.proof.inspect.views import ProofView, QtCore, QtGui
+from fontlabapp.proof.inspect.views import MasterView, ProofView, QtCore, QtGui
 from fontlabapp.masters.inspect.model import label_tops, nice_ticks, spread
 
 
@@ -28,8 +29,26 @@ def series_colors(widget: Any, count: Any) -> Any:
     return colors
 
 
-class Chart(ProofView):
+def _fit(painter: Any, text: str, span: float) -> str:
+    """Leave a small gap between adjacent labels."""
+    if painter.boundingRect(QtCore.QRectF(0, 0, 400, 20), 0, text).width() <= span - 2:
+        return text
+    return QtGui.QFontMetrics(painter.font()).elidedText(
+        text, QtCore.Qt.ElideMiddle, max(0, int(span - 2))
+    )
+
+
+class Chart(MasterView):
     """Reuse the tested paint boundary while retaining original report/error names."""
+
+    help_title = "Chart"
+    cells = ()  # The angle gauge has no shortened labels.
+
+    def __init__(self, parent: Any = None) -> None:
+        MasterView.__init__(self, parent)
+        self.report, self._paint_error = None, ""
+        self.before_draw, self.on_error = None, self.report_error
+        self.paint_error = ""
 
     def paintEvent(self, event: Any) -> None:
         """End the native painter even if drawing, finalization or reporting fails."""
@@ -48,10 +67,7 @@ class LineChart(Chart):
 
     def __init__(self, parent: Any = None) -> None:
         """Draw the original chart labels, axes and complete data series."""
-        QtGui.QWidget.__init__(self, parent)
-        self.report, self._paint_error = None, ""
-        self.before_draw, self.on_error = None, self.report_error
-        self.paint_error = ""
+        Chart.__init__(self, parent)
         self.setMinimumSize(520, 300)
         (self.masters, self.series) = ([], [])
 
@@ -60,6 +76,7 @@ class LineChart(Chart):
         painter.setRenderHint(QtGui.QPainter.Antialiasing)
         palette = qt_value(self, "palette")
         painter.fillRect(qt_value(self, "rect"), palette.color(QtGui.QPalette.Base))
+        self.cells = []
         values = [v for (_, row) in self.series for v in row if v is not None]
         if not values or not self.masters:
             return
@@ -99,13 +116,15 @@ class LineChart(Chart):
                 int(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter),
                 f"{tick:g}",
             )
+        span = min(step - 4, 2 * left - 4)
         for i, master in enumerate(self.masters):
             painter.setPen(text)
+            rect = QtCore.QRectF(x_of(i) - span / 2, bottom + 8, span, 18)
+            self.cells.append((rect, master))
             painter.drawText(
-                QtCore.QRectF(x_of(i) - 60, bottom + 8, 120, 18),
-                int(QtCore.Qt.AlignHCenter),
-                master,
+                rect, int(QtCore.Qt.AlignHCenter), _fit(painter, master, span)
             )
+        span = min(span, 62)
         colors = series_colors(self, len(self.series))
         rows = [
             [
@@ -154,9 +173,9 @@ class LineChart(Chart):
                 (point, v) = entry
                 painter.drawEllipse(point, 3.5, 3.5)
                 painter.drawText(
-                    QtCore.QRectF(point.x() - 30, tops[k, column], 60, 16),
+                    QtCore.QRectF(point.x() - span / 2, tops[k, column], span, 16),
                     int(QtCore.Qt.AlignHCenter),
-                    f"{v:g}",
+                    _fit(painter, f"{v:g}", span),
                 )
             if k in end_tops:
                 painter.setFont(label)
@@ -173,10 +192,7 @@ class BarChart(Chart):
 
     def __init__(self, parent: Any = None) -> None:
         """Draw the original chart labels, axes and complete data series."""
-        QtGui.QWidget.__init__(self, parent)
-        self.report, self._paint_error = None, ""
-        self.before_draw, self.on_error = None, self.report_error
-        self.paint_error = ""
+        Chart.__init__(self, parent)
         self.setMinimumSize(560, 300)
         (self.masters, self.groups) = ([], [])
 
@@ -185,6 +201,7 @@ class BarChart(Chart):
         painter.setRenderHint(QtGui.QPainter.Antialiasing)
         palette = qt_value(self, "palette")
         painter.fillRect(qt_value(self, "rect"), palette.color(QtGui.QPalette.Base))
+        self.cells = []
         values = [v for (_, row) in self.groups for v in row]
         if not values:
             return
@@ -204,6 +221,30 @@ class BarChart(Chart):
         small = QtGui.QFont(painter.font())
         small.setPointSizeF(small.pointSizeF() * 0.85)
         painter.setFont(small)
+        colors = series_colors(self, len(self.masters))
+        widest = max(
+            (
+                painter.boundingRect(QtCore.QRectF(0, 0, 400, 20), 0, m).width()
+                for m in self.masters
+            ),
+            default=0,
+        )
+        # Limit the legend to three rows so the bars retain their scale.
+        cols = max(1, ceil(len(self.masters) / 3), int((right - left) / (widest + 26)))
+        span = (right - left) / cols
+        for i, (master, color) in enumerate(zip(self.masters, colors, strict=True)):
+            row, col = divmod(i, cols)
+            x, y = left + col * span, 6 + row * 20
+            top = y + 28
+            painter.setPen(QtCore.Qt.NoPen)
+            painter.setBrush(QtGui.QBrush(color))
+            painter.drawRoundedRect(QtCore.QRectF(x, y + 4, 10, 10), 2, 2)
+            painter.setPen(text)
+            rect = QtCore.QRectF(x + 14, y, span - 22, 18)
+            self.cells.append((rect, master))
+            painter.drawText(
+                rect, int(QtCore.Qt.AlignVCenter), _fit(painter, master, span - 22)
+            )
         for tick in ticks:
             y = bottom - tick / high * (bottom - top)
             painter.setPen(faint)
@@ -213,20 +254,6 @@ class BarChart(Chart):
                 QtCore.QRectF(0, y - 8, left - 8, 16),
                 int(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter),
                 f"{tick / 1000:g}k",
-            )
-        colors = series_colors(self, len(self.masters))
-        x = left + 4
-        for _i, (master, color) in enumerate(zip(self.masters, colors, strict=False)):
-            painter.setPen(QtCore.Qt.NoPen)
-            painter.setBrush(QtGui.QBrush(color))
-            painter.drawRoundedRect(QtCore.QRectF(x, 10, 10, 10), 2, 2)
-            painter.setPen(text)
-            painter.drawText(
-                QtCore.QRectF(x + 14, 6, 120, 18), int(QtCore.Qt.AlignVCenter), master
-            )
-            x += (
-                24
-                + painter.boundingRect(QtCore.QRectF(0, 0, 400, 20), 0, master).width()
             )
         group = (right - left) / len(self.groups)
         bar = min(28, group * 0.8 / max(len(self.masters), 1))

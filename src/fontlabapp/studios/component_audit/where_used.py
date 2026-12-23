@@ -100,7 +100,12 @@ class WhereUsedPanel(AuditPanel):
             auto = sum(1 for (_, a) in entries if a)
             kind = "auto" if auto == len(entries) else "mixed" if auto else "components"
             first = entries[0][0] if entries else None
-            table.append((composite, first, (", ".join(m for (m, _) in entries), kind)))
+            masters = (
+                f"{len(entries)} of {len(self.masters)}"
+                if len(entries) == len(self.masters)
+                else ", ".join(m for m, _ in entries)
+            )
+            table.append((composite, first, (masters, kind)))
         self.grid.set_rows(table)
         self.select_button.setEnabled(bool(self.rows))
         if not name:

@@ -2,7 +2,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """Actual native outline painters shared by the three read-only Proof tools."""
 
+from html import escape
+from math import ceil
 from typing import Any
+
+from fontlabapp.qt.help import escape_help
+from fontlabapp.qt.properties import value
 
 from fontlabapp import _native
 from fontlabapp.proof.inspect.model import grid_scale, path_span
@@ -39,6 +44,101 @@ class ProofView(QtGui.QWidget):
                 self.on_error(error)
             except Exception as failure:  # noqa: BLE001 - contain the native paint boundary
                 self.paint_error += "; error hook: " + repr(failure)
+
+
+class MasterView(ProofView):
+    """Fit comparable master pictures at one scale, with a heading and optional notes."""
+
+    help_title = "Contour order"
+    original_help = None
+
+    def __init__(self, parent: Any = None) -> None:
+        QtGui.QWidget.__init__(self, parent)
+        self.cells = []
+        self.setMouseTracking(True)
+
+    def mouseMoveEvent(self, event: Any) -> None:
+        """Show the full name of the master under the pointer."""
+        point = event.pos()
+        for cell, name in self.cells:
+            if cell.contains(point):
+                if self.original_help is None:
+                    self.original_help = (
+                        value(self, "toolTip"),
+                        value(self, "statusTip"),
+                    )
+                self.setToolTip(f"<qt>Master {escape(name)}</qt>")
+                self.setStatusTip(
+                    f"**{self.help_title}**\n\nMaster {escape_help(name)}."
+                )
+                return
+        if self.original_help is not None:
+            self.setToolTip(self.original_help[0])
+            self.setStatusTip(self.original_help[1])
+            self.original_help = None
+
+    def master_cells(
+        self,
+        painter: Any,
+        panels: list,
+        bounds: Any,
+        ink: Any,
+        notes: list[str] | None = None,
+        muted: Any = None,
+    ) -> Any:
+        """Draw fitted labels and yield each cell and its font-to-widget transform."""
+        metrics = QtGui.QFontMetrics(painter.font())
+        heading = metrics.height() + 8
+        footer = (
+            0
+            if not notes
+            else max(n.count("\n") + 1 for n in notes) * metrics.height() + 6
+        )
+        area = value(self, "rect")
+        count = len(panels)
+
+        def scale(cols: int) -> float:
+            return min(
+                (area.width() / cols - 16) / max(1, bounds.width()),
+                (area.height() / ceil(count / cols) - heading - footer - 16)
+                / max(1, bounds.height()),
+            )
+
+        cols = (
+            count
+            if area.width() / count >= 120
+            else max(range(1, count + 1), key=scale)
+        )
+        width, height = area.width() / cols, area.height() / ceil(count / cols)
+        fit = scale(cols)
+        if fit <= 0:
+            return
+        for i, panel in enumerate(panels):
+            row, col = divmod(i, cols)
+            left, top = col * width, row * height
+            cell = QtCore.QRectF(left, top, width, height)
+            master = panel[0]
+            self.cells.append((cell, master))
+            painter.setPen(ink)
+            painter.drawText(
+                QtCore.QRectF(left + 4, top, width - 8, heading),
+                int(QtCore.Qt.AlignCenter),
+                metrics.elidedText(master, QtCore.Qt.ElideMiddle, int(width - 10)),
+            )
+            if notes:
+                painter.setPen(muted)
+                lines = [
+                    metrics.elidedText(line, QtCore.Qt.ElideMiddle, int(width - 10))
+                    for line in notes[i].split("\n")
+                ]
+                painter.drawText(
+                    QtCore.QRectF(left + 4, cell.bottom() - footer, width - 8, footer),
+                    int(QtCore.Qt.AlignCenter),
+                    "\n".join(lines),
+                )
+            dx = left + width / 2 - bounds.center().x() * fit
+            dy = top + (height + heading - footer) / 2 + bounds.center().y() * fit
+            yield cell, QtGui.QTransform(fit, 0, 0, -fit, dx, dy)
 
 
 class Grid(ProofView):

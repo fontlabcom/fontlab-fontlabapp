@@ -525,10 +525,10 @@ def test_where_used_when_opened_then_current_glyph_users_and_selection_only(open
     before = shapes(app.pkg)
     panel = app.panels["Where used"]
     assert text(panel.search) == "A"
-    assert rows(panel) == [("Aacute", "Regular", ("Regular, Bold", "components")),
-                           ("Aring", "Regular", ("Regular, Bold", "components")),
-                           ("I", "Regular", ("Regular, Bold", "components")),
-                           ("Eacute", "Regular", ("Regular, Bold", "auto"))]  # fmt: skip
+    assert rows(panel) == [("Aacute", "Regular", ("2 of 2", "components")),
+                           ("Aring", "Regular", ("2 of 2", "components")),
+                           ("I", "Regular", ("2 of 2", "components")),
+                           ("Eacute", "Regular", ("2 of 2", "auto"))]  # fmt: skip
     assert text(panel.subtitle) == ("6 glyphs are used as components in this font. "
                                     "Click a row to select that composite in the Font window.")  # fmt: skip
     assert text(panel.status) == "A is used by 4 glyphs"
@@ -553,6 +553,15 @@ def test_where_used_when_opened_then_current_glyph_users_and_selection_only(open
     panel.search.setText("cedilla")
     assert text(panel.status) == "cedilla is used by 1 glyph"
     assert shapes(app.pkg) == before
+
+
+def test_where_used_when_nine_masters_then_counts_all_and_names_partial(opened):
+    pkg = package()
+    pkg.masters.extend(f"CondensedThin{i}" for i in range(7))
+    pkg.add("Agrave", {m: t14.comps(("A", (0, 0))) for m in pkg.masters})
+    panel = opened(pkg=pkg, current="A").panels["Where used"]
+    assert panel.grid.model.index(0, 1).data() == "Regular, Bold"
+    assert panel.grid.model.index(len(panel.rows) - 1, 1).data() == "9 of 9"
 
 
 def test_where_used_when_source_changed_then_selection_refused(opened):

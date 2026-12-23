@@ -196,3 +196,47 @@ def test_owned_painters_when_source_and_cleanup_fail_then_diagnostics_and_callba
     view = painting.own(painting.modules["proof.inspectors.views"].Canvas(owner))
     view.paintEvent(None)
     assert "cleanup:" in view.paint_error
+
+
+@pytest.mark.parametrize("kind", ["AttachmentView", "CloudView"])
+def test_nine_master_anchor_pictures_fit_between_labels(painting, kind):
+    view = painting.own(getattr(painting.modules["anchors.inspect.views"], kind)())
+    view.resize(600, 320)
+    names = [f"Cond. ExtraBold Long Master {i}" for i in range(9)]
+    path = QtGui.QPainterPath()
+    path.addRect(0, 500 if kind == "CloudView" else 0, 700, 700)
+    view.set_panels(
+        [
+            (name, path, None, (350, 700), 700, "offset 144, 57")
+            if kind == "AttachmentView"
+            else (name, [path], [("A", 350, 700)])
+            for name in names
+        ]
+    )
+    labels, pictures = [], []
+
+    class Painter(QtGui.QPainter):
+        def drawText(self, rect, flags, text):
+            labels.append((rect, text))
+            super().drawText(rect, flags, text)
+
+        def drawPath(self, path):
+            pictures.append(self.transform().mapRect(path.boundingRect()))
+            super().drawPath(path)
+
+    image = QtGui.QImage(view.size(), QtGui.QImage.Format_ARGB32)
+    with Painter(image) as painter:
+        view.draw(painter)
+    assert len(view.cells) == len(pictures) == 9
+    assert len(labels) == 18
+    assert len({rect.top() for rect, _ in view.cells}) > 1
+    for i, (cell, name) in enumerate(view.cells):
+        (title, text), (footer, note) = labels[2 * i : 2 * i + 2]
+        assert "…" in text and note
+        assert cell.contains(title) and cell.contains(footer)
+        assert (
+            title.bottom() <= pictures[i].top() < pictures[i].bottom() <= footer.top()
+        )
+        assert cell.contains(pictures[i]) and pictures[i].width() > 52
+        view.mouseMoveEvent(NS(pos=cell.center))
+        assert name in view.toolTip()
