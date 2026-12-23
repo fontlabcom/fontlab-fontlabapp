@@ -32,7 +32,7 @@ def editable_layer(info: Any, *, legacy_master: str | None = None) -> Any:
     """Refuse a read-only occurrence before an editing command can target it."""
     layer = presented_layer(info, legacy_master=legacy_master)
     if layer is None or getattr(layer, "isNull", False):
-        if hasattr(info, "activeLayer"):
+        if getattr(getattr(info, "symbol", None), "hasLocation", False):
             raise LayerEditRefused(
                 "No layer is available at this intermediate location. "
                 "Choose a location that matches a master."

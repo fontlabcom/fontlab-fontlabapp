@@ -450,10 +450,8 @@ class DeliverGlyphsPanel(Panel):
             package = self.tool.shell.package()
             if package is None:
                 raise ValueError("Select glyphs in the source font first.")
-            capture = selection.capture(monotonic() + 2.0)
-            self.source_names = list(
-                dict.fromkeys(o.glyph_name for o in capture.occurrences)
-            )
+            capture = selection.capture(monotonic() + 2.0, names_only=True)
+            self.source_names = list(dict.fromkeys(capture.glyph_names))
             if not self.source_names:
                 raise ValueError("Select source glyphs, then reopen this panel.")
             self.source_id, self.fallback = int(package.fgId), str(package.master)

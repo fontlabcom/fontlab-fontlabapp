@@ -86,7 +86,7 @@ def test_all_foreground_layers_native_order_empty_layers_and_editor_repeats(doma
     assert "3 points" in api.render(groups)
 
 
-def test_point_counts_names_skipped_intermediate_slots(domain) -> None:
+def test_point_counts_names_skipped_slots_without_layers(domain) -> None:
     domain.workspace.activeFontPanel = None
     for name, layer in (("B", None), ("C", NS(isNull=True))):
         slot = domain.info("Bold")
@@ -96,9 +96,9 @@ def test_point_counts_names_skipped_intermediate_slots(domain) -> None:
         domain.records.append(slot)
     assert len(api.capture()) == 3
     assert "Skipped B, C" in domain.messages[-1]
-    assert "intermediate" in domain.messages[-1]
+    assert "intermediate" not in domain.messages[-1]
     domain.records[:] = domain.records[-2:]
-    with pytest.raises(ValueError, match="All selected.*intermediate.*B, C"):
+    with pytest.raises(ValueError, match="No layer is displayed.*B, C"):
         api.capture()
 
 

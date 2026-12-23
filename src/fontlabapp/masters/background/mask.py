@@ -94,8 +94,11 @@ def remove(glyph: Any, mask: Any) -> None:
     """Remove exactly this mask, never the layer that owns it. Check locks before."""
     if is_view(mask):
         layer = mask.ownerLayer
+        # On an empty view clearMask() would remove the separate mask instead.
+        if not layer.hasEmbeddedMask:
+            return
         layer.clearMask()
-        if embedded(layer) is not None:
+        if layer.hasEmbeddedMask:
             raise RuntimeError("FontLab did not clear the background.")
         return
     if not mask.isMaskLayer:

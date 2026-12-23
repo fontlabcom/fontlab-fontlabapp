@@ -1,7 +1,6 @@
 # this_file: src/fontlabapp/glyphs/identity_tools/glyph_browser/glyph_finder.py
 # SPDX-License-Identifier: Apache-2.0
 # Adapted from Apache-2.0 FontLab samples; provenance in migration.json.
-# FLM: Names · Glyph Finder
 """Type to find glyphs by name, character or code point; Enter selects them in the Font window.
 
 What it does:
@@ -20,9 +19,9 @@ Why this design:
     alternate in the same view.
 
 How to use:
-    Run Names > Glyph Finder. Enter a query, inspect the result list and press
-    Enter to select matches. Double-click a row when only that glyph is
-    required.
+    In FontLab Python Examples, open Names > Glyph Browser and choose the
+    Glyph Finder tab. Enter a query, inspect the result list and press Enter
+    to select matches. Double-click a row to select just that glyph.
 
 Benefit:
     Find glyphs by the identifier at hand without renaming or changing their

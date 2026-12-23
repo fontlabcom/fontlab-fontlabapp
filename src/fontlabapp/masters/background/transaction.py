@@ -25,17 +25,6 @@ class BackgroundWriteError(RuntimeError):
         self.geometry_recovery_attempted = attempted
 
 
-def _history_layer(target: Any) -> Any | None:
-    """Return the real layer that stores the target's mask, for the Undo step.
-
-    That is the foreground for an embedded mask, existing or about to be made,
-    and None when FontLab will make a separate layer.
-    """
-    if target.mask is not None:
-        return masks.owner(target.mask)
-    return target.foreground if masks.embeds(target.foreground) else None
-
-
 def _recover(job: Any) -> None:
     target = job.target
     if job.created is not None:
@@ -99,7 +88,7 @@ def publish(jobs: tuple, native: Any, qt: Any, deadline: float, label: str) -> N
                 history.extend((shape, data))
                 if data.builder is not None:
                     history.append(data.builder)
-    layers = [x for x in map(_history_layer, (j.target for j in jobs)) if x is not None]
+    layers = [layer for job in jobs if (layer := job.target.history_layer) is not None]
     for item in layers + list(glyphs.values()):
         check(deadline)
         item.checkInitHistoryState(0)

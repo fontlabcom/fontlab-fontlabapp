@@ -68,7 +68,9 @@ def test_helper_when_both_forms_then_each_found_and_removed_alone(studio_qt):  #
     body, mask = glyph.findLayer("Regular"), glyph.findLayer("mask.Regular")
     body.embedded = manager.outline(1)
     assert masks.is_view(masks.find(body)) and masks.separate(body) is mask
-    masks.remove(glyph, masks.embedded(body))
+    view = masks.embedded(body)
+    masks.remove(glyph, view)
+    masks.remove(glyph, view)  # an emptied view must not clear the separate mask
     assert mask in glyph.layers and masks.find(body) is mask
     masks.remove(glyph, mask)
     assert masks.find(body) is None and body in glyph.layers
@@ -147,6 +149,29 @@ def background(*, without=()):
         node.selected = True
         node.nodeState |= 0x20
     return h
+
+
+@pytest.mark.parametrize("mode", ["scale", "shift", "replace"])
+@pytest.mark.parametrize("flag,reason", [("autoLayer", "automatic"), ("isLocked", "locked")])
+def test_embedded_when_owner_protected_then_no_history(mode, flag, reason):
+    h = background()
+    body = h.glyphs[1 if mode == "replace" else 0].findLayer("Regular")
+    setattr(body, flag, True)
+    assert masks.find(body).autoLayer is False
+    with pytest.raises(ValueError, match=reason):
+        h.backend.capture(mode)
+    assert not h.events
+
+
+@pytest.mark.parametrize("flag,reason", [("autoLayer", "automatic"), ("isLocked", "locked")])
+def test_replace_when_new_mask_owner_becomes_protected_then_no_write(flag, reason):
+    h = background(without=("b",))
+    source = h.backend.capture("replace")
+    body = h.glyphs[1].findLayer("Regular")
+    setattr(body, flag, True)
+    with pytest.raises(ValueError, match=reason):
+        h.backend.apply(source, None)
+    assert not h.events and not body.embedded
 
 
 @pytest.mark.parametrize("mode", ["scale", "shift"])

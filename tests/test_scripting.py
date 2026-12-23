@@ -554,6 +554,7 @@ def test_slot_presentation_wins_even_when_empty() -> None:
         scripting.editable_layer(info)
     info.activeLayer = None
     assert scripting.presented_layer(info) is None
+    info.symbol = NS(hasLocation=True)
     for editable in (False, True):
         info.isEditable = editable
         with pytest.raises(ValueError, match="intermediate location.*master"):

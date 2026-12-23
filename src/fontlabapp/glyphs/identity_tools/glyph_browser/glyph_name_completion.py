@@ -8,8 +8,9 @@ lists of glyph names (for a class, a test string or a note) without typos.
 Typing at least three characters, or pressing Ctrl+E, opens the completion
 list. The vocabulary is the complete glyph-name list in font order.
 
-Use: Open a font. Run Names > Glyph Name Completion. Type a draft and pick
-names from the list. Press Refresh to reload the vocabulary after the font
+Use: Open a font. In FontLab Python Examples, open Names > Glyph Browser and
+choose the Glyph Name Completion tab. Type a draft and pick names from the
+list. Press Refresh to reload the vocabulary after the font
 changed; your draft stays. Select and copy the text with the normal text
 shortcuts. Close the panel when you are done. The draft is not saved anywhere.
 

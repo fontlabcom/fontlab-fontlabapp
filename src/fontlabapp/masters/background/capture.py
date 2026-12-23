@@ -24,6 +24,13 @@ class Target:
         self.visible = bool(self.foreground.isVisible)
         self.active = self.glyph.activeLayer
 
+    @property
+    def history_layer(self) -> Any | None:
+        """The layer FontLab will notify, including a new embedded mask's owner."""
+        if self.mask is not None:
+            return masks.owner(self.mask)
+        return self.foreground if masks.embeds(self.foreground) else None
+
 
 @dataclass
 class Capture:
@@ -87,10 +94,11 @@ def read(backend: Any, mode: str) -> Capture:
         if foreground.isMaskLayer:
             raise ValueError("Select foreground layers, not native mask layers.")
         mask = masks.find(foreground)
-        if mask is not None and (int(mask.glyph.id) != int(glyph.id) or mask.autoLayer):
-            raise ValueError(
-                "Background ownership is missing or automatic; use an owned manual background."
-            )
+        if mask is not None and int(mask.glyph.id) != int(glyph.id):
+            raise ValueError("The background belongs to a different glyph.")
+        writes_mask = mask is not None or mode == "replace"
+        if writes_mask and (foreground.isLocked or (mask is not None and mask.isLocked)):
+            raise ValueError("The foreground or its background is locked.")
         if (
             mask is not None
             and not masks.is_view(mask)  # a view shows the foreground's own hints
@@ -118,6 +126,10 @@ def read(backend: Any, mode: str) -> Capture:
             mask,
             layer_record(mask, deadline, components=mode != "scale"),
         )
+        # A geometry view always reports autoLayer=False, even on an auto layer.
+        storage = target.history_layer
+        if writes_mask and storage is not None and storage.autoLayer:
+            raise ValueError("Cannot edit a background stored on an automatic layer.")
         targets.append(target)
         keys[key] = target
     source = first.layer

@@ -2,6 +2,35 @@
 this_file: WORK.md
 ---
 
+## 2026-12-23 — Issue 280, T06 App review round 1
+
+- Scale, Shift and Selection To All Backgrounds check the actual history
+  layer for automatic generation. An embedded view reports `autoLayer=False`
+  even when its owner is automatic. Replacement also checks new masks.
+- Capture and the pre-write recapture reject locked foregrounds and masks,
+  including unselected replacement destinations. Both Clear scopes check
+  every mapped owner of a separate mask. Removing an emptied view again
+  leaves any separate mask intact.
+- Paste Glyph Order uses the first selected name. Deliver and Twins keep
+  every distinct selected name in order, even with no displayed layers.
+  Reports describe missing layers without guessing the cause.
+- Updated the TGlyph, TMetrics, Text Holder and Glyph Browser directions.
+
+Before the fixes, 17 background checks and four selection checks failed.
+The editing refusal also mislabelled a missing layer without a location.
+Focused Python 3.11 runs passed 930 tests with 10 pinned-source skips.
+Statement coverage ranged from 84% to 100% across the 13 changed modules.
+Ruff F821 and independent review passed. GitNexus rated the shared change
+critical. No live FontLab, Undo/Redo or saved-font checks ran in this round.
+
+The first full run caught a changed Raise Ascender refusal and four ignored
+bytecode files under the old top-level `Scripts/`. Restored the legacy
+wording and moved the cache intact outside the checkout. All 1,228 rechecks
+passed. The final Python 3.14 `./test.sh -q` run with a temporary uv cache
+and `HATCH_BUILD_NO_HOOKS=1` returned 17,212 passes, 22 skips, 227 warnings,
+12 failures and 8 errors. All 20 test IDs and outcomes matched
+`baseline-app-failures.txt` exactly.
+
 ## 2026-12-23 — Issue 260, per-glyph location
 
 The editor uses the layer resolved by `flGlyphInfo`, including a null result.

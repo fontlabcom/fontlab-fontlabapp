@@ -164,8 +164,11 @@ add points, clicking the first point closes it, and Escape or a tool switch
 discards a pending point. `V` returns to selection. Each gesture writes the
 shown layer once. "Follow FontLab current glyph" tracks FontLab's glyph.
 
-The Scriptmix menu tools Metrics > TMetrics Window and Contours > TGlyph Window
-open these windows. Known limits:
+In Scriptmix, choose **Metrics > Spacing Studio**. On the **Strings** tab,
+click **Open TMetrics window**. For TGlyph, run
+`fontlab-python-examples/Scripts/Contours/TGlyph Window.py` in FontLab.
+
+Known limits:
 
 - Live FontLab round-trip is unverified; offline tests use fakes.
 - Optional `host=` injection provides text and follow notifications for tests;

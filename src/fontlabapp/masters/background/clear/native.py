@@ -117,12 +117,13 @@ class Backend:
         by_id = {row.identity: row for row in source.layers}
         resolved = {fact[1]: fact[5] for fact in source.glyphs}
         for item in removals:
-            if item.mask_id is None:
-                if by_id[item.foreground_ids[0]].locked:
+            for identity in item.foreground_ids:
+                if by_id[identity].locked:
                     raise ValueError(
-                        f"Layer '{by_id[item.foreground_ids[0]].name}' of "
+                        f"Layer '{by_id[identity].name}' of "
                         f"'{item.glyph}' is locked; unlock it to clear its background."
                     )
+            if item.mask_id is None:
                 continue
             if by_id[item.mask_id].locked:
                 raise ValueError(

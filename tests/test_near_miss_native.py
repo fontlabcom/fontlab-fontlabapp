@@ -270,5 +270,5 @@ def test_editor_reads_each_presentation_even_when_read_only(monkeypatch) -> None
     assert [row.master for row in n.capture()] == ["Regular"]
     assert "Skipped a" in messages[-1]
     slots[1].activeLayer = S(isNull=True)
-    with pytest.raises(ValueError, match="All selected.*intermediate"):
+    with pytest.raises(ValueError, match="No layer is displayed.*a, a"):
         n.capture()

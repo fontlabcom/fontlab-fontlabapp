@@ -16,6 +16,15 @@ def test_active_mask_refuses_before_history_without_initializing_other_glyphs(
     assert not log and mask in glyph.layers
 
 
+@pytest.mark.parametrize("masters", [False, True])
+def test_clear_when_separate_mask_owner_locked_then_no_history(monkeypatch, masters):
+    backend, _, glyph, body, mask, _, log, *_ = setup(monkeypatch)
+    body.isLocked = True
+    with pytest.raises(ValueError, match="is locked"):
+        backend.apply(backend.capture(), masters)
+    assert not log and mask in glyph.layers
+
+
 def test_locked_mask_refuses_even_if_resolver_hides_actual_locked_pointer(monkeypatch):
     backend, package, glyph, body, mask, aux, log, *_ = setup(monkeypatch)
     mask.isLocked = True

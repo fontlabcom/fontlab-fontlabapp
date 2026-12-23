@@ -342,8 +342,8 @@ class TwinsPanel(PlanTab):
 
     def selection(self) -> list[str]:
         """The captured layer selection's glyphs, as the original read them."""
-        capture = selection.capture(monotonic() + 2.0)
-        return list(dict.fromkeys(o.glyph_name for o in capture.occurrences))
+        capture = selection.capture(monotonic() + 2.0, names_only=True)
+        return list(dict.fromkeys(capture.glyph_names))
 
     def bind(self) -> None:
         """Bind to the current font; retain master choices when possible."""

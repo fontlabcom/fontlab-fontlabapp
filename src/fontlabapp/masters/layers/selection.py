@@ -55,6 +55,7 @@ class LayerSelection:
     occurrences: tuple[LayerOccurrence, ...]
     carriers: tuple[Any, ...] = field(default=(), compare=False, repr=False)
     skipped: tuple[str, ...] = ()
+    glyph_names: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -135,9 +136,9 @@ def _font_rows(document: _Document, deadline: float) -> tuple[LayerOccurrence, .
 
 def _editor_rows(
     document: _Document, deadline: float, editing: bool
-) -> tuple[tuple[LayerOccurrence, ...], tuple[str, ...]]:
+) -> tuple[tuple[LayerOccurrence, ...], tuple[str, ...], tuple[str, ...]]:
     resolve = editable_layer if editing else presented_layer
-    rows, skipped = [], []
+    rows, skipped, names = [], [], []
     for block in document.blocks:
         _check(deadline)
         for index in range(int(block.glyphsCount())):
@@ -153,12 +154,14 @@ def _editor_rows(
                 if int(glyph.package.id) != int(document.package.id):
                     raise ValueError("A selected glyph belongs to another font.")
                 skipped.append(str(glyph.name))
+                names.append(skipped[-1])
                 continue
             rows.append(
                 _occurrence(document.package, glyph, layer, int(block.id), index)
             )
+            names.append(rows[-1].glyph_name)
             _check(deadline)
-    return tuple(rows), tuple(skipped)
+    return tuple(rows), tuple(skipped), tuple(names)
 
 
 def _read(deadline: float, editing: bool) -> LayerSelection:
@@ -166,10 +169,11 @@ def _read(deadline: float, editing: bool) -> LayerSelection:
     if document.context[2] == "font":
         rows = _font_rows(document, deadline)
         skipped = ()
+        names = tuple(row.glyph_name for row in rows)
     else:
-        rows, skipped = _editor_rows(document, deadline, editing)
+        rows, skipped, names = _editor_rows(document, deadline, editing)
     _check(deadline)
-    return LayerSelection(document.context, rows, document.carriers, skipped)
+    return LayerSelection(document.context, rows, document.carriers, skipped, names)
 
 
 def _report_skipped(skipped: tuple[str, ...], readable: bool) -> None:
@@ -179,20 +183,23 @@ def _report_skipped(skipped: tuple[str, ...], readable: bool) -> None:
     names = ", ".join(skipped)
     if not readable:
         raise ValueError(
-            f"All selected glyphs are at intermediate locations with no layer: {names}. "
-            "Choose a location that matches a master."
+            f"No layer is displayed for the selected glyphs: {names}. "
+            "Choose a layer or a location that matches a master."
         )
-    message = f"Skipped {names} at intermediate locations with no displayed layer."
+    message = f"Skipped {names} because no layer is displayed."
     try:
         _native("fontlab").MainWindow().statusBar().showMessage(message)
     except (AttributeError, RuntimeError):
         warnings.warn(message, stacklevel=2)
 
 
-def capture(deadline: float, *, editing: bool = False) -> LayerSelection:
+def capture(
+    deadline: float, *, editing: bool = False, names_only: bool = False
+) -> LayerSelection:
     """Return complete twice-read slot facts, or a diagnosed whole-call refusal.
 
-    Reports name and skip intermediate slots without a displayed layer.
+    Reports name and skip slots without a displayed layer. Name-only readers
+    use glyph_names in slot order, even when no selected layer is displayed.
     Writers pass ``editing=True`` to reject read-only slots on both reads.
     Font-window rows use the native selection on the current master.
     Qt modeless focus is ignored.
@@ -205,7 +212,8 @@ def capture(deadline: float, *, editing: bool = False) -> LayerSelection:
             "Selected layers or their font/master/document changed; refresh."
         )
     _check(deadline)
-    _report_skipped(second.skipped, bool(second.occurrences))
+    if not names_only:
+        _report_skipped(second.skipped, bool(second.occurrences))
     return second
 
 
