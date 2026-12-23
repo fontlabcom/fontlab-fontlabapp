@@ -85,6 +85,7 @@ class MetricsPanel(QtGui.QDialog):
         self._override_for: frozenset[str] | None = None
         self._rebuild_cache: dict[frozenset[str], str] = {}
         self._facts: AutoFacts | None = None
+        self._component_notes: dict[tuple[str, str], str] = {}
         palette = self.palette  # FontLab may pair a light Base with a light Text.
         palette.setColor(QtGui.QPalette.Text, palette.color(QtGui.QPalette.WindowText))
         self.setPalette(palette)
@@ -249,6 +250,7 @@ class MetricsPanel(QtGui.QDialog):
             self.chosen_masters(package),
             self.planner(package, glyphs),
             facts=self._facts,
+            notes=self._component_notes,
         )
 
     # ----- actions
@@ -263,6 +265,7 @@ class MetricsPanel(QtGui.QDialog):
         if self._completion_lifetime.closed:
             return
         self._facts = None
+        self._component_notes = {}
         self._rebuild_cache = {}
         self.refresh()
 
@@ -366,6 +369,7 @@ class MetricsPanel(QtGui.QDialog):
         try:
             facts = scan_auto_facts(self.font_package())
             self._facts = facts
+            self._component_notes = {}
             entries = self.make_entries()
             names = frozenset(e.glyph.name for e in pending(entries))
             note = rebuild_note(auto_dependants(facts, names))

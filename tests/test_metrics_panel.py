@@ -924,6 +924,43 @@ def test_survey_when_unselected_intermediate_base_then_transitive_user_skipped(r
     assert len(mp.pending(rows)) == 1
 
 
+def ntilde():
+    made = glyph("ntilde", 500)
+    made.layers[0].shapes = [NS(isComponent=True, id=1, shapeData=NS(componentGlyph="n"))]
+    return made
+
+
+def test_panel_when_spin_steps_then_composites_are_exported_once_until_refresh(panel_env, monkeypatch):
+    """Each export takes about 1 ms; 2,000 composites made every spin step wait."""
+    module, state = panel_env
+    stored = serve_vfj(monkeypatch)
+    state.package, state.names = Package([ntilde()]), ["ntilde"]
+    panel = widen_panel(module)()
+    panel.planner = lambda package, glyphs: lambda layer, master: mp.make_plan(layer, 20, 500, ())
+    panel.refresh_target()
+    assert mp.pending(panel.entries), panel.status.text
+    stored.calls.clear()
+    panel.refresh()
+    panel.refresh()
+    assert stored.calls == []
+    stored.locked.add(("ntilde", str(state.package.glyphs["ntilde"].layers[0].name), "n"))
+    panel.refresh_target()  # Refresh, Use selection, Undo and Redo come here
+    assert stored.calls == ["ntilde"] and not mp.pending(panel.entries)
+
+
+def test_panel_when_component_locked_after_preview_then_apply_reads_it_again(panel_env, monkeypatch):
+    module, state = panel_env
+    stored = serve_vfj(monkeypatch)
+    state.package, state.names = Package([ntilde()]), ["ntilde"]
+    panel = widen_panel(module)()
+    panel.planner = lambda package, glyphs: lambda layer, master: mp.make_plan(layer, 20, 500, ())
+    panel.refresh_target()
+    assert mp.pending(panel.entries), panel.status.text
+    stored.locked.add(("ntilde", str(state.package.glyphs["ntilde"].layers[0].name), "n"))
+    panel.apply()
+    assert not mp.pending(panel.entries) and panel.last_result.get("layers", 0) == 0
+
+
 def test_survey_when_dependency_cycle_then_terminates_without_skipping_its_own_base():
     base = Glyph("a", [Layer("a/L", 500)])
     component_facts = facts(("aacute", False, ("a",)), ("a", False, ("aacute",)))
