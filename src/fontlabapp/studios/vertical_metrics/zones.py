@@ -38,7 +38,7 @@ from PythonQt import QtGui
 
 from fontlabapp.qt.help import set_help
 
-from .._kerning import Tool
+from .._kerning import ERRORS, Tool
 from .._kerning_ui import button, combo, get, row
 from . import _shared
 from ._shared import MasterTable
@@ -552,11 +552,18 @@ class ZonesPanel(_shared.EditPanel):
             self.locked = True
             raise
         zones = sum(len(c.after.top) + len(c.after.bottom) for c in changes)
-        self.measured = {}
-        self.tool.reload()
-        self.tool.say(
-            f"{title}. Wrote {_shared.plural(zones, 'zone')} in {_shared.plural(len(changes), 'master')}"
-        )
+        success = f"{title}. Wrote {_shared.plural(zones, 'zone')} in {_shared.plural(len(changes), 'master')}"
+        self.clear()
+        # Panel reloads normally report read failures through Tool.say.
+        self.tool.say(success)
+        try:
+            self.tool.reload()
+        except ERRORS as error:
+            warning = str(error)
+        else:
+            warning = self.tool.status if self.tool.status != success else ""
+        if warning:
+            self.tool.say(f"{success} · Refresh failed. {warning}")
 
 
 __all__ = ["GLYPHS", "RULES", "Suggestion", "ZonesPanel", "measure", "merge", "missing", "overshoot_zone",

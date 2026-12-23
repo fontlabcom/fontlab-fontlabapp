@@ -96,6 +96,21 @@ It already matched 7cab22d. With `HATCH_BUILD_NO_HOOKS=1`, one complete
 All 19 failure and error IDs matched the supplied baseline. The baseline
 API map failure did not recur. Native FontLab behaviour remains unverified.
 
+## 2026-12-23 — Issue 280, T27d
+
+Five Scriptmix replacements passed their App checks. Vertical Metrics shows a
+successful zone write alongside a failed reload and measures glyph bounds without
+reading the note-sensitive FontGate getter. Layer Manager backs up displayed layers,
+including old backup slots. Twins and Intermediate reuse whole-font facts on control
+changes and rescan before writing. Interpolation Doctor rejects stale blend controls
+and changed cached outlines before repaint.
+
+The Python 3.11 focus passed 343 tests. The one full run reported 17,924 passed,
+22 skipped, 14 failed and 8 errors. All 20 baseline issues matched. The two
+additional failures depended on test order. After fixing the selection backend
+lookup and the records test’s module binding, 445 checks passed together on the
+gate’s Python 3.14 interpreter. No live FontLab session or Scriptmix changes.
+
 ## 2026-12-23 — Issue 280, T23 kerning and edit notices
 
 1. TMetrics shows the missing-class count and lists the pairs in a tooltip.

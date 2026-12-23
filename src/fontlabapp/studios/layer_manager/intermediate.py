@@ -26,8 +26,8 @@ from fontlabapp.qt.help import escape_help
 
 from .._kerning_ui import get, row as form_row, spin
 from ._shared import (
+    FactPlanTab,
     Modules,
-    PlanTab,
     append_note,
     commit,
     ident,
@@ -258,7 +258,7 @@ def write_rows(
     }
 
 
-class IntermediatePanel(PlanTab):
+class IntermediatePanel(FactPlanTab):
     """One coordinate control per declared axis, the new-layer table, Use selection and Add layers."""
 
     ACTION = "Add layers"
@@ -324,14 +324,16 @@ class IntermediatePanel(PlanTab):
                 "Select glyphs in the Font window. Then press Use selection."
             )
         values = {key: float(get(box.value)) for key, box in self.axis_controls.items()}
-        return survey(package, self.names, values, history.scan_auto_facts(package))
+        if self.facts is None:
+            self.facts = history.scan_auto_facts(package)
+        return survey(package, self.names, values, self.facts)
 
     def rows(self, items: list[IntermediateRow]) -> list[tuple]:
         return [(str(r.glyph.name) if r.glyph is not None else "Missing glyph", None,
                  (r.name, r.note or "add interpolated layer")) for r in items]  # fmt: skip
 
     def key(self, items: list[IntermediateRow]) -> Any:
-        return tuple(self.rows(items)), tuple(ident(r.glyph) for r in items)
+        return self.facts, tuple(self.rows(items)), tuple(ident(r.glyph) for r in items)
 
     def ready_items(self, items: list[IntermediateRow]) -> bool:
         return any(not r.note for r in items)
@@ -347,7 +349,7 @@ class IntermediatePanel(PlanTab):
     def write(self, items: list[IntermediateRow]) -> str | None:
         package = self.bound()
         names = [r.glyph.name for r in items if not r.note and r.glyph is not None]
-        result = write_rows(self.tool, package, items, history.scan_auto_facts(package),
+        result = write_rows(self.tool, package, items, self.facts,
                             undo_label("add intermediate layers", names))  # fmt: skip
         if result is None:
             return None

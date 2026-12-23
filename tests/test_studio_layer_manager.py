@@ -20,7 +20,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 from _layer_manager_originals import ORIGINALS, PINNED
-from _studio_qt import studio_qt  # noqa: F401 - fixture
+from _studio_qt import replace_text, studio_qt  # noqa: F401 - fixture
 
 PKG = "fontlabapp.studios.layer_manager"
 ROOT = Path(__file__).resolve().parents[1]
@@ -243,6 +243,14 @@ class Glyph:
         return made
 
 
+class GateFont:
+    def __init__(self, glyphs):
+        self.glyphs = glyphs
+
+    def __iter__(self):
+        return iter(self.glyphs)
+
+
 class Package:
     def __init__(self, masters=("Regular", "Bold")):
         self.id = next(_IDS)
@@ -269,10 +277,10 @@ class Package:
 
     @property
     def fgPackage(self):  # noqa: N802 - native API
-        return [
+        return GateFont([
             NS(name=g.name, unicodes=[g.unicode] if g.unicode else [])
             for g in self.glyphs.values()
-        ]
+        ])
 
     def layer(self, name, layer):
         return self.glyphs[name].findLayer(layer)
@@ -959,6 +967,90 @@ def backups(app, mode):
     tab.mode.setCurrentIndex(titles.index(mode))
     assert tab.current().widget.isVisibleTo(tab.widget)
     return tab.current()
+
+
+def displayed_backups(opened, pkg, slots):
+    from fontlabapp.masters.layers.selection import LayerOccurrence, LayerSelection
+
+    context = (pkg.id, pkg.master, "editor", 7, (8,))
+
+    def capture(deadline, *, names_only=False):
+        items = tuple(
+            LayerOccurrence(pkg, layer.glyph, layer, 8, index)
+            for index, layer in enumerate(slots)
+        )
+        return LayerSelection(context, items, glyph_names=tuple(i.glyph_name for i in items))
+
+    selection = NS(document_context=lambda deadline: context, capture=capture)
+    app = opened(pkg, selection=["A"], extra={"selection": selection})
+    panel = backups(app, "Back up")
+    replace_text(panel.suffix, "v1")
+    return app, panel
+
+
+def test_backup_when_repeated_slots_then_clone_each_displayed_layer_once(opened):
+    pkg = package()
+    glyph = pkg.glyphs["A"]
+    old = Layer(glyph, "Regular@ old", outline(1), master=False, width=450)
+    plain = Layer(glyph, "Regular backup v1", outline(3), master=False, width=490)
+    glyph.layers += [old, plain]
+    glyph.active = pkg.layer("A", "Bold")
+    app, panel = displayed_backups(opened, pkg, [old, plain, old, pkg.layer("C", "Bold")])
+    assert [row[:2] for row in rows(panel) if row[1]] == [
+        ("A", "Regular@ old"), ("A", "Regular backup v1"), ("C", "Bold")
+    ]
+    panel.apply_button.click()
+    assert pkg.layer("A", "Regular backup v1 (2)").cloned_from is old
+    assert pkg.layer("A", "Regular backup v1 (3)").cloned_from is plain
+    assert pkg.layer("C", "Bold backup v1").cloned_from is pkg.layer("C", "Bold")
+    assert glyph.active is pkg.layer("A", "Bold")
+    (call,) = app.history.calls
+    assert call.layers == [] and call.glyphs == ["A", "C"]
+
+
+@pytest.mark.parametrize("kind", ["mask", "service", "auto"])
+def test_backup_when_displayed_special_layer_then_no_master_fallback(opened, kind):
+    pkg = package()
+    layer = Layer(pkg.glyphs["A"], "Regular@ old", master=False, **{kind: True})
+    pkg.glyphs["A"].layers.append(layer)
+    app, panel = displayed_backups(opened, pkg, [pkg.layer("A", "Bold"), layer])
+    assert not panel.apply_button.isEnabled()
+    panel.apply_button.click()
+    assert not app.history.calls
+
+
+def test_backup_when_displayed_layer_detached_then_refuse_before_history(opened):
+    pkg = package()
+    glyph = pkg.glyphs["A"]
+    old = Layer(glyph, "Regular@ old", master=False)
+    glyph.layers.append(old)
+    app, panel = displayed_backups(opened, pkg, [old])
+    glyph.layers.remove(old)
+    glyph.layers.append(Layer(glyph, old.name, master=False))
+    panel.apply_button.click()
+    assert not app.history.calls
+
+
+def test_backup_when_displayed_slot_changes_then_require_new_selection(opened):
+    pkg = package()
+    slots = [pkg.layer("A", "Regular")]
+    app, panel = displayed_backups(opened, pkg, slots)
+    slots[0] = pkg.layer("A", "Bold")
+    panel.apply_button.click()
+    assert not app.history.calls and "selection" in text(panel.status).lower()
+    panel.reselect_button.click()
+    panel.apply_button.click()
+    assert pkg.layer("A", "Bold backup v1").cloned_from is slots[0]
+
+
+def test_backup_when_unassociated_layer_then_refuse_wrong_master(opened):
+    pkg = package()
+    layer = Layer(pkg.glyphs["A"], "sketch", master=False)
+    pkg.glyphs["A"].layers.append(layer)
+    app, panel = displayed_backups(opened, pkg, [layer])
+    assert not panel.apply_button.isEnabled()
+    assert "master" in text(panel.subtitle).lower()
+    assert not app.history.calls
 
 
 def test_backups_when_backed_up_then_new_layers_not_master_not_auto_one_step(opened):
@@ -2086,3 +2178,78 @@ def test_deliver_unregistered_source_cannot_feed_the_preview(opened):
     panel.preview()
     assert not panel.apply_button.isEnabled() and not rows(panel)
     assert "closed" in text(panel.status)
+
+
+@pytest.mark.parametrize("mode", ["Twins", "Intermediate"])
+def test_layer_controls_reuse_scans_until_refresh_and_recheck_before_apply(opened, monkeypatch, mode):
+    import fontlabapp.core.history.glyphs as history
+
+    app = opened(selection=["A"])
+    twins = mode == "Twins"
+    panel = copy_mode(app, "Twins") if twins else app.panels["Intermediate"]
+    scans, catalogues = [], []
+    original = Package.fgPackage.fget
+
+    def catalogue(pkg):
+        catalogues.append(pkg.id)
+        return NS(glyphs=original(pkg).glyphs)
+
+    def scan(pkg):
+        scans.append(pkg.id)
+        return app.facts.value
+
+    monkeypatch.setattr(Package, "fgPackage", property(catalogue))
+    monkeypatch.setattr(history, "scan_auto_facts", scan)
+    panel.reselect_button.click()
+    assert scans == [app.pkg.id]
+    if twins:
+        panel.all_glyphs.setChecked(True)
+        panel.switches[2].setChecked(False)
+        panel.switches[3].setChecked(False)
+        panel.to_master.setCurrentIndex(0)
+        panel.from_master.setCurrentIndex(1)
+        assert {r[0] for r in rows(panel)} == {"A", "B", "C"}
+        assert catalogues == [app.pkg.id]
+    else:
+        panel.axis_controls["wt"].setValue(550)
+        panel.axis_controls["wt"].setValue(570)
+        assert rows(panel)[0][2][0] == ":wt=570"
+    assert scans == [app.pkg.id]
+    panel.refresh()
+    assert len(scans) == 2 and len(catalogues) == (2 if twins else 0)
+    app.facts.value = history.auto_facts([("A", True, ())])
+    assert panel.apply_button.isEnabled()
+    panel.apply_button.click()
+    assert not app.history.calls and not app.pkg.log
+    assert text(panel.status) == shared_stale()
+    assert len(scans) == 3 and len(catalogues) == (3 if twins else 0)
+
+
+def test_twins_when_catalogue_changes_then_apply_refuses_before_copy(opened):
+    app = opened(selection=["A"])
+    panel = copy_mode(app, "Twins")
+    panel.all_glyphs.setChecked(True)
+    app.pkg.add("D", {"Regular": {}, "Bold": {}})
+    panel.switches[2].setChecked(False)
+    assert "D" not in {row[0] for row in rows(panel)}
+    panel.apply_button.click()
+    assert not app.history.calls and text(panel.status) == shared_stale()
+    assert "D" in {row[0] for row in rows(panel)}
+
+
+def test_twins_when_font_unregistered_then_refresh_does_not_read_backing(opened, monkeypatch):
+    app = opened()
+    panel = copy_mode(app, "Twins")
+    panel.all_glyphs.setChecked(True)
+    app.native.AllFonts = lambda: []
+    reads = []
+    original = Package.fgPackage.fget
+
+    def backing(pkg):
+        reads.append(pkg.id)
+        return original(pkg)
+
+    monkeypatch.setattr(Package, "fgPackage", property(backing))
+    panel.refresh()
+    assert not reads and not panel.apply_button.isEnabled()
+    assert "registered font" in text(panel.subtitle)

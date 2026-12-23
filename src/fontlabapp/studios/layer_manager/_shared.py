@@ -450,7 +450,25 @@ class PlanTab(Panel):
             self.tool.preview.load(name, layer or None)
 
 
+class FactPlanTab(PlanTab):
+    """Reuse whole-font facts only between control edits of the same preview."""
+
+    facts: Any = None
+
+    def refresh(self) -> None:
+        self.facts = None
+        super().refresh()
+
+    def reselect(self) -> None:
+        self.facts = None
+        super().reselect()
+
+    def checked(self) -> list[Any]:
+        self.facts = None
+        return super().checked()
+
+
 __all__ = [
-    "APP", "STALE", "Modules", "PlanTab", "Qt", "append_note", "apply_editor", "backends", "commit", "hline",
+    "APP", "STALE", "FactPlanTab", "Modules", "PlanTab", "Qt", "append_note", "apply_editor", "backends", "commit", "hline",
     "ident", "label", "result_dict", "subject", "user_text",
 ]  # fmt: skip

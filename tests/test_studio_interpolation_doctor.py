@@ -1240,6 +1240,65 @@ def test_reports_when_editor_slot_changes_layer_then_refuse_even_with_same_name(
     assert not t.report_box.toPlainText() and "changed" in ss.studio.status
 
 
+@pytest.mark.parametrize(
+    "change",
+    ["slider", "second", "ghost_second", "glyphs_field", "mix", "endpoint", "message"],
+)
+def test_preview_when_options_or_cache_change_then_refuse_before_paint(
+    ss, change, monkeypatch
+):
+    t = tab(ss, 3)
+    ss.shell.tabs.setCurrentIndex(3)
+    click(t, "Show blend")
+    draws = []
+    with monkeypatch.context() as patch:
+        patch.setattr(t.view, "paint", lambda painter: draws.append(True))
+        if change == "mix":
+            t.view.mix[0][1] = (999, 999, True)
+        elif change == "endpoint":
+            t.view.b = []
+        elif change == "message":
+            t.view.message = "Incompatible"
+        else:
+            control = getattr(t, change)
+            control.blockSignals(True)
+            if change == "slider":
+                control.setValue(30)
+            elif change == "second":
+                control.setCurrentIndex(0)
+            elif change == "glyphs_field":
+                replace_text(control, "B")
+            else:
+                control.setChecked(True)
+            control.blockSignals(False)
+        t.view.grab()
+    assert not draws
+    assert "changed" in t.view.paint_error and "changed" in ss.studio.status
+    assert not (
+        t.current or t.records or t.view.a or t.view.b or t.view.mix or t.view.message
+    )
+    assert ss.preview.calls[-1] == ("set_overlay", None)
+    if change == "glyphs_field":
+        replace_text(t.glyphs_field, "A")
+    click(t, "Show blend")
+    t.view.grab()
+    assert t.view.mix and not t.view.paint_error
+    assert t.percent.text() == f"{t.slider.value()} %"
+    assert not ss.commits and not ss.pkg.writes()
+
+
+def test_preview_when_cached_mix_corrupted_then_slider_refuses_to_replace_it(ss):
+    t = tab(ss, 3)
+    click(t, "Show blend")
+    t.view.mix[0][1] = (999, 999, True)
+    t.slider.setValue(25)
+    assert "results changed" in ss.studio.status
+    assert not (t.current or t.records or t.view.mix or t.view.a or t.view.b)
+    assert ss.preview.calls[-1] == ("set_overlay", None)
+    t.slider.setValue(50)
+    assert not t.view.mix and not ss.commits and not ss.pkg.writes()
+
+
 def test_preview_when_sources_change_before_repaint_then_discard(ss):
     t = tab(ss, 3)
     ss.shell.tabs.setCurrentIndex(3)

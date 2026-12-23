@@ -342,8 +342,6 @@ def opened(studio_qt, monkeypatch):  # noqa: F811
         monkeypatch.setitem(
             sys.modules, "FL", NS(fl=NS(font=legacy, Selected=lambda i: i in selected))
         )
-        for g in pkg.glyphs.values():
-            g.fgGlyph = NS(unicodes=[ord(g.name)] if len(g.name) == 1 else [])
         shared = importlib.import_module(f"{PKG}._shared")
         monkeypatch.setattr(shared, "backends", lambda: found)
         calculate = importlib.import_module(f"{PKG}.calculate")
@@ -1684,3 +1682,60 @@ def test_metrics_table_when_opened_then_masters_keep_font_order(opened):
     assert shown == masters
     table.view.sortByColumn(0, table.view.horizontalHeader().sortIndicatorOrder())
     assert [table.view.item(r, 0).text() for r in range(table.count())] == sorted(masters)
+
+
+@pytest.mark.parametrize("failure", ["capture", "reload"])
+def test_zones_when_reload_fails_after_write_then_show_both_results(opened, monkeypatch, failure):
+    app = opened()
+    panel = app.panels["Zones"]
+    panel.overshoots()
+    native = app.found.zone_native
+    write = native.apply
+
+    def fail(*args):
+        raise ValueError("capture failed")
+
+    def apply_then_break(*args):
+        result = write(*args)
+        if failure == "capture":
+            monkeypatch.setattr(native, "capture", fail)
+        else:
+            monkeypatch.setattr(app.tool, "reload", fail)
+        return result
+
+    monkeypatch.setattr(native, "apply", apply_then_break)
+    apply_button(panel).click()
+    assert len(app.writes) == 1 and app.writes[0][0] == "zones"
+    assert "Wrote 3 zones in 1 master" in app.shell.status.text()
+    assert "capture failed" in app.shell.status.text()
+    assert not app.shell.apply_button.isEnabled()
+
+
+def test_calculate_when_measuring_and_applying_then_preserve_glyph_note(opened, monkeypatch):
+    app = opened()
+    glyph = app.pkg.glyphs["H"]
+    glyph.note = "Review the crossbar"
+
+    def unsafe_getter(owner):
+        owner.note = ""
+        return NS(unicodes=[72])
+
+    monkeypatch.setattr(Glyph, "fgGlyph", property(unsafe_getter), raising=False)
+    panel = calculate_tab(app)
+    assert glyph.note == "Review the crossbar"
+    revert(panel)
+    app.shell.refresh_button.click()
+    apply_button(panel).click()
+    assert app.info and glyph.note == "Review the crossbar"
+
+
+def test_calculate_exported_glyph_records_keeps_deadline_and_secondary_codes(opened, monkeypatch):
+    app = opened()
+    calculate = importlib.import_module(f"{PKG}.calculate")
+    records = calculate._records
+    monkeypatch.setattr(records, "current_package", lambda: app.pkg)
+    monkeypatch.setattr(records, "names_legacy_font", lambda: ["H"])
+    monkeypatch.setattr(records, "names_font_glyphs", lambda: [("H", [72, 0xFF28])])
+    with pytest.raises(ValueError, match="too large"):
+        calculate.glyph_records(app.pkg, deadline=-1)
+    assert calculate.glyph_records(app.pkg) == [("H", [72, 0xFF28])]

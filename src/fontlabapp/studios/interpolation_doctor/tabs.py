@@ -634,6 +634,7 @@ class PreviewTab(ReadTab):
         )
         self._masters: list[str] = []
         self.current = ""
+        self._result: tuple | None = None
         self.view = self.studio.blend_view = interpolation_view_type()(self.widget)
         self.view.on_error = self.studio.say
         self.view.failure_cleanup = lambda message: (
@@ -669,6 +670,7 @@ class PreviewTab(ReadTab):
 
     def clear(self) -> None:
         self.current = ""
+        self._result = None
         self.records = []
         self.table.set_rows([])
         self.studio.clear_overlay()
@@ -681,17 +683,46 @@ class PreviewTab(ReadTab):
         self.table.set_rows(self.records)
         return self.blend(names[0])
 
-    def blend(self, name: str) -> Any:
-        first, second = (
+    def _options(self) -> tuple:
+        return (
+            self.current,
+            str(_get(self.glyphs_field.text)),
             str(_get(self.first.currentText)),
             str(_get(self.second.currentText)),
+            int(_get(self.slider.value)),
+            _on(self.ghost_second),
         )
-        value = int(_get(self.slider.value))
+
+    def _results(self) -> tuple:
+        # The painter owns mutable contours of immutable point tuples.
+        paths = self.view.a, self.view.b, self.view.mix
+        return tuple(tuple(map(tuple, path)) for path in paths), self.view.message
+
+    def _check_results(self) -> None:
+        if self._result is not None and self._results() != self._result:
+            raise ValueError("Interpolation results changed. Show the blend again.")
+
+    def blend(self, name: str) -> Any:
         self.current = name
         try:
-            return self.studio.blend(
-                name, first, second, value, ghost_second=_on(self.ghost_second)
-            )
+            self._check_results()
+            options = self._options()
+            _, _, first, second, value, ghost = options
+            self.percent.setText(f"{value} %")
+            overlay = self.studio.blend(name, first, second, value, ghost_second=ghost)
+            self._result = self._results()
+            verify_geometry = self.view.before_draw
+
+            def before_draw() -> None:
+                if self._options() != options:
+                    raise ValueError(
+                        "Blend options changed without refresh. Show the blend again."
+                    )
+                self._check_results()
+                verify_geometry()
+
+            self.view.before_draw = before_draw
+            return overlay
         except Exception:
             self.clear()
             raise

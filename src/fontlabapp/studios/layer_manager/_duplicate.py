@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Backups tab, Back up mode: the Scriptmix "Duplicate Current Layer" (Scripts/Masters/).
 
-Clone master layers of the selected glyphs into "<master> backup <suffix>"
+Clone displayed layers or master layers of the selected glyphs into "<master> backup <suffix>"
 layers. The backup naming is the App's shared rule
 (``masters.inspect.model.backup_master``/``backup_layer_name``, custom
 suffixes, legacy ``@`` and overlapping names, exact-case prefixes,
@@ -17,6 +17,7 @@ not automatic layers (``isMasterLayer``/``autoLayer`` stay False).
 
 from collections.abc import Collection, Sequence
 from datetime import datetime
+from time import monotonic
 from typing import Any
 
 import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
@@ -35,6 +36,7 @@ from ._shared import (
 masters_api = Modules("masters")
 contour_copy = Modules("contour_copy")
 mask_api = Modules("masks")
+selection_api = Modules("selection")
 
 TITLE = "Duplicate Current Layer"
 DEADLINE_SECONDS = 2.0
@@ -67,10 +69,24 @@ def backups_of(glyph: Any, masters: Sequence[str]) -> list[str]:
     ]
 
 
+def _source_master(layer: Any, masters: Sequence[str]) -> str | None:
+    name = str(layer.name)
+    return masters_api.associated_master(name, masters) or backup_master(name, masters)
+
+
 def plan_rows(
-    package: Any, names: Sequence[str], masters: Sequence[str], suffix: str, facts: Any
+    package: Any,
+    names: Sequence[str],
+    masters: Sequence[str],
+    suffix: str,
+    facts: Any,
+    displayed: Any = None,
 ) -> list[Any]:
-    """The original ``BackupPanel.plan_rows``: (glyph, layer or None, name, note) per row."""
+    """Plan one backup per distinct displayed layer or requested master."""
+    sources: dict[int, dict[int, str]] = {}
+    if displayed is not None:
+        for slot in displayed.occurrences:
+            sources.setdefault(slot.glyph_id, {})[slot.layer_id] = slot.layer_name
     rows = []
     for name in names:
         glyph = package.findName(name)
@@ -78,17 +94,31 @@ def plan_rows(
             continue
         taken = {str(layer.name) for layer in glyph.layers}
         reason = history.refusal(facts, name, "geometry")
-        for master in masters:
-            layer = glyph.findLayer(master)
+        if displayed is None:
+            layers = [glyph.findLayer(master) for master in masters]
+        else:
+            live = {ident(layer): layer for layer in glyph.layers}
+            wanted = sources.get(ident(glyph))
+            if not wanted or any(
+                key not in live or str(live[key].name) != source
+                for key, source in wanted.items()
+            ):
+                raise ValueError("The displayed layers changed. Click Use selection.")
+            layers = [live[key] for key in wanted]
+        for layer in layers:
             if layer is None or layer.isNull:
                 continue
+            special = layer.autoLayer or layer.isMaskLayer or layer.isService
+            if special and displayed is not None:
+                raise ValueError(
+                    f"'{layer.name}' is a mask, service or automatic layer. Choose a body layer."
+                )
+            master = _source_master(layer, package.masters)
+            if master is None:
+                raise ValueError(f"No master matches the displayed layer '{layer.name}'.")
             new = backup_name(master, taken, suffix, list(package.masters))
             taken.add(new)
-            note = reason or (
-                "special layer, kept"
-                if layer.autoLayer or layer.isMaskLayer or layer.isService
-                else ""
-            )
+            note = reason or ("special layer, kept" if special else "")
             rows.append((glyph, layer, new, note))
         rows.extend(
             (glyph, None, old, "Existing backup")
@@ -110,9 +140,7 @@ def duplicate(
         return {"pending_updates": (), "pending_note": "", "layers": 0, "created": []}
     masters = tuple(str(master) for master in package.masters)
     for _, layer, name in jobs:
-        base = masters_api.associated_master(str(layer.name), masters) or backup_master(
-            str(layer.name), masters
-        )
+        base = _source_master(layer, masters)
         if base is None or not name.startswith(base + " backup "):
             raise ValueError(f"Backup '{name}' must use <master> backup <suffix>.")
         if (
@@ -177,7 +205,7 @@ def duplicate(
     return result_dict(done, layers=len(done.created), created=list(done.created))
 
 
-SCOPES = ("Current master", "All masters")
+SCOPES = ("Displayed layers", "All masters", "Current master")
 
 
 class DuplicatePanel(PlanTab):
@@ -188,7 +216,8 @@ class DuplicatePanel(PlanTab):
         "Creates the listed backup layers in the selected glyphs as one Undo step. "
         "Existing backup layers are kept."
     )
-    HEADERS = ("Glyph", "Master", "Backup layer", "Status")
+    HEADERS = ("Glyph", "Source layer", "Backup layer", "Status")
+    RESELECT_HELP = "Reads the selected Glyph window layers or the selected Font window glyphs again."
     NO_FONT_TEXT = "Select a glyph first."
     CHANGED_TEXT = "The font changed. Run this script again."
 
@@ -196,9 +225,10 @@ class DuplicatePanel(PlanTab):
         self.scope_choice = row(
             self.widget,
             form,
-            "Masters",
+            "Source",
             combo(self.widget, list(SCOPES), self.contain(self.redraw)),
-            "Creates a backup of the current master or of every master for the selected glyphs.",
+            "Backs up each displayed layer once in the Glyph window, or the current master "
+            "in the Font window. You can also choose all masters or just the current master.",
         )
         self.suffix = row(
             self.widget,
@@ -213,6 +243,26 @@ class DuplicatePanel(PlanTab):
             "Added to each master name to form the backup layer name. Existing backup layers are kept.",
         )
 
+    def displayed(self) -> Any:
+        deadline = monotonic() + DEADLINE_SECONDS
+        context = selection_api.document_context(deadline)
+        if context[0] != self.bound().id:
+            raise ValueError(self.CHANGED_TEXT)
+        if context[2] == "font":
+            return None
+        captured = selection_api.capture(deadline, names_only=True)
+        if captured.context != context:
+            raise ValueError(self.CHANGED_TEXT)
+        if captured.skipped:
+            raise ValueError(f"No layer is displayed for {', '.join(captured.skipped)}.")
+        return captured
+
+    def selection(self) -> list[str]:
+        self.snapshot = self.displayed()
+        if self.snapshot is None:
+            return super().selection()
+        return list(dict.fromkeys(slot.glyph_name for slot in self.snapshot.occurrences))
+
     def masters(self, package: Any) -> list[str]:
         if get(self.scope_choice.currentIndex) == 1:
             return [str(m) for m in package.masters]
@@ -222,8 +272,15 @@ class DuplicatePanel(PlanTab):
         package = self.bound()
         if not self.names:
             raise ValueError("Select a glyph first.")
+        displayed = self.snapshot if get(self.scope_choice.currentIndex) == 0 else None
         return plan_rows(package, self.names, self.masters(package), str(get(self.suffix.text)),
-                         history.scan_auto_facts(package))  # fmt: skip
+                         history.scan_auto_facts(package), displayed)  # fmt: skip
+
+    def checked(self) -> list[Any]:
+        items = super().checked()
+        if get(self.scope_choice.currentIndex) == 0 and self.displayed() != self.snapshot:
+            raise ValueError("The displayed layers changed. Click Use selection.")
+        return items
 
     def rows(self, items: list[Any]) -> list[tuple]:
         return [(str(glyph.name), None if layer is None else str(layer.name),

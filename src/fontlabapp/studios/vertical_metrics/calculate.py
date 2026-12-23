@@ -14,10 +14,8 @@ value that changed since the preview) as one
 ``Vertical Metrics: calculate metrics of <masters>`` Undo step. Bounds are
 captured on Refresh and checked again before Apply.
 
-The glyph list keeps the original ``glyph_records`` read (legacy
-``FL.fl.font`` order and ``fgGlyph.unicodes``); moving it to the shared
-``studios._records`` catalogue waits for the native check (Scriptmix
-TODO:48, T10 ruling, T29) and is disclosed in the task report.
+Only names are needed for bounds. Reading flGlyph.fgGlyph can erase the
+glyph note, so the scan reads names directly in legacy font order.
 
 Reporter: "Compare open fonts" reads eight stored metrics of every master in
 every open font (``metrics.vertical.native.capture``) and shows the original
@@ -36,6 +34,7 @@ from fontlabapp.qt.help import set_help
 
 from .._kerning import ERRORS, Tool
 from .._kerning_ui import button, check, combo, get, label, row, spin
+from .. import _records
 from . import _shared
 from ._shared import MasterTable, ap
 
@@ -51,21 +50,24 @@ def check_deadline(deadline: float) -> None:
         raise ValueError("Font too large for an interactive scan; no changes made.")
 
 
-def glyph_records(package: Any, deadline: float = math.inf) -> Any:
-    """Read all Unicode assignments, including secondary encodings, in font order."""
-    FL = ap.FL
+def glyph_records(package: Any, deadline: float = math.inf) -> list[tuple[str, list[int]]]:
+    """Keep the original encoding API for callers that need secondary codes."""
+    check_deadline(deadline)
+    records = _records.glyph_records(package)
+    check_deadline(deadline)
+    return records
 
+
+def _glyph_names(package: Any, deadline: float) -> list[str]:
     active = current_package()
     if active is None or active.id != package.id:
-        msg = "Activate the original font and reopen this tool."
-        raise ValueError(msg)
-    legacy = FL.fl.font
-    records = []
+        raise ValueError("Activate the original font and reopen this tool.")
+    legacy = ap.FL.fl.font
+    names = []
     for i in range(len(legacy)):
         check_deadline(deadline)
-        name = legacy[i].name
-        records.append((name, list(package.findName(name).fgGlyph.unicodes)))
-    return records
+        names.append(legacy[i].name)
+    return names
 
 
 METRIC_FIELDS = [
@@ -120,11 +122,11 @@ def enclosing_metrics(low: float, high: float, padding: int, gap: int) -> list[f
 def scan_bounds(package: Any) -> dict[str, tuple[float, float, int]]:
     """Measure all nonempty glyph bounds with an interactive deadline."""
     deadline = time.monotonic() + 2.5
-    records = glyph_records(package, deadline)
+    names = _glyph_names(package, deadline)
     result = {}
     for master in package.masters:
         lows, highs = [], []
-        for name, _ in records:
+        for name in names:
             check_deadline(deadline)
             layer = package.findName(name).findLayer(master)
             if layer is None or layer.isNull:
