@@ -104,7 +104,7 @@ class _Pages(QtGui.QTabWidget):
     changed: Any = None
 
     def setTabText(self, index: int, text: str) -> None:  # noqa: N802 - Qt name
-        super().setTabText(index, text)
+        QtGui.QTabWidget.setTabText(self, index, text)  # PythonQt has no super() here
         if self.changed is not None:
             self.changed()
 
