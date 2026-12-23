@@ -19,15 +19,20 @@ from typing import Any, NamedTuple
 import fontlabapp.core.outline as outline
 import fontlabapp.core.sharing as sharing
 import fontlabapp.fontui as fontui
+from fontlabapp.core import linked_metrics as links
 
 from ..transform_studio.geometry import (
+    Contour,
+    Node,
     Overlay,
     OverlayContour,
     OverlayPoint,
+    Shape,
     apply,
     subject,
 )
-from ..transform_studio.native import matrix_of
+from ..transform_studio.model import extent_changed
+from ..transform_studio.native import matrix_of, snapshot
 from ..transform_studio.session import (
     AUTO_NOTE,
     ERRORS,
@@ -221,13 +226,32 @@ class Doctor(Studio):
             {row.glyph: self.native_glyph(row.glyph) for row in pending}.values()
         )
 
+        expected = []
+        problems = []
+        linked = {}
+
         @sharing.sharing_operation()  # one component-user count per apply pass
         def mutate() -> None:
             for row in pending:
                 write(row.layer, row.edits, values)
+                before = links.capture(row.layer)
+                expected.append(before)
+                if before is not None:
+                    # Check the fix itself before FontLab reapplies the layer's links.
+                    problems.extend(verify(row.layer, row.edits))
+                    linked[row.glyph] = before.formulas
 
         def read_back() -> list[str]:
-            return [text for row in pending for text in verify(row.layer, row.edits)]
+            found = problems.copy()
+            for row, before in zip(pending, expected, strict=True):
+                if before is None:
+                    found.extend(verify(row.layer, row.edits))
+                    continue
+                try:
+                    links.shift(before, row.layer, tolerance=check.readback_tolerance)
+                except ValueError as error:
+                    found.append(f"{row.glyph} ({row.master}): {error}")
+            return found
 
         try:
             committed = self.shell.history(label, glyphs, mutate, layers=layers, read_back=read_back,
@@ -245,12 +269,38 @@ class Doctor(Studio):
             advice = list(dict.fromkeys(
                 text for row in pending if check.advise for text in check.advise(row.layer, row.edits)))  # fmt: skip
             self.say(f"{label}." + (" Skipped: " + "; ".join(skipped) if skipped else "")
-                     + (" · " + "; ".join(advice) if advice else ""))  # fmt: skip
+                     + (" · " + "; ".join(advice) if advice else "")
+                     + (" " + links.result(linked) if linked else ""))  # fmt: skip
+            links.tooltip(getattr(self.shell, "status", None), linked)
         if self.preview is not None:
             self.preview.set_overlay(None)
             self.preview.refresh()
         self._refresh()
         return not mismatches
+
+
+def linked_preview(rows: Sequence[Row]) -> str:
+    """Compare the planned ghost and component offsets with the current ink bounds."""
+    names = []
+    for row in rows:
+        if row.note or not row.edits or not links.formulas(row.layer):
+            continue
+        before = snapshot(row.layer)
+        changes = dict(entry for issue in row.issues for entry in issue.after)
+        overlay = after_overlay(row.layer, changes)
+        contours = tuple(
+            Contour(tuple(Node(p.x, p.y, p.on_curve) for p in c.points), c.closed)
+            for c in overlay.contours
+        )
+        offsets = {id(edit[1]): edit[2] for edit in row.edits if edit[0] == "offset"}
+        shapes = [Shape(contours=contours)]
+        for shape, native in zip(before.shapes, row.layer.shapes, strict=True):
+            if shape.component:
+                offset = offsets.get(id(native), shape.matrix[4:])
+                shapes.append(shape._replace(matrix=(*shape.matrix[:4], *offset)))
+        if extent_changed(before, before._replace(shapes=tuple(shapes))):
+            names.append(row.glyph)
+    return links.preview(names)
 
 
 def after_overlay(layer: Any, changes: Mapping[tuple[int, int], Any]) -> Overlay:

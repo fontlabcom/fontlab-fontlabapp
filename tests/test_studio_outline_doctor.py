@@ -442,6 +442,32 @@ def test_retract_handles_when_curve_then_current_master_only():
     assert (nodes[2].x, nodes[2].y) == (100, 0)
 
 
+def test_round_coordinates_when_link_reapplies_then_check_untouched_nodes_too():
+    from _contour_fakes import NShape, Package, square
+
+    pkg = Package()
+    pkg.add(
+        "B",
+        lambda log: (
+            [NShape([square(log, x0=268, size=102)], log=log)],
+            [("top", 105, 499)],
+        ),
+    )
+    target = layer(pkg, "B")
+    target.name, target.metricsLeft = "Regular", "=H"
+    d = doctor(pkg)
+    rows = d.plan(check("round_coordinates"), {"grid": 10}, ["B"])
+    assert (
+        mod("session").linked_preview(rows)
+        == "Linked sidebearings stay as they are: B."
+    )
+    done = d.fix(check("round_coordinates"), {"grid": 10}, ["B"])
+    assert done, d.status
+    assert "B keeps its linked sidebearings (=H)." in d.status
+    assert target.nodes()[1].x == 368
+    assert target.anchors[0].point.x() == 108
+
+
 def test_round_coordinates_when_fractional_then_snapped(monkeypatch):
     def fractional(log, master):
         return [

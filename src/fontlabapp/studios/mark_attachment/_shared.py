@@ -17,6 +17,7 @@ from typing import Any
 
 from PythonQt import QtGui
 
+from fontlabapp.core import linked_metrics as links
 from fontlabapp.core.scripting import mark_attachment_backends
 from fontlabapp.qt.help import set_help
 
@@ -131,8 +132,7 @@ def apply(
 ) -> bool:
     """Write exactly the edits of ``dry`` as one named Undo step through ``tool.shell.history``.
 
-    ``edit`` has ``prepare(layer, edits)``, ``write(layer, steps)`` and
-    ``check(prepared, before)`` (the original writer's read-back). A live plan
+    ``edit`` supplies the original writer's write and read-back steps. A live plan
     that differs from ``dry`` raises ``ValueError(STALE)`` before any write.
     Return True when FontLab committed; a refusal stays in the status line.
     """
@@ -147,15 +147,10 @@ def apply(
     title = label(action, (glyph.name for glyph, _, _ in work))
     glyphs = list({glyph.name: glyph for glyph, _, _ in work}.values())
     layers = [layer for _, layer, _ in work]
-    before = edit.before(work)
-    prepared = [(layer, edit.prepare(layer, edits)) for _, layer, edits in work]
-
-    def mutate() -> None:
-        for layer, steps in prepared:
-            edit.write(layer, steps)
-
-    committed = tool.shell.history(title, glyphs, mutate, layers=layers,
-                                   read_back=lambda: edit.check(work, prepared, before))  # fmt: skip
+    mutate, read_back, linked = edit.write_checks(work)
+    committed = tool.shell.history(
+        title, glyphs, mutate, layers=layers, read_back=read_back
+    )
     if committed is None:
         return False
     if committed.mismatches:
@@ -167,6 +162,9 @@ def apply(
         return True
     note = f" · {plural(len(dry.skipped), 'auto layer')} skipped" if dry.skipped else ""
     note += f" · {committed.pending_note}" if committed.pending_note else ""
+    if linked:
+        note += "\n" + links.result(linked)
+    links.tooltip(getattr(tool.shell, "status", None), linked)
     tool.say(
         f"{title}. {edit.done} {plural(live.edits, edit.noun)} on {plural(len(work), 'layer')}{note}"
     )
@@ -178,21 +176,11 @@ class MoveEdit:
 
     done, noun = "Moved", "component"
 
-    def __init__(self) -> None:
-        self.editor = backends().components.MoveEditor()
-
-    def before(self, work: list) -> None:
-        return None
-
-    def prepare(self, layer: Any, edits: list) -> Any:
-        return self.editor.prepare(layer, edits)
-
-    def write(self, layer: Any, steps: Any) -> None:
-        self.editor.write(layer, steps)
-        backends().components.settle(layer)
-
-    def check(self, work: list, prepared: list, before: Any) -> list[str]:
-        return self.editor.check(prepared)
+    def write_checks(self, work: list) -> tuple[Callable, Callable, dict]:
+        writer = backends().components
+        editor = writer.MoveEditor()
+        prepared = [(layer, editor.prepare(layer, edits)) for _, layer, edits in work]
+        return (*writer.write_checks(editor, prepared), links.for_work(work))
 
 
 class AnchorEdit:
@@ -200,18 +188,10 @@ class AnchorEdit:
 
     done, noun = "Added", "anchor"
 
-    def before(self, work: list) -> list:
+    def write_checks(self, work: list) -> tuple[Callable, Callable, dict]:
         writer = backends().anchors
-        return [writer.anchor_points(layer) for _, layer, _ in work]
-
-    def prepare(self, layer: Any, edits: list) -> Any:
-        return backends().anchors.prepare(layer, edits)
-
-    def write(self, layer: Any, steps: Any) -> None:
-        backends().anchors.write(layer, steps)
-
-    def check(self, work: list, prepared: list, before: list) -> list[str]:
-        return backends().anchors.unstored(work, before)
+        prepared = [(layer, writer.prepare(layer, edits)) for _, layer, edits in work]
+        return writer.write_checks(work, prepared)
 
 
 class PlanPanel(Panel):
@@ -356,6 +336,10 @@ class PlanPanel(Panel):
             text = f"Refused. {dry.problem}"
         if self.filtered() and dry.work:
             text = "Clear Filter before Apply; hidden changes would be written."
+        if not dry.problem and self.WRITER == "components" and (
+            note := links.preview(backends().components.linked_offsets(dry.work))
+        ):
+            text += "\n" + note
         self.count.setText(text)
 
     def row_chosen(self, name: str, master: Any) -> None:

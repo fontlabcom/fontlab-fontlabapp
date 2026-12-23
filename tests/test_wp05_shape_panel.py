@@ -2,6 +2,7 @@
 """Hosted shape routes reuse the original planner and editor contracts."""
 
 import importlib
+from dataclasses import replace
 from types import SimpleNamespace as NS
 
 import pytest
@@ -27,7 +28,20 @@ def test_generator_accepts_only_reviewed_plan(opened, monkeypatch):
                     NS(name="contour", old="ribbon", new="7 strips", problem=""),
                 )
             ],
-            work=[("A", "Regular", [])],
+            work=[
+                (
+                    NS(name="A"),
+                    NS(metricsLeft="=H"),
+                    [
+                        (
+                            None,
+                            NS(nodes=lambda: [NS(x=0), NS(x=100)]),
+                            [[(0, 0, True), (90, 0, True)]],
+                            0,
+                        )
+                    ],
+                )
+            ],
             problems=[],
             edits=1,
         )
@@ -41,7 +55,12 @@ def test_generator_accepts_only_reviewed_plan(opened, monkeypatch):
                 collect=collect,
                 apply_work=lambda *a, **kw: (
                     writes.append((a, kw))
-                    or {"edits": 1, "layers": 1, "pending_note": "queued"}
+                    or {
+                        "edits": 1,
+                        "layers": 1,
+                        "pending_note": "queued",
+                        "linked": {"A": ("=H",)},
+                    }
                 ),
                 COMPATIBLE_LABEL="compatible",
                 BASES_LABEL="bases",
@@ -63,6 +82,7 @@ def test_generator_accepts_only_reviewed_plan(opened, monkeypatch):
     assert panel.grid.model.index(0, 1).data() == "Regular"
     panel.preview_plan()
     assert panel.ready()
+    assert "Linked sidebearings stay as they are: A." in app.tool.status
     panel.controls[0].setValue(8)
     assert not panel.ready()
     panel.preview_plan()
@@ -71,6 +91,8 @@ def test_generator_accepts_only_reviewed_plan(opened, monkeypatch):
     assert len(writes) == 1 and writes[0][0][1] == "Comb"
     assert not panel.ready()
     assert "queued" in app.tool.status
+    assert "A keeps its linked sidebearings (=H)." in app.tool.status
+    assert app.shell.status.toolTip() == "A"
 
 
 def test_generator_modes_refusals_and_row_identity(opened, monkeypatch):
@@ -188,7 +210,11 @@ def test_angular_preview_never_writes_and_process_restore_are_explicit(opened):
     app.tool.preview = NS(refresh=lambda: None, load=lambda *args: viewed.append(args))
     module = importlib.import_module("fontlabapp.studios.shape_generators.angular")
     backend = OwnedBackend((layer(),))
-    backend._bound = {"A": NS(glyph_name="A", layer=NS(name="Regular"))}
+    backend.source = replace(backend.source, inputs=(layer(size=200),))
+    backend._bound = {
+        "A": NS(glyph_name="A", layer=NS(name="Regular", metricsLeft="=H"))
+    }
+    backend.linked = {"A": ("=H",)}
     panel = module.AngularPanel(app.tool, backend=backend, preferences={})
     try:
         assert viewed == [("A", "Regular")]
@@ -197,12 +223,18 @@ def test_angular_preview_never_writes_and_process_restore_are_explicit(opened):
             panel.apply()
         panel.preview_plan()
         assert not any(call[0] == "apply" for call in backend.calls)
+        assert "Linked sidebearings stay as they are: A." in app.tool.status
         assert panel.ready() and panel.dirty()
         panel.plane.setText("40")
         assert not panel.ready()
         panel.preview_plan()
         panel.apply()
         assert ("apply", False) in backend.calls
+        assert "A keeps its linked sidebearings (=H)." in app.tool.status
+        assert app.shell.status.toolTip() == "A"
+        panel.preview_plan()
+        assert "Linked sidebearings" not in app.tool.status
+        assert not app.shell.status.toolTip()
         panel.discard_button.click()
         assert not panel.dirty()
         panel.cancel()

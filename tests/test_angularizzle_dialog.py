@@ -182,3 +182,10 @@ def test_cancel_failure_stays_open_and_close_diagnoses_disconnect_failure(tool):
     assert widget._closed and any(
         "owned disconnect failed" in e for e in widget.cleanup_errors
     )
+
+
+def test_processed_linked_sidebearing_message(tool):
+    widget, backend, _, _ = tool
+    backend.linked = {"A": ("=H",)}
+    widget.process_button.click()
+    assert "A keeps its linked sidebearings (=H)." in widget.status.text()

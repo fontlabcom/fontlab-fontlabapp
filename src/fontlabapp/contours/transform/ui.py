@@ -131,6 +131,16 @@ class TransformPanel(OutlinePanel):
         """Subclass hook: (matrix, guide y) for the preview layer."""
         raise NotImplementedError
 
+    def changes_x(self, edits: list[Any]) -> bool:
+        """Whether the planned operation can change horizontal bounds."""
+        return any(
+            (matrix[0], matrix[2], matrix[4])
+            != (shape.transform.m11(), shape.transform.m21(), shape.transform.dx())
+            for kind, items in edits
+            if kind == "shapes"
+            for shape, matrix, *_ in items
+        )
+
     def after_refresh(self) -> None:
         """Paint the current-master layer of the first glyph that may change."""
         layer = None

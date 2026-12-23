@@ -22,6 +22,7 @@ from typing import Any
 
 from PythonQt import QtCore, QtGui
 
+from fontlabapp.core import linked_metrics as links
 from fontlabapp.core.scripting import layer_manager_backends
 
 from .._kerning import ERRORS, NO_FONT, Tool
@@ -122,8 +123,23 @@ def refusal_text(tool: Tool) -> str:
     return str(get(tool.shell.status.text)) or "The write was refused."
 
 
+def _copy_changes_x(source: Any, target: Any) -> bool:
+    """Compare horizontal bounds of the source and destination layers."""
+    before = getattr(target, "boundingBox", None)
+    after = getattr(source, "boundingBox", None)
+    if before is None or after is None:
+        return bool(source.shapes or getattr(target, "shapes", ()))
+    return (before.x(), before.width()) != (after.x(), after.width())
+
+
 def apply_editor(
-    tool: Tool, title: str, work: list[Any], editor: Any, *, allow_bases: bool = False
+    tool: Tool,
+    title: str,
+    work: list[Any],
+    editor: Any,
+    *,
+    allow_bases: bool = False,
+    verify: Callable[[], list[str]] | None = None,
 ) -> Any:
     """``masters.layers.writer.apply_work`` through ``tool.shell.history``; None when refused.
 
@@ -133,25 +149,35 @@ def apply_editor(
     """
     layers = [layer for _, layer, _ in work]
     if not layers:
-        return {"pending_updates": (), "pending_note": "", "edits": 0, "layers": 0}
+        return {
+            "pending_updates": (),
+            "pending_note": "",
+            "edits": 0,
+            "layers": 0,
+            "linked": {},
+        }
     found = backends()
     glyphs = list({glyph.name: glyph for glyph, _, _ in work}.values())
     prepared = [(layer, editor.prepare(layer, edits)) for _, layer, edits in work]
     retain = [item for _, steps in prepared for item in editor.retain(steps)]
 
-    def mutate() -> None:
-        for layer, steps in prepared:
-            editor.write(layer, steps)
-            found.layers.settle(layer)
+    editor.readback_tolerance = 0.0
+    mutate, check = found.layers.write_checks(editor, prepared)
 
-    done = commit(tool, title, layers, glyphs, mutate, read_back=lambda: editor.check(prepared), retain=retain,
+    def read_back() -> list[str]:
+        return check() + (verify() if verify else [])
+
+    done = commit(tool, title, layers, glyphs, mutate, read_back=read_back, retain=retain,
                   allow_bases=allow_bases)  # fmt: skip
     if done is None:
         return None
     if done.mismatches:
         raise _history().unstored_error(done.mismatches)
     return result_dict(
-        done, edits=sum(len(edits) for _, _, edits in work), layers=len(work)
+        done,
+        edits=sum(len(edits) for _, _, edits in work),
+        layers=len(work),
+        linked=links.for_work(work),
     )
 
 

@@ -421,6 +421,15 @@ class GeometryPanel(outline_panel.panel_type()):
         """Keep automatic dependants outside the editable domain."""
         return {"compatible": False, "allow_bases": False}
 
+    def changes_x(self, edits: list[Any]) -> bool:
+        """Whether the planned operation can change horizontal bounds."""
+        return OPERATIONS[self.operation_box.currentIndex][1] in {
+            "left",
+            "right",
+            "horizontal",
+            "distribute_x",
+        }
+
     def planner(self) -> outline_writer.Planner:
         """Capture controls; read live node selection separately on each layer."""
         mode = OPERATIONS[self.operation_box.currentIndex][1]

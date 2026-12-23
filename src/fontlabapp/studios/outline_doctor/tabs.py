@@ -28,7 +28,7 @@ from ..transform_studio.tabs import (
 )
 from .checks import TABS, in_tab
 from .model import Check, Option, plural
-from .session import Row
+from .session import Row, linked_preview
 
 COLUMNS = ("Glyph", "Master", "Item", "Now", "After", "Note")
 COMPATIBLE_LABEL = "Keep masters compatible"
@@ -290,8 +290,10 @@ class FixTab(CheckTab):
         rows = self.studio.plan(self.check(), self.options(), names, **kwargs)
         self.show_rows(rows)
         edits = sum(len(row.edits) for row in rows)
+        note = linked_preview(rows)
         self.studio.say(
             f"Preview shows {plural(edits, 'change')} across {plural(len(rows), 'layer')}. The font is unchanged."
+            + (f"\n{note}" if note else "")
         )
         if names:
             self.studio.show_glyph(names[0])

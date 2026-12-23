@@ -22,7 +22,7 @@ import fontlabapp.core.edit_guards as edit_guards
 
 from .._kerning_ui import button
 from . import _shared
-from ._component_sets import Pair, component_rows, write_components
+from ._component_sets import Pair, component_rows, linked_preview, write_components
 from ._shared import PlanPanel, label
 
 catalog = _shared.Modules("catalog")
@@ -196,7 +196,10 @@ class UnicasePanel(PlanPanel):
         return "Replace existing capitals with lowercase components in every master. The first matching lowercase glyph wins."
 
     def pending(self, todo: list[Any]) -> str:
-        return f"{_shared.plural(len(todo), 'row')} ready"
+        note = linked_preview(self.package, todo)
+        return f"{_shared.plural(len(todo), 'row')} ready" + (
+            "\n" + note if note else ""
+        )
 
     def can_apply(self, todo: list[Any]) -> bool:
         return (
@@ -210,7 +213,11 @@ class UnicasePanel(PlanPanel):
         if any(not row.note for row in self.rows):
             self.preview_key = self.key
             self.apply_button.setEnabled(True)
-            self.say("Preview ready. Apply asks for confirmation.")
+            note = linked_preview(self.package, self.rows)
+            self.say(
+                "Preview ready. Apply asks for confirmation."
+                + ("\n" + note if note else "")
+            )
 
     def apply(self) -> bool:
         try:
@@ -252,10 +259,11 @@ class UnicasePanel(PlanPanel):
         self.facts = None
         self.refresh()
         self.last_result = {"layers": changed, **disclosure}
-        self.say(
+        self.say_result(
             edit_guards.append_note(
                 f"Changed {changed} master layers.", self.last_result
-            )
+            ),
+            self.last_result,
         )
         return True
 

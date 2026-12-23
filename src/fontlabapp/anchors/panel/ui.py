@@ -26,6 +26,7 @@ from fontlabapp.anchors.panel.model import (
     muted,
     readable_palette,
 )
+from fontlabapp.core import linked_metrics as links
 from fontlabapp.qt.compact import _pack_form, panel_footer, panel_root
 from fontlabapp.qt.help import panel_help
 from fontlabapp.qt.tables.items import _change_item
@@ -301,6 +302,10 @@ class AnchorPanel(QtGui.QDialog):
         note = f" · {plural(skipped, 'auto layer')} skipped" if skipped else ""
         queued = result.get("pending_note", "")
         note += f" · {queued}" if queued else ""
+        linked = result.get("linked", {})
+        links.tooltip(self.status, linked)
+        if linked:
+            note += "\n" + links.result(linked)
         self.status.setText(
             f"Changed {plural(result['anchors'], 'anchor')} "
             f"on {plural(result['layers'], 'layer')}{note}"

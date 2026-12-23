@@ -1,0 +1,200 @@
+# this_file: src/fontlabapp/core/linked_metrics.py
+# SPDX-License-Identifier: Apache-2.0
+"""Compare linked layers in glyph coordinates across FontLab's metrics update."""
+
+import math
+from collections.abc import Iterable, Mapping
+from typing import Any, NamedTuple
+
+LINK_FIELDS = ("metricsLeft", "metricsRight", "metricsWidth")
+_IDENTITY = (1, 0, 0, 1, 0, 0)
+_MATRIX_TOLERANCE = 1e-6
+
+
+def formulas(layer: Any, *, keep_slots: bool = False) -> tuple[str, ...]:
+    """Keep left, right and width distinct for verification, omit empty slots for display."""
+    values = tuple(str(getattr(layer, field, "") or "").strip() for field in LINK_FIELDS)
+    if keep_slots and any(values):
+        return values
+    return tuple(filter(None, values))
+
+
+class _Geometry(NamedTuple):
+    fields: tuple[str, ...]
+    structure: tuple
+    points: tuple
+    components: tuple
+    advance: float
+
+    @property
+    def formulas(self) -> tuple[str, ...]:
+        return tuple(filter(None, self.fields))
+
+
+def _matrix(item: Any) -> tuple:
+    transform = getattr(item, "transform", None)
+    if transform is None:
+        return getattr(item, "matrix", _IDENTITY)
+    return (
+        transform.m11(),
+        transform.m12(),
+        transform.m21(),
+        transform.m22(),
+        transform.dx() if hasattr(transform, "dx") else transform.m31(),
+        transform.dy() if hasattr(transform, "dy") else transform.m32(),
+    )
+
+
+def _map(matrix: tuple, x: float, y: float) -> tuple[float, float]:
+    a, b, c, d, e, f = matrix
+    return a * x + c * y + e, b * x + d * y + f
+
+
+def capture(layer: Any, *, shapes: Iterable[Any] | None = None) -> _Geometry | None:
+    """Freeze linked geometry after writing and before update(). Unlinked layers cost no outline read."""
+    return planned(layer, (), shapes=shapes)
+
+
+def planned(
+    layer: Any,
+    moves: Iterable,
+    placed: Iterable = (),
+    *,
+    shapes: Iterable[Any] | None = None,
+    anchors: Iterable[Any] | None = None,
+) -> _Geometry | None:
+    """Use planned local node positions and component placements when available."""
+    fields = getattr(layer, "formulas", None)
+    if fields is None:
+        fields = formulas(layer, keep_slots=True)
+    if not fields:
+        return None
+    positions = {id(n): (x, y, smooth) for n, x, y, smooth in moves}
+    matrices = {id(shape): matrix for shape, matrix in placed}
+    structure, points, components = [], [], []
+    for shape in getattr(layer, "shapes", ()) if shapes is None else shapes:
+        component = getattr(shape, "isComponent", getattr(shape, "component", False))
+        structure.append(("shape", bool(component), getattr(shape, "id", None)))
+        matrix = _matrix(shape)
+        if component:
+            data = getattr(shape, "shapeData", None)
+            structure.append(
+                (
+                    getattr(data, "componentGlyph", None),
+                    getattr(data, "componentLayer", None),
+                )
+            )
+            components.append(matrices.pop(id(shape), matrix))
+            continue
+        for contour in shape.contours:
+            structure.append(
+                (
+                    "contour",
+                    getattr(contour, "id", None),
+                    getattr(contour, "closed", None),
+                    getattr(contour, "isTT", getattr(contour, "tt", None)),
+                )
+            )
+            local = _matrix(contour)
+            nodes = contour.nodes
+            for node in nodes() if callable(nodes) else nodes:
+                if id(node) in positions:
+                    x, y, smooth = positions.pop(id(node))
+                elif hasattr(node, "x"):
+                    x, y, smooth = node.x, node.y, None
+                else:
+                    x, y, smooth = node.position.x(), node.position.y(), None
+                on = node.isOn() if hasattr(node, "isOn") else getattr(node, "on", None)
+                structure.append(
+                    (
+                        "node",
+                        getattr(node, "id", None),
+                        getattr(node, "nodeState", None),
+                        getattr(node, "selected", None),
+                        on,
+                        getattr(node, "smooth", None) if smooth is None else smooth,
+                    )
+                )
+                points.append(_map(matrix, *_map(local, x, y)))
+    if positions or matrices:
+        raise ValueError("The selection no longer belongs to this layer.")
+    for pin in getattr(layer, "anchors", ()) if anchors is None else anchors:
+        if isinstance(pin, tuple):
+            name, x, y = pin
+        else:
+            name, x, y = str(pin.name), pin.point.x(), pin.point.y()
+        structure.append(("anchor", name))
+        points.append((x, y))
+    advance = getattr(layer, "advanceWidth", getattr(layer, "advance", 0))
+    return _Geometry(fields, tuple(structure), tuple(points), tuple(components), float(advance))
+
+
+def shift(
+    expected: Any, actual: Any, tolerance: float = 0.5, *, radial: bool = False
+) -> float:
+    """Return the common x displacement. A link never excuses a second displacement or a y change."""
+    if expected is None:
+        return 0.0
+    before = expected if isinstance(expected, _Geometry) else capture(expected)
+    if before is None:
+        return 0.0
+    after = capture(actual)
+    if (
+        after is None
+        or before.fields != after.fields
+        or before.structure != after.structure
+    ):
+        raise ValueError("The linked layer structure or metrics links changed.")
+    if not math.isfinite(after.advance):
+        raise ValueError("The linked advance is not finite.")
+    dx = None
+    matrix_tolerance = min(tolerance, _MATRIX_TOLERANCE)
+    for want, got in zip(before.components, after.components, strict=True):
+        if dx is None:
+            dx = got[4] - want[4]
+        if not all(
+            abs(b - a - (dx if i == 4 else 0)) <= matrix_tolerance
+            for i, (a, b) in enumerate(zip(want, got, strict=True))
+        ):
+            raise ValueError("Component placement differs from the plan.")
+    if not before.points:
+        return dx or 0.0
+    # Intersect the x shifts allowed by each rounded point. Component placement
+    # fixes the translation more precisely than the outline coordinates.
+    low, high = (-math.inf, math.inf) if dx is None else (dx, dx)
+    integral = True
+    for (x, y), (u, v) in zip(before.points, after.points, strict=True):
+        delta, dy = float(u - x), v - y
+        if not math.isfinite(delta) or not abs(dy) <= tolerance:
+            raise ValueError("A node or anchor differs from the plan.")
+        margin = math.sqrt(tolerance**2 - dy**2) if radial else tolerance
+        low, high = max(low, delta - margin), min(high, delta + margin)
+        integral &= delta.is_integer()
+    # Do not split a one-unit error between two already integral movements.
+    if low > high or (integral and dx is None and low == high and not low.is_integer()):
+        raise ValueError("A node or anchor differs from the plan.")
+    return low + (high - low) / 2
+
+
+def for_work(work: Iterable) -> dict[str, tuple[str, ...]]:
+    """Include every linked target in the result, even if only its advance changed."""
+    return {glyph.name: f for glyph, layer, _ in work if (f := formulas(layer))}
+
+
+def preview(names: Iterable[str]) -> str:
+    glyphs = ", ".join(dict.fromkeys(names))
+    return f"Linked sidebearings stay as they are: {glyphs}." if glyphs else ""
+
+
+def result(linked: Mapping[str, tuple[str, ...]]) -> str:
+    if not linked:
+        return ""
+    if len(linked) == 1:
+        name, expressions = next(iter(linked.items()))
+        return f"{name} keeps its linked sidebearings ({', '.join(filter(None, expressions))})."
+    return f"{len(linked)} glyphs keep their linked sidebearings."
+
+
+def tooltip(widget: Any, names: Iterable[str]) -> None:
+    if hasattr(widget, "setToolTip"):
+        widget.setToolTip(", ".join(dict.fromkeys(names)))

@@ -494,6 +494,19 @@ def test_apply_when_equal_metrics_replace_layer_then_refuse_before_history(
     assert new.advanceWidth == old.advanceWidth == 603
 
 
+@pytest.mark.parametrize("field", ["metricsLeft", "metricsRight", "metricsWidth"])
+def test_apply_when_link_added_after_preview_then_refuse_before_history(opened, field):
+    app = opened(selection=("H",))
+    panel = app.panels["Round & scale"]
+    assert panel.work
+    setattr(app.pkg.findName("H").findLayer("Regular"), field, "=O")
+    assert not panel.apply()
+    assert "changed since the dry run" in app.tool.status
+    assert not app.history.calls and not writes(app.pkg)
+    app.tool.reload()
+    assert not panel.work and "metrics link" in rows(panel)[0][2][-1]
+
+
 def test_apply_when_glyph_removed_after_dry_run_then_refused(opened):
     app = opened()
     p = app.panels["Round & scale"]

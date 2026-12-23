@@ -909,3 +909,26 @@ def test_component_base_moves_instead_of_refused(native):
     native.shape.shapeData.referenceCount = 34
     plan, _ = api.plan_filter(Move(), {"dx": 10}, native.selected, outlines, history)
     assert plan.refused == [] and len(plan.work) == 1
+
+
+@pytest.mark.parametrize("fault", ["nodeState", "selected", "id", "drift", None])
+def test_filter_when_link_moves_layer_then_require_original_node_state(native, fault):
+    native.layer.metricsLeft = "=H"
+
+    def update():
+        for node in native.nodes:
+            p = node.position
+            node.position = Point(p.x() + 10, p.y())
+        node = native.nodes[0]
+        if fault == "drift":
+            node.position = Point(node.position.x(), node.position.y() + 0.001)
+        elif fault:
+            setattr(node, fault, not getattr(node, fault))
+        return True
+
+    native.layer.update = update
+    if fault:
+        with pytest.raises(RuntimeError):
+            run(native)
+    else:
+        assert run(native)[1]["linked"] == {"a": ("=H",)}

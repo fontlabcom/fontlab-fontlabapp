@@ -927,6 +927,23 @@ def test_filter_host_menu_dialog_apply_skip_and_teardown(tmp_path, monkeypatch):
             "a: skipped: base of auto aacute; c · Regular: auto layer, skipped"
         )
         assert len(owner.windows) == 1 and deferred == []
+    tips = []
+    dialog.status.setToolTip = tips.append
+    for skipped in ([], ["C"]):
+        monkeypatch.setattr(
+            host_module,
+            "apply_filter",
+            lambda plugin, values, skipped=skipped: (
+                NS(refused=[], skipped=skipped, rows=[]),
+                {"layers": 2, "linked": {"B": ("=H",), "E": ("=H",)}},
+            ),
+        )
+        dialog.on_apply({"threshold": 5})
+        assert deferred == [] and tips[-1] == "B, E"
+        assert dialog.status.text == (
+            ("Skipped: C\n" if skipped else "")
+            + "2 glyphs keep their linked sidebearings."
+        )
     dialog.on_cancel()
     assert dialog.closed == 0
     deferred.pop(0)()

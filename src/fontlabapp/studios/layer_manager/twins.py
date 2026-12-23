@@ -22,11 +22,14 @@ from PythonQt import QtGui
 
 import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
 
+from fontlabapp.core import linked_metrics as links
+
 from .._kerning_ui import check, combo, get, row
 from ._from_font import registered_fonts
 from ._shared import (
     Modules,
     PlanTab,
+    _copy_changes_x,
     append_note,
     apply_editor,
     displayed_selection,
@@ -436,7 +439,15 @@ class TwinsPanel(PlanTab):
         return tuple(self.rows(items)), tuple(ident(layer) for _, layer, _ in items)
 
     def summary(self, items: list[Any]) -> str:
-        return f"{len(items)} layers to copy · {len(self.kept_rows)} kept. Check master compatibility afterwards."
+        text = f"{len(items)} layers to copy · {len(self.kept_rows)} kept. Check master compatibility afterwards."
+        note = links.preview(
+            glyph.name
+            for glyph, target, [(source, options)] in items
+            if (options.contours or options.components)
+            and links.formulas(source if options.metrics else target)
+            and _copy_changes_x(source, target)
+        )
+        return text + ("\n" + note if note else "")
 
     def write(self, items: list[Any]) -> str | None:
         try:
@@ -453,7 +464,11 @@ class TwinsPanel(PlanTab):
             ) from error
         if result is None:
             return None
-        return append_note(f"Copied {result['layers']} layers.", result)
+        text = append_note(f"Copied {result['layers']} layers.", result)
+        linked = result["linked"]
+        links.tooltip(self.status, linked)
+        links.tooltip(self.tool.shell.status, linked)
+        return text + ("\n" + links.result(linked) if linked else "")
 
 
 __all__ = ["METRICS", "TITLE", "Content", "TwinsPanel", "anchor_edits", "check_component_graph", "copy_work",

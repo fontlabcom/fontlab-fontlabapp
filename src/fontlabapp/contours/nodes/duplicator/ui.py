@@ -5,6 +5,7 @@
 from typing import Any
 
 from fontlabapp import _native
+from fontlabapp.core import linked_metrics as links
 from fontlabapp.core.scripting import (
     close_script_dialog,
     connect_guarded,
@@ -35,7 +36,11 @@ def show_result(result: dict) -> Any:
             if result.get("pending_note"):
                 ids = ", ".join(str(value) for value in result["pending_updates"])
                 text += f"\nQueued glyph ids: {ids}.\n{result['pending_note']}"
+            linked = result.get("linked", {})
+            if linked:
+                text += "\n" + links.result(linked)
             label = qt.QLabel(text)
+            links.tooltip(label, linked)
             label.setWordWrap(True)
             layout.addWidget(label)
             if result["skipped"]:

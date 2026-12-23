@@ -58,6 +58,7 @@ HOOKS = (
     "build_controls",
     "build_extra",
     "cells",
+    "changes_x",
     "editor",
     "intro",
     "on_reload",

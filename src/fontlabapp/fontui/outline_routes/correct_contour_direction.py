@@ -75,6 +75,7 @@ KEY = "outlines_correct_direction"
 class CorrectContourDirection(outline_panel.panel_type()):
     """Master scope only; one row per wrong contour."""
 
+    MAY_CHANGE_X = False
     TITLE, KEY, ACTION, DONE, UNIT = TITLE, KEY, "Correct", "Reversed", "contour"
     HEADERS: tuple[str, ...] = ("Glyph · master", "Contour", "Now", "After")
     SCOPE = 1  # a reversal renumbers the nodes: start with all masters

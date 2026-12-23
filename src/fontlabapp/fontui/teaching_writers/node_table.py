@@ -33,6 +33,8 @@ from threading import current_thread, main_thread
 from time import monotonic
 from typing import Any
 
+from fontlabapp.core import linked_metrics as links
+
 TITLE = "Node Table"
 Key = tuple[int, int, int]
 _PANELS: list[Any] = []
@@ -192,6 +194,7 @@ class ApplyResult:
     facts: Any
     pending_updates: tuple[int, ...] = ()
     pending_note: str = ""
+    linked_note: str = ""
 
 
 def same_geometry(left: NodeRow, right: NodeRow) -> bool:
@@ -241,6 +244,8 @@ def apply_edits(
     class CoordinateEditor(outlines.Editor):
         """Change existing nodes only; preserve native objects and metadata."""
 
+        readback_tolerance = 0.0
+
         def write(self, layer: Any, steps: list[Any]) -> None:
             for row, x, y in steps:
                 row.node.x, row.node.y = x, y
@@ -265,7 +270,12 @@ def apply_edits(
             raise RuntimeError(f"{error} {history.UNDO_HINT}") from error
         raise
     return ApplyResult(
-        len(edits), kept, current.facts, done["pending_updates"], done["pending_note"]
+        len(edits),
+        kept,
+        current.facts,
+        done["pending_updates"],
+        done["pending_note"],
+        links.result(done.get("linked", {})),
     )
 
 
@@ -600,6 +610,8 @@ def show(qt: Any, parent: Any, *, embedded: bool = False) -> Any:
                 self.snapshot_data = None
                 self.node_table.setRowCount(0)
                 message += f" Refresh failed: {error}"
+            if getattr(result, "linked_note", ""):
+                message += "\n" + result.linked_note
             self.status_line.setText(
                 message + (" · " + result.pending_note if result.pending_note else "")
             )

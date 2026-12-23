@@ -46,6 +46,7 @@ if TYPE_CHECKING:
     from fontlabapp.core.history.glyphs import AutoFacts
 
 from fontlabapp import _native
+from fontlabapp.core import linked_metrics as links
 
 #: Table rows shown. Larger plans still apply in full.
 MAX_ROWS = 400
@@ -58,7 +59,7 @@ ALLOW_AUTO_LABEL = "Edit bases of auto glyphs anyway"
 #: Units. The outline edge may differ by rounding after the write.
 READ_BACK_TOLERANCE = 0.5
 #: Layer fields that hold a sidebearing or width link or expression.
-LINK_FIELDS = ("metricsLeft", "metricsRight", "metricsWidth")
+LINK_FIELDS = links.LINK_FIELDS
 #: Skip note of an auto layer.
 AUTO_LAYER_NOTE = "auto layer (skipped)"
 #: Skip note of a manual layer in a glyph that owns an auto layer.
@@ -134,7 +135,7 @@ def master_layers(glyph: Any, masters: list[str]) -> dict[str, Any]:
 
 def has_metrics_link(layer: Any) -> bool:
     """Return True when a sidebearing or the width holds a link or an expression."""
-    return any(str(getattr(layer, field)) for field in LINK_FIELDS)
+    return bool(links.formulas(layer))
 
 
 def _owns_auto(glyph: Any) -> bool:

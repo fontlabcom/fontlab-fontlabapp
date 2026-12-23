@@ -26,6 +26,7 @@ from pathlib import Path
 from time import monotonic
 from typing import Any
 
+from fontlabapp.core import linked_metrics as links
 from fontlabapp.core.scripting import anchor_transfer_backends
 
 _backends = anchor_transfer_backends()
@@ -405,19 +406,20 @@ def prepare_changes(layer: Any, edits: list) -> list:
     return steps
 
 
-def copy_unstored(work: list, before: list[tuple]) -> list[str]:
+def copy_unstored(work: list, before: list[tuple], *, dx: float = 0.0) -> list[str]:
     """Read back Copy From Glyph's last-pin moves and single removals."""
     missed = []
     for (glyph, layer, edits), old_pins in zip(work, before, strict=True):
         for operation, name, value in edits:
             pins = [pin for pin in layer.anchors if pin.name == name]
             if operation == "set_last":
-                ok = bool(pins) and all(
-                    abs(a - b) < anchor_writer.EPSILON
-                    for a, b in zip(
-                        anchor_writer.raw_point(pins[-1]), value, strict=True
+                ok = False
+                if pins:
+                    x, y = anchor_writer.raw_point(pins[-1])
+                    ok = (
+                        abs(x - dx - value[0]) < anchor_writer.EPSILON
+                        and abs(y - value[1]) < anchor_writer.EPSILON
                     )
-                )
             else:
                 old_count = sum(pin.name == name for pin in old_pins)
                 ok = len(pins) == old_count - 1
@@ -761,23 +763,15 @@ def apply(
         operation.endswith("_last") for _, _, edits in work for operation, _, _ in edits
     )
     prepared = [(layer, prepare_changes(layer, edits)) for _, layer, edits in work]
-    before = (
-        [tuple(layer.anchors) for layer in layers]
-        if last_pin_copy
-        else [anchor_writer.anchor_points(layer) for layer in layers]
-    )
-
-    def mutate() -> None:
-        for layer, steps in prepared:
-            anchor_writer.write(layer, steps)
-
-    def read_back() -> list[str]:
-        return (
-            copy_unstored(work, before)
-            if last_pin_copy
-            else anchor_writer.unstored(work, before)
+    if last_pin_copy:
+        mutate, read_back, linked = anchor_writer.write_checks(
+            work,
+            prepared,
+            read_pins=lambda layer: tuple(layer.anchors),
+            check=copy_unstored,
         )
-
+    else:
+        mutate, read_back, linked = anchor_writer.write_checks(work, prepared)
     committed = tool.shell.history(label, glyphs, mutate, layers=layers, read_back=read_back,
                                    allow_bases=allow_bases)  # fmt: skip
     if committed is None:
@@ -792,6 +786,9 @@ def apply(
     plural = anchor_writer.plural
     note = f" · {plural(len(dry.skipped), 'auto layer')} skipped" if dry.skipped else ""
     note += f" · {committed.pending_note}" if committed.pending_note else ""
+    if linked:
+        note += "\n" + links.result(linked)
+    links.tooltip(getattr(tool.shell, "status", None), linked)
     tool.say(
         f"{label}. Changed {plural(live.anchors, 'anchor')} on {plural(len(work), 'layer')}{note}"
     )
@@ -920,7 +917,12 @@ def fonts_apply(tool: Any, plan: FontsPlan, source_label: str) -> bool:
     summary = f"Copied {result['anchors']} anchors across {result['layers']} layers."
     if not result["anchors"]:
         summary = "Nothing to process! " + summary
-    tool.say(f"{label}. {summary}" + (" " + " ".join(lines) if lines else ""))
+    text = f"{label}. {summary}" + (" " + " ".join(lines) if lines else "")
+    linked = result.get("linked", {})
+    if linked:
+        text += "\n" + links.result(linked)
+    tool.say(text)
+    links.tooltip(getattr(getattr(tool, "shell", None), "status", None), linked)
     return True
 
 

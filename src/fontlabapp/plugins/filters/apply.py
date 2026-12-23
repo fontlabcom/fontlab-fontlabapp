@@ -328,6 +328,8 @@ def plan_filter(
 class LayerEditEditor:
     """Apply guarded contour edits in one existing geometry history step."""
 
+    readback_tolerance = _COORDINATE_TOLERANCE
+
     def __init__(self, outlines: Any) -> None:
         self.outlines = outlines
 

@@ -7,8 +7,7 @@ carried identical copies of ``group_plan``, ``validate_pairs``, ``prepare``
 and ``component_rows``, and the same writer body (``write_components`` in
 Set Default Figures, ``apply_pairs`` in Make Lower Unicase, which differs
 only in its ``replace_contours=True`` default). This module holds them once,
-verbatim from Set Default Figures (the tests compare every function with
-both originals by AST).
+including linked-metrics verification in the shared writer.
 
 The writer validates every pair before any change (plain base layer per
 master, unlocked target layers, no auto target or base of an auto glyph,
@@ -27,6 +26,8 @@ from typing import Any
 
 import fontlabapp.core.edit_guards as edit_guards
 import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
+
+from fontlabapp.core import linked_metrics as links
 
 from . import _shared
 
@@ -160,6 +161,20 @@ def component_rows(
     return result
 
 
+def linked_preview(package: Any, rows: list[Any]) -> str:
+    """Only existing target layers can have metrics expressions."""
+    return links.preview(
+        row.target
+        for row in rows
+        if not row.note and (glyph := package.findName(row.target)) is not None
+        if any(
+            links.formulas(layer)
+            for layer in glyph.layers
+            if layer.name in package.masters
+        )
+    )
+
+
 def write_components(
     package: Any,
     pairs: list[Pair],
@@ -277,21 +292,28 @@ def write_components(
             component = component_creation.add_component(layer, component)
             writer.refreshed(component)
             layer.advanceWidth = width
+            expected = links.capture(layer)
             layer.changed()
             if layer.update() is False:
                 raise RuntimeError(f"FontLab could not update {target} · {master}.")
-            written.append((layer, component, width))
+            written.append((target, layer, component, width, expected))
         for master, changes in groups.items():
             for name, value in changes.items():
                 package.kerning(master).groups[name] = value
         return made
 
     def read_back() -> list[str]:
-        missed = [
-            str(layer.name)
-            for layer, component, width in written
-            if component not in layer.shapes or layer.advanceWidth != width
-        ]
+        missed = []
+        for _, layer, component, width, expected in written:
+            if component not in layer.shapes or (
+                expected is None and layer.advanceWidth != width
+            ):
+                missed.append(str(layer.name))
+            elif expected is not None:
+                try:
+                    links.shift(expected, layer)
+                except ValueError as error:
+                    missed.append(f"{layer.name}: {error}")
         for master, changes in groups.items():
             now = dict(package.kerning(master).groups.items())
             missed.extend(
@@ -330,6 +352,15 @@ def write_components(
                 [*diagnostics, *result.mismatches, created_text, history.UNDO_HINT]
             )
         )
+    linked = {
+        target: expected.formulas
+        for target, _, _, _, expected in written
+        if expected is not None
+    }
+    if linked and disclosure is not None:
+        disclosure["linked"] = linked
+    elif linked and report is not None:
+        report.append(links.result(linked))
     return len(steps) + len(specs) * len(package.masters)
 
 

@@ -873,6 +873,55 @@ def test_twins_when_copied_then_one_step_retains_removed_components(
     assert len(pkg.layer("D", "Regular").shapes) == 1
 
 
+def _restore_link(layer):
+    if layer.metricsLeft:
+        for shape in layer.shapes:
+            m = shape.transform
+            shape.transform = qt().QtGui.QTransform(
+                m.m11(), m.m12(), m.m21(), m.m22(), m.m31() + 15, m.m32()
+            )
+        for pin in layer.anchors:
+            point = pin.point
+            pin.point = qt().QtCore.QPointF(point.x() + 15, point.y())
+        layer.advanceWidth += 15
+    return True
+
+
+def test_twins_when_target_link_reapplies_then_keep_metrics_and_report_shift(opened):
+    app = opened(selection=["A"])
+    target = app.pkg.layer("A", "Bold")
+    target.metricsLeft = "=H"
+    target.update = lambda: _restore_link(target)
+    panel = copy_mode(app, "Twins")
+    panel.switches[3].setChecked(False)
+    panel.switches[0].setChecked(False)
+    panel.switches[1].setChecked(False)
+    assert "sidebearings" not in text(panel.status)
+    panel.switches[0].setChecked(True)
+    assert "Linked sidebearings stay as they are: A." in text(panel.status)
+    panel.press()
+    assert target.anchors[0].point.x() == 315
+    assert target.advanceWidth == 665
+    assert "A keeps its linked sidebearings (=H)." in text(panel.status)
+    assert panel.status.toolTip() == "A"
+
+
+def test_twins_when_linked_anchor_drifts_vertically_then_show_undo(opened):
+    app = opened(selection=["A"])
+    app.pkg.layer("A", "Regular").metricsLeft = "=H"
+    target = app.pkg.layer("A", "Bold")
+
+    def drift():
+        _restore_link(target)
+        target.anchors[0].point = qt().QtCore.QPointF(315, 701)
+        return True
+
+    target.update = drift
+    panel = copy_mode(app, "Twins")
+    panel.press()
+    assert "Edit > Undo" in text(panel.status)
+
+
 def test_twins_when_options_change_then_original_refusals(opened):
     app = opened(selection=[])
     panel = copy_mode(app, "Twins")
@@ -1345,6 +1394,33 @@ def test_deliver_when_previewed_and_delivered_then_only_destination_written_in_o
     assert [la.advanceWidth for la in delivered.layers] == [600, 650]
     assert delivered.unicode == 0x41
     assert text(panel.status) == "Delivered 1 glyphs in 2 layers; 1 added."
+
+
+@pytest.mark.parametrize("lose_unicode", [False, True])
+def test_deliver_when_link_copied_then_allow_shift_but_verify_unicode(
+    opened, monkeypatch, lose_unicode
+):
+    app, destination, _ = deliver_app(opened, selection=("A",))
+    for layer in app.pkg.glyphs["A"].layers:
+        layer.metricsLeft = "=H"
+
+    def update(layer):
+        if lose_unicode:
+            layer.glyph.unicode = 0
+        return _restore_link(layer)
+
+    monkeypatch.setattr(Layer, "update", update)
+    panel = deliver_mode(app, "Deliver glyphs")
+    app.active.package = destination
+    panel.preview()
+    assert "Linked sidebearings stay as they are: A." in text(panel.status)
+    panel.press()
+    if lose_unicode:
+        assert "Unicode" in text(panel.status) and "Edit > Undo" in text(panel.status)
+    else:
+        assert destination.layer("A", "Regular").advanceWidth == 615
+        assert "A keeps its linked sidebearings (=H)." in text(panel.status)
+        assert panel.status.toolTip() == "A"
 
 
 def test_deliver_when_same_font_stale_or_reloaded_then_original_refusals(opened):

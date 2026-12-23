@@ -8,8 +8,20 @@ from fontlabapp.contours.angularizzle._native_records import clone_shape, frozen
 from fontlabapp.contours.raise_ascender.model import Point, Step, check, number
 
 
-def read(layer: Any, deadline: float, shapes: tuple | None = None) -> tuple:
+def read(
+    layer: Any,
+    deadline: float,
+    shapes: tuple | None = None,
+    *,
+    metadata_only: bool = False,
+) -> tuple:
     """Include quadratic controls; components remain original objects, never expanded."""
+
+    def placement(transform: Any, *, editable: bool = True) -> tuple:
+        values = matrix(transform, editable=editable)
+        # Shared linked-metric verification handles horizontal translation (m31).
+        return values[:6] + values[7:] if metadata_only else values
+
     check(deadline)
     points, facts, handles = [], [], []
     for index, shape in enumerate(layer.shapes if shapes is None else shapes):
@@ -22,7 +34,7 @@ def read(layer: Any, deadline: float, shapes: tuple | None = None) -> tuple:
                     "component",
                     str(data.componentGlyph),
                     str(data.componentLayer),
-                    matrix(shape.transform, editable=False),
+                    placement(shape.transform, editable=False),
                 )
             )
             continue
@@ -31,7 +43,7 @@ def read(layer: Any, deadline: float, shapes: tuple | None = None) -> tuple:
                 "Generated or nested own geometry requires native qualification; no layer is omitted."
             )
         transform = shape.transform
-        transform_values = matrix(transform)
+        transform_values = placement(transform)
         contours = []
         for contour in shape.contours:
             check(deadline)
@@ -44,8 +56,8 @@ def read(layer: Any, deadline: float, shapes: tuple | None = None) -> tuple:
                 nodes.append(
                     (
                         int(node.id),
-                        number(local.x()),
-                        number(local.y()),
+                        None if metadata_only else number(local.x()),
+                        None if metadata_only else number(local.y()),
                         int(node.nodeState),
                         str(node.name),
                     )
@@ -81,7 +93,7 @@ def read(layer: Any, deadline: float, shapes: tuple | None = None) -> tuple:
         str(layer.note),
         str(layer.recipe),
         int(layer.mark),
-        number(layer.advanceWidth),
+        None if metadata_only else number(layer.advanceWidth),
         number(layer.advanceHeight),
         str(layer.metricsLeft),
         str(layer.metricsRight),

@@ -477,6 +477,25 @@ def test_apply_work_when_glyph_owns_auto_layer_then_refused_before_history(nativ
     assert LOG == []
 
 
+@pytest.mark.parametrize("shift_all", [True, False])
+def test_apply_work_when_linked_then_every_pin_must_move_together(native, shift_all):
+    glyph = Glyph("B", L=[Pin("top", 200, 700), Pin("bottom", 250, 0)])
+    layer = glyph.by_master["L"]
+    layer.metricsLeft = "=H"
+
+    def notify(title, items):
+        for pin in layer.anchors if shift_all else layer.anchors[:1]:
+            pin.point = Point(pin.point.x() + 40, pin.point.y())
+
+    native.notifyChangesApplied = notify
+    work = [(glyph, layer, [("set", "top", (300, 700))])]
+    if shift_all:
+        assert aw.apply_work(work, "Place", NONE)["linked"] == {"B": ("=H",)}
+    else:
+        with pytest.raises(RuntimeError, match="did not store"):
+            aw.apply_work(work, "Place", NONE)
+
+
 def test_apply_work_when_parsed_then_one_geometry_commit_with_read_back():
     tree = ast.parse(Path(aw.__file__).read_text(encoding="utf-8"))
     func = next(
@@ -484,7 +503,15 @@ def test_apply_work_when_parsed_then_one_geometry_commit_with_read_back():
         for n in tree.body
         if isinstance(n, ast.FunctionDef) and n.name == "apply_work"
     )
-    nested = {n.name: n for n in ast.walk(func) if isinstance(n, ast.FunctionDef)}
+    checks = next(
+        n
+        for n in tree.body
+        if isinstance(n, ast.FunctionDef) and n.name == "write_checks"
+    )
+    assert "mutate, read_back, linked = write_checks(work, prepared)" in ast.unparse(
+        func
+    )
+    nested = {n.name: n for n in ast.walk(checks) if isinstance(n, ast.FunctionDef)}
     assert "mutate" in nested and ast.unparse(nested["mutate"].returns) == "None"
     calls = [
         n

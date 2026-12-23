@@ -100,6 +100,8 @@ def changes(layer: Any, limit: float) -> list[writer.Change]:
 class MergeEditor(writer.Editor):
     """Remove incoming short spans in reverse order; retain original survivors."""
 
+    readback_tolerance = 0.0
+
     def write(self, layer: Any, steps: list[Any]) -> None:
         for contour, indices, _ in steps:
             for index in reversed(indices):

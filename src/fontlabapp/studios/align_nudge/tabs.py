@@ -201,21 +201,33 @@ class SimplifyTab(Tab):
                 else studio.snapshot(name, studio.master)
             )
             if reference is None:
-                return [Change("contours", "", "", problem=model.COUNTS)]
-            return model.simplify_changes(snap, reference)
+                return [Change("contours", "", "", problem=model.COUNTS)], reference
+            return model.simplify_changes(snap, reference), reference
 
         def keys(name: str, master: str) -> tuple:
             snap = studio.snapshot(name, master)
             if snap is None:
                 return ()
             try:
-                rows = changes(name, master, snap)
+                rows, _ = changes(name, master, snap)
             except ValueError as error:
                 return (str(error),)
             return tuple(c.key for c in rows if c.edit and c.key)
 
         def plan(name: str, master: str, snap: Any) -> Any:
-            rows = changes(name, master, snap)
+            rows, reference = changes(name, master, snap)
+            if not rows:
+                if not any(
+                    n.selected
+                    for s in reference.shapes
+                    for c in s.contours
+                    for n in c.nodes
+                ):
+                    return "Select nodes in the Glyph window first."
+                return (
+                    "Select at least two nodes on a straight contour. "
+                    "Open endpoints stay and closed contours keep at least three nodes."
+                )
             if compatible and any(c.edit for c in rows):
                 found = {other: keys(name, other) for other in studio.masters}
                 if len(set(found.values())) > 1:

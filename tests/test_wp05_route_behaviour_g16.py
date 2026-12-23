@@ -554,7 +554,23 @@ class Layer:
     def changed(self) -> None:
         self.world.events.append(("changed", self.marker))
 
+    metricsLeft = ""
+
     def update(self) -> bool:
+        if self.metricsLeft:
+            dx = -self.boundingBox.x()  # H has zero left sidebearing.
+            for shape in self.shapes:
+                if shape.isComponent:
+                    matrix = shape.transform
+                    shape.transform = Transform(
+                        *matrix.values[:4], matrix.dx() + dx, matrix.dy()
+                    )
+                for contour in shape.contours:
+                    for node in contour.nodes():
+                        node.x += dx
+            for pin in self.anchors:
+                pin.point = Point(pin.point.x() + dx, pin.point.y())
+            self.advanceWidth += dx
         return self.world.update_ok
 
     def checkInitHistoryState(self, index: int) -> None:
@@ -1265,3 +1281,49 @@ def test_explicit_fly_app_paths_have_no_private_names() -> None:
                 and parts[0] == "ap"
             ):
                 assert all(not part.startswith("_") for part in parts), (path, parts)
+
+
+def test_rotate_when_link_repositions_layer_then_success(world: Any) -> None:
+    nodes = seed(world, "Rotate Selection")
+    nodes[-1].selected = True
+    layer = world.layer("A")
+    layer.metricsLeft = "=H"
+    layer.anchors.append(Pin(world, "bottom", 100, 0))
+    panel = load("Rotate Selection")["main"]()
+    panel.degrees.setValue(90)
+    preview = panel.status.text
+    press(panel)
+    assert [n.x for n in nodes] == pytest.approx([50, 50, 0, 0])
+    assert layer.anchors[0].point.x() == pytest.approx(75)
+    assert "A keeps its linked sidebearings (=H)." in panel.status.text
+    assert "Linked sidebearings stay as they are: A." in preview
+    one_step(world, "Rotate Selection", ["A/Light"], ["A"])
+
+
+def test_vertical_reflection_when_linked_then_no_horizontal_preview(world: Any) -> None:
+    seed(world, "Reflect Vertically")
+    world.layer("A").metricsLeft = "=H"
+    panel = load("Reflect Vertically")["main"]()
+    assert panel.apply_button.enabled and "sidebearings" not in panel.status.text
+
+
+def test_rotate_when_link_skips_anchor_then_readback_fails(world: Any) -> None:
+    nodes = seed(world, "Rotate Selection")
+    nodes[-1].selected = True
+    layer = world.layer("A")
+    layer.metricsLeft = "=H"
+    pin = Pin(world, "bottom", 100, 0)
+    layer.anchors.append(pin)
+    update = layer.update
+
+    def incomplete() -> bool:
+        ok = update()
+        pin.point = Point(100, 0)
+        return ok
+
+    layer.update = incomplete
+    panel = load("Rotate Selection")["main"]()
+    panel.degrees.setValue(90)
+    press(panel)
+    assert "Undo" in panel.status.text
+    assert "keeps its linked" not in panel.status.text

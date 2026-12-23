@@ -15,6 +15,7 @@ objects. Writes target the explicit layer a session resolved with
 
 from typing import Any
 
+from fontlabapp.core import linked_metrics as links
 from fontlabapp.core import sharing
 
 from .geometry import IDENTITY, Affine, Contour, Layer, Node, Shape
@@ -85,7 +86,12 @@ def snapshot(layer: Any) -> Layer:
         or bool(getattr(layer, "isService", False))
     )
     return Layer(
-        tuple(shapes), anchors, float(layer.advanceWidth), bool(layer.isLocked), body
+        tuple(shapes),
+        anchors,
+        float(layer.advanceWidth),
+        bool(layer.isLocked),
+        body,
+        links.formulas(layer, keep_slots=True),
     )
 
 
