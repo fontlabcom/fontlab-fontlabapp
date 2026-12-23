@@ -1,5 +1,5 @@
 # this_file: tests/test_demo_scripts_fonts_features.py
-"""Offline runs of the Scripts/Font Info and Scripts/Features demos (Issue 208, Task 6).
+"""Offline runs of the examples/demos/Font Info and examples/demos/Features demos (Issue 208, Task 6).
 
 Each demo runs through runpy as ``__main__`` (entry points and arguments are
 asserted) and as an imported name (nothing may run). The real host-free

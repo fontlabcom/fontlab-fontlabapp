@@ -4,7 +4,16 @@ this_file: src_docs/md/development-and-limits.md
 
 # Development and limits
 
+## Developer demos
+
+The developer examples in `examples/demos/` show how to use App through `fly.ap`.
+They stay out of FontLab’s Script menu. With a font open, use **File > Open** in
+FontLab’s Script panel to open and run **Kerning Inspect Demo.py**, or run
+`fontlab-remopy run "examples/demos/Kerning/Kerning Inspect Demo.py"` from the checkout.
+
 ## Testing
+
+Run `./test.sh -q` with sibling checkouts of fontlab-python-pens, Fontport, Glyport and Fly. The reporter tests also read `Extensions/` and `tests/bundle-map.json` from `../fontlab-python-plugmix`. Production discovery never searches sibling checkouts.
 
 Run from this repository. Set `FONTLAB_TEST_SCRATCH` to an existing writable directory on your external scratch volume. Use a fresh writable cache and an existing writable TMPDIR there. uv needs network access for packages not cached. Build from reviewed Git history so hatch-vcs supplies the genuine version required by the local Fontport/Glyport dependency floor. Do not reuse a cache containing App metadata from another build.
 
@@ -15,22 +24,31 @@ export TMPDIR="$FONTLAB_TEST_SCRATCH/tmp"
 mkdir -p "$UV_CACHE_DIR" "$TMPDIR"
 export PYTHONDONTWRITEBYTECODE=1 PYTEST_DISABLE_PLUGIN_AUTOLOAD=1
 uv venv --python cpython-3.11-macos-aarch64-none "$TMPDIR/app-venv"
-uv pip install --python "$TMPDIR/app-venv/bin/python" -e '.[test]'
-uv pip install --python "$TMPDIR/app-venv/bin/python" -e ../fontlab-fontport -e ../fontlab-glyport
+uv pip install --python "$TMPDIR/app-venv/bin/python" -e ../fontlab-python-pens -e '.[test]'
+uv pip install --python "$TMPDIR/app-venv/bin/python" -e ../fontlab-python-pens -e ../fontlab-fontport -e ../fontlab-glyport
 uv pip install --python "$TMPDIR/app-venv/bin/python" --no-deps -e ../fontlab-fly
 "$TMPDIR/app-venv/bin/python" -B -m pytest -q -p no:cacheprovider
 ```
 
-Install Fontport and Glyport with their dependencies (defcon, fissix, fontpens, glyphsLib); without them two tests fail. The tests of the FontParts editors (`tests/test_ui_*.py`, `tests/test_cov_ui_*.py`) call `pytest.importorskip("fontlab_fontport")`: they skip, not fail, when Fontport is absent, so a plain `./test.sh` run does not exercise them. `./test.sh` installs the sibling Fontport and Glyport checkouts editable and puts the sibling Fly source on PYTHONPATH when they exist, so it runs the whole suite; the test extra itself does not list Fontport.
+The source distribution includes the five unchanged files in
+`generated/fontlabapp_shim` for the documentation and delivered-shim replay
+checks; this fixture is separate from the installed runtime. A fresh extraction
+must pass the complete suite with the same peers and `-B`, without precompiling
+the package. Bytecode caches are transient hidden entries, while the required
+private `_legacy` source must still exist and have its exclusion reason.
+For ordinary-wheel verification, install the wheel and qualified peer wheels
+in a fresh environment, unset `PYTHONPATH`, and add `-o pythonpath=` to the
+pytest command from the extracted sdist. This selects the installed parent
+runtime; some tests deliberately inspect or import extracted source in child
+processes. Keep a separate `python -I -B` installed-only smoke check from an
+unrelated directory, with import-origin and wheel RECORD verification.
 
-The plain test-extra environment previously gave 6240 passes and three failures because Fly was missing. `./test.sh` uses `uv run --extra test` with editable sibling Fontport/Glyport when available and sibling Fly on PYTHONPATH; the explicit environment above also verifies an installed Fly. Use the explicit command for the full suite. pytest reads `tests/` and adds `src` to its import path.
-
-There is a separate `tests_docs/` suite for the documentation site. With the same exports, run the README migration contract and public-surface/dependency checks:
+There is a separate `tests_docs/` suite for the documentation site. With the same exports, run the guide migration contract and public-surface/dependency checks:
 
 ```sh
-uv run --python cpython-3.11-macos-aarch64-none --no-project --with-editable '.[test]' python -B -m pytest -q -p no:cacheprovider tests/test_public_surface.py tests/test_package_boundaries.py tests/test_tombstones.py
-uv run --python cpython-3.11-macos-aarch64-none --no-project --with-editable '.[test]' python -B -m pytest -q -p no:cacheprovider tests/test_public_surface.py::test_readme_when_read_then_moved_table_names_every_tombstone
-uv run --python cpython-3.11-macos-aarch64-none --no-project --with ruff==0.14.10 ruff check --no-cache --select F821 src tests Scripts
+"$TMPDIR/app-venv/bin/python" -B -m pytest -q -p no:cacheprovider tests/test_public_surface.py tests/test_package_boundaries.py tests/test_tombstones.py
+"$TMPDIR/app-venv/bin/python" -B -m pytest -q -p no:cacheprovider tests/test_public_surface.py::test_guide_when_read_then_moved_table_names_every_tombstone
+uv run --python cpython-3.11-macos-aarch64-none --no-project --with ruff==0.14.10 ruff check --no-cache --select F821 src tests examples/demos
 ```
 
 The lint command checks undefined names; there is no configured full lint gate. Offline tests cover Python logic and doubles. Standalone Qt uses a different binding. Neither establishes native FontLab acceptance.
@@ -53,4 +71,4 @@ Use a separate Python 3.13 environment with the exact hash-locked `src_docs/requ
 
 ## Preserved qualification boundaries
 
-The complete [runtime reference](guides/runtime-reference.md) retains CurrentGlyph, editor, writer, Undo/Redo and native limitations. The [background tools guide](guides/background-family.md) retains the N86 HOLD and N92 rich-copy source-review blocker; all three workflows remain INCOMPLETE. Issue 123 remains paused and the zone/master lane remains reserved. The future Issue 210 architecture is not a supported current import. Ordinary source, sdist, complete-source harness, installed wheel, native behavior and publication are separate evidence surfaces.
+The complete [runtime reference](guides/runtime-reference.md) retains CurrentGlyph, editor, writer, Undo/Redo and native limitations. The [background tools guide](guides/background-family.md) retains the N86 HOLD and N92 rich-copy source-review blocker; all three workflows remain INCOMPLETE. Issue 123 remains paused and the zone/master lane remains reserved. See the [plugin guide](plugmix.md) for Issue 210 compatibility. Ordinary source, sdist, complete-source harness, installed wheel, native behavior and publication are separate evidence surfaces.

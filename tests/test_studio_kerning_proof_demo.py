@@ -11,7 +11,7 @@ from types import SimpleNamespace
 
 import pytest
 
-PATH = Path(__file__).parents[1] / "Scripts/Kerning/Kerning Proof Studio Demo.py"
+PATH = Path(__file__).parents[1] / "examples/demos/Kerning/Kerning Proof Studio Demo.py"
 
 
 @pytest.fixture

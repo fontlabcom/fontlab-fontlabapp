@@ -1,5 +1,5 @@
 # this_file: tests/test_demo_scripts_compact_dialog.py
-"""Offline run of Scripts/Widgets/Compact Dialog Demo.py (Issue 253).
+"""Offline run of examples/demos/Widgets/Compact Dialog Demo.py (Issue 253).
 
 The demo runs through runpy as ``__main__`` and as an imported name (nothing may
 run). ``PythonQt`` is replaced by real PySide6 widgets so the real ``compact``

@@ -25,7 +25,7 @@ from _studio_qt import studio_qt  # noqa: F401 - fixture
 PKG = "fontlabapp.studios.layer_manager"
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src" / "fontlabapp" / "studios" / "layer_manager"
-DEMO = ROOT / "Scripts" / "Masters" / "Layer Manager Demo.py"
+DEMO = ROOT / "examples/demos" / "Masters" / "Layer Manager Demo.py"
 ENVS = {
     "scriptmix": os.environ.get("FONTLAB_SCRIPTMIX", ""),
     "examples": os.environ.get("FONTLAB_EXAMPLES", ""),

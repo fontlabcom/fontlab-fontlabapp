@@ -46,7 +46,7 @@ def test_demo_when_invoked_then_capture_once_and_return_owner(
     target.show = show
     monkeypatch.setitem(sys.modules, world_module.__name__, world_module)
     monkeypatch.setitem(sys.modules, target.__name__, target)
-    path = ROOT / "Scripts/Font Editors" / (title + " Demo.py")
+    path = ROOT / "examples/demos/Font Editors" / (title + " Demo.py")
     loaded = runpy.run_path(str(path), run_name=entry)
     if entry == "main":
         assert not calls

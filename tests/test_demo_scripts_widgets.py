@@ -1,5 +1,5 @@
 # this_file: tests/test_demo_scripts_widgets.py
-"""Offline runs of the Scripts/Widgets demos that open one existing panel (Issue 208).
+"""Offline runs of the examples/demos/Widgets demos that open one existing panel (Issue 208).
 
 Covers Toolkit Reference, Table Filter, Image Viewer and Find Files. The
 Widget Gallery has its own file. Each demo runs through runpy as ``__main__``

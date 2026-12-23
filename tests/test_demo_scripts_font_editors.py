@@ -1,5 +1,5 @@
 # this_file: tests/test_demo_scripts_font_editors.py
-"""Offline runs of the Scripts/Font Editors demos (Issue 208, Task 8).
+"""Offline runs of the examples/demos/Font Editors demos (Issue 208, Task 8).
 
 What is real: the demo scripts, ``fontlabapp.core.signals.scope``,
 ``fontlabapp.qt.widgets.create_dialog``, every ``fontlabapp.fontui`` module the

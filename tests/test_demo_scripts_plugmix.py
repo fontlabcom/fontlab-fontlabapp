@@ -1,5 +1,5 @@
 # this_file: tests/test_demo_scripts_plugmix.py
-"""Offline runs of Scripts/Utilities/Plugmix Demo.py under stubbed natives.
+"""Offline runs of examples/demos/Utilities/Plugmix Demo.py under stubbed natives.
 
 Plugmix's boot, registry and the message box are stubbed; the run checks the
 listing by kind, the install-failure message and that importing runs nothing.

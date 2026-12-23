@@ -1,5 +1,5 @@
 # this_file: tests/test_demo_scripts_outlines.py
-"""Offline runs of the Scripts/Anchors, Components, Contours and Guides demos (Issue 208, Task 5).
+"""Offline runs of the examples/demos/Anchors, Components, Contours and Guides demos (Issue 208, Task 5).
 
 Each demo runs through runpy as ``__main__`` (entry points and arguments are
 asserted) and as an imported name (nothing may run). The real host-free

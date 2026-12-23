@@ -9,7 +9,7 @@ import ast
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCES = ("src", "Scripts", "examples")
+SOURCES = ("src", "examples")
 QT_SLOTS = frozenset(
     "close hide show showNormal showMaximized showMinimized showFullScreen accept reject done "
     "deleteLater setFocus clear update repaint raise_ lower setVisible setHidden setEnabled "

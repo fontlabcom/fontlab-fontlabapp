@@ -23,7 +23,7 @@ def test_demo_dispatches_one_real_world_and_retains_owner(monkeypatch, run_name)
     monkeypatch.setattr(tabular_audit, "show", show)
     path = (
         Path(__file__).resolve().parents[1]
-        / "Scripts/Font Editors/Tabular Width Audit Demo.py"
+        / "examples/demos/Font Editors/Tabular Width Audit Demo.py"
     )
     namespace = runpy.run_path(str(path), run_name=run_name)
     if run_name == "audit_demo":

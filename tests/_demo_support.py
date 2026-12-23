@@ -2,7 +2,7 @@
 """Run an App demo script offline: runpy plus stub modules, all restored.
 
 What: ``stub_module`` registers a stand-in in ``sys.modules`` (restored by
-monkeypatch), ``run_script`` runs a ``Scripts/<Category>/<Title>.py`` file with
+monkeypatch), ``run_script`` runs a ``examples/demos/<Category>/<Title>.py`` file with
 runpy under any ``__name__``, ``qt_namespace`` builds a PythonQt stand-in whose
 unknown names are recorded mocks, and ``Recorder`` captures calls.
 Use: a ``tests/test_demo_scripts_<area>.py`` file stubs the native or heavy
@@ -24,8 +24,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def script_path(category: str, title: str) -> Path:
-    """Path of ``Scripts/<category>/<title>.py`` (title without the suffix)."""
-    return ROOT / "Scripts" / category / f"{title}.py"
+    """Path of ``examples/demos/<category>/<title>.py`` (title without the suffix)."""
+    return ROOT / "examples/demos" / category / f"{title}.py"
 
 
 def run_script(path: Path, run_name: str = "__main__") -> dict[str, Any]:

@@ -58,7 +58,6 @@ only-include = [
   "tests",
   "tools",
   "examples",
-  "Scripts",
   "generated/fontlabapp_shim",
   "pyproject.toml",
   "install.vfpy",

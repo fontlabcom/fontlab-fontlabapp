@@ -42,6 +42,6 @@ Keep all 8,723 compatibility obligations and the minimum of eighteen Issue 234 w
 
 ## Delivery checks
 
-Use README Testing for the arm64 Python 3.11 environment with App[test], Fontport, Glyport and Fly. Run `python -B -m pytest -q -p no:cacheprovider`, record skips, and check the changed production modules at the existing coverage threshold. Run the affected Scriptmix S1/S2 checks when App changes user-visible text. Use the pinned Python 3.13 environment for documentation.
+Use [the testing guide](src_docs/md/development-and-limits.md#testing) for the arm64 Python 3.11 environment with App[test], Fontport, Glyport and Fly. Run `python -B -m pytest -q -p no:cacheprovider`, record skips, and check the changed production modules at the existing coverage threshold. Run the affected Scriptmix S1/S2 checks when App changes user-visible text. Use the pinned Python 3.13 environment for documentation.
 
 Obtain independent review, reconcile current main and its callers, run the required graph and repository checks, and verify the actual remote SHA and applicable CI for each delivered change. Qualify archives, installed origins and native behavior separately. Preserve unique work, recovery, owner checkouts and licences before cleanup. Use a serialized native session for live checks.

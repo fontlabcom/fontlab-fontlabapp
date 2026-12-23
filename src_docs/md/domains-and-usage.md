@@ -45,7 +45,7 @@ is not native acceptance.
 
 `fontlabapp.qt.dialogs.run_standard_message_box(qt, parent, title, text, icon, buttons, default_button=None)` runs an owned priority dialog with static warning/question semantics. Pass `"Warning"` or `"Question"` for the icon; the title and primary text stay separate. It preserves standard-button results, explicit No defaults and automatic defaults, and deletes the box on every exit.
 
-`fontlabapp.fontui` also holds the editors for FontParts-style fonts: `font_info_editor(font, parent=None, on_apply=None)`, `groups_editor(font, parent=None, on_apply=None)`, `kerning_editor(font, parent=None, on_apply=None)`, `transform_editor(font, name=None, parent=None, on_change=None)` (a detached affine glyph transform), `batch_panel(recipe, parent=None, on_finish=None, python=None)` (a recipe over source UFOs) and `glyph_sequence(font, parent=None, on_select=None)` (text or slash-separated glyph names). They validate and apply data with Fontport, so install it with `pip install "fontlab-fontlabapp[fontport]"`; without it a factory raises `ImportError` that names the extra. Importing `fontlabapp.fontui` loads neither PythonQt nor an editor module. Batch work runs in a separate Python 3.11+ that has `fontlab-fontport`: pass `python=` or set `FONTLABAPP_BATCH_PYTHON`. [The transform example](https://github.com/fontlabcom/fontlab-fontlabapp/blob/a5a8732e4cdf2cd5a5bfb75f51f33708868cdec3/examples/font_transform.py) connects preview and batch. Fontport has no UI (issue 201); these editors lived in `fontlab_fontport.ui` for one release. Moved editor interaction still needs native acceptance.
+`fontlabapp.fontui` also holds the editors for FontParts-style fonts: `font_info_editor(font, parent=None, on_apply=None)`, `groups_editor(font, parent=None, on_apply=None)`, `kerning_editor(font, parent=None, on_apply=None)`, `transform_editor(font, name=None, parent=None, on_change=None, on_invalidate=None)` (a detached affine glyph transform), `batch_panel(recipe, parent=None, on_finish=None, python=None)` (a recipe over source UFOs) and `glyph_sequence(font, parent=None, on_select=None)` (text or slash-separated glyph names). They validate and apply data with Fontport, so install it with `pip install "fontlab-fontlabapp[fontport]"`; without it a factory raises `ImportError` that names the extra. Importing `fontlabapp.fontui` loads neither PythonQt nor an editor module. Batch work runs in a separate Python 3.11+ that has `fontlab-fontport`: pass `python=` or set `FONTLABAPP_BATCH_PYTHON`. [The transform example](https://github.com/fontlabcom/fontlab-fontlabapp/blob/a5a8732e4cdf2cd5a5bfb75f51f33708868cdec3/examples/font_transform.py) connects preview and batch. Fontport has no UI (issue 201); these editors lived in `fontlab_fontport.ui` for one release. Moved editor interaction still needs native acceptance.
 
 [The external native UI example](https://github.com/fontlabcom/fontlab-fontlabapp/blob/a5a8732e4cdf2cd5a5bfb75f51f33708868cdec3/examples/native_ui.py) uses `fontlab-remopy` in
 ordinary external Python to create a native panel, modeless dialog and removable
@@ -59,6 +59,134 @@ in the sdist, separate from the installed App runtime. Native requalification
 against the current combined cohort remains pending.
 
 See [drawing](https://github.com/fontlabcom/fontlab-fontlabapp/blob/a5a8732e4cdf2cd5a5bfb75f51f33708868cdec3/examples/drawing.py), [font browser](https://github.com/fontlabcom/fontlab-fontlabapp/blob/a5a8732e4cdf2cd5a5bfb75f51f33708868cdec3/examples/font_browser.py), [features](https://github.com/fontlabcom/fontlab-fontlabapp/blob/a5a8732e4cdf2cd5a5bfb75f51f33708868cdec3/examples/font_features.py), [native smoke](https://github.com/fontlabcom/fontlab-fontlabapp/blob/a5a8732e4cdf2cd5a5bfb75f51f33708868cdec3/examples/native_smoke.py), [Text Holder](https://github.com/fontlabcom/fontlab-fontlabapp/blob/a5a8732e4cdf2cd5a5bfb75f51f33708868cdec3/examples/text_holder.md), [Find Files](https://github.com/fontlabcom/fontlab-fontlabapp/blob/a5a8732e4cdf2cd5a5bfb75f51f33708868cdec3/examples/find_files.md), [Character Map](https://github.com/fontlabcom/fontlab-fontlabapp/blob/a5a8732e4cdf2cd5a5bfb75f51f33708868cdec3/examples/character_map.md), [Raise Ascender](https://github.com/fontlabcom/fontlab-fontlabapp/blob/a5a8732e4cdf2cd5a5bfb75f51f33708868cdec3/examples/raise_ascender.md) and [kerning proofs](https://github.com/fontlabcom/fontlab-fontlabapp/blob/a5a8732e4cdf2cd5a5bfb75f51f33708868cdec3/examples/kerning_proofs.md).
+
+## Font inspectors and editors
+
+Use `from fly.ap import fontui` with the Fontport extra. The **Font UI Lab Demo**
+opens three inspectors on a detached UFO sample. To inspect your own borrowed
+font, use `fontui.glyph_metrics.show(font)`, `fontui.anchor_components.show(font)`
+or `fontui.unicode_order.show(font)`. Keep the returned controller alive. Closing
+an inspector leaves the font open.
+
+- `fontui.tabular_audit.show(world)` compares unrounded advances against the first selected row. Refresh rereads the open fonts.
+- Master Width Comparison reads fractional widths from a captured native font. Select a glyph occurrence to see missing layers. This requires a registered FontLab font.
+- `fontui.ufo_roundtrip.show(font)` exports to temporary storage, reopens and imports the UFO, and reports differences at each step. Only data visible to the adapter can be compared.
+- `fontui.representation_notifications.show(font)` shows scripting notifications and representation states. Reading a representation populates its cache.
+- `fontui.detached_transform.show(font)` previews an affine transform on a captured glyph and layer. Refresh reads stored data. Save writes a new settings file only.
+- `fontui.batch_recipes.show(python=...)` requires Python 3.11+ with Fontport. Choose source UFOs and an output folder outside them. Start creates new files. Cancel stops between files and keeps completed outputs.
+- `fontui.kerning_proof.show(font)` keeps its captured font across focus changes. Apply a zero to override group fallback or Delete to restore fallback. Group proofs use the first member. Native edits follow the current master and may refuse fractional values.
+- `fontui.kerning_groups.show(font)` lets you set either pair key from a group. Renaming or deleting a group leaves stored pair keys unchanged. Proofs show effective kerning, which can differ from the selected row.
+
+For `transform_editor`, use `on_invalidate()` to clear linked proof before an update,
+intensity change, reset or load. Registration follows the initial preview. A
+cancelled chooser leaves proof intact. Avoid reentry and check that the new
+preview was published before marking it valid.
+
+## Designspace source report
+
+The Source Comparison view offers **Open designspace…** beside its captured-font
+refresh control. External reports identify their file and retain the previous
+complete report on cancel or failure. Install the existing `fontport` extra.
+The Qt-free `fontlabapp.fontui.designspace_sources` module also supports:
+
+```python
+from fly.ap.fontui.designspace_sources import compare, render, refresh
+report = compare("Family.designspace")
+print(render(report))
+# Update a view after a complete read:
+refresh("Family.designspace", view.setPlainText)
+```
+
+For an ordinary Python command-line report (with Fly, App and Fontport installed):
+
+```sh
+python "examples/demos/Font Editors/Designspace Source Report Demo.py" Family.designspace
+```
+
+`Report` contains ordered sources, axis bounds/maps, design/user locations,
+UPM/ascender/descender/xHeight/capHeight/italicAngle, glyph-set differences
+relative to source 1, and sorted per-glyph advances/structural diagnostics.
+Metrics are raw source units; unset values remain unset. Named source layers
+use their glyphs and the UFO's shared font info. Missing glyphs and single-source
+reports are not comparable. `refresh(path, set_text)` reads the complete report
+before calling the supplied text setter; errors propagate to the caller.
+
+This uses Fontport's FontTools designspace adapter and UFO readers. Continuous
+axes and UFO sources are supported; discrete axes, anisotropic locations and
+multi-axis mappings are refused. FontTools discards dimensions for undefined
+axes during parsing. Compatibility uses App's ordered node types and anchor/
+component name sets; it does not certify interpolation or export. No fonts are
+written, no Qt is imported and no widget is owned. C5 view wiring, native
+PythonQt behavior and ordinary artifact qualification remain open.
+
+## TMetrics and TGlyph windows
+
+`TMetrics.set_text()` uses a successful synchronous refresh from the public
+`text_control.textChanged` signal. Observers that change font data or need to
+retry a failed refresh after an earlier successful refresh must call `refresh()`
+explicitly; `set_text()` does not add a trailing refresh after those observers.
+
+Two modeless windows in `fontlabapp.fontui` follow and edit a FontParts-style
+font. Inside FontLab they open on the current font through Fontport, so they
+need the `fontport` extra. App includes HarfBuzz shaping. FontLab edits
+and Undo/Redo refresh both windows within the follow delay. Their own writes are
+recognised and do not refresh them twice.
+
+`show_tmetrics(font=None, text=None)` (`fontlabapp.fontui.tmetrics`) sets text
+or `/names` with features, direction, script and language. It draws the
+shaped rows with metric lines, glyph boxes, sidebearing marks and kerning, and
+reads out the selected glyph's advance, LSB and RSB and the pair before it.
+Click or Left/Right/Home/End select; double-click opens the glyph in TGlyph.
+The LSB, RSB, Width and Kerning fields write on Return. Alt+Left/Right nudges
+the RSB and Ctrl+Alt+Left/Right the pair kerning by 1; Shift makes it 10. On
+macOS the kerning keys are Control+Option or Command+Option with Left/Right.
+A kerning write to a group pair names the group keys in the status line, for
+example `Kerning public.kern1.A/public.kern2.V (group pair for A V): -50.`
+Marks (GDEF class mark, or a glyph whose own width is 0 when the font has no
+glyph classes) get no kern bar. The Master/layer selector targets glyph outlines and metric writes explicitly.
+For a non-current native master, kerning display and edits are disabled; make
+that master current in FontLab to edit its kerning. Each glyph write uses the
+existing named Fontport transaction; native Undo/Redo remains unqualified.
+Press Return in the text field to send literal Unicode text to the captured
+FontLab Glyph-window block. External text changes refresh the window unless
+there is an unsubmitted draft. Named/layer-specific symbol streams stay local.
+
+`show_tglyph(font=None, name=None, layer=None)` (`fontlabapp.fontui.tglyph`)
+shows one glyph on an explicit layer: outline, points and handles, start
+point, components, anchors and metric lines. Zoom with the wheel, `+`/`-` or
+`0` (fit); pan with space-drag or a middle-button drag. Click, Shift-click or
+drag a rectangle to select points; drag them, nudge with the arrows (Shift: 10)
+or press Delete. `O` toggles selected on/off-curve points while preserving their
+coordinates; open endpoints and contours with no remaining on-curve point are
+refused. `P` starts the pen tool: the first click places a pending point in
+the preview only, the second click writes a two-point open contour, later clicks
+add points, clicking the first point closes it, and Escape or a tool switch
+discards a pending point. `V` returns to selection. Each gesture writes the
+shown layer once. "Follow FontLab current glyph" tracks FontLab's glyph.
+
+The Scriptmix menu tools Metrics > TMetrics Window and Contours > TGlyph Window
+open these windows. Known limits:
+
+- Live FontLab round-trip is unverified; offline tests use fakes.
+- Optional `host=` injection provides text and follow notifications for tests;
+  native operation uses the existing Fontport explicit-layer edit boundary.
+- The host write refuses glyphs with several, transformed or hinted shapes,
+  and fractional anchors.
+- A UFO opened through Fontport cannot write glyphs with anchors (a Fontport bug).
+- Each auto-repeated nudge is a separate undo step.
+- Before the first zoom or pan, the view refits on each live change.
+- Deleting points normalises segments: a cubic curve left with one handle
+  becomes a line; a quadratic curve keeps its single off-curve point.
+
+## Text reports
+
+Common Glyphs compares all open fonts in the first font's glyph order. Supply
+GlyphData production names to resolve names. Use Copy Characters or Copy Original
+Report for exact text when ordinary Qt selection normalises whitespace. JSON
+escapes preserve NUL and line separators. Charcoal marking is unavailable.
+
+Master Text Comparison opens a new proof with named glyph and layer symbols.
+Custom input is single-line. Use UTF-8 presets for paragraph separators.
 
 ## Module map
 
@@ -81,7 +209,7 @@ The implementation is grouped by domain under `fontlabapp`:
 | `features`                                                     | Feature code, class cleanup and category XML                                                                                         |
 | `hints`                                                        | PostScript hint helpers                                                                                                              |
 | `fontui`                                                       | Browsers, editors, feature staging, designspace display and sequence canvas, including the editors moved here from Fontport in 1.2.0 |
-| `plugmix`                                                      | Native reporter, filter, palette, tool and General plugins with their menu install (see [Plugmix](plugmix.md#plugmix))               |
+| `plugins`                                                      | Native reporter, filter, palette, tool and General plugins with their menu install (see [Plugmix](plugmix.md#plugmix))               |
 | `objects`, `ui`, `menus`, `shortcuts`, `signals`, `qtsafe_api` | Additive lazy facades over the domain modules (see the [API map](guides/api-map.md))                                                 |
 
 Feature packages keep host-free entry points in `model.py`; native dialogs and
@@ -170,7 +298,10 @@ and returns `{"changed": 0 or 1}`. Unexpected host failures can leave partial ch
 
 ## Demo scripts
 
-`Scripts/<Category>/<Tool> Demo.py` holds small GUI demos of the App modules, one menu entry each (146 in 15 categories). `install.vfpy` copies them into FontLab's Scripts menu; the `Demo.py` suffix keeps them apart from Fly's Scriptmix scripts when both are installed. Demos import App through `fly.ap` and keep native imports lazy inside `main()`. They write nothing by themselves: no font, selection, history, preference, Output or clipboard, and no menu action is triggered. The exceptions start with your own click: the Copy buttons of Glyph Map and Common Glyphs write the clipboard; Proof Tabs, Kerning Proofs and Text Filter open a text tab only after you confirm or tick a box; Image Viewer's Print can write a PDF to a path you pick; and Text Holder, Text Filter and Image Viewer keep files in fixed `fontlabapp-demos/<demo>` folders under the system temp directory. Each script's Safety paragraph gives the details. `tests/test_demo_scripts.py` checks every file's layout, header and Fly imports by AST; `tests/_demo_support.py` runs a demo offline under stubbed natives. Four demos show core features in use rather than by name: Shim Generator (`core.shimgen`), Native Tabs (`core.native_tabs`), History Preflight (`core.history`) and Owned Lifetime (`core.completion` and the `fontlabapp.ui` factories); the last one adds a small panel to the main window (it may float) and removes it on close. Native FontLab acceptance of the demos is pending. `tests/test_demo_scripts_coverage.py` fails when a `fontlabapp.<domain>.<feature>` module has no demo naming it.
+The developer examples in `examples/demos/` show how to use App through `fly.ap`.
+They stay out of FontLab’s Script menu. With a font open, use **File > Open** in
+FontLab’s Script panel to open and run **Kerning Inspect Demo.py**, or run
+`fontlab-remopy run "examples/demos/Kerning/Kerning Inspect Demo.py"` from the checkout.
 
 Named but not run, and why. The coverage test counts a module that a demo names, so some are named or summarised without running, for these reasons:
 
@@ -179,24 +310,9 @@ Named but not run, and why. The coverage test counts a module that a demo names,
 - `core.legacy`: `examples` launches relocated scripts with `runpy`, and `vanilla` is a tombstone that raises `ImportError` naming Glyport. Core Utilities shows their summaries.
 - `fontlabapp.ui.actions`, `canvas`, `dialogs`, `panels`, `widgets` and `windows` re-export objects of `qt` and `core`. Owned Lifetime runs `create_widget`, `create_panel` and `create_dialog` through that facade; the rest need live native objects or act on FontLab (`actions` triggers menu items, `canvas` registers painters on the glyph editor, `windows` wraps native glyph and preview windows), so Toolkit Reference lists their `__all__` only.
 
-Six demos open the same window as a Scriptmix tool, so with both installed, running one closes the other: Glyph Map and Character Map, Glyph Tree and Glyph Metadata Tree, Component Graph (App) and Component Graph (Scriptmix), Spacing Offset and Sidebearing Offset Preview, Find Files and Find Font Files, Image Viewer and Reference Image Viewer.
+Six demos open the same window as a Scriptmix tool, so running one closes the other: Glyph Map and Character Map, Glyph Tree and Glyph Metadata Tree, Component Graph (App) and Component Graph (Scriptmix), Spacing Offset and Sidebearing Offset Preview, Find Files and Find Font Files, Image Viewer and Reference Image Viewer.
 
-- Anchors: Anchor Cleanup, Anchor Plans, Anchor Rings, Anchors Inspect
-- Components: Component Graph, Component Recipes, Component Writers, Components Inspect
-- Contours: Contour Math, Contour Panels, Contour Plans, Contour Reports, Contour Samples
-- Features: Feature Categories, Feature Classes, Feature Code, Features Editor
-- Font Editors (Fontport extra): Batch Panel, Designspace Panel, Font Browser, Font Info Editor, FontParts Features Editor, FontParts Kerning Editor, Fontui Helpers, Glyph Browser, Glyph Sequence, Groups Editor, Transform Editor
-- Font Info: Font Info Panel, Revisions, Style Names
-- Guides: Guide Plans, Postscript Hints
-- Kerning: Kerning Batch, Kerning Cutoff, Kerning Editor, Kerning Group Proof, Kerning Identity, Kerning Inspect, Kerning Persistence, Kerning Proofs, Kerning Selection, Kerning Symmetry
-- Masters: Background Samples, History Preflight, Interpolation Blend, Italic Angles, Layers Samples, Master Reports, Master Switcher, Master Text, Masters Inspect
-- Metrics: Alignment Zones, Canvas RSB, Master Writer, Metrics Panel, Spacing Offset, Spacing Worksheet, Tabular Width, Vertical Metrics
-- Names: Case Coverage, Common Glyphs, Editable Glyph Tree, Glyph Calendar, Glyph Catalog, Glyph Creation Explained, Glyph Map, Glyph Name Entry, Glyph Names Report, Glyph Tree
-- Objects (FontLab 9.1 or later): Copy Selection As JSON, Edit JSON Before Paste, Export Glyphs To JSON File, Import Glyphs From JSON File, Object JSON, Paste JSON Glyphs, Paste JSON Shapes Into Layer
-- Proof: Extrema Proof, Native Tabs, Numeric Worksheets, Proof Painters, Proof Tabs, Text Filter, Text Holder
-- Reports: Font Reports, JSON Report
-- Utilities: Application Info, Core Utilities, Host Menus, Shim Generator, Signals And Hotkeys
-- Widgets: Find Files, Image Viewer, Owned Lifetime, Table Filter, Toolkit Reference, Widget Gallery
+Browse the category folders under `examples/demos/` for the full list. FontParts editors require the `fontport` extra. Object JSON requires FontLab 9.1 or later. Check each demo’s safety notes before running it on a working font.
 
 ## Object JSON (FontLab 9.1)
 

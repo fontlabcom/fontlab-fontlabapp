@@ -12,7 +12,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# (demo path under Scripts, TITLE, studio module, name used in the warning)
+# (demo path under examples/demos, TITLE, studio module, name used in the warning)
 LAUNCHERS = [
     (
         "Anchors/Anchor Studio Demo.py",
@@ -81,7 +81,7 @@ def test_demo_when_run_as_main_then_shows_studio(
     studio = importlib.import_module(f"fontlabapp.studios.{module}")
     calls: list[str] = []
     monkeypatch.setattr(studio, "show", lambda: calls.append("show"))
-    runpy.run_path(str(ROOT / "Scripts" / demo), run_name="__main__")
+    runpy.run_path(str(ROOT / "examples/demos" / demo), run_name="__main__")
     assert calls == ["show"], f"{demo} should call {module}.show() once"
 
 
@@ -107,12 +107,13 @@ def test_demo_when_show_raises_then_warns_with_reason(
     monkeypatch.setattr(
         dialogs, "run_standard_message_box", lambda *a, **k: calls.append(a[2:5])
     )
-    runpy.run_path(str(ROOT / "Scripts" / demo), run_name="__main__")
+    runpy.run_path(str(ROOT / "examples/demos" / demo), run_name="__main__")
     assert calls == [(title, f"{name} did not open: no font", "Warning")]
 
 
 @pytest.mark.parametrize(("demo", "title", "module", "name"), LAUNCHERS, ids=IDS)
 def test_demo_when_imported_then_exposes_title(demo, title, module, name):
     assert (
-        runpy.run_path(str(ROOT / "Scripts" / demo), run_name="demo")["TITLE"] == title
+        runpy.run_path(str(ROOT / "examples/demos" / demo), run_name="demo")["TITLE"]
+        == title
     )

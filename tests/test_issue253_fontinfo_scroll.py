@@ -32,7 +32,7 @@ def real_compositions():
         from fontlabapp.qt.widgets import create_dialog
 
         demo = runpy.run_path(
-            str(APP_ROOT / "Scripts/Font Editors/Font Info Editor Demo.py"),
+            str(APP_ROOT / "examples/demos/Font Editors/Font Info Editor Demo.py"),
             run_name="detached_regression_demo",
         )
         default_font = QtGui.QFont(app.font())

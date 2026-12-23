@@ -9,7 +9,7 @@ this_file: src_docs/md/guides/runtime-reference.md
 The host-free `smallcap_consistency` engine reports exporting case counts, missing and orphan smallcaps, legacy capital/lowercase coverage and two-sided kerning-group differences. The `legacy_lowercase_without_smallcaps` section independently requires an exporting `.sc` glyph even when modern `.smcp` coverage passes. `smallcap_capture.current_report()` lazily captures the current font and master within a shared three-second budget. Export scope is explicitly the `public.skipExportGlyphs` compatibility policy; unknown mappings and ambiguous groups are disclosed. Native qualification remains pending.
 
 Pure utility modules load outside FontLab. Native operations require FontLab's `fontlab`, `FL`, `fontgate`, `fontpr` and PythonQt APIs as used by each operation. Native modules and panels load on demand. General UI belongs here; FontParts/UFO adapters belong in Fontport; Glyphs.app compatibility belongs in Glyport. App never imports Glyport. Optional Fontport imports are confined to `fontui`;
-base App still installs without Fontport. Scriptmix scripts and App's own `Scripts/` access App through `fly.ap`.
+base App still installs without Fontport. Scriptmix scripts and App's `examples/demos/` access App through `fly.ap`.
 
 ## API map
 
@@ -62,7 +62,7 @@ The full native/four-font/window-priority/lifetime workflow still needs acceptan
 
 Use Python 3.11 arm64. The test extra supplies pytest, Markdown/PyMdown, ufoLib2, fontParts, fontTools and PySide6-Essentials. PySide6 is an offline test binding; it does not replace FontLab's PythonQt.
 
-The full suite also needs **fontlab-fly installed with its target packages**. Adding Fly's source directory to PYTHONPATH alone is insufficient. The commands under Testing install the local App, Fontport and Glyport checkouts with their dependencies into a prepared virtual environment, and Fly with `--no-deps`: Fly's own target packages (Echopy, PythonQtSide) are not published on a package index. Sibling checkouts must exist at `../fontlab-fly`, `../fontlab-fontport` and `../fontlab-glyport`.
+For `./test.sh -q`, keep sibling checkouts of fontlab-python-pens, fontlab-fontport, fontlab-glyport, fontlab-fly and fontlab-python-plugmix. The script adds Fly’s source to `PYTHONPATH`. For tests that need installed packages, follow the [testing guide](../development-and-limits.md#testing).
 
 Editable installation into FontLab is owner-managed. Do not install or uninstall packages in FontLab's Python site-packages from a development or test session. Use a reviewed installed artifact and verify its import origin for native tests. This branch is development source; a historical tag or candidate floor does not prove that its current API is available from a package index.
 
@@ -134,7 +134,7 @@ Lookups resolve current QAction objects after menu rebuilds. Reading an attribut
 
 `fontlabapp.qt.dialogs.run_standard_message_box(qt, parent, title, text, icon, buttons, default_button=None)` runs an owned priority dialog with static warning/question semantics. Pass `"Warning"` or `"Question"` for the icon; the title and primary text stay separate. It preserves standard-button results, explicit No defaults and automatic defaults, and deletes the box on every exit.
 
-`fontlabapp.fontui` also holds the editors for FontParts-style fonts: `font_info_editor(font, parent=None, on_apply=None)`, `groups_editor(font, parent=None, on_apply=None)`, `kerning_editor(font, parent=None, on_apply=None)`, `transform_editor(font, name=None, parent=None, on_change=None)` (a detached affine glyph transform), `batch_panel(recipe, parent=None, on_finish=None, python=None)` (a recipe over source UFOs) and `glyph_sequence(font, parent=None, on_select=None)` (text or slash-separated glyph names). They validate and apply data with Fontport, so install it with `pip install "fontlab-fontlabapp[fontport]"`; without it a factory raises `ImportError` that names the extra. Importing `fontlabapp.fontui` loads neither PythonQt nor an editor module. Batch work runs in a separate Python 3.11+ that has `fontlab-fontport`: pass `python=` or set `FONTLABAPP_BATCH_PYTHON`. [The transform example](https://github.com/fontlabcom/fontlab-fontlabapp/blob/a5a8732e4cdf2cd5a5bfb75f51f33708868cdec3/examples/font_transform.py) connects preview and batch. Fontport has no UI (issue 201); these editors lived in `fontlab_fontport.ui` for one release. Moved editor interaction still needs native acceptance.
+`fontlabapp.fontui` also holds the editors for FontParts-style fonts: `font_info_editor(font, parent=None, on_apply=None)`, `groups_editor(font, parent=None, on_apply=None)`, `kerning_editor(font, parent=None, on_apply=None)`, `transform_editor(font, name=None, parent=None, on_change=None, on_invalidate=None)` (a detached affine glyph transform), `batch_panel(recipe, parent=None, on_finish=None, python=None)` (a recipe over source UFOs) and `glyph_sequence(font, parent=None, on_select=None)` (text or slash-separated glyph names). They validate and apply data with Fontport, so install it with `pip install "fontlab-fontlabapp[fontport]"`; without it a factory raises `ImportError` that names the extra. Importing `fontlabapp.fontui` loads neither PythonQt nor an editor module. Batch work runs in a separate Python 3.11+ that has `fontlab-fontport`: pass `python=` or set `FONTLABAPP_BATCH_PYTHON`. [The transform example](https://github.com/fontlabcom/fontlab-fontlabapp/blob/a5a8732e4cdf2cd5a5bfb75f51f33708868cdec3/examples/font_transform.py) connects preview and batch. Fontport has no UI (issue 201); these editors lived in `fontlab_fontport.ui` for one release. Moved editor interaction still needs native acceptance.
 
 [The external native UI example](https://github.com/fontlabcom/fontlab-fontlabapp/blob/a5a8732e4cdf2cd5a5bfb75f51f33708868cdec3/examples/native_ui.py) uses `fontlab-remopy` in
 ordinary external Python to create a native panel, modeless dialog and removable
@@ -170,7 +170,7 @@ The implementation is grouped by domain under `fontlabapp`:
 | `features`                                                     | Feature code, class cleanup and category XML                                                                                         |
 | `hints`                                                        | PostScript hint helpers                                                                                                              |
 | `fontui`                                                       | Browsers, editors, feature staging, designspace display and sequence canvas, including the editors moved here from Fontport in 1.2.0 |
-| `plugmix`                                                      | Native reporter, filter, palette, tool and General plugins with their menu install (see [Plugmix](#plugmix))                         |
+| `plugins`                                                      | Native reporter, filter, palette, tool and General plugins with their menu install (see [Plugmix](#plugmix))                         |
 | `objects`, `ui`, `menus`, `shortcuts`, `signals`, `qtsafe_api` | Additive lazy facades over the domain modules (see the [API map](api-map.md))                                                        |
 
 Feature packages keep host-free entry points in `model.py`; native dialogs and
@@ -218,34 +218,7 @@ not a maintenance command to rerun on the current source tree.
 
 ## Plugmix
 
-`fontlabapp.plugmix` adds native FontLab 9 plugins: reporter overlays, an
-undoable filter, a dockable palette, a native tool and a General menu command.
-It uses PythonQt and native per-canvas painters when available, with
-`fontlabapp.qt.painting.editor.EditorPainters` on older builds. It imports no
-PySide2 and no Glyphs emulation. Importing it does not need FontLab.
-
-Install it once per FontLab session from your own `initScript.py`:
-
-Before startup, separately install
-[Fly 1.3.0 or later and its matching providers](https://github.com/fontlabcom/fontlab-fly#install)
-in the same interpreter; App's source installer does not supply or check Fly.
-
-```python
-try:
-    from fly.ap.plugins import install; install()
-except Exception as error: print(f"Plugmix startup: {error}")
-```
-
-The Scripts in `fontlab-python-plugmix` (`Install Plugmix Menu`, `Duplicate Anchor Rings`) call the same `install()`. It appends a View > Reporters submenu
-with one checkable action per reporter, a separator and `Hide All` (turns every
-reporter off), adds `Plugmix: Delete Small Paths…` to the Glyph menu, `Plugmix: Step and Repeat Panel` and
-`Plugmix: Tool Smart Select` to the Window menu, and `Plugmix: Zoom to Selection` to the View menu. Choices are saved in
-`~/Library/Application Support/FontLab/FontLab 9/Data/fontlab-plugmix.json`
-(`enabled`, `enabled_filters`, `enabled_palettes`, `enabled_tools`,
-`enabled_general`, last-used `params`). `install(config_dir=...)` selects
-another directory. `fontlabapp.plugmix.boot.uninstall()` removes actions,
-overlays and panels and keeps the saved choices. Filters, tools and General
-plugins start enabled; palettes start hidden. No font data is written.
+See [Plugins and reporters](../plugmix.md) for plugin startup, discovery, reporter options and the Issue 210 migration to `fontlabapp.plugins`.
 
 | Kind    | Plugin             | Behaviour                                                                                                                                                                                                                               |
 | ------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -319,7 +292,7 @@ Color Toner, Show Global Glyph, Show Siblings, Show Kerning Group Reference,
 Kern Indicator, Show Interpolation and Stem Thickness have offline test coverage
 only.
 
-Write a reporter by subclassing `fontlabapp.plugmix.Reporter` with a unique
+Write a reporter by subclassing `fontlabapp.plugins.Reporter` with a unique
 `name`, a `title` and a pure `compute(snapshot)` that returns `Mark` objects
 (`ring`, `line`, `polyline`, `polygon`, `text`) in glyph units; pixel sizes are
 view pixels. Set `layer = "background"` to paint under the glyph layer.
@@ -440,7 +413,10 @@ and returns `{"changed": 0 or 1}`. Unexpected host failures can leave partial ch
 
 ## Demo scripts
 
-`Scripts/<Category>/<Tool> Demo.py` holds small GUI demos of the App modules, one menu entry each (146 in 15 categories). `install.vfpy` copies them into FontLab's Scripts menu; the `Demo.py` suffix keeps them apart from Fly's Scriptmix scripts when both are installed. Demos import App through `fly.ap` and keep native imports lazy inside `main()`. They write nothing by themselves: no font, selection, history, preference, Output or clipboard, and no menu action is triggered. The exceptions start with your own click: the Copy buttons of Glyph Map and Common Glyphs write the clipboard; Proof Tabs, Kerning Proofs and Text Filter open a text tab only after you confirm or tick a box; Image Viewer's Print can write a PDF to a path you pick; and Text Holder, Text Filter and Image Viewer keep files in fixed `fontlabapp-demos/<demo>` folders under the system temp directory. Each script's Safety paragraph gives the details. `tests/test_demo_scripts.py` checks every file's layout, header and Fly imports by AST; `tests/_demo_support.py` runs a demo offline under stubbed natives. Four demos show core features in use rather than by name: Shim Generator (`core.shimgen`), Native Tabs (`core.native_tabs`), History Preflight (`core.history`) and Owned Lifetime (`core.completion` and the `fontlabapp.ui` factories); the last one adds a small panel to the main window (it may float) and removes it on close. Native FontLab acceptance of the demos is pending. `tests/test_demo_scripts_coverage.py` fails when a `fontlabapp.<domain>.<feature>` module has no demo naming it.
+The developer examples in `examples/demos/` show how to use App through `fly.ap`.
+They stay out of FontLab’s Script menu. With a font open, use **File > Open** in
+FontLab’s Script panel to open and run **Kerning Inspect Demo.py**, or run
+`fontlab-remopy run "examples/demos/Kerning/Kerning Inspect Demo.py"` from the checkout.
 
 Named but not run, and why. The coverage test counts a module that a demo names, so some are named or summarised without running, for these reasons:
 
@@ -449,54 +425,13 @@ Named but not run, and why. The coverage test counts a module that a demo names,
 - `core.legacy`: `examples` launches relocated scripts with `runpy`, and `vanilla` is a tombstone that raises `ImportError` naming Glyport. Core Utilities shows their summaries.
 - `fontlabapp.ui.actions`, `canvas`, `dialogs`, `panels`, `widgets` and `windows` re-export objects of `qt` and `core`. Owned Lifetime runs `create_widget`, `create_panel` and `create_dialog` through that facade; the rest need live native objects or act on FontLab (`actions` triggers menu items, `canvas` registers painters on the glyph editor, `windows` wraps native glyph and preview windows), so Toolkit Reference lists their `__all__` only.
 
-Six demos open the same window as a Scriptmix tool, so with both installed, running one closes the other: Glyph Map and Character Map, Glyph Tree and Glyph Metadata Tree, Component Graph (App) and Component Graph (Scriptmix), Spacing Offset and Sidebearing Offset Preview, Find Files and Find Font Files, Image Viewer and Reference Image Viewer.
+Six demos open the same window as a Scriptmix tool, so running one closes the other: Glyph Map and Character Map, Glyph Tree and Glyph Metadata Tree, Component Graph (App) and Component Graph (Scriptmix), Spacing Offset and Sidebearing Offset Preview, Find Files and Find Font Files, Image Viewer and Reference Image Viewer.
 
-- Anchors: Anchor Cleanup, Anchor Plans, Anchor Rings, Anchors Inspect
-- Components: Component Graph, Component Recipes, Component Writers, Components Inspect
-- Contours: Contour Math, Contour Panels, Contour Plans, Contour Reports, Contour Samples
-- Features: Feature Categories, Feature Classes, Feature Code, Features Editor
-- Font Editors (Fontport extra): Batch Panel, Designspace Panel, Font Browser, Font Info Editor, FontParts Features Editor, FontParts Kerning Editor, Fontui Helpers, Glyph Browser, Glyph Sequence, Groups Editor, Transform Editor
-- Font Info: Font Info Panel, Revisions, Style Names
-- Guides: Guide Plans, Postscript Hints
-- Kerning: Kerning Batch, Kerning Cutoff, Kerning Editor, Kerning Group Proof, Kerning Identity, Kerning Inspect, Kerning Persistence, Kerning Proofs, Kerning Selection, Kerning Symmetry
-- Masters: Background Samples, History Preflight, Interpolation Blend, Italic Angles, Layers Samples, Master Reports, Master Switcher, Master Text, Masters Inspect
-- Metrics: Alignment Zones, Canvas RSB, Master Writer, Metrics Panel, Spacing Offset, Spacing Worksheet, Tabular Width, Vertical Metrics
-- Names: Case Coverage, Common Glyphs, Editable Glyph Tree, Glyph Calendar, Glyph Catalog, Glyph Creation Explained, Glyph Map, Glyph Name Entry, Glyph Names Report, Glyph Tree
-- Proof: Extrema Proof, Native Tabs, Numeric Worksheets, Proof Painters, Proof Tabs, Text Filter, Text Holder
-- Reports: Font Reports, JSON Report
-- Utilities: Application Info, Core Utilities, Host Menus, Shim Generator, Signals And Hotkeys
-- Widgets: Find Files, Image Viewer, Owned Lifetime, Table Filter, Toolkit Reference, Widget Gallery
+Browse the category folders under `examples/demos/` for the full list. FontParts editors require the `fontport` extra. Object JSON requires FontLab 9.1 or later. Check each demo’s safety notes before running it on a working font.
 
 ## Testing
 
-Run from this repository. Set `FONTLAB_TEST_SCRATCH` to an existing writable directory on your external scratch volume. Use a fresh writable cache and an existing writable TMPDIR there. uv needs network access for packages not cached. Build from reviewed Git history so hatch-vcs supplies the genuine version required by the local Fontport/Glyport dependency floor. Do not reuse a cache containing App metadata from another build.
-
-```sh
-: "${FONTLAB_TEST_SCRATCH:?Set FONTLAB_TEST_SCRATCH to your external scratch directory}"
-export UV_CACHE_DIR="$FONTLAB_TEST_SCRATCH/app-doc-check-cache"
-export TMPDIR="$FONTLAB_TEST_SCRATCH/tmp"
-mkdir -p "$UV_CACHE_DIR" "$TMPDIR"
-export PYTHONDONTWRITEBYTECODE=1 PYTEST_DISABLE_PLUGIN_AUTOLOAD=1
-uv venv --python cpython-3.11-macos-aarch64-none "$TMPDIR/app-venv"
-uv pip install --python "$TMPDIR/app-venv/bin/python" -e '.[test]'
-uv pip install --python "$TMPDIR/app-venv/bin/python" -e ../fontlab-fontport -e ../fontlab-glyport
-uv pip install --python "$TMPDIR/app-venv/bin/python" --no-deps -e ../fontlab-fly
-"$TMPDIR/app-venv/bin/python" -B -m pytest -q -p no:cacheprovider
-```
-
-Install Fontport and Glyport with their dependencies (defcon, fissix, fontpens, glyphsLib); without them two tests fail. The tests of the FontParts editors (`tests/test_ui_*.py`, `tests/test_cov_ui_*.py`) call `pytest.importorskip("fontlab_fontport")`: they skip, not fail, when Fontport is absent, so a plain `./test.sh` run does not exercise them. `./test.sh` installs the sibling Fontport and Glyport checkouts editable and puts the sibling Fly source on PYTHONPATH when they exist, so it runs the whole suite; the test extra itself does not list Fontport.
-
-The plain test-extra environment previously gave 6240 passes and three failures because Fly was missing. `./test.sh` uses `uv run --extra test` with editable sibling Fontport/Glyport when available and sibling Fly on PYTHONPATH; the explicit environment above also verifies an installed Fly. Use the explicit command for the full suite. pytest reads `tests/` and adds `src` to its import path.
-
-At the dated source snapshot, there was no separate `tests_docs/` suite. The current site now has the separate documentation checks described on the development page. With the same exports, run the README migration contract and public-surface/dependency checks:
-
-```sh
-uv run --python cpython-3.11-macos-aarch64-none --no-project --with-editable '.[test]' python -B -m pytest -q -p no:cacheprovider tests/test_public_surface.py tests/test_package_boundaries.py tests/test_tombstones.py
-uv run --python cpython-3.11-macos-aarch64-none --no-project --with-editable '.[test]' python -B -m pytest -q -p no:cacheprovider tests/test_public_surface.py::test_readme_when_read_then_moved_table_names_every_tombstone
-uv run --python cpython-3.11-macos-aarch64-none --no-project --with ruff==0.14.10 ruff check --no-cache --select F821 src tests Scripts
-```
-
-The lint command checks undefined names; there is no configured full lint gate. Offline tests cover Python logic and doubles. Standalone Qt uses a different binding. Neither establishes native FontLab acceptance.
+See the [development guide](../development-and-limits.md#testing) for sibling checkouts, test commands and distribution checks.
 
 ## Licence
 
@@ -519,10 +454,6 @@ inspect the font and Edit > Undo before another write. Native qualification rema
 selection. Already-selected glyphs, including partial duplicate chart-cell
 selections, are untouched. If a native addition fails, earlier additions remain
 and the original exception propagates. Replacement mode still clears first.
-
-## Planned plugin ownership (Issue 210)
-
-The `fontlabapp.plugmix` APIs above are current Issue 209 source. Issue 210 requests framework, scaffolding, discovery, registration and lifecycle under `fontlabapp.plugins`, with concrete bundles in Plugmix Extensions. Keep existing APIs usable until all callers migrate. Qualify bundle discovery, Reporters palette and View > Reporters, toolbar and Tools > Tool, Window > Panels, and a preservation-safe `initScript.py` installer hook. The target path is not yet a supported current import.
 
 ## CurrentGlyph and editing boundaries
 

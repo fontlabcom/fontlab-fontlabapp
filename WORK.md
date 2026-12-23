@@ -104,6 +104,11 @@ Nine baseline failures did not recur. No new failures or errors appeared.
 Independent review passed. The sandbox blocked the requested graph path,
 so the audit used the older `lanes-c` index and current source searches.
 Live FontLab status display and instance invalidation remain unverified.
+## 2026-12-23 — Developer demos (T12)
+
+Moved 155 demos in 16 categories to `examples/demos/`. The source archive contains all 155 and no top-level `Scripts/`. Executable statements match the originals. Added a menu regression test, shortened the README and consolidated 204 open tasks into 103 checks in TODO.md.
+
+`./test.sh -q` with a temporary uv cache and `HATCH_BUILD_NO_HOOKS=1` to avoid writing sibling version files returned 17,134 passes, 22 skips, 228 warnings, 12 failures and 8 errors. All 20 failing test IDs and outcomes match the supplied baseline. Ruff F821 passed. Native installation and Script panel execution remain unverified.
 
 ## 2026-11-24 — Release and planning review
 

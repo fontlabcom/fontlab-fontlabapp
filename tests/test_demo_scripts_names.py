@@ -1,5 +1,5 @@
 # this_file: tests/test_demo_scripts_names.py
-"""Offline runs of the ten Scripts/Names demos (Issue 208, Task 2).
+"""Offline runs of the ten examples/demos/Names demos (Issue 208, Task 2).
 
 Each demo runs through runpy as ``__main__`` (entry points and arguments are
 asserted) and as an imported name (nothing may run). The real ``fontlabapp``
