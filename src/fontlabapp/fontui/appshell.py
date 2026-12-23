@@ -222,7 +222,7 @@ class AppShell(Owned):
         ``replaces`` lists buttons of the tab that do the same as the footer; they
         are hidden, so the window shows each action once. ``in_tab`` names actions
         (``"preview"``) that the tab offers under its own, more exact button names;
-        the footer then leaves them out for this tab.
+        the footer hides such a button only when no other tab needs it there.
 
         ``status`` returns the task's own status text; it is shown after Apply so a
         refusal the task reports in its panel is not hidden behind "Ready.".

@@ -73,7 +73,7 @@ HELP_TEXT = (
 )
 NO_PAIR_MESSAGE = "Select a glyph that follows another one to kern the pair."
 EMBEDDED_SIZE = 110  # px/em that fills the preview pane of a studio with one line
-EMPTY_HINT = "Select glyphs in the Font window or a row in the table to see them here."
+EMPTY_HINT = "Choose a row in a table to see its glyphs here."
 EMPTY_WINDOW_HINT = "Type text above to see it here."
 READ_ONLY_MESSAGE = "This preview is read-only; edit metrics in another tool."
 COLORS = {
@@ -594,6 +594,7 @@ class TMetrics(Owned):
 
     def _write_kerning(self, value: float | None) -> bool:
         pair = self._pair()
+        self._require_read_kerning()
         key = pair.key or (pair.left, pair.right)
         note = _pending_note()
         if value is None and pair.key is None:
@@ -617,6 +618,17 @@ class TMetrics(Owned):
             message = f"Kerning {key[0]} {key[1]}: {shown}."
         self._written(message, note)
         return True
+
+    def _require_read_kerning(self) -> None:
+        """Refuse a kerning edit while the shown 0 may hide a real value (issue 280)."""
+        if not self._current_master():
+            return  # apply_kerning refuses other masters with its own message
+        getattr(self._reads, "kerning", None)  # kerning_unread is known only after the read
+        unread = getattr(self._reads, "kerning_unread", None)
+        if unread:
+            raise ValueError(
+                f"Kerning of master {unread} could not be read, so it cannot be edited here."
+            )
 
     def _written(self, message: str, note: str) -> None:
         self.refresh()

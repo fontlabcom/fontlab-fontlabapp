@@ -220,3 +220,31 @@ def test_set_view_when_sized_then_clamped_kerning_set_and_none_kept(tm_mod):  # 
     assert window.set_view(48.4) == 48.0
     window.close()
     assert window.set_view(96) == 48.0
+
+
+def test_kerning_edit_when_kerning_unreadable_then_refused_without_write(tm_mod):  # noqa: F811
+    """A pair shown at 0 may be -80 in the font: a nudge must not write 0 + step (issue 280)."""
+    from fontlab_fontport.errors import UnsupportedCapability
+
+    window = embedded(tm_mod)
+    writes = []
+
+    class Broken(dict):
+        def items(self):
+            raise UnsupportedCapability("kerning.nativeMapping", "Unmapped group: R_x")
+
+        def apply(self, *args, **kwargs):
+            writes.append((args, kwargs))
+
+    window.font.kerning = Broken()
+    window._forget_font_reads()
+    window.refresh()
+    for edit in (
+        lambda: window.nudge("kerning", 5),
+        lambda: window.commit("kerning", "-20"),
+        lambda: window.commit("kerning", ""),
+    ):
+        window.diagnostic.setText("")
+        assert edit() is False
+        assert "could not be read" in window.diagnostic.text
+    assert writes == []

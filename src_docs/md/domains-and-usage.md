@@ -103,7 +103,8 @@ assert missing_help(window) == []  # in the test of the tool
 - `AppShell` has one footer: Refresh and Preview at the left, Apply and Close at
   the right. It hides a button that no tab uses and greys it on tabs that do not.
   `set_actions(panel, ..., replaces=[self.refresh_button])` hides a button of the
-  tab that does the same; `in_tab=("preview",)` leaves Preview to the tab.
+  tab that does the same; `in_tab=("preview",)` says that the tab
+  has its own Preview button. The footer hides Preview only when no other tab needs it.
 - Small dialogs start with `panel_root` and end with `panel_footer` (other buttons,
   status text, main action, Close) from
   `fontlabapp.qt.compact`.
