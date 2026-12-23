@@ -25,7 +25,8 @@ from .blocks import BLOCKS
 
 # Font Overview ----------------------------------------------------------------
 OVERVIEW_STATUS = (
-    "Composites: a component on any master. Empty: no contours and no components."
+    "Composites: a component on any master. "
+    "Empty: no contours and no components on the current master."
 )
 METRIC_COLUMNS = ("Master", "Ascender", "Caps", "x-height", "Descender", "Kern pairs")
 

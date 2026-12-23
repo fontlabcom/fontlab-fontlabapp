@@ -145,6 +145,15 @@ def test_unreadable_full_font_domain_never_opens_partial_tab(monkeypatch, defect
     assert calls == []
 
 
+def test_glyph_from_another_font_explains_mismatch_without_opening_tab(monkeypatch):
+    _, glyphs, _, _, calls = fixture(monkeypatch)
+    glyphs[-1].package = NS(id=2)
+    with pytest.raises(ValueError) as error:
+        api.run(deadline=float("inf"))
+    assert str(error.value) == "Could not match a glyph to the current font."
+    assert calls == []
+
+
 def test_stale_geometry_is_rejected_by_second_complete_read(monkeypatch):
     _, _, _nodes, shape, calls = fixture(monkeypatch)
     n = [0]

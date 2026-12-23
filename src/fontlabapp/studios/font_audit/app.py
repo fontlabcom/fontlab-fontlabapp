@@ -72,8 +72,9 @@ def show(
         set_help(
             shell.refresh_button,
             "Refresh",
-            "Switches to the active font and reads its selection and reports again. "
-            "For CSV, more than one selected glyph sets the scope to the selection.",
+            "Refreshing any tab resets the CSV scope. "
+            "It uses Selected glyphs for two or more selected glyphs and All glyphs otherwise. "
+            "Refresh switches to the active font and reads its selection and reports again.",
         )
         set_help(
             shell.close_button,

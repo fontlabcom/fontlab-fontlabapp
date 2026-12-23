@@ -8,6 +8,7 @@ master or kerning leaks into another tab.
 """
 
 import importlib
+import json
 import sys
 from types import SimpleNamespace as NS
 
@@ -348,8 +349,16 @@ def test_real_text_tab_when_switching_generators_then_pages_fields_and_open(
     assert (
         store.values["characters"] == "z-a" and store.values["output"] == "ello orld"
     ), "still saved"
+    tab.inputs["text-filter"]["input"].setPlainText("New text")
+    assert store.values["input"] == "New text"
+    assert store.values["output"] == tab.text.toPlainText() == "ello orld"
+    tab.inputs["text-filter"]["input"].setPlainText("Hello World")
     tab.inputs["text-filter"]["characters"].setPlainText("a-z ")
     tab.run(_gen("text-filter"), _gen("text-filter").actions[0])
+    assert (
+        ps.shell.status.text()
+        == "Output and character set reset. Your input is unchanged."
+    )
     assert "output" not in store.values and store.values["input"] == "Hello World"
     assert tab.values()["characters"] == _gen("text-filter").fields[1].default
     opened = []
@@ -361,8 +370,9 @@ def test_real_text_tab_when_switching_generators_then_pages_fields_and_open(
     assert tab.open() is True and opened == [tab.text.toPlainText()]
 
 
+@pytest.mark.parametrize("event", ["copy", "edit", "failure", "reset"])
 def test_saved_sample_tab_when_saved_reset_and_checked_then_explicit_writes(
-    ps, monkeypatch
+    ps, monkeypatch, event
 ):
     tab = _tab(ps, "Text")
     _pick(tab, "saved-sample")
@@ -380,7 +390,7 @@ def test_saved_sample_tab_when_saved_reset_and_checked_then_explicit_writes(
     from fontlabapp.studios.proof_studio.generators import saved_sample
 
     monkeypatch.setattr(
-        saved_sample, "current_package", lambda: ReadOnly(glyphsCount=0)
+        saved_sample, "current_package", lambda: ReadOnly(glyphsCount=1)
     )
     monkeypatch.setattr(
         saved_sample,
@@ -395,11 +405,31 @@ def test_saved_sample_tab_when_saved_reset_and_checked_then_explicit_writes(
         and "E  ·  U+0045" in tab.report.toPlainText()
         and "U+0064  ·  Missing" in tab.report.toPlainText()
     )
-    tab.run(gen, reset)
-    assert "proof/sample" not in store.values and tab.values() == {
-        "sample": "Hamburgefontsiv"
-    }
-    assert not tab.report.isVisibleTo(tab.widget)
+    if event == "copy":
+        tab.copy_json.click()
+        assert json.loads(ps.copied.pop()) == {
+            "sample": "Edited",
+            "glyph_count": 1,
+            "covered": ["U+0045"],
+            "missing": ["U+0064", "U+0065", "U+0069", "U+0074"],
+        }
+        assert tab.copy() == "Edited"
+        return
+    if event == "edit":
+        tab.inputs["saved-sample"]["sample"].setText("B")
+    elif event == "failure":
+        monkeypatch.setattr(saved_sample, "current_package", lambda: None)
+        assert tab.run(gen, check) is None
+        assert "Open a font" in ps.shell.status.text()
+    else:
+        tab.run(gen, reset)
+        assert "proof/sample" not in store.values and tab.values() == {
+            "sample": "Hamburgefontsiv"
+        }
+    assert not tab.report.isVisibleTo(tab.widget) and not tab.report.toPlainText()
+    assert not tab.copy_json.isEnabled()
+    tab.copy_json.click()
+    assert not ps.copied
     assert not tab.open_button.isEnabled() and tab.open() is False
 
 

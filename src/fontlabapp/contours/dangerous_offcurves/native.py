@@ -98,7 +98,7 @@ def _read(package: Any, font: Any, deadline: float) -> tuple:
             or not isinstance(name, str)
             or not name
         ):
-            raise ValueError("Current-font glyph identity/name/owner is ambiguous.")
+            raise ValueError("Could not match a glyph to the current font.")
         seen.add(fid)
         domain = []
         layer_ids = set()
