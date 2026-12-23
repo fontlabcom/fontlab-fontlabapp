@@ -539,9 +539,55 @@ def test_preview_when_master_layer_missing_without_pair_then_names_master(opened
     assert panel.status.text() == "Missing glyph layers on Bold"
 
 
-@pytest.mark.parametrize(
-    "change", ["selector", "width", "masters", "membership", "first_anchor", "anchor"]
-)
+def test_preview_when_repainted_twice_then_only_displayed_pair_is_read(opened):
+    pkg = package()
+    for i in range(1000):
+        pkg.add(f"g{i}", dict.fromkeys(pkg.masters, ({}, None)))
+    app = opened(pkg, selection=("a",))
+    panel = app.panels["Mark preview"]
+    seen, orig = [], pkg.findName
+    pkg.findName = lambda name: seen.append(name) or orig(name)
+    catalogue = app.backends.inspect.font_glyph_names
+    scans = []
+    app.backends.inspect.font_glyph_names = lambda: scans.append(True) or catalogue()
+    panel.view.before_draw()
+    panel.view.before_draw()
+    assert "g999" not in seen
+    assert set(seen) == {"a", "acutecomb"} and not scans
+    assert panel.offsets == {"Regular": (150, 500), "Bold": (160, 520)}
+    assert len(panel.view.panels) == 2
+
+
+def test_preview_when_catalogue_changes_then_refresh_updates_choices(opened):
+    app = opened(selection=("a",))
+    panel = app.panels["Mark preview"]
+    assert "beh.init" not in panel.bases
+    app.pkg.glyphs["a"] = app.pkg.glyphs.pop("a")
+    app.pkg.layer("beh.init", "Regular").anchors.append(Pin("top", 100, 500))
+    panel.view.before_draw()
+    assert panel.offsets["Regular"] == (150, 500)
+    app.tool.reload()
+    assert "beh.init" in panel.bases and panel.bases[-1] == "a"
+    assert panel.selected_pair() == ("a", "acutecomb", "top")
+    panel.base.setCurrentIndex(panel.bases.index("beh.init"))
+    panel.view.before_draw()
+    assert panel.offsets["Regular"] == (0, 500)
+
+
+def test_preview_when_other_family_changes_then_selected_family_stays_valid(opened):
+    pkg = package()
+    pkg.layer("acutecomb", "Regular").anchors.append(Pin("_bottom", 100, 0))
+    app = opened(pkg, selection=("o",))
+    panel = app.panels["Mark preview"]
+    app.pkg.layer("o", "Regular").anchors[1].point = Point(230, 0)
+    panel.view.before_draw()
+    assert panel.offsets["Regular"] == (140, 500)
+    panel.family.setCurrentIndex(panel.family.findText("bottom"))
+    panel.view.before_draw()
+    assert panel.offsets["Regular"] == (130, 0)
+
+
+@pytest.mark.parametrize("change", ["selector", "width", "masters", "anchor"])
 def test_preview_when_display_drifted_then_refuse_cached_paint(opened, change):
     app = opened(selection=("a",))
     panel = app.panels["Mark preview"]
@@ -554,11 +600,6 @@ def test_preview_when_display_drifted_then_refuse_cached_paint(opened, change):
         app.pkg.layer("a", "Regular").advanceWidth = 501
     elif change == "masters":
         app.pkg.masters.reverse()
-    elif change == "membership":
-        app.pkg.glyphs["a"] = app.pkg.glyphs.pop("a")
-    elif change == "first_anchor":
-        assert "beh.init" not in panel.bases
-        app.pkg.layer("beh.init", "Regular").anchors.append(Pin("top", 100, 500))
     else:
         app.pkg.layer("acutecomb", "Bold").anchors[0].point = Point(100.01, 0)
     with pytest.raises(ValueError, match="changed"):
@@ -569,8 +610,6 @@ def test_preview_when_display_drifted_then_refuse_cached_paint(opened, change):
     app.tool.reload()
     panel.view.before_draw()
     assert panel.view.panels[0][4] == (501 if change == "width" else 500)
-    if change == "first_anchor":
-        assert "beh.init" in panel.bases
 
 
 def test_preview_when_width_changes_during_scan_then_refuse_cached_paint(opened):
@@ -614,6 +653,18 @@ def test_preview_when_displayed_glyph_removed_then_clear_drawing(opened):
     panel.base.setCurrentIndex(panel.bases.index("o"))
     assert not panel.view.panels and not panel.offsets
     assert "Glyph source changed" in panel.status.text()
+
+
+def test_preview_when_incoming_base_removed_then_clear_previous_drawing(opened):
+    app = opened(selection=("a",))
+    panel = app.panels["Mark preview"]
+    del app.pkg.glyphs["o"]
+    panel.base.setCurrentIndex(panel.bases.index("o"))
+    assert not panel.view.panels and not panel.offsets
+    assert "changed" in panel.status.text()
+    app.tool.reload()
+    panel.view.before_draw()
+    assert "o" not in panel.bases and panel.offsets["Regular"] == (150, 500)
 
 
 def test_preview_when_master_changes_before_selector_then_repeatedly_refused(opened):
