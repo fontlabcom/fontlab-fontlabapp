@@ -162,6 +162,11 @@ class Layer:
         self.log.append(("set", self.glyph, self.master, name, value))
         object.__setattr__(self, name, value)
 
+    def update(self):
+        for pin in self.anchors:
+            pin.point.setX(pin.point.x() + 40)
+        self.advanceWidth += 40
+
     def where(self):
         return {pin.name: (pin.point.x(), pin.point.y()) for pin in self.anchors}
 
@@ -275,6 +280,9 @@ class Shell:
             self.set_status("Refused.")
             return None
         mutate()
+        for layer in layers:
+            if getattr(layer, "metricsLeft", ""):
+                layer.update()
         self.set_status(f"{label}.")
         return SimpleNamespace(
             pending_note="", mismatches=tuple(read_back() if read_back else ())
@@ -516,6 +524,16 @@ def test_apply_place_when_current_master_then_one_labelled_step_on_explicit_laye
     assert added.anchor is True and added.appearance == _model().APPEARANCE.get(
         "top", 0
     )
+
+
+def test_apply_place_when_link_restores_layer_then_anchor_shift_succeeds():
+    s = studio()
+    layer = s.shell.pkg.layer("O")
+    layer.metricsLeft = "=H"
+    planner = s.bounds_planner([("top", "top", 20), ("bottom", "bottom", 0)])
+    assert s.apply("place anchors", planner, ["O"])
+    assert layer.where() == {"top": (340, 720), "bottom": (340, 0)}
+    assert "O keeps its linked sidebearings (=H)." in s.shell.statuses[-1]
 
 
 def test_apply_when_all_masters_and_several_glyphs_then_one_step_over_every_layer():

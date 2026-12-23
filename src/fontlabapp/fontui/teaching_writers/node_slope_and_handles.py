@@ -318,6 +318,8 @@ def changes(
 class CoordinateEditor(writer.Editor):
     """Write existing coordinates; return App read-back mismatch descriptions."""
 
+    readback_tolerance = READBACK_TOLERANCE
+
     def write(self, layer: Any, steps: list[Any]) -> None:
         for moves in steps:
             for node, x, y in moves:

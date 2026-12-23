@@ -133,6 +133,29 @@ class NLayer:
             object.__setattr__(self, key, value)
         object.__setattr__(self, "anchors", [Pin(n, x, y, log) for n, x, y in anchors])
 
+        object.__setattr__(self, "_left", min((n.x for n in self.nodes()), default=0))
+
+    def nodes(self):
+        return [n for s in self.shapes for c in s.contours for n in c.nodes()]
+
+    def update(self):
+        """Reapply a linked left bearing to this fake's own outlines after editing."""
+        if not getattr(self, "metricsLeft", ""):
+            return
+        from PySide6.QtGui import QTransform
+
+        dx = self._left - min((n.x for n in self.nodes()), default=0)
+        for node in self.nodes():
+            node.x += dx
+        for anchor in self.anchors:
+            anchor.point = Point(anchor.point.x() + dx, anchor.point.y())
+        for shape in self.shapes:
+            if shape.isComponent:
+                shape.transform = (
+                    shape.transform or QTransform()
+                ) * QTransform.fromTranslate(dx, 0)
+        self.advanceWidth += dx
+
     def __setattr__(self, key, value):
         self.log.append(("layer", key, value))
         object.__setattr__(self, key, value)
@@ -252,6 +275,9 @@ class Shell:
             self.set_status("Refused.")
             return None
         mutate()
+        for layer in layers:
+            if hasattr(layer, "update"):
+                layer.update()
         self.set_status(f"{label}.")
         return SimpleNamespace(
             pending_note="", mismatches=tuple(read_back() if read_back else ())

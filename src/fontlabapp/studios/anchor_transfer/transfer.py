@@ -26,6 +26,7 @@ from pathlib import Path
 from time import monotonic
 from typing import Any
 
+from fontlabapp.core import linked_metrics as links
 from fontlabapp.core.scripting import anchor_transfer_backends
 
 _backends = anchor_transfer_backends()
@@ -566,15 +567,7 @@ def apply(
     prepared = [
         (layer, anchor_writer.prepare(layer, edits)) for _, layer, edits in work
     ]
-    before = [anchor_writer.anchor_points(layer) for layer in layers]
-
-    def mutate() -> None:
-        for layer, steps in prepared:
-            anchor_writer.write(layer, steps)
-
-    def read_back() -> list[str]:
-        return anchor_writer.unstored(work, before)
-
+    mutate, read_back, linked = anchor_writer.write_checks(work, prepared)
     committed = tool.shell.history(label, glyphs, mutate, layers=layers, read_back=read_back,
                                    allow_bases=allow_bases)  # fmt: skip
     if committed is None:
@@ -589,6 +582,9 @@ def apply(
     plural = anchor_writer.plural
     note = f" · {plural(len(dry.skipped), 'auto layer')} skipped" if dry.skipped else ""
     note += f" · {committed.pending_note}" if committed.pending_note else ""
+    if linked:
+        note += "\n" + links.result(linked)
+    links.tooltip(getattr(tool.shell, "status", None), linked)
     tool.say(
         f"{label}. Changed {plural(live.anchors, 'anchor')} on {plural(len(work), 'layer')}{note}"
     )
@@ -703,7 +699,12 @@ def fonts_apply(tool: Any, plan: FontsPlan, source_label: str) -> bool:
     summary = f"Copied {result['anchors']} anchors across {result['layers']} layers."
     if not result["anchors"]:
         summary = "Nothing to process! " + summary
-    tool.say(f"{label}. {summary}" + (" " + " ".join(lines) if lines else ""))
+    text = f"{label}. {summary}" + (" " + " ".join(lines) if lines else "")
+    linked = result.get("linked", {})
+    if linked:
+        text += "\n" + links.result(linked)
+    tool.say(text)
+    links.tooltip(getattr(getattr(tool, "shell", None), "status", None), linked)
     return True
 
 

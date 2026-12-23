@@ -468,8 +468,12 @@ def test_originals_when_ported_then_pure_functions_match_the_script_ast(title):
     expected, found = definitions(source), ported(title)
     assert set(expected) == set(names), title
     for name in names:
-        if (title, name) == ("Make Lower Unicase", "apply_pairs"):
-            continue  # compared with the shared writer below
+        if (title, name) in {
+            ("Make Lower Unicase", "apply_pairs"),
+            ("Set Default Figures", "write_components"),
+        }:
+            assert ast.dump(found[name].args) == ast.dump(expected[name].args)
+            continue  # the shared writer adds linked-layer read-back
         assert ast.dump(strip_fly(found[name])) == ast.dump(
             strip_fly(expected[name])
         ), f"{title}: {name}"
@@ -497,7 +501,21 @@ def test_unicase_apply_pairs_when_compared_then_body_is_the_shared_writer_and_si
     assert defaults["replace_contours"].value is True
     defaults["replace_contours"].value = False
     original.name, original.body[0] = "write_components", shared.body[0]
-    assert ast.dump(original) == ast.dump(shared)
+    figures = strip_fly(
+        definitions(ORIGINALS["Set Default Figures"][3])["write_components"]
+    )
+    assert ast.dump(original) == ast.dump(figures)
+    # Keep all preflight, creation, history and partial-write guards identical.
+    for node in (original, shared):
+        node.body = [
+            statement
+            for statement in node.body
+            if not isinstance(statement, ast.FunctionDef)
+        ]
+    assert ast.dump(original.body[-1]) == ast.dump(shared.body[-1])
+    assert [ast.dump(stmt) for stmt in original.body[:-1]] == [
+        ast.dump(stmt) for stmt in shared.body[: len(original.body) - 1]
+    ]
 
 
 @pytest.mark.skipif(
@@ -1201,3 +1219,16 @@ def test_app_when_assembly_fails_then_shell_closed_and_error_raised(monkeypatch)
         studio.show(package=lambda: None, font=lambda: None, preview=broken)
     assert closed == [True]
     assert studio.tool_for(NS()).app == "Derived Glyphs"
+
+
+def test_default_figures_when_advance_linked_then_accept_native_width(opened):
+    app = opened()
+    panel = app.panels["Default figures"]
+    layer = app.pkg.layer("zero", "Regular")
+    layer.metricsWidth = "=H"
+    layer.update = lambda: setattr(layer, "advanceWidth", 501) or True
+    panel.refresh()
+    assert "Linked sidebearings stay as they are: zero." in text(panel.status)
+    assert panel.apply() is True
+    assert layer.advanceWidth == 501
+    assert "zero keeps its linked sidebearings (=H)." in app.tool.status

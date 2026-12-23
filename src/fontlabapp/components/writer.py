@@ -74,6 +74,7 @@ from typing import Any
 
 import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
 from fontlabapp import _native
+from fontlabapp.core import linked_metrics as links
 from fontlabapp.masters.layers.writer import (
     EPSILON,
     Change,
@@ -87,6 +88,7 @@ from fontlabapp.masters.layers.writer import (
     plural,
     settle,
     shown,
+    write_checks,
 )
 
 #: FontLab's composite builder refuses deeper component nesting.
@@ -194,6 +196,19 @@ def plain_move(shape: Any) -> bool:
         and abs(matrix.m12()) < EPSILON
         and abs(matrix.m21()) < EPSILON
     )
+
+
+def linked_offsets(work: Work) -> dict[str, tuple[str, ...]]:
+    """Linked glyphs with horizontal component moves, for the dry run."""
+    return {
+        glyph.name: expressions
+        for glyph, layer, edits in work
+        if (expressions := links.formulas(layer))
+        and any(
+            abs(offset(layer.shapes[shape_index(layer, identity)])[0] - x) >= EPSILON
+            for identity, (x, _) in edits
+        )
+    }
 
 
 class MoveEditor(Editor):
@@ -410,6 +425,7 @@ __all__ = [
     "half_up",
     "keep_raw_state",
     "layer_of",
+    "linked_offsets",
     "offset",
     "offset_text",
     "part_counts",
@@ -421,4 +437,5 @@ __all__ = [
     "settle",
     "shape_index",
     "shown",
+    "write_checks",
 ]

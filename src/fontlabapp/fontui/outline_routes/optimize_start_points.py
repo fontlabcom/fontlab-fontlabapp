@@ -87,6 +87,7 @@ RULES = (
 class OptimizeStartPoints(outline_panel.panel_type()):
     """Rule and master scope; one row per moved start node."""
 
+    MAY_CHANGE_X = False
     TITLE, KEY, ACTION, DONE, UNIT = TITLE, KEY, "Optimize", "Moved", "start node"
     HEADERS: tuple[str, ...] = ("Glyph · master", "Contour", "Start now", "New start")
     STRUCTURAL = True  # a new start renumbers the nodes

@@ -58,6 +58,7 @@ from typing import Any
 
 import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
 from fontlabapp import _native
+from fontlabapp.core import linked_metrics as links
 
 #: One anchor edit: (operation, anchor name, value). See the module text.
 Edit = tuple[str, str, Any]
@@ -320,7 +321,9 @@ def write(layer: Any, steps: list[tuple[str, Any, Any]]) -> None:
             pin.name = value
 
 
-def unstored(work: Work, before: list[dict[str, tuple[float, float]]]) -> list[str]:
+def unstored(
+    work: Work, before: list[dict[str, tuple[float, float]]], *, dx: float = 0.0
+) -> list[str]:
     """Return "glyph/anchor" of each edit that FontLab did not keep.
 
     ``before`` holds each layer's ``anchor_points`` from before the write.
@@ -332,6 +335,8 @@ def unstored(work: Work, before: list[dict[str, tuple[float, float]]]) -> list[s
     missed: list[str] = []
     for (glyph, layer, edits), old_points in zip(work, before, strict=True):
         points = anchor_points(layer)
+        if dx:
+            points = {name: (x - dx, y) for name, (x, y) in points.items()}
         names = {pin.name for pin in layer.anchors}
         for operation, name, value in edits:
             if operation == "set":
@@ -348,6 +353,36 @@ def unstored(work: Work, before: list[dict[str, tuple[float, float]]]) -> list[s
             if not ok:
                 missed.append(f"{glyph.name}/{name}")
     return missed
+
+
+def write_checks(work: Work, prepared: list) -> tuple[Callable, Callable, dict]:
+    """Compare pins in their pre-notification frame, including on linked layers."""
+    before = [anchor_points(layer) for _, layer, _ in work]
+    expected = []
+    linked = {}
+
+    def mutate() -> None:
+        for layer, steps in prepared:
+            write(layer, steps)
+            expected.append(links.capture(layer))
+
+    def read_back() -> list[str]:
+        missed = []
+        for item, old, snapshot in zip(work, before, expected, strict=True):
+            glyph, layer, _ = item
+            try:
+                dx = links.shift(snapshot, layer, EPSILON)
+            except ValueError as error:
+                missed.append(f"{glyph.name}: {error}")
+                continue
+            if snapshot and (
+                dx or snapshot.advance != getattr(layer, "advanceWidth", 0)
+            ):
+                linked[glyph.name] = snapshot.formulas
+            missed.extend(unstored([item], [old], dx=dx))
+        return missed
+
+    return mutate, read_back, linked
 
 
 def apply_work(work: Work, title: str, facts: history.AutoFacts) -> dict[str, Any]:
@@ -369,15 +404,7 @@ def apply_work(work: Work, title: str, facts: history.AutoFacts) -> dict[str, An
     layers = [layer for _, layer, _ in work]
     if not layers:
         return {"pending_updates": (), "pending_note": "", "anchors": 0, "layers": 0}
-    before = [anchor_points(layer) for layer in layers]
-
-    def mutate() -> None:
-        for layer, steps in prepared:
-            write(layer, steps)
-
-    def read_back() -> list[str]:
-        return unstored(work, before)
-
+    mutate, read_back, linked = write_checks(work, prepared)
     done = history.commit(
         title,
         layers,
@@ -390,6 +417,7 @@ def apply_work(work: Work, title: str, facts: history.AutoFacts) -> dict[str, An
     if done.mismatches:
         raise history.unstored_error(done.mismatches, "Check Preferences > Rounding.")
     return {
+        **({"linked": linked} if linked else {}),
         "pending_note": done.pending_note,
         "anchors": sum(len(steps) for _, steps in prepared),
         "layers": len(work),
@@ -424,4 +452,5 @@ __all__ = [
     "shown",
     "unstored",
     "write",
+    "write_checks",
 ]

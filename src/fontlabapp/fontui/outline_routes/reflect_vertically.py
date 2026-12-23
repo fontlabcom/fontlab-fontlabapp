@@ -201,6 +201,7 @@ class SelectionEditor(NodeEditor):
 class SelectionPanel(outline_panel.panel_type()):
     """Non-modal preview and one action over selected glyph master layers."""
 
+    MAY_CHANGE_X = False
     TITLE, KEY, ACTION, DONE, UNIT = TITLE, KEY, ACTION, DONE, "contour"
     HEADERS: tuple[str, ...] = ("Glyph · layer", "Selection", "Now", "After")
 

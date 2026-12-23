@@ -134,6 +134,7 @@ class ConversionEditor(writer.Editor):
 class ToolPanel(outline_panel.panel_type()):
     """Preview selected glyphs; apply one checked history action at a time."""
 
+    MAY_CHANGE_X = False
     TITLE, KEY, ACTION, DONE, UNIT = TITLE, KEY, "Apply", "Changed", "item"
     HEADERS: tuple[str, ...] = ("Glyph · master", "Item", "Now", "After")
     STRUCTURAL = False  # The planner applies its own cross-layer compatibility rule.

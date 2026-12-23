@@ -475,3 +475,24 @@ def test_polygon_points_when_upm_at_inclusive_bounds_then_accepted(upm):
 def test_polygon_points_when_upm_just_outside_bounds_then_refused(upm):
     with pytest.raises(ValueError, match="between 16 and 16384"):
         mod.polygon_points(upm, 5, 0.4, 0.2, 0)
+
+
+def test_draw_when_link_moves_polygon_then_success(panel, monkeypatch):
+    dialog, world, qt = panel
+    world.layer.metricsLeft = "=H"
+    world.glyph.name = "B"
+    monkeypatch.setattr(sys.modules[__name__], "Transform", qt.QtGui.QTransform)
+
+    def attach(shape):
+        world.layer.shapes.append(shape)
+        nodes = shape.contours[0].nodes()
+        dx = 268 - min(node.x for node in nodes)
+        for node in nodes:
+            node.x += dx
+        world.layer.advanceWidth += dx
+
+    world.layer.addShape = attach
+    click(dialog, qt, "Generate Preview and SVG")
+    assert "Linked sidebearings stay as they are: B." in dialog.status.text()
+    click(dialog, qt, "Draw in Current Layer")
+    assert "B keeps its linked sidebearings (=H)." in dialog.status.text()

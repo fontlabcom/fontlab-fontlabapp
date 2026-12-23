@@ -205,6 +205,7 @@ class ExtremesEditor(outline_writer.Editor):
 class AddExtremes(outline_panel.panel_type()):
     """Master scope and compatibility; one row per contour."""
 
+    MAY_CHANGE_X = False
     TITLE, KEY, ACTION, DONE, UNIT = (
         TITLE,
         KEY,

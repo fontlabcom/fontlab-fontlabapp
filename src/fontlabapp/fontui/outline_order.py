@@ -195,6 +195,8 @@ def start_changes(layer: Any, reference: Any | None) -> list[outline_writer.Chan
 class StartEditor(outline_writer.Editor):
     """Rotate the node list with FontLab's own flContour.setStartPoint."""
 
+    readback_tolerance = 0.01
+
     def __init__(self) -> None:
         self.before: dict[int, set[tuple[float, float]]] = {}
         self.advice: list[str] = []

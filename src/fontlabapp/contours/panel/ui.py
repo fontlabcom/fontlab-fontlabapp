@@ -19,6 +19,7 @@ import fontlabapp.contours.writer as outline_writer  # noqa: PLR0402 - the packa
 import fontlabapp.core.scripting as scripting  # noqa: PLR0402 - the package __getattr__ is native
 
 from fontlabapp import _native
+from fontlabapp.core import linked_metrics as links
 from fontlabapp.contours.panel.model import (
     ERROR_COLOR,
     MAX_ROWS,
@@ -42,6 +43,7 @@ class OutlinePanel(QtGui.QDialog):
     write. Apply stays off while any row is blocked.
     """
 
+    MAY_CHANGE_X = True
     TITLE = ""
     KEY = ""
     ACTION = "Apply"
@@ -220,6 +222,7 @@ class OutlinePanel(QtGui.QDialog):
             self.slot_error = repr(error)
             self.glyphs, self.facts = [], history.auto_facts(())
             self.refresh()
+            links.tooltip(self.status, ())
             self.status.setText(f"Error: {error}")
 
     def scan(self) -> None:
@@ -252,6 +255,10 @@ class OutlinePanel(QtGui.QDialog):
         names = ", ".join(g.name for g in self.glyphs[:8]) + (" …" if count > 8 else "")
         return f"{count} glyph{'s' if count != 1 else ''}: {names}"
 
+    def changes_x(self, edits: list[Any]) -> bool:
+        """Whether the planned operation can change horizontal bounds."""
+        return self.MAY_CHANGE_X
+
     def refresh(self) -> None:
         """Recompute the plan; fill the table; enable Apply only when it is safe."""
         self.subtitle.setText(self.intro())
@@ -276,7 +283,14 @@ class OutlinePanel(QtGui.QDialog):
                 problem = str(error)
         self.fill(plan)
         self.apply_button.setEnabled(bool(plan.work) and not problem)
-        self.status.setText(problem or self.summary(plan))
+        names = [
+            glyph.name
+            for glyph, layer, edits in plan.work
+            if links.formulas(layer) and self.changes_x(edits)
+        ]
+        links.tooltip(self.status, names if not problem else ())
+        note = "\n" + links.preview(names) if names else ""
+        self.status.setText(problem or self.summary(plan) + note)
         self.after_refresh()
 
     def after_refresh(self) -> None:
@@ -371,6 +385,7 @@ class OutlinePanel(QtGui.QDialog):
         except (ValueError, RuntimeError, TimeoutError) as error:
             self.slot_error = repr(error)
             self.refresh()
+            links.tooltip(self.status, ())
             self.status.setText(f"Error: {error}")
             return
         result["skipped"] = len(plan.refused) + len(plan.skipped)
@@ -379,6 +394,10 @@ class OutlinePanel(QtGui.QDialog):
         note = f" · {result['skipped']} skipped" if result["skipped"] else ""
         queued = result.get("pending_note", "")
         note += f" · {queued}" if queued else ""
+        linked = result.get("linked", {})
+        links.tooltip(self.status, linked)
+        if linked:
+            note += "\n" + links.result(linked)
         self.status.setText(
             f"{self.DONE} {outline_writer.plural(result['edits'], self.UNIT)} "
             f"on {outline_writer.plural(result['layers'], 'layer')}{note}"

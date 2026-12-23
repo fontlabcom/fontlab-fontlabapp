@@ -10,6 +10,9 @@ Rotate & reflect turns or mirrors the selected nodes or components.
 Use: Open a font, type glyph names or use the font selection, then press a
 Preview button to see the planned rows and a ghost outline, or the action
 button to write.
+On a glyph with linked sidebearings, preview a 90% scale. The preview names
+the glyph. After Apply, fontlabapp.core.linked_metrics checks that every node,
+anchor and component shares any horizontal shift caused by the link.
 Safety: Writes go to the explicit layer of the selected preview master (or every
 master), one named Undo step ("Transform Studio: ..."), and are read back; a
 change FontLab rounds away is reported as "Partly applied". Auto layers are

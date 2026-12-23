@@ -260,7 +260,7 @@ def fingerprint(entries: list[Any]) -> tuple:
 
 
 def live_fingerprint(package: Any, entries: list[Any]) -> tuple | None:
-    """Read the live metrics, refusing missing or replaced target layers."""
+    """Read the live metrics, refusing missing, replaced or newly linked layers."""
     rows = []
     for entry in entries:
         glyph = package.findName(entry.glyph.name)
@@ -269,7 +269,7 @@ def live_fingerprint(package: Any, entries: list[Any]) -> tuple | None:
             if glyph is None or glyph.isNull
             else metrics_panel.master_layers(glyph, [entry.master]).get(entry.master)
         )
-        if layer is None:
+        if layer is None or metrics_panel.has_metrics_link(layer):
             return None
         if layer is not entry.layer:
             native_id = getattr(layer, "id", None)

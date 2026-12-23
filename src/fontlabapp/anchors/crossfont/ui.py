@@ -6,6 +6,7 @@ import sys
 from typing import Any
 
 from fontlabapp.anchors.crossfont.controls import build, options, reset_layers
+from fontlabapp.core import linked_metrics as links
 from fontlabapp.core.signals.scope import Scope
 from fontlabapp.qt.properties import value
 
@@ -132,7 +133,11 @@ def panel_type(core: Any, gui: Any) -> type:
                 )
                 if not result["anchors"]:
                     summary = "Nothing to process! " + summary
+                linked = result.get("linked", {})
+                if linked:
+                    summary += "\n" + links.result(linked)
                 self.status.setText(summary)
+                links.tooltip(self.status, linked)
                 self.details.setPlainText("\n".join(lines))
                 self.details.setVisible(bool(lines))
             finally:

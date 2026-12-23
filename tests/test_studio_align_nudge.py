@@ -430,6 +430,16 @@ def test_overlap_tab_when_masters_then_each_italic_angle(ss):
     assert "no change" in ss.shell.status.text()
 
 
+def test_simplify_when_no_selection_then_explain_which_window_to_use(ss):
+    ss.pkg.add("B", lambda log: [NShape([square(log)], log=log)])
+    t = tab(ss, 3)
+    replace_text(t.glyphs_field, "B")
+    for action in ("Preview simplification", "Simplify"):
+        click(t, action)
+        assert "Select nodes in the Glyph window first." in ss.shell.status.text()
+    assert not ss.commits
+
+
 def test_simplify_tab_when_all_masters_then_preview_master_selection_drives(ss):
     t = tab(ss, 3)
     replace_text(t.glyphs_field, "A")

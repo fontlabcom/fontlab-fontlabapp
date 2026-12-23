@@ -4,6 +4,7 @@
 from importlib import import_module
 from typing import Any
 
+from fontlabapp.core import linked_metrics as links
 from fontlabapp.plugins import snapshot
 from fontlabapp.plugins.kinds import Services, guarded
 
@@ -64,17 +65,24 @@ class FilterHost:
             plan, result = apply_filter(plugin, values)
             if result is not None:
                 self.services.fontlab.UpdateActiveCanvas()
+            linked = result.get("linked", {}) if result else {}
+            links.tooltip(dialog.status, linked)
+            messages = []
             if plan.refused or plan.skipped:
                 details = "; ".join(
                     f"{label}: {change.new}"
                     for label, change in plan.rows
                     if change.edit is None and change.new
                 )
-                dialog.status.setText(
+                messages.append(
                     "Skipped: "
                     + ", ".join((*plan.refused, *plan.skipped))
                     + (f"\n{details}" if details else "")
                 )
+            if linked:
+                messages.append(links.result(linked))
+            if messages:
+                dialog.status.setText("\n".join(messages))
                 return
             close()
 

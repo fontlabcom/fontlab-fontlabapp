@@ -6,6 +6,7 @@ import sys
 from typing import Any
 
 from fontlabapp import _native
+from fontlabapp.core import linked_metrics as links
 from fontlabapp.core.edit_guards import append_note
 from fontlabapp.core.signals.scope import Scope
 from fontlabapp.qt.properties import value
@@ -98,17 +99,21 @@ def dialog_type(qt: Any = None) -> type:
             finally:
                 self._busy = False
             if not self._closed:
+                linked = result.get("linked", {})
+                links.tooltip(self.status, linked)
                 self.status.setText(
                     append_note(
                         f"Moved {result['nodes']} nodes across {result['occurrences']} occurrences; {result['undo_steps']} Undo steps.",
                         self.pending_disclosure,
                     )
+                    + ("\n" + links.result(linked) if linked else "")
                 )
 
         def failure(self, error: Exception) -> None:
             """Keep partial-write/Undo diagnosis visible; never report failed success."""
             self.slot_error = repr(error)
             if not self._dead and not self._ui_retired:
+                links.tooltip(self.status, ())
                 self.status.setText(
                     append_note("Error: " + str(error), self.pending_disclosure)
                 )

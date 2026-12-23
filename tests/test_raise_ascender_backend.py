@@ -323,3 +323,35 @@ def test_cli_partial_failure_prints_queue_warning_before_undo_diagnosis(
         backend.execute("10", False)
     assert capsys.readouterr().out.count("8537") == 1
     assert events.count("notify") == 1, "Do not continue after partial failure"
+
+
+@pytest.mark.parametrize("drift", ["", "anchor", "flags", "note"])
+def test_raise_when_link_repositions_layer_then_only_translation_allowed(
+    monkeypatch, drift
+):
+    backend, layer, events, _ = setup(monkeypatch, repeated=False)
+    layer.metricsLeft = "=H"
+    pin = layer.anchors[0]
+    pin.name, pin.point = "bottom", C.QPointF(90, 0)
+
+    def update():
+        nodes = layer.shapes[0].contours[0].nodes()
+        for node in nodes:
+            node.position = (node.position.x() + 10, node.position.y())
+        pin.point = C.QPointF(100, 1 if drift == "anchor" else 0)
+        layer.advanceWidth += 10
+        if drift == "flags":
+            nodes[0].nodeState = 0
+        if drift == "note":
+            layer.note = "unrelated edit"
+        return True
+
+    layer.update = update
+    if drift:
+        with pytest.raises(RuntimeError, match="Undo"):
+            backend.execute("10", False)
+    else:
+        result = backend.execute("10", False)
+        assert result["linked"] == {"A": ("=H",)}
+        assert layer.shapes[0].contours[0].nodes()[1].position == C.QPointF(14, 530)
+    assert events.count("notify") == 1

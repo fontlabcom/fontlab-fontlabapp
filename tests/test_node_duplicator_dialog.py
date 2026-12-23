@@ -59,3 +59,17 @@ def test_close_when_button_or_reject_then_owned_close_runs_and_flag_resets(show)
     assert closed == ["node-duplicator-result"] * 2, (
         "a closing dialog uses the native reject"
     )
+
+
+def test_show_result_when_multiple_links_then_show_glyphs_in_tooltip(show):
+    dialog, _ = show(
+        {
+            "no_selection_message": False,
+            "inserted": 2,
+            "skipped": [],
+            "linked": {"B": ("=H",), "E": ("=H",)},
+        }
+    )
+    label = dialog.findChild(QtWidgets.QLabel)
+    assert "2 glyphs keep their linked sidebearings." in label.text()
+    assert label.toolTip() == "B, E"

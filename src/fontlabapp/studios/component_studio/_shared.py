@@ -20,8 +20,8 @@ from typing import Any
 from PythonQt import QtGui
 
 import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
+from fontlabapp.core import linked_metrics as links
 from fontlabapp.core.scripting import component_studio_backends
-
 from fontlabapp.qt.help import set_help
 
 from .._kerning import NO_FONT, Tool
@@ -79,6 +79,20 @@ def fingerprint(plan: Any) -> tuple:
     return rows, work
 
 
+def linked_targets(editor: Any, work: list) -> dict[str, tuple[str, ...]]:
+    """Replacing a base can change the ink bounds even at the same offset."""
+    from .replace import ReplaceEditor
+
+    writer = backends().components
+    if isinstance(editor, writer.MoveEditor):
+        return writer.linked_offsets(work)
+    if isinstance(editor, ReplaceEditor):
+        return {
+            g.name: values for g, layer, _ in work if (values := links.formulas(layer))
+        }
+    return {}
+
+
 def write(tool: Tool, title: str, work: list, editor: Any) -> dict | None:
     """Write ``work`` with ``editor`` as ONE ``tool.shell.history`` step titled ``title``.
 
@@ -88,19 +102,20 @@ def write(tool: Tool, title: str, work: list, editor: Any) -> dict | None:
     status line says why); a read-back gap is reported with the shared
     ``unstored_error`` text.
     """
-    settle = backends().components.settle
+    writer = backends().components
     glyphs = list({glyph.name: glyph for glyph, _, _ in work}.values())
     layers = [layer for _, layer, _ in work]
     prepared = [(layer, editor.prepare(layer, edits)) for _, layer, edits in work]
     retain = [item for _, steps in prepared for item in editor.retain(steps)]
 
-    def mutate() -> None:
-        for layer, steps in prepared:
-            editor.write(layer, steps)
-            settle(layer)
-
+    linked = linked_targets(editor, work)
+    mutate, read_back = writer.write_checks(
+        editor,
+        prepared,
+        linked_geometry=bool(linked) or isinstance(editor, writer.MoveEditor),
+    )
     committed = tool.shell.history(title, glyphs, mutate, layers=layers, retain=retain,
-                                   read_back=lambda: editor.check(prepared))  # fmt: skip
+                                   read_back=read_back)  # fmt: skip
     if committed is None:
         return None
     return {
@@ -108,6 +123,7 @@ def write(tool: Tool, title: str, work: list, editor: Any) -> dict | None:
         "layers": len(work),
         "pending_note": committed.pending_note,
         "mismatches": list(committed.mismatches),
+        "linked": linked,
     }
 
 
@@ -312,6 +328,10 @@ class ComponentPanel(Panel):
         text = self.summary(plan)
         if len(plan.rows) > MAX_ROWS:
             text += f" · table shows the first {MAX_ROWS}"
+        if plan.work and (
+            note := links.preview(linked_targets(self.editor(), plan.work))
+        ):
+            text += "\n" + note
         return text
 
     def cells(self, change: Any) -> tuple[str, ...]:
@@ -376,8 +396,13 @@ class ComponentPanel(Panel):
                 text = f"{title}. {history.unstored_error(result['mismatches'])}"
             else:
                 text = f"{title}. {self.done_text(result, plan)}"
+                if note := links.result(result["linked"]):
+                    text += "\n" + note
             self.after_apply()
             self.tool.say(text)
+            links.tooltip(
+                self.tool.shell.status, () if result["mismatches"] else result["linked"]
+            )
             return True
 
         return bool(self.run(run))

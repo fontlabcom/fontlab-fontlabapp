@@ -131,6 +131,11 @@ class Layer:
         self.pkg.log.append(("layer changed", self.glyph, self.name))
 
     def update(self):
+        if getattr(self, "metricsLeft", ""):
+            shift = -min(shape.transform.dx() for shape in self.shapes)
+            for shape in self.shapes:
+                shape.transform.translate(shift, 0)
+            self.advanceWidth += shift
         return True
 
     def getMasterPosition(self):  # noqa: N802 - native API
@@ -632,6 +637,32 @@ def test_offsets_when_copied_then_one_step_on_target_layer(opened):
     assert app.tool.status.startswith(
         "Component Studio: copy component offsets Aacute. Moved 1 component on 1 layer"
     )
+
+
+def test_offsets_when_left_link_restores_all_components_then_show_kept_link(opened):
+    pkg = package()
+    pkg.layer("Aacute", "Regular").shapes[0].transform.translate(-40, 0)
+    target = pkg.layer("Aacute", "Bold")
+    target.metricsLeft = "=A"
+    app = opened(pkg, selection=("Aacute",))
+    panel = app.panels["Offsets"]
+    preview = panel.count.text()
+    assert panel.apply()
+    assert offsets(pkg, "Aacute", "Bold") == [("A", 0, 0), ("acute", 240, 600)]
+    assert "Aacute keeps its linked sidebearings (=A)." in app.tool.status
+    assert "Linked sidebearings stay as they are: Aacute." in preview
+
+
+def test_offsets_when_only_y_changes_then_no_link_preview(opened):
+    pkg = package()
+    target = pkg.layer("Aacute", "Bold")
+    target.metricsLeft = "=A"
+    target.shapes[1].transform.translate(-20, 0)
+    app = opened(pkg, selection=("Aacute",))
+    panel = app.panels["Offsets"]
+    assert "Linked sidebearings" not in panel.count.text()
+    assert panel.apply()
+    assert offsets(pkg, "Aacute", "Bold")[1] == ("acute", 200, 600)
 
 
 def test_offsets_when_scaled_or_no_target_then_ratio_or_refusal(opened):

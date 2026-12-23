@@ -368,3 +368,17 @@ def test_grouped_actions_preserve_each_preview_and_dispatch_to_visible_task(edit
     chooser.setCurrentIndex(0)
     assert shell.apply_button.isEnabled()
     assert editor.pkg.writes() == []
+
+
+def test_round_preview_when_linked_then_note_only_horizontal_extent_change(editor):
+    tab = editor.shell.operation_tabs[-1]
+    replace_text(tab.glyphs_field, "A")
+    layer = editor.pkg.layer("A", "Regular")
+    layer.metricsLeft = "=H"
+    node = layer.shapes[0].contours[0].nodes()[0]
+    node.y = 0.25
+    tab.preview_changes()
+    assert "Linked sidebearings" not in editor.shell.status.text()
+    node.x = -0.25
+    tab.preview_changes()
+    assert "Linked sidebearings stay as they are: A." in editor.shell.status.text()

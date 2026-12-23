@@ -25,6 +25,8 @@ import math
 from collections.abc import Iterable, Sequence
 from typing import NamedTuple
 
+from fontlabapp.core import linked_metrics as links
+
 Affine = tuple[float, float, float, float, float, float]
 IDENTITY: Affine = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
 EPS = 1e-9
@@ -70,6 +72,7 @@ class Layer(NamedTuple):
     advance: float = 0.0
     locked: bool = False
     body: bool = True  # False for mask and service layers
+    formulas: tuple[str, ...] = ()
 
 
 class Change(NamedTuple):
@@ -383,6 +386,12 @@ def verify(
     label: str, expected: Layer, actual: Layer, steps: Sequence[tuple]
 ) -> list[str]:
     """Read-back problems: nodes and anchors beyond 0.5 unit, transforms beyond 1e-6, wrong counts."""
+    if expected.formulas:
+        try:
+            links.shift(expected, actual, NODE_TOLERANCE, radial=True)
+        except ValueError as error:
+            return [f"{label}: {error}"]
+        return []
     problems = []
     touched = {step[1] for step in steps if step[0] in ("shape", "node", "remove")}
     for s in sorted(touched):

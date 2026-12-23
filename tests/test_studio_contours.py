@@ -166,6 +166,35 @@ def test_selection_changes_when_nodes_and_component_then_one_change_and_writes(
         c.check_selection(lay, [changes[0].edit])
 
 
+@pytest.mark.parametrize("scale", [1, 2])
+def test_selection_when_link_repositions_layer_then_only_common_horizontal_shift_passes(
+    monkeypatch, scale
+):
+    from _outline_fakes import T
+
+    contour = square([], x0=268, selected=(0, 1))
+    layer = layer_of(NShape([contour], transform=T(m11=scale), log=[]))
+    layer.metricsLeft = "=H"
+
+    monkeypatch.setitem(sys.modules, "PythonQt", SimpleNamespace(QtGui=None))
+    (change,) = c.selection_changes(layer, 2, lambda scale: (scale, 0, 0, 1, 0, 0))
+    c.write_selection([change.edit])
+    layer.update()
+    assert [node.x for node in contour.nodes()] == [268, 468, 418, 318]
+    c.check_selection(layer, [change.edit])
+    layer.metricsLeft = ""
+    with pytest.raises(RuntimeError):
+        c.check_selection(layer, [change.edit])
+    layer.metricsLeft = "=H"
+    contour.nodes()[2].x += 2
+    with pytest.raises(RuntimeError):
+        c.check_selection(layer, [change.edit])
+    contour.nodes()[2].x -= 2
+    contour.nodes()[0].y += 2
+    with pytest.raises(RuntimeError):
+        c.check_selection(layer, [change.edit])
+
+
 def test_selection_changes_when_nothing_or_identity_then_empty():
     log = []
     assert (

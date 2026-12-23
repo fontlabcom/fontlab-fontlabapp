@@ -187,6 +187,21 @@ def test_crossfont_copy_uses_chosen_source_and_notifies_actual_inactive_destinat
     assert h.b.lastModified == "same UTC stamp"
 
 
+def test_crossfont_copy_when_only_linked_destination_moves_then_accept(monkeypatch):
+    h = host(monkeypatch)
+    h.target.metricsWidth = "=H"
+
+    def notification(*args):
+        for pin in h.target.anchors:
+            pin.point = Point(pin.point.x() + 30, pin.point.y())
+        h.target.advanceWidth += 30
+
+    h.native.flItems = lambda: NS(notifyChangesApplied=notification)
+    result = api.Backend().copy(41, 42, "Regular", "Other", False, Options())
+    assert result["linked"] == {"a": ("=H",)}
+    assert h.source.anchors[0].point.x() == 25
+
+
 def test_crossfont_copy_when_title_given_then_destination_undo_named_by_caller(
     monkeypatch,
 ):

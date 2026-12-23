@@ -11,6 +11,7 @@ from typing import Any
 
 from fontlabapp.contours.nodes.duplicator._capture import check, node_record
 from fontlabapp.contours.nodes.duplicator._finish import notify, remove_owned
+from fontlabapp.core import linked_metrics as links
 from fontlabapp.core.edit_guards import require_history_scope
 
 
@@ -150,7 +151,14 @@ def representable(capture: Any, result: Any) -> None:
 
 
 def publish(
-    capture: Any, result: Any, staged: dict, native: Any, qt: Any, deadline: float
+    capture: Any,
+    result: Any,
+    staged: dict,
+    native: Any,
+    qt: Any,
+    deadline: float,
+    *,
+    linked: dict | None = None,
 ) -> tuple:
     """One Undo notification; roll back only exact new nodes if attachment fails."""
     changed = list(dict.fromkeys(o.layer for o in result.operations))
@@ -186,6 +194,23 @@ def publish(
                 raise ValueError(
                     "Native contour insertion changed node order/identity."
                 )
+        # Check planned local coordinates before links move the entire glyph.
+        if linked is not None:
+            for row in result.layers:
+                check(deadline)
+                if row.key not in changed:
+                    continue
+                layer = capture.bound[row.key][1]
+                target = links.capture(layer)
+                if target is None:
+                    continue
+                for index, path in enumerate(row.paths):
+                    contour = capture.native_nodes[row.key][("path", index)]
+                    for node, want in zip(contour.nodes(), path.nodes, strict=True):
+                        check(deadline)
+                        if (node.position.x(), node.position.y()) != (want.x, want.y):
+                            raise ValueError("A node changed during insertion.")
+                linked[row.key] = target
         for key in changed:
             glyph, layer = capture.bound[key]
             check(deadline)

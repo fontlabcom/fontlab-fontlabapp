@@ -46,6 +46,8 @@ from typing import Any
 
 import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
 
+from fontlabapp.core import linked_metrics
+
 #: The write list: (glyph, layer, edits) per edited layer. No auto layer.
 Work = list[tuple[Any, Any, list[Any]]]
 #: Units. Two values closer than this count as equal.
@@ -155,6 +157,41 @@ class Editor:
         return []
 
 
+def write_checks(
+    edit: Editor, prepared: list[tuple[Any, list[Any]]], *, linked_geometry: bool = True
+) -> tuple[Callable[[], None], Callable[[], list[str]]]:
+    """Check linked edits against the plan before settle, then verify the entire layer after it."""
+    linked = []
+    ordinary = []
+    missed = []
+
+    def mutate() -> None:
+        for layer, steps in prepared:
+            edit.write(layer, steps)
+            expected = linked_metrics.capture(layer) if linked_geometry else None
+            if expected is None:
+                ordinary.append((layer, steps))
+            else:
+                missed.extend(edit.check([(layer, steps)]))
+                linked.append((layer, steps, expected))
+            settle(layer)
+
+    def read_back() -> list[str]:
+        problems = missed + (edit.check(ordinary) if ordinary else [])
+        for layer, steps, expected in linked:
+            try:
+                dx = linked_metrics.shift(
+                    expected, layer, tolerance=getattr(edit, "readback_tolerance", 0.5)
+                )
+            except ValueError as error:
+                raise RuntimeError(f"{layer.name}: {error}") from error
+            if not dx and expected.advance == getattr(layer, "advanceWidth", 0):
+                problems.extend(edit.check([(layer, steps)]))
+        return problems
+
+    return mutate, read_back
+
+
 def apply_work(
     work: Work,
     title: str,
@@ -187,11 +224,7 @@ def apply_work(
     prepared = [(layer, edit.prepare(layer, edits)) for _, layer, edits in work]
     retain = [item for _, steps in prepared for item in edit.retain(steps)]
 
-    def mutate() -> None:
-        for layer, steps in prepared:
-            edit.write(layer, steps)
-            settle(layer)
-
+    mutate, read_back = write_checks(edit, prepared)
     done = history.commit(
         title,
         layers,
@@ -201,11 +234,17 @@ def apply_work(
         facts=facts,
         allow_bases=allow_bases,
         retain=retain,
-        read_back=lambda: edit.check(prepared),
+        read_back=read_back,
     )
     if done.mismatches:
         raise history.unstored_error(done.mismatches)
+    linked = {
+        glyph.name: formulas
+        for glyph, layer, _ in work
+        if (formulas := linked_metrics.formulas(layer))
+    }
     return {
+        **({"linked": linked} if linked else {}),
         "pending_note": done.pending_note,
         "edits": sum(len(edits) for _, _, edits in work),
         "layers": len(work),
@@ -227,4 +266,5 @@ __all__ = [
     "plural",
     "settle",
     "shown",
+    "write_checks",
 ]
