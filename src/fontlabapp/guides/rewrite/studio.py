@@ -11,6 +11,7 @@ from typing import Any
 import fontlabapp.guides.inspect.model as guides
 import fontlabapp.guides.rewrite.model as rewrite
 from fontlabapp.masters.background.mask import is_view
+from fontlabapp.masters.layers.writer import plural
 
 COPY = "Copy Guides Between Masters"
 EDIT = "Guide List Editor"
@@ -27,6 +28,7 @@ class Plan:
     message: str = ""
     blocked: str = ""
     default_master: str = ""
+    empty: str = ""
 
 
 def _copy(
@@ -35,6 +37,8 @@ def _copy(
     origin = glyph.findLayer(source)
     if origin is None or origin.isNull:
         return
+    if guides.glyph_guides(origin):
+        plan.empty = ""
     for master, layer in targets:
         label = f"{glyph.name} · {master}"
         if master == source:
@@ -102,11 +106,15 @@ def _grid(plan: Plan, glyph: Any, targets: list, wanted: list) -> None:
     for master, layer in targets:
         label = f"{glyph.name} · {master}"
         if layer.autoLayer:
-            plan.rows.append((label, "Automatic layer, skipped"))
+            plan.rows.append((label, "", "Automatic layer, skipped"))
             continue
         existing = {guides.guide_record(g) for g in guides.glyph_guides(layer)}
         add = [r for r in wanted if r not in existing]
-        plan.rows.append((label, f"Add {len(add)}, keep {len(wanted) - len(add)}"))
+        for record in wanted:
+            x, y, angle, name = record
+            plan.rows.append(
+                (label, name, "Keep" if record in existing else "Add", x, y, angle)
+            )
         if add:
             plan.jobs.append((glyph, layer, add))
 
@@ -128,10 +136,11 @@ def _perpendicular(package: Any, expected: tuple | None) -> Plan:
     facts = (source,)
     rows, messages = native.plan(source.nodes, source.components)
     label = f"{target.glyph.name} · {target.layer.name}"
-    plan = Plan(facts, [(label, "Add", x, y, degrees(a)) for x, y, a in rows])
+    if not rows:
+        raise ValueError("Open a glyph and select at least two nodes or a component.")
+    plan = Plan(facts, [(label, "", "Add", x, y, degrees(a)) for x, y, a in rows])
     plan.message = " ".join(messages)
-    if rows:
-        plan.jobs.append((target.glyph, target.layer, rows))
+    plan.jobs.append((target.glyph, target.layer, rows))
     if target.layer.autoLayer or guides.affected_auto_layers(
         source.dependencies, {target.glyph.name}
     ):
@@ -141,7 +150,7 @@ def _perpendicular(package: Any, expected: tuple | None) -> Plan:
     if expected is not None:
         _check(plan, expected)
         result = native.write(source, rows, deadline)
-        plan.message = f"Added {result['guides']} guides. {plan.message} {result['pending_note']}".strip()
+        plan.message = f"Added {plural(result['guides'], 'guide')}. {plan.message} {result['pending_note']}".strip()
     return plan
 
 
@@ -193,16 +202,15 @@ def run(
         )
     )
     planner = {COPY: _copy, CLEAR: _clear, GRID: _grid, EDIT: _edit}[action]
+    if action == COPY:
+        plan.empty = "This master has no guides."
     if action == GRID:
-        wanted = guides.grid(*options)
-        options = (wanted,)
+        options = (guides.grid(*options),)
     for glyph in glyphs[:1] if action == EDIT else glyphs:
         targets = guides.master_layers(glyph, masters)
         if any(is_view(layer) for _, layer in targets):
             raise ValueError("Choose a foreground layer to edit glyph guides.")
         planner(plan, glyph, targets, *options)
-    if action == GRID:
-        plan.rows.extend(("Grid", name, x, y, angle) for x, y, angle, name in wanted)
     blocked = guides.affected_auto_layers(source[0], {g.name for g, _, _ in plan.jobs})
     if blocked:
         plan.blocked = (
@@ -214,11 +222,11 @@ def run(
             action, rewrite.replace_guides
         )
         result = writer(package, plan.jobs, action)
-        plan.message = f"Updated guides on {result['layers']} layers."
+        plan.message = f"Updated guides on {plural(result['layers'], 'layer')}."
         if action == CLEAR:
-            plan.message = f"Removed {result['removed']} guides. {result['left']} could not be removed."
+            plan.message = f"Removed {plural(result['removed'], 'guide')}."
+            if result["left"]:
+                plan.message += f" {result['left']} could not be removed."
         elif action == GRID:
-            plan.message = (
-                f"Added {result['guides']} guides on {result['layers']} layers."
-            )
+            plan.message = f"Added {plural(result['guides'], 'guide')} on {plural(result['layers'], 'layer')}."
     return plan

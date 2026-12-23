@@ -206,9 +206,22 @@ def test_grid_skips_matches_and_refuses_automatic_dependants(studio):
     tab.scope.setCurrentIndex(1)
     assert shell.apply_button.isEnabled(), shell.status.text()
     assert [tab.table.item(i, 1).text() for i in (4, 5)] == ["Grid H 1", "Grid V 1"]
+    assert [tab.table.item(i, 0).text() for i in range(8)] == [
+        "A · Regular",
+        "A · Regular",
+        "A · Bold",
+        "A · Bold",
+        "B · Regular",
+        "B · Regular",
+        "B · Bold",
+        "B · Bold",
+    ]
+    assert tab.table.item(2, 2).text() == "Keep"
     studio.b.layers[1].autoLayer = True
     shell.preview_button.click()
     assert "automatic" in shell.status.text() and not shell.apply_button.isEnabled()
+    assert tab.table.item(6, 1).text() == ""
+    assert tab.table.item(6, 2).text() == "Automatic layer, skipped"
     studio.b.layers[1].autoLayer = False
     shell.preview_button.click()
     shell.apply_button.click()
@@ -284,3 +297,47 @@ def test_edit_retains_unmodified_native_precision_and_rejects_unknown_master(stu
     assert glyph_guides(layer)[0].centerPoint.x() == 12345.6789
     assert glyph_guides(layer)[1].name == "Cap height"
     assert missing_help(shell.widget) == []
+
+
+def test_copy_empty_source_edit_hint_and_layer_counts(studio):
+    shell = studio.shell
+    copy, edit = shell.children[:2]
+    assert shell.widget.width() >= 560
+    assert shell.status.text() == "2 layers will change."
+    assert copy.mode.y() < copy.table.y()
+    studio.selected.pop()
+    shell.refresh_button.click()
+    assert shell.status.text() == "1 layer will change."
+    studio.a.layers[0].removeGuides(True, True)
+    shell.refresh_button.click()
+    assert shell.status.text() == "Nothing to change."
+    assert copy.table.isHidden() and copy.empty.text() == "This master has no guides."
+    copy.mode.setCurrentIndex(1)
+    assert not copy.table.isHidden() and copy.table.item(0, 1).text() == "Remove"
+    shell.tabs.setCurrentIndex(1)
+    assert edit.table.isHidden() and "Add guide" in edit.empty.text()
+    edit.add_button.click()
+    assert not edit.table.isHidden() and edit.table.rowCount() == 1
+    edit.delete()
+    assert edit.table.isHidden() and not edit.empty.isHidden()
+
+
+def test_perpendicular_font_selection_explains_required_glyph_selection(
+    studio, monkeypatch
+):
+    from fontlabapp.guides.perpendicular import native
+
+    target = NS(layer=studio.a.layers[0], glyph=studio.a, package=studio.font)
+    snapshot = native.Snapshot(((7, "Regular", "font", 3),), (), (), (), target)
+    monkeypatch.setattr(native, "capture", lambda d: snapshot)
+    monkeypatch.setattr(native, "require_main_thread", lambda: None)
+    shell = studio.shell
+    shell.tabs.setCurrentIndex(2)
+    tab = shell.children[2]
+    assert [tab.kind.itemText(i) for i in range(2)] == ["Grid", "Perpendicular guides"]
+    tab.kind.setCurrentIndex(1)
+    assert (
+        shell.status.text()
+        == "Open a glyph and select at least two nodes or a component."
+    )
+    assert not shell.apply_button.isEnabled()

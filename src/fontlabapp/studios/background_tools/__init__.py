@@ -8,7 +8,7 @@ from fontlabapp.studios import TabSpec, register
 from fontlabapp.studios import tabs as registered
 
 APP = "Background Tools"
-TAB_TITLES = ("Copy to background", "Selection to all masters", "Transform")
+TAB_TITLES = ("Copy to background", "Selection to all glyphs", "Transform")
 
 
 def _build(shell: Any, index: int) -> Any:
@@ -32,6 +32,7 @@ def show(parent: Any = None, *, package: Any = None) -> Any:
 
     shell = app_shell(APP, tabs=registered(APP), parent=parent, package=package)
     try:
+        shell.widget.setMinimumWidth(560)
         shell.status.setTextFormat(QtCore.Qt.PlainText)
         shell.set_about(
             "Background Tools — FontLab App contributors. Apache-2.0.\n"

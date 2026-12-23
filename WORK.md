@@ -2,6 +2,18 @@
 this_file: WORK.md
 ---
 
+## 2026-12-23 — Issue 280, T15 fix round 1
+
+1. Both studios now place controls above results, followed by status and footer.
+2. Selection to all glyphs explains replacement for every editable glyph in the current master by default or all masters by choice.
+3. Preview counts use singular and plural forms. Background Tools reports each refusal once and restores the count on tab changes.
+4. Create offers Grid and Perpendicular guides. Grid rows identify the glyph, master, guide name, action and coordinates.
+5. Empty Copy and Edit tables show hints. Replace still lists removals when the source has no guides.
+6. Selection-only contexts explain how to open a glyph and select nodes, components or whole contours for the chosen action.
+7. Both windows have a 560 px minimum width and keep the shared studio text sizing.
+
+All 581 focused checks passed. Four additional offscreen Qt checks covered all nine tabs with a dark palette. Ruff and git diff --check passed. No live FontLab session or full suite ran in this round.
+
 ## 2026-12-23 — Issue 280, T15 Guide Studio and Background Tools
 
 Open either studio with `show()` from `fontlabapp.studios.guide_studio` or

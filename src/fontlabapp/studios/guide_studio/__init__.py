@@ -33,6 +33,7 @@ def show(parent: Any = None, *, package: Any = None) -> Any:
 
     shell = app_shell(APP, tabs=registered(APP), parent=parent, package=package)
     try:
+        shell.widget.setMinimumWidth(560)
         shell.status.setTextFormat(QtCore.Qt.PlainText)
         shell.set_about(
             "Guide Studio — FontLab App contributors. Apache-2.0.\n"

@@ -17,12 +17,13 @@ from fontlabapp.core.history import glyphs as history
 from fontlabapp.masters.background import mask, outline
 from fontlabapp.masters.background.model import skip_note
 from fontlabapp.masters.layers import selection
+from fontlabapp.masters.layers.writer import plural
 
 TITLE = "Selection To All Backgrounds"
 PLAN_SECONDS = 60.0
 WRITE_SECONDS = 120.0
 CHANGED = "The selection or the font changed. Refresh the preview first."
-SELECT = "Open a Glyph window and select whole contours first."
+SELECT = "Open a glyph in a Glyph window and select whole contours."
 
 
 class WrongWindow(ValueError):
@@ -49,12 +50,11 @@ class Plan:
     def summary(self) -> str:
         scope = "all masters" if self.all_masters else f"master '{self.rows[0].master}'"
         return (
-            f"Copy {self.contours} selected contour(s) of '{self.glyph}' "
+            f"Copy {plural(self.contours, 'selected contour')} of '{self.glyph}' "
             f"to every editable glyph in {scope}.\n"
-            f"Replace {self.replaced} background(s) and create "
-            f"{len(self.rows) - self.replaced}.\n"
-            + (skip_note(self.skipped) + "\n" if self.skipped else "")
-            + "Switch to the Font window, then press Replace backgrounds."
+            f"Replace {plural(self.replaced, 'background')} and create "
+            f"{len(self.rows) - self.replaced}."
+            + ("\n" + skip_note(self.skipped) if self.skipped else "")
         )
 
 
@@ -95,7 +95,9 @@ def _selected(layer: Any, chosen: dict | None) -> tuple[tuple, tuple]:
             (index, keep, len(contours), from_qtransform(shape.transform), geometry)
         )
     if not pieces:
-        raise ValueError("No fully selected contour. Select whole contours first.")
+        raise ValueError(
+            "Make sure at least one contour is fully selected in the Glyph window."
+        )
     return tuple(pieces), tuple(source)
 
 
@@ -205,7 +207,7 @@ def replace_backgrounds(shown: Plan, *, disclosure: dict | None = None) -> str:
     edit_guards.disclose(done, disclosure)
     if done.mismatches:
         raise history.unstored_error(done.mismatches, history.UNDO_HINT)
-    text = f"Set {len(current.rows)} background(s). Undo with Edit > Undo in the Font window."
+    text = f"Updated {plural(len(current.rows), 'background')}. Undo with Edit > Undo in the Font window."
     if current.skipped:
         text += " " + skip_note(current.skipped)
     return edit_guards.append_note(text, done)

@@ -9,6 +9,7 @@ from PythonQt import QtGui
 from fontlabapp.core import edit_guards, scripting
 from fontlabapp.fontui.lifecycle import Owned
 from fontlabapp.masters.background import broadcast, outline, transform
+from fontlabapp.masters.layers.writer import plural
 from fontlabapp.qt.compact import compact_layout, frameless
 from fontlabapp.qt.help import set_help
 from fontlabapp.qt.properties import value
@@ -27,11 +28,11 @@ class _Page(Owned):
             "Preview",
             "Review the affected backgrounds and any skipped layers before applying.",
         )
-        self.layout.addWidget(self.output, 1)
         self.row = compact_layout(QtGui.QHBoxLayout(), margin=0)
         self.layout.addLayout(self.row)
         self.controls()
         self.row.addStretch(1)
+        self.layout.addWidget(self.output, 1)
         shell.set_actions(
             self,
             refresh=self.preview,
@@ -56,7 +57,7 @@ class _Page(Owned):
 
     def invalidate(self, *args: Any) -> None:
         self.plan = None
-        self.output.setPlainText("Preview the changes before applying.")
+        self.output.clear()
         self.shell.set_status("Settings changed. Preview again.")
 
     def activate(self) -> None:
@@ -68,7 +69,7 @@ class _Page(Owned):
         if self.plan is None:
             self.preview()
         else:
-            self.shell.set_status("Review the preview or refresh the selection.")
+            self.shell.set_status(self.preview_status)
 
     def package(self) -> Any:
         package = self.shell.package()
@@ -80,15 +81,18 @@ class _Page(Owned):
         previous, self.plan = self.plan, None
         try:
             package = self.package()
-            plan, text = self.read(package, previous)
+            plan, text, count = self.read(package, previous)
             self.output.setPlainText(text)
             self.package_id = package.id
             self.plan = plan
-            self.shell.set_status(
-                "Review the preview." if plan is not None else "Nothing to change."
+            self.preview_status = (
+                f"{plural(count, 'layer')} will change."
+                if count
+                else "Nothing to change."
             )
+            self.shell.set_status(self.preview_status)
         except Exception as error:  # noqa: BLE001 - tab activation is a Qt signal
-            self.output.setPlainText(str(error))
+            self.output.clear()
             self.shell.set_status(str(error))
 
     def apply(self) -> None:
@@ -112,9 +116,11 @@ class _Page(Owned):
             TypeError,
             LookupError,
         ) as error:
-            message = str(error)
+            self.output.clear()
+            self.shell.set_status(str(error))
+            return
         self.output.setPlainText(message)
-        self.shell.set_status(message.partition("\n")[0][:140])
+        self.shell.set_status("")
 
     def close(self) -> None:
         self.plan = None
@@ -137,7 +143,7 @@ class Copy(_Page):
             "Replace removes existing background contours and components. Add keeps them.",
         )
 
-    def read(self, package: Any, previous: Any) -> tuple[Any, str]:
+    def read(self, package: Any, previous: Any) -> tuple[Any, str, int]:
         names = scripting.names_selected_names()
         if not names:
             raise ValueError("Select glyphs in the Font window, then press Refresh.")
@@ -148,22 +154,25 @@ class Copy(_Page):
         )
         rows = outline.plan(package, *options)
         count = sum(not row.note for row in rows)
-        lines = [f"Copy outlines to {count} background(s)."]
+        lines = []
         for row in rows:
             detail = (
                 row.note
-                or f"{row.outline} outline contours, background {outline.mask_cell(row)} → {row.mask_after}"
+                or f"{plural(row.outline, 'outline contour')}, background {outline.mask_cell(row)} → {row.mask_after}"
             )
             lines.append(f"{row.glyph.name} ({row.master}) — {detail}")
-        return ((*options, rows) if count else None), "\n".join(lines)
+        return ((*options, rows) if count else None), "\n".join(lines), count
 
     def write(self, package: Any, plan: Any) -> str:
         if scripting.names_selected_names() != plan[0]:
             raise ValueError("The selection changed. Press Refresh to preview again.")
         result = outline.apply(package, *plan)
-        text = f"Copied {result['contours']} contours to {result['layers']} backgrounds in {result['glyphs']} glyphs."
+        text = (
+            f"Copied {plural(result['contours'], 'contour')} to "
+            f"{plural(result['layers'], 'background')} in {plural(result['glyphs'], 'glyph')}."
+        )
         if result["created"]:
-            text += f" Created {result['created']} backgrounds."
+            text += f" Created {plural(result['created'], 'background')}."
         if result["mismatches"]:
             text += " Did not read back as planned: " + ", ".join(result["mismatches"])
         return edit_guards.append_note(text, result)
@@ -173,21 +182,23 @@ class Selection(_Page):
     """Keep the Glyph window preview available when switching to the Font window."""
 
     action = "Replace backgrounds"
-    help_text = "Replaces backgrounds across the font with copies of the selected contours. Switch to the Font window first."
+    help_text = (
+        "Replaces existing backgrounds with the selected contours for every editable glyph "
+        "in the current master by default. Choose All masters to replace them in every master. "
+        "Switch to the Font window before applying."
+    )
 
     def invalidate(self, *args: Any) -> None:
         self.preview()
 
     def controls(self) -> None:
-        self.masters(
-            "Replace backgrounds for every glyph in the font. All masters repeats this in every master, using the same selected contours."
-        )
+        self.masters(self.help_text)
 
-    def read(self, package: Any, previous: Any) -> tuple[Any, str]:
+    def read(self, package: Any, previous: Any) -> tuple[Any, str, int]:
         plan = broadcast.preview(
             previous, all_masters=bool(value(self.scope, "currentIndex"))
         )
-        return plan, "\n".join((plan.summary(), *plan.skipped[3:]))
+        return plan, "\n".join((plan.summary(), *plan.skipped[3:])), len(plan.rows)
 
     def write(self, package: Any, plan: Any) -> str:
         disclosure = {"pending_note": "", "pending_updates": ()}
@@ -230,11 +241,11 @@ class Transform(_Page):
         self.unit.setText("units" if index else "%")
         self.amount.setText("0" if index else "100")
 
-    def read(self, package: Any, previous: Any) -> tuple[Any, str]:
+    def read(self, package: Any, previous: Any) -> tuple[Any, str, int]:
         plan = transform.preview(
             value(self.mode, "currentText"), value(self.amount, "text")
         )
-        return plan, plan.summary()
+        return plan, plan.summary(), len(plan.targets)
 
     def write(self, package: Any, plan: Any) -> str:
         return transform.apply(plan)

@@ -46,13 +46,15 @@ def test_open_and_reopen_without_font_explains_every_tab(open_tools):
         shell = open_tools(lambda: None)
         assert [shell.tabs.tabText(i) for i in range(shell.tabs.count())] == [
             "Copy to background",
-            "Selection to all masters",
+            "Selection to all glyphs",
             "Transform",
             "About",
         ]
         for i in range(4):
             shell.tabs.setCurrentIndex(i)
-            assert shell.widget.width() >= shell.widget.minimumSizeHint().width()
+            assert shell.widget.width() >= max(
+                560, shell.widget.minimumSizeHint().width()
+            )
             assert missing_help(shell.widget) == []
             assert not shell.apply_button.isEnabled()
             if i < 3:
@@ -71,6 +73,9 @@ def test_copy_preview_and_apply_recheck_font(open_tools, host, monkeypatch):  # 
     shell.refresh_button.click()
     page = shell.children[0]
     assert "a (Regular)" in page.output.toPlainText()
+    assert shell.status.text() == "1 layer will change."
+    assert "(s)" not in page.output.toPlainText()
+    assert page.scope.y() < page.output.y()
     assert shell.apply_button.isEnabled()
     page.mode.setCurrentIndex(1)
     assert not shell.apply_button.isEnabled()
@@ -87,7 +92,8 @@ def test_copy_preview_and_apply_recheck_font(open_tools, host, monkeypatch):  # 
     package = host.package
     shell.preview_button.click()
     shell.apply_button.click()
-    assert "Copied 1" in page.output.toPlainText()
+    assert "Copied 1 contour to 1 background in 1 glyph." in page.output.toPlainText()
+    assert "Copied" not in shell.status.text()
     assert len(host.glyphs[0].findLayer("Regular").getMaskLayer(False).shapes) == 3
 
 
@@ -98,6 +104,17 @@ def test_selection_keeps_preview_only_for_wrong_window(open_tools, font, monkeyp
     shell.tabs.setCurrentIndex(1)
     page = shell.children[1]
     assert "Regular" in page.output.toPlainText()
+    assert shell.status.text() == "3 layers will change."
+    shell.tabs.setCurrentIndex(3)
+    shell.tabs.setCurrentIndex(1)
+    assert shell.status.text() == "3 layers will change."
+    assert "1 selected contour" in page.output.toPlainText()
+    assert "(s)" not in page.output.toPlainText()
+    for control in (page.scope, shell.apply_button):
+        help_text = control.statusTip().lower()
+        assert "every editable glyph" in help_text
+        assert "current master" in help_text and "all masters" in help_text
+        assert "replaces existing backgrounds" in help_text
     shell.apply_button.click()
     assert shell.apply_button.isEnabled() and "Font window" in shell.status.text()
     assert not changes
@@ -113,7 +130,9 @@ def test_transform_requires_preview_after_each_change(open_tools, monkeypatch):
     monkeypatch.setattr(scripting, "names_selected_names", list)
     writes = []
     monkeypatch.setattr(
-        transform, "preview", lambda action, text: NS(summary=lambda: action + text)
+        transform,
+        "preview",
+        lambda action, text: NS(summary=lambda: action + text, targets=("a",)),
     )
     monkeypatch.setattr(
         transform, "apply", lambda plan: writes.append(plan.summary()) or "Changed."
@@ -132,3 +151,28 @@ def test_transform_requires_preview_after_each_change(open_tools, monkeypatch):
     shell.preview_button.click()
     shell.apply_button.click()
     assert writes == ["Shift-10"] and not shell.apply_button.isEnabled()
+
+
+def test_selection_when_only_font_window_selected_then_one_instruction(
+    open_tools, font, monkeypatch  # noqa: F811
+):
+    _, editor, _ = font
+    editor.context = (7, "Regular", "font", 13)
+    monkeypatch.setattr(scripting, "names_selected_names", list)
+    shell = open_tools(lambda: editor.occurrences[0].package)
+    shell.tabs.setCurrentIndex(1)
+    assert (
+        shell.status.text()
+        == "Open a glyph in a Glyph window and select whole contours."
+    )
+    assert not shell.children[1].output.toPlainText()
+    assert not shell.apply_button.isEnabled()
+
+
+def test_copy_when_no_targets_then_reason_only_in_list(open_tools, host, monkeypatch):  # noqa: F811
+    host.glyphs[0].findLayer("Regular").isLocked = True
+    monkeypatch.setattr(scripting, "names_selected_names", lambda: ["a"])
+    shell = open_tools(lambda: host.package)
+    assert "locked" in shell.children[0].output.toPlainText()
+    assert shell.status.text() == "Nothing to change."
+    assert not shell.apply_button.isEnabled()

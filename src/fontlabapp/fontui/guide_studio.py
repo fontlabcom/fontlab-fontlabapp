@@ -26,13 +26,16 @@ class Tab(Owned):
         self.shell = shell
         self.controls()
         self.table = QtGui.QTableWidget(0, len(self.columns), self.widget)
-        self.table.setMinimumWidth(460)
         self.table.setHorizontalHeaderLabels(list(self.columns))
         self.table.verticalHeader().hide()
         self.table.setAlternatingRowColors(True)
         self.table.setSelectionBehavior(QtGui.QAbstractItemView.SelectRows)
         self.table.setSelectionMode(QtGui.QAbstractItemView.SingleSelection)
-        self.layout.insertWidget(0, frameless(self.table), 1)
+        self.layout.addWidget(frameless(self.table), 1)
+        self.empty = QtGui.QLabel(self.widget)
+        self.empty.setAlignment(QtCore.Qt.AlignCenter)
+        self.layout.addWidget(self.empty, 1)
+        self.empty.hide()
         if self.editing:
             self.connect(self.table.itemChanged, self.changed)
             help_text = "Edit X and Y in font units, angle in degrees or name for the first selected glyph. Each master will match its rows."
@@ -59,6 +62,11 @@ class Tab(Owned):
             SCOPE_HELP,
         )
         self.connect(self.scope.currentIndexChanged, self.preview)
+
+    def show_hint(self, text: str) -> None:
+        self.empty.setText(text)
+        self.empty.setVisible(bool(text))
+        self.table.setVisible(not text)
 
     def fill(self, rows: list) -> None:
         table = self.table
@@ -97,15 +105,20 @@ class Tab(Owned):
             plan = self.run()
             if not self.dirty:
                 self.fill(plan.rows)
+                self.show_hint("" if plan.rows else plan.empty)
             if plan.jobs and not plan.blocked:
                 self.accepted = plan.facts
-            message = (
-                plan.blocked
-                or f"{plan.message} Layers to change — {len(plan.jobs)}.".strip()
+            count = len(plan.jobs)
+            change = (
+                f"{model.plural(count, 'layer')} will change."
+                if count
+                else "Nothing to change."
             )
+            message = plan.blocked or f"{plan.message} {change}".strip()
         except Exception as error:  # noqa: BLE001 - contain native reads in Qt signals
             if not self.dirty:
                 self.table.setRowCount(0)
+                self.show_hint("")
             message = str(error)
         self.shell.set_status(message)
 
@@ -238,14 +251,14 @@ class Clear(Tab):
 class Create(Tab):
     action = "Add guides"
     help = "Adds the grid to the selected glyphs or perpendicular and centre guides to the first selected layer."
-    columns = ("Glyph · master", "Guides", "X", "Y", "Angle °")
+    columns = ("Glyph · master", "Guide name", "Action", "X", "Y", "Angle °")
 
     def controls(self) -> None:
         self.kind = row(
             self.widget,
             self.layout,
             "Create",
-            combo(self.widget, [model.GRID, model.PERP]),
+            combo(self.widget, ["Grid", "Perpendicular guides"]),
             "Add a grid to selected glyphs or use selected nodes and component centres on the first selected layer.",
         )
         super().controls()
@@ -297,6 +310,7 @@ class Edit(Tab):
     action = "Apply edits"
     help = "Updates the first selected glyph in each listed master. A master left with no rows loses all its glyph guides."
     columns = ("Master", "X", "Y", "Angle °", "Name")
+    start_hint = "Click Add guide to start the list."
     editing = True
     original = None
 
@@ -331,6 +345,7 @@ class Edit(Tab):
         line.addStretch(1)
 
     def changed(self, *args: Any) -> None:
+        self.show_hint("" if get(self.table.rowCount) else self.start_hint)
         self.dirty = True
         self.accepted = None
         self.scope.setEnabled(False)
@@ -374,4 +389,6 @@ class Edit(Tab):
             self.original = plan.facts[:-1]
             self.default_master = plan.default_master
             self.add_button.setEnabled(bool(self.default_master))
+            if self.default_master:
+                plan.empty = self.start_hint
         return plan

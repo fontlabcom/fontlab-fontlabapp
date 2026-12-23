@@ -152,6 +152,7 @@ def test_whole_contours_replace_backgrounds_in_current_master_in_one_step(font):
     assert b.preview(plan) == plan
     disclosure = {}
     status = b.replace_backgrounds(plan, disclosure=disclosure)
+    assert "Updated 2 backgrounds." in status
     assert "c (Regular) — locked" in status and disclosure["pending_updates"] == (90,)
     [(title, notified, deep)] = changes
     assert title == b.TITLE and deep
