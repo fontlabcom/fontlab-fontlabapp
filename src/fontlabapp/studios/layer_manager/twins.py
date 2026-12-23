@@ -447,6 +447,7 @@ class TwinsPanel(FactPlanTab):
                     metrics=options.metrics,
                     contours=options.contours,
                     components=options.components,
+                    anchors=options.anchors,
                 ),
             )
             for glyph, target, [(source, _)] in items

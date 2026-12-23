@@ -747,6 +747,52 @@ def test_pair_filter_uses_captured_rows_but_rechecks_before_export(
     assert panel.rows[-1] == ("A", "W", -10)
 
 
+def test_pair_when_another_font_has_same_value_then_refuse_preview(opened, monkeypatch):
+    app = opened("kerning_browser")
+    panel = app.panels["Pairs"]
+    other = package()
+    other.id += 1
+    monkeypatch.setattr(app.shell, "package", lambda: other)
+    panel.filter.setText("=W")
+    app.preview.calls.clear()
+    assert panel.grid.select("A", "Regular")
+    assert not app.preview.calls and "stale" in statuses(app)
+
+
+@pytest.mark.parametrize("by_side", [True, False])
+def test_pair_filters_read_only_on_selection_and_refuse_stale_preview(
+    opened, monkeypatch, by_side
+):
+    from _studio_qt import replace_text
+
+    app = opened("kerning_browser")
+    panel = app.panels["Pairs"]
+    assert panel.grid.select("A", "Regular")
+    app.preview.calls.clear()
+    calls = []
+    read = app.pkg.kerning
+
+    def counted(master):
+        calls.append(master)
+        return read(master)
+
+    monkeypatch.setattr(app.pkg, "kerning", counted)
+    app.pkg.values("Regular")["A", "W"] = -10
+    if by_side:
+        replace_text(panel.filter, "=W")
+    else:
+        replace_text(panel.grid.filter_box, "W")
+    assert not calls
+    assert panel.grid.select("A", "Regular")
+    assert not app.preview.calls and "stale" in statuses(app)
+    assert calls == ["Regular"]
+    assert not panel.grid.rows and not panel.export_button.isEnabled()
+    panel.refresh()
+    assert panel.grid.select("A", "Regular")
+    assert panel.grid.current_row().values == ("W", -10)
+    assert ("set_text", "/A/W") in app.preview.calls
+
+
 def test_browser_searches_delay_native_reads_and_disarm_old_results(
     opened, monkeypatch
 ):

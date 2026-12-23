@@ -21,6 +21,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Any
 
+from fontlabapp.core import linked_metrics as links
 from fontlabapp.core.scripting import (
     current_package,
     names_font_glyphs,
@@ -66,6 +67,66 @@ class Catalogue:
         for record in self.records:
             out.setdefault(record.name, record)
         return out
+
+
+def _shape_content(shape: Any) -> tuple:
+    data = shape.shapeData
+    if shape.isComponent:
+        body = (str(data.componentGlyph), str(data.componentLayer))
+    else:
+        body = tuple(
+            (
+                getattr(c, "closed", None),
+                getattr(c, "isTT", None),
+                getattr(c, "name", ""),
+                links._matrix(c),
+                tuple((n.x, n.y, n.nodeState & ~0x20, n.name) for n in c.nodes()),
+            )
+            for c in shape.contours
+        )
+    style = tuple(
+        getattr(shape, field, None)
+        for field in ("contentLocked", "excluded", "opacity", "pen", "brush")
+    )
+    return (
+        shape.id,
+        shape.name,
+        getattr(data, "id", None),
+        getattr(data, "name", ""),
+        data.note,
+        links._matrix(shape),
+        style,
+        bool(shape.isComponent),
+        body,
+    )
+
+
+def layer_content(
+    layer: Any,
+    *,
+    contours: bool = True,
+    components: bool = True,
+    anchors: bool = True,
+    metrics: bool = True,
+) -> tuple:
+    """Freeze just the content to copy or replace, ignoring node selection."""
+    shapes = tuple(
+        _shape_content(shape)
+        for shape in layer.shapes
+        if (components if shape.isComponent else contours)
+    )
+    pins = (
+        tuple(
+            (str(a.name), a.point.x(), a.point.y())
+            for a in getattr(layer, "anchors", ())
+        )
+        if anchors
+        else ()
+    )
+    widths = (
+        (layer.advanceWidth, links.formulas(layer, keep_slots=True)) if metrics else ()
+    )
+    return shapes, pins, widths
 
 
 def component_names(layer: Any) -> list[str]:

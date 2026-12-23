@@ -45,6 +45,7 @@ from fontlabapp.qt.help import set_help
 from .._kerning import ERRORS, NO_FONT
 from .._kerning_ui import button, check, get
 from .._kerning_ui import label as text_label
+from .._records import layer_content
 from . import _shared
 
 #: The original's module names, read by the verbatim functions below.
@@ -60,6 +61,7 @@ GLYPH_NAME = re.compile(r"^[A-Za-z_.][A-Za-z0-9_.-]*$")
 UNSAFE_TEXT = {"\x00": "NUL", "\xa0": "no-break space", " ": "line separator",
                " ": "paragraph separator"}  # fmt: skip
 LAYER_MISSING = "Target layer not found."
+STALE = "Recipes or target layers changed since Check. Press Check again."
 
 
 # ---------------------------------------------------------------- verbatim original
@@ -318,13 +320,29 @@ class BuildPanel(_shared.ComponentPanel):
             self.dumped.clear()
             self.dump_status.clear()
         self.relabel()
-        self.results, self.checked = [], False
+        self.results, self.checked, self._targets = [], False, ()
         self.show_results()
 
     def reloaded(self) -> None:
         """The Check button: re-read the font, then dry-run every line."""
         self.tool.reload()
         self.scan()
+
+    def _target_state(self, package: Any) -> tuple:
+        """Freeze only checked targets, including missing glyphs and layers."""
+        targets = []
+        for result in self.results:
+            if not result.ok:
+                continue
+            glyph = package.findName(result.target)
+            if glyph is None:
+                targets.append(None)
+                continue
+            layer = component_writer.layer_of(glyph, result.master)
+            targets.append(
+                (glyph.id,) if layer is None else (glyph.id, layer.id, layer_content(layer))
+            )
+        return tuple(targets)
 
     def scan(self) -> None:
         """Check button: bind to the current font, then dry-run every line."""
@@ -342,6 +360,7 @@ class BuildPanel(_shared.ComponentPanel):
                     self.facts,
                 ),
             )
+            self._targets = self._target_state(self.package)
             self.checked = True
         self.show_results()
 
@@ -351,7 +370,7 @@ class BuildPanel(_shared.ComponentPanel):
     def invalidate(self) -> None:
         if not self.ready:
             return
-        self.results, self.checked = [], False
+        self.results, self.checked, self._targets = [], False, ()
         self.show_results()
         self.count.setText("Recipes changed: press Check")
 
@@ -446,8 +465,13 @@ class BuildPanel(_shared.ComponentPanel):
                 raise ValueError("The font changed; press Check.")
             if not self.checked:
                 raise ValueError("Press Check before building recipes.")
+            self.require_masters(package)
             if preview_problem := self.preview_problem():
                 raise ValueError(preview_problem)
+            if self._target_state(package) != self._targets:
+                self.checked = False
+                self.show_results()
+                raise ValueError(STALE)
             ids = edit_guards.pending_updates()
             facts = history.scan_auto_facts(package)
             results = protect_locked(
@@ -468,7 +492,7 @@ class BuildPanel(_shared.ComponentPanel):
             if results != self.results:
                 self.results, self.checked = results, False
                 self.show_results()
-                raise ValueError("Recipes or target layers changed since Check; press Check.")
+                raise ValueError(STALE)
             if preview_problem := self.preview_problem():
                 raise ValueError(preview_problem)
             added = self.add_layers(package, results)
@@ -486,7 +510,7 @@ class BuildPanel(_shared.ComponentPanel):
                 built.append(
                     Result(result.target, result.master, result.recipe, ok, message)
                 )
-            self.results, self.checked = built, False
+            self.results, self.checked, self._targets = built, False, ()
             self.show_results()
             completed = [
                 r for r in built if r.ok and not r.message.startswith("new glyph:")

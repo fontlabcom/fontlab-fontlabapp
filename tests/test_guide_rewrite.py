@@ -50,6 +50,7 @@ def owned(monkeypatch):
 
     class Layer:
         autoLayer = False
+        isLocked = False
 
         def __init__(self, values):
             self.guidelines = values
@@ -228,6 +229,15 @@ def test_direct_auto_layer_refuses_before_preflight_and_history(owned):
     with pytest.raises(ValueError, match="automatic layers"):
         api.replace_guides(o.package, [(o.Glyph(), layer, [])])
     assert not o.events and len(layer.guidelines) == 1
+
+
+@pytest.mark.parametrize("writer", [api.clear, api.replace_guides])
+def test_direct_locked_layer_refuses_batch_before_history(owned, writer):
+    first, locked = [owned.Layer([owned.guide((0, 1, 0, "old"))]) for _ in range(2)]
+    locked.isLocked = True
+    with pytest.raises(ValueError, match="locked layers"):
+        writer(owned.package, [(owned.Glyph(), layer, []) for layer in (first, locked)])
+    assert not owned.events and len(first.guidelines) == len(locked.guidelines) == 1
 
 
 def test_partial_native_failure_still_records_one_undo_and_update(owned, monkeypatch):

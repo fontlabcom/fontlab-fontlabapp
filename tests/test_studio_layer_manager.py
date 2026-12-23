@@ -854,6 +854,39 @@ def test_twins_when_opened_then_copy_and_kept_rows_without_writing(opened):
     assert app.pkg.log == []
 
 
+@pytest.mark.parametrize("master", ["Regular", "Bold"])
+def test_twins_when_shape_replaced_after_preview_then_no_history(opened, master):
+    app = opened(selection=["A"])
+    panel = copy_mode(app, "Twins")
+    layer = app.pkg.layer("A", master)
+    layer.shapes[0] = Shape()
+    before = snapshot(app.pkg)
+    panel.press()
+    assert not app.history.calls and snapshot(app.pkg) == before
+    assert text(panel.status) == shared_stale()
+
+
+@pytest.mark.parametrize("field", ["contentLocked", "excluded", "opacity", "pen", "brush"])
+def test_twins_when_shape_style_changes_then_no_history(opened, field):
+    app = opened(selection=["A"])
+    panel = copy_mode(app, "Twins")
+    shape = app.pkg.layer("A", "Bold").shapes[0]
+    setattr(shape, field, True)
+    panel.press()
+    assert not app.history.calls and text(panel.status) == shared_stale()
+
+
+def test_twins_when_node_moves_in_place_then_no_history(opened):
+    pkg = package()
+    node = NS(x=42, y=50, name="", nodeState=1, getProperty=lambda key: None)
+    pkg.layer("A", "Bold").shapes[0].contours[0].nodes = lambda: [node]
+    app = opened(pkg, selection=["A"])
+    panel = copy_mode(app, "Twins")
+    node.x += 1
+    panel.press()
+    assert not app.history.calls and text(panel.status) == shared_stale()
+
+
 def test_twins_when_copied_then_one_step_retains_removed_components(
     opened, monkeypatch
 ):
@@ -1632,6 +1665,32 @@ def test_deliver_when_link_copied_then_allow_shift_but_verify_unicode(
         assert destination.layer("A", "Regular").advanceWidth == 615
         assert "A keeps its linked sidebearings (=H)." in text(panel.status)
         assert panel.status.toolTip() == "A"
+
+
+@pytest.mark.parametrize("change", ["unicode", "outlines", "width", "anchor", "destination"])
+def test_deliver_when_content_changed_then_no_creation_or_history(opened, change):
+    app, destination, made = deliver_app(opened, selection=("A",))
+    panel = deliver_mode(app, "Deliver glyphs")
+    app.active.package = destination
+    if change == "destination":
+        destination.add("A", {"Regular": dict(shapes=outline()), "Bold": {}})
+        panel.replace_box.setChecked(True)
+    panel.preview()
+    assert panel.apply_button.isEnabled()
+    layer = app.pkg.layer("A", "Regular")
+    if change == "unicode":
+        layer.glyph.unicode = 0x42
+    elif change == "outlines":
+        layer.shapes.clear()
+    elif change == "width":
+        layer.advanceWidth = 57
+    elif change == "anchor":
+        layer.anchors[0].point.setX(57)
+    else:
+        destination.layer("A", "Regular").shapes[0].shapeData.note = "keep"
+    panel.press()
+    assert not made and not app.history.calls
+    assert text(panel.status) == "The delivery changed; click Preview again."
 
 
 def test_deliver_when_same_font_stale_or_reloaded_then_original_refusals(opened):

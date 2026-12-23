@@ -542,6 +542,7 @@ class DeliverGlyphsPanel(Panel):
         copies = tuple(
             (
                 j["glyph_ids"],
+                tuple(j["unicodes"]),
                 tuple(j["metrics"].values()),
                 j["target_links"],
                 j["copies"],

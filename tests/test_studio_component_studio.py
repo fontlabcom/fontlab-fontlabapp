@@ -111,6 +111,7 @@ class Shape:
 
 class Layer:
     def __init__(self, pkg, glyph, master, shapes=(), *, auto=False, width=500):
+        self.id = next(Shape._ids)
         self.pkg, self.glyph, self.name = pkg, glyph, master
         self.advanceWidth, self.autoLayer, self.isNull = width, auto, False
         self.isLocked = self.isMaskLayer = self.isService = False
@@ -144,6 +145,7 @@ class Layer:
 
 class Glyph:
     def __init__(self, pkg, name, layers):
+        self.id = next(Shape._ids)
         self.pkg, self.name, self.isNull = pkg, name, False
         self._layers = {layer.name: layer for layer in layers}
 
@@ -1016,6 +1018,28 @@ def test_apply_when_font_changed_then_stale_refusal_and_no_write(opened):
     assert app.history.calls == []
 
 
+@pytest.mark.parametrize("tab", ["Decompose", "Build"])
+def test_all_masters_when_master_added_then_refuse_before_history(opened, tab):
+    app = opened(selection=("Aacute",))
+    panel = app.panels[tab]
+    panel.scope.setCurrentIndex(1)
+    if tab == "Build":
+        panel.reloaded()
+    assert panel.can_apply()
+    app.pkg.masters.append("Heavy")
+    added = {
+        "A": outline(2),
+        "acute": outline(),
+        "Aacute": comps(("A", (0, 0)), ("acute", (220, 640))),
+    }
+    for name, make in added.items():
+        glyph = app.pkg.findName(name)
+        glyph._layers["Heavy"] = Layer(app.pkg, name, "Heavy", make(app.pkg))
+    assert not panel.apply()
+    assert "masters changed" in app.tool.status
+    assert not app.history.calls and not app.pkg.log
+
+
 def test_apply_when_history_refuses_then_status_kept_and_nothing_written(opened):
     app = opened(
         selection=("Aacute",),
@@ -1417,6 +1441,49 @@ def test_build_when_target_layers_change_after_check_then_stale_result_refused(o
         for call in app.fontpr.calls
         if call[0] == "build_glyph"
     )
+
+
+@pytest.mark.parametrize("change", ["appeared", "glyph", "layer", "contours", "width"])
+def test_build_when_replacement_changed_then_refuse_before_builder(opened, change):
+    app = opened()
+    panel = app.panels["Build"]
+    panel.replace.setChecked(True)
+    if change != "appeared":
+        glyph = app.pkg.add("Aacute.alt", {"Regular": outline(3)})
+        layer = glyph.findLayer("Regular")
+    panel.reloaded()
+    assert panel.can_apply()
+    calls = builds(app)
+    if change == "appeared":
+        app.pkg.add("Aacute.alt", {"Regular": outline(3)})
+    elif change == "glyph":
+        glyph.id += 100
+    elif change == "layer":
+        layer.id += 100
+    elif change == "contours":
+        layer.shapes[0].contours.pop()
+    else:
+        layer.advanceWidth += 1
+    assert not panel.apply()
+    assert "target layers changed since Check" in app.tool.status
+    assert not panel.can_apply() and not app.history.calls
+    assert builds(app) == calls
+
+
+def test_build_when_replacement_wrappers_change_then_accept_same_ids(opened):
+    from copy import copy
+
+    app = opened()
+    panel = app.panels["Build"]
+    panel.replace.setChecked(True)
+    glyph = app.pkg.add("Aacute.alt", {"Regular": outline(3)})
+    panel.reloaded()
+    layer = copy(glyph.findLayer("Regular"))
+    layer.shapes = [copy(shape) for shape in layer.shapes]
+    app.pkg.glyphs[glyph.name] = copy(glyph)
+    app.pkg.glyphs[glyph.name]._layers = {"Regular": layer}
+    assert panel.apply()
+    assert not builds(app)[-1][1]["dry_run"]
 
 
 def test_build_when_existing_target_layer_locked_then_check_refuses(opened):

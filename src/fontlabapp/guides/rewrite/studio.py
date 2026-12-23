@@ -51,8 +51,9 @@ def _copy(
         label = f"{glyph.name} · {master}"
         if master == source:
             continue
-        if layer.autoLayer:
-            plan.rows.append((label, "Automatic layer, skipped"))
+        if layer.autoLayer or layer.isLocked:
+            reason = "Automatic" if layer.autoLayer else "Locked"
+            plan.rows.append((label, f"{reason} layer, skipped"))
             continue
         new = rewrite.target_records(origin, layer, replace, scale)
         if new is None:
@@ -70,16 +71,22 @@ def _copy(
 
 
 def _edit(plan: Plan, glyph: Any, targets: list, cells: tuple | None) -> None:
-    wanted = {master: [] for master, layer in targets if not layer.autoLayer}
+    wanted = {
+        master: []
+        for master, layer in targets
+        if not layer.autoLayer and not layer.isLocked
+    }
     plan.default_master = (
         plan.facts[1] if plan.facts[1] in wanted else next(iter(wanted), "")
     )
-    skipped = [master for master, layer in targets if layer.autoLayer]
+    skipped = [master for master, _ in targets if master not in wanted]
     plan.message = f"Glyph {glyph.name}."
     if skipped:
-        plan.message += " Automatic layers skipped — " + ", ".join(skipped)
+        plan.message += " Locked or automatic layers skipped — " + ", ".join(skipped)
     for index, row in enumerate(cells or ()):
         master, record = rewrite.parse_row(row, index)
+        if master in skipped:
+            raise ValueError(f"{master} is locked or automatic. Revert and try again.")
         if master not in wanted:
             raise ValueError(
                 f"Unknown master on row {index + 1}. Revert and try again."
@@ -203,8 +210,9 @@ def _preview(source: _Snapshot, action: str, masters: tuple, options: tuple) -> 
             remove = [r for r in records if rewrite.matches(r, *options)]
             if not remove:
                 continue
-            if auto:
-                plan.rows.append((label, "Automatic layer, skipped"))
+            if auto or locked:
+                reason = "Automatic" if auto else "Locked"
+                plan.rows.append((label, f"{reason} layer, skipped"))
                 continue
             plan.rows.extend((label, rewrite.direction_of(r), *r) for r in remove)
             plan.jobs.append((name, master, remove))
@@ -243,6 +251,7 @@ def _write(package: Any, action: str, plan: Plan, live: dict) -> None:
         if action == CLEAR:
             removed = set(records)
             records = [g for g in old if guides.guide_record(g) not in removed]
+            expected[name, master] = Counter(map(guides.guide_record, records))
         else:
             expected[name, master] = Counter(map(guides.guide_record, old)) + Counter(
                 records
@@ -250,12 +259,16 @@ def _write(package: Any, action: str, plan: Plan, live: dict) -> None:
         jobs.append((glyph, layer, records))
     if action == CLEAR:
         result = rewrite.clear(package, jobs, action)
+        _verify(package, expected)
         plan.message = f"Removed {plural(result['removed'], 'guide')}."
-        if result["left"]:
-            plan.message += f" {result['left']} could not be removed."
         return
     note = edit_guards.pending_note(edit_guards.pending_updates())
     result = guides.add_guides(package, jobs, action)
+    _verify(package, expected)
+    plan.message = f"Added {plural(result['guides'], 'guide')} on {plural(result['layers'], 'layer')}. {note}".strip()
+
+
+def _verify(package: Any, expected: dict) -> None:
     missed = []
     for (name, master), wanted in expected.items():
         try:
@@ -271,7 +284,6 @@ def _write(package: Any, action: str, plan: Plan, live: dict) -> None:
             + ", ".join(missed)
             + ". Some changes may remain. Use Edit > Undo and preview again."
         )
-    plan.message = f"Added {plural(result['guides'], 'guide')} on {plural(result['layers'], 'layer')}. {note}".strip()
 
 
 def _perpendicular(package: Any, expected: tuple | None) -> Plan:
@@ -287,6 +299,8 @@ def _perpendicular(package: Any, expected: tuple | None) -> Plan:
         raise ValueError(
             "Select a foreground layer. Embedded backgrounds have no guides of their own."
         )
+    if target.layer.isLocked:
+        raise ValueError(f"{target.glyph.name} · {target.layer.name} is locked.")
     # Snapshot equality compares plain facts while keeping the selected panel identity alive.
     facts = (source,)
     rows, messages = native.plan(source.nodes, source.components)
@@ -371,20 +385,28 @@ def run(
             widths,
             action,
             masters,
-            options,
         )
     )
     planner = {COPY: _copy, EDIT: _edit}[action]
     if action == COPY:
         plan.empty = "This master has no guides."
+    locked = []
     for glyph in glyphs[:1] if action == EDIT else glyphs:
         targets = guides.master_layers(glyph, masters)
         if any(is_view(layer) for _, layer in targets):
             raise ValueError("Choose a foreground layer to edit glyph guides.")
+        locked.extend(
+            (glyph.name, master) for master, layer in targets if layer.isLocked
+        )
         planner(plan, glyph, targets, *options)
+    plan.facts += (tuple(locked), options)
     _block_unsafe(plan, source[0], {g.name for g, _, _ in plan.jobs})
     if expected is not None:
         _check(plan, expected)
+        wanted = {
+            (g.name, layer.name): Counter(records) for g, layer, records in plan.jobs
+        }
         result = rewrite.replace_guides(package, plan.jobs, action)
+        _verify(package, wanted)
         plan.message = f"Updated guides on {plural(result['layers'], 'layer')}."
     return plan
