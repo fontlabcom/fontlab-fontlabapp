@@ -202,11 +202,9 @@ def test_selection_changes_when_nothing_or_identity_then_empty():
     )
     lay = layer_of(NShape([square(log, selected=(0,))], log=log))
     assert c.selection_changes(lay, 0, rotate) == []
-    locked = NShape(
-        component=True, selected=True, locked=True, box=(0, 0, 1, 1), log=log
-    )
-    with pytest.raises(ValueError, match="component"):
-        c.selection_changes(layer_of(locked), 90, rotate)
+    mark = NShape(component=True, selected=True, box=(0, 0, 1, 1), log=log)
+    with pytest.raises(ValueError, match="layer"):
+        c.selection_changes(layer_of(mark, locked=True), 90, rotate)
 
 
 # core.outline --------------------------------------------------------------------
@@ -258,3 +256,16 @@ def test_master_measures_when_record_then_metrics_and_stems_else_errors():
     broken = {"masters": [{"fontMaster": {"name": "Bold", "fontStemsH": [3]}}]}
     with pytest.raises(ValueError, match="stem list"):
         outline.master_measures(broken, "Bold")
+
+
+def test_locks_when_component_then_native_flag_is_ignored():
+    """FontLab reads contentLocked True for every component."""
+    from fontlabapp.contours import writer
+    from fontlabapp.core import sharing
+
+    mark, path = NShape(component=True), NShape([square([])])
+    assert mark.contentLocked and not sharing._content_locked(mark)
+    assert not writer._locked(layer_of(path, mark))
+    assert writer._locked(layer_of(path, mark, locked=True))
+    path.contentLocked = True
+    assert sharing._content_locked(path) and writer._locked(layer_of(path, mark))

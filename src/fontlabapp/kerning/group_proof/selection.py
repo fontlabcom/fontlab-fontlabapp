@@ -33,7 +33,7 @@ def _document(deadline: float) -> Any:
     panel = workspace.activeFontPanel
     if panel is not None:
         layers._require_selection_window(base[0])
-        return layers._Document((*base, "font", id(panel)), package, carriers=(panel,))
+        return layers._Document((*base, "font"), package, carriers=(panel,))
     canvas = workspace.getActiveCanvas()
     if canvas is None or canvas.isNull:
         raise ValueError(

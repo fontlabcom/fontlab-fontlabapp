@@ -288,6 +288,12 @@ class OutlinePanel(QtGui.QDialog):
             (item.glyph.name, item.layer.name): item.layer for item in views
         }
 
+    def _selected_layers(self) -> Any:
+        """The selection of the last Reload or Apply. A scan reads the whole font."""
+        if self._captured is None:
+            self._captured = layer_selection._outline_selection()
+        return self._captured
+
     def chosen_masters(self) -> list[str]:
         """Masters in scope: current or all."""
         layer_selection._require_foreground(layer_selection._editor_occurrences())
@@ -344,6 +350,7 @@ class OutlinePanel(QtGui.QDialog):
             self.facts = history.scan_auto_facts(self.package)
         self._backgrounds = None
         self._background_ids = None
+        self._captured = None
         self.on_reload()
         self.refresh()
 
@@ -490,6 +497,7 @@ class OutlinePanel(QtGui.QDialog):
         A refusal or a failed write shows in the status line. A failure after
         history started says "use Edit > Undo".
         """
+        self._captured = None
         try:
             package, glyphs = self.live_glyphs()
             outline_writer.require_safe()

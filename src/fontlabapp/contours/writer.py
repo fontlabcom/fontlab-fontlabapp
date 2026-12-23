@@ -55,7 +55,7 @@ from typing import Any
 
 import fontlabapp.core.history.glyphs as history  # noqa: PLR0402 - the package __getattr__ is native
 import fontlabapp.masters.layers.writer as layer_writer  # noqa: PLR0402 - the package __getattr__ is native
-from fontlabapp.core.sharing import element_shared, sharing_operation
+from fontlabapp.core.sharing import _locked_outline, element_shared, sharing_operation
 from fontlabapp.masters.layers.writer import (
     EPSILON,
     Change,
@@ -159,9 +159,7 @@ def held_back(planned: dict[str, tuple[Any, list[Change]]], chosen: list[str]) -
 
 
 def _locked(layer: Any) -> bool:
-    return getattr(layer, "isLocked", False) or any(
-        getattr(shape, "contentLocked", False) for shape in layer.shapes
-    )
+    return getattr(layer, "isLocked", False) or _locked_outline(layer)
 
 
 class _LockedLayer(Change):

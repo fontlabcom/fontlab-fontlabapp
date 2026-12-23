@@ -730,3 +730,13 @@ def test_standalone_apply_refuses_changed_drawing_even_with_same_row(env):
     panel.apply()
     assert not fld.history_events()
     assert node.x == 250 and "Preview again" in panel.status.text
+
+
+def test_drawing_when_only_node_selection_changes_then_equal():
+    """Finding R17-6: clicking a node after Preview is not a drawing change."""
+    node = NS(id=1, x=1, y=2, isOn=lambda: True, smooth=False, name="", selected=False, nodeState=0x1)
+    before = op._node(node)
+    node.selected, node.nodeState = True, 0x21
+    assert op._node(node) == before
+    node.nodeState = 0x8021
+    assert op._node(node) != before

@@ -32,6 +32,7 @@ Apache-2.0 declared in README.md; no separate LICENSE file. No code copied.
 import math
 from typing import Any
 
+from fontlabapp.core.sharing import _content_locked
 from fontlabapp.qt.help import set_help
 
 import fontlabapp.contours.affine as affine  # noqa: PLR0402
@@ -70,7 +71,7 @@ def slant_plan(
     if layer.isLocked:
         return [outline_writer.Change("layer", "", "locked layer, kept")]
     for shape in layer.shapes:
-        if shape.isComponent or shape.contentLocked or list(shape.includesList):
+        if shape.isComponent or _content_locked(shape) or list(shape.includesList):
             return [
                 outline_writer.Change(
                     "layer", "", "component, locked or linked outline, kept"

@@ -455,3 +455,24 @@ def test_raise_when_link_repositions_layer_then_only_translation_allowed(
         assert result["linked"] == {"A": ("=H",)}
         assert layer.shapes[0].contours[0].nodes()[1].position == C.QPointF(14, 530)
     assert events.count("notify") == 1
+
+
+def test_execute_when_selection_is_read_again_then_font_is_scanned_once(monkeypatch):
+    """Finding R17-3: rereads for each glyph must not scan the whole font again."""
+    from fontlabapp.core import scripting
+
+    backend, layer, events, doc = setup(monkeypatch)
+    scans = []
+    legacy = type("Font", (), {"__len__": lambda s: 1, "__getitem__": lambda s, n: NS(name="A")})()
+    fl = NS(fl=NS(font=legacy, Selected=lambda index: scans.append(index) or True))
+    monkeypatch.setattr(scripting, "_native", lambda name: fl)
+    monkeypatch.setattr(scripting, "current_package", lambda *a: doc.package)
+
+    def selected(all_layers, deadline):
+        names = scripting.names_font_window_selection(deadline=deadline)
+        return doc, tuple((layer.glyph, layer) for _ in names)
+
+    monkeypatch.setattr(api, "selected", selected)
+    assert backend.execute("10", False)["nodes"] == 1
+    assert events.count("notify") == 1 and scans == [0]
+    assert scripting._selection_reads is None

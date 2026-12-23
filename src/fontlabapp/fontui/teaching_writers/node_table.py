@@ -33,6 +33,7 @@ from threading import current_thread, main_thread
 from time import monotonic
 from typing import Any
 
+from fontlabapp.core.sharing import _content_locked
 from fontlabapp.core import linked_metrics as links
 
 TITLE = "Node Table"
@@ -124,7 +125,7 @@ def read_rows(layer: Any, deadline: float) -> tuple[NodeRow, ...]:
                 )
             )
             continue
-        if shape.contentLocked:
+        if _content_locked(shape):
             kept = kept or "locked shape"
         elif int(shape.id) not in editable_ids:
             kept = kept or (

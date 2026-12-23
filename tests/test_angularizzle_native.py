@@ -109,6 +109,17 @@ class Contour:
 
 
 class Shape:
+    _content_locked = False
+
+    @property
+    def contentLocked(self) -> bool:
+        """FontLab reads True for every component, whatever was stored."""
+        return self.isComponent or self._content_locked
+
+    @contentLocked.setter
+    def contentLocked(self, flag: bool) -> None:
+        self._content_locked = flag
+
     def __init__(self, contours=(), component=False):
         self.id, self._contours = identity(), list(contours)
         self.isComponent = component
@@ -1151,16 +1162,17 @@ def test_linked_reset_to_opening_origin_refused_before_history(host):
     assert not host.layer.events and not host.events
 
 
-def test_cancel_cannot_reset_a_locked_retained_component(host):
+def test_cancel_cannot_reset_a_component_on_a_locked_layer(host):
     session = linked_session(host)
     assert session.process("100", True)
     component = host.layer.shapes[1]
-    component.contentLocked = True
+    assert component.contentLocked  # native value for every component
+    host.layer.isLocked = True
     host.layer.events.clear()
     with pytest.raises(ValueError, match="locked"):
         session.cancel()
     assert component.transform.tx == 506 and not host.layer.events
-    component.contentLocked = False
+    host.layer.isLocked = False
     assert session.cancel()
 
 

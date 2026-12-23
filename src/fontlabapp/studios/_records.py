@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from fontlabapp.core import linked_metrics as links
+from fontlabapp.core.sharing import _locked_outline  # noqa: F401 - used by the studios
 from fontlabapp.core.scripting import (
     current_package,
     names_font_glyphs,
@@ -67,14 +68,6 @@ class Catalogue:
         for record in self.records:
             out.setdefault(record.name, record)
         return out
-
-
-def _locked_outline(layer: Any) -> bool:
-    """FontLab reports contentLocked even for ordinary unlocked components."""
-    return any(
-        not shape.isComponent and getattr(shape, "contentLocked", False)
-        for shape in layer.shapes
-    )
 
 
 def _node_state(node: Any) -> int | tuple:

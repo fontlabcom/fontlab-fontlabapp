@@ -12,6 +12,7 @@ from math import isfinite
 from time import monotonic
 from typing import Any
 
+from fontlabapp.core.sharing import _content_locked
 from fontlabapp import _native
 from fontlabapp.masters.layers.selection import (
     _geometry_view,
@@ -96,7 +97,7 @@ def read_layer(
             not reference_only
             and builder is not None
             and not builder.isNull
-            and not getattr(shape, "contentLocked", False)
+            and not _content_locked(shape)
         ):
             raise ValueError("Generated paths cannot be edited as stored nodes.")
         for contour in shape.contours:
@@ -338,7 +339,7 @@ def capture(
         if any(
             p < len(row.paths)
             and index < len(row.paths[p].nodes)
-            and getattr(handles[row.key][("owner", p)][0], "contentLocked", False)
+            and _content_locked(handles[row.key][("owner", p)][0])
             for p, index in indices.items()
         ):
             glyph, layer = bound[row.key]

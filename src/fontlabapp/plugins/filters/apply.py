@@ -7,6 +7,7 @@ from math import isfinite
 from types import SimpleNamespace
 from typing import Any
 
+from fontlabapp.core.sharing import _content_locked
 from fontlabapp import _native
 from fontlabapp.contours import writer as outline_writer
 from fontlabapp.plugins import snapshot
@@ -97,7 +98,7 @@ def _target_layer(layer: Any, state: tuple) -> SimpleNamespace:
         glyph=getattr(layer, "glyph", None),
         name=getattr(layer, "name", ""),
         locked=getattr(layer, "isLocked", False)
-        or any(getattr(shape, "contentLocked", False) for shape in shapes),
+        or any(_content_locked(shape) for shape in shapes),
     )
 
 

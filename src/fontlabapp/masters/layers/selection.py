@@ -112,9 +112,8 @@ def _document(deadline: float) -> _Document:
     panel = workspace.activeFontPanel
     if panel is not None:
         _require_selection_window(base[0])
-        # Retain the wrapper so the PythonQt wrapper cache cannot release/reuse
-        # it mid-session. Actual wrapper reuse is an explicit native gate.
-        return _Document((*base, "font", id(panel)), package, carriers=(panel,))
+        # No id(panel): FontLab can give a new Python wrapper on every read.
+        return _Document((*base, "font"), package, carriers=(panel,))
     canvas = workspace.getActiveCanvas()
     if canvas is None or canvas.isNull:
         raise ValueError("Activate a Glyph window before reading editor layers.")
@@ -250,6 +249,7 @@ def _outline_reference(info: Any) -> Any:
             and (
                 layer.autoLayer
                 or layer.isLocked
+                # Permission to read, not a lock test: components count here too.
                 or any(s.contentLocked for s in layer.shapes)
             )
         ):
