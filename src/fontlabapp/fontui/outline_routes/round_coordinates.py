@@ -281,7 +281,7 @@ class RoundCoordinates(outline_panel.panel_type()):
             rows = round_changes(layer, grid, offsets, anchors)
             if not any(row.edit and row.edit[0] == "offset" for row in rows):
                 return rows
-            attached = scripting.attached_component_ids(self.package, glyph, layer)
+            attached = scripting._anchored_component_ids(self.package, glyph, layer)
             if not attached:
                 return rows
             return [

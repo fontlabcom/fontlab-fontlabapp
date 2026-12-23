@@ -969,6 +969,29 @@ def attached_component_ids(package: Any, glyph: Any, layer: Any) -> set[int]:
     return attached
 
 
+def _is_mark(layer: Any) -> bool:
+    """Whether a base layer has a mark anchor such as ``_top``."""
+    return any(str(anchor.name).startswith("_") for anchor in layer.anchors)
+
+
+def _anchored_component_ids(package: Any, glyph: Any, layer: Any) -> set[int]:
+    """Attached components and marks: FontLab places both by anchors.
+
+    FontLab does not flag a lone mark (``ringcomb`` in ``ring``) as attached,
+    but re-places it in dependent glyphs, and Undo does not restore those.
+    """
+    found = attached_component_ids(package, glyph, layer)
+    for shape in layer.shapes:
+        if not shape.isComponent or shape.id in found:
+            continue
+        base = package.findName(str(shape.shapeData.componentGlyph))
+        if base is None or base.isNull:
+            continue
+        if any(str(b.name) == str(layer.name) and _is_mark(b) for b in base.layers):
+            found.add(shape.id)
+    return found
+
+
 def _composite_note(package: Any, glyph: Any, layer: Any, names: Any) -> str:
     """Why a whole-layer transform must leave a composite alone, or "".
 
@@ -994,7 +1017,7 @@ def _composite_note(package: Any, glyph: Any, layer: Any, names: Any) -> str:
             continue
         for other in base.layers:
             if str(other.name) == str(layer.name):
-                if any(str(anchor.name).startswith("_") for anchor in other.anchors):
+                if _is_mark(other):
                     return f"uses the mark {name}, which FontLab places by anchors, kept"
                 todo += [str(s.shapeData.componentGlyph) for s in other.shapes if s.isComponent]
     # Last, because it exports the whole glyph.

@@ -1145,6 +1145,28 @@ def test_transform_when_base_is_selected_too_then_composite_is_not_transformed_t
         assert row.steps and not row.note
 
 
+def test_anchored_components_when_base_is_a_mark_then_listed_with_attached(monkeypatch):
+    from fontlabapp.core import scripting
+
+    s = studio()
+    pkg = s.shell.pkg
+    pkg.add("ringcomb", lambda log: ([NShape([square(log)], log=log)], [("_top", 50, 90)]))
+    pkg.add("X", lambda log: [NShape(component=True, box=(0, 0, 10, 10), log=log, base=b) for b in ("ringcomb", "H", "H")])
+    layer = pkg.layer("X")
+    for number, shape in enumerate(layer.shapes, 1):
+        shape.id = number
+    monkeypatch.setattr(scripting, "attached_component_ids", lambda *_: {3})
+    assert scripting._anchored_component_ids(pkg, pkg.findName("X"), layer) == {1, 3}
+
+
+@pytest.mark.parametrize(("matrix", "problems"), [((0, 1, -1, 0, 51, 20), 0), ((0, 1, -1, 0, 52, 20), 1), ((0, 1, -0.9, 0, 51, 20), 1)])
+def test_verify_when_fontlab_rounds_component_offset_then_only_rounding_passes(matrix, problems):
+    g = _geo()
+    want = g.Layer(shapes=(g.Shape(matrix=(0, 1, -1, 0, 50.6, 20.3), component=True),))
+    got = g.Layer(shapes=(g.Shape(matrix=matrix, component=True),))
+    assert len(g.verify("A", want, got, [("shape", 0, want.shapes[0].matrix, False)])) == problems
+
+
 def test_plan_when_tool_edits_only_nodes_then_composite_rule_does_not_apply():
     """Nudge and Simplify share plan() and edit the glyph's own nodes only."""
     s = studio()

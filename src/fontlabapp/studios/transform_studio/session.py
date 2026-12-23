@@ -87,7 +87,7 @@ def _movable_selection(
     package: Any, glyph: Any, layer: Any, snap: geometry.Layer
 ) -> tuple[geometry.Layer, tuple[tuple[int, int], ...]]:
     """Exclude attached components before computing the selection bounds."""
-    attached = scripting.attached_component_ids(package, glyph, layer)
+    attached = scripting._anchored_component_ids(package, glyph, layer)
     if not attached:
         return snap, ()
     shapes = list(snap.shapes)

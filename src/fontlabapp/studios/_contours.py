@@ -124,7 +124,9 @@ def check_moves(
             )
     for shape, matrix in placed:
         now = matrix_of(shape.transform)
-        if any(abs(a - b) > 1e-6 for a, b in zip(now, matrix, strict=True)):
+        # FontLab rounds component offsets to whole units.
+        near = (1e-6,) * 4 + (0.5 + 1e-6,) * 2
+        if any(abs(a - b) > e for a, b, e in zip(now, matrix, near, strict=True)):
             raise RuntimeError(f"Component placement differs. {UNDO_HINT}")
 
 

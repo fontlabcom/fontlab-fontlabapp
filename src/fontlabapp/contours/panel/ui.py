@@ -220,7 +220,7 @@ class OutlinePanel(QtGui.QDialog):
         selected = [s for s in layer.shapes if s.isComponent and s.selected]
         if not selected:
             return operation(layer, *args)
-        attached = scripting.attached_component_ids(self.package, glyph, layer)
+        attached = scripting._anchored_component_ids(self.package, glyph, layer)
         notes = [
             outline_writer.Change(
                 str(shape.shapeData.componentGlyph),
