@@ -242,7 +242,7 @@ def coverage_subtitle(codes: dict, rows: Sequence[tuple]) -> str:
     touched = sum(1 for r in rows if r[3])
     return (
         f"{len(codes)} code points in {touched} blocks; {full} complete. "
-        "Click a block to preview it; use Select block glyphs in Font window to select its glyphs."
+        "Choose a block to preview its glyphs."
     )
 
 
@@ -261,7 +261,7 @@ SPACE_NAMES = frozenset(
     {".notdef", ".null", "nbspace", "space", "CR", "nonmarkingreturn"}
 )
 SPACE_CATEGORIES = frozenset({"Zs", "Zl", "Zp", "Cc", "Cf"})
-HIDE_SPACES = "Hide space-like glyphs (empty on purpose)"
+HIDE_SPACES = "Hide spaces and controls"
 
 
 def is_whitespace(name: str, codes: Iterable[int]) -> bool:
@@ -290,7 +290,7 @@ def empty_subtitle(
 ) -> str:
     partial = sum(1 for _, empty in rows if len(empty) < len(masters))
     return (
-        f"{len(rows)} glyph{'s' if len(rows) != 1 else ''} without outlines on at least one of "
+        f"{len(rows)} glyph{'s' if len(rows) != 1 else ''} without contours on at least one of "
         f"{len(masters)} masters; {partial} only on some (likely mistakes)."
     )
 

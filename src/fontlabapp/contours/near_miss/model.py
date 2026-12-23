@@ -200,10 +200,7 @@ def render(rows: tuple[Glyph, ...]) -> str:
         raise ValueError("Select glyphs before running Close But No Cigar.")
     deadline = monotonic() + 2.0
     hits = findings(rows, deadline)
-    lines = [
-        f"Close But No Cigar — {len(rows)} selected glyph occurrences",
-        "First layer only; associated-master stems and metrics. No font changes.",
-    ]
+    lines = []
     for hit in hits:
         if monotonic() >= deadline:
             raise TimeoutError("Near-miss rendering expired; no partial report.")
@@ -211,6 +208,7 @@ def render(rows: tuple[Glyph, ...]) -> str:
             f"{hit.glyph} / {hit.layer} / {hit.master} — path {hit.path + 1}, {'node' if hit.kind.startswith('node') else 'segment'} {hit.index + 1}: {hit.kind}: {hit.actual} → {hit.target}?"
         )
     lines.append(f"{len(hits)} near misses." if hits else "No near misses.")
+    lines.append(f"Glyphs checked: {len(rows)}. Repeated glyphs count separately.")
     if monotonic() >= deadline:
         raise TimeoutError("Near-miss rendering expired; no partial report.")
     return "\n".join(lines)

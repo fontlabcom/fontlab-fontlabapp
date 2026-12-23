@@ -7,6 +7,7 @@ from time import monotonic
 from fontlabapp import _native
 import fontlabapp.proof.crossfont.model as model
 import fontlabapp.proof.crossfont.native as native
+from fontlabapp.qt.help import set_help
 from fontlabapp.core.completion import install
 from fontlabapp.core.scripting import close_script_dialog, show_script_dialog
 from fontlabapp.proof.text_holder.editor import editor_type, literal_text
@@ -37,9 +38,7 @@ def dialog_type(composites: bool, qt: Any = None) -> type:
             self._completion_lifetime.on_destroyed.append(self.retire)
             try:
                 self.setWindowTitle(
-                    "Report Composite Differences"
-                    if composites
-                    else "Report Glyph Set Differences"
+                    "Component Differences" if composites else "Glyph Set Differences"
                 )
                 self.setWindowFlags(
                     core.Qt.Window
@@ -49,18 +48,35 @@ def dialog_type(composites: bool, qt: Any = None) -> type:
                     | core.Qt.WindowMinimizeButtonHint
                 )
                 self.setModal(False)
-                self.resize(720, 480)
+                self.resize(560, 400)
                 root = gui.QVBoxLayout(self)
                 self.output = Output(self)
                 self.output.setReadOnly(True)
                 root.addWidget(self.output)
                 footer = gui.QHBoxLayout()
                 self.status = gui.QLabel()
+                self.status.setTextFormat(core.Qt.PlainText)
                 self.status.setWordWrap(True)
                 self.refresh_button = gui.QPushButton("Refresh")
                 self.close_button = gui.QPushButton("Close")
-                for widget in (self.status, self.refresh_button, self.close_button):
-                    footer.addWidget(widget)
+                footer.addWidget(self.refresh_button)
+                footer.addWidget(self.status, 1)
+                footer.addWidget(self.close_button)
+                help_text = model.COMPOSITES_HELP if composites else model.SETS_HELP
+                set_help(
+                    self.output, "Components" if composites else "Glyph sets", help_text
+                )
+                set_help(
+                    self.refresh_button,
+                    "Refresh",
+                    "Compares the open fonts again, using the current font as the reference.",
+                )
+                set_help(
+                    self.close_button,
+                    "Close",
+                    "Closes the comparison and leaves the fonts open.",
+                )
+                self.output.setFocus()
                 root.addLayout(footer)
                 for signal, slot in (
                     (self.refresh_button.clicked, lambda *args: self.refresh()),
@@ -94,7 +110,7 @@ def dialog_type(composites: bool, qt: Any = None) -> type:
             try:
                 deadline = monotonic() + 3.5
                 snapshot = native.capture(composites=composites, deadline=deadline)
-                text = render(snapshot, deadline=deadline)
+                text = render(snapshot, deadline=deadline, readable=True)
                 if self._closed:
                     return
                 self.output.setPlainText(text)

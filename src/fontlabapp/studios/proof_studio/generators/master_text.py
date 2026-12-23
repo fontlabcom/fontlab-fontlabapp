@@ -8,7 +8,7 @@ workflow. Same inputs: comma-separated custom text, Stacked (0) or
 Side-by-side (1, default), Characters or Named tokens, presets from a local
 ``MasterBlaster-presets.txt`` in the working directory or the four original
 fallback lists, and Load presets from an absolute path. Open prefers nonempty
-custom text, then the chosen preset; "Open chosen preset" runs that preset
+custom text, then the chosen preset; "Open preset" runs that preset
 whatever the custom text (the original double-click); both save the
 custom field afterwards, as the original does when it is readable. ``analyze`` builds the
 preview (one part per master, on that master's layer) and the exact text;
@@ -17,6 +17,7 @@ Open captures the font afresh, opens one new comparison tab through
 in QSettings ("FontLabScriptmix", "MasterTextComparison"), as the original.
 """
 
+from os.path import exists
 from pathlib import Path
 from time import monotonic
 from typing import Any
@@ -69,8 +70,8 @@ def make(mode: str, options: Options) -> Proof:
         labels=facts.masters,
         previews=tuple(run for _ in facts.masters),
         layers=facts.masters,
-        note=f"{len(result.words)} words × {len(facts.masters)} masters; "
-        f"{len(result.dropped)} unavailable occurrences and {len(result.empty_words)} empty words omitted.",
+        note=f"Words: {len(result.words)}. Masters: {len(facts.masters)}. "
+        f"Skipped glyphs: {len(result.dropped)}. Empty words: {len(result.empty_words)}.",
     )
 
 
@@ -85,8 +86,13 @@ def load(settings: Any, *, directory: Path | None = None) -> Outcome:
         status = f"{error} "
     folder = mt.settings.presets_directory(directory)
     presets = mt.settings.load_presets(folder)
+    note = "Using presets from the file below."
+    if presets.lines is mt.settings.FALLBACKS:
+        note = "Using four built-in presets."
+        if exists(folder / PRESET_FILE):
+            note += " " + presets.notice
     return Outcome(
-        status + presets.notice,
+        status + note,
         values={
             "custom": custom,
             "layout": layout,
@@ -102,7 +108,7 @@ def load_file(context: Context) -> Outcome:
     """Replace the presets with the lines of the absolute preset file."""
     lines = _mt().settings.read_presets(str(context.values.get("preset_file", "")))
     return Outcome(
-        f"{len(lines)} presets loaded; UTF-8 BOM and newlines normalized.",
+        f"{len(lines)} presets loaded.",
         values={"presets": lines, "preset": 0},
         items={"preset": (NONE, *lines)},
     )
@@ -136,8 +142,8 @@ def _open(
         check=check,
     )
     return (
-        f"Opened comparison; omitted {len(result.dropped)} unavailable occurrences and "
-        f"{len(result.empty_words)} empty words. First font-order encoded aliases used."
+        f"Opened comparison. Skipped glyphs: {len(result.dropped)}. "
+        f"Empty words: {len(result.empty_words)}. For shared Unicode values, the first glyph in font order is used."
     )
 
 
@@ -159,10 +165,12 @@ GENERATOR = Generator(
     order=20,
     choices=(
         ("Characters", "characters"),
-        ("Named tokens: /glyphname (one following space is syntax)", "names"),
+        ("Glyph names", "names"),
     ),
     scripts={"characters": "Master Text Comparison", "names": "Master Text Comparison"},
     make=make,
+    choice_help="Reads characters or glyph names such as /A.alt. In glyph names mode, one space after a name ends the name and is omitted.",
+    open_help="Opens the custom text or, if empty, the preset across all masters in one Glyph tab. The custom text and arrangement are then saved.",
     open=None,
     open_current=open_current,
     uses_font=True,
@@ -171,17 +179,45 @@ GENERATOR = Generator(
     fields=(
         Field(
             "custom",
-            "Comma-separated text (unavailable characters are omitted)",
+            "Custom text",
             "text",
+            help="Separate words with commas. This text takes priority over the preset. Characters missing from the font are omitted.",
         ),
-        Field("layout", "Arrangement", "combo", 1, items=LAYOUTS),
-        Field("preset", "Preset", "combo", 0, items=(NONE, *_mt().settings.FALLBACKS)),
-        Field("preset_file", "Preset file", default=str(Path.cwd() / PRESET_FILE)),
+        Field(
+            "layout",
+            "Arrangement",
+            "combo",
+            1,
+            items=LAYOUTS,
+            help="Places the masters above one another or side by side in the new Glyph tab.",
+        ),
+        Field(
+            "preset",
+            "Preset",
+            "combo",
+            0,
+            items=(NONE, *_mt().settings.FALLBACKS),
+            help="Chooses a list of words for all masters. Clear Custom text to preview this list.",
+        ),
+        Field(
+            "preset_file",
+            "Preset file",
+            default=str(Path.cwd() / PRESET_FILE),
+            help="Enter the full path to a UTF-8 text file with one preset per line, then use Load presets.",
+        ),
     ),
     settings=SETTINGS,
     load=load,
     actions=(
-        Action("Load presets", load_file),
-        Action("Open chosen preset", open_preset),
+        Action(
+            "Load presets",
+            load_file,
+            "Replaces the preset list with the non-empty lines of the chosen file. Select a preset to use it.",
+        ),
+        Action(
+            "Open preset",
+            open_preset,
+            "Opens the preset across all masters, even when Custom text is filled in. The custom text and arrangement are saved afterwards.",
+        ),
     ),
 )

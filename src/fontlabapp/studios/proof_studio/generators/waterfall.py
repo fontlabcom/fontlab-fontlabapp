@@ -68,8 +68,23 @@ GENERATOR = Generator(
     part_label="Size",
     canvas="WaterfallView",
     fields=(
-        Field("text", "Text", default=DEFAULT_TEXT),
-        Field("sizes", "Sizes (px)", default=DEFAULT_SIZES),
-        Field("master", "Master", "master"),
+        Field(
+            "text",
+            "Text",
+            default=DEFAULT_TEXT,
+            help="Shows this text without kerning. Type /name for an unencoded glyph and end the name with a space or another slash.",
+        ),
+        Field(
+            "sizes",
+            "Sizes (px)",
+            default=DEFAULT_SIZES,
+            help="Lists sizes from 4 to 400 pixels, separated by spaces or commas. Other values are ignored. The top preview shows sizes below 8 pixels at 8 pixels.",
+        ),
+        Field(
+            "master",
+            "Master",
+            "master",
+            help="Draws every size with this master’s outlines and advance widths.",
+        ),
     ),
 )

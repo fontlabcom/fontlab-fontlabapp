@@ -121,7 +121,7 @@ def test_complete_report_retains_occurrences_and_quiet_sources():
         len(hits) // 3
     ) + ["a"] * (len(hits) // 3)
     text = n.render((first, second, first, row()))
-    assert "4 selected glyph occurrences" in text and "Bold" in text
+    assert text.startswith("a / ") and "Glyphs checked: 4" in text and "Bold" in text
     assert all(x in text for x in ["horizontal stem", "angle", "node y zero"])
     assert "No near misses" in n.render((row(),)) and n.segments(()) == ()
 

@@ -49,6 +49,8 @@ def test_capture_preserves_stored_master_order_repeated_selected_occurrences_and
     domain.glyph.layers.insert(1, Auxiliary())
     rows = api.capture()
     assert [r.name for r in rows] == ["Bold", "Regular"] * 3
+    assert [r.glyph for r in rows] == [domain.glyph.name] * 6
+    assert model.render(rows).startswith(f"{domain.glyph.name} — Bold\n")
     assert rows[0].counts == Counts(1, 1, 2, 2) and rows[1].counts == Counts(0, 0, 0, 0)
 
 

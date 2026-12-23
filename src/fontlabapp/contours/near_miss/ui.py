@@ -19,8 +19,14 @@ class NearMissDialog(SnapshotTextDialog):
             parent,
             "Close But No Cigar",
             self.KEY,
-            "Each selected occurrence uses its displayed layer and associated master. Font windows and older hosts use the first layer. Strict near-angle, horizontal/vertical stem-length and all-node position checks. Original open-path closing edge and curve-length sampling retained; numeric cubic angle repaired. Refresh replaces the complete report.",
+            "Flags angles off by less than 2°, stem lengths off by less than 5% and "
+            "node positions off by less than 2 font units. Checks the displayed layer "
+            "of each selected glyph, or its first layer in the Font window.",
             native.capture,
             report.render,
-            lambda rows: f"{len(rows)} selected glyph occurrences. No font changes.",
+            lambda rows: (
+                f"Glyphs checked: {len(rows)}. Repeated glyphs count separately."
+            ),
+            refresh_help="Checks the selection against each layer’s master again. "
+            "The suggestions leave the outlines unchanged.",
         )

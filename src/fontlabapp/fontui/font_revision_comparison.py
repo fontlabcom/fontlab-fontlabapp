@@ -10,10 +10,15 @@ and is not routed here.
 
 from typing import Any
 
+from fontlabapp.proof.crossfont.model import COMPOSITES_HELP, SETS_HELP
 from .snapshot_audit import show_snapshots
 
+_TITLES = {
+    "Report Composite Differences": "Components",
+    "Report Glyph Set Differences": "Glyph sets",
+}
+
 ABOUT = (
-    "Font Revision Comparison: composite and glyph-set differences between open fonts, read-only.\n"
     "Source: https://github.com/fontlabcom/fontlab-fontlabapp\n"
     "Menus: https://github.com/fontlabcom/fontlab-python-scriptmix\n"
     "Credits: Jens Kutilek (MIT, Copyright (c) 2017) composite and glyph-set workflows; FontLab App contributors (Apache-2.0)."
@@ -34,19 +39,21 @@ def routes() -> tuple:
         return native.capture(composites=composites, deadline=state["deadline"])
 
     def render(function):
-        return lambda snapshot: function(snapshot, deadline=state.get("deadline"))
+        return lambda snapshot: function(
+            snapshot, deadline=state.get("deadline"), readable=True
+        )
 
     return (
         (
-            "Report Composite Differences",
-            "Current font against the first other open font: composite base differences on the selected master.",
+            "Components",
+            COMPOSITES_HELP,
             lambda: capture(True),
             render(model.composite_text),
             lambda snapshot: "Current font \u2192 first other open font.",
         ),
         (
-            "Report Glyph Set Differences",
-            "Current font against every other open font: glyphs present in one but not the other.",
+            "Glyph sets",
+            SETS_HELP,
             lambda: capture(False),
             render(model.glyph_sets_text),
             lambda snapshot: "Current font \u2192 every other open font.",
@@ -57,5 +64,9 @@ def routes() -> tuple:
 def show(*, only: str | None = None, parent: Any = None) -> Any:
     """Open Font Revision Comparison, or only the named report's tab."""
     return show_snapshots(
-        "Font Revision Comparison", routes(), ABOUT, parent=parent, only=only
+        "Font Revision Comparison",
+        routes(),
+        ABOUT,
+        parent=parent,
+        only=_TITLES.get(only, only),
     )

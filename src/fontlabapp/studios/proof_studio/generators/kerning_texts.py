@@ -27,7 +27,7 @@ def open_tabs(mode: str) -> None:
 GENERATOR = Generator(
     key="kerning-texts",
     title="Kerning proof texts",
-    tab="Kerning proofs",
+    tab="Patterns",
     tab_order=20,
     order=10,
     choices=(
@@ -43,5 +43,7 @@ GENERATOR = Generator(
         "kernsym": "KernSym",
     },
     make=make,
+    choice_help="Shows a built-in kerning proof. KernKing has two parts, each with its own text.",
+    open_help="Opens all parts of this kerning proof in the current master. KernKing opens two Glyph tabs.",
     open=open_tabs,
 )

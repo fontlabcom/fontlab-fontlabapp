@@ -1,6 +1,6 @@
 # this_file: src/fontlabapp/masters/point_counts/ui.py
 # SPDX-License-Identifier: Apache-2.0
-"""Plain normal-window snapshot with the original Point Counter dimensions."""
+"""Show master layer point counts in a resizable report."""
 
 from typing import Any
 
@@ -10,6 +10,8 @@ from fontlabapp import _native
 from fontlabapp.core.completion import install
 from fontlabapp.core.scripting import close_script_dialog
 from fontlabapp.proof.text_holder.editor import editor_type, literal_text
+from fontlabapp.qt.compact import compact_layout
+from fontlabapp.qt.help import set_help
 
 
 def dialog_type(qt: Any = None) -> type:
@@ -25,7 +27,7 @@ def dialog_type(qt: Any = None) -> type:
             event.ignore()
 
     class Dialog(gui.QDialog):
-        """Own a fixed400×300 read-only snapshot; never clear the user's Output."""
+        """Own a read-only snapshot; never clear the user's Output."""
 
         def __init__(self, parent: Any = None) -> None:
             """Read the complete snapshot before allocating native child controls."""
@@ -35,7 +37,7 @@ def dialog_type(qt: Any = None) -> type:
             self._closed = self._closing = False
             self._completion_lifetime = install(self, model.KEY)
             try:
-                self.setWindowTitle("Point Counter")
+                self.setWindowTitle("Master Point Counts")
                 self.setWindowFlags(
                     core.Qt.Window
                     | core.Qt.WindowTitleHint
@@ -44,17 +46,27 @@ def dialog_type(qt: Any = None) -> type:
                     | core.Qt.WindowMinimizeButtonHint
                 )
                 self.setModal(False)
-                self.setFixedSize(400, 300)
-                root = gui.QVBoxLayout(self)
-                root.setContentsMargins(10, 10, 10, 10)
+                self.resize(400, 300)
+                root = compact_layout(gui.QVBoxLayout(self))
                 self.output = Output(self)
                 self.output.setReadOnly(True)
+                self.output.setPlaceholderText(
+                    "Select glyphs with master layers and run the tool again."
+                )
                 self.output.setPlainText(text)
                 if literal_text(self.output) != text:
                     raise ValueError(
                         "The host cannot preserve the complete report text"
                     )
                 root.addWidget(self.output)
+                set_help(
+                    self.output,
+                    "Master Point Counts",
+                    "Counts nodes, handles and contours in each master layer of the "
+                    "selected glyphs. Totals include handles and exclude components. "
+                    "Run the tool again after changing the selection.",
+                )
+                self.output.setFocus()
             except BaseException:
                 self._completion_lifetime.stop()
                 self.deleteLater()

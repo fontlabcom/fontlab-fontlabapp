@@ -142,7 +142,8 @@ def test_registry_when_part2_then_every_absorbed_script_maps_once():
 
 
 def test_registry_when_tabs_then_filter_and_saved_sample_join_real_text():
-    assert [g.key for g in registry.for_tab("Real text")] == [
+    assert [g.key for g in registry.for_tab("Text")] == [
+        "random",
         "real-text",
         "text-filter",
         "saved-sample",
@@ -330,7 +331,7 @@ def test_word_finder_when_no_font_then_original_notice_and_defaults():
         fields["max_len"].maximum,
     ) == (3, 12, 1, 20)
     assert fields["must"].placeholder == "e.g. kz"
-    assert fields["only"].placeholder == "e.g. hamburgefonstiv (empty = any)"
+    assert fields["only"].placeholder == "e.g. hamburgefonstiv"
     assert [label for label, _ in _gen("word-finder").choices] == [
         "lowercase",
         "Capitalised",
@@ -547,15 +548,13 @@ def test_saved_sample_when_checked_then_original_json_and_budget(monkeypatch):
         outcome.report == ss.coverage_report("ÁAB", rows)
         and "\\u00c1" in outcome.report
     )
-    assert (
-        outcome.status
-        == "Scanned 6,000 glyphs (budget 120 s). Coverage at the last check."
-    )
+    assert outcome.status == "Checked 6,000 glyphs. 2 characters covered, 1 missing."
     monkeypatch.setattr(ss, "current_package", lambda: ReadOnly(glyphsCount=100))
     assert (
-        "budget 12 s"
+        "Checked 100 glyphs"
         in ss.check_coverage(Context("s", {"sample": "A"}), clock=lambda: 0.0).status
     )
+    assert seen[-1] == 12.0
     monkeypatch.setattr(ss, "current_package", lambda: None)
     with pytest.raises(ValueError, match="^Open a font before scanning.$"):
         ss.check_coverage(Context("s", {"sample": "A"}))
@@ -576,10 +575,7 @@ def test_master_text_when_custom_or_preset_then_analyze_rows_per_master():
         "Bold",
     )
     assert proof.preview(0) == "/H /a /m" and proof.kerning is True
-    assert (
-        proof.note
-        == "1 words × 2 masters; 2 unavailable occurrences and 1 empty words omitted."
-    )
+    assert proof.note == "Words: 1. Masters: 2. Skipped glyphs: 2. Empty words: 1."
     preset = gen.make(
         "characters", Options(values={"custom": "", "preset": 1}, facts=FACTS)
     )
@@ -619,7 +615,12 @@ def test_master_text_when_loaded_then_saved_controls_and_presets(tmp_path):
         outcome.values["presets"] == mt.settings.FALLBACKS
         and outcome.items["preset"][0] == master_text.NONE
     )
-    assert outcome.status.startswith("Four original fallback lists")
+    assert outcome.status.startswith("Using four built-in presets.")
+    path = tmp_path / "MasterBlaster-presets.txt"
+    path.write_text("", encoding="utf-8")
+    assert "contains no text" in master_text.load(Settings(), directory=tmp_path).status
+    path.write_text("\n".join(mt.settings.FALLBACKS), encoding="utf-8")
+    assert "from the file" in master_text.load(Settings(), directory=tmp_path).status
     (tmp_path / "MasterBlaster-presets.txt").write_text(
         "﻿one,two\nthree\n", encoding="utf-8"
     )
@@ -682,7 +683,7 @@ def test_master_text_when_opened_then_clear_capture_open_then_save(monkeypatch):
         ("open", True, preview, False),
         ("save", "Ham", 0, False),
     ]
-    assert status.startswith("Opened comparison; omitted 0 unavailable occurrences")
+    assert status.startswith("Opened comparison. Skipped glyphs: 0.")
     events.clear()
     outcome = master_text.open_preset(context)
     ab = real.model.analyze(

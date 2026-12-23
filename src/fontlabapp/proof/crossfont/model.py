@@ -12,6 +12,16 @@ from typing import Any
 from time import monotonic
 
 
+COMPOSITES_HELP = (
+    "Compares component names and order in each font’s selected master, from the current "
+    "font to the first other open font. The missing list skips .sc and .pcap glyphs."
+)
+SETS_HELP = (
+    "Compares glyph names in the current font with every other open font. "
+    "Extra and missing refer to the font named above each list."
+)
+
+
 @dataclass(frozen=True)
 class Glyph:
     """One original font-order name and ordered own component base sequence."""
@@ -57,7 +67,9 @@ def _glyphs(font: Font, deadline: float | None) -> Iterator[Glyph]:
         yield glyph
 
 
-def composite_text(snapshot: Snapshot, *, deadline: float | None = None) -> str:
+def composite_text(
+    snapshot: Snapshot, *, deadline: float | None = None, readable: bool = False
+) -> str:
     """Compare first other font only; preserve source order and exact suffix exclusions."""
     _check(deadline)
     source, others = _reference(snapshot)
@@ -70,12 +82,19 @@ def composite_text(snapshot: Snapshot, *, deadline: float | None = None) -> str:
         other = target.get(glyph.name)
         if other is not None:
             if other.components != glyph.components:
+                before = " ".join(glyph.components)
+                after = " ".join(other.components)
                 lines.append(
-                    f"{glyph.name};{' '.join(glyph.components)};{' '.join(other.components)};"
+                    f"{glyph.name}  ·  {before or '—'} → {after or '—'}"
+                    if readable
+                    else f"{glyph.name};{before};{after};"
                 )
         elif not glyph.name.endswith((".sc", ".pcap")):
             missing.append(glyph.name)
     _check(deadline)
+    if readable:
+        lines.extend(f"{name}  ·  Missing in other font" for name in missing)
+        return "\n".join(lines) or "No component differences or missing glyphs found."
     return (
         "".join(line + "\n" for line in lines)
         + "\nMissing in target:\n\n"
@@ -84,7 +103,9 @@ def composite_text(snapshot: Snapshot, *, deadline: float | None = None) -> str:
     )
 
 
-def glyph_sets_text(snapshot: Snapshot, *, deadline: float | None = None) -> str:
+def glyph_sets_text(
+    snapshot: Snapshot, *, deadline: float | None = None, readable: bool = False
+) -> str:
     """Compare every other font; retain raw filepath and both independent scan orders."""
     _check(deadline)
     source, others = _reference(snapshot)
@@ -93,16 +114,27 @@ def glyph_sets_text(snapshot: Snapshot, *, deadline: float | None = None) -> str
     lines = []
     for font in others:
         _check(deadline)
-        lines.append(str(font.path))
+        lines.append("Unsaved font" if readable and not font.path else str(font.path))
+        start = len(lines)
         names = tuple(g.name for g in _glyphs(font, deadline))
         lines.extend(
-            f"    Extra: {name}" for name in names if name not in reference_set
+            (f"{name}  ·  Extra" if readable else f"    Extra: {name}")
+            for name in names
+            if name not in reference_set
         )
         present = set(names)
         lines.extend(
-            f"    Missing: {name}" for name in reference if name not in present
+            (f"{name}  ·  Missing" if readable else f"    Missing: {name}")
+            for name in reference
+            if name not in present
         )
+        if readable:
+            if len(lines) == start:
+                lines.append("Both fonts have the same glyph names.")
+            lines.append("")
     _check(deadline)
+    if readable and not lines:
+        return "Open another font and refresh to compare glyph sets."
     return "\n".join(lines) + "\n" if lines else ""
 
 

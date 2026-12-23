@@ -5,7 +5,7 @@
 What: absorbs Examples "Saved Proof Sample" (the author's own Apache-2.0
 sample). Same storage: QSettings ("FontLabPythonExamples",
 "SavedProofSample"), fallbacks off, the one key ``proof/sample``, default
-"Hamburgefontsiv". Save is explicit (Save sample); Reset saved sample
+"Hamburgefontsiv". Save is explicit (Save sample); Reset sample
 removes only that key. Check coverage captures the whole current font
 (``glyphs.catalog`` with a ``min(120, 10 + 0.02 × glyphs)`` second budget) and
 reports covered and missing Unicode scalars as the same JSON. Text with NUL,
@@ -23,7 +23,7 @@ from . import Action, Context, Field, Generator, Options, Outcome, Proof
 SETTINGS = ("FontLabPythonExamples", "SavedProofSample")
 KEY = "proof/sample"
 DEFAULT = "Hamburgefontsiv"
-UNUSABLE = "The saved sample is unusable. Edit the replacement and Save Sample, or Reset Saved Sample."
+UNUSABLE = "The saved sample is unusable. Edit the replacement and Save Sample, or Reset sample."
 
 
 def checked(text: str) -> str:
@@ -113,28 +113,56 @@ def check_coverage(context: Context, *, clock: Any = monotonic) -> Outcome:
     rows = tuple(
         proof_studio_backends().catalog.capture(deadline=clock() + budget).rows
     )
+    report = coverage_report(sample, rows)
+    coverage = json.loads(report)
+    covered = set(coverage["covered"])
+    lines = [f"{code}  ·  Missing" for code in coverage["missing"]]
+    for name, codes, _ in rows:
+        matches = [code for code in codes.split() if code in covered]
+        if matches:
+            lines.append(f"{name}  ·  {' '.join(matches)}")
     return Outcome(
-        f"Scanned {count:,} glyphs (budget {budget:g} s). Coverage at the last check.",
-        report=coverage_report(sample, rows),
+        f"Checked {count:,} glyphs. {len(covered)} characters covered, {len(coverage['missing'])} missing.",
+        report=report,
+        display="\n".join(lines) or "Enter a sample to check its characters.",
     )
 
 
 GENERATOR = Generator(
     key="saved-sample",
     title="Saved sample",
-    tab="Real text",
+    tab="Text",
     tab_order=40,
     order=30,
     choices=(("Saved proof sample", "saved-sample"),),
     scripts={"saved-sample": "Saved Proof Sample"},
     make=make,
     open=None,
-    fields=(Field("sample", "Sample", default=DEFAULT),),
+    fields=(
+        Field(
+            "sample",
+            "Sample",
+            default=DEFAULT,
+            help="Type a proof to reuse or check against this font. Changes last only until you close the window unless you save the sample.",
+        ),
+    ),
     settings=SETTINGS,
     load=load,
     actions=(
-        Action("Save sample", save_sample),
-        Action("Reset saved sample", reset_sample),
-        Action("Check coverage", check_coverage),
+        Action(
+            "Save sample",
+            save_sample,
+            "Replaces the saved proof for the next launch. Edit > Undo cannot restore the old sample.",
+        ),
+        Action(
+            "Reset sample",
+            reset_sample,
+            "Deletes the saved proof and restores Hamburgefontsiv. Edit > Undo cannot restore the old sample.",
+        ),
+        Action(
+            "Check coverage",
+            check_coverage,
+            "Checks each distinct character against Unicode values in the whole font. Run again after changing the sample or font.",
+        ),
     ),
 )

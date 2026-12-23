@@ -7,7 +7,7 @@ explicitly adapts unspecified Glyphs ordering; engine equivalence remains
 unproved. See NOTICE.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from math import isfinite
 from time import monotonic
 from typing import Any
@@ -45,6 +45,7 @@ class Report:
     layers: tuple[tuple[int, int], ...]
     hits: tuple[tuple[str, str], ...]
     threshold: float
+    source: tuple[int, str] | None = field(default=None, compare=False)
 
 
 def check(deadline: float) -> None:

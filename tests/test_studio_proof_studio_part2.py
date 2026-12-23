@@ -17,10 +17,8 @@ from test_proof_studio_part2 import FACTS, ReadOnly, Settings
 
 TABS = "fontlabapp.studios.proof_studio.tabs"
 TITLES = [
-    "Pattern strings",
-    "Kerning proofs",
-    "Random",
-    "Real text",
+    "Patterns",
+    "Text",
     "Word finder",
     "Waterfall",
     "By master",
@@ -102,7 +100,7 @@ def test_register_when_new_module_appears_then_only_missing_titles_added(
         "from fontlabapp.studios.proof_studio.generators import Generator, Proof\n"
         "GENERATOR = Generator('extra', 'Extra', 'Extra tab', 99, 10, (('One', 'one'),), {'one': 'X'},"
         " lambda c, o: Proof(('x',)), lambda c: None)\n"
-        "TWIN = Generator('twin', 'Twin', 'Random', 40, 99, (('One', 'one'),), {'one': 'Y'},"
+        "TWIN = Generator('twin', 'Twin', 'Text', 40, 99, (('One', 'one'),), {'one': 'Y'},"
         " lambda c, o: Proof(('y',)), lambda c: None)\n",
         encoding="utf-8",
     )
@@ -171,8 +169,8 @@ def test_generate_when_seeded_or_note_then_status_names_source():
     studio.generate(
         _gen("text-filter"), "text-filter", values={"input": "x", "characters": "z-a"}
     )
-    assert shell.statuses[0] == "Random Numbers: 1 tab(s) from seed 5."
-    assert shell.statuses[1] == "Random Numbers: 1 tab(s) from an unseeded draw."
+    assert shell.statuses[0] == "Random Numbers: 1 part from seed 5."
+    assert shell.statuses[1] == "Random Numbers: 1 part from a new random sample."
     assert (
         shell.statuses[2]
         == "Text By Master: 2 masters · 3 glyphs · advance widths, no kerning."
@@ -289,14 +287,14 @@ def _pick(tab, key):
     tab.picker.setCurrentIndex([g.key for g in tab.generators].index(key))
 
 
-def test_window_when_opened_then_seven_tabs_in_registry_order(ps):
+def test_window_when_opened_then_five_tabs_in_registry_order(ps):
     assert [
         ps.shell.tabs.tabText(i) for i in range(ps.shell.tabs.count())
     ] == TITLES + ["About"]
 
 
 def test_random_tab_when_seeded_then_deterministic_and_invalid_seed_status(ps):
-    tab = _tab(ps, "Random")
+    tab = _tab(ps, "Text")
     assert tab.seed.isVisibleTo(tab.widget) and tab.choice_caption.text() == "Kind"
     assert [tab.choice.itemText(i) for i in range(tab.choice.count())][:2] == [
         "Numbers",
@@ -311,7 +309,7 @@ def test_random_tab_when_seeded_then_deterministic_and_invalid_seed_status(ps):
     assert (
         tab.proof is None
         and ps.shell.status.text()
-        == "Seed must be a whole number (or empty for an unseeded draw)."
+        == "Enter a whole number or leave Seed empty for a new sample."
     )
     assert tab.open() is False
 
@@ -319,12 +317,14 @@ def test_random_tab_when_seeded_then_deterministic_and_invalid_seed_status(ps):
 def test_real_text_tab_when_switching_generators_then_pages_fields_and_open(
     ps, monkeypatch
 ):
-    tab = _tab(ps, "Real text")
+    tab = _tab(ps, "Text")
     assert [tab.picker.itemText(i) for i in range(tab.picker.count())] == [
+        "Random proof",
         "Real text",
         "Text filter",
         "Saved sample",
     ]
+    _pick(tab, "real-text")
     assert tab.choice_caption.text() == "Language" and tab.open_button.isEnabled()
     _pick(tab, "text-filter")
     assert tab.values() == {"input": "Saved input", "characters": "a-z "}
@@ -356,7 +356,7 @@ def test_real_text_tab_when_switching_generators_then_pages_fields_and_open(
 def test_saved_sample_tab_when_saved_reset_and_checked_then_explicit_writes(
     ps, monkeypatch
 ):
-    tab = _tab(ps, "Real text")
+    tab = _tab(ps, "Text")
     _pick(tab, "saved-sample")
     store = ps.stores[("FontLabPythonExamples", "SavedProofSample")]
     assert (
@@ -384,7 +384,8 @@ def test_saved_sample_tab_when_saved_reset_and_checked_then_explicit_writes(
     tab.run(gen, check)
     assert (
         tab.report.isVisibleTo(tab.widget)
-        and '"covered": [\n    "U+0045"' in tab.report.toPlainText()
+        and "E  ·  U+0045" in tab.report.toPlainText()
+        and "U+0064  ·  Missing" in tab.report.toPlainText()
     )
     tab.run(gen, reset)
     assert "proof/sample" not in store.values and tab.values() == {
@@ -424,7 +425,8 @@ def test_waterfall_tab_when_size_picked_then_preview_size_master_no_kerning(ps):
     master.setCurrentIndex(0)
     tab.part.setCurrentIndex(2)
     assert ps.preview.last_view() == [("set_view", 14.0, False), ("set_layer", "Light")]
-    kerning = _tab(ps, "Kerning proofs")
+    kerning = _tab(ps, "Patterns")
+    _pick(kerning, "kerning-texts")
     kerning.regenerate()
     assert ps.preview.last_view() == [("set_view", 72.0, True), ("set_layer", None)]
 
@@ -667,3 +669,47 @@ def test_tab_when_closed_then_context_cancelled(ps, monkeypatch, tmp_path):
     assert tab.context().cancelled() is True, (
         "closing the window cancels a running comparison Open"
     )
+
+
+def test_every_proof_tab_and_proof_type_has_help(ps):
+    from fontlabapp.qt.help import missing_help
+    from PythonQt import QtGui
+
+    shell = ps.shell
+    for index in range(shell.tabs.count()):
+        shell.tabs.setCurrentIndex(index)
+        assert missing_help(shell.widget) == []
+        if shell.tabs.widget(index) is shell.about:
+            continue
+        tab = shell.children[index].tab
+        for position, generator in enumerate(tab.generators):
+            tab.picker.setCurrentIndex(position)
+            assert missing_help(tab.widget) == [], generator.key
+            for label in tab.widget.findChildren(QtGui.QLabel):
+                if label.buddy():
+                    assert label.statusTip() == label.buddy().statusTip()
+
+
+def test_empty_selection_shows_instruction_and_refresh_reads_new_selection(ps):
+    tab = ps.shell.children[0].tab
+    ps.shell.proof_studio.selection = lambda: ()
+    ps.shell.refresh_button.click()
+    assert tab.text.toPlainText() == ""
+    assert "Select glyphs" in ps.shell.status.text()
+    ps.shell.proof_studio.selection = lambda: ("A", "B")
+    ps.shell.refresh_button.click()
+    assert tab.text.toPlainText().startswith("/A /zero /A")
+
+
+def test_reopen_after_tab_import_without_font_has_no_blank_preview(ps):
+    studios = importlib.import_module("fontlabapp.studios.proof_studio")
+    second = studios.show(
+        package=lambda: None,
+        font=lambda: None,
+        selection=lambda: (),
+        facts=lambda: None,
+        settings=lambda *args: Settings(),
+    )
+    ps.qt.owned.append(second)
+    assert second.tabs.count() == 6 and second.preview_box.isHidden()
+    assert "Select glyphs" in second.status.text()

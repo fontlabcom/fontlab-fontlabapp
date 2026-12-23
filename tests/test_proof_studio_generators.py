@@ -109,12 +109,10 @@ def drop_studio_modules():
 
 
 # Registry ---------------------------------------------------------------------
-def test_registry_when_listed_then_seven_tabs_eleven_generators_in_order():
+def test_registry_when_listed_then_five_tabs_eleven_generators_in_order():
     assert registry.tab_titles() == (
-        "Pattern strings",
-        "Kerning proofs",
-        "Random",
-        "Real text",
+        "Patterns",
+        "Text",
         "Word finder",
         "Waterfall",
         "By master",
@@ -132,9 +130,10 @@ def test_registry_when_listed_then_seven_tabs_eleven_generators_in_order():
         "text-by-master",
         "master-text",
     ]
-    assert [g.key for g in registry.for_tab("Pattern strings")] == [
+    assert [g.key for g in registry.for_tab("Patterns")] == [
         "between",
         "surround",
+        "kerning-texts",
     ]
     assert registry.for_tab("Missing") == ()
 
@@ -161,7 +160,7 @@ def test_registry_when_new_module_added_then_listed_without_registry_change(
 ):
     (tmp_path / "extra.py").write_text(
         "from fontlabapp.studios.proof_studio.generators import Generator, Proof\n"
-        "GENERATOR = Generator('extra', 'Extra', 'Random', 30, 10, (('One', 'one'),), {'one': 'X'},"
+        "GENERATOR = Generator('extra', 'Extra', 'Text', 30, 10, (('One', 'one'),), {'one': 'X'},"
         " lambda c, o: Proof(('x',)), lambda c: None)\n",
         encoding="utf-8",
     )
@@ -171,9 +170,15 @@ def test_registry_when_new_module_added_then_listed_without_registry_change(
     live = importlib.import_module("fontlabapp.studios.proof_studio.generators")
     monkeypatch.setattr(live, "__path__", [*live.__path__, str(tmp_path)])
     try:
-        assert live.tab_titles().count("Random") == 1
-        extra = {g.key: g for g in live.for_tab("Random")}
-        assert sorted(extra) == ["extra", "random"]
+        assert live.tab_titles().count("Text") == 1
+        extra = {g.key: g for g in live.for_tab("Text")}
+        assert sorted(extra) == [
+            "extra",
+            "random",
+            "real-text",
+            "saved-sample",
+            "text-filter",
+        ]
         assert extra["extra"].make("one", live.Options()).parts == ("x",)
     finally:
         sys.modules.pop("fontlabapp.studios.proof_studio.generators.extra", None)

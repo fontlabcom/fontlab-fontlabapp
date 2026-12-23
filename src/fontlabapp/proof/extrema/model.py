@@ -7,6 +7,7 @@ used. Coordinate/identity reads, symbol building and fresh tab creation share
 one deadline. Actual native roles/bounds/tab/history preservation remain gated.
 """
 
+from dataclasses import replace
 from time import monotonic
 from typing import Any
 
@@ -28,7 +29,7 @@ def run(mode: bounds.Mode) -> Extremes:
 
     deadline = monotonic() + 2.0
     before = bounds.capture(mode, deadline)
-    result = choose(before.rows)
+    result = replace(choose(before.rows), source=(before.package_id, before.master))
     if before != bounds.capture(mode, deadline):
         raise ValueError("The complete extrema source changed; run the proof again.")
     try:

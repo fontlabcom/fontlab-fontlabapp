@@ -6,6 +6,7 @@ import importlib
 import test_tabular_width_dialog
 
 from fontlabapp.contours.point_counts.model import Counts, GlyphCount, LayerCount
+from fontlabapp.qt.help import missing_help
 
 panel = test_tabular_width_dialog.panel
 
@@ -15,7 +16,10 @@ def test_point_panel_refresh_failure_close_and_lazy_factory(panel, monkeypatch):
     report = (GlyphCount("A", (LayerCount("Regular", Counts(1, 1, 2, 1)),)),)
     monkeypatch.setattr(mod.api, "capture", lambda: report)
     widget = mod.PointCountsDialog()
-    assert "4 points" in widget.output.toPlainText()
+    assert missing_help(widget) == []
+    assert widget.output.statusTip() == widget.subtitle.statusTip()
+    assert "foreground layer" in widget.output.statusTip()
+    assert widget.output.toPlainText().startswith("A\n4 points")
     assert (
         widget.report == report and widget.output.isReadOnly() and not widget.isModal()
     )

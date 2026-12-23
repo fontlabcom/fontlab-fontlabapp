@@ -9,7 +9,7 @@ Native capture/tab access is separate and lazy, without a Glyphs dependency.
 """
 
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from math import isfinite
 
 
@@ -29,6 +29,7 @@ class Extremes:
 
     highest: LayerExtent
     lowest: LayerExtent
+    source: tuple[int, str] | None = field(default=None, compare=False)
 
     @property
     def layers(self) -> tuple[tuple[str, str], ...]:

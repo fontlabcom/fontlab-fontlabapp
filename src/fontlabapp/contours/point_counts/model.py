@@ -30,6 +30,7 @@ class LayerCount:
 
     name: str
     counts: Counts
+    glyph: str = ""
 
 
 @dataclass(frozen=True)
@@ -40,11 +41,15 @@ class GlyphCount:
     layers: tuple[LayerCount, ...]
 
 
-def render(groups: tuple[GlyphCount, ...]) -> str:
+def render(groups: tuple[GlyphCount, ...], *, glyph_first: bool = False) -> str:
     """Preserve source report text and marker against the previous two rows."""
     result = []
     for group in groups:
-        result.append(f"---------- {group.name} ----------\n")
+        result.append(
+            f"{group.name}\n"
+            if glyph_first
+            else f"---------- {group.name} ----------\n"
+        )
         previous = ()
         for layer in group.layers:
             count = layer.counts

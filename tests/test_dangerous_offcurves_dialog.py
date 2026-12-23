@@ -15,6 +15,7 @@ import fontlabapp.contours.dangerous_offcurves.ui as ui
 import fontlabapp.contours.dangerous_offcurves.model as model
 import fontlabapp.contours.dangerous_offcurves.native as api
 from fontlabapp.core import scripting
+from fontlabapp.qt.help import missing_help
 
 
 class Gui:
@@ -46,6 +47,22 @@ def widget(monkeypatch):
     if not dialog._closed:
         dialog.close()
     C.QCoreApplication.sendPostedEvents(None, C.QEvent.DeferredDelete)
+
+
+def test_offcurves_help_covers_the_whole_font(widget):
+    dialog, _ = widget
+    assert missing_help(dialog) == []
+    assert "whole font" in dialog.output.statusTip()
+    assert "Double-click" in dialog.output.statusTip()
+
+
+def test_layer_error_preserves_the_report(widget):
+    dialog, _ = widget
+    assert dialog.status.isHidden()
+    dialog.show_error("Layer <Bold> is no longer available.")
+    assert dialog.status.isVisible()
+    assert dialog.status.text() == "Layer <Bold> is no longer available."
+    assert dialog.output.toPlainText() == "A -- Bold\n"
 
 
 def test_original_normal_fixed_window_and_readonly_full_text(widget):

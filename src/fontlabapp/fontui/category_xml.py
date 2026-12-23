@@ -10,18 +10,24 @@ def category_report(shell: Any, classify: Any) -> Any:
     from PythonQt import QtGui
     from fontlabapp.features.categories import model
     from fontlabapp.fontui.lifecycle import Owned
+    from fontlabapp.qt.help import set_help
 
     tab = Owned(shell.widget)
     tab.output = QtGui.QPlainTextEdit(tab.widget)
     tab.output.setReadOnly(True)
-    tab.output.setAccessibleName("Categories to XML Lib Key")
+    tab.output.setAccessibleName("Category XML")
     help_text = QtGui.QLabel(
-        "All glyphs in font order. Mark becomes mark; all other categories become base. "
-        "Select the XML fragment for manual insertion into a UFO lib dictionary. "
-        "No font or file changes. Adapted from Simon Cozens (MIT).",
+        "Copy these categories into the lib.plist dictionary of a UFO.",
         tab.widget,
     )
     help_text.setWordWrap(True)
+    set_help(
+        tab.output,
+        "Category XML",
+        "Select and copy the XML for all glyphs in font order. "
+        "Marks become mark and all other glyphs become base. No file is written.",
+        label=help_text,
+    )
     tab.layout.addWidget(help_text)
     tab.layout.addWidget(tab.output, 1)
 
@@ -35,10 +41,12 @@ def category_report(shell: Any, classify: Any) -> Any:
             shell.font_audit.package()
             report = model.capture(classify)
             shell.font_audit.package()
+            tab.output.setPlaceholderText("")
             tab.output.setPlainText(model.render(report))
             shell.set_status(f"{len(report.rows)} glyphs. No font or file changes.")
         except Exception as error:  # noqa: BLE001 - contain native capture and Qt callbacks
             tab.output.clear()
+            tab.output.setPlaceholderText(str(error))
             shell.set_status(str(error))
 
     tab.refresh = refresh

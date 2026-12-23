@@ -7,6 +7,7 @@ from typing import Any
 
 from fontlabapp.glyphs.names.ui import NamesDialog, QtCore, QtGui, muted
 from fontlabapp.core.scripting import close_script_dialog, current_package
+from fontlabapp.qt.help import set_help
 
 
 def snapshot_refresh(method: Any) -> Any:
@@ -80,14 +81,34 @@ class ProofDialog(NamesDialog):
         view.on_error = self.drawing_failed
         self.scroll_area = QtGui.QScrollArea()
         self.scroll_area.setWidget(view)
-        self.scroll_area.setWidgetResizable(False)
+        grid = self._key == "proof_glyph_grid"
+        self.scroll_area.setWidgetResizable(grid)
         self.scroll_area.setFrameShape(QtGui.QFrame.NoFrame)
         if background:
             self.scroll_area.setBackgroundRole(QtGui.QPalette.Base)
             self.scroll_area.setAutoFillBackground(True)
         if horizontal_off:
             self.scroll_area.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
-        self.root.addWidget(self.scroll_area, 1)
+        if grid:
+            self.setMinimumWidth(0)
+            zoom = (
+                "Sets the size of each preview square in pixels. "
+                "All masters and glyphs use the same scale."
+            )
+            set_help(self.zoom, "Zoom", zoom)
+            set_help(self.zoom_label, "Zoom", zoom)
+            set_help(
+                view,
+                "Glyph Grid",
+                "Compare each selected glyph across masters. The number below each outline "
+                "is its advance width in font units. A dash means the layer is missing.",
+                label=self.subtitle,
+            )
+            self.zoom.setFocus()
+        if grid and hasattr(self.root, "insertWidget"):
+            self.root.insertWidget(1, self.scroll_area, 1)
+        else:
+            self.root.addWidget(self.scroll_area, 1)
 
     def add_proof_footer(
         self, *, copy_words: bool = False, reload_selection: bool = False
@@ -96,14 +117,24 @@ class ProofDialog(NamesDialog):
         footer = QtGui.QHBoxLayout()
         self.status = QtGui.QLabel()
         self.status.setStyleSheet(f"color: {muted(self)};")
+        if reload_selection:
+            self.reload_button = QtGui.QPushButton("Reload selection")
+            set_help(
+                self.reload_button,
+                "Reload selection",
+                "Redraws every master for the glyphs selected in the Font window. "
+                "If nothing is selected, the grid uses the current glyph.",
+            )
+            footer.addWidget(self.reload_button)
         footer.addWidget(self.status, 1)
         if copy_words:
             self.copy_button = QtGui.QPushButton("Copy words")
             footer.addWidget(self.copy_button)
-        if reload_selection:
-            self.reload_button = QtGui.QPushButton("Reload selection")
-            footer.addWidget(self.reload_button)
         self.close_button = QtGui.QPushButton("Close")
+        if reload_selection:
+            set_help(
+                self.close_button, "Close", "Closes the grid without changing the font."
+            )
         footer.addWidget(self.close_button)
         self.root.addLayout(footer)
 

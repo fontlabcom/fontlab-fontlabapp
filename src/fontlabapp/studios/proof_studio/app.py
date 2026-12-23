@@ -5,6 +5,7 @@
 from typing import Any
 
 import fontlabapp.fontui as fontui
+from fontlabapp.qt.help import set_help
 from fontlabapp.studios import tabs
 
 from . import APP, register_tabs
@@ -53,11 +54,28 @@ def show(
         studio.preview = (preview or _metrics_preview)(shell, studio)
         if studio.preview is not None:
             shell.set_preview(studio.preview)
+        else:
+            shell.preview_box.hide()
         if tab_specs is None:
             register_tabs()
             tab_specs = tabs(APP)
         for spec in tab_specs:
             shell.add_tab(spec)
+        credits = "Pedro Arilla and FontLab App contributors (Apache-2.0)."
+        if title == APP:
+            credits += "\nText Filter by Slobzheninov (Apache-2.0). MasterBlaster by Luke Prowse (MIT)."
+        shell.set_about(credits)
+        refresh_help = "Rebuilds this proof with the current settings and selection."
+        if title == APP:
+            refresh_help += " Leave Seed empty for a new random sample."
+        set_help(shell.refresh_button, "Refresh", refresh_help)
+        set_help(
+            shell.close_button,
+            "Close",
+            "Closes the proof window. Glyph tabs you opened stay open.",
+        )
+        # Each panel draws on construction. Restore the selected panel before showing.
+        shell._run_action("refresh")
         shell.show()
     except BaseException:
         shell.close()

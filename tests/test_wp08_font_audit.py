@@ -7,7 +7,7 @@ from types import SimpleNamespace as NS
 from _studio_qt import studio_qt  # noqa: F401
 
 
-def test_routes_when_built_then_each_original_report_has_named_tab(monkeypatch):
+def test_routes_when_built_then_reports_share_five_tabs(monkeypatch):
     module = importlib.import_module("fontlabapp.studios.font_audit.practical")
     calls = []
     shell = NS(set_about=lambda text: None)
@@ -25,14 +25,11 @@ def test_routes_when_built_then_each_original_report_has_named_tab(monkeypatch):
         is shell
     )
     assert [spec.title for spec in calls[0]["task_specs"]] == [
-        "Case Coverage",
-        "Categories to XML Lib Key",
-        "Empty Glyphs",
-        "Font Overview",
-        "Glyph Table CSV",
-        "Label Statistics",
-        "Smallcap Consistency",
-        "Unicode Coverage",
+        "Overview",
+        "Glyphs",
+        "Coverage",
+        "Empty",
+        "Unreferenced",
     ]
     assert calls[0]["case_metadata"] == "meta"
     assert calls[0]["case_preferred"] == "pref"
@@ -109,7 +106,34 @@ def test_assembly_when_source_routes_opened_then_reuses_original_tabs(
     assert [shell.tabs.tabText(i) for i in range(shell.tabs.count())] == [
         title for title, _ in module.ROUTES
     ] + ["About"]
-    assert len(shell.font_audit.views) == 7
+    from PySide6.QtWidgets import QComboBox, QPlainTextEdit
+    from fontlabapp.qt.help import missing_help
+
+    assert shell.preview_box.isHidden()
+    assert len(shell.font_audit.views) == 6
+    for index in range(shell.tabs.count()):
+        shell.tabs.setCurrentIndex(index)
+        assert missing_help(shell.widget) == []
+    shell.tabs.setCurrentIndex(1)
+    glyphs = shell.tabs.currentWidget()
+    chooser = next(
+        c for c in glyphs.findChildren(QComboBox) if c.accessibleName() == "Report"
+    )
+    assert [chooser.itemText(i) for i in range(2)] == [
+        "Glyph table CSV",
+        "Category XML",
+    ]
+    chooser.setCurrentIndex(1)
+    xml = glyphs.findChild(QPlainTextEdit)
+    assert xml.isVisible() and "public.openTypeCategories" in xml.toPlainText()
+    assert missing_help(shell.widget) == []
+    monkeypatch.setattr(
+        model, "capture", lambda classify: model.CategorySnapshot(7, (("A", "Mark"),))
+    )
+    shell.refresh_button.click()
+    assert "<key>A</key>" in xml.toPlainText()
+    chooser.setCurrentIndex(0)
+    assert not xml.isVisible()
     assert shell.refresh_button.isEnabled()
     assert not shell.apply_button.isVisible()
 
@@ -156,21 +180,22 @@ def test_case_callbacks_when_other_font_active_then_never_call_backend(
         case_preferred="pref",
         views=[],
         backends=lambda: backend,
-        reload=lambda: None,
+        refresh=lambda: None,
     )
     shell = studio_qt.modules.appshell.AppShell("test", package=lambda: None)
     studio_qt.owned.append(shell)
     shell.font_audit = state
     built = []
-    original = tabs.TAB_CLASSES["Case & small caps"]
+    original = tabs.CaseTab
 
     def build(studio):
         tab = original(studio)
         built.append(tab)
         return tab
 
-    monkeypatch.setitem(tabs.TAB_CLASSES, "Case & small caps", build)
-    widget = practical.report_tab(shell, "Case & small caps")
+    monkeypatch.setattr(tabs, "CaseTab", build)
+    state.shell = shell
+    widget = practical.report_tab(shell, "Coverage")
     shell.layout.addWidget(widget)
     tab = built[0]
     assert tab.case_coverage() == "case"

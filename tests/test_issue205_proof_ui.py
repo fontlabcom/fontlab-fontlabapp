@@ -14,6 +14,36 @@ from issue205_panels import (
     legacy_qt as legacy_qt,
     owned as owned,
 )
+from fontlabapp.qt.help import missing_help
+
+
+def test_glyph_grid_when_built_then_preview_precedes_helped_zoom_and_footer(
+    legacy_qt, monkeypatch
+):
+    # Scriptmix supplies the slider row before it asks App for the grid and footer.
+    dialog = legacy_qt.modules["_proof_dialog"].ProofDialog(
+        None, "Glyph Grid", "proof_glyph_grid"
+    )
+    legacy_qt.owned.append(dialog)
+    row = QtWidgets.QHBoxLayout()
+    label = QtWidgets.QLabel("Zoom")
+    dialog.zoom = QtWidgets.QSlider(QtCore.Qt.Horizontal)
+    dialog.zoom_label = QtWidgets.QLabel("110 px")
+    for control in (label, dialog.zoom, dialog.zoom_label):
+        row.addWidget(control)
+    dialog.root.addLayout(row)
+    dialog.grid = legacy_qt.modules["_proof_views"].Grid()
+    dialog.add_proof_view(dialog.grid)
+    dialog.add_proof_footer(reload_selection=True)
+    # Enumerate all Qt controls, including widgets outside the legacy QWidget subclass.
+    monkeypatch.setattr(legacy_qt.gui, "QWidget", QtWidgets.QWidget)
+    assert missing_help(dialog) == []
+    assert label.statusTip() == dialog.zoom.statusTip() == dialog.zoom_label.statusTip()
+    assert "pixels" in label.statusTip()
+    assert dialog.root.itemAt(1).widget() is dialog.scroll_area
+    footer = dialog.root.itemAt(3).layout()
+    assert footer.indexOf(dialog.reload_button) < footer.indexOf(dialog.status)
+    assert dialog.focusWidget() is dialog.zoom
 
 
 def test_proof_when_optional_controls_and_failed_scan_then_cached_paints_are_disabled(

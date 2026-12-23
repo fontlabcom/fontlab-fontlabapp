@@ -7,6 +7,7 @@ import pytest
 import fontlabapp.proof.crossfont.ui as ui
 from fontlabapp.proof.crossfont.model import Font, Glyph, Snapshot
 from fontlabapp.proof.text_holder.editor import literal_text
+from fontlabapp.qt.help import missing_help
 from test_spacing_worksheet import GUI, QtCore, drain, valid
 
 
@@ -40,8 +41,9 @@ def test_all_original_report_text_and_terminal_callbacks(report, composites, ter
     p.destroyed.connect(lambda *a: dead.append(True))
     sys._fontlab_samples[p.KEY] = p
     expected = (ui.model.composite_text if composites else ui.model.glyph_sets_text)(
-        report
+        report, readable=True
     )
+    assert missing_help(p) == []
     assert (
         literal_text(p.output) == expected and p.output.isReadOnly() and not p.isModal()
     )
@@ -78,7 +80,7 @@ def test_refresh_failure_clears_stale_text_and_retry_is_complete(report, monkeyp
     assert literal_text(p.output) == "" and p.status.text() == "changed"
     monkeypatch.setattr(ui.native, "capture", lambda **kw: report)
     p.refresh_button.click()
-    assert literal_text(p.output) == ui.model.glyph_sets_text(report)
+    assert literal_text(p.output) == ui.model.glyph_sets_text(report, readable=True)
     p.close()
     drain()
 

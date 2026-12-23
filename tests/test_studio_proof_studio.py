@@ -102,9 +102,7 @@ def test_session_when_generating_pattern_then_selection_used_and_status():
     studio, shell = _studio(("a", "a"))
     proof = studio.generate(_generator("surround"), "H")
     assert proof.parts == ("/H /a /H /a /H",)
-    assert shell.statuses == [
-        "Glyphs Surrounded by H: 1 tab(s) from 2 selected glyph(s)."
-    ]
+    assert shell.statuses == ["Glyphs Surrounded by H: 1 part from 2 selected glyphs."]
     assert studio.show(proof) == "/H /a /H /a /H"
     assert studio.preview.calls == [("set_text", "/H /a /H /a /H")]
 
@@ -120,7 +118,7 @@ def test_session_when_generating_kerning_then_selection_not_read():
     studio = Studio(shell, font=ReadOnlyFont, selection=selection)
     proof = studio.generate(_generator("kerning-texts"), "kernking")
     assert proof.parts == _bundled("kernking")
-    assert shell.statuses == ["KernKing: 2 tab(s) from bundled text."]
+    assert shell.statuses == ["KernKing: 2 parts from built-in text."]
     assert studio.show(proof, 1) == proof.preview(
         1
     )  # no preview attached: still returns text
@@ -167,7 +165,7 @@ def test_session_when_opening_then_backend_called_and_errors_reported(monkeypatc
     assert studio.open(generator, "kernsym") is True
     assert (
         calls == ["kernsym"]
-        and shell.statuses[-1] == "KernSym: opened in new FontLab Glyph tab(s)."
+        and shell.statuses[-1] == "KernSym: opened in the Glyph window."
     )
 
     def fail(mode):
@@ -238,10 +236,8 @@ def _tab(ps, title):
 
 def test_show_when_opened_then_registry_tabs_and_first_preview(ps):
     assert [ps.shell.tabs.tabText(i) for i in range(ps.shell.tabs.count())] == [
-        "Pattern strings",
-        "Kerning proofs",
-        "Random",
-        "Real text",
+        "Patterns",
+        "Text",
         "Word finder",
         "Waterfall",
         "By master",
@@ -249,16 +245,18 @@ def test_show_when_opened_then_registry_tabs_and_first_preview(ps):
     ]
     assert ps.shell.preview is ps.preview
     texts = [text for _name, text in ps.preview.calls]
+    assert texts[-1] == texts[0]
     assert texts[0].startswith("/n /zero /n /one"), (
         "Pattern strings opens on Glyphs between, Lining figures"
     )
 
 
 def test_pattern_tab_when_choices_change_then_preview_follows(ps):
-    tab = _tab(ps, "Pattern strings")
+    tab = _tab(ps, "Patterns")
     assert [tab.picker.itemText(i) for i in range(tab.picker.count())] == [
         "Glyphs between",
         "Glyphs surrounded by",
+        "Kerning proof texts",
     ]
     assert [tab.choice.itemText(i) for i in range(tab.choice.count())] == [
         "Lining figures",
@@ -284,7 +282,8 @@ def test_pattern_tab_when_choices_change_then_preview_follows(ps):
 
 
 def test_kerning_tab_when_kernking_then_two_parts_copy_and_open(ps, monkeypatch):
-    tab = _tab(ps, "Kerning proofs")
+    tab = _tab(ps, "Patterns")
+    tab.picker.setCurrentIndex(2)
     tab.choice.setCurrentIndex(2)
     assert tab.choice_key() == "kernking"
     assert tab.part.isEnabled() and [tab.part.itemText(i) for i in range(2)] == [
@@ -366,6 +365,11 @@ def test_show_when_no_font_then_no_preview_set(monkeypatch):
         widget=None,
         show=lambda: None,
         add_tab=added.append,
+        refresh_button=None,
+        close_button=None,
+        set_about=lambda text: None,
+        _run_action=lambda action: None,
+        preview_box=SimpleNamespace(hide=lambda: None),
         set_preview=previews.append,
     )
     monkeypatch.setattr(fontui, "app_shell", lambda *a, **k: fake)
@@ -379,10 +383,8 @@ def test_registry_when_imported_then_lazy_tabs_and_studio_shared():
 
     assert ps_mod.TAB_TITLES == tuple(
         [
-            "Pattern strings",
-            "Kerning proofs",
-            "Random",
-            "Real text",
+            "Patterns",
+            "Text",
             "Word finder",
             "Waterfall",
             "By master",

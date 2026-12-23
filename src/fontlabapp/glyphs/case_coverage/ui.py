@@ -16,12 +16,24 @@ from fontlabapp.glyphs.case_coverage.targets import (
 )
 from fontlabapp.core.signals.scope import Scope
 from fontlabapp.qt.properties import value
+from fontlabapp.qt.help import set_help
 
 LABELS = {
-    "excludeMathSymbols": "Exclude math symbols (∆∏∑µ)",
-    "allFonts": "Check all open fonts (otherwise frontmost only)",
-    "reuseTab": "Reuse current tab",
-    "showMacroWindow": "Open detailed report window",
+    "excludeMathSymbols": "Skip missing pairs for math symbols",
+    "allFonts": "Check all open fonts",
+    "reuseTab": "Reuse Glyph tab",
+    "showMacroWindow": "Show details after checking",
+}
+
+HELP = {
+    "excludeMathSymbols": "Ignores missing case partners for math symbols. Export differences still appear.",
+    "allFonts": "Checks every open font. Turn off to check only the current font.",
+    "reuseTab": "Replaces the text in an existing Glyph tab with the proof. Turn off to open a new tab instead.",
+    "showMacroWindow": "Opens the full list of checked glyphs after each check, even if the proof cannot open.",
+    "report_button": "Checks uppercase and lowercase partners and their export settings. Shows problems in a Glyph tab for each affected font.",
+    "refresh_button": "Checks whether a font is open so you can run the report. It leaves the last results alone.",
+    "details_button": "Shows the results of the last check, including glyphs without a known character.",
+    "close_button": "Closes these controls. Your choices are saved and the proof tabs stay open.",
 }
 
 
@@ -61,8 +73,7 @@ def panel_type(core: Any, gui: Any) -> type:
                     self.settings = core.QSettings("FontLab", "ScriptCaseCoverage")
                     self.settings.setFallbacksEnabled(False)
                 layout = gui.QVBoxLayout(self)
-                self.owned_layout = layout
-                layout.addWidget(gui.QLabel("Report all casefolding issues:"))
+                layout.addWidget(gui.QLabel("Check uppercase and lowercase pairs."))
                 defaults = Options()
                 settings_error = ""
                 try:
@@ -72,27 +83,36 @@ def panel_type(core: Any, gui: Any) -> type:
                 for key, label in LABELS.items():
                     control = gui.QCheckBox(label)
                     control.setChecked(getattr(defaults, key))
+                    set_help(control, label, HELP[key])
                     layout.addWidget(control)
                     self.controls[key] = control
                     self.scope.connect(control.toggled, lambda *args: self.changed())
+                self.owned_layout = gui.QVBoxLayout()
+                layout.addLayout(self.owned_layout)
                 self.status = gui.QLabel("")
                 self.status.setWordWrap(True)
                 layout.addWidget(self.status)
+                footer = gui.QHBoxLayout()
+                layout.addLayout(footer)
                 for attr, text, callback in (
+                    ("refresh_button", "Refresh", self.refresh),
+                    ("details_button", "Details", self.details),
                     ("report_button", "Report", self.execute),
-                    ("refresh_button", "Refresh font availability", self.refresh),
-                    ("details_button", "Show detailed report", self.details),
                     ("close_button", "Close", lambda: self.close()),
                 ):
                     button = gui.QPushButton(text)
                     setattr(self, attr, button)
-                    layout.addWidget(button)
+                    set_help(button, text, HELP[attr])
+                    if attr == "report_button":
+                        footer.addStretch(1)
+                    footer.addWidget(button)
                     self.scope.connect(
                         button.clicked,
                         lambda *args, call=callback: call(),
                         closing=attr == "close_button",
                         retry=attr == "close_button",
                     )
+                self.controls["excludeMathSymbols"].setFocus()
                 self.details_button.setEnabled(False)
                 self.refresh()
                 if settings_error:
@@ -236,6 +256,11 @@ def panel_type(core: Any, gui: Any) -> type:
                 self.target_controls.append((identity, choices, combo))
                 self.owned_layout.addWidget(combo)
                 combo.addItems(labels)
+                set_help(
+                    combo,
+                    "Proof view",
+                    "Choose which Glyph tab should receive this font’s proof, then run Report again. Its text will be replaced.",
+                )
                 check()
 
         def details(self) -> None:
@@ -260,7 +285,7 @@ def panel_type(core: Any, gui: Any) -> type:
                 event.ignore()
                 if self.status is not None:
                     self.status.setText(
-                        self.last_error + "; Close again to retry signal cleanup."
+                        f"{self.last_error} Press Close again to retry.".strip()
                     )
                 return
             gui.QDialog.closeEvent(self, event)
