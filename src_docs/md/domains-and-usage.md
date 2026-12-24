@@ -62,9 +62,11 @@ See [drawing](https://github.com/fontlabcom/fontlab-fontlabapp/blob/a5a8732e4cdf
 
 ## Help and layout
 
-Every window of our tools follows one standard: it opens at the size its
-content needs, uses FontLab's margins and text size, and explains each control.
-The shared code does most of it. `AppShell`, `show_script_dialog` and the
+Most windows of our tools have the same layout: the preview at the top, the
+controls in the middle and one bar with the buttons at the bottom. Build new
+tools on `FlyWidget`; see [Fly windows and TText](guides/fly-windows.md). All
+windows use FontLab's margins and text size and explain each control.
+The shared code does most of it. The Fly windows, `show_script_dialog` and the
 dialogs of `fontlabapp.qt.widgets` call `polish(window)` before they show a
 window. A window you build yourself needs one line:
 
@@ -100,11 +102,13 @@ assert missing_help(window) == []  # in the test of the tool
 - Studio tabs give the text to the factories of `studios/_kerning_ui.py`:
   `button(owner, layout, "Copy table", self.copy, help="Copies ...")`; `check`,
   `combo`, `spin`, `line_edit`, `number_field` and `row` take `help=` too.
-- `AppShell` has one footer: Refresh and Preview at the left, Apply and Close at
-  the right. It hides a button that no tab uses and greys it on tabs that do not.
+- A Fly window has one action bar with Refresh, Preview Changes, Close and Apply
+  Changes at the right. It shows only the buttons that the current tab uses.
   `set_actions(panel, ..., replaces=[self.refresh_button])` hides a button of the
   tab that does the same; `in_tab=("preview",)` says that the tab
-  has its own Preview button. The footer hides Preview only when no other tab needs it.
+  has its own Preview button, so the bar hides Preview Changes on that tab.
+- The main button of a window is blue. `FlyWidget` does this for each tab; in
+  other windows call `fontlabapp.ui.set_primary(button)`.
 - Small dialogs start with `panel_root` and end with `panel_footer` (other buttons,
   status text, main action, Close) from
   `fontlabapp.qt.compact`.
@@ -193,8 +197,8 @@ A kerning write to a group pair names the group keys in the status line, for
 example `Kerning public.kern1.A/public.kern2.V (group pair for A V): -50.`
 Marks (GDEF class mark, or a glyph whose own width is 0 when the font has no
 glyph classes) get no kern bar. The Master/layer selector targets glyph outlines and metric writes explicitly.
-For a non-current native master, kerning display and edits are disabled; make
-that master current in FontLab to edit its kerning. Each glyph write uses the
+Kerning can be edited on the default master only. On another master its kerning is
+shown, but an edit is refused and changes nothing. Each glyph write uses the
 existing named Fontport transaction; native Undo/Redo remains unqualified.
 Press Return in the text field to send literal Unicode text to the captured
 FontLab Glyph-window block. External text changes refresh the window unless

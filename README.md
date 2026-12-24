@@ -5,8 +5,8 @@ this_file: README.md
 # FontLab App
 
 `fontlabapp` is the shared Python library behind FontLab scripts and plugins.
-Use it to inspect fonts, build panels, draw overlays and make edits with
-history checks. Geometry and other pure helpers also work outside FontLab.
+Use it to inspect fonts, build tool windows with a glyph or text preview, draw
+overlays and make edits with history checks. Geometry and other pure helpers also work outside FontLab.
 
 ## Install
 
@@ -51,6 +51,16 @@ from fontlabapp.contours.affine import apply
 print(apply((1, 0, 0, 1, 50, -10), 20, 30))  # (70, 20)
 ```
 
+## Tool windows
+
+Most FontLab tools from this project share one window layout. `FlyWidget` holds the
+preview at the top, the controls in the middle and one bar with the buttons at
+the bottom. `FlyPalette` shows it as a floating window and `FlyDialog` as a modal
+one. `TText` is the preview: one glyph, a line of text or many lines, each in
+its own master. The [guide](src_docs/md/guides/fly-windows.md) explains how to
+build a tool. [Fly Window Demo.py](examples/demos/Widgets/Fly%20Window%20Demo.py)
+is a small example.
+
 ## Developer demos
 
 The developer examples in `examples/demos/` show how to use App through `fly.ap`.
@@ -65,18 +75,19 @@ Import these modules under `fly.ap`.
 | Module | Use |
 | --- | --- |
 | `core`, `objects` | Read application state, access host objects and manage history |
-| `qt`, `ui`, `menus`, `signals` | Build widgets, paint overlays and connect actions |
+| `qt`, `ui`, `menus`, `signals` | Build tool windows and widgets, paint overlays and connect actions |
 | `fonts`, `masters` | Inspect font information, layers and interpolation |
 | `glyphs`, `components`, `anchors` | Inspect and edit glyph structure |
 | `contours`, `guides`, `hints` | Work with outlines, guides and hints |
 | `metrics`, `kerning` | Compare spacing, audit pairs and prepare adjustments |
 | `features`, `proof` | Inspect feature code and build proofs |
 | `studios` | Open multi-tab tools for outlines, metrics, anchors and other font edits |
-| `fontui` | Open FontParts editors and UFO inspectors |
+| `fontui` | Fly windows and the `TText` preview, FontParts editors and UFO inspectors |
 | `plugins` | Discover and run plugin bundles |
 
 ## Guides
 
+- [Fly windows and TText](src_docs/md/guides/fly-windows.md)
 - [Domains, editors and migration](src_docs/md/domains-and-usage.md)
 - [API map](src_docs/md/guides/api-map.md) and [runtime reference](src_docs/md/guides/runtime-reference.md)
 - [Plugins and reporters](src_docs/md/plugmix.md)

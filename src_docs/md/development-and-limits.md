@@ -63,7 +63,18 @@ Font-level master writes use `font_history.commit_masters(package, title, {maste
 
 Glyph creation uses `fontpr.set_glyph(create=True)` and checks the created result; existing names are refused before the call. Components for a new glyph travel in its creation data. Adding components to existing layers requires a qualified plain component prototype. Creation can use multiple native steps; do not promise one Undo for the whole workflow. Unmeasured automatic-layer rebuilding stays guarded.
 
-Earlier releases have bounded native receipts in CHANGELOG. Those receipts do not qualify later shared writers or the full migration. Zone serializer ABI/payload preservation remains open; the route-A zone and metrics writers have no native receipt yet. Current text, NUL/IME, printer/OS, cache/history, font preservation and UI lifecycle holds are listed in [TODO](https://github.com/fontlabcom/fontlab-fontlabapp/blob/a5a8732e4cdf2cd5a5bfb75f51f33708868cdec3/TODO.md). Native proof requires installed artifacts in owned FontLab fixtures, exact source hashes, complete state comparison, real controls, Undo/Redo and saved reopening for writers. Source and standalone Qt checks do not qualify native behavior.
+Earlier releases have bounded native receipts in CHANGELOG. Those receipts do not qualify later shared writers or the full migration. Zone serializer ABI/payload preservation remains open; the route-A zone and metrics writers have no native receipt yet. Open checks are listed in [TODO](https://github.com/fontlabcom/fontlab-fontlabapp/blob/main/TODO.md). Native proof requires installed artifacts in owned FontLab fixtures, exact source hashes, complete state comparison, real controls, Undo/Redo and saved reopening for writers. Source and standalone Qt checks do not qualify native behavior.
+
+## Reading a whole font in FontLab 9.2
+
+FontLab 9.2.9835 never releases the strings and `fl*` objects that its getters return to Python ([Fontlab/fl#8772](https://github.com/Fontlab/fl/issues/8772)). One read is small, but a loop over a whole font that runs on every refresh can use gigabytes.
+
+- In a loop over a whole font, read glyph names, Unicode values and layers from `package.fgPackage` and `fgGlyph.layers`, not from `flGlyph.layers`, `findName` or `findLayer`. Do this only for a package that is open in FontLab: reading `fgPackage` of an unregistered package can crash it.
+- FontGate cuts the location off a layer name: `Brace:wt=400` becomes `Brace`. Do not use a FontGate name as the layer name unless it contains a colon, or is a master that occurs once in the glyph. For other names read that glyph from FontLab. `layer_names`, `glyph_names` and `has_layer` of Fontport 1.2.23 do this check.
+- FontGate shows a layer that a script adds, renames or removes only after `notifyChangesApplied` or `flGlyph.update()`.
+- Read once and keep the result until the font changes.
+
+Before you read kerning classes, call `core.edit_guards.stop_background_save()`. FontLab can crash when its autosave runs at the same time ([Fontlab/fl#8771](https://github.com/Fontlab/fl/issues/8771)).
 
 ## Documentation builds
 

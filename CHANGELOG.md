@@ -2,12 +2,25 @@
 this_file: CHANGELOG.md
 ---
 
-## Unreleased
+## 1.2.47 — 2026-12-24
+
+- Documentation: the Fly windows page matches the code (order of the buttons, tabs without a preview, the example). Help and layout describes the new window. README lists Fly windows and `TText`.
+- Documentation: how to read a whole font without filling the memory of FontLab 9.2 (Fontlab/fl#8772).
+- TODO, PLAN and AGENTS describe the current state. The CI, GitHub release and PyPI checks for 1.2.44 are complete and removed from TODO.
+
+## 1.2.46 — 2026-12-23
+
+- The documentation overview links to the Fly windows page and gives the correct number of modules (1065). No change in the package.
+
+## 1.2.45 — 2026-12-23
 
 ### New
 - **One window for every tool.** `FlyWidget` holds the preview at the top, the inputs, the operation and the options below it, and one bar with all buttons at the bottom. `FlyPalette` shows it as a floating window and `FlyDialog` as a modal one. `host_fly` and `open_fly` put it into a dialog you already have. See the [guide](src_docs/md/guides/fly-windows.md).
 - **One preview.** `TText` shows a glyph with its points, a line of text, or many lines. Each line, or each glyph (`/a@Bold/a@Regular`), can use another master. Fill, outline, points, guides, anchors and spacing can be switched on and off.
 - **The main button is blue.** `set_primary(button)` does this in any window; `FlyWidget` does it on every tab.
+- `FlyPage` divides a tab into inputs, process and extras. `add_glyphs` (`GlyphInput`) and `add_masters` (`MasterInput`) add the glyph list and the master list that most tools need.
+- A tab can show extra buttons only when they apply (`more=[(button, visible)]`, `update_actions`) and can hide the preview (`uses_preview = False`).
+- `fontlabapp.fontui.text_view(font, parent)` makes a `TText` for a window of your own. The example `examples/demos/Widgets/Fly Window Demo.py` shows a complete Fly window.
 - Tools with a preview open at 5:3 and 70% of the screen height. You can drag the edge between the preview and the controls.
 - `show_script_tool` keeps one window for each script.
 - A line in a preview runs from right to left when its first letter is Hebrew or Arabic. Latin words and numbers in it keep their order. This is not the full Unicode bidirectional algorithm, and glyph names have no direction.

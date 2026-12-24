@@ -4,7 +4,7 @@ this_file: src_docs/md/guides/fly-windows.md
 
 # Fly windows and the TText preview
 
-A script supplies its controls and its actions. FontLab App supplies the window: the tabs, the preview, the size, the bar with the buttons, one Undo step per Apply and F1 help. All FontLab scripts from FontLab use this layout, so your tool looks and works like them.
+A script supplies its controls and its actions. FontLab App supplies the window: the tabs, the preview, the size, the bar with the buttons, one Undo step per Apply and F1 help. Most of our script windows use this layout, so your tool looks and works like them.
 
 ## The parts
 
@@ -17,22 +17,25 @@ A script supplies its controls and its actions. FontLab App supplies the window:
 | `TText` | The preview: one glyph, one line or many lines. | `fly.set_preview(...)` |
 
 All are in `fontlabapp.ui` (`from fly.ap.ui import FlyWidget, FlyPalette, FlyDialog, FlyPage, TText`).
-`AppShell` and `show_app` are older names for a `FlyWidget` that opens in a `FlyPalette`.
+`AppShell` and `show_app` (`fontlabapp.fontui.appshell`) are older names for a `FlyWidget` that opens in a `FlyPalette`.
+`show_script_tool(factory, key)` (`fontlabapp.core.scripting`) opens the `FlyWidget` that `factory` makes in a `FlyPalette` and keeps one window for each `key`. Most menu scripts need only this.
 
 ```
-+--------------------------------------------------------+
-| Tab one | Tab two                          [sidebar]   |  only with two or more tabs, or with extras
-|--------------------------------------------------------|
-| PREVIEW (TText), full width, resizable                 |  optional
-| [text or /glyphs]  [masters]  [View]                   |  optional bar
-|======================= drag ===========================|
-| INPUTS       | PROCESS                      | EXTRAS   |
-| what changes | how it changes, the result   | output,  |
-|              |                              | settings |
-|--------------------------------------------------------|
-| i status text    [other actions] [Refresh] [Close][Apply]|
-+--------------------------------------------------------+
++----------------------------------------------------------+
+| Tab one | Tab two                                        |  only with two or more tabs
+|----------------------------------------------------------|
+| PREVIEW (TText), full width, resizable                   |  optional
+| [text or /glyphs]  [masters]  [View]           [Options] |  optional
+|======================= drag =============================|
+| INPUTS       | PROCESS                      | EXTRAS     |
+| what changes | how it changes, the result   | output,    |
+|              |                              | settings   |
+|----------------------------------------------------------|
+| i status  [others] [Refresh] [Preview] [Close] [Apply]   |
++----------------------------------------------------------+
 ```
+
+Options shows and hides the Extras area. In a window without a preview it stands at the right of the tabs.
 
 ## What goes where
 
@@ -41,17 +44,19 @@ All are in `fontlabapp.ui` (`from fly.ap.ui import FlyWidget, FlyPalette, FlyDia
 - **Process (middle, required):** the settings of the operation and the result table. It gets all spare space. It may hold tabs of its own.
 - **Extras (right, optional, narrow, can be hidden by the user):** output format, export, safety options (edit bases, edit hinted layers, keep compatible), rarely used settings.
   Do not make a right area for one check box that belongs to the operation.
-- **Action bar:** status text at the left. Buttons at the right: other actions, Refresh, Close, and the main action last. No other place has Apply or Refresh buttons.
+- **Action bar:** status text at the left. Buttons at the right: other actions, Refresh, Preview Changes, Close, Apply Changes. A tab shows only the buttons it uses. A button from `more=` that is the blue one stands at the end, in the place of Apply. No other place has Apply or Refresh buttons.
   A button that belongs to one field (Browse, Use font selection) stays next to that field.
 - A small tool with a few controls uses only Process. Do not split four controls into three areas.
 - A tab is a function of the tool, as a separate window would be. Do not use tabs for steps of one function.
 - Credits and licence are behind the "i" button in the action bar, not in a tab.
 - **Primary button:** each tab has exactly one blue button, its main verb. `set_actions(page, ..., primary=)` names it: `"apply"`, `"preview"`, `"refresh"`, a button from `more=`, or `None` for no blue button. By default it is the first of apply, preview and refresh that the tab has. The blue button follows the current tab.
 - **Keys:** `show_script_tool`, and `FlyPalette(fly, escape=True)`, close the window with Escape. A tab whose `dirty=` is true keeps it open; the Close button closes it anyway. With `return_presses = True` in the class, Return presses the blue button. A preview text, a glyph list and a table filter keep Return for themselves.
+- **Status:** `fly.set_status(text)` shows a text in the bar. Each tab keeps its own last text; `set_status(text, page)` sets the text of another tab, and `status_of()` returns the text of the current one. `page.on_shown` is called when the user opens the tab.
 - **Errors:** an exception in a slot connected with `fly.connect` or `page.connect` shows as "Error: …" in the bar.
 - **Another font:** `view.set_font(font)` gives a `TText` another font. A preview that the window made itself changes with Refresh.
-- **Extra buttons and tabs without glyphs:** `more=[button]` always shows the button on its tab; `more=[(button, visible)]` shows it only while `visible()` is true (`update_actions()` asks again). `page.uses_preview = False` hides the preview while that tab is open. `host_fly(dialog, title)` and `open_fly(fly, dialog)` from `fontlabapp.ui` put a Fly layout into a dialog that you already own.
+- **Extra buttons and tabs without glyphs:** `more=[button]` always shows the button on its tab; `more=[(button, visible)]` shows it only while `visible()` is true (`update_actions()` asks again). `page.uses_preview = False` hides the preview while that tab is open, unless the tab has an Extras area: the button that shows and hides Extras is below the preview. `host_fly(dialog, title)` and `open_fly(fly, dialog)` from `fontlabapp.ui` put a Fly layout into a dialog that you already own.
 - **Outside Fly:** `from fontlabapp.ui import set_primary; set_primary(button)` makes a `QPushButton` blue and every other button in the same window gray. It works in dialogs and in plain windows. Never paint a button blue with a style sheet: FontLab draws the default button blue. In a `QDialog`, Return also presses the default button. `QToolButton` cannot be blue.
+- **In a dialog:** in a `FlyDialog`, Close is named Cancel. The dialog closes when the main action ends without an error. It stays open when the action returns False or its write was refused.
 - **First size:** a big window opens at 5:3 (width to height), 70 % of the height of the screen that FontLab is on. It becomes smaller, still 5:3, on a narrow screen, and larger only when its controls need it. A window is big when it has a preview or a tab with two or three areas. `big = True` or `big = False` on the class overrides this. A small window fits its controls.
 
 ## Who does what
@@ -79,6 +84,7 @@ view.set_style(fill="tint", outline="master", nodes=True)
 
 - Text and glyph names mix as in FontLab: `A/B.sc/C`. `/name@Master` shows one glyph from that master.
 - Kerning applies between glyphs of the same master. There is none where the master changes.
+- A line runs from right to left when its first letter is Hebrew or Arabic. Latin words and numbers in it keep their order. This is not the full Unicode bidirectional algorithm, and glyph names have no direction.
 - Text is as large as the pane allows. When the user drags the pane, the text grows.
 - `TextStyle`: `fill` (`solid`, `tint`, `none`), `opacity`, `outline` (`none`, `same`, `master`, `contour`), `nodes`, `handles`, `anchors`, `guides`, `metrics`, `sidebearings`, `kerning`, `labels`. Ready styles: `FILLED`, `SPACING`, `DETAIL`.
 - In glyph mode it behaves as `TGlyph`: zoom, pan, select points, highlights, overlay, and editing when `read_only=False`.
@@ -86,18 +92,35 @@ view.set_style(fill="tint", outline="master", nodes=True)
 ## A tool
 
 ```python
-from fly.ap.ui import FlyPage, FlyPalette, FlyWidget
+from fly.ap.core.scripting import show_script_tool
+from fly.ap.ui import FlyWidget
+from fly.qt import QtGui
+
 
 class Rounder(FlyWidget):
     def build(self):
+        self.plan = []                            # ready() below reads it at once
         page = self.add_page("Round")
         self.glyphs = page.add_glyphs()           # left: glyph list with "Use font selection"
         self.masters = page.add_masters()         # left: ticked masters
-        self.step = page.process_row("Round to", spin(...), help="...")
+        self.step = page.process_row(
+            "Round to", QtGui.QSpinBox(page.widget), help="Rounds to multiples of this value."
+        )
         self.table = page.add_table(("Glyph", "Now", "After"))
         self.set_actions(page, refresh=self.read, apply=self.write, ready=lambda: bool(self.plan))
 
-FlyPalette(Rounder("Rounder", preview="text")).show()
+    def read(self):
+        """Fill self.plan and the table from the font."""
+
+    def write(self):
+        """Change the font inside self.history(label, glyphs, mutate, layers=layers)."""
+
+
+show_script_tool(lambda: Rounder("Rounder", preview="text"), "rounder")
 ```
 
-A complete example that needs no other file is `examples/demos/Widgets/Fly Window Demo.py`.
+- `preview="text"` or `preview="glyph"` makes the `TText` for you, as `self.preview`.
+- `build` runs only when a font is open. Without a font the window says so and offers Refresh, which then runs `build`.
+- `set_actions` calls `ready` immediately, so make the values it reads first.
+
+`examples/demos/Widgets/Fly Window Demo.py` is a complete example that you can run.

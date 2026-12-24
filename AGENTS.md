@@ -2,217 +2,147 @@
 this_file: AGENTS.md
 ---
 
-Managed local packages need origin protection as well as version constraints: retain the installed distribution and reject wheel/source replacement through uv's scoped package controls, including transitive direct references. Qualify both interpreter and target modes with actual resolver fixtures.
+# FontLab App: guide for contributors
 
-## Shared installer dependency qualification — 2026-11-15
+`fontlabapp` is the shared Python library for FontLab: application access, windows, previews, drawing, and font edits with Undo and checks.
 
-Keep original dependency requirements through sibling installation and let uv resolve versions, extras and markers. Preserve installer-managed local versions with temporary constraints, including active-cycle records. Generated local metadata must advertise optional dependencies. Without uv, only installed bare names can be proved; refuse unverifiable requirements before destructive replacement. Record ownership before fallible dependency execution. Focused source checks do not establish shared-copy propagation, release, installation or FontLab acceptance.
+## Owner priority: functional progress first
 
-## Owner priority: functional progress first (2026-11-15)
+Make large, swift advances in working functionality. Start with visible user problems and useful, coherent features. This sets the work order and replaces older requirements to finish exhaustive tests or test infrastructure before ordinary implementation.
 
-Future agents must make large, swift advances in working functionality. Prioritize visible user problems and useful, coherent feature increments. This instruction sets the work order and supersedes older requirements to complete exhaustive testing or build test infrastructure before ordinary implementation.
+- Keep packages compatible. Check shared APIs, imports and lazy aliases, data formats, dependency direction, object ownership and lifetime, installers, launchers and examples. Change a provider and its users together, keep supported behaviour and avoid dependency cycles.
+- While you implement, use the smallest useful smoke checks and focused regression tests. Exhaustive coverage, broad performance studies and full acceptance matrices follow in a later testing pass. Build test infrastructure only for a concrete defect or a necessary safety limit. Review paperwork must not become the main project.
+- Record deferred checks and known limits plainly. Never call untested native, installed or published behaviour verified.
+- Keep mandatory delivery hooks, preservation rules, licence and privacy obligations, repository exclusions and native or publication holds. When one action is held, continue other authorized work.
+- Limit the time for supporting investigation. When focused checks show a usable increment, go on with the next feature or shared fix.
 
-Keep packages coherent and compatible. Check shared APIs, imports and lazy aliases, data formats, dependency direction, object ownership and lifetime, installers, launchers and examples. Update affected providers and consumers together; preserve existing supported behavior and avoid dependency cycles.
+## Layout
 
-During implementation, use the smallest meaningful smoke checks and focused regression tests for the changed behavior and affected package boundaries. Detailed testing, exhaustive coverage, broad performance studies and full acceptance matrices can follow in a later testing pass. Do not let test harnesses, sandbox/supervisor design, repeated unchanged suites, evidence machinery or review paperwork become the main project. Build such infrastructure only when a concrete functional defect or necessary safety constraint requires it.
+| Path | Content |
+| --- | --- |
+| `src/fontlabapp/` | One package for each domain: `core`, `qt`, `glyphs`, `proof`, `fonts`, `masters`, `components`, `anchors`, `contours`, `metrics`, `kerning`, `guides`, `features`, `hints` |
+| `src/fontlabapp/fontui/` | Fly windows (`fly.py`, `fly_page.py`, `fly_windows.py`, `hosting.py`), the `TText` preview (`ttext*.py`) and the FontParts editors |
+| `src/fontlabapp/studios/` | Tools with several tabs |
+| `src/fontlabapp/plugins/` | Reporter, filter, palette and tool plugins. `plugmix/` is the deprecated import shim for it |
+| `src/fontlabapp/_legacy.py` | The 382 old module names and three old package names |
+| `examples/demos/` | Demos that use App through `fly.ap` |
+| `tests/`, `tests_docs/` | Offline tests; tests of the documentation site |
+| `src_docs/`, `docs/` | Source of the site; generated site |
 
-Record deferred checks and known limits plainly. Do not call untested native, installed or published behavior verified. Keep existing mandatory delivery hooks, preservation rules, licence/privacy obligations, repository exclusions and explicit native/publication holds intact. When one action is held, continue other authorized functional work instead of expanding unrelated infrastructure.
+- General UI belongs here. FontParts and UFO code belongs in Fontport, Glyphs.app emulation in Glyport.
+- App never imports Glyport. It may import Fontport only inside `fontui/`, and only when needed.
+- Scripts and demos import App through `fly.ap` (Fly 1.3.0 or later). Library code imports the real packages, to avoid dependency cycles.
+- Keep imports lazy: importing a package must not load PythonQt or need FontLab.
+- Domain packages load their models lazily and forward reads, writes and deletions to them. Keep child package names and dunders local, and keep patch undo and reload working.
+- `tools/restructure.py` documents a migration that is finished. Do not run it again. Keep it free of Git operations and of imports outside the standard library, and keep the hashes in `MIGRATION.json`.
 
-Choose the next substantial useful feature or shared fix and carry its affected providers and consumers together. Timebox supporting investigation; once focused checks establish a usable increment, continue functionality work. Queue detailed testing for a later pass with its concrete remaining checks instead of letting test infrastructure displace product delivery.
+## Commands
 
-## Owner priority: functional progress first (2026-11-15)
-
-Future agents must make large, swift advances in working functionality. Prioritize visible user problems and useful, coherent feature increments. This instruction sets the work order and supersedes older requirements to complete exhaustive testing or build test infrastructure before ordinary implementation.
-
-Keep packages coherent and compatible. Check shared APIs, imports and lazy aliases, data formats, dependency direction, object ownership and lifetime, installers, launchers and examples. Update affected providers and consumers together; preserve existing supported behavior and avoid dependency cycles.
-
-During implementation, use the smallest meaningful smoke checks and focused regression tests for the changed behavior and affected package boundaries. Detailed testing, exhaustive coverage, broad performance studies and full acceptance matrices can follow in a later testing pass. Do not let test harnesses, sandbox/supervisor design, repeated unchanged suites, evidence machinery or review paperwork become the main project. Build such infrastructure only when a concrete functional defect or necessary safety constraint requires it.
-
-Record deferred checks and known limits plainly. Do not call untested native, installed or published behavior verified. Keep existing mandatory delivery hooks, preservation rules, licence/privacy obligations, repository exclusions and explicit native/publication holds intact. When one action is held, continue other authorized functional work instead of expanding unrelated infrastructure.
-
-Choose the next substantial useful feature or shared fix and carry its affected providers and consumers together. Timebox supporting investigation; once focused checks establish a usable increment, continue functionality work. Queue detailed testing for a later pass with its concrete remaining checks instead of letting test infrastructure displace product delivery.
-
-## Historical reconciliation — 2026-11-05
-
-Issue 123 remains paused. The qualified Issue 207 isolated candidate is separate from canonical source, installed artifacts, native acceptance and publication. Reconcile that candidate with later work before integration. Issue 211 retains unfinished follow-up checks. Retained dated receipts describe their original source and acceptance surface only.
-
-Canonical source inspected for this proposal: `6c48291ca654`. This is a dated source observation, not an installed or native acceptance claim.
-
-The Issue 210 framework and lifecycle now live in `src/fontlabapp/plugins`, with concrete plugins in Plugmix Extensions. Reconcile remaining callers together in an isolated successor.
-
-Complete Issue 211 native probes and four minor fixes with independent regression review; reconcile Issue 207 before integrating over current Issue 208/209/M12 code.
-
-## Organization and checks
-
-`src/fontlabapp/` owns the domain packages, including the multi-tab tools in `studios/`. `examples/demos/` holds package demonstrations and `examples/` also holds external/native drivers. `tests/` contains source and offline UI checks. Plugin tests live in `tests/plugmix/`. `src/fontlabapp/plugmix/` is the deprecated import shim for `src/fontlabapp/plugins/`.
-
-Use [the testing guide](src_docs/md/development-and-limits.md#testing) to prepare arm64 Python 3.11 with App[test], Pens, Fontport, Glyport and Fly. Run that interpreter with `python -B -m pytest -q -p no:cacheprovider`. `./test.sh` requires a sibling Pens checkout, uses sibling Fontport/Glyport checkouts and Fly source when present, and defaults Qt to offscreen. Some reporter tests also read the sibling Plugmix checkout. Classify missing peers and skips.
-
-## Issue 205 domain layout — 2026-11-03
-
-The source restructure is complete. Implementations live in core, qt, glyphs, proof,
-fonts, masters, components, anchors, contours, metrics, kerning, guides,
-features and hints. fontui and root public exports stay in place. New imports
-use domain paths; \_legacy preserves all 382 old module names plus three old
-package names. Six domain packages lazily forward model reads/writes/deletes;
-their moved models are separate normal modules with canonical metadata.
-Keep child package names and dunders local, and preserve patch undo and reload.
-tools/restructure.py and its mapping/templates document the historical one-off
-migration; do not rerun it on the current tree. Keep it stdlib-only and free of
-Git/index operations. Retain historical MIGRATION.json hashes.
-The domain restructure is present in current canonical main. Native FontLab
-and unchanged external caller suites remain separate acceptance surfaces.
-
-# App working rules
-
-Purpose: share FontLab application, UI, drawing and guarded editing mechanics.
-
-- Use Python 3.11 arm64: `--python cpython-3.11-macos-aarch64-none`.
-  No later syntax. General UI goes here; FontParts/UFO stays in Fontport;
-  Glyphs.app emulation stays in Glyport. App never imports Glyport; optional
-  Fontport imports are allowed only inside `src/fontlabapp/fontui/`. Scriptmix and Fly callers
-  use `fly.ap`, including App's own `examples/demos/` demos;
-  offline callers use explicit `fly.ap` domain submodules to avoid native fallback.
-  Libraries retain canonical provider imports to avoid dependency cycles; demos
-  and teaching examples require FontLab Fly 1.3.0 or later in their interpreter.
-- Use the environment variables in [the testing guide](src_docs/md/development-and-limits.md#testing) and the commands below. Full pytest needs a prepared
-  venv with App[test], Fontport and Glyport (with dependencies) and Fly installed
-  `--no-deps` (its targets are unpublished). Fly on PYTHONPATH alone is
-  insufficient. A fresh writable external cache and TMPDIR are prerequisites.
-  Focused tests use App's test extra; lint uses
-  Ruff 0.14.10 with `--no-cache --select F821 src tests examples/demos`. No full lint gate exists.
-- Native proof requires installed artifacts, asserted origins, owned fonts/widgets
-  and a dedicated FontLab session. Compare complete font/history/dirty/cache state;
-  writers need real Undo/Redo and saved reopen. Offline/Qt tests are not proof.
-  Owner manages FontLab editable installs; preserve user fonts/preferences/Output.
-- PythonQt widgets are in QtGui; QObject is in private. Call native event bases
-  explicitly. Do not add attributes to raw wrappers or shadow native slots.
-  Bind senders explicitly. Never create QApplication or load another Qt binary.
-- Disconnect owned signals before deletion and after dispatch returns. Do not mix
-  native-slot and bound-method receivers; wrap native slots. Use qtsafe.qt_list on
-  the GUI thread. Catch paint errors and end painters in finally. Read only known
-  Qt properties; unloaded SVG currentFrame can crash.
-- Remopy's five-second limit does not stop abandoned code. Keep imports lazy and
-  enforce in-host deadlines/cancellation. Never clear pending async exceptions.
-- fontpr uses package.fgId: call scripting.font_id. Creation can replace existing
-  layers: reject existing names. Do not add bare FontGate glyphs or read fgPackage
-  from unregistered packages. Layer-role flags are properties; guide angles are
-  radians; shape.selected differs from active. Metadata scans avoid glyph.fgGlyph.
-- Disclose pending_updates and pending_note in writer results/status; queued ids
-  alone do not block ordinary writes. require_settled is explicit opt-in only.
-  Never normalise unrelated dates. Never notify auto layers or clear updatedFgGlyphs. Keep operation-specific
-  owner/base guards; FL selection writes require an active Font window. Detached
-  clones must retain raw Smooth bits and shape notes; inspect reopened node types.
-  Refuse existing-anchor moves to (0, 0); new named pins need explicit appearance.
-  Retain removed component objects with deep history. Zone serializer remains held.
-- From an active Glyph window (canvas history), FontLab attaches a multi-glyph
-  notifyChangesApplied Undo step only to the canvas glyphs; other glyphs keep
-  the change, and new glyphs get no Undo (fl#8573, 9790). history.commit and
-  create_glyphs refuse via edit_guards.require_history_scope. App writers that
-  notify directly also call it (Glyport/Fontport host notifiers do not yet).
-  Linked sidebearing writes can move dependent glyphs.
-  Preserve their history enrollment or disclose the affected glyphs in the result.
-  Match canvas glyphs by font id and name: CurrentGlyph().id differs from the
-  canvas slot id. Close Glyph windows before a .vfc save (fl#8572).
-- Preserve canonical installs, owner edits, reference corpora and archived inputs.
-  Read git with `GIT_OPTIONAL_LOCKS=0 /opt/homebrew/bin/git --no-optional-locks`.
-  Git mutations, publication and deletion need explicit scope authorization.
-- Plugin core (`src/fontlabapp/plugins`, tests in `tests/plugmix`): keep glyph
-  geometry and metrics reads in `snapshot.py`, canvas painter access in
-  `backend.py` and startup imports in `boot.py`. Reporter `compute()` stays
-  pure and FontLab-free. Never let an exception escape a paint or Qt signal
-  callback. Use App's overlay and QAction ownership; do not duplicate its
-  viewport polling or teardown. Write no font data; the only preference write
-  is `fontlab-plugmix.json`. Import App code by domain path. Native FontLab
-  tests need a host-equipped user.
+Use arm64 Python 3.11 (`cpython-3.11-macos-aarch64-none`) and no later syntax. `./test.sh` does not choose the Python version itself. Eight panel tests fail on Python 3.14, which FontLab does not use.
 
 ```sh
-uv venv --python cpython-3.11-macos-aarch64-none "$TMPDIR/app-venv"
-uv pip install --python "$TMPDIR/app-venv/bin/python" -e ../fontlab-python-pens -e '.[test]'
-uv pip install --python "$TMPDIR/app-venv/bin/python" -e ../fontlab-python-pens -e ../fontlab-fontport -e ../fontlab-glyport
-uv pip install --python "$TMPDIR/app-venv/bin/python" --no-deps -e ../fontlab-fly
-"$TMPDIR/app-venv/bin/python" -B -m pytest -q -p no:cacheprovider
-"$TMPDIR/app-venv/bin/python" -B -m pytest -q -p no:cacheprovider tests/test_public_surface.py tests/test_package_boundaries.py tests/test_tombstones.py
-"$TMPDIR/app-venv/bin/python" -B -m pytest -q -p no:cacheprovider tests/test_public_surface.py::test_guide_when_read_then_moved_table_names_every_tombstone
+export UV_PYTHON=cpython-3.11-macos-aarch64-none
+./test.sh -q                                    # all tests; needs the sibling checkouts
+./test.sh -q tests/test_public_surface.py       # one file
 uv run --python cpython-3.11-macos-aarch64-none --no-project --with ruff==0.14.10 ruff check --no-cache --select F821 src tests examples/demos
 ```
 
-## Milestones and delivery
+`./test.sh` needs `../fontlab-python-pens` and uses `../fontlab-fontport`, `../fontlab-glyport` and `../fontlab-fly` when they exist. Some reporter tests read `../fontlab-python-plugmix`. Explain every skip. The [testing guide](src_docs/md/development-and-limits.md#testing) shows how to prepare a separate environment.
 
-Read [PLAN.md](PLAN.md), [TODO.md](TODO.md) and [WORK.md](WORK.md) before work.
-Make the smallest complete MVP for one named acceptance task. Find all callers,
-tests, fixtures, exports and documentation first. Use graph impact before source
-symbol edits; confirm stale or unknown graph results against current source.
-Keep product work in isolated successors and preserve the owner's checkout.
+The site needs Python 3.13 and the locked packages:
 
-Run this repository's exact checks and the unchanged 80% gate for each complete
-changed production module. Use an independent review before a milestone commit.
-Under the current owner task, commit and push reviewed, passing milestones;
-verify remote heads rather than inferring delivery from local tracking refs.
-Before main integration, reconcile concurrent work and all consumers, run graph
-change analysis and repeat the required acceptance on the combined source.
+```sh
+uv venv --python 3.13 .docs-venv && . .docs-venv/bin/activate
+uv pip install --require-hashes -r src_docs/requirements.txt
+sh src_docs/build.sh
+python -m unittest discover -s tests_docs -v
+```
 
-Before removing obsolete branches or files, prove integration, retain recoverable
-unique work and check fresh owner/worktree attachments. Preserve sealed reports,
-licences, archives and private data. Do not rewrite history by implication.
-Remove verified completed work from PLAN/TODO and record scoped evidence in
-CHANGELOG. Keep implemented-only native/artifact checks open in TODO. Issue 123
-remains paused; no instruction here authorizes driving the owner's FontLab,
-installing into its user folder or publishing a site.
+- Write in `src_docs/md/`; never edit `docs/` by hand. Every push to `main` builds the site in CI and commits it. A local build also changes `docs/`: build in a copy, because the push gate refuses a changed tree.
+- The push gate does not run `tests_docs`. They pin the number of modules and pages and the hash of two guides. When you add a module, add its row to `src_docs/md/guides/api-map.md` and update the pins after you checked the row.
+- Keep the complete guides and their statements about untested behaviour. The workflow must not request a Pages build or a Pages permission; a test checks this.
 
-## Documentation source/build site
+## Rules for windows
 
-The site uses `fly-january-remote` and FontLab chrome in `src_docs/mkdocs.yml`. Author `src_docs/md/`. The build generates `docs/`. Keep both complete maintained guides and all catalogue/native qualifiers. Use a separate Python 3.13 environment with hash-locked `src_docs/requirements.txt`, which pins fly-january 0.4.0, for `sh src_docs/build.sh` and `python -m unittest discover -s tests_docs -v`. Host checks remain explicit arm64 Python 3.11. The every-main immutable X/Y workflow is build-only. Check the [published documentation](https://code.fontlab.com/fontlab-fontlabapp/) separately. Preserve complete generated-output parity, the actual source epoch and normal concurrent-update rejection.
+- Build tools on `FlyWidget`. Read the [Fly guide](src_docs/md/guides/fly-windows.md) first. A script does not make its own preview, status line, Apply button or window size.
+- Every control has F1 help (`set_help`). `missing_help(window)` must be empty.
+- Never paint a button blue with a style sheet; use `set_primary`.
+- PythonQt widgets are in `QtGui`; `QObject` is in `PythonQt.private`. Do not create a `QApplication` or load another Qt binding.
+- Call native event methods of the base class explicitly. Do not add attributes to raw wrappers or shadow native slots. Bind senders explicitly.
+- Disconnect your own signals before deletion and after the dispatch returns. Do not mix native slots and bound methods as receivers; wrap native slots.
+- Use `qt.safe.qt_list` on the GUI thread. Read only known Qt properties: `currentFrame` of an SVG that is not loaded can crash.
+- Catch errors while painting and end the painter in `finally`. No exception may leave a paint event or a Qt slot.
 
-## Integration rounds
+## Rules for font edits
 
-After each round of important changes, integrate it into `main` and upstream:
-fetch `origin/main`, build the change on top of it in an isolated branch or
-worktree, and resolve conflicts by keeping both our work and teammates' work.
-Never discard upstream commits, and never force-push. Run the repository's
-checks on the merged result, then push to `origin main`. Record the change in
-CHANGELOG.md, move verified-solved TODO.md items into CHANGELOG.md, update
-PLAN.md, and continue with the next TODO.md item until the list is clear.
-`install.vfpy` is shared: keep it byte-identical in every installer repository.
+- Use `core.history` and the guards in `core.edit_guards`. One Apply is one named Undo step.
+- `fontpr` uses `package.fgId`: call `scripting.font_id`.
+- FontLab gives an Undo step for several glyphs only to the glyphs in the active Glyph window (Fontlab/fl#8573). `history.commit` and `create_glyphs` refuse this case with `require_history_scope`; a writer that notifies directly must call it too. Compare glyphs by font id and name, not by the id of `CurrentGlyph()`.
+- A linked sidebearing can move other glyphs. Add them to the Undo step or name them in the result.
+- Show `pending_updates` and `pending_note` in the result. Queued ids alone do not block a write; `require_settled` is an explicit option. Never change unrelated dates, notify automatic layers or clear `updatedFgGlyphs`.
+- Keep the guards of each operation for owners and bases: geometry, name and Unicode edits refuse the owners of automatic layers and the bases of automatic composites, unless the user consents where the tool offers it.
+- Creating a glyph can replace layers: refuse existing names. Do not add bare FontGate glyphs. Never read `fgPackage` of a package that is not registered.
+- Refuse to move an existing anchor to (0, 0). A new named pin needs an explicit appearance.
+- Clones must keep raw Smooth bits and shape notes. Check node types after reopening. Keep removed component objects alive with `retain=`.
+- Flags for the role of a layer are properties, guide angles are radians, and `shape.selected` differs from active. Read metadata without `glyph.fgGlyph`.
+- Writing a selection needs an active Font window. Close Glyph windows before you save a `.vfc` file (Fontlab/fl#8572).
+- The serializer for alignment zones stays on hold (Fontlab/fl#8554).
 
-## Verified integration rounds — 2026-11-10
+## Rules for plugins
 
-After each important independently reviewed round, recheck actual upstream
-`main` and owner/worktree attachments. Fetch in a new isolated successor based
-on current `origin/main`, merge the round's reviewed work, and resolve conflicts
-by preserving both sides' intent, newer fixes and teammates' changes. Preserve
-owner checkouts, branches, indexes, refs and configuration; never pull, switch
-or rebase an owner's or another agent's active worktree. Stage only the exact
-reviewed residual delta. Run the repository's applicable full suite, lint and
-graph change gates on the combined tree, obtain independent merge review, then
-commit and push under the current owner task's authority. Keep required hooks,
-including the installed Dismisser pre-push gate, active; never bypass them or
-force-push or rewrite history. Verify the actual remote head and required
-main-triggered Actions; a local tracking ref is not delivery proof.
+- Glyph geometry and metrics are read in `snapshot.py`, the canvas painter is used in `backend.py`, startup imports are in `boot.py`.
+- `compute()` of a reporter is pure and needs no FontLab. Use the overlays and `QAction` ownership of App; do not write another viewport poller or teardown.
+- Plugins write no font data. The only preference file they write is `fontlab-plugmix.json`.
 
-Move only evidenced solved tasks from future PLAN/TODO into cumulative
-CHANGELOG, retaining every unrelated entry and placing new progress first. Keep
-TODO flat and unchecked, update PLAN to remaining work, and continue the next
-authorized task. Unverified native, SDK, UI, history, artifact, adoption and
-publication checks stay open. The workspace root remains non-Git. Preserve
-excluded repositories, recovery, licences and private data; this workflow does
-not authorize FontLab installation or native operations or resume Issue 123.
-Native upstream fixes use reviewed PRs to the cause-appropriate Proteus,
-FontGate or pyfontgate repository.
+## Rules for installers
 
-## Isolated successors
+Instamix installs the package. When you change installer code: keep the original requirements and let uv resolve versions, extras and markers. Protect managed local packages by origin and by version, including transitive references, and keep the versions of packages that the installer manages. Without uv only bare names can be checked: refuse what cannot be verified before you replace anything. Record ownership before a dependency step that can fail. Test both the interpreter mode and the target mode with real resolver fixtures.
 
-Overrides generic bootstrap/MCP.
+## FontLab traps
 
-For graph work in an isolated successor, use the qualified installed CLI or backend with both `GITNEXUS_HOME` and `GITNEXUS_STORAGE_PATH` set to separate task-owned locations before the first invocation, including index discovery and analysis. A private storage path alone can still register the successor in global control files. During ordinary analysis, do not fall back to global MCP defaults, global `list-repos` or global setup/bootstrap, and do not make unreviewed global registry edits. Retain exact command/selected environment and before/after owned metadata; record expected task-owned `.git/info/exclude` additions and preserve unrelated state. If discovery or indexing escapes the owned scope, preserve evidence and obtain independent bounded control-file review before integration. Any necessary recovery must be separately reviewed, use fresh guarded current bytes and reviewed writer coordination, and change only the proven task-owned entry while preserving all other current records and bytes; never restore an old whole global registry.
+- FontLab 9.2.9835 never frees the strings and `fl*` objects that its getters return to Python (Fontlab/fl#8772). In a loop over a whole font read names, Unicode values and layers from `package.fgPackage` and `fgGlyph.layers`. FontGate layer names lack the location (`Brace:wt=400` becomes `Brace`): do not use them as layer names without a check. A FontGate name is exact only when it contains a colon, or is a master that occurs once in the glyph; read any other glyph from FontLab.
+- Call `core.edit_guards.stop_background_save()` before you read kerning classes. FontLab can crash when its autosave runs at the same time (Fontlab/fl#8771).
+- FontLab 9.2 stores masks inside their layer and overwrites the offset of components that are placed by anchors.
+- FontLab's PythonQt has no `widget.fontMetrics()` and no `horizontalAdvance`.
+- Never start Paste from code. `setActiveCanvas` with the canvas of a Font window, followed by `exportTo`, crashes FontLab.
+- Pass real Qt objects (`QByteArray`, `QRectF`) to native calls that expect them. Plain Python data crashed older builds.
 
-## Agent workflow (Issue 250, 2026-11-10)
+## Work and delivery
 
-- Plan with `superpowers:subagent-driven-development`: one fresh implementer per task, a separate read-only reviewer, then the controller runs the gates and commits.
-- Send bulk, well-specified work to Codex via the `codex-delegate` skill (`node ~/.agents/skills/codex-delegate/scripts/relay.mjs --brief BRIEF --cd WORKTREE`, in the background). Use `claude-delegate` or `cursor-delegate` for second opinions or independent lanes. Delegates never commit, push or tag.
-- Work in a fresh worktree of `origin/main` on the workspace data volume; never pull, switch or reset the owner checkout. Merge `origin/main` again before pushing, keep both sides' CHANGELOG/PLAN/TODO entries, rerun the full suite, lint and graph change analysis, push through the pre-push hook where one is installed (never force), verify the remote SHA and the CI run where a workflow is configured. Held private Pages operations (workspace D41) stay held.
-- Release: tag the next semver above the latest tag and publish a GitHub release. Install released, gated packages into `~/Library/Application Support/FontLab/FontLab 9/` and test live in FontLab 9. This owner route (Issue 250) supersedes, for released packages only, every older line in this guide that forbids installing into the FontLab user folder or its site-packages, owner-managed editable installs, or starting FontLab for a live test (the owner's canonical editable checkouts themselves stay owner-managed): record the previous installed distribution first so it can be restored, and never touch FontLab preferences (owner fonts and documents: see live font editing below); native work goes through the workspace `verification/issue-104/fl-native.sh` gate.
-- Documents: CHANGELOG holds verified completed work; TODO only open or to-verify items; PLAN the major remaining changes; WORK.md the current round only (older WORK bytes are archived on the owner's workspace data volume, not public).
-- Native defects: issues at github.com/fontlab/fl; fixes as pull requests to fontlab/Proteus, fontlab/FontGate or fontlab/pyfontgate. Never commit to the local C++ snapshot.
-- Older "work directly" or "no delegation" lines in this guide are superseded by this section (Issue 250).
-- Live font editing (owner, 2026-11-10; workspace D44): test, verify and edit the font open in FontLab 9, and do not stop because the owner might be working in it. Open a VFJ from `~/Desktop` first (those files are for agents), then add glyphs, kerning pairs, elements, contours, masters or whatever the test needs, and save them freely. This supersedes, for live testing, every older line here that forbids mutating owner fonts or documents or requires owned fixtures only. FontLab preferences, Output folders and global update queues stay untouched. Keep the serialized host lock (`fl-native.sh`, one native run at a time; `--mutating` now allows open fonts); do not quit or restart FontLab and do not close fonts from Python, which has crashed the host.
+- Read [PLAN](PLAN.md) and [TODO](TODO.md) first. Name the task, find all callers, tests, fixtures, exports and documentation, and make the smallest complete change.
+- Run a graph impact check before you change a symbol and a graph change check before a commit. A stale, unknown, empty or partial result proves nothing: check the source.
+- For graph work in a separate clone or worktree, set `GITNEXUS_HOME` and `GITNEXUS_STORAGE_PATH` to two separate folders of the task, and `GITNEXUS_LBUG_EXTENSION_INSTALL=load-only`, before the first command. Do not use the global MCP server, `list-repos` or global setup there, and do not edit the global registry without review. Record the commands and the environment. If a command wrote outside the task folders, keep the evidence and get a separate review before you integrate; a repair may change only your own entry in the current file. Never restore an old copy of the registry.
+- Work in a fresh clone or worktree of `origin/main`. Never pull, switch, reset, rebase, stash or clean the owner's checkout or the worktree of another agent. Preserve owner edits, branches, indexes, tags, licences, sealed evidence, reference corpora, archives, recovery data and private data.
+- You may delegate bounded work as the workspace guide describes. One writer for each worktree, and a separate read-only reviewer. Agents that get a delegated task never commit, push or tag.
+- Before you push, fetch again and merge `origin/main`. Resolve conflicts by keeping the intent of both sides and every CHANGELOG, PLAN and TODO entry. Repeat the checks on the merged tree and get an independent review. Then push to `main` without force, and verify the remote commit and its CI. A local tracking ref proves nothing.
+- Never use `--no-verify`, never bypass a hook, never force-push and never rewrite history.
+- Do not run a formatter over the repository. Some files are generated or pinned by their hash.
+- Remove old branches or files only after you proved that their work is integrated or recoverable and that nobody uses them.
+- Commit, push, tag, publish and delete only when the task authorizes it. Read Git with `GIT_OPTIONAL_LOCKS=0 git --no-optional-locks`.
+- Each complete changed production module keeps at least 80 % coverage.
+- CHANGELOG holds finished, verified work. TODO is a flat list of open work and open checks. PLAN holds the larger remaining work.
+- Respect the repository exclusions of the workspace guide: never open, search, build, change or push an excluded repository. TypeRig is for reading only; do not copy its code without its licence.
+- Put no credentials, private configuration, private font data or machine paths in the repository.
+- Report defects of FontLab, FontGate, pyfontgate and Proteus only as issues in [fontlab/fl](https://github.com/fontlab/fl/issues), with a small reproducer without private data and a suggested change. Do not open pull requests in those repositories and never edit a local copy of their C++ source.
+- Issue 123 is paused by the owner. Do not resume it. The Issue 207 candidate is separate from the current source: compare it with later work before you integrate any of it.
+
+## Release
+
+1. Put the entries under `## X.Y.Z — date` in CHANGELOG and commit.
+2. Run the push gate by hand in the workspace checkout: `bash ../.metaswarm/quality.sh coverage . fontlab-fontlabapp`. The `pre-push` hook runs the same gate. It refuses uncommitted and untracked files, new lint errors and failed tests.
+3. `./publish.sh` runs `./release.sh` (tag with `uvx gitnextver`, push, build) and starts `release.yml`, which makes the GitHub release and uploads to PyPI with trusted publishing. `./release.sh` or `uvx gitnextver` alone gives a tag, but no GitHub release and no PyPI version.
+4. The tag is made before the push. If the gate fails then, delete the local tag, fix the fault and start again.
+5. Release App before packages that need a newer App. Verify the tag, CI, the GitHub release and PyPI separately.
+
+`install.vfpy` is a generated stub for Instamix. Keep it byte-identical in every installer repository.
+
+## Tests in FontLab
+
+- Tests outside FontLab use stand-ins. They do not prove FontLab behaviour, Undo, saved files or a clean install.
+- One native run at a time. Use the workspace lock for live scripts.
+- You may test and edit the font that is open in FontLab 9, and save it when that helps. If no font is open, open one of the VFJ files that the owner put on the desktop for agents. Do not change FontLab preferences, Output folders or global update queues. Do not quit or restart FontLab, and do not close fonts from Python: that has crashed it.
+- Install only released, checked packages into the FontLab user folder. Record the installed version first, so that it can be restored. The owner manages the editable installs: a merge in an owner checkout can change FontLab at its next start.
+- Check the import origin of the installed code. For a change to a font compare the whole font after Apply, Undo, Redo, save and reopen.
+- A remote script must end within five seconds. A timeout of the client does not stop the script in FontLab. Never clear pending async exceptions.
+- FontLab keeps the memory of a long test run. Watch it, and ask the owner for a restart before it fills the disk.
+- Call a constructor from FontLab or FontGate (`fg*`, `fl*`) only with arguments that the C++ source or an earlier test proves. A wrong call can crash FontLab and lose open documents. Do not probe unknown attributes of `fgShape`.
