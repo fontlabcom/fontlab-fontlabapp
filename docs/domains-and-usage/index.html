@@ -1013,9 +1013,11 @@ in the sdist, separate from the installed App runtime. Native requalification
 against the current combined cohort remains pending.</p>
 <p>See <a href="https://github.com/fontlabcom/fontlab-fontlabapp/blob/a5a8732e4cdf2cd5a5bfb75f51f33708868cdec3/examples/drawing.py">drawing</a>, <a href="https://github.com/fontlabcom/fontlab-fontlabapp/blob/a5a8732e4cdf2cd5a5bfb75f51f33708868cdec3/examples/font_browser.py">font browser</a>, <a href="https://github.com/fontlabcom/fontlab-fontlabapp/blob/a5a8732e4cdf2cd5a5bfb75f51f33708868cdec3/examples/font_features.py">features</a>, <a href="https://github.com/fontlabcom/fontlab-fontlabapp/blob/a5a8732e4cdf2cd5a5bfb75f51f33708868cdec3/examples/native_smoke.py">native smoke</a>, <a href="https://github.com/fontlabcom/fontlab-fontlabapp/blob/a5a8732e4cdf2cd5a5bfb75f51f33708868cdec3/examples/text_holder.md">Text Holder</a>, <a href="https://github.com/fontlabcom/fontlab-fontlabapp/blob/a5a8732e4cdf2cd5a5bfb75f51f33708868cdec3/examples/find_files.md">Find Files</a>, <a href="https://github.com/fontlabcom/fontlab-fontlabapp/blob/a5a8732e4cdf2cd5a5bfb75f51f33708868cdec3/examples/character_map.md">Character Map</a>, <a href="https://github.com/fontlabcom/fontlab-fontlabapp/blob/a5a8732e4cdf2cd5a5bfb75f51f33708868cdec3/examples/raise_ascender.md">Raise Ascender</a> and <a href="https://github.com/fontlabcom/fontlab-fontlabapp/blob/a5a8732e4cdf2cd5a5bfb75f51f33708868cdec3/examples/kerning_proofs.md">kerning proofs</a>.</p>
 <h2 id="help-and-layout">Help and layout</h2>
-<p>Every window of our tools follows one standard: it opens at the size its
-content needs, uses FontLab's margins and text size, and explains each control.
-The shared code does most of it. <code>AppShell</code>, <code>show_script_dialog</code> and the
+<p>Most windows of our tools have the same layout: the preview at the top, the
+controls in the middle and one bar with the buttons at the bottom. Build new
+tools on <code>FlyWidget</code>; see <a href="../guides/fly-windows/">Fly windows and TText</a>. All
+windows use FontLab's margins and text size and explain each control.
+The shared code does most of it. The Fly windows, <code>show_script_dialog</code> and the
 dialogs of <code>fontlabapp.qt.widgets</code> call <code>polish(window)</code> before they show a
 window. A window you build yourself needs one line:</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">fontlabapp.ui</span><span class="w"> </span><span class="kn">import</span> <span class="n">missing_help</span><span class="p">,</span> <span class="n">polish</span><span class="p">,</span> <span class="n">set_help</span>
@@ -1045,11 +1047,13 @@ the tooltip, for the control and for its label:</p>
 <li>Studio tabs give the text to the factories of <code>studios/_kerning_ui.py</code>:
   <code>button(owner, layout, "Copy table", self.copy, help="Copies ...")</code>; <code>check</code>,
   <code>combo</code>, <code>spin</code>, <code>line_edit</code>, <code>number_field</code> and <code>row</code> take <code>help=</code> too.</li>
-<li><code>AppShell</code> has one footer: Refresh and Preview at the left, Apply and Close at
-  the right. It hides a button that no tab uses and greys it on tabs that do not.
+<li>A Fly window has one action bar with Refresh, Preview Changes, Close and Apply
+  Changes at the right. It shows only the buttons that the current tab uses.
   <code>set_actions(panel, ..., replaces=[self.refresh_button])</code> hides a button of the
   tab that does the same; <code>in_tab=("preview",)</code> says that the tab
-  has its own Preview button. The footer hides Preview only when no other tab needs it.</li>
+  has its own Preview button, so the bar hides Preview Changes on that tab.</li>
+<li>The main button of a window is blue. <code>FlyWidget</code> does this for each tab; in
+  other windows call <code>fontlabapp.ui.set_primary(button)</code>.</li>
 <li>Small dialogs start with <code>panel_root</code> and end with <code>panel_footer</code> (other buttons,
   status text, main action, Close) from
   <code>fontlabapp.qt.compact</code>.</li>
@@ -1124,8 +1128,8 @@ A kerning write to a group pair names the group keys in the status line, for
 example <code>Kerning public.kern1.A/public.kern2.V (group pair for A V): -50.</code>
 Marks (GDEF class mark, or a glyph whose own width is 0 when the font has no
 glyph classes) get no kern bar. The Master/layer selector targets glyph outlines and metric writes explicitly.
-For a non-current native master, kerning display and edits are disabled; make
-that master current in FontLab to edit its kerning. Each glyph write uses the
+Kerning can be edited on the default master only. On another master its kerning is
+shown, but an edit is refused and changes nothing. Each glyph write uses the
 existing named Fontport transaction; native Undo/Redo remains unqualified.
 Press Return in the text field to send literal Unicode text to the captured
 FontLab Glyph-window block. External text changes refresh the window unless

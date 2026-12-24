@@ -475,6 +475,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#reading-a-whole-font-in-fontlab-92" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reading a whole font in FontLab 9.2
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#documentation-builds" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -765,6 +776,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#reading-a-whole-font-in-fontlab-92" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reading a whole font in FontLab 9.2
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#documentation-builds" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -847,7 +869,16 @@ uv<span class="w"> </span>run<span class="w"> </span>--python<span class="w"> </
 <p>Rename, Unicode and geometry edits refuse automatic-layer owners and automatic composite bases; explicit consent can allow supported base edits. Metadata edits refuse automatic-layer owners. Writers disclose queued ids and the possible modification-date changes (FontLab issue 8537); <code>history.commit</code> defaults to <code>settled=False</code> and always captures the queue once before writing. Its result supports <code>result["pending_updates"]</code> and <code>result["pending_note"]</code> (empty when no ids). Writers carry both fields to their results; panels append the stored note with <code>edit_guards.append_note</code>. Legacy scalar writers can fill a <code>disclosure</code> output dictionary or print the disclosure for console use. Use <code>edit_guards.pending_updates(native: Any = None) -&gt; tuple[int, ...]</code> before a write and <code>pending_note(ids: Sequence[int]) -&gt; str</code> in its status. <code>require_settled</code> remains an explicit opt-in refusal. <code>history.commit</code>, <code>glyph_creation.create_glyphs</code> and App writers that notify directly call <code>edit_guards.require_history_scope</code>: with a Glyph window as the active canvas they refuse ("Switch to the Font window first…") unless every owner glyph (matched by font id and glyph name) is in that canvas and no glyph is new (FontLab issue 8573). Glyport and Fontport host notifiers are not guarded yet. Never notify an automatic layer, clear the queue or normalise unrelated dates. Existing-anchor moves to (0, 0) are refused because of a measured Redo defect. Clones must retain raw node flags, names and shape notes.</p>
 <p>Font-level master writes use <code>font_history.commit_masters(package, title, {master: MasterEdit(save, write, read, verify, restore)})</code>. It refuses off the GUI thread and unless a Font window of the font is active (no Glyph window canvas; text "Activate the Font window before editing font masters."). It calls <code>checkInitHistoryState(0)</code> on the package and <code>mastersContainer()</code>, writes and reads back each master after <code>setMaster(name, False)</code>, restores the original master and sends ONE <code>notifyChangesApplied(title, [package, container], False)</code>. The result has <code>values</code>, <code>pending_updates</code> and <code>pending_note</code>. Unlike <code>history.commit</code>, a failure before the notification (also an interrupt, which is then re-raised) restores every written master and the original master and notifies nothing: <code>RolledBackError</code> (a <code>ValueError</code>) when the restore holds, <code>UnrestoredError</code> (a <code>PartialWriteError</code> with no Undo advice) when it does not or when the notification fails. Callers: <code>master_metrics.write_master_metrics(package, {master: {field: value}}, title)</code> for <code>ascender</code>, <code>descender</code>, <code>xHeight</code>, <code>capsHeight</code> and <code>lineGap</code> (<code>capHeight</code> is an alias of <code>capsHeight</code>; unknown fields and non-finite values are refused; double read-back tolerance 1e-9), and <code>zone_native.backend()</code>, the production <code>zone_editor.Backend</code> (Font Info's <code>convertZonesToGuidelines</code> + <code>updateZonesFromGuidelines</code>; the thread and Font-window guards run before any master switch; empty or repeated names and zero-width rows of the other kind raise <code>zone_native.RowRefusal</code>, and <code>Editor.add</code> names new rows as FontLab does (<code>T: 500</code>, <code>T: 500.1</code>); a zone rollback re-creates the zone guides with new ids and says so; a read-back gap after the commit raises <code>history.unstored_error</code>; it does not use the held serializer, fl#8554). The Alignment Zones panel stays usable after a <code>RowRefusal</code> or <code>RolledBackError</code> and locks after a stale source, <code>UnrestoredError</code> or a read-back gap. <strong>Known FontLab defect:</strong> after Undo or Redo of such a step, both masters show only the zone guidelines, not the six font-metric guidelines, until <code>updateFontMetrics()</code> runs or the font is reopened; the saved file is correct (9.0.9790, fl#8574). <code>select_glyphs</code> and <code>master_switcher.switch</code> call no <code>UpdateAll()</code>: it queued glyph ids and changed nothing visible.</p>
 <p>Glyph creation uses <code>fontpr.set_glyph(create=True)</code> and checks the created result; existing names are refused before the call. Components for a new glyph travel in its creation data. Adding components to existing layers requires a qualified plain component prototype. Creation can use multiple native steps; do not promise one Undo for the whole workflow. Unmeasured automatic-layer rebuilding stays guarded.</p>
-<p>Earlier releases have bounded native receipts in CHANGELOG. Those receipts do not qualify later shared writers or the full migration. Zone serializer ABI/payload preservation remains open; the route-A zone and metrics writers have no native receipt yet. Current text, NUL/IME, printer/OS, cache/history, font preservation and UI lifecycle holds are listed in <a href="https://github.com/fontlabcom/fontlab-fontlabapp/blob/a5a8732e4cdf2cd5a5bfb75f51f33708868cdec3/TODO.md">TODO</a>. Native proof requires installed artifacts in owned FontLab fixtures, exact source hashes, complete state comparison, real controls, Undo/Redo and saved reopening for writers. Source and standalone Qt checks do not qualify native behavior.</p>
+<p>Earlier releases have bounded native receipts in CHANGELOG. Those receipts do not qualify later shared writers or the full migration. Zone serializer ABI/payload preservation remains open; the route-A zone and metrics writers have no native receipt yet. Open checks are listed in <a href="https://github.com/fontlabcom/fontlab-fontlabapp/blob/main/TODO.md">TODO</a>. Native proof requires installed artifacts in owned FontLab fixtures, exact source hashes, complete state comparison, real controls, Undo/Redo and saved reopening for writers. Source and standalone Qt checks do not qualify native behavior.</p>
+<h2 id="reading-a-whole-font-in-fontlab-92">Reading a whole font in FontLab 9.2</h2>
+<p>FontLab 9.2.9835 never releases the strings and <code>fl*</code> objects that its getters return to Python (<a href="https://github.com/Fontlab/fl/issues/8772">Fontlab/fl#8772</a>). One read is small, but a loop over a whole font that runs on every refresh can use gigabytes.</p>
+<ul>
+<li>In a loop over a whole font, read glyph names, Unicode values and layers from <code>package.fgPackage</code> and <code>fgGlyph.layers</code>, not from <code>flGlyph.layers</code>, <code>findName</code> or <code>findLayer</code>. Do this only for a package that is open in FontLab: reading <code>fgPackage</code> of an unregistered package can crash it.</li>
+<li>FontGate cuts the location off a layer name: <code>Brace:wt=400</code> becomes <code>Brace</code>. Do not use a FontGate name as the layer name unless it contains a colon, or is a master that occurs once in the glyph. For other names read that glyph from FontLab. <code>layer_names</code>, <code>glyph_names</code> and <code>has_layer</code> of Fontport 1.2.23 do this check.</li>
+<li>FontGate shows a layer that a script adds, renames or removes only after <code>notifyChangesApplied</code> or <code>flGlyph.update()</code>.</li>
+<li>Read once and keep the result until the font changes.</li>
+</ul>
+<p>Before you read kerning classes, call <code>core.edit_guards.stop_background_save()</code>. FontLab can crash when its autosave runs at the same time (<a href="https://github.com/Fontlab/fl/issues/8771">Fontlab/fl#8771</a>).</p>
 <h2 id="documentation-builds">Documentation builds</h2>
 <p>Use a separate Python 3.13 environment with the exact hash-locked <code>src_docs/requirements.txt</code>; run <code>sh src_docs/build.sh</code> and <code>python -m unittest discover -s tests_docs -v</code>. ProperDocs builds the site with fly-january 0.4.0 or later (remote theme assets), FontLab chrome and local search. The every-main workflow builds source X and independently qualifies generated child Y using X’s epoch and source identity; unexpected tracked, ignored or untracked output and concurrent changes refuse publication. This is a generated-docs commit pipeline only. Check the <a href="https://code.fontlab.com/fontlab-fontlabapp/">published documentation</a> separately.</p>
 <h2 id="preserved-qualification-boundaries">Preserved qualification boundaries</h2>

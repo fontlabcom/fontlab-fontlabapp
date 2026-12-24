@@ -807,7 +807,7 @@
 
 
 <h1 id="fly-windows-and-the-ttext-preview">Fly windows and the TText preview</h1>
-<p>A script supplies its controls and its actions. FontLab App supplies the window: the tabs, the preview, the size, the bar with the buttons, one Undo step per Apply and F1 help. All FontLab scripts from FontLab use this layout, so your tool looks and works like them.</p>
+<p>A script supplies its controls and its actions. FontLab App supplies the window: the tabs, the preview, the size, the bar with the buttons, one Undo step per Apply and F1 help. Most of our script windows use this layout, so your tool looks and works like them.</p>
 <h2 id="the-parts">The parts</h2>
 <table>
 <thead>
@@ -846,20 +846,22 @@
 </tbody>
 </table>
 <p>All are in <code>fontlabapp.ui</code> (<code>from fly.ap.ui import FlyWidget, FlyPalette, FlyDialog, FlyPage, TText</code>).
-<code>AppShell</code> and <code>show_app</code> are older names for a <code>FlyWidget</code> that opens in a <code>FlyPalette</code>.</p>
-<div class="highlight"><pre><span></span><code>+--------------------------------------------------------+
-| Tab one | Tab two                          [sidebar]   |  only with two or more tabs, or with extras
-|--------------------------------------------------------|
-| PREVIEW (TText), full width, resizable                 |  optional
-| [text or /glyphs]  [masters]  [View]                   |  optional bar
-|======================= drag ===========================|
-| INPUTS       | PROCESS                      | EXTRAS   |
-| what changes | how it changes, the result   | output,  |
-|              |                              | settings |
-|--------------------------------------------------------|
-| i status text    [other actions] [Refresh] [Close][Apply]|
-+--------------------------------------------------------+
+<code>AppShell</code> and <code>show_app</code> (<code>fontlabapp.fontui.appshell</code>) are older names for a <code>FlyWidget</code> that opens in a <code>FlyPalette</code>.
+<code>show_script_tool(factory, key)</code> (<code>fontlabapp.core.scripting</code>) opens the <code>FlyWidget</code> that <code>factory</code> makes in a <code>FlyPalette</code> and keeps one window for each <code>key</code>. Most menu scripts need only this.</p>
+<div class="highlight"><pre><span></span><code>+----------------------------------------------------------+
+| Tab one | Tab two                                        |  only with two or more tabs
+|----------------------------------------------------------|
+| PREVIEW (TText), full width, resizable                   |  optional
+| [text or /glyphs]  [masters]  [View]           [Options] |  optional
+|======================= drag =============================|
+| INPUTS       | PROCESS                      | EXTRAS     |
+| what changes | how it changes, the result   | output,    |
+|              |                              | settings   |
+|----------------------------------------------------------|
+| i status  [others] [Refresh] [Preview] [Close] [Apply]   |
++----------------------------------------------------------+
 </code></pre></div>
+<p>Options shows and hides the Extras area. In a window without a preview it stands at the right of the tabs.</p>
 <h2 id="what-goes-where">What goes where</h2>
 <ul>
 <li><strong>Inputs (left):</strong> what the tool works on. Glyph list, master list, pair list, scope, filter for these lists.
@@ -867,17 +869,19 @@
 <li><strong>Process (middle, required):</strong> the settings of the operation and the result table. It gets all spare space. It may hold tabs of its own.</li>
 <li><strong>Extras (right, optional, narrow, can be hidden by the user):</strong> output format, export, safety options (edit bases, edit hinted layers, keep compatible), rarely used settings.
   Do not make a right area for one check box that belongs to the operation.</li>
-<li><strong>Action bar:</strong> status text at the left. Buttons at the right: other actions, Refresh, Close, and the main action last. No other place has Apply or Refresh buttons.
+<li><strong>Action bar:</strong> status text at the left. Buttons at the right: other actions, Refresh, Preview Changes, Close, Apply Changes. A tab shows only the buttons it uses. A button from <code>more=</code> that is the blue one stands at the end, in the place of Apply. No other place has Apply or Refresh buttons.
   A button that belongs to one field (Browse, Use font selection) stays next to that field.</li>
 <li>A small tool with a few controls uses only Process. Do not split four controls into three areas.</li>
 <li>A tab is a function of the tool, as a separate window would be. Do not use tabs for steps of one function.</li>
 <li>Credits and licence are behind the "i" button in the action bar, not in a tab.</li>
 <li><strong>Primary button:</strong> each tab has exactly one blue button, its main verb. <code>set_actions(page, ..., primary=)</code> names it: <code>"apply"</code>, <code>"preview"</code>, <code>"refresh"</code>, a button from <code>more=</code>, or <code>None</code> for no blue button. By default it is the first of apply, preview and refresh that the tab has. The blue button follows the current tab.</li>
 <li><strong>Keys:</strong> <code>show_script_tool</code>, and <code>FlyPalette(fly, escape=True)</code>, close the window with Escape. A tab whose <code>dirty=</code> is true keeps it open; the Close button closes it anyway. With <code>return_presses = True</code> in the class, Return presses the blue button. A preview text, a glyph list and a table filter keep Return for themselves.</li>
+<li><strong>Status:</strong> <code>fly.set_status(text)</code> shows a text in the bar. Each tab keeps its own last text; <code>set_status(text, page)</code> sets the text of another tab, and <code>status_of()</code> returns the text of the current one. <code>page.on_shown</code> is called when the user opens the tab.</li>
 <li><strong>Errors:</strong> an exception in a slot connected with <code>fly.connect</code> or <code>page.connect</code> shows as "Error: …" in the bar.</li>
 <li><strong>Another font:</strong> <code>view.set_font(font)</code> gives a <code>TText</code> another font. A preview that the window made itself changes with Refresh.</li>
-<li><strong>Extra buttons and tabs without glyphs:</strong> <code>more=[button]</code> always shows the button on its tab; <code>more=[(button, visible)]</code> shows it only while <code>visible()</code> is true (<code>update_actions()</code> asks again). <code>page.uses_preview = False</code> hides the preview while that tab is open. <code>host_fly(dialog, title)</code> and <code>open_fly(fly, dialog)</code> from <code>fontlabapp.ui</code> put a Fly layout into a dialog that you already own.</li>
+<li><strong>Extra buttons and tabs without glyphs:</strong> <code>more=[button]</code> always shows the button on its tab; <code>more=[(button, visible)]</code> shows it only while <code>visible()</code> is true (<code>update_actions()</code> asks again). <code>page.uses_preview = False</code> hides the preview while that tab is open, unless the tab has an Extras area: the button that shows and hides Extras is below the preview. <code>host_fly(dialog, title)</code> and <code>open_fly(fly, dialog)</code> from <code>fontlabapp.ui</code> put a Fly layout into a dialog that you already own.</li>
 <li><strong>Outside Fly:</strong> <code>from fontlabapp.ui import set_primary; set_primary(button)</code> makes a <code>QPushButton</code> blue and every other button in the same window gray. It works in dialogs and in plain windows. Never paint a button blue with a style sheet: FontLab draws the default button blue. In a <code>QDialog</code>, Return also presses the default button. <code>QToolButton</code> cannot be blue.</li>
+<li><strong>In a dialog:</strong> in a <code>FlyDialog</code>, Close is named Cancel. The dialog closes when the main action ends without an error. It stays open when the action returns False or its write was refused.</li>
 <li><strong>First size:</strong> a big window opens at 5:3 (width to height), 70 % of the height of the screen that FontLab is on. It becomes smaller, still 5:3, on a narrow screen, and larger only when its controls need it. A window is big when it has a preview or a tab with two or three areas. <code>big = True</code> or <code>big = False</code> on the class overrides this. A small window fits its controls.</li>
 </ul>
 <h2 id="who-does-what">Who does what</h2>
@@ -927,25 +931,44 @@
 <ul>
 <li>Text and glyph names mix as in FontLab: <code>A/B.sc/C</code>. <code>/name@Master</code> shows one glyph from that master.</li>
 <li>Kerning applies between glyphs of the same master. There is none where the master changes.</li>
+<li>A line runs from right to left when its first letter is Hebrew or Arabic. Latin words and numbers in it keep their order. This is not the full Unicode bidirectional algorithm, and glyph names have no direction.</li>
 <li>Text is as large as the pane allows. When the user drags the pane, the text grows.</li>
 <li><code>TextStyle</code>: <code>fill</code> (<code>solid</code>, <code>tint</code>, <code>none</code>), <code>opacity</code>, <code>outline</code> (<code>none</code>, <code>same</code>, <code>master</code>, <code>contour</code>), <code>nodes</code>, <code>handles</code>, <code>anchors</code>, <code>guides</code>, <code>metrics</code>, <code>sidebearings</code>, <code>kerning</code>, <code>labels</code>. Ready styles: <code>FILLED</code>, <code>SPACING</code>, <code>DETAIL</code>.</li>
 <li>In glyph mode it behaves as <code>TGlyph</code>: zoom, pan, select points, highlights, overlay, and editing when <code>read_only=False</code>.</li>
 </ul>
 <h2 id="a-tool">A tool</h2>
-<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">fly.ap.ui</span><span class="w"> </span><span class="kn">import</span> <span class="n">FlyPage</span><span class="p">,</span> <span class="n">FlyPalette</span><span class="p">,</span> <span class="n">FlyWidget</span>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">fly.ap.core.scripting</span><span class="w"> </span><span class="kn">import</span> <span class="n">show_script_tool</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fly.ap.ui</span><span class="w"> </span><span class="kn">import</span> <span class="n">FlyWidget</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fly.qt</span><span class="w"> </span><span class="kn">import</span> <span class="n">QtGui</span>
+
 
 <span class="k">class</span><span class="w"> </span><span class="nc">Rounder</span><span class="p">(</span><span class="n">FlyWidget</span><span class="p">):</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">build</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">plan</span> <span class="o">=</span> <span class="p">[]</span>                            <span class="c1"># ready() below reads it at once</span>
         <span class="n">page</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">add_page</span><span class="p">(</span><span class="s2">"Round"</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">glyphs</span> <span class="o">=</span> <span class="n">page</span><span class="o">.</span><span class="n">add_glyphs</span><span class="p">()</span>           <span class="c1"># left: glyph list with "Use font selection"</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">masters</span> <span class="o">=</span> <span class="n">page</span><span class="o">.</span><span class="n">add_masters</span><span class="p">()</span>         <span class="c1"># left: ticked masters</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">step</span> <span class="o">=</span> <span class="n">page</span><span class="o">.</span><span class="n">process_row</span><span class="p">(</span><span class="s2">"Round to"</span><span class="p">,</span> <span class="n">spin</span><span class="p">(</span><span class="o">...</span><span class="p">),</span> <span class="n">help</span><span class="o">=</span><span class="s2">"..."</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">step</span> <span class="o">=</span> <span class="n">page</span><span class="o">.</span><span class="n">process_row</span><span class="p">(</span>
+            <span class="s2">"Round to"</span><span class="p">,</span> <span class="n">QtGui</span><span class="o">.</span><span class="n">QSpinBox</span><span class="p">(</span><span class="n">page</span><span class="o">.</span><span class="n">widget</span><span class="p">),</span> <span class="n">help</span><span class="o">=</span><span class="s2">"Rounds to multiples of this value."</span>
+        <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">table</span> <span class="o">=</span> <span class="n">page</span><span class="o">.</span><span class="n">add_table</span><span class="p">((</span><span class="s2">"Glyph"</span><span class="p">,</span> <span class="s2">"Now"</span><span class="p">,</span> <span class="s2">"After"</span><span class="p">))</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">set_actions</span><span class="p">(</span><span class="n">page</span><span class="p">,</span> <span class="n">refresh</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">read</span><span class="p">,</span> <span class="n">apply</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">write</span><span class="p">,</span> <span class="n">ready</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="nb">bool</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">plan</span><span class="p">))</span>
 
-<span class="n">FlyPalette</span><span class="p">(</span><span class="n">Rounder</span><span class="p">(</span><span class="s2">"Rounder"</span><span class="p">,</span> <span class="n">preview</span><span class="o">=</span><span class="s2">"text"</span><span class="p">))</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">read</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Fill self.plan and the table from the font."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">write</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Change the font inside self.history(label, glyphs, mutate, layers=layers)."""</span>
+
+
+<span class="n">show_script_tool</span><span class="p">(</span><span class="k">lambda</span><span class="p">:</span> <span class="n">Rounder</span><span class="p">(</span><span class="s2">"Rounder"</span><span class="p">,</span> <span class="n">preview</span><span class="o">=</span><span class="s2">"text"</span><span class="p">),</span> <span class="s2">"rounder"</span><span class="p">)</span>
 </code></pre></div>
-<p>A complete example that needs no other file is <code>examples/demos/Widgets/Fly Window Demo.py</code>.</p>
+<ul>
+<li><code>preview="text"</code> or <code>preview="glyph"</code> makes the <code>TText</code> for you, as <code>self.preview</code>.</li>
+<li><code>build</code> runs only when a font is open. Without a font the window says so and offers Refresh, which then runs <code>build</code>.</li>
+<li><code>set_actions</code> calls <code>ready</code> immediately, so make the values it reads first.</li>
+</ul>
+<p><code>examples/demos/Widgets/Fly Window Demo.py</code> is a complete example that you can run.</p>
 
 
 
