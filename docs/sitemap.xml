@@ -41,6 +41,11 @@
         <changefreq>daily</changefreq>
     </url>
     <url>
+        <loc>https://fontlabcom.github.io/fontlab-fontlabapp/guides/fly-windows/</loc>
+        <lastmod>2026-12-23</lastmod>
+        <changefreq>daily</changefreq>
+    </url>
+    <url>
         <loc>https://fontlabcom.github.io/fontlab-fontlabapp/guides/runtime-reference/</loc>
         <lastmod>2026-12-23</lastmod>
         <changefreq>daily</changefreq>
