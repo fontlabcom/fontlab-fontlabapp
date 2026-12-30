@@ -85,7 +85,9 @@ def test_reporters_when_small_display_then_labels_fit_scroll_and_states_survive(
     from fontlabapp.plugins import reporters_panel, registry
 
     qt, points = real_qt
-    classes = registry.discover()
+    # The checkout next to this one, not the extensions installed on this computer.
+    pack = Path(__file__).resolve().parents[2] / "fontlab-python-plugmix"
+    classes = registry.discover(extensions_dir=pack / "Extensions")
     classes = {name: cls for name, cls in classes.items() if cls.kind == "reporter"}
     enabled, listeners, errors = {"node_count"}, [], []
 

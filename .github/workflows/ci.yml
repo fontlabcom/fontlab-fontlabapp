@@ -72,6 +72,9 @@ jobs:
             [ -d "$name" ] || git clone -q --filter=blob:none "https://github.com/fontlabcom/$name"
             packages+=(-e "./$name")
           done
+          # App reads the Lessons package from this checkout; it is not installed.
+          [ -d fontlab-python-examples ] ||
+            git clone -q --filter=blob:none https://github.com/fontlabcom/fontlab-python-examples
           uv pip install "${packages[@]}" -e "./${{ github.event.repository.name }}[test]" \
             pytest pytest-cov pytest-asyncio PySide6 hatchling hatch-vcs ruff \
             fontParts ufoLib2 glyphsLib booleanOperations beautifulsoup4 markdownify griffe \

@@ -118,6 +118,7 @@ def emit_text(widget, name, text):
         signal.emit(widget.currentIndex())
 
 
+@pytest.mark.skipif(sys.platform != "darwin", reason="needs the fonts of macOS")
 def test_every_typography_control_and_distinct_activation(panel):
     p, _ = panel
     if p.part == 2:

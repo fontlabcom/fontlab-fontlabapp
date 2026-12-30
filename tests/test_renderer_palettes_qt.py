@@ -441,6 +441,7 @@ def test_metrics_when_pane_height_changes_then_row_and_hits_stay_centred(rendere
         owner.close()
 
 
+@pytest.mark.skipif(sys.platform != "darwin", reason="needs the fonts of macOS")
 def test_glyph_when_guides_are_close_and_anchor_at_edge_then_labels_fit(
     renderers, monkeypatch
 ):

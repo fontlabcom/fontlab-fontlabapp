@@ -2,6 +2,7 @@
 """Standalone owned Qt widgets; never import these bindings into FontLab."""
 
 import os
+import sys
 from types import SimpleNamespace
 
 import fontlabapp.qt.dialogs as api
@@ -35,6 +36,7 @@ def app():
     instance.processEvents()
 
 
+@pytest.mark.skipif(sys.platform != "darwin", reason="needs the fonts of macOS")
 @pytest.mark.parametrize("with_accessory", [False, True])
 @pytest.mark.parametrize("chosen", [0, 1])
 def test_modal_custom_buttons_survive_owned_dialog_deletion(
