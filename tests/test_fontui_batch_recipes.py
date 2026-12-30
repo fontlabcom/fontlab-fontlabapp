@@ -3,6 +3,7 @@
 
 import importlib
 import importlib.util
+import socket
 import sys
 
 import pytest
@@ -148,7 +149,9 @@ def assert_process_released(process):
     from pathlib import Path
 
     assert process.child.poll() is not None
-    assert process.output.fileno() == -1
+    output = process.output  # a socket on macOS, a file elsewhere
+    is_socket = isinstance(output, socket.socket)
+    assert output.fileno() == -1 if is_socket else output.closed
     assert not Path(process.scratch).exists()
 
 

@@ -52,7 +52,7 @@ class Search:
             self.entries = (
                 os.scandir(self.directory)
                 if profile == "text"
-                else self.directory.iterdir()
+                else (path for path in self.directory.iterdir())  # has close()
             )
         except OSError as error:
             self._fail(error)

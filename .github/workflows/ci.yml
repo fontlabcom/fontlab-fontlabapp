@@ -32,7 +32,7 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
-      - run: uvx ruff check --isolated --select E9,F63,F7,F82 --exclude generated,docs .
+      - run: uvx ruff check --isolated --select E9,F63,F7,F82 --exclude "generated,docs,*.pyi" .
   test:
     name: Python ${{ matrix.python }}
     runs-on: ubuntu-latest
@@ -62,7 +62,7 @@ jobs:
       - name: Install the libraries that Qt needs, and the Python of FontLab
         run: |
           sudo apt-get update -q
-          sudo apt-get install -qy libegl1 libgl1 libglib2.0-0 libdbus-1-3 libfontconfig1 libxkbcommon0
+          sudo apt-get install -qy libegl1 libgl1 libglib2.0-0 libdbus-1-3 libfontconfig1 libxkbcommon0 fonts-dejavu fonts-liberation
           uv python install 3.11
       - name: Clone and install the neighbour packages
         run: |
@@ -78,4 +78,4 @@ jobs:
             Markdown pymdown-extensions Pillow svgelements cssselect2 tinycss2 unicodedata2
       - name: Test
         working-directory: ${{ github.event.repository.name }}
-        run: ../.venv/bin/python -m pytest -q -p no:cacheprovider -o addopts="" tests
+        run: ../.venv/bin/python -m pytest -q -p no:cacheprovider -o addopts="" -o faulthandler_timeout=300 tests
