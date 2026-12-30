@@ -8,6 +8,13 @@ dynamic = ["version"]
 description = "FontLab application context and utilities"
 readme = "README.md"
 requires-python = ">=3.11"
+classifiers = [
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+]
 license = "Apache-2.0 AND MIT AND BSD-3-Clause AND LicenseRef-Proprietary" # MIT/BSD: third-party notices in NOTICE; proprietary: examples/LICENSE-native-ui
 license-files = ["LICENSE", "NOTICE", "examples/LICENSE-native-ui"]
 dependencies = [
@@ -39,6 +46,8 @@ test = [
 source = "vcs"
 [tool.hatch.version.raw-options]
 fallback_version = "0.1.0"
+[tool.hatch.build.hooks.vcs]
+version-file = "src/fontlabapp/__version__.py"
 [tool.uv]
 # Consumers install this checkout as a path dependency; rebuild it when sources or the commit change.
 cache-keys = [

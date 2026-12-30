@@ -1804,7 +1804,8 @@ def test_panel_overrides_match_installed_public_hooks(world: Any, title: str) ->
     panel = load(title)["ToolPanel"]
     base = outline_panel.panel_type()
     public = set(outline_panel.HOOKS) | set(outline_panel.MEMBERS)
-    inherited = set(panel.__dict__) & set(base.__dict__)
+    # Python 3.14 stores the lazy annotations of a class in __annotate_func__.
+    inherited = set(panel.__dict__) & set(base.__dict__) - {"__annotate_func__"}
     overrides = {name for name in inherited if callable(getattr(panel, name))}
     assert overrides <= public, overrides - public
     for name in overrides:

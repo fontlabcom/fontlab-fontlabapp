@@ -149,10 +149,10 @@ def _coordinates(before: snapshot.GlyphSnapshot, edit: LayerEdit) -> tuple | Non
         if len(new.nodes) != len(old.nodes) or new.closed != old.closed:
             raise ValueError("Filter cannot change contour topology")
         for a, b in zip(old.nodes, new.nodes):
-            if replace(b, x=a.x, y=a.y) != a:
-                raise ValueError("Filter cannot change node metadata")
             if not all(isfinite(v) for v in (a.x, a.y, b.x, b.y)):
                 raise ValueError("Filter coordinates must be finite")
+            if replace(b, x=a.x, y=a.y) != a:
+                raise ValueError("Filter cannot change node metadata")
     return after
 
 

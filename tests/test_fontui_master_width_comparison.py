@@ -103,7 +103,12 @@ def native_model(actual_qt, monkeypatch):
             note="owner note",
             layers=[],
         )
-        records[name] = NS(id=glyph.fgGlyphId, name=name, unicodes=[65 + number])
+        records[name] = NS(
+            id=glyph.fgGlyphId,
+            name=name,
+            unicodes=[65 + number],
+            layers=glyph.layers,  # Fontport reads the layer names from FontGate
+        )
         for offset, (master, width) in enumerate((("Bold", 750.75), ("Light", 500.25))):
             layer = NS(
                 id=1000 + 10 * number + offset,

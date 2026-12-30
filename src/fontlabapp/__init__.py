@@ -39,10 +39,13 @@ from fontlabapp._legacy import install as _install_legacy
 
 _install_legacy()
 
-try:
-    __version__ = version("fontlab-fontlabapp")
-except PackageNotFoundError:
-    __version__ = "0.1.0"
+try:  # written by hatch-vcs at build time; a plain checkout has none
+    from .__version__ import __version__
+except ImportError:
+    try:
+        __version__ = version("fontlab-fontlabapp")
+    except PackageNotFoundError:
+        __version__ = "0.1.0"
 
 __all__ = [
     "app",

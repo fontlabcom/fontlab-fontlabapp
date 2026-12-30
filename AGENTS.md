@@ -130,7 +130,7 @@ Instamix installs the package. When you change installer code: keep the original
 
 1. Put the entries under `## X.Y.Z — date` in CHANGELOG and commit.
 2. Run the push gate by hand in the workspace checkout: `bash ../.metaswarm/quality.sh coverage . fontlab-fontlabapp`. The `pre-push` hook runs the same gate. It refuses uncommitted and untracked files, new lint errors and failed tests.
-3. `./publish.sh` runs `./release.sh` (tag with `uvx gitnextver`, push, build) and starts `release.yml`, which makes the GitHub release and uploads to PyPI with trusted publishing. `./release.sh` or `uvx gitnextver` alone gives a tag, but no GitHub release and no PyPI version.
+3. Run `./release.py`. `uvx gitnextver` commits and tags, `./build.py` builds the tag, then the branch and the tag are pushed together. Every pushed `vX.Y.Z` tag starts `release.yml`, which makes the GitHub release and uploads to PyPI with trusted publishing; no token is needed. `./publish.py` does the same and waits for PyPI.
 4. The tag is made before the push. If the gate fails then, delete the local tag, fix the fault and start again.
 5. Release App before packages that need a newer App. Verify the tag, CI, the GitHub release and PyPI separately.
 

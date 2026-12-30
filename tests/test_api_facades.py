@@ -123,6 +123,8 @@ def test_api_map_when_compared_to_source_then_every_module_appears_once():
         parts = list(path.relative_to(source).with_suffix("").parts)
         if parts[-1] == "__init__":
             parts.pop()
+        elif parts == ["__version__"]:  # written by hatch-vcs at build time
+            continue
         actual.add(".".join(("fontlabapp", *parts)))
     rows = [
         line.split("`", 2)[1]

@@ -144,7 +144,7 @@ for init in sorted(root.rglob("__init__.py")):
     importlib.import_module(name)
 assert not {"PythonQt", "FL", "fontlab", "fontgate", "PySide6", "Quartz"} & set(sys.modules)
 assert not any(n.endswith(".model") for n in sys.modules if n.startswith("fontlabapp."))
-eager = {n for n in sys.modules if n.startswith("fontlabapp.")} - packages - {"fontlabapp._legacy"}
+eager = {n for n in sys.modules if n.startswith("fontlabapp.")} - packages - {"fontlabapp._legacy", "fontlabapp.__version__"}
 assert not eager, sorted(eager)
 """)
 
