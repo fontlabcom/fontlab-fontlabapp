@@ -3,6 +3,7 @@
 
 import importlib
 import sys
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -11,8 +12,10 @@ from test_filter_table_layout import ROWS
 from fontlabapp.qt.tables.filter.model import Table
 
 panel = ui.panel
+LESSONS = Path(__file__).resolve().parents[2] / "fontlab-python-examples/lessons/src"
 
 
+@pytest.mark.skipif(not LESSONS.is_dir(), reason="no fontlab-python-examples checkout")
 @pytest.mark.parametrize("selected", range(7))
 @pytest.mark.parametrize("points", [9, 13])
 def test_e01_when_each_profile_selected_then_tables_fit_refresh_and_close(
@@ -20,6 +23,7 @@ def test_e01_when_each_profile_selected_then_tables_fit_refresh_and_close(
 ):
     from PythonQt import QtGui
 
+    monkeypatch.syspath_prepend(str(LESSONS))
     before = ui.APP.font()
     font = ui.QtGui.QFont(before)
     font.setPointSize(points)

@@ -4,8 +4,8 @@ this_file: CHANGELOG.md
 
 ## 1.2.48 — 2026-12-30
 
-- Fixed: Find in Files (byte profile) failed on Python 3.13 and later when it reached the end of a folder.
-- Fixed: on Python 3.13 and later a filter that met a coordinate that is not a finite number reported "cannot change node metadata" and not the true cause.
+- Fixed: Find in Files (byte profile) failed on Python 3.13 when it reached the end of a folder.
+- Fixed: on Python 3.13 and later a filter on a glyph that already had a NaN coordinate reported "cannot change node metadata" and not the true cause.
 - Every pushed `vX.Y.Z` tag now makes the GitHub release and publishes to PyPI. Before, a tag alone did nothing and `./publish.sh` had to start the workflow.
 - `build.py`, `release.py` and `publish.py` replace the shell scripts. `release.py` builds before it pushes, so a build that fails is not published. `publish.py` also waits for PyPI and repeats a failed release.
 - The release workflow accepts only an existing tag on `main`. Before the upload it runs the CI tests, installs the wheel on Python 3.11 and 3.14 and checks its version.

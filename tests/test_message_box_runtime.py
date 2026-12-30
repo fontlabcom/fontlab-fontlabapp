@@ -36,8 +36,18 @@ def app():
     instance.processEvents()
 
 
-@pytest.mark.skipif(sys.platform != "darwin", reason="needs the fonts of macOS")
-@pytest.mark.parametrize("with_accessory", [False, True])
+@pytest.mark.parametrize(
+    "with_accessory",
+    [
+        False,
+        pytest.param(
+            True,
+            marks=pytest.mark.skipif(
+                sys.platform != "darwin", reason="needs the fonts of macOS"
+            ),
+        ),
+    ],
+)
 @pytest.mark.parametrize("chosen", [0, 1])
 def test_modal_custom_buttons_survive_owned_dialog_deletion(
     app, with_accessory, chosen
